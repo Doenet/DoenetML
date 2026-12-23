@@ -492,6 +492,15 @@ pub fn schema() -> Value {
                 props.extend(["cells", "rows", "columns"].map(|name| {
                     json!({ "name": name, "type": "text", "isArray": true, "numDimensions": 2 })
                 }));
+                // Its places' formulas computed (`evaluatedCellB1`, #2970)
+                // and its places read as points (`pointsInCellA1`), by the
+                // same names, read a place at a time.
+                props.extend(["evaluatedCells", "evaluatedRows", "evaluatedColumns"].map(|name| {
+                    json!({ "name": name, "type": "text", "isArray": true, "numDimensions": 2 })
+                }));
+                props.extend(["pointsInCells", "pointsInRows", "pointsInColumns"].map(|name| {
+                    json!({ "name": name, "type": "point", "isArray": true, "numDimensions": 2 })
+                }));
             }
             props
         };

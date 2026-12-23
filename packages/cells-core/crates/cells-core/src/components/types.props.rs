@@ -208,6 +208,11 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("maxNumber", Is(C::Number)),
     // A section's own place among its siblings.
     ("ownNumber", Is(C::Integer)),
+    // Whether a section's heading bar shows its credit, not its progress.
+    ("completedColorRequiresCredit", Is(C::Boolean)),
+    // A figure's caption's text; a footnote's marker.
+    ("caption", Is(C::Text)),
+    ("footnoteTag", Is(C::Text)),
     ("number", Is(C::Integer)),
     ("matrixSize", ListOf(C::Integer)),
     // A value's text, an expression.
@@ -1290,6 +1295,8 @@ impl ComponentType {
                 ("exclude9", ByElement),
                 ("exclude10", ByElement),
                 ("lowercase", Is(Boolean)),
+                // The list of its iterations' values, as a repeat's (#4176).
+                ("values", Is(Math)),
             ],
             SelectFromSequence => &[("value", ByElement)],
             // The order its items are shown in (ADR 0053).

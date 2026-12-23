@@ -154,12 +154,6 @@ steps:
           references:
               - { ref: $t.area, value: 12 }
               - { ref: $t.perimeter, value: 18 }
-expectedFailures:
-    cells:
-        ref: "#4059"
-        reason: "numSides is unknown"
-        fails:
-            - "after the load: $t.numSides is"
 ```
 
 ```yaml case

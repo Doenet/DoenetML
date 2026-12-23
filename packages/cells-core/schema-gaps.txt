@@ -55,7 +55,6 @@
 *@hideOffGraphIndicator            #2866
 *@hideOffGraphIndicators           #2866
 *@includeErrorInNumberExponents    #2866
-*@isDistractor                     #2866
 *@isLatex                          #2866
 *@legend                           #2866
 *@legendPosition                   #2866
@@ -105,11 +104,9 @@
 *.binCounts                        #2866
 *.binEdges                         #2866
 *.buffer                           #2866
-*.caption                          #2866
 *.characters                       #2866
 *.colorCorrectness                 #2866
 *.columns                          #2866
-*.completedColorRequiresCredit     #2866
 *.conditionSatisfied               #2866
 *.controlPoints                    #2866
 *.controlVectors                   #2866
@@ -124,9 +121,6 @@
 *.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
-*.evaluatedCells                   #2866
-*.evaluatedColumns                 #2866
-*.evaluatedRows                    #2866
 *.excludeMatches                   #2866
 *.expand                           #2866
 *.expandSpecified                  #2866
@@ -137,7 +131,6 @@
 *.f                                #2866
 *.feedbackCodes                    #2866
 *.focused                          #2866
-*.footnoteTag                      #2866
 *.fractionSatisfiedIfSubmit        #2866
 *.fs                               #2866
 *.functionSymbols                  #2866
@@ -178,12 +171,8 @@
 *.numXCriticalPoints               #2866
 *.numYCriticalPoints               #2866
 *.outliers                         #2866
-*.ownNumber                        #2866
 *.pageLabel                        #2866
 *.pointNumber                      #2866
-*.pointsInCells                    #2866
-*.pointsInColumns                  #2866
-*.pointsInRows                     #2866
 *.prefigureXML                     #2866
 *.prefillDenominator               #2866
 *.prefillNumerator                 #2866

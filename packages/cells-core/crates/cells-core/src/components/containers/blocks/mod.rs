@@ -122,13 +122,26 @@ pub(crate) mod footnote {
         counted: Footnotes,
         props {
             text: by_planner { text, derived },
+            // Its place among the document's footnotes, and that as the
+            // marker it shows, as text (`$f.footnoteTag`).
+            footnoteNumber: aggregate(Count, Footnotes) { private },
+            footnoteTag: by_planner { text },
         }
         planner: Plan(plan),
     }
 
-    /// Its text, its content's joined, where the document reads it (ADR 0127).
+    /// Its text, its content's joined, where the document reads it (ADR 0127),
+    /// and its marker.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
+        let tag = Source::computed(
+            OpSpec::Sym(crate::program::SymKind::JoinWith {
+                n: 1,
+                kinds: 0,
+                sep: crate::program::texts::Sep::Dot,
+            }),
+            vec![Props::PORTS.footnoteNumber],
+        );
         let text = if ctx.reads_prop("text") {
             ctx.children_joined(&mut wiring)?
                 .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
@@ -136,7 +149,10 @@ pub(crate) mod footnote {
         } else {
             Wire::absent()
         };
-        wiring.set_planned(Planned { text });
+        wiring.set_planned(Planned {
+            text,
+            footnoteTag: tag.into(),
+        });
         Ok(wiring)
     }
 }
@@ -184,6 +200,9 @@ pub(crate) mod figure {
             figureShown: by_planner { private },
             figureEnumeration: by_planner { text },
             figureName: by_planner { text },
+            // Its `<caption>`'s text; missing with none (ADR 0127: made
+            // only where read).
+            caption: by_planner { text, derived },
         }
         presentation { suppressFigureNameInCaption }
         attributes {
@@ -204,7 +223,22 @@ pub(crate) mod figure {
         let shown = shown_number(&mut wiring, &numbered, at.figureNumber, at.numbered);
         let name = counted_name(ctx, &mut wiring, "Figure", at.figureShown);
         let enumeration = enumeration(&mut wiring, &numbered, at.figureNumber, at.numbered);
+        let caption = if !ctx.reads_prop("caption") {
+            Wire::absent()
+        } else {
+            match ctx.kept_child_text(ComponentType::Caption) {
+                Some(Some(text)) => {
+                    let id = ctx.intern(&text);
+                    Source::Leaf(Leaf::GivenText(Some(id))).into()
+                }
+                _ => match ctx.kept_child(ComponentType::Caption) {
+                    Some(child) => child.port(super::caption::Props::PORTS.text).into(),
+                    None => Source::Leaf(Leaf::GivenText(None)).into(),
+                },
+            }
+        };
         wiring.set_planned(Planned {
+            caption,
             numbered: numbered.into(),
             figureShown: shown.into(),
             figureEnumeration: enumeration.into(),
@@ -270,6 +304,11 @@ pub(crate) mod proof {
             showCorrectness: by_planner { boolean },
             colorCorrectness: by_planner { boolean },
             colorCorrectnessWritten: by_planner { private, boolean },
+            // What its check-work button says (answer.submit-label).
+            submitLabel: by_planner { text, derived },
+            // Whether its heading bar shows its credit rather than its
+            // progress: its own, else the nearest section's around it.
+            completedColorRequiresCredit: by_planner { boolean, derived },
         }
         presentation {
             boxed,
@@ -388,6 +427,9 @@ pub(crate) mod proof {
             showCorrectness: correctness.show.into(),
             colorCorrectness: correctness.color.into(),
             colorCorrectnessWritten: correctness.color_written.into(),
+            submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
+            completedColorRequiresCredit:
+                crate::components::containers::section::completed_color_requires_credit(ctx),
             sectionWideCheckWork: w.section_wide,
             numSubmissions: w.num_submissions,
             maxNumAttempts: w.max_num_attempts,

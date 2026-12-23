@@ -725,6 +725,7 @@ impl<'a> SourceReader<'a> {
                     self.info_index_from_input(ar, t, r, m);
                 }
                 self.check_grid_address(ar, t, r, m);
+                self.check_coord_index(ar, t, r, m);
                 Ok(r)
             }
             other => other,
@@ -3918,6 +3919,78 @@ impl SourceReader<'_> {
     /// place of a spreadsheet's grid at a literal row and column
     /// (`$s.cellC1`), whether that is past the grid's edge
     /// ([`Self::past_grid_edge`]).
+    /// The count of coordinates element `e` of template `t` writes, a
+    /// point's or a vector's fixed at the load (#2989): the entries of the
+    /// literal tuple that is its content, with no attribute giving
+    /// coordinates; `None` when the source doesn't fix it.
+    pub(in crate::compile) fn written_dims(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let row = self.elem(t, e);
+        let (d, node) = (self.dast, row.node);
+        if !matches!(
+            row.component_type.text_kind(),
+            Some(crate::components::TextKind::Coords(..))
+        ) || node == NodeId::NONE
+            || ["coords", "xs", "x", "y", "z", "extend", "copy"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return None;
+        }
+        let children = d.children(node);
+        if children.is_empty() || children.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+            return None;
+        }
+        let mt = self.math_text(children).ok()?;
+        if mt.tokens().iter().any(|t| matches!(t, Token::Cell(_))) {
+            return None;
+        }
+        expr::tuple_entries(mt.tokens()).map(|e| e.len())
+    }
+
+    /// A literal index past the coordinates a point's DoenetML fixes
+    /// (`$P.xs[3]` of `<point>(1,2)</point>`) names nothing in any state:
+    /// an error where it is written (DIAGNOSTICS-2.7, #2989).
+    fn check_coord_index(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) {
+        let plan = &ar.refs[p.index()];
+        // A literal index into `xs` is planned as that coordinate's place.
+        let Some(RefProp {
+            of,
+            sel: PropSel::At(PropAt::Position(pi)),
+        }) = plan.prop
+        else {
+            return;
+        };
+        if !plan.entries.is_empty() || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return;
+        }
+        let Some(xs) = RefProp::named(of, "xs").filter(|x| matches!(x.sel, PropSel::Parts { .. }))
+        else {
+            return;
+        };
+        // The first coordinate is always there.
+        let Some(j) = xs.sel.parts().iter().position(|&q| q as usize == pi) else {
+            return;
+        };
+        if j == 0 {
+            return;
+        }
+        let Some((rt, re)) = self.static_target(ar, t, p) else {
+            return;
+        };
+        if self.elem(rt, re).component_type != of {
+            return;
+        }
+        // Written as an index (`$P.xs[3]`), not by name (`$P.z`).
+        if let Some(n) = self.written_dims(rt, re)
+            && j >= n
+        {
+            let written = self.dast.macro_written(m);
+            if written.contains('[') {
+                ar.error_at(m, &Error::BadIndex(written));
+            }
+        }
+    }
+
     fn check_grid_address(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) {
         use crate::components::containers::spreadsheet::placement::Sheet;
         let plan = &ar.refs[p.index()];

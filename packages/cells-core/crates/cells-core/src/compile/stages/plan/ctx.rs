@@ -2263,27 +2263,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if planned.is_some() {
             return planned;
         }
-        let (d, node) = (rd.dast, row.node);
-        if node == NodeId::NONE
-            || ["coords", "xs", "x", "y", "z", "extend", "copy"]
-                .iter()
-                .any(|a| d.attr_peek(node, a).is_some())
-        {
-            return None;
-        }
-        let children = d.children(node);
-        if children.is_empty()
-            || children
-                .iter()
-                .any(|&c| d.kind(c) != crate::dast::NodeKind::Text)
-        {
-            return None;
-        }
-        let mt = rd.math_text(children).ok()?;
-        if mt.tokens().iter().any(|t| matches!(t, Token::Cell(_))) {
-            return None;
-        }
-        crate::compile::expr::tuple_entries(mt.tokens()).map(|e| e.len())
+        rd.written_dims(rt, re)
     }
 
     /// The element of the element's own template that reference `p`
@@ -3157,6 +3137,20 @@ impl PlanCtx<'_, '_> {
     /// ([`Planning::submit_label`]).
     pub(crate) fn submit_label(&mut self) -> Source {
         self.p.submit_label(self.t, self.e, false)
+    }
+
+    /// Flag attribute `name` as it applies to the element: as written on
+    /// it, else on the nearest element around it that writes it, as
+    /// `showCorrectness` is inherited; false when none does, or the
+    /// nearest writes it with a reference.
+    pub(crate) fn inherited_flag(&self, name: &str) -> bool {
+        let rd = &self.p.rd;
+        match rd.nearest_attr(self.t, self.e, name, true) {
+            Some(giver) if rd.attr_text(giver.attr).is_some() => {
+                rd.attr_flag(giver.case.unwrap_or(giver.row.node), name)
+            }
+            _ => false,
+        }
     }
 
     /// The host's word for catalog message `id` in the document's language

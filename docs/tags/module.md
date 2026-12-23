@@ -212,20 +212,6 @@ steps:
       value: "3/2"
       expect:
           renders: { m.g: { width: 425px, aspectRatio: 1 }, m2.g: { width: 595px, aspectRatio: 1.5 } }
-expectedFailures:
-    cells:
-        ref: "#4077"
-        reason: "a reference in size is an error, and the graph isn't drawn"
-        fails:
-            - "after the load: renders m.g: it is not drawn"
-            - "after the load: renders m2.g: it is not drawn"
-            - 'after the load: unexpected error doenet-e0090 at "size=\"$size\""'
-            - "after step 1 (typeText): renders m.g: it is not drawn"
-            - "after step 1 (typeText): renders m2.g: it is not drawn"
-            - 'after step 1 (typeText): unexpected error doenet-e0090 at "size=\"$size\""'
-            - "after step 2 (typeMath): renders m.g: it is not drawn"
-            - "after step 2 (typeMath): renders m2.g: it is not drawn"
-            - 'after step 2 (typeMath): unexpected error doenet-e0090 at "size=\"$size\""'
 ```
 
 ```yaml case
