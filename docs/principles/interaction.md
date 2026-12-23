@@ -1361,13 +1361,9 @@ expectedFailures:
         ref: "#3178"
         reason: "no warning: the inputs snap back silently"
         fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\" list bindValueTo'
             - 'after the load: no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
 ```
 
@@ -1458,10 +1454,9 @@ expectedFailures:
         reason: "the sort's and the shuffle's inputs have the warning twice, once for the value and once for the expression; the collect's bare reference is an error (#3015)"
         fails:
             - 'no warning at "<mathInput name=\"mc\"'
-            - 'unexpected error cells-no-default-prop at "<mathInput name=\"mc\"'
             - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mso\"'
             - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"msh\"'
-            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - "after step 4 (typeMath): mc shows \"[(1, 2)]\", expected \"[1, 2]\""
 ```
 
 ```yaml case
@@ -1740,15 +1735,8 @@ expectedFailures:
         ref: "#2989"
         reason: "a point's dimension is set at the load: coords from a math input is an error"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
 ```
 
 ```yaml case
@@ -1805,11 +1793,7 @@ expectedFailures:
         ref: "#3441"
         reason: "a coordinate that isn't a number, a, is NaN"
         fails:
-            - 'after the load: $v1.head is'
-            - 'after the load: $v2.head is'
-            - 'after the load: $v4.head is'
-            - 'after the load: unexpected error cells-bad-math at'
-            - 'after step 1 (drag): Error: no drag for a <_error>'
+            - "after step 2 (drag): $v3.head is [[2,3,\"NaN\"]], expected \"(4,5,1+a)\""
 ```
 
 ```yaml case
@@ -1971,16 +1955,6 @@ steps:
       name: qy
       value: "4"
       expect: { shows: "[(3, 2)] [(1, 4)] (3, 2) (1, 4) [3] [4]" }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a point whose coords are a tuple from an input is an arity error"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$c\"/>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"Q\" coords=\"$d.immediateValue\"/>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -2321,16 +2295,6 @@ steps:
       expect:
           references: [{ ref: $n, value: 2.5 }]
           renders: { P: { coords: [6, 9] }, Q: { coords: [4, 9] } }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a point whose coords is a math input is an error"
-        fails:
-            - "after the load: renders P: it is"
-            - "after the load: renders Q: it is"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$mi\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"Q\"'
-            - "after step 1 (drag): Error"
 ```
 
 ```yaml case
@@ -2879,14 +2843,6 @@ steps:
           renders:
               original: { head: [-5, 1] }
               multiplied: { head: [5, -1] }
-expectedFailures:
-    cells:
-        ref: "#3431"
-        reason: "the fixed math holds the input it is written from, so typing into it is refused"
-        fails:
-            - 'after step 2 (typeMath): renders multiplied: head is'
-            - 'after step 3 (drag): renders original: head is'
-            - 'after step 4 (drag): renders multiplied: head is'
 ```
 
 ```yaml case

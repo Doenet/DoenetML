@@ -19,12 +19,23 @@ impl SourceReader<'_> {
     /// content a planner does: a `<label>`, `<shortDescription>` or
     /// `<description>` element (the last added by the markup-text group).
     pub(in crate::compile) fn is_presentation_child(&self, n: NodeId) -> bool {
-        self.dast.kind(n) == NodeKind::Element
+        (self.dast.kind(n) == NodeKind::Element
             && matches!(
                 self.dast.str(n),
                 "label" | "shortDescription" | "description"
             )
-            && !self.settled.content_labels.contains(&n)
+            && !self.settled.content_labels.contains(&n))
+            || self.names_description(n)
+    }
+
+    /// Whether `n` is a reference to a `<description>` (`$d`), told from
+    /// the source alone ([`Settled::description_refs`]): it describes
+    /// where it is written as `<description extend="$d"/>` would (#4134,
+    /// description.setup).
+    ///
+    /// [`Settled::description_refs`]: crate::compile::ir::settled::Settled
+    pub(in crate::compile) fn names_description(&self, n: NodeId) -> bool {
+        self.settled.description_refs.contains(&n)
     }
 
     /// Whether a child node is an input its element owns (ADR 0045): an

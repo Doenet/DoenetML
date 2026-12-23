@@ -1,8 +1,4 @@
 {
-    "reference/mathInput.mdx#139439f0db": {
-        "ref": "#2996",
-        "reason": "cells-unsupported-attribute: attribute 'prefillLatex' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/mathInput.mdx#22c4fb2fcd": {
         "ref": "#2996",
         "reason": "cells-bad-math: cannot parse math '\\frac{ }{ }': Invalid symbol '\\' (at 0)"
@@ -18,9 +14,5 @@
     "reference/mathInput.mdx#b3b9fdeb08": {
         "ref": "#2996",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/mathInput.mdx#ca2ef5fbdc": {
-        "ref": "#2996",
-        "reason": "cells-unknown-prop: component 'mi1' has no prop 'rawRendererValue'"
     }
 }

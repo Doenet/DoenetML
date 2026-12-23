@@ -536,10 +536,6 @@ expectedFailures:
         fails:
             - "after the load: renders r[1].P: coords"
             - "after step 1 (drag): renders r[1].P: coords"
-            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
-            - 'after step 1 (drag): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
-            - 'after step 3 (drag): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
 ```
 
 ```yaml case
@@ -1319,27 +1315,6 @@ steps:
       expect:
           renders:
               q: { vertices: [[-4, 1], [1, 1], [1, 7], [-4, 7]] }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable and verticesDraggable read as a number, 1 or 0"
-        fails:
-            - "after the load: $p.draggable is"
-            - "after the load: $p.verticesDraggable is"
-            - "after the load: $q.draggable is"
-            - "after the load: $q.verticesDraggable is"
-            - "after step 5 (setBoolean): $p.draggable is"
-            - "after step 5 (setBoolean): $p.verticesDraggable is"
-            - "after step 8 (setBoolean): $q.draggable is"
-            - "after step 8 (setBoolean): $q.verticesDraggable is"
-            - "after step 11 (setBoolean): $p.draggable is"
-            - "after step 11 (setBoolean): $p.verticesDraggable is"
-            - "after step 14 (setBoolean): $q.draggable is"
-            - "after step 14 (setBoolean): $q.verticesDraggable is"
-            - "after step 17 (setBoolean): $p.draggable is"
-            - "after step 17 (setBoolean): $p.verticesDraggable is"
-            - "after step 20 (setBoolean): $q.draggable is"
-            - "after step 20 (setBoolean): $q.verticesDraggable is"
 ```
 
 ```yaml case
@@ -1428,17 +1403,6 @@ steps:
       expect:
           renders:
               pg: { vertices: [[4, 6], [6, 3], [1, 4]] }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable and verticesDraggable read as a number, 1 or 0"
-        fails:
-            - "after the load: $pg.draggable is"
-            - "after the load: $pg.verticesDraggable is"
-            - "after step 2 (setBoolean): $pg.draggable is"
-            - "after step 2 (setBoolean): $pg.verticesDraggable is"
-            - "after step 5 (setBoolean): $pg.draggable is"
-            - "after step 8 (setBoolean): $pg.verticesDraggable is"
 ```
 
 ```yaml case
@@ -2687,27 +2651,12 @@ expectedFailures:
         ref: "#2983"
         reason: "textColor, backgroundColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
         fails:
-            - 'after the load: $a.textColor is'
-            - 'after the load: $a.backgroundColor is'
-            - 'after the load: $a.textStyleDescription is'
-            - 'after the load: $b.textColor is'
-            - 'after the load: $b.backgroundColor is'
-            - 'after the load: $b.textStyleDescription is'
-            - 'after the load: $c.textColor is'
-            - 'after the load: $c.backgroundColor is'
-            - 'after the load: $c.textStyleDescription is'
             - 'after the load: no info at "styleNumber=\"2\""'
             - 'after the load: no info at "styleNumber=\"$sn\""'
-            - 'after step 1 (typeMath): $c.textColor is'
-            - 'after step 1 (typeMath): $c.textStyleDescription is'
             - 'after step 1 (typeMath): no info at "styleNumber=\"2\""'
             - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
-            - 'after step 1 (typeMath): $c.backgroundColor is'
-            - 'after step 2 (typeMath): $c.textColor is'
-            - 'after step 2 (typeMath): $c.textStyleDescription is'
             - 'after step 2 (typeMath): no info at "styleNumber=\"2\""'
             - 'after step 2 (typeMath): no info at "styleNumber=\"$sn\""'
-            - 'after step 2 (typeMath): $c.backgroundColor is'
 ```
 
 ```yaml case
@@ -3895,6 +3844,20 @@ expectedFailures:
             - 'after step 5 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - "after the load: unexpected info doenet-i0054 at \"$s[1]\""
+            - "after the load: unexpected info doenet-i0054 at \"$s[4]\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
+            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
+            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
+            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
+            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
 ```
 
 ```yaml case
@@ -5731,26 +5694,14 @@ expectedFailures:
         reason: "an extend's label isn't a property, and a label drawn doesn't follow a change"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$B.label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$H.label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$C.label"'
             - "after step 1 (typeText): p shows"
             - "after step 1 (typeText): renders A: label"
             - "after step 1 (typeText): renders B: label"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$B.label"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$H.label"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$C.label"'
             - "after step 2 (typeText): p shows"
             - "after step 2 (typeText): renders C: label"
             - "after step 2 (typeText): renders H: label"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$B.label"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$H.label"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$C.label"'
             - "after step 3 (typeText): p shows"
             - "after step 3 (typeText): renders D: label"
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$B.label"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$H.label"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$C.label"'
 ```
 
 ```yaml case
@@ -5780,9 +5731,7 @@ expectedFailures:
         reason: "an extend's label isn't a property"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t2.label"'
             - "after step 1 (typeText): p shows"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$t2.label"'
 ```
 
 ```yaml case
@@ -5804,8 +5753,6 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: renders P: it is"
             - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ps[1].label"'
 ```
 
 ```yaml case
@@ -5819,8 +5766,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: renders Pa: label"
-            - "after the load: renders Pb: label"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label hide>H</label>"'
 ```
 
 ```yaml case
@@ -5841,10 +5786,7 @@ expectedFailures:
         ref: "#4376"
         reason: "hide on a label is refused"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
             - "after step 1 (setBoolean): p shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
 ```
 
 ```yaml case
@@ -5853,13 +5795,6 @@ doenetML: <mathInput name="n" prefill="1"/><textInput name="ti"><label>T $n <m>\
 expect: { showsOf: [{ name: p, shows: "T 1 \\frac{1}{2}" }] }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "T 2 \\frac{1}{2}" }] } }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "a label in a paragraph is not drawn"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -5916,23 +5851,6 @@ steps:
       name: mi
       value: y
       expect: { shows: "[answer] true x" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disableAfterCorrect and the disabled property aren't supported: errors"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.disabled"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$mi.disabled"'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$mi.disabled"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$mi.disabled"'
 ```
 
 ```yaml case

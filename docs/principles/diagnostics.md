@@ -740,14 +740,6 @@ expectedFailures:
         reason: "a label written after its input doesn't count"
         fails:
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
-    cells:
-        ref: "#3982"
-        reason: "for is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$a\">Your name</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$b\">Your age</label>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput": For accessibility, `<mathInput>` must have a short description or a label.'
 ```
 
 ## Levels
@@ -1586,6 +1578,16 @@ expectedFailures:
             - 'after step 4 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
             - "after step 5 (click): Error: no click for a <_error>"
+            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
+            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 4 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 4 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
 ```
 
 ---

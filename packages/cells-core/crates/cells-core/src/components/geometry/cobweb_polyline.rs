@@ -69,6 +69,8 @@ component! {
         // Not `rigid`, `allowRotation`, `allowTranslation` or
         // `allowReflection`: at its cap of vertices it has no ports left
         // for them (`MAX_VERTICES`).
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
     }
     combined_props {
         initialPoint: [initialPointX1, initialPointX2],

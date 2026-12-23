@@ -60,6 +60,8 @@ component! {
         extrapolateForward: echo("false"),
         showCoordsWhenDragging: echo("true"),
         switchable: echo("false"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
     }
     list {
         names: [throughPoints, through],
