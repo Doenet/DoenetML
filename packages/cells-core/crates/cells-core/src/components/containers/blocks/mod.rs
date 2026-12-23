@@ -66,29 +66,12 @@ containers! {
         }
     };
 
-    /// `<introduction>`: the opening block of a division, a `<div>`
-    /// to the numbering: a section inside it is numbered among the
-    /// sections around it (ADR 0054).
-    introduction: ["introduction"] with [passes_divisions];
-
-    /// `<conclusion>`: the closing block of a division, numbered
-    /// through as an `<introduction>` is.
-    conclusion: ["conclusion"] with [passes_divisions];
-
-    /// `<statement>`: the statement of a problem or a theorem,
-    /// numbered through as an `<introduction>` is.
-    statement: ["statement"] with [passes_divisions];
 
     /// `<page>`: the content of one printed page, on screen a block
     /// around its children. Both sequences pass through it (ADR 0058): a
     /// section inside it is numbered as if written beside it, and the
     /// problems each on a page in a `<problems>` are its items.
     page: ["page"] with [passes_both];
-
-    /// `<caption>`: the caption of the figure it sits in.
-    caption: ["caption"] {
-        list_item: Naming,
-    };
 
     /// `_postponeRenderContainer`: what the parser wraps a solution's
     /// content in (a proof's or an aside's with `postponeRendering`), so
@@ -98,13 +81,71 @@ containers! {
     postpone_render_container: ["_postponeRenderContainer"] {
         structure: Transparent,
     };
+}
 
-    /// `<footnote>`: a marker in the text, its number among the
-    /// document's footnotes (ADR 0044), whose content is shown on
-    /// demand.
-    footnote: ["footnote"] {
+/// `<caption>`: the caption of the figure it sits in.
+pub(crate) mod caption {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+
+    component! {
+        /// `<caption>`: the caption of the figure it sits in; `text` its
+        /// content's text.
+        tags: ["caption"],
+        flags: [container],
+        list_item: Naming,
+        props {
+            text: by_planner { text, derived },
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its text, its content's joined, where the document reads it (ADR 0127).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned { text });
+        Ok(wiring)
+    }
+}
+
+/// `<footnote>`: a marker in the text.
+pub(crate) mod footnote {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+
+    component! {
+        /// `<footnote>`: a marker in the text, its number among the
+        /// document's footnotes (ADR 0044), whose content is shown on
+        /// demand; `text` its content's text.
+        tags: ["footnote"],
+        flags: [container],
         counted: Footnotes,
-    };
+        props {
+            text: by_planner { text, derived },
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its text, its content's joined, where the document reads it (ADR 0127).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned { text });
+        Ok(wiring)
+    }
 }
 
 // markup-text group
@@ -194,6 +235,7 @@ pub(crate) mod proof {
         /// list items, as every sectioning component does (ADR 0054).
         tags: ["proof"],
         flags: [container, unnumbered_division, style_scope, collapsible],
+        scored: Aggregates(weight, aggregateScores),
         props {
             // Collapsible and closed unless it says otherwise (ADR 0084).
             collapsible: by_planner { rendered },
@@ -206,7 +248,6 @@ pub(crate) mod proof {
             ownNumber: by_planner,
             sectionNumber: by_planner { text },
             // Attributes read back as the current core shows them (ADR 0124).
-            sectionWideCheckWork: echo("false"),
             displayDigitsForCreditAchieved: echo("3"),
             includeAutoName: echo("false"),
             noAutoTitle: echo("false"),
@@ -214,19 +255,119 @@ pub(crate) mod proof {
             asList: echo("false"),
             // As written, else its cascade's `boxAll` (the planner's).
             boxed: echo("false"),
+            // Its last `<title>` child's text, else "Proof" unless its
+            // flags leave its name out, as the current core's.
+            title: by_planner { text, derived },
+            // Its scoring and check work, as a `<div>`'s (`check_work.rs`):
+            // it aggregates scores only when told to (ADR 0097).
+            creditAchieved: aggregate(Credit, ScoredItems) { score },
+            percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
+            creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems),
+            weight: aggregate(CarriedWeight, ScoredItems),
+            weightWritten: by_planner { private },
+            aggregateScores: by_planner { boolean },
+            sectionWideCheckWork: by_planner { boolean },
+            numSubmissions: by_planner { written_by_action, read_by_action, rendered },
+            maxNumAttempts: by_planner,
+            numAttemptsLeft: by_planner { read_by_action, rendered },
+            suppressAnswerSubmitButtons: by_planner { rendered, boolean },
+            createSubmitAllButton: by_planner { rendered, boolean },
+            justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
+            creditAchievedForCheckWork: by_planner { rendered },
+            showCorrectness: by_planner { boolean },
+            colorCorrectness: by_planner { boolean },
+            colorCorrectnessWritten: by_planner { private, boolean },
         }
-        presentation { boxed, postponeRendering }
+        presentation {
+            boxed,
+            postponeRendering,
+            colorAnswersSeparately,
+            submitLabel,
+            submitLabelNoCorrectness,
+        }
         attributes {
             collapsible: Flag(true),
             startOpen: Flag(false),
+            // Which words its untitled heading shows (ADR 0058), and the
+            // name it goes by: the view composes the heading from them.
+            includeAutoName: LiteralFlag,
+            includeAutoNameIfNoTitle: LiteralFlag,
+            noAutoTitle: LiteralFlag,
+            renameTo: Text,
+            weight: Value,
+            aggregateScores: LiteralFlag,
+            sectionWideCheckWork: OptFlag,
+            maxNumAttempts: Value,
+            showCorrectness: OptFlag,
+            colorCorrectness: OptFlag,
         }
+        actions { submitAllAnswers: submit_all }
         planner: Plan(plan),
+    }
+
+    fn submit_all(
+        view: &crate::document::ActionView<'_>,
+        _args: &[f64],
+    ) -> Vec<crate::tick::Request> {
+        crate::components::containers::check_work::submit_all(
+            view,
+            Props::AT.numAttemptsLeft,
+            Props::AT.numSubmissions,
+        )
+    }
+
+    /// Its title, where the document reads it (ADR 0127).
+    fn title(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Source {
+        if !ctx.reads_prop("title") {
+            return Source::absent();
+        }
+        let text =
+            |ctx: &mut PlanCtx<'_, '_>, s: &str| Source::Leaf(Leaf::GivenText(Some(ctx.intern(s))));
+        match ctx.kept_child_text(ComponentType::Title) {
+            Some(Some(child)) => return text(ctx, &child),
+            Some(None) => {
+                return match ctx.kept_child(ComponentType::Title) {
+                    Some(t) => t.port(crate::components::containers::title::VALUE),
+                    None => Source::absent(),
+                };
+            }
+            None => {}
+        }
+        let flags = [
+            attrs.includeAutoName,
+            attrs.includeAutoNameIfNoTitle,
+            attrs.noAutoTitle,
+        ];
+        if flags.contains(&Some(None)) {
+            return Source::absent();
+        }
+        let flag = |f: Option<Option<bool>>, default: bool| f.flatten().unwrap_or(default);
+        let with_name = flag(attrs.includeAutoName, false)
+            || (flag(attrs.includeAutoNameIfNoTitle, true) && !flag(attrs.noAutoTitle, false));
+        if !with_name {
+            return text(ctx, "");
+        }
+        let word = match attrs.renameTo.as_deref().map(str::trim) {
+            Some(name) => name.to_string(),
+            None => ctx
+                .host_word("section-name.proof")
+                .unwrap_or_else(|| "Proof".to_string()),
+        };
+        text(ctx, &word)
     }
 
     /// Its `collapsible` and its open state, from `startOpen`.
     pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::Proof);
+        let at = Props::PORTS;
+        let (w, correctness, aggregate, weight_written) = crate::components::containers::check_work::sectioning_scoring!(
+            ctx,
+            &mut wiring,
+            attrs,
+            at
+        );
+        let title = title(ctx, &attrs);
         if let Some(boxed) =
             crate::components::containers::section::unwritten_boxed(ctx, "proof", false)?
         {
@@ -237,6 +378,19 @@ pub(crate) mod proof {
             openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),
             ownNumber: Source::constant(crate::program::MISSING).into(),
             sectionNumber: Source::constant(crate::program::MISSING).into(),
+            title: title.into(),
+            weightWritten: weight_written,
+            aggregateScores: Wire::constant(f64::from(aggregate)),
+            showCorrectness: correctness.show.into(),
+            colorCorrectness: correctness.color.into(),
+            colorCorrectnessWritten: correctness.color_written.into(),
+            sectionWideCheckWork: w.section_wide,
+            numSubmissions: w.num_submissions,
+            maxNumAttempts: w.max_num_attempts,
+            numAttemptsLeft: w.num_attempts_left,
+            suppressAnswerSubmitButtons: w.suppress,
+            createSubmitAllButton: w.create_button,
+            creditAchievedForCheckWork: w.credit_for_check_work,
         });
         Ok(wiring)
     }

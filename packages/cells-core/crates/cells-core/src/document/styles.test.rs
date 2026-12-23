@@ -215,3 +215,23 @@ fn a_reader_s_palette_sets_the_author_s_aside_and_cycles() {
         serde_json::from_str(&doc.selected_style(find(&doc, "l")).0).unwrap();
     assert_eq!(l["lineColor"], "orange");
 }
+
+// A style's words read through a reference (ADR 0126, decision 2) follow
+// a reader's styles, given after the load, and a styleNumber that changes.
+#[test]
+fn a_style_s_words_follow_the_reader_s_styles() {
+    let src = r#"<graph><point name="P" markerStyle="square">(1,2)</point></graph>
+<p name="d">$P.styleDescriptionWithNoun</p><text name="t" styleNumber="2">x</text><p name="c">$t.textColor</p>"#;
+    let mut doc = load(src).unwrap();
+    let shown = |doc: &crate::Document, n: &str| doc.rendered_text(find(doc, n));
+    assert_eq!(shown(&doc, "d"), "blue square");
+    assert_eq!(shown(&doc, "c"), "red");
+    doc.set_style_overrides(Some(
+        r#"{"styles":{"1":{"markerColor":"purple"},"2":{"textColor":"green"}}}"#,
+    ))
+    .unwrap();
+    assert_eq!(shown(&doc, "d"), "purple square");
+    assert_eq!(shown(&doc, "c"), "green");
+    doc.set_style_overrides(None).unwrap();
+    assert_eq!(shown(&doc, "d"), "blue square");
+}

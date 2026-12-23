@@ -28,4 +28,22 @@ spec! {
                   <text name="t">$a1.title|$a2.title</text>"#;
         expect { "t.value" = "Aside 1|Mine" }
     }
+
+    // As a section's untitled heading: its name and number unless its
+    // flags leave them out.
+    case "an untitled aside's title follows its title flags" {
+        doenet r#"<aside name="a" includeAutoNameIfNoTitle="false"/><aside name="b" noAutoTitle includeAutoName/>
+                  <aside name="c" includeAutoName includeAutoNumber><title>T</title></aside>
+                  <text name="ta">$a.title</text><text name="tb">$b.title</text><text name="tc">$c.title</text>"#;
+        expect { "ta.value" = "1", "tb.value" = "Aside", "tc.value" = "T" }
+    }
+
+    // Its full number, after its parent's under includeParentNumber, as a
+    // section's; a subsection inside an aside can include the aside's.
+    case "an aside's sectionNumber" {
+        doenet r#"<section/><section><aside name="a"/><aside name="b" includeParentNumber>
+                  <subsection name="c" includeParentNumber/></aside></section><aside name="d"/>
+                  <text name="t">$a.sectionNumber|$b.sectionNumber|$c.sectionNumber|$d.sectionNumber|$b.title</text>"#;
+        expect { "t.value" = "1|2.2|2.2.1|1|Aside 2.2", "c.number" = 1 }
+    }
 }

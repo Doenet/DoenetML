@@ -951,6 +951,8 @@ impl<'a> SourceReader<'a> {
             at = At::Elem(x);
             after_iface = true;
         }
+        // Whether the last interface step is through a select of one option.
+        let mut iface_single = false;
         for (i, &part) in parts.iter().enumerate() {
             // An index after an interface name: read by the index loop.
             let mut index_after_iface = false;
@@ -1167,6 +1169,11 @@ impl<'a> SourceReader<'a> {
                         ));
                     }
                     let (step, tpl, x) = self.iface_step(cid, name, display)?;
+                    // A select of one option: each pick is that option, so
+                    // a select in it is the same in every pick, and an
+                    // index after its name picks from it (#3894).
+                    iface_single =
+                        !self.choice(cid).reactive && self.choice(cid).branches.len() == 1;
                     steps.push(step);
                     cur_t = tpl;
                     at = At::Elem(x);
@@ -1178,10 +1185,11 @@ impl<'a> SourceReader<'a> {
                         continue;
                     }
                     if let At::Elem(x) = at
-                        && matches!(
-                            self.outlined(cur_t).elems[x.index()].body,
-                            Body::Choice(_) | Body::Repeat { .. }
-                        )
+                        && match self.outlined(cur_t).elems[x.index()].body {
+                            Body::Repeat { .. } => true,
+                            Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
+                            _ => false,
+                        }
                     {
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
@@ -1212,10 +1220,11 @@ impl<'a> SourceReader<'a> {
                         continue;
                     }
                     if let At::Elem(x) = at
-                        && matches!(
-                            self.outlined(cur_t).elems[x.index()].body,
-                            Body::Choice(_) | Body::Repeat { .. }
-                        )
+                        && match self.outlined(cur_t).elems[x.index()].body {
+                            Body::Repeat { .. } => true,
+                            Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
+                            _ => false,
+                        }
                     {
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
@@ -2010,7 +2019,9 @@ impl<'a> SourceReader<'a> {
                         let ip = self.plan_index(ar, t, scope, expr, display)?;
                         steps.push(Step::Item(Collection::Gathered, ip));
                     }
-                    Body::Choice(cid) if !self.choice(cid).reactive && !after_iface => {
+                    Body::Choice(cid)
+                        if !self.choice(cid).reactive && (!after_iface || iface_single) =>
+                    {
                         let ip = self.plan_index(ar, t, scope, expr, display)?;
                         // Which option a pick is comes from the seed, not a
                         // cell.
@@ -2376,7 +2387,7 @@ impl<'a> SourceReader<'a> {
 }
 
 /// Whether `name`, in any spelling the type takes, is a prop of `ty`.
-fn names_prop(ty: ComponentType, name: &str) -> bool {
+pub(super) fn names_prop(ty: ComponentType, name: &str) -> bool {
     ty.resolve_prop(ty.canonical_prop(name)).is_some()
 }
 

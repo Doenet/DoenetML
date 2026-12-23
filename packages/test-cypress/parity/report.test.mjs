@@ -4,6 +4,7 @@ import {
     randomDrawOnly,
     anonWrapperOnly,
     footnoteAriaOnly,
+    maskedDiffs,
 } from "./report.mjs";
 
 const doc = (dom, extra = {}) => ({
@@ -46,6 +47,18 @@ test("the same lines in another order are an accepted draw, another name isn't",
     );
     assert.equal(randomDrawOnly(doc([b("old", "x²"), b("new", "x^2")])), false);
     assert.equal(randomDrawOnly(doc([t("old", "x"), t("new", "y")])), true);
+});
+
+test("a lorem's paragraph is a p in DoenetViewer and a text in cells", () => {
+    assert.equal(
+        randomDrawOnly(
+            doc([
+                line("old", 'div.para[role=paragraph] "Lorem ipsum"', "p"),
+                line("new", 'div.para[role=paragraph] "Dolor sit"', "text"),
+            ]),
+        ),
+        true,
+    );
 });
 
 test("not a draw: no random content, an element on one side only, or a style", () => {
@@ -127,5 +140,23 @@ test("a footnote button's aria-expanded alone is accepted; other aria isn't", ()
             ]),
         ),
         false,
+    );
+});
+
+test("a span that only holds an error box is masked with the box; other spans aren't", () => {
+    const box = (c) => [
+        line("new", "span", c),
+        line("new", "div", c),
+        line("new", 'div ": invalid attribute"', c),
+        line("new", 'b "Error"', c),
+        line("new", "br", c),
+        line("new", 'em "Found on line 1."', c),
+    ];
+    assert.deepEqual(maskedDiffs(doc(box("sideBySide"))).dom, []);
+    assert.equal(
+        maskedDiffs(
+            doc([line("new", "span", "sideBySide"), line("new", 'p "x"', "p")]),
+        ).dom.length,
+        2,
     );
 });

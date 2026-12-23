@@ -8,6 +8,7 @@
 
 use super::{ComponentType, MAX_PARTS, PropSel};
 use crate::program::{OpSpec, SymKind};
+use crate::style::describe::{Kind as StyleKind, StyleProp};
 
 /// A derived prop: of type `of`, named `name`, the operator `spec` over
 /// the props `args`; or, with `echo`, the attribute of that name as the
@@ -37,6 +38,10 @@ pub(crate) enum Up {
     /// `disabled` of a type with no `disabled` flag (ADR 0122): its
     /// nearest ancestor's flag, else false.
     Disabled,
+    /// A style's text prop (ADR 0126, decision 2): the words of the style
+    /// its `styleNumber` names in the table of its scope, with the style
+    /// attributes it writes over it.
+    Style(crate::style::describe::StyleProp),
 }
 
 /// An attribute echoed where a reference reads it (ADR 0124, 0127): what
@@ -270,6 +275,34 @@ const FUNCTIONS: &[ComponentType] = &[
 /// Every derived prop.
 /// The graphical objects (`GraphicalComponent.js`), whose `layer` is an
 /// integer, 0 where it is no number.
+/// The graphical objects whose number display settings the current core
+/// reads from the attribute, its extend's or a default, never a child's
+/// (`returnNumberDisplayStateVariableDefinitions()`): a point, a graph,
+/// the curves and lines and the polygons, and what extends them.
+const GRAPHICAL_NUMBER_SHOWN: &[ComponentType] = &[
+    ComponentType::Angle,
+    ComponentType::BestFitLine,
+    ComponentType::Circle,
+    ComponentType::CobwebPolyline,
+    ComponentType::Curve,
+    ComponentType::Endpoint,
+    ComponentType::EquilibriumCurve,
+    ComponentType::EquilibriumLine,
+    ComponentType::EquilibriumPoint,
+    ComponentType::Graph,
+    ComponentType::Line,
+    ComponentType::LineSegment,
+    ComponentType::Parabola,
+    ComponentType::Point,
+    ComponentType::Polygon,
+    ComponentType::Polyline,
+    ComponentType::Ray,
+    ComponentType::Rectangle,
+    ComponentType::RegularPolygon,
+    ComponentType::Triangle,
+    ComponentType::Vector,
+];
+
 const LAYERED_GRAPHICAL: &[ComponentType] = &[
     ComponentType::Angle,
     ComponentType::BestFitLine,
@@ -385,7 +418,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     Derived {
         of: &[ComponentType::Number],
         name: "math",
-        spec: OpSpec::Sym(SymKind::NumberAsMath),
+        spec: OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
         args: &["value"],
         echo: None,
         up: None,
@@ -719,12 +752,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     ),
     echo(&[ComponentType::BooleanInput], "prefill", "false"),
     echo(
-        &[
-            ComponentType::CascadeMessage,
-            ComponentType::Conclusion,
-            ComponentType::Introduction,
-            ComponentType::Statement,
-        ],
+        &[ComponentType::CascadeMessage],
         "sectionWideCheckWork",
         "false",
     ),
@@ -843,6 +871,15 @@ pub(crate) const DERIVED: &[Derived] = &[
     // object's an integer, 0 where what is written is no number; a value's
     // a number. The view keeps sending the attribute as written.
     echo_integer(LAYERED_GRAPHICAL, "layer", "0"),
+    // A graphical object's number display settings, as written, else its
+    // extend's, else the current core's defaults; `displayDigits` is 0
+    // where the element writes `displayDecimals`, and `displayDecimals`
+    // -Infinity where it writes `displayDigits` (`plan_display`).
+    echo_integer(GRAPHICAL_NUMBER_SHOWN, "displayDigits", "3"),
+    echo_integer(GRAPHICAL_NUMBER_SHOWN, "displayDecimals", "2"),
+    echo(GRAPHICAL_NUMBER_SHOWN, "displaySmallAsZero", "1e-14"),
+    echo(GRAPHICAL_NUMBER_SHOWN, "padZeros", "false"),
+    echo(GRAPHICAL_NUMBER_SHOWN, "avoidScientificNotation", "false"),
     echo_integer(&[ComponentType::Legend], "layer", "1"),
     echo(LAYERED_VALUES, "layer", "0"),
     // Whether it is a response, as written (ADR 0133): what an award
@@ -881,7 +918,44 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: Some(Up::Disabled),
     },
+    // A style's text props (ADR 0126, decision 2).
+    style_row(EVERY_TYPE, "textColor", StyleProp::TextColor),
+    style_row(EVERY_TYPE, "backgroundColor", StyleProp::BackgroundColor),
+    style_row(
+        EVERY_TYPE,
+        "textStyleDescription",
+        StyleProp::TextStyleDescription,
+    ),
+    style_row(DESCRIBED, "styleDescription", StyleProp::StyleDescription),
+    style_row(
+        DESCRIBED,
+        "styleDescriptionWithNoun",
+        StyleProp::StyleDescriptionWithNoun,
+    ),
+    style_row(
+        CLOSED,
+        "borderStyleDescription",
+        StyleProp::BorderStyleDescription,
+    ),
+    style_row(
+        CLOSED,
+        "fillStyleDescription",
+        StyleProp::FillStyleDescription,
+    ),
 ];
+
+/// The row of a style's text prop `prop` of `of`, named `name`: one
+/// `StyleText` the reference's build makes (`Up::Style`).
+const fn style_row(of: &'static [ComponentType], name: &'static str, prop: StyleProp) -> Derived {
+    Derived {
+        of,
+        name,
+        spec: OpSpec::Sym(SymKind::StyleText { list: 0 }),
+        args: &[],
+        echo: None,
+        up: Some(Up::Style(prop)),
+    }
+}
 
 // A row's place is a `u8` (`PropSel::Derived`).
 const _: () = assert!(DERIVED.len() <= u8::MAX as usize + 1);
@@ -903,6 +977,12 @@ impl Derived {
 /// items' (LISTS-2.3).
 pub(crate) fn of_every_type(name: &str) -> bool {
     DERIVED.iter().any(|d| d.of.is_empty() && d.name == name)
+}
+
+/// Whether row `op` is a flag read up the tree, `hidden` or `disabled`
+/// (ADR 0133): a number shown as a boolean.
+pub(crate) fn up_flag(op: u8) -> bool {
+    matches!(up_of(op), Some(Up::Hidden | Up::Disabled))
 }
 
 /// Row `op`'s reading up the tree, if it reads one.
@@ -1002,3 +1082,69 @@ pub(crate) fn matrix_line(op: u8) -> Option<bool> {
         _ => None,
     }
 }
+
+/// The kind of style description type `ty` has and the noun it names
+/// (ADR 0126, decision 2), as the current core's components ask for
+/// them; none for a type with none.
+pub(crate) fn style_kind(ty: ComponentType) -> Option<(StyleKind, &'static str)> {
+    use ComponentType as C;
+    Some(match ty {
+        C::Line => (StyleKind::Stroke, "line"),
+        C::LineSegment => (StyleKind::Stroke, "line segment"),
+        C::Ray => (StyleKind::Stroke, "ray"),
+        C::Vector | C::VectorList => (StyleKind::Stroke, "vector"),
+        C::Curve => (StyleKind::Stroke, "curve"),
+        C::Function => (StyleKind::Stroke, "function"),
+        C::SlopeField => (StyleKind::Stroke, "slope field"),
+        C::VectorField => (StyleKind::Stroke, "vector field"),
+        C::Parabola => (StyleKind::Stroke, "parabola"),
+        C::Polyline => (StyleKind::Stroke, "polyline"),
+        C::Point | C::PointList => (StyleKind::Marker, "point"),
+        C::Circle => (StyleKind::ClosedShape, "circle"),
+        C::Polygon => (StyleKind::ClosedShape, "polygon"),
+        C::Triangle => (StyleKind::ClosedShape, "triangle"),
+        C::Rectangle => (StyleKind::ClosedShape, "rectangle"),
+        C::RegularPolygon => (StyleKind::ClosedShape, "regular polygon"),
+        C::RegionBetweenCurves | C::RegionBetweenCurveXAxis => (StyleKind::Region, "region"),
+        _ => return None,
+    })
+}
+
+/// The types with a `styleDescription` and `styleDescriptionWithNoun`.
+pub(crate) const DESCRIBED: &[ComponentType] = {
+    use ComponentType as C;
+    &[
+        C::Line,
+        C::LineSegment,
+        C::Ray,
+        C::Vector,
+        C::VectorList,
+        C::Curve,
+        C::Function,
+        C::SlopeField,
+        C::VectorField,
+        C::Parabola,
+        C::Polyline,
+        C::Point,
+        C::PointList,
+        C::Circle,
+        C::Polygon,
+        C::Triangle,
+        C::Rectangle,
+        C::RegularPolygon,
+        C::RegionBetweenCurves,
+        C::RegionBetweenCurveXAxis,
+    ]
+};
+
+/// The types with a `borderStyleDescription` and `fillStyleDescription`.
+pub(crate) const CLOSED: &[ComponentType] = {
+    use ComponentType as C;
+    &[
+        C::Circle,
+        C::Polygon,
+        C::Triangle,
+        C::Rectangle,
+        C::RegularPolygon,
+    ]
+};

@@ -35,11 +35,28 @@ export function isErrorBoxLine(d) {
             d.line === "div")
     );
 }
+/** A bare `span` the prototype adds only to hold an error box: a
+ * sideBySide or stack draws each child in a span of its own, error boxes
+ * included, and DoenetViewer, which has no box there, has no span either. */
+function isBoxWrapper(dom, i) {
+    const d = dom[i];
+    return (
+        d.side === "new" &&
+        d.line === "span" &&
+        dom[i + 1]?.side === "new" &&
+        dom[i + 1].line === "div" &&
+        dom[i + 2]?.side === "new" &&
+        /^div ": /.test(dom[i + 2].line)
+    );
+}
 /** The differences left once every attribute and reference is supported:
  * the DOM lines and styles outside error boxes, the banner and the frame. */
 export function maskedDiffs(r) {
     const dom = r.dom.filter(
-        (d) => !MASK_COMPS.has(d.comp) && !isErrorBoxLine(d),
+        (d, i) =>
+            !MASK_COMPS.has(d.comp) &&
+            !isErrorBoxLine(d) &&
+            !isBoxWrapper(r.dom, i),
     );
     const styles = r.styles.filter((s) => !MASK_COMPS.has(s.comp));
     return { dom, styles, boxes: r.dom.length - dom.length };
@@ -62,6 +79,12 @@ export function maskedSame(r) {
  * core's values, so such a document isn't a failure; it is counted apart
  * and listed. What it can't check: that the draw is from its set, and that
  * it holds through a reload (the round trip checks that). */
+/** The renderer a drawn line counts for. A lorem's paragraph is a `<p>` in
+ * DoenetViewer and a text in the cells view, drawn with the same markup. */
+function drawComp(d) {
+    return d.comp === "text" && /^div\.para\b/.test(d.line) ? "p" : d.comp;
+}
+
 export function randomDrawOnly(r) {
     if (r.failed || !r.random || maskedSame(r)) return false;
     const m = maskedDiffs(r);
@@ -70,14 +93,14 @@ export function randomDrawOnly(r) {
     // place (a card sort's cards, with the names made from them)
     const moved = new Map();
     for (const d of m.dom) {
-        const k = d.comp + "\0" + d.line;
+        const k = drawComp(d) + "\0" + d.line;
         moved.set(k, (moved.get(k) ?? 0) + (d.side === "new" ? 1 : -1));
     }
     if ([...moved.values()].every((v) => v === 0)) return true;
     const count = new Map();
     for (const d of m.dom) {
         if (!/ ".*"$/.test(d.line)) return false;
-        const k = d.comp + "\0" + stripText(d.line);
+        const k = drawComp(d) + "\0" + stripText(d.line);
         count.set(k, (count.get(k) ?? 0) + (d.side === "new" ? 1 : -1));
     }
     return [...count.values()].every((v) => v === 0);

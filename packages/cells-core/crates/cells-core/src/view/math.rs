@@ -145,7 +145,7 @@ fn summary_statistics(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// LaTeX of what a math value's cell holds, a number or an expression
 /// written by the value's number-display settings, as a math writes its
 /// own (`math_latex`); text and blanks as `held_latex` writes them.
-fn displayed_held_latex(r: &mut Reader<'_>, c: CompIdx, cell: CellIdx) -> String {
+pub(crate) fn displayed_held_latex(r: &mut Reader<'_>, c: CompIdx, cell: CellIdx) -> String {
     let v = r.cell(cell);
     match r.doc.value_types.get(cell.index()) {
         Some(ValueType::Math) if !v.is_nan() => {

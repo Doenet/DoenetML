@@ -680,6 +680,16 @@ pub(crate) fn operand_ports(
                 }
             }
             ListEntry::Ref(_) => match (mode, kind) {
+                // A number among maths: the number as math, which a write
+                // through the entry writes back as the number it evaluates
+                // to (LISTS-1.2, #3859).
+                (Mode::Math, ValueKind::Number) => {
+                    let p = operands(ctx, wiring, vec![e], super::PieceKind::Number, false)?[0];
+                    wiring.hidden(Source::computed(
+                        OpSpec::Sym(SymKind::NumberAsMath { writes: true }),
+                        vec![p],
+                    ))
+                }
                 (Mode::Math, _) => {
                     let id = ctx.entry_math(&e).expect("a reference is math");
                     wiring.hidden(Source::sym_expr(id, Post::None))

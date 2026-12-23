@@ -336,8 +336,9 @@ error in place of its iterations.
 
 Text written in `for` is read as math unless `type` says otherwise, so
 `for="2 $t"`, with `t` a `<text>{:dn}`, is an error until it says
-`type="text"`, as above. When `type` is written, every item of `for` must be
-of that type.
+`type="text"`, as above. When `type` is written, an item of another type is
+read as that type, as in a `<list>{:dn}`: with `type="number"`, a
+`<text>{:dn}` holding `5` is the number 5.
 
 ---
 

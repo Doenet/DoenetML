@@ -7,10 +7,6 @@
         "ref": "#3163",
         "reason": "cells-no-default-prop: 'square' has no default prop, so a bare reference to it cannot supply a value"
     },
-    "reference/regularPolygon.mdx#6e75f1d89f": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/regularPolygon.mdx#71e8232c27": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'heptagon' has no prop 'circumRadius'"

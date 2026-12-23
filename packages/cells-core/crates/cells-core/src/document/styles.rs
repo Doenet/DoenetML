@@ -96,6 +96,14 @@ impl Document {
             None => None,
         };
         self.reader_styles = parsed.map(|r| std::sync::Arc::new(r.over(&self.loaded.styles)));
+        // A style's words, read through a reference, follow the reader's
+        // styles too (ADR 0126, decision 2).
+        if !self.built.program.style_texts.is_empty() {
+            let tables = self.style_tables().clone();
+            let built = &mut self.built;
+            built.program.restyle(&tables, &mut built.sym);
+            self.recompute();
+        }
         Ok(())
     }
 

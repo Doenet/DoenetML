@@ -88,6 +88,31 @@ spec! {
         expect { "P.y" = 2.9 }
     }
 
+    // A constraint in a case applies while its case is shown (ADR 0135).
+    case "a constraint in a case applies while its case is shown" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<conditionalContent><case condition="$b"><constrainToGrid/></case></conditionalContent></point></graph>
+                  <booleanInput name="b"/>"#;
+        expect { "P.x" = 1.2, "P.y" = 2.9 }
+        request { "b.value" = 1 }
+        expect { "P.x" = 1, "P.y" = 3 }
+        request { "b.value" = 0 }
+        expect { "P.x" = 1.2, "P.y" = 2.9 }
+    }
+
+    // A constraint's objects in a case: those of the case shown, and
+    // those written beside the choice (ADR 0135).
+    case "a constraint's objects in a case are those of the case shown" {
+        doenet r#"<graph><line name="l" through="(0,0) (1,0)"/><line name="k" through="(0,0) (0,1)"/>
+                  <point name="Q">(1.2,2.9)<constrainTo><conditionalContent><case condition="$b">$l</case><else>$k</else></conditionalContent></constrainTo></point>
+                  <point name="R">(1.2,2.9)<constrainTo>$k <conditionalContent><case condition="$b">$l</case></conditionalContent></constrainTo></point></graph>
+                  <booleanInput name="b"/>"#;
+        expect { "Q.x" = 0, "Q.y" = 2.9, "R.x" = 0, "R.y" = 2.9 }
+        request { "b.value" = 1 }
+        expect { "Q.x" = 1.2, "Q.y" = 0, "R.x" = 0, "R.y" = 2.9 }
+        request { "R.x" = 2, "R.y" = 0.5 }
+        expect { "R.x" = 2, "R.y" = 0 }
+    }
+
     // A target that stands for points (a repeat of them) constrains the
     // point to the nearest of its points.
     case "constrained to the points of a repeat, the nearest of them" {
