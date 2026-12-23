@@ -40,3 +40,21 @@ fn a_labels_text_joins_through_markup() {
     assert_eq!(text(&doc, "p"), "Your answer");
     assert_eq!(text(&doc, "q"), "Your answer");
 }
+
+/// A choice of a `<lorem>` is its words, separated by spaces, as it shows:
+/// its `text`, and the input's `selectedValue` when it is chosen
+/// (CORE-REQUESTS row 79).
+#[test]
+fn a_choice_of_a_lorem_is_its_words() {
+    let mut doc = load(
+        r#"<choiceInput name="ci"><choice name="a"><lorem generateWords="3"/></choice>
+             <choice><lorem generateWords="3"/></choice></choiceInput>
+           <text name="v" extend="$ci.selectedValue"/>"#,
+    )
+    .unwrap();
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0]);
+    let words = text(&doc, "a");
+    assert_eq!(words.split(' ').count(), 3, "{words}");
+    assert_eq!(text(&doc, "v"), words);
+}

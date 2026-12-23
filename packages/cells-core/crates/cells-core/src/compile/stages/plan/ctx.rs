@@ -190,6 +190,25 @@ impl<'a> PlanCtx<'_, 'a> {
                 },
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(t, e, k).component_type;
+                    // One whose items show separated (a `<lorem>`): their
+                    // texts so joined, its `text` (CORE-REQUESTS row 79).
+                    if ty.def().default_prop.is_none()
+                        && matches!(
+                            ty.text_kind(),
+                            Some(crate::components::TextKind::Separated(_))
+                        )
+                        && let Some(sel) = ty.resolve_prop("text")
+                    {
+                        let p = self.p.ar.push_ref(RefPlan::made(
+                            0,
+                            vec![Step::Elem(k)],
+                            Some(crate::compile::ir::RefProp::of(ty, sel)),
+                            RefDisplay::Spelled("(a child)".into()),
+                        ));
+                        let source = self.joined_ref(wiring, p);
+                        parts.push(wiring.hidden(source));
+                        continue;
+                    }
                     // One with no value of its own as it shows in text:
                     // an `<em>` its children's text, a `<q>` that between
                     // its quotes (a choice of `dark <em>blue</em>` is
