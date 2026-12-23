@@ -361,6 +361,7 @@ component_types! {
     SampleRandomNumbers => structure::sample_random_numbers::DEFINITION,
     SelectPrimeNumbers => structure::select_prime_numbers::DEFINITION,
     SamplePrimeNumbers => structure::sample_prime_numbers::DEFINITION,
+    AddedChildren => structure::added_children::DEFINITION,
     ClampFunction => values::function_operators::TAGS["clampFunction"],
     WrapFunctionPeriodic => values::function_operators::TAGS["wrapFunctionPeriodic"],
     BestFitLine => geometry::best_fit_line::DEFINITION,
@@ -1932,6 +1933,17 @@ impl ComponentType {
         )
     }
 
+    /// Whether a component of the type may add children to another, as
+    /// a `<callAction actionName="addChildren">` does (ADR 0138).
+    pub fn adds_children(self) -> bool {
+        matches!(self, ComponentType::CallAction)
+    }
+
+    /// The type of the children an adder adds to its target (ADR 0138).
+    pub fn added_children() -> ComponentType {
+        ComponentType::AddedChildren
+    }
+
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
     pub fn is_sticky_group(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Sticky { .. }))
@@ -2492,6 +2504,8 @@ mod tests {
         // exclude's and combination entry's (#3892).
         // `through_one`: a bare reference to a wrapper of one as one to the
         // component it stands for, an action's target (#4096).
+        // `added_count_ref`: an adder's reference to the count of the
+        // children it adds (ADR 0138).
         // `warn_listing_at_attribute`: a warning at an attribute whose
         // catalog message takes a list (CORE-REQUESTS row 153).
         // `written_as_value` and `notation_math`: an `<m>` written in a
@@ -2523,7 +2537,9 @@ mod tests {
         // is written to it, shown simplified (#4325).
         // `ref_written_content`: a math input's prefillLatex naming an
         // element is that element's literal LaTeX (#2996).
-        const PLAN_CTX_METHODS: usize = 150;
+        // `item_ref`: item `k` of a repeat or a collect whose count is a
+        // cell, an entry of a capped list over it (ADR 0129, amended).
+        const PLAN_CTX_METHODS: usize = 152;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

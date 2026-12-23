@@ -37,4 +37,12 @@ spec! {
         request { "x.value" = 3 }
         expect { "ib.value" = 1 }
     }
+
+    // Its limits as written, read back as a list's text (#2866).
+    case "its limits read back" {
+        doenet r#"<number name="n">7</number><isBetween name="a" limits="1 5">3</isBetween><isBetween name="b" limits="2 $n">3</isBetween><isBetween name="c">3</isBetween>
+                  <text name="t">$a.limits|$b.limits|[$c.limits]</text>"#;
+        expect { "t.value" = "1, 5|2, 7|[]" }
+        diagnostics []
+    }
 }
