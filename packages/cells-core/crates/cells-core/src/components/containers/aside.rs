@@ -17,6 +17,7 @@ component! {
     tags: ["aside"],
     flags: [container, style_scope, collapsible],
     list_item: Section,
+    scored: Aggregates(weight, aggregateScores),
     numbered: Titled(includeParentNumber, label, title_word),
     props {
         number: aggregate(Count, SectionsThrough) { rendered },
@@ -31,7 +32,6 @@ component! {
         notCollapsible: computed(OpSpec::Not, [collapsible]),
         open: computed(OpSpec::Max, [notCollapsible, openState]),
         // Attributes read back as the current core shows them (ADR 0124).
-        sectionWideCheckWork: echo("false"),
         displayDigitsForCreditAchieved: echo("3"),
         includeAutoName: echo("false"),
         includeAutoNumber: echo("false"),
@@ -44,8 +44,27 @@ component! {
         // Its last `<title>` child's text, else "Aside" and its number,
         // as the current core's default title (CORE-REQUESTS 106).
         title: by_planner { text, derived },
+        // Its scoring and check work, as a `<div>`'s (`check_work.rs`):
+        // it aggregates scores only when told to (ADR 0097).
+        creditAchieved: aggregate(Credit, ScoredItems) { score },
+        percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
+        creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems),
+        weight: aggregate(CarriedWeight, ScoredItems),
+        weightWritten: by_planner { private },
+        aggregateScores: by_planner { boolean },
+        sectionWideCheckWork: by_planner { boolean },
+        numSubmissions: by_planner { written_by_action, read_by_action, rendered },
+        maxNumAttempts: by_planner,
+        numAttemptsLeft: by_planner { read_by_action, rendered },
+        suppressAnswerSubmitButtons: by_planner { rendered, boolean },
+        createSubmitAllButton: by_planner { rendered, boolean },
+        justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
+        creditAchievedForCheckWork: by_planner { rendered },
+        showCorrectness: by_planner { boolean },
+        colorCorrectness: by_planner { boolean },
+        colorCorrectnessWritten: by_planner { private, boolean },
     }
-    presentation { postponeRendering }
+    presentation { postponeRendering, colorAnswersSeparately, submitLabel, submitLabelNoCorrectness }
     attributes {
         includeParentNumber: LiteralFlag,
         // Which words its untitled heading shows (ADR 0058), as a
@@ -57,8 +76,19 @@ component! {
         noAutoTitle: LiteralFlag,
         collapsible: Flag(true),
         startOpen: Flag(false),
+        weight: Value,
+        aggregateScores: LiteralFlag,
+        sectionWideCheckWork: OptFlag,
+        maxNumAttempts: Value,
+        showCorrectness: OptFlag,
+        colorCorrectness: OptFlag,
     }
+    actions { submitAllAnswers: submit_all }
     planner: Plan(plan),
+}
+
+fn submit_all(view: &crate::document::ActionView<'_>, _args: &[f64]) -> Vec<crate::tick::Request> {
+    super::check_work::submit_all(view, Props::AT.numAttemptsLeft, Props::AT.numSubmissions)
 }
 
 /// The word an aside's title shows.
@@ -92,11 +122,26 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attrs.noAutoTitle,
     ];
     let at = Props::PORTS;
+    let (w, correctness, aggregate, weight_written) =
+        super::check_work::sectioning_scoring!(ctx, &mut wiring, attrs, at);
     let section_number =
         super::section::section_number(ctx, &mut wiring, at.number, include != 0.0);
     let title = title(ctx, &mut wiring, words);
     wiring.set_planned(Planned {
         sectionNumber: section_number.into(),
+        weightWritten: weight_written,
+        aggregateScores: Wire::constant(f64::from(aggregate)),
+        showCorrectness: correctness.show.into(),
+        colorCorrectness: correctness.color.into(),
+        colorCorrectnessWritten: correctness.color_written.into(),
+        sectionWideCheckWork: w.section_wide,
+        numSubmissions: w.num_submissions,
+        maxNumAttempts: w.max_num_attempts,
+        numAttemptsLeft: w.num_attempts_left,
+        suppressAnswerSubmitButtons: w.suppress,
+        createSubmitAllButton: w.create_button,
+        creditAchievedForCheckWork: w.credit_for_check_work,
+
         title: title.into(),
         includeParentNumber: Wire::constant(include),
         label: Wire::constant(0.0),

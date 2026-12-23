@@ -66,18 +66,6 @@ containers! {
         }
     };
 
-    /// `<introduction>`: the opening block of a division, a `<div>`
-    /// to the numbering: a section inside it is numbered among the
-    /// sections around it (ADR 0054).
-    introduction: ["introduction"] with [passes_divisions];
-
-    /// `<conclusion>`: the closing block of a division, numbered
-    /// through as an `<introduction>` is.
-    conclusion: ["conclusion"] with [passes_divisions];
-
-    /// `<statement>`: the statement of a problem or a theorem,
-    /// numbered through as an `<introduction>` is.
-    statement: ["statement"] with [passes_divisions];
 
     /// `<page>`: the content of one printed page, on screen a block
     /// around its children. Both sequences pass through it (ADR 0058): a
@@ -247,6 +235,7 @@ pub(crate) mod proof {
         /// list items, as every sectioning component does (ADR 0054).
         tags: ["proof"],
         flags: [container, unnumbered_division, style_scope, collapsible],
+        scored: Aggregates(weight, aggregateScores),
         props {
             // Collapsible and closed unless it says otherwise (ADR 0084).
             collapsible: by_planner { rendered },
@@ -259,7 +248,6 @@ pub(crate) mod proof {
             ownNumber: by_planner,
             sectionNumber: by_planner { text },
             // Attributes read back as the current core shows them (ADR 0124).
-            sectionWideCheckWork: echo("false"),
             displayDigitsForCreditAchieved: echo("3"),
             includeAutoName: echo("false"),
             noAutoTitle: echo("false"),
@@ -270,8 +258,33 @@ pub(crate) mod proof {
             // Its last `<title>` child's text, else "Proof" unless its
             // flags leave its name out, as the current core's.
             title: by_planner { text, derived },
+            // Its scoring and check work, as a `<div>`'s (`check_work.rs`):
+            // it aggregates scores only when told to (ADR 0097).
+            creditAchieved: aggregate(Credit, ScoredItems) { score },
+            percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
+            creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems),
+            weight: aggregate(CarriedWeight, ScoredItems),
+            weightWritten: by_planner { private },
+            aggregateScores: by_planner { boolean },
+            sectionWideCheckWork: by_planner { boolean },
+            numSubmissions: by_planner { written_by_action, read_by_action, rendered },
+            maxNumAttempts: by_planner,
+            numAttemptsLeft: by_planner { read_by_action, rendered },
+            suppressAnswerSubmitButtons: by_planner { rendered, boolean },
+            createSubmitAllButton: by_planner { rendered, boolean },
+            justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
+            creditAchievedForCheckWork: by_planner { rendered },
+            showCorrectness: by_planner { boolean },
+            colorCorrectness: by_planner { boolean },
+            colorCorrectnessWritten: by_planner { private, boolean },
         }
-        presentation { boxed, postponeRendering }
+        presentation {
+            boxed,
+            postponeRendering,
+            colorAnswersSeparately,
+            submitLabel,
+            submitLabelNoCorrectness,
+        }
         attributes {
             collapsible: Flag(true),
             startOpen: Flag(false),
@@ -281,8 +294,26 @@ pub(crate) mod proof {
             includeAutoNameIfNoTitle: LiteralFlag,
             noAutoTitle: LiteralFlag,
             renameTo: Text,
+            weight: Value,
+            aggregateScores: LiteralFlag,
+            sectionWideCheckWork: OptFlag,
+            maxNumAttempts: Value,
+            showCorrectness: OptFlag,
+            colorCorrectness: OptFlag,
         }
+        actions { submitAllAnswers: submit_all }
         planner: Plan(plan),
+    }
+
+    fn submit_all(
+        view: &crate::document::ActionView<'_>,
+        _args: &[f64],
+    ) -> Vec<crate::tick::Request> {
+        crate::components::containers::check_work::submit_all(
+            view,
+            Props::AT.numAttemptsLeft,
+            Props::AT.numSubmissions,
+        )
     }
 
     /// Its title, where the document reads it (ADR 0127).
@@ -329,6 +360,13 @@ pub(crate) mod proof {
     pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::Proof);
+        let at = Props::PORTS;
+        let (w, correctness, aggregate, weight_written) = crate::components::containers::check_work::sectioning_scoring!(
+            ctx,
+            &mut wiring,
+            attrs,
+            at
+        );
         let title = title(ctx, &attrs);
         if let Some(boxed) =
             crate::components::containers::section::unwritten_boxed(ctx, "proof", false)?
@@ -341,6 +379,18 @@ pub(crate) mod proof {
             ownNumber: Source::constant(crate::program::MISSING).into(),
             sectionNumber: Source::constant(crate::program::MISSING).into(),
             title: title.into(),
+            weightWritten: weight_written,
+            aggregateScores: Wire::constant(f64::from(aggregate)),
+            showCorrectness: correctness.show.into(),
+            colorCorrectness: correctness.color.into(),
+            colorCorrectnessWritten: correctness.color_written.into(),
+            sectionWideCheckWork: w.section_wide,
+            numSubmissions: w.num_submissions,
+            maxNumAttempts: w.max_num_attempts,
+            numAttemptsLeft: w.num_attempts_left,
+            suppressAnswerSubmitButtons: w.suppress,
+            createSubmitAllButton: w.create_button,
+            creditAchievedForCheckWork: w.credit_for_check_work,
         });
         Ok(wiring)
     }
