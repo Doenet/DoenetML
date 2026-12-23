@@ -168,6 +168,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         a.ymin.is_some(),
         a.ymax.is_some(),
     ];
+    // A bound read from what a reader enters keeps its default while
+    // that isn't a number, with an info at the attribute decided at
+    // compile, there for good (DIAGNOSTICS-2.2, #3072, #3949).
+    for (bound, name, default) in [
+        (&mut a.xmin, "xMin", -10.0),
+        (&mut a.xmax, "xMax", 10.0),
+        (&mut a.ymin, "yMin", -10.0),
+        (&mut a.ymax, "yMax", 10.0),
+    ] {
+        let Some(source) = bound.as_ref() else {
+            continue;
+        };
+        let Some(input) = ctx.input_read_by(source) else {
+            continue;
+        };
+        ctx.info_at_attribute(
+            name,
+            "cells-bound-default",
+            &format!(
+                "`{name}` is read from `{input}`, which a reader enters: while it isn't a number, the graph uses the default, {default}"
+            ),
+        );
+        let read = wiring.hidden(source.clone());
+        *bound = Some(Source::computed_k(OpSpec::NanTo, read, default));
+    }
     let prelim = [
         Wire::attr(attr::xmin, a.xmin.clone()).unwrap_or_else(|| Wire::given_by(attr::xmin, -10.0)),
         Wire::attr(attr::xmax, a.xmax.clone()).unwrap_or_else(|| Wire::given_by(attr::xmax, 10.0)),

@@ -267,8 +267,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<point extend=\"$b.selectedValue\"/>"'
             - 'after step 1 (choose): Error: "b" is a <_error>: a choose step chooses'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$b.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -559,10 +559,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses'
-            - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$a.currentResponse\"/>"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<text extend=\"$a.currentResponse\"/>"'
 ```
 
 ```yaml case
@@ -582,7 +580,6 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 1 (setBoolean): p shows"
             - 'unexpected error cells-unsupported at "<answer name=\"same\"><considerAsResponses>'
-            - 'unexpected error cells-boxed-referent at "<text extend=\"$same.currentResponse\"/>'
 ```
 
 ```yaml case
@@ -1023,8 +1020,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"e\"'
             - 'after the load: unexpected error doenet-e0065 at "<boolean name=\"m\" extend=\"$cc\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"d\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<boolean extend=\"$d.submittedResponse\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<boolean extend=\"$e.submittedResponse\"/>"'
             - "after step 1 (submit): Error"
             - "after the load: unexpected error doenet-e0065 at \"<boolean extend=\\\"$cc\\\"/>\""
 ```
@@ -1116,7 +1111,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "$a1'
             - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when><select><'
-            - 'unexpected error cells-boxed-referent at "<answer name=\"a2\" copy=\"$a1\"/>'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -1136,7 +1130,6 @@ expectedFailures:
         reason: "a select inside a when is refused, so the answer and its copy are error boxes"
         fails:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>'
-            - 'after the load: unexpected error cells-boxed-referent at "<answer name=\"a2\" copy=\"$a\"/>"'
 ```
 
 ### TYPES-2.4: saved state never decides a type

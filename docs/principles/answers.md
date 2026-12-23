@@ -328,7 +328,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'unexpected error cells-unsupported at "<answer name=\"b\"><booleanInput name=\"bi\"/>'
-            - 'unexpected error cells-boxed-referent at "<boolean extend=\"$b.submittedResponse\" />"'
             - 'unexpected error doenet-e0065 at "<boolean extend=\"$b\" />"'
             - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
 ```
@@ -1714,10 +1713,8 @@ expectedFailures:
         ref: "#3665"
         reason: 'an answer type=" videoWatched " is cells-unsupported'
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer type=\" videoWatched \" video=\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v'
-            - 'after the load: unexpected error cells-boxed-referent at "'
 ```
 
 ```yaml case
@@ -3417,8 +3414,7 @@ expectedFailures:
         ref: "#3668"
         reason: "groups that reference each other in a cycle aren't reported as a cycle"
         fails:
-            - 'after the load: no error at "$h"'
-            - 'after the load: no error at "$g"'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3651,9 +3647,8 @@ expectedFailures:
         ref: "#3668"
         reason: "a reference to a math in error is boxed, not missing"
         fails:
-            - 'after the load: shows'
-            - 'after step 4 (submit): shows'
-            - 'unexpected error cells-boxed-referent at "<math copy=\"$m\" name=\"c\"/>'
+            - "after the load: shows"
+            - "after step 4 (submit): shows"
             - 'no info at "<answer name=\"a\">$m</answer>"'
             - 'after step 6 (typeMath): no info at "<answer name=\"b\">$c</answer>"'
 ```
@@ -3735,11 +3730,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a copy of a math in error is cells-boxed-referent, a select in an answer cells-unsupported or bad math, and a copy in an award an empty award"
+        reason: "a copy of a math in error is missing from the response, a select in an answer cells-unsupported or bad math, and a copy in an award an empty award"
         fails:
             - "after the load: cr shows"
-            - 'unexpected error cells-boxed-referent at "<math copy=\"$m5\" name=\"c51\"/>'
-            - 'unexpected error cells-boxed-referent at "<math copy=\"$c51\" name=\"c52\"/>'
             - 'unexpected error cells-bad-math at "<answer name=\"b2\">$s2</answer>'
             - 'unexpected error cells-unsupported at "<answer name=\"b3\">'
             - 'unexpected error cells-unsupported at "<answer name=\"b4\">'
