@@ -20,16 +20,16 @@ switches how its evaluations are computed as the reference changes).
 
 ### evaluate.value: the function at the inputs, the value `$$f(…)` gives
 
-**Statement.** An `<evaluate>` is the function `function` names at the values `input` gives, one
-per variable, written with spaces between them (`input="2 3"`): the value `$$f(2, 3)` gives
+**Statement.** An `<evaluate>` is the function `function` names at the values `input` gives, one per
+variable, written with spaces between them (`input="2 3"`): the value `$$f(2, 3)` gives
 (function.evaluate). A list in `input`, or as the one argument of `$$f(…)`, gives its items, one
 input each, and a tuple is one input (LISTS-1.7). An evaluation given more or fewer inputs than the
-function has variables is a blank, with a warning at it, or an info where a value decides the
-count, as for a list or an input (LISTS-1.7). Outside the function's domain it is a blank, and at
-a symbol it is the formula (function.domain). An input, a variable or a formula written as a
-reference is computed again when it changes (VALUES-1.1), and a reload shows what was shown before
-(SAVING-2.1); an input that is a blank is held as a part of a symbolic evaluation (VALUES-2.3). An
-extend of an evaluate, and a reference to it, are the same value (REFERENCES-1.2).
+function has variables is a blank, as for a list or an input (LISTS-1.7). Outside the function's
+domain it is a blank, and at a symbol it is the formula (function.domain). An input, a variable or a
+formula written as a reference is computed again when it changes (VALUES-1.1), and a reload shows
+what was shown before (SAVING-2.1); an input that is a blank is held as a part of a symbolic
+evaluation (VALUES-2.3). An extend of an evaluate, and a reference to it, are the same value
+(REFERENCES-1.2).
 
 ```yaml case
 name: at a number, at a symbol and at two inputs, as $$f gives, and an extend and a reference are the same value
@@ -273,17 +273,38 @@ steps:
 ```
 
 ```yaml case
+name: a tuple formula holding a math input's value follows it, numerical or symbolic, and so does a point made from an evaluation
+doenetML: |
+    <mathInput name="mi" prefill="2"/>
+    <setup><function name="fn" symbolic="false">(8x sin($mi x), 5x + $mi)</function><function name="fs">(8x sin($mi x), 5x + $mi)</function></setup>
+    <p name="p"><evaluate function="$fn" input="0.5"/>|<evaluate function="$fn" input="1.5"/>|<evaluate function="$fs" input="0.5"/>|<evaluate function="$fs" input="2"/></p>
+    <p name="q"><point name="P">$$fn(3)</point></p>
+expect: { showsOf: [{ name: p, shows: "( 3.37, 4.5 )|( 1.69, 9.5 )|( 3.37, 4.5 )|( 16 \\sin(4), 12 )" }, { name: q, shows: "( -6.71, 17 )" }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "( 3.99, 5.5 )|( -11.73, 10.5 )|( 3.99, 5.5 )|( 16 \\sin(6), 13 )" }, { name: q, shows: "( 9.89, 18 )" }] } }
+expectedFailures:
+    cells:
+        ref: "#NEW-pointeval-cells"
+        reason: "a point whose content is an evaluation is an error, with no coordinates"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">$$fn(3)</point>"'
+            - "after step 1 (typeMath): q shows"
+            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<point name=\"P\">$$fn(3)</point>"'
+```
+
+```yaml case
 name: a symbolic function that expands, as its formula, its input and its variable change
 doenetML: |
     <mathInput name="v" prefill="x"/><mathInput name="u" prefill="3v"/><mathInput name="ff" prefill="ax"/>
     <setup><function name="f" variables="$v" symbolic simplify expand>$ff</function></setup>
-    <p name="p"><m>$$f($u)</m></p>
-expect: { showsOf: [{ name: p, shows: "3 a v" }] }
+    <p name="p"><m>f($u) = $$f($u)</m></p>
+expect: { showsOf: [{ name: p, shows: "f(3 v) = 3 a v" }] }
 steps:
-    - { do: typeMath, name: ff, value: "bx^2", expect: { showsOf: [{ name: p, shows: "9 b v^{2}" }] } }
-    - { do: typeMath, name: u, value: "cq^2", expect: { showsOf: [{ name: p, shows: "b c^{2} q^{4}" }] } }
-    - { do: typeMath, name: v, value: "y", expect: { showsOf: [{ name: p, shows: "b x^{2}" }] } }
-    - { do: typeMath, name: ff, value: "ay+by^2", expect: { showsOf: [{ name: p, shows: "b c^{2} q^{4} + a c q^{2}" }] } }
+    - { do: typeMath, name: ff, value: "bx^2", expect: { showsOf: [{ name: p, shows: "f(3 v) = 9 b v^{2}" }] } }
+    - { do: typeMath, name: u, value: "cq^2", expect: { showsOf: [{ name: p, shows: "f(c q^{2}) = b c^{2} q^{4}" }] } }
+    - { do: typeMath, name: v, value: "y", expect: { showsOf: [{ name: p, shows: "f(c q^{2}) = b x^{2}" }] } }
+    - { do: typeMath, name: ff, value: "ay+by^2", expect: { showsOf: [{ name: p, shows: "f(c q^{2}) = b c^{2} q^{4} + a c q^{2}" }] } }
 ```
 
 ```yaml case
@@ -310,6 +331,60 @@ name: each function's settings, and settings written on the evaluate, on its ext
 doenetML: |
     <setup><function name="f1" displayDigits="5" symbolic="false">100sin(x)</function><function name="f2" displayDecimals="4" symbolic="false">100sin(x)</function><function name="f3" displaySmallAsZero="1E-13" symbolic="false">100sin(x)</function><function name="f4" symbolic="false">100sin(x)</function></setup>
     <mathInput name="i" prefill="1"/>
+    <p name="p1"><evaluate name="e1" function="$f1" input="$i"/> <evaluate extend="$e1"/> <evaluate name="g1" function="$f1" input="$i" displayDigits="6"/> <evaluate extend="$g1"/> <evaluate name="d1" function="$f1" input="$i" displayDecimals="6"/> <evaluate extend="$d1"/> <evaluate name="z1" function="$f1" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z1"/> <m name="m1">$$f1($i)</m> <m extend="$m1"/> $$f1($i)</p>
+    <p name="p2"><evaluate name="e2" function="$f2" input="$i"/> <evaluate extend="$e2"/> <evaluate name="g2" function="$f2" input="$i" displayDigits="6"/> <evaluate extend="$g2"/> <evaluate name="d2" function="$f2" input="$i" displayDecimals="6"/> <evaluate extend="$d2"/> <evaluate name="z2" function="$f2" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z2"/> <m name="m2">$$f2($i)</m> <m extend="$m2"/> $$f2($i)</p>
+    <p name="p3"><evaluate name="e3" function="$f3" input="$i"/> <evaluate extend="$e3"/> <evaluate name="g3" function="$f3" input="$i" displayDigits="6"/> <evaluate extend="$g3"/> <evaluate name="d3" function="$f3" input="$i" displayDecimals="6"/> <evaluate extend="$d3"/> <evaluate name="z3" function="$f3" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z3"/> <m name="m3">$$f3($i)</m> <m extend="$m3"/> $$f3($i)</p>
+    <p name="p4"><evaluate name="e4" function="$f4" input="$i"/> <evaluate extend="$e4"/> <evaluate name="g4" function="$f4" input="$i" displayDigits="6"/> <evaluate extend="$g4"/> <evaluate name="d4" function="$f4" input="$i" displayDecimals="6"/> <evaluate extend="$d4"/> <evaluate name="z4" function="$f4" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z4"/> <m name="m4">$$f4($i)</m> <m extend="$m4"/> $$f4($i)</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "84.147 84.147 84.1471 84.1471 84.147098 84.147098 84.147 84.147 84.147 84.147 84.147" }
+        - { name: p2, shows: "84.1471 84.1471 84.1471 84.1471 84.147098 84.147098 84.1471 84.1471 84.1471 84.1471 84.1471" }
+        - { name: p3, shows: "84.15 84.15 84.1471 84.1471 84.147098 84.147098 84.15 84.15 84.15 84.15 84.15" }
+        - { name: p4, shows: "84.15 84.15 84.1471 84.1471 84.147098 84.147098 84.15 84.15 84.15 84.15 84.15" }
+steps:
+    - do: typeMath
+      name: i
+      value: "\\pi"
+      expect:
+          showsOf:
+              - { name: p1, shows: "1.2246 10^{-14} 1.2246 10^{-14} 1.22465 10^{-14} 1.22465 10^{-14} 0 0 0 0 1.2246 10^{-14} 1.2246 10^{-14} 1.2246 10^{-14}" }
+              - { name: p2, shows: "0 0 1.22465 10^{-14} 1.22465 10^{-14} 0 0 0 0 0 0 0" }
+              - { name: p3, shows: "0 0 0 0 0 0 0 0 0 0 0" }
+              - { name: p4, shows: "1.22 10^{-14} 1.22 10^{-14} 1.22465 10^{-14} 1.22465 10^{-14} 0 0 0 0 1.22 10^{-14} 1.22 10^{-14} 1.22 10^{-14}" }
+```
+
+```yaml case
+name: settings written on an extend of an evaluate, and on an extend of that, win over its source's
+doenetML: |
+    <setup><function name="f1" displayDigits="5" symbolic="false">100sin(x)</function><function name="f2" displayDecimals="4" symbolic="false">100sin(x)</function><function name="f3" displaySmallAsZero="1E-13" symbolic="false">100sin(x)</function><function name="f4" symbolic="false">100sin(x)</function></setup>
+    <mathInput name="i" prefill="1"/>
+    <p name="p1"><evaluate name="e1" function="$f1" input="$i"/> <evaluate name="g1" extend="$e1" displayDigits="6"/> <evaluate name="d1" extend="$e1" displayDecimals="6"/> <evaluate extend="$e1" displaySmallAsZero="1E-13"/> <evaluate extend="$d1" displayDigits="6"/> <evaluate extend="$g1" displayDecimals="6"/> <evaluate extend="$g1" displayDigits="8"/> <evaluate extend="$d1" displayDecimals="7"/> <evaluate name="z1" function="$f1" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z1" displaySmallAsZero="0"/> <evaluate name="b1" function="$f1" input="$i" displayDigits="6"/> <evaluate extend="$b1" displayDigits="8"/> <evaluate extend="$b1" displayDecimals="6"/> <evaluate name="c1" function="$f1" input="$i" displayDecimals="6"/> <evaluate extend="$c1" displayDecimals="7"/> <evaluate extend="$c1" displayDigits="6"/></p>
+    <p name="p2"><evaluate name="e2" function="$f2" input="$i"/> <evaluate name="g2" extend="$e2" displayDigits="6"/> <evaluate name="d2" extend="$e2" displayDecimals="6"/> <evaluate extend="$e2" displaySmallAsZero="1E-13"/> <evaluate extend="$d2" displayDigits="6"/> <evaluate extend="$g2" displayDecimals="6"/> <evaluate extend="$g2" displayDigits="8"/> <evaluate extend="$d2" displayDecimals="7"/> <evaluate name="z2" function="$f2" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z2" displaySmallAsZero="0"/> <evaluate name="b2" function="$f2" input="$i" displayDigits="6"/> <evaluate extend="$b2" displayDigits="8"/> <evaluate extend="$b2" displayDecimals="6"/> <evaluate name="c2" function="$f2" input="$i" displayDecimals="6"/> <evaluate extend="$c2" displayDecimals="7"/> <evaluate extend="$c2" displayDigits="6"/></p>
+    <p name="p3"><evaluate name="e3" function="$f3" input="$i"/> <evaluate name="g3" extend="$e3" displayDigits="6"/> <evaluate name="d3" extend="$e3" displayDecimals="6"/> <evaluate extend="$e3" displaySmallAsZero="1E-13"/> <evaluate extend="$d3" displayDigits="6"/> <evaluate extend="$g3" displayDecimals="6"/> <evaluate extend="$g3" displayDigits="8"/> <evaluate extend="$d3" displayDecimals="7"/> <evaluate name="z3" function="$f3" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z3" displaySmallAsZero="0"/> <evaluate name="b3" function="$f3" input="$i" displayDigits="6"/> <evaluate extend="$b3" displayDigits="8"/> <evaluate extend="$b3" displayDecimals="6"/> <evaluate name="c3" function="$f3" input="$i" displayDecimals="6"/> <evaluate extend="$c3" displayDecimals="7"/> <evaluate extend="$c3" displayDigits="6"/></p>
+    <p name="p4"><evaluate name="e4" function="$f4" input="$i"/> <evaluate name="g4" extend="$e4" displayDigits="6"/> <evaluate name="d4" extend="$e4" displayDecimals="6"/> <evaluate extend="$e4" displaySmallAsZero="1E-13"/> <evaluate extend="$d4" displayDigits="6"/> <evaluate extend="$g4" displayDecimals="6"/> <evaluate extend="$g4" displayDigits="8"/> <evaluate extend="$d4" displayDecimals="7"/> <evaluate name="z4" function="$f4" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z4" displaySmallAsZero="0"/> <evaluate name="b4" function="$f4" input="$i" displayDigits="6"/> <evaluate extend="$b4" displayDigits="8"/> <evaluate extend="$b4" displayDecimals="6"/> <evaluate name="c4" function="$f4" input="$i" displayDecimals="6"/> <evaluate extend="$c4" displayDecimals="7"/> <evaluate extend="$c4" displayDigits="6"/></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "84.147 84.1471 84.147098 84.147 84.1471 84.147098 84.147098 84.1470985 84.147 84.147 84.1471 84.147098 84.147098 84.147098 84.1470985 84.1471" }
+        - { name: p2, shows: "84.1471 84.1471 84.147098 84.1471 84.1471 84.147098 84.147098 84.1470985 84.1471 84.1471 84.1471 84.147098 84.147098 84.147098 84.1470985 84.1471" }
+        - { name: p3, shows: "84.15 84.1471 84.147098 84.15 84.1471 84.147098 84.147098 84.1470985 84.15 84.15 84.1471 84.147098 84.147098 84.147098 84.1470985 84.1471" }
+        - { name: p4, shows: "84.15 84.1471 84.147098 84.15 84.1471 84.147098 84.147098 84.1470985 84.15 84.15 84.1471 84.147098 84.147098 84.147098 84.1470985 84.1471" }
+steps:
+    - do: typeMath
+      name: i
+      value: "\\pi"
+      expect:
+          showsOf:
+              - { name: p1, shows: "1.2246 10^{-14} 1.22465 10^{-14} 0 0 1.22465 10^{-14} 0 1.2246468 10^{-14} 0 0 1.2246 10^{-14} 1.22465 10^{-14} 1.2246468 10^{-14} 0 0 0 1.22465 10^{-14}" }
+              - { name: p2, shows: "0 1.22465 10^{-14} 0 0 1.22465 10^{-14} 0 1.2246468 10^{-14} 0 0 0 1.22465 10^{-14} 1.2246468 10^{-14} 0 0 0 1.22465 10^{-14}" }
+              - { name: p3, shows: "0 0 0 0 0 0 0 0 0 1.22 10^{-14} 0 0 0 0 0 0" }
+              - { name: p4, shows: "1.22 10^{-14} 1.22465 10^{-14} 0 0 1.22465 10^{-14} 0 1.2246468 10^{-14} 0 0 1.22 10^{-14} 1.22465 10^{-14} 1.2246468 10^{-14} 0 0 0 1.22465 10^{-14}" }
+```
+
+```yaml case
+name: a function's settings taken along a chain of extends
+doenetML: |
+    <setup><function extend="$f2" displayDigits="5" name="f1"/><function extend="$f4" displayDecimals="4" name="f2"/><function displaySmallAsZero="1E-13" name="f3" symbolic="false">100sin(x)</function><function extend="$f3" displaySmallAsZero="0" name="f4"/></setup>
+    <mathInput name="i" prefill="1"/>
     <p name="p1"><evaluate name="e1" function="$f1" input="$i"/> <evaluate extend="$e1"/> <evaluate name="g1" function="$f1" input="$i" displayDigits="6"/> <evaluate extend="$g1"/> <evaluate name="d1" function="$f1" input="$i" displayDecimals="6"/> <evaluate extend="$d1"/> <evaluate name="z1" function="$f1" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z1"/> <m name="m1">$$f1($i)</m> <m extend="$m1"/></p>
     <p name="p2"><evaluate name="e2" function="$f2" input="$i"/> <evaluate extend="$e2"/> <evaluate name="g2" function="$f2" input="$i" displayDigits="6"/> <evaluate extend="$g2"/> <evaluate name="d2" function="$f2" input="$i" displayDecimals="6"/> <evaluate extend="$d2"/> <evaluate name="z2" function="$f2" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z2"/> <m name="m2">$$f2($i)</m> <m extend="$m2"/></p>
     <p name="p3"><evaluate name="e3" function="$f3" input="$i"/> <evaluate extend="$e3"/> <evaluate name="g3" function="$f3" input="$i" displayDigits="6"/> <evaluate extend="$g3"/> <evaluate name="d3" function="$f3" input="$i" displayDecimals="6"/> <evaluate extend="$d3"/> <evaluate name="z3" function="$f3" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z3"/> <m name="m3">$$f3($i)</m> <m extend="$m3"/></p>
@@ -330,58 +405,4 @@ steps:
               - { name: p2, shows: "0 0 1.22465 10^{-14} 1.22465 10^{-14} 0 0 0 0 0 0" }
               - { name: p3, shows: "0 0 0 0 0 0 0 0 0 0" }
               - { name: p4, shows: "1.22 10^{-14} 1.22 10^{-14} 1.22465 10^{-14} 1.22465 10^{-14} 0 0 0 0 1.22 10^{-14} 1.22 10^{-14}" }
-```
-
-```yaml case
-name: settings written on an extend of an evaluate, and on an extend of that, win over its source's
-doenetML: |
-    <setup><function name="f1" displayDigits="5" symbolic="false">100sin(x)</function><function name="f2" displayDecimals="4" symbolic="false">100sin(x)</function><function name="f3" displaySmallAsZero="1E-13" symbolic="false">100sin(x)</function><function name="f4" symbolic="false">100sin(x)</function></setup>
-    <mathInput name="i" prefill="1"/>
-    <p name="p1"><evaluate name="e1" function="$f1" input="$i"/> <evaluate name="g1" extend="$e1" displayDigits="6"/> <evaluate name="d1" extend="$e1" displayDecimals="6"/> <evaluate extend="$e1" displaySmallAsZero="1E-13"/> <evaluate extend="$d1" displayDigits="6"/> <evaluate extend="$g1" displayDecimals="6"/> <evaluate extend="$g1" displayDigits="8"/> <evaluate extend="$d1" displayDecimals="7"/> <evaluate name="z1" function="$f1" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z1" displaySmallAsZero="0"/></p>
-    <p name="p2"><evaluate name="e2" function="$f2" input="$i"/> <evaluate name="g2" extend="$e2" displayDigits="6"/> <evaluate name="d2" extend="$e2" displayDecimals="6"/> <evaluate extend="$e2" displaySmallAsZero="1E-13"/> <evaluate extend="$d2" displayDigits="6"/> <evaluate extend="$g2" displayDecimals="6"/> <evaluate extend="$g2" displayDigits="8"/> <evaluate extend="$d2" displayDecimals="7"/> <evaluate name="z2" function="$f2" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z2" displaySmallAsZero="0"/></p>
-    <p name="p3"><evaluate name="e3" function="$f3" input="$i"/> <evaluate name="g3" extend="$e3" displayDigits="6"/> <evaluate name="d3" extend="$e3" displayDecimals="6"/> <evaluate extend="$e3" displaySmallAsZero="1E-13"/> <evaluate extend="$d3" displayDigits="6"/> <evaluate extend="$g3" displayDecimals="6"/> <evaluate extend="$g3" displayDigits="8"/> <evaluate extend="$d3" displayDecimals="7"/> <evaluate name="z3" function="$f3" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z3" displaySmallAsZero="0"/></p>
-    <p name="p4"><evaluate name="e4" function="$f4" input="$i"/> <evaluate name="g4" extend="$e4" displayDigits="6"/> <evaluate name="d4" extend="$e4" displayDecimals="6"/> <evaluate extend="$e4" displaySmallAsZero="1E-13"/> <evaluate extend="$d4" displayDigits="6"/> <evaluate extend="$g4" displayDecimals="6"/> <evaluate extend="$g4" displayDigits="8"/> <evaluate extend="$d4" displayDecimals="7"/> <evaluate name="z4" function="$f4" input="$i" displaySmallAsZero="1E-13"/> <evaluate extend="$z4" displaySmallAsZero="0"/></p>
-expect:
-    showsOf:
-        - { name: p1, shows: "84.147 84.1471 84.147098 84.147 84.1471 84.147098 84.147098 84.1470985 84.147 84.147" }
-        - { name: p2, shows: "84.1471 84.1471 84.147098 84.1471 84.1471 84.147098 84.147098 84.1470985 84.1471 84.1471" }
-        - { name: p3, shows: "84.15 84.1471 84.147098 84.15 84.1471 84.147098 84.147098 84.1470985 84.15 84.15" }
-        - { name: p4, shows: "84.15 84.1471 84.147098 84.15 84.1471 84.147098 84.147098 84.1470985 84.15 84.15" }
-steps:
-    - do: typeMath
-      name: i
-      value: "\\pi"
-      expect:
-          showsOf:
-              - { name: p1, shows: "1.2246 10^{-14} 1.22465 10^{-14} 0 0 1.22465 10^{-14} 0 1.2246468 10^{-14} 0 0 1.2246 10^{-14}" }
-              - { name: p2, shows: "0 1.22465 10^{-14} 0 0 1.22465 10^{-14} 0 1.2246468 10^{-14} 0 0 0" }
-              - { name: p3, shows: "0 0 0 0 0 0 0 0 0 1.22 10^{-14}" }
-              - { name: p4, shows: "1.22 10^{-14} 1.22465 10^{-14} 0 0 1.22465 10^{-14} 0 1.2246468 10^{-14} 0 0 1.22 10^{-14}" }
-```
-
-```yaml case
-name: a function's settings taken along a chain of extends
-doenetML: |
-    <setup><function extend="$f2" displayDigits="5" name="f1"/><function extend="$f4" displayDecimals="4" name="f2"/><function displaySmallAsZero="1E-13" name="f3" symbolic="false">100sin(x)</function><function extend="$f3" displaySmallAsZero="0" name="f4"/></setup>
-    <mathInput name="i" prefill="1"/>
-    <p name="p1"><evaluate name="e1" function="$f1" input="$i"/> <evaluate extend="$e1"/> <evaluate function="$f1" input="$i" displayDigits="6"/> <evaluate function="$f1" input="$i" displayDecimals="6"/> <evaluate function="$f1" input="$i" displaySmallAsZero="1E-13"/> <m name="m1">$$f1($i)</m> <m extend="$m1"/></p>
-    <p name="p2"><evaluate name="e2" function="$f2" input="$i"/> <evaluate extend="$e2"/> <evaluate function="$f2" input="$i" displayDigits="6"/> <evaluate function="$f2" input="$i" displayDecimals="6"/> <evaluate function="$f2" input="$i" displaySmallAsZero="1E-13"/> <m name="m2">$$f2($i)</m> <m extend="$m2"/></p>
-    <p name="p3"><evaluate name="e3" function="$f3" input="$i"/> <evaluate extend="$e3"/> <evaluate function="$f3" input="$i" displayDigits="6"/> <evaluate function="$f3" input="$i" displayDecimals="6"/> <evaluate function="$f3" input="$i" displaySmallAsZero="1E-13"/> <m name="m3">$$f3($i)</m> <m extend="$m3"/></p>
-    <p name="p4"><evaluate name="e4" function="$f4" input="$i"/> <evaluate extend="$e4"/> <evaluate function="$f4" input="$i" displayDigits="6"/> <evaluate function="$f4" input="$i" displayDecimals="6"/> <evaluate function="$f4" input="$i" displaySmallAsZero="1E-13"/> <m name="m4">$$f4($i)</m> <m extend="$m4"/></p>
-expect:
-    showsOf:
-        - { name: p1, shows: "84.147 84.147 84.1471 84.147098 84.147 84.147 84.147" }
-        - { name: p2, shows: "84.1471 84.1471 84.1471 84.147098 84.1471 84.1471 84.1471" }
-        - { name: p3, shows: "84.15 84.15 84.1471 84.147098 84.15 84.15 84.15" }
-        - { name: p4, shows: "84.15 84.15 84.1471 84.147098 84.15 84.15 84.15" }
-steps:
-    - do: typeMath
-      name: i
-      value: "\\pi"
-      expect:
-          showsOf:
-              - { name: p1, shows: "1.2246 10^{-14} 1.2246 10^{-14} 1.22465 10^{-14} 0 0 1.2246 10^{-14} 1.2246 10^{-14}" }
-              - { name: p2, shows: "0 0 1.22465 10^{-14} 0 0 0 0" }
-              - { name: p3, shows: "0 0 0 0 0 0 0" }
-              - { name: p4, shows: "1.22 10^{-14} 1.22 10^{-14} 1.22465 10^{-14} 0 0 1.22 10^{-14} 1.22 10^{-14}" }
 ```
