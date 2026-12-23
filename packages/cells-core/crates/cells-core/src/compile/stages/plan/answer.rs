@@ -482,6 +482,7 @@ impl<'a> Planning<'a> {
                 one_input,
             )?;
             wiring.set_public_sources(props);
+            self.keep_given(t, e, &wiring);
             self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
             return Ok(());
         }
@@ -555,6 +556,7 @@ impl<'a> Planning<'a> {
             one_input,
         )?;
         wiring.set_public_sources(props);
+        self.keep_given(t, e, &wiring);
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())
     }
@@ -674,6 +676,19 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The named givens an answer's wiring holds in hidden ports (its
+    /// capped literal `maxNumAttempts`), for saved state to name them by
+    /// (#3786).
+    fn keep_given(&mut self, t: TemplateId, e: ElemId, wiring: &ElemWiring) {
+        if !wiring.given().is_empty() {
+            self.planned
+                .given
+                .entry((t, e))
+                .or_default()
+                .extend(wiring.given().iter().map(|(&k, &v)| (k, v)));
+        }
+    }
+
     fn answer_props(
         &mut self,
         t: TemplateId,
@@ -698,6 +713,16 @@ impl<'a> Planning<'a> {
                 None,
             )?),
             None => None,
+        };
+        // A literal under the host's cap is held in a hidden port, which
+        // saved state names by the attribute, so a write to it is kept
+        // through a reload (#3786).
+        let max = match max {
+            Some(Source::Leaf(Leaf::Given(v))) if self.host.max_num_attempts.is_some() => {
+                let id = GivenId::Attr(Attr::declared("maxNumAttempts", u8::MAX), 0);
+                Some(Source::own(wiring.hidden_wire(Wire::given(id, v))))
+            }
+            max => max,
         };
         // Under the host's cap (#2498).
         let max = crate::components::containers::check_work::capped_max(
@@ -1954,6 +1979,7 @@ impl<'a> Planning<'a> {
             true,
         )?;
         wiring.set_public_sources(props);
+        self.keep_given(t, e, &wiring);
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())
     }
@@ -2232,6 +2258,7 @@ impl<'a> Planning<'a> {
                 true,
             )?;
             wiring.set_public_sources(props);
+            self.keep_given(t, e, &wiring);
             self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
             return Ok(());
         }
@@ -2361,6 +2388,7 @@ impl<'a> Planning<'a> {
             true,
         )?;
         wiring.set_public_sources(props);
+        self.keep_given(t, e, &wiring);
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())
     }
@@ -2603,6 +2631,7 @@ impl<'a> Planning<'a> {
             true,
         )?;
         wiring.set_public_sources(props);
+        self.keep_given(t, e, &wiring);
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())
     }
@@ -3118,14 +3147,50 @@ impl<'a> Planning<'a> {
             // A comparison (`$mi > 2`): the boolean it is, 1 or 0, as the
             // current core reads a credit (VALUES, "credit takes a
             // boolean").
+            // So is one of logic (`$t and not $f`, #3759).
             Some(c)
                 if d.attr_children(c).iter().any(|&n| {
-                    d.kind(n) == NodeKind::Text && d.str(n).contains(['<', '>', '=', '≠', '≤', '≥'])
+                    d.kind(n) == NodeKind::Text && super::ctx::reads_as_condition(d.str(n))
                 }) =>
             {
                 let nodes = d.attr_children(c).to_vec();
                 let port = self.plan_condition(t, a, wiring, &nodes)?;
                 Source::alias(Arg::Own(port))
+            }
+            // Text alone that is no number (`credit="abc"`): no credit,
+            // a warning at it (#3734).
+            Some(c)
+                if d.attr_children(c)
+                    .iter()
+                    .all(|&n| d.kind(n) == NodeKind::Text)
+                    && self.rd.attr_text(c).is_some_and(|t| {
+                        let t = t.trim();
+                        // `true` and `false` are a boolean credit, 1 or 0.
+                        !t.is_empty()
+                            && t.parse::<f64>().is_err()
+                            && !t.eq_ignore_ascii_case("true")
+                            && !t.eq_ignore_ascii_case("false")
+                    }) =>
+            {
+                let value = self.rd.attr_text(c).unwrap_or_default().trim().to_string();
+                let at = els
+                    .iter()
+                    .copied()
+                    .find(|&el| d.attr_peek(el, "credit").is_some())
+                    .unwrap_or(NodeId::NONE);
+                let tag = d.str(at).to_string();
+                let mut warning = crate::diagnostics::Diagnostic::warning(
+                    "doenet-w0271",
+                    Some(at),
+                    format!(
+                        "The `credit` `{value}` is not a number, so this `<{tag}>` gives no credit. Write a number from 0 to 1."
+                    ),
+                );
+                warning.attribute = Some("credit".to_string());
+                warning.args =
+                    crate::diagnostics::texts([("value", value), ("componentType", tag)]);
+                self.ar.warnings.push(warning);
+                Source::given(0.0)
             }
             Some(c) => {
                 self.rd

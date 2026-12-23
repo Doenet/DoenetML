@@ -1,5 +1,5 @@
 {
-    "note": "Criterion 6: the cells viewer no slower than the JS viewer. The 8 ms tolerance on drag, action, key and Enter covers the Enter gap on homework and lesson (+2 to +6 ms) and textbook's bridge cost; it drops to 0 once those gaps close.",
+    "note": "Criterion 6: the cells viewer no slower than the JS viewer. The 8 ms tolerance on drag, action, key and Enter covers the Enter gap on homework and lesson (+2 to +6 ms) and textbook's bridge cost; it drops to 0 once those gaps close. bundle_brotli_bytes raised from 3755400 to 4000000 on 2026-12-23 under #4057's \"Budgets may rise\": the cells page measured 3.72 MB, all of the growth in wasm code spread across the parity work (no single culprit); to be revisited after the exit criteria.",
     "kinds": {
         "first render": { "max_ratio": 1.0, "tolerance_ms": 0, "min_ms": 100 },
         "drag": { "max_ratio": 1.0, "tolerance_ms": 8, "min_ms": 8 },
@@ -7,5 +7,5 @@
         "key": { "max_ratio": 1.0, "tolerance_ms": 8, "min_ms": 8 },
         "Enter": { "max_ratio": 1.0, "tolerance_ms": 8, "min_ms": 8 }
     },
-    "bundle_brotli_bytes": 3755400
+    "bundle_brotli_bytes": 4000000
 }

@@ -62,6 +62,15 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: display,
+        // How it evaluates, as the current core's: one input, its first
+        // piece's outputs (else one), and symbolic unless written false.
+        symbolic: by_planner,
+        numInputs: by_planner,
+        numOutputs: by_planner,
+        // Its variable as one math cell, which `variables` lists.
+        variablesExpr: by_planner,
+        // Its label as text (INHERITANCE-1.9), as a `<function>`'s.
+        label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         xScale: echo("1"),
         yScale: echo("1"),
@@ -72,10 +81,14 @@ component! {
     alternate_names {
         formula: expr,
     }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth, applyStyleToLabel }
     attributes {
         domain: Math,
         xscale: Scalar,
         variables: Entries,
+        variable: Entries,
+        symbolic: Bool(true),
     }
     planner: Plan(plan),
 }
@@ -91,10 +104,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let children = ctx.children_playing(Role::Function);
     // Its variable: the one `variables` names, else its first piece's,
     // else `x` (ADR 0104).
-    let written = curve::variables_of(ctx, "variables", attrs.variables.clone())?
+    let (name, written) = if attrs.variables.is_empty() {
+        ("variable", attrs.variable.clone())
+    } else {
+        ("variables", attrs.variables.clone())
+    };
+    let written = curve::variables_of(ctx, name, written)?
         .into_iter()
         .next()
         .flatten();
+    let num_outputs = match children.first() {
+        Some(first) => Wire::from(first.port(fp.numOutputs)),
+        None => Wire::constant(1.0),
+    };
     let variable = match (written, children.first()) {
         (Some(v), _) => v.wire,
         (None, Some(first)) => Wire::from(first.port(fp.variable)),
@@ -188,6 +210,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         globalInfimum: extrema.global_infimum,
         globalMaximum: extrema.global_maximum,
         globalSupremum: extrema.global_supremum,
+        symbolic: Wire::constant(if attrs.symbolic { 1.0 } else { 0.0 }),
+        numInputs: Wire::constant(1.0),
+        numOutputs: num_outputs,
+        variablesExpr: Wire::own(at.variable),
     });
     Ok(wiring)
 }
