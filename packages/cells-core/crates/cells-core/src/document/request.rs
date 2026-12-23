@@ -229,6 +229,12 @@ impl Document {
             &finite_groups,
         );
         tick.dropped.extend(inv.dropped);
+        let exact = inv.exact;
+        let maths = if exact.is_empty() {
+            Default::default()
+        } else {
+            self.math_value_cells()
+        };
         let mut writes = inv.writes;
         // An answer whose credit depends on what the tick changes was not
         // just submitted (ADR 0097).
@@ -260,6 +266,20 @@ impl Document {
                 newly_touched.push(at);
             }
         }
+        // A write clears the exact number its cell had; one a reader typed
+        // into a `<math>` lowered to numbers sets it (ADR 0141).
+        if !self.built.exact.is_empty() {
+            for &(cell, _) in &writes {
+                self.built.exact.remove(&cell);
+            }
+        }
+        if !exact.is_empty() {
+            for (cell, h) in exact {
+                if maths.contains(&cell) {
+                    self.built.exact.insert(cell, h);
+                }
+            }
+        }
         for (cell, value) in writes {
             let old = cell_value(&self.built.cells, cell);
             if value != old && !(value.is_nan() && old.is_nan()) {
@@ -288,6 +308,7 @@ impl Document {
                         &mut tick.changed,
                     ),
             }
+            self.carry_exact();
             if !self.structure_settled() {
                 match self.rebuild() {
                     Ok(passes) => {
@@ -500,4 +521,86 @@ fn cell_value(cells: &[f64], cell: CellIdx) -> f64 {
 )]
 fn write_cell(cells: &mut [f64], cell: CellIdx, value: f64) {
     cells[cell.index()] = value;
+}
+
+impl Document {
+    /// The value cell of each math, a type with an expression and its
+    /// text as written (`expr`, `written`): where an exact number a reader
+    /// types may be kept (ADR 0141). A `<number>`'s is a number.
+    fn math_value_cells(&self) -> crate::fx::HashSet<CellIdx> {
+        (0..self.n_components() as u32)
+            .map(CompIdx::new)
+            .filter_map(|c| {
+                let ty = self.component_type(c);
+                ty.prop_index("written")?;
+                ty.prop_index("expr")?;
+                self.comp_cells(c).get(ty.prop_index("value")?).copied()
+            })
+            .collect()
+    }
+
+    /// Exact numbers carried forward through a tick's recompute (ADR 0141):
+    /// one whose number its cell no longer holds is dropped, and scalar
+    /// arithmetic over cells with one computes its output's in the engine.
+    /// Nothing runs while no reader has typed one.
+    pub(super) fn carry_exact(&mut self) {
+        use crate::program::Op;
+        use crate::sym::Handle;
+        if self.built.exact.is_empty() {
+            return;
+        }
+        let close = |a: f64, b: f64| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0);
+        let engine = &mut self.math.engine;
+        let cells = &self.built.cells;
+        let exact = &mut self.built.exact;
+        exact.retain(|c, h| {
+            cells
+                .get(c.index())
+                .is_some_and(|&v| close(engine.evaluate(Handle::new(*h), None), v))
+        });
+        for ins in &self.built.program.instrs {
+            let ops: Option<(char, CellIdx, Option<CellIdx>)> = match ins.op {
+                Op::Add(a, b) => Some(('+', a, Some(b))),
+                Op::Sub(a, b) => Some(('-', a, Some(b))),
+                Op::Mul(a, b) => Some(('*', a, Some(b))),
+                Op::Div(a, b) => Some(('/', a, Some(b))),
+                Op::RSub(a, b) => Some(('-', b, Some(a))),
+                Op::RDiv(a, b) => Some(('/', b, Some(a))),
+                Op::Negate(a) => Some(('n', a, None)),
+                Op::Copy(a) | Op::Shown(a) => Some(('=', a, None)),
+                _ => None,
+            };
+            let out = ins.out;
+            let Some((op, a, b)) = ops else {
+                exact.remove(&out);
+                continue;
+            };
+            let any = exact.contains_key(&a) || b.is_some_and(|b| exact.contains_key(&b));
+            if !any {
+                exact.remove(&out);
+                continue;
+            }
+            let arg = |c: CellIdx| {
+                (
+                    exact.get(&c).map(|&h| Handle::new(h)),
+                    cells.get(c.index()).copied().unwrap_or(f64::NAN),
+                )
+            };
+            let h = match (op, b) {
+                ('=', _) => exact.get(&a).map(|&h| Handle::new(h)),
+                ('n', _) => engine.exact_arith('n', arg(a), (None, f64::NAN)),
+                (op, Some(b)) => engine.exact_arith(op, arg(a), arg(b)),
+                _ => None,
+            };
+            let v = cells.get(out.index()).copied().unwrap_or(f64::NAN);
+            match h {
+                Some(h) if close(engine.evaluate(h, None), v) => {
+                    exact.insert(out, h.get());
+                }
+                _ => {
+                    exact.remove(&out);
+                }
+            }
+        }
+    }
 }
