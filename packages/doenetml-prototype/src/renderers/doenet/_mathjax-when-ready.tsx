@@ -207,8 +207,9 @@ function AsyncMath({
 
 /**
  * The math typeset synchronously, in the layout phase, each time it
- * changes, or, `deferred`, asynchronously. Its span's content is MathJax's
- * alone: React draws it empty and this puts the LaTeX in and typesets it.
+ * changes, or, `deferred`, asynchronously; a value MathJax can't typeset
+ * synchronously is typeset asynchronously, alone. Its span's content is
+ * MathJax's alone: React draws it empty and this moves each output in.
  */
 function ImmediateMath({
     children,
@@ -231,53 +232,67 @@ function ImmediateMath({
     React.useLayoutEffect(() => {
         const element = ref.current;
         if (!element) return;
-        if (deferred) {
-            // As `DoenetViewer`'s `DynamicMath`: the new LaTeX is typeset in
-            // a hidden buffer on the page, and what it showed stays until
-            // the output is moved in. MathJax's record of the buffer's math
-            // is dropped while the output is still in it.
-            let live = true;
-            const buffer = document.createElement("span");
-            buffer.setAttribute("aria-hidden", "true");
-            Object.assign(buffer.style, {
-                position: "absolute",
-                visibility: "hidden",
-                left: "-9999px",
-                top: "0",
-            });
-            buffer.textContent = children;
-            document.body.appendChild(buffer);
+        // As `DoenetViewer`'s `DynamicMath`: the new LaTeX is typeset in a
+        // hidden buffer on the page, and what the span showed stays until
+        // the output is moved in. MathJax's record of the buffer's math is
+        // dropped while the output is still in it.
+        const buffer = document.createElement("span");
+        buffer.setAttribute("aria-hidden", "true");
+        Object.assign(buffer.style, {
+            position: "absolute",
+            visibility: "hidden",
+            left: "-9999px",
+            top: "0",
+        });
+        buffer.textContent = children;
+        document.body.appendChild(buffer);
+        const moveIn = () => {
+            mathJax.typesetClear([buffer]);
+            mathJax.typesetClear([element]);
+            element.replaceChildren(...buffer.childNodes);
+            onTypesetRef.current?.();
+        };
+        let live = true;
+        const typesetLater = () => {
             mathJax
                 .typesetPromise([buffer])
                 .then(() => {
-                    mathJax.typesetClear([buffer]);
                     if (live) {
-                        mathJax.typesetClear([element]);
-                        element.replaceChildren(...buffer.childNodes);
-                        onTypesetRef.current?.();
+                        moveIn();
+                    } else {
+                        mathJax.typesetClear([buffer]);
                     }
                 })
                 .catch(() => {})
                 .finally(() => buffer.remove());
-            return () => {
-                live = false;
-            };
+        };
+        const cleanup = () => {
+            live = false;
+        };
+        if (deferred) {
+            typesetLater();
+            return cleanup;
         }
         const start = performance.now();
         try {
-            mathJax.typesetClear([element]);
-            element.textContent = children;
-            mathJax.typeset([element]);
+            mathJax.typeset([buffer]);
         } catch {
-            // MathJax can't typeset synchronously (a font or an extension
-            // still loading): the asynchronous typeset takes over.
-            onOverBudgetRef.current();
-            return;
+            // MathJax can't typeset this synchronously (a font or an
+            // extension still loading): as `DoenetViewer`'s, this value is
+            // typeset asynchronously and the next is tried here again. The
+            // record MathJax may have made before it threw is dropped while
+            // the buffer still holds the math.
+            mathJax.typesetClear([buffer]);
+            buffer.textContent = children;
+            typesetLater();
+            return cleanup;
         }
-        onTypesetRef.current?.();
+        moveIn();
+        buffer.remove();
         if (performance.now() - start > IMMEDIATE_BUDGET_MS) {
             onOverBudgetRef.current();
         }
+        return cleanup;
     }, [children, mathJax, deferred]);
     React.useLayoutEffect(() => {
         const element = ref.current;
