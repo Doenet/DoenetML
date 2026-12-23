@@ -179,12 +179,6 @@ expectedFailures:
         reason: "the vector shows its displacement, though the warning says it has no value"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates: a tail of three is an error, cells-bad-math, and one from an input an arity error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<vector name=\"f\" extend=\"$w\" tail=\"$mi\"/>"'
 ```
 
 ```yaml case

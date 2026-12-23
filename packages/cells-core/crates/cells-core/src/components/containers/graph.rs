@@ -184,7 +184,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             continue;
         };
         ctx.info_at_attribute(
-            name,
+            Some(name),
             "cells-bound-default",
             &format!(
                 "`{name}` is read from `{input}`, which a reader enters: while it isn't a number, the graph uses the default, {default}"
