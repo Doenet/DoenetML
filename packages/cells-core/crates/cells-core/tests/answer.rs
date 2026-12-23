@@ -1633,3 +1633,32 @@ fn a_boolean_response_in_the_record_shows_as_a_boolean() {
     common::set(&mut doc, "bi", "value", 1.0);
     assert_eq!(common::text(&doc, "p"), "true");
 }
+
+/// An answer's short description names its one written input, which is
+/// then no accessibility finding; with several inputs it names none, a
+/// warning at it (#4249).
+#[test]
+fn an_answers_short_description_names_its_one_input() {
+    let doc = load(
+        r#"<answer name="a"><shortDescription>Speed</shortDescription><mathInput name="mi"/><award>x</award></answer>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "doenet-a0003" || d.code == "doenet-w0209"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let doc = load(
+        r#"<answer><shortDescription>Speed</shortDescription><mathInput/><mathInput/><award><when>true</when></award></answer>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "doenet-w0209" && d.message.contains("shortDescription")),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
