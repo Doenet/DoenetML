@@ -268,8 +268,6 @@ answer@selectMultiple              #2866
 answer@shuffleOrder                #2866
 answer@splitSymbols                #2866
 answer@type                        #2866
-answer.currentResponses            #2866
-answer.submittedResponses          #2866
 anyOrder@asList                    #2866
 anyOrder@rendered                  #2866
 argMax@assumptions                 #2866
@@ -409,7 +407,6 @@ chart.xMax                         #2866
 chart.xMin                         #2866
 chart.yMax                         #2866
 chart.yMin                         #2866
-choice.math                        #2866
 choiceInput.values                 #2866
 circle@flipFunction                #2866
 circle@numDiscretizationPoints     #2866
