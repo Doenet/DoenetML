@@ -938,14 +938,22 @@ impl ComponentType {
         }
     }
 
-    /// Where an answer keeps the digits its credit shows, when `sel` is
-    /// its credit (`displayDigitsForCreditAchieved`, #3760).
+    /// Where an answer, or a section holding credit, keeps the digits its
+    /// credit shows, when `sel` is its credit (an answer's `credit`, a
+    /// section's `creditAchieved` and `percentCreditAchieved`):
+    /// `displayDigitsForCreditAchieved` (#3760, #2994).
     pub fn credit_digits(self, sel: PropSel) -> Option<usize> {
-        let credit = self.prop_index("credit")?;
-        (self.def().machinery == Some(Machinery::Answer)
-            && sel == PropSel::At(PropAt::Position(credit)))
-        .then(|| self.prop_index("displayDigitsForCreditAchieved"))
-        .flatten()
+        let digits = self.prop_index("displayDigitsForCreditAchieved")?;
+        let credits: &[&str] = if self.def().machinery == Some(Machinery::Answer) {
+            &["credit"]
+        } else {
+            &["creditAchieved", "percentCreditAchieved"]
+        };
+        credits
+            .iter()
+            .filter_map(|name| self.prop_index(name))
+            .any(|i| sel == PropSel::At(PropAt::Position(i)))
+            .then_some(digits)
     }
 
     /// Whether the prop at `sel` is one its element types

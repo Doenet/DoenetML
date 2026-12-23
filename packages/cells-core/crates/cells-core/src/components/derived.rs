@@ -843,6 +843,8 @@ pub(crate) const DERIVED: &[Derived] = &[
             ComponentType::CascadeMessage,
             ComponentType::Conclusion,
             ComponentType::Div,
+            ComponentType::Document,
+            ComponentType::CardSort,
             ComponentType::Introduction,
             ComponentType::ListItem,
             ComponentType::Matching,

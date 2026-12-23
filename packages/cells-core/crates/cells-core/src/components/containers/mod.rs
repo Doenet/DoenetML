@@ -149,6 +149,11 @@ pub mod document {
             // A document type identifier, which the current core keeps
             // and nothing reads: accepted, with no effect.
             r#type: Text,
+            // An XML namespace declaration, accepted as the current core
+            // accepts it, with no effect.
+            xmlns: Text,
+            // The digits its credit shows where a reference reads it.
+            displayDigitsForCreditAchieved: Text,
         }
         actions { submitAllAnswers: submit_all }
         planner: Plan(plan),

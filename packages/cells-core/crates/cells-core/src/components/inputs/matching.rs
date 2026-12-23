@@ -90,6 +90,8 @@ component! {
     // What its Check Work button says, as written.
     presentation { submitLabel }
     attributes {
+        // The digits its credit shows where a reference reads it.
+        displayDigitsForCreditAchieved: Text,
         matchPartial: Bool(true),
         shuffleOrder: Bool(true),
         allowMultipleMatches: Bool(false),
