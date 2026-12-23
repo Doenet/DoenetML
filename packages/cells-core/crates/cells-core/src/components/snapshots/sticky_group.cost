@@ -6,4 +6,4 @@ members from a repeat attract: cells 40 · essential 12 · constant 28 · instrs
 a shape does not stick to its own member vertex: cells 35 · essential 10 · constant 21 · instrs 2 · components 5
 a drag of a non-member that moves a member does not snap: cells 28 · essential 8 · constant 19 · instrs 1 · components 6
 a member computed from another member: cells 36 · essential 10 · constant 21 · instrs 3 · components 5
-members inside choices are the active case's and the select's picks: cells 36 · essential 12 · constant 21 · instrs 3 · components 10
+members inside choices are the active case's and the select's picks: cells 37 · essential 13 · constant 21 · instrs 3 · components 10

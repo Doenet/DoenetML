@@ -334,14 +334,24 @@ impl Outlining<'_> {
             };
             // A copied when's references are read under the copy (ADR 0130).
             let copied = form.copied_when();
-            let mut stack = vec![(w_el, w)];
-            while let Some((n, scope)) = stack.pop() {
+            // Whether `n` is in the body of a repeat or a choice, a
+            // template of its own: a name only that body knows there (an
+            // iteration's `valueName`) names no input of the when.
+            let mut stack = vec![(w_el, w, false)];
+            while let Some((n, scope, in_body)) = stack.pop() {
                 let mut macros = Vec::new();
                 for &c in d.children(n) {
                     match d.kind(c) {
                         NodeKind::Element => {
-                            let inner = self.settled.elem_at.get(&(t, c)).copied().unwrap_or(scope);
-                            stack.push((c, inner));
+                            let at = self.settled.elem_at.get(&(t, c)).copied();
+                            let body = in_body
+                                || ComponentType::from_tag(d.str(c)).is_some_and(|ty| {
+                                    matches!(
+                                        ty.structure_kind(),
+                                        Some(StructureKind::Repeat { .. })
+                                    ) || ty.def().machinery == Some(Machinery::Choice)
+                                });
+                            stack.push((c, at.unwrap_or(scope), body));
                         }
                         NodeKind::Macro => macros.push(c),
                         _ => {}
@@ -357,6 +367,9 @@ impl Outlining<'_> {
                 }
                 for m in macros {
                     let at = if copied { form.e } else { scope };
+                    if in_body {
+                        continue;
+                    }
                     let p =
                         Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, at, m)?;
                     if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
@@ -608,6 +621,21 @@ impl Outlining<'_> {
             let Some((_, w_el)) = form.when else {
                 continue;
             };
+            // The bare references its `referencesAreResponses` names, by
+            // the names they write.
+            let named_by_award: Vec<(NodeId, Vec<StrId>)> = form
+                .attr_els()
+                .into_iter()
+                .find_map(|el| d.attr(el, "referencesAreResponses"))
+                .map(|a| {
+                    d.attr_children(a)
+                        .iter()
+                        .copied()
+                        .filter(|&m| d.kind(m) == NodeKind::Macro && !d.macro_has_index(m))
+                        .map(|m| (m, d.macro_path(m).to_vec()))
+                        .collect()
+                })
+                .unwrap_or_default();
             let mut stack = vec![w_el];
             while let Some(n) = stack.pop() {
                 // What an element naming an iteration value holds reads
@@ -625,6 +653,29 @@ impl Outlining<'_> {
                 if n == w_el {
                     continue;
                 }
+                // A `<list>` holding alone a reference the award's
+                // `referencesAreResponses` names (`<list>$r</list>`, a
+                // repeat's points): the list is that response, one value
+                // of its entries (#3668).
+                if d.str(n) == "list"
+                    && d.attr(n, "isResponse").is_none()
+                    && let [m] = d
+                        .children(n)
+                        .iter()
+                        .copied()
+                        .filter(|&k| !(d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty()))
+                        .collect::<Vec<_>>()[..]
+                    && d.kind(m) == NodeKind::Macro
+                    && !d.macro_has_index(m)
+                    && let Some(&(ra, _)) = named_by_award
+                        .iter()
+                        .find(|(_, path)| path[..] == *d.macro_path(m))
+                    && let Some(x) = self.rd().value_elem(t, n)
+                {
+                    self.settled.responses_as_lists.insert(ra);
+                    list_responses.push((x, n));
+                    continue;
+                }
                 let Some(a) = d.attr(n, "isResponse") else {
                     continue;
                 };
@@ -635,6 +686,69 @@ impl Outlining<'_> {
                     .map(|&k| d.str(k))
                     .collect();
                 if written.trim().eq_ignore_ascii_case("false") {
+                    continue;
+                }
+                // A `<repeat isResponse>`: each element its body holds is
+                // a response of its own, a response per iteration, made
+                // once in the body template, as a repeat a
+                // `<considerAsResponses>` holds makes them (#3680).
+                if let Some(x) = self.rd().value_elem(t, n)
+                    && let Body::Repeat { template: tb } = self.outlined(t).elems[x.index()].body
+                    && matches!(
+                        self.outlined(t).elems[x.index()]
+                            .component_type
+                            .structure_kind(),
+                        Some(StructureKind::Repeat { .. })
+                    )
+                {
+                    let made = self
+                        .settled
+                        .considered_repeats
+                        .get(&(t, e))
+                        .is_some_and(|v| v.iter().any(|&(y, _, _)| y == x));
+                    if !made {
+                        let mut refs = Vec::new();
+                        let body: Vec<ElemId> = self
+                            .outlined(tb)
+                            .children
+                            .iter()
+                            .filter_map(|c| match c {
+                                Child::Elem(y) => Some(*y),
+                                _ => None,
+                            })
+                            .collect();
+                        for y in body {
+                            let row = &self.outlined(tb).elems[y.index()];
+                            if row.component_type.default_prop().is_none() {
+                                continue;
+                            }
+                            let tag = row.component_type.tag();
+                            let p = self.ar.push_ref(RefPlan::made(
+                                0,
+                                vec![Step::Elem(y)],
+                                None,
+                                RefDisplay::Spelled(
+                                    format!("(each iteration's <{tag}>, a response)").into(),
+                                ),
+                            ));
+                            let r = self
+                                .push_elem(
+                                    tb,
+                                    NodeId::NONE,
+                                    Role::Response.ty(),
+                                    StrId::NONE,
+                                    ROOT_SCOPE,
+                                )
+                                .expect("unnamed");
+                            self.outlined_mut(tb).children.push(Child::Elem(r));
+                            refs.push((p, r));
+                        }
+                        self.settled
+                            .considered_repeats
+                            .entry((t, e))
+                            .or_default()
+                            .push((x, tb, refs));
+                    }
                     continue;
                 }
                 // Of maths or numbers: one math holding the list. Of texts

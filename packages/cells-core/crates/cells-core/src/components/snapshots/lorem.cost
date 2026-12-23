@@ -1,5 +1,5 @@
 words, sentences and paragraphs, as many as asked: cells 44 · essential 0 · constant 44 · instrs 0 · components 12
-the count follows a value, and an item keeps its text: cells 32 · essential 6 · constant 18 · instrs 8 · components 6
+the count follows a value, and an item keeps its text: cells 33 · essential 7 · constant 18 · instrs 8 · components 6
 the first of paragraphs, sentences and words given counts: cells 18 · essential 0 · constant 18 · instrs 0 · components 4
 a count that is no whole number from 1 makes none: cells 21 · essential 0 · constant 21 · instrs 0 · components 4
 a sentence has as many words as its bounds allow: cells 17 · essential 0 · constant 17 · instrs 0 · components 3

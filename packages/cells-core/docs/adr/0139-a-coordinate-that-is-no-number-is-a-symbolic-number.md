@@ -33,7 +33,9 @@ every document.
    operator computes, forward and inverse, to the plain NaN where it is a
    symbolic number. That is every scalar operator's value and inverse but
    those of (1) (`Op::eval`, `Op::invert`), every vector operator's
-   values and requests (`eval_vec`, the tick's vector inversion), and
+   values but an input it passes on as it is (`VecOp::passes`, a
+   vector's tail) and its requests (`eval_vec`, the tick's vector
+   inversion), and
    every symbolic instruction's values but the coordinate's
    (`step_sym`). `cells-wasm/tests/symbolic_number.rs` checks it on
    x86 and on wasm32 in CI: every scalar operator with a symbolic input

@@ -638,6 +638,15 @@ impl Document {
             .map(|h| self.math.engine.text(crate::sym::Handle::new(h)))
     }
 
+    /// Whether a math cell holds one component of an `<odeSystem>`'s
+    /// numerical solution (ADR 0118), which has no formula to show.
+    pub(crate) fn is_ode_solution(&self, cell: CellIdx) -> bool {
+        match self.math_at(cell) {
+            MathAt::Expr(h) => crate::sym::ode::of(self.math.engine.expr(h)).is_some(),
+            _ => false,
+        }
+    }
+
     /// The expression a math cell holds, as text; empty when blank, `＿` when
     /// missing.
     pub fn math_text(&self, cell: CellIdx) -> String {

@@ -1413,6 +1413,28 @@ fn a_copied_or_extended_answer_records_the_value_its_award_names() {
     }
 }
 
+/// A `<repeat isResponse>` in a `<when>` is a response per iteration, its
+/// body's math each; the iteration's `valueName` is no reference of the
+/// when's, so no warning names it.
+#[test]
+fn a_repeat_is_response_in_a_when_is_a_response_per_iteration() {
+    let mut doc = load(
+        r#"<mathInput name="mi"/><answer name="a"><award><when><repeat isResponse for="1 2" valueName="v"><math>$v$mi</math></repeat> = (x, 2x)</when></award></answer><p name="n">$a.numSubmittedResponses</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    common::type_into(&mut doc, "mi", "x");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(common::text(&doc, "n"), "2");
+}
+
 /// A `<list type="text" isResponse>` of references in a when is one
 /// response holding its entries: `$a.submittedResponse[k]` is entry k as
 /// submitted, missing until a submit (#3668).
@@ -1436,4 +1458,78 @@ fn a_text_list_marked_is_response_is_one_response_of_its_entries() {
     let a = doc.resolve_path("a").unwrap();
     doc.submit(a);
     assert_eq!(doc.rendered_text(p), "1| there |hello|1");
+}
+
+/// A `<list>` in a when holding alone the reference an award's
+/// `referencesAreResponses` names (a repeat's points) is that response:
+/// one value of its entries, which the award compares (#3668).
+#[test]
+fn a_list_holding_what_references_are_responses_names_is_the_response() {
+    let mut doc = load(
+        r#"<point name="g1">(1,1)</point><point name="g2">(2,1)</point><mathInput name="n" prefill="2"/>
+        <graph><setup><sequence fixed="false" from="1" to="$n" name="seq"/></setup>
+        <repeat name="r" for="$seq" valueName="i"><point x="$i" y="1" name="P"/></repeat></graph>
+        <answer name="a"><award unorderedCompare referencesAreResponses="$r"><when><list>$r</list> = <list>$g1 $g2</list></when></award></answer>
+        <p name="c">$a.creditAchieved|$a.numSubmittedResponses</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(common::text(&doc, "c"), "1|1");
+}
+
+/// A feedback with `updateWith` shows or hides by its condition only when
+/// what it names is submitted: hidden before the first, kept in between
+/// (FEEDBACK update-with).
+#[test]
+fn a_feedback_with_update_with_follows_its_condition_only_at_a_submission() {
+    let mut doc = load(
+        r#"<mathInput name="mi"/><answer name="ans"><award><when>$mi = x</when></award></answer>
+        <section name="s"><feedback condition="$mi = y" updateWith="$ans"><p>Y!</p></feedback></section>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let shown = |doc: &Document| common::text(doc, "s").contains("Y!");
+    let a = doc.resolve_path("ans").unwrap();
+    common::type_into(&mut doc, "mi", "y");
+    assert!(!shown(&doc), "before the first submission");
+    doc.submit(a);
+    assert!(shown(&doc), "at the submission");
+    common::type_into(&mut doc, "mi", "x");
+    assert!(shown(&doc), "between submissions");
+    doc.submit(a);
+    assert!(!shown(&doc), "at the next submission");
+}
+
+/// An index after the one response of a choice input that selects
+/// several is the text of the choice at that place, live or as submitted
+/// (#4551, NAMES-1.3).
+#[test]
+fn an_index_into_a_several_choice_response_is_the_chosen_text() {
+    let mut doc = load(
+        r#"<answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">x</choice><choice preSelect>y</choice><choice>z</choice></choiceInput></answer>
+        <p name="c">$a.currentResponse[1]</p><p name="s">$a.submittedResponse[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "c"), "y");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
+    assert_eq!(common::text(&doc, "c"), "x");
+    assert_eq!(common::text(&doc, "s"), "＿");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(common::text(&doc, "s"), "z");
 }

@@ -602,6 +602,36 @@ impl<'a> Planning<'a> {
     /// at the answer's count of incorrect submissions before the last, the
     /// last entry past the list; 1 without it. A literal list of numbers:
     /// one given by reference is refused.
+    /// Whether one of answer `e`'s inputs has the reader's focus, as the
+    /// current core's `focused`: its inputs (its children, made or
+    /// written, and those inside its content, `inputs_inside`), each one's own
+    /// `focused` (`focusChanged`); false with none.
+    fn answer_focused(&mut self, t: TemplateId, e: ElemId, wiring: &mut ElemWiring) -> Source {
+        let mut inputs = Vec::new();
+        for k in self.rd.elem_children(t, e) {
+            let row = self.rd.owned_row(t, e, k);
+            // Written, or made by the answer (`<answer>x</answer>`).
+            if row.component_type.response().is_some() {
+                inputs.push(k);
+            } else if let Some(more) = self.rd.inputs_inside(t, k) {
+                inputs.extend(more);
+            }
+        }
+        let mut focused: Option<Port> = None;
+        for k in inputs {
+            let ty = self.rd.owned_row(t, e, k).component_type;
+            let Some(pi) = ty.prop_index("focused") else {
+                continue;
+            };
+            let one = wiring.hidden(Source::alias(Arg::Elem(k, Port::table(pi))));
+            focused = Some(match focused {
+                None => one,
+                Some(before) => wiring.hidden(Source::computed(OpSpec::Max, vec![before, one])),
+            });
+        }
+        focused.map_or(Source::constant(0.0), Source::own)
+    }
+
     fn credit_factor(&mut self, el: NodeId, wiring: &mut ElemWiring) -> Result<Port> {
         let d = self.rd.dast;
         let Some(a) = d.attr(el, "creditByAttempt") else {
@@ -958,7 +988,7 @@ impl<'a> Planning<'a> {
             showCorrectness: correctness.show,
             colorCorrectness: correctness.color,
             colorCorrectnessWritten: correctness.color_written,
-            focused: Source::constant(0.0),
+            focused: self.answer_focused(t, e, wiring),
             numSubmittedResponses: Source::computed(
                 OpSpec::Mul,
                 vec![ports.responseHasBeenSubmitted, ports.numResponses],
@@ -1800,6 +1830,41 @@ impl<'a> Planning<'a> {
             );
             // `choiceOrder`, its first sequence, after its table's props.
             let first = ci_type.prop_defs().len();
+            // The texts of the choices at those places (#4551): live, the
+            // input's `selectedValues`, its third sequence; as submitted,
+            // the text of the choice each submitted place shows.
+            wiring.set_sequence(
+                "responseTexts",
+                ci_type
+                    .sequence_slots(ci_public, 2)
+                    .map(|pi| Source::alias(Arg::Elem(ci, Port::table(pi))).into())
+                    .collect(),
+            );
+            let texts: Vec<Arg> = choices
+                .iter()
+                .map(|&c| Arg::Elem(c, choice::Props::PORTS.text))
+                .collect();
+            let places = wiring.sequence_ports("submittedIndices");
+            let submitted_texts = places
+                .into_iter()
+                .map(|place| {
+                    let shown =
+                        if shuffled {
+                            let mut args = vec![Arg::Own(place)];
+                            args.extend((0..n).map(|j| Arg::Elem(ci, Port::table(first + j))));
+                            Arg::Own(wiring.hidden(Source::op(
+                                OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+                                args,
+                            )))
+                        } else {
+                            Arg::Own(place)
+                        };
+                    let mut args = vec![shown];
+                    args.extend(texts.iter().copied());
+                    Source::op(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into()
+                })
+                .collect();
+            wiring.set_sequence("submittedTexts", submitted_texts);
             let credit =
                 Self::multiple_choice_credit(&mut wiring, ci, first, &choices, shuffled, partial);
             let props = self.answer_props(
@@ -2332,6 +2397,8 @@ impl<'a> Planning<'a> {
                     labelPosition: Source::absent(),
                     label: Source::absent(),
                     labelIsName: Source::absent(),
+                    // Stored, as the input's own (`focusChanged`).
+                    focused: Source::given(0.0),
                     asToggleButton: Source::absent(),
                     positionFromAnchor: Source::absent(),
                     // Placed nowhere: at the origin, as unwritten.
@@ -2852,6 +2919,9 @@ impl<'a> Planning<'a> {
             .collect();
         for &n in d.attr_children(a) {
             match d.kind(n) {
+                // One a `<list>` in the when holds alone: the list is its
+                // response (#3668).
+                NodeKind::Macro if self.rd.response_as_list(n) => {}
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, form.e, n)?;
                     let named = self.rd.input_named(&self.ar, t, p);
