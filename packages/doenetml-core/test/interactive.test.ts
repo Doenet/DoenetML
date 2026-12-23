@@ -559,6 +559,7 @@ describe("a renderer action requests only interactive cells", () => {
   <number name="n">3</number>
   <math name="m" anchor="(1,2)">x</math>
   <text name="t">hi</text>
+  <label name="l">here</label>
   <point name="P">(4,5)</point>
   <abs name="a" anchor="$P">-2</abs>
   <angle name="ang" through="(1,0) (0,0) (0,1)"/>
@@ -586,10 +587,15 @@ describe("a renderer action requests only interactive cells", () => {
             ["n", "moveNumber", -1, 2],
             ["m", "moveMath", 3, 4],
             ["t", "moveText", 5, 6],
+            ["l", "moveLabel", 7, 8],
         ] as const) {
             bridge.dispatch({
-                component:
-                    name === "t" ? "text" : name === "m" ? "math" : "number",
+                component: {
+                    n: "number",
+                    m: "math",
+                    t: "text",
+                    l: "label",
+                }[name],
                 actionName,
                 componentIdx: byName(name).data.id,
                 args: { x, y },

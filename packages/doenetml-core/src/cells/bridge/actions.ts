@@ -1271,6 +1271,11 @@ const ANCHOR_MOVES = new Set([
     "moveMath",
     "moveNumber",
     "moveImage",
+    // A label's, an input's and a button's, by the names their renderers
+    // send (`label.tsx`, the inputs', the buttons').
+    "moveLabel",
+    "moveInput",
+    "moveButton",
 ]);
 
 function moveAnchor(
