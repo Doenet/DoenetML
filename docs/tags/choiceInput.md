@@ -1103,20 +1103,6 @@ expectedFailures:
             - "after step 4 (typeText): shows"
             - "after step 5 (typeMath): shows"
             - "after step 6 (typeMath): shows"
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<textInput name=\"a\">$ci.selectedValues[1]</textInput>"'
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<textInput name=\"b\">$ci.selectedValues[2]</textInput>"'
-            - 'after step 1 (typeText): unexpected warning cells-request-lands-nowhere at "<textInput name=\"a\">$ci.selectedValues[1]</textInput>"'
-            - 'after step 1 (typeText): unexpected warning cells-request-lands-nowhere at "<textInput name=\"b\">$ci.selectedValues[2]</textInput>"'
-            - 'after step 2 (typeText): unexpected warning cells-request-lands-nowhere at "<textInput name=\"a\">$ci.selectedValues[1]</textInput>"'
-            - 'after step 2 (typeText): unexpected warning cells-request-lands-nowhere at "<textInput name=\"b\">$ci.selectedValues[2]</textInput>"'
-            - 'after step 3 (typeText): unexpected warning cells-request-lands-nowhere at "<textInput name=\"a\">$ci.selectedValues[1]</textInput>"'
-            - 'after step 3 (typeText): unexpected warning cells-request-lands-nowhere at "<textInput name=\"b\">$ci.selectedValues[2]</textInput>"'
-            - 'after step 4 (typeText): unexpected warning cells-request-lands-nowhere at "<textInput name=\"a\">$ci.selectedValues[1]</textInput>"'
-            - 'after step 4 (typeText): unexpected warning cells-request-lands-nowhere at "<textInput name=\"b\">$ci.selectedValues[2]</textInput>"'
-            - 'after step 5 (typeMath): unexpected warning cells-request-lands-nowhere at "<textInput name=\"a\">$ci.selectedValues[1]</textInput>"'
-            - 'after step 5 (typeMath): unexpected warning cells-request-lands-nowhere at "<textInput name=\"b\">$ci.selectedValues[2]</textInput>"'
-            - 'after step 6 (typeMath): unexpected warning cells-request-lands-nowhere at "<textInput name=\"a\">$ci.selectedValues[1]</textInput>"'
-            - 'after step 6 (typeMath): unexpected warning cells-request-lands-nowhere at "<textInput name=\"b\">$ci.selectedValues[2]</textInput>"'
 ```
 
 ```yaml case

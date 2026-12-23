@@ -63,8 +63,6 @@ expectedFailures:
         reason: "the condition is ignored with no warning"
         fails:
             - 'after the load: no warning at "condition=\"false\""'
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "condition=\"false\""'
 ```
 
 ```yaml case
@@ -77,8 +75,6 @@ expectedFailures:
         reason: "the condition is ignored with no warning"
         fails:
             - 'after the load: no warning at "condition=\"$c\""'
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "condition=\"$c\""'
 ```
 
 ### conditionalContent.case-condition-satisfied: `conditionSatisfied` is whether a case's condition is true

@@ -18,9 +18,43 @@ impl View {
         self.withholds_itself(doc, c) || self.refers_into_withheld(doc, c)
     }
 
+    /// The cells of the props of the components the flags withhold that
+    /// nothing else holds, but a reference made to one of them: per
+    /// build. A cell another component holds too (a constant the build
+    /// shares) says nothing of what is withheld.
+    pub(super) fn read_withheld(&mut self, doc: &Document) {
+        self.withheld_cells.clear();
+        let n = doc.n_components();
+        let comps = (0..n).map(CompIdx::from_index);
+        let withheld: Vec<bool> = comps
+            .clone()
+            .map(|c| self.withholds_itself(doc, c))
+            .collect();
+        if !withheld.contains(&true) {
+            return;
+        }
+        for c in comps.clone().filter(|c| withheld[c.index()]) {
+            self.withheld_cells
+                .extend(doc.comp_cells(c).iter().copied());
+        }
+        for c in comps.filter(|c| !withheld[c.index()] && !made_by_reference(doc, *c)) {
+            for cell in doc.comp_cells(c) {
+                self.withheld_cells.remove(cell);
+            }
+        }
+    }
+
     /// Whether `c` reaches, through its chain of referents, a component
-    /// the flags withhold or one inside such a component.
+    /// the flags withhold or one inside such a component; or, a reference
+    /// to a prop of one, reads that prop's cell (`$h.title`).
     fn refers_into_withheld(&self, doc: &Document, c: CompIdx) -> bool {
+        if made_by_reference(doc, c)
+            && let Some(&value) = doc.comp_cells(c).first()
+            && self.withheld_cells.contains(&value)
+            && !self.withholds_itself(doc, c)
+        {
+            return true;
+        }
         let mut seen = 0;
         let mut r = doc.components.referent(c);
         while let Some(x) = r {
@@ -101,4 +135,11 @@ pub(super) fn reveals_on_request(doc: &Document, c: CompIdx) -> bool {
             .is_some_and(|p| is_tag(doc, p, "pretzelProblem")),
         _ => false,
     }
+}
+
+/// Whether `c` is what a reference to a prop made (`$h.title`): no node of
+/// its own and no referent.
+fn made_by_reference(doc: &Document, c: CompIdx) -> bool {
+    doc.components.referent(c).is_none()
+        && doc.components.dast_node[c.index()] == crate::dast::NodeId::NONE
 }

@@ -546,6 +546,7 @@ pub(super) const fn definition(
             rebuilt_on_copy: false,
             gathered_whole: false,
             value_in_text: false,
+            read_by_view: false,
             warns_when_dropped: false,
             presses_in_turn: false,
             navigation: false,
@@ -985,6 +986,12 @@ impl ComponentDef {
     /// Drawn in text as its value ([`super::Flags::value_in_text`]).
     pub(super) const fn value_in_text(mut self) -> Self {
         self.flags.value_in_text = true;
+        self
+    }
+    /// Its value read by the view for its parent
+    /// ([`super::Flags::read_by_view`]).
+    pub(super) const fn read_by_view(mut self) -> Self {
+        self.flags.read_by_view = true;
         self
     }
     /// A collect gathers it whole ([`super::Flags::gathered_whole`]).
