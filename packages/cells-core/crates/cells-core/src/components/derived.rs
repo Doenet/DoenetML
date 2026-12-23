@@ -1128,6 +1128,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             ComponentType::Group,
             ComponentType::ItemList,
             ComponentType::Match,
+            ComponentType::Module,
         ],
         "rendered",
         "true",

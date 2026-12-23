@@ -1379,6 +1379,7 @@ impl ComponentType {
                 ("numDraws", Is(Integer)),
             ],
             SummaryStatistics => &[
+                ("statisticsToDisplay", Is(Text)),
                 ("stdev", Is(Number)),
                 ("stderr", Is(Number)),
                 ("minimum", Is(Number)),
