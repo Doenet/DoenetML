@@ -2318,12 +2318,6 @@ expect:
     shows: "a black"
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0107 }
-expectedFailures:
-    cells:
-        ref: "#4198"
-        reason: 'no error at styleNumber="0" (#4198; ADR 0126, decision 5)'
-        fails:
-            - 'after the load: no error at "styleNumber=\"0\""'
 ```
 
 ```yaml case
@@ -2357,12 +2351,6 @@ expect:
     shows: "(1, 2) 3"
     diagnostics:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber written on an object drawn as text"
-        fails:
-            - 'after the load: no info at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -2380,12 +2368,6 @@ expect:
     shows: "[graph] 1"
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: 'no error at styleNumber="0" on a graphical object (ADR 0126, decision 5)'
-        fails:
-            - 'after the load: no error at "styleNumber=\"0\""'
 ```
 
 ```yaml case
@@ -2486,12 +2468,6 @@ expect:
         P: { style: { markerColor: "#1f5dff", markerColorDarkMode: "#648FFF" } }
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: 'a point is sent with no style; also no error at styleNumber="0" (#3163)'
-        fails:
-            - 'after the load: no error at "styleNumber=\"0\""'
 ```
 
 ```yaml case
@@ -2629,13 +2605,6 @@ steps:
               - { ref: $P.textStyleDescription, value: red with a blue background }
           diagnostics:
               - { level: info, marks: 'styleNumber="$sn"' }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber outside a graph: the diagnostics of ADR 0126, decision 5, are not made yet; the colors are right"
-        fails:
-            - 'after the load: no info at "styleNumber=\"$sn\""'
-            - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -2684,17 +2653,6 @@ steps:
           diagnostics:
               - { level: info, marks: 'styleNumber="2"' }
               - { level: info, marks: 'styleNumber="$sn"' }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
-        fails:
-            - 'after the load: no info at "styleNumber=\"2\""'
-            - 'after the load: no info at "styleNumber=\"$sn\""'
-            - 'after step 1 (typeMath): no info at "styleNumber=\"2\""'
-            - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
-            - 'after step 2 (typeMath): no info at "styleNumber=\"2\""'
-            - 'after step 2 (typeMath): no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -2817,76 +2775,6 @@ steps:
               - { ref: $d.textColor, value: red }
               - { ref: $d.backgroundColor, value: blue }
               - { ref: $d.textStyleDescription, value: red with a blue background }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value"
-        fails:
-            - "after the load: $a.textColor is"
-            - "after the load: $a.backgroundColor is"
-            - "after the load: $a.textStyleDescription is"
-            - "after the load: $b.textColor is"
-            - "after the load: $b.textStyleDescription is"
-            - "after the load: $c.textStyleDescription is"
-            - "after the load: $e0.textColor is"
-            - "after the load: $e0.backgroundColor is"
-            - "after the load: $e0.textStyleDescription is"
-            - "after the load: $d0.textColor is"
-            - "after the load: $d0.backgroundColor is"
-            - "after the load: $d0.textStyleDescription is"
-            - "after the load: $e2.textColor is"
-            - "after the load: $e2.backgroundColor is"
-            - "after the load: $e2.textStyleDescription is"
-            - "after the load: $d2.textColor is"
-            - "after the load: $d2.backgroundColor is"
-            - "after the load: $d2.textStyleDescription is"
-            - "after the load: $e.textColor is"
-            - "after the load: $e.backgroundColor is"
-            - "after the load: $e.textStyleDescription is"
-            - "after the load: $d.textColor is"
-            - "after the load: $d.backgroundColor is"
-            - "after the load: $d.textStyleDescription is"
-            - "after step 1 (typeMath): $a.textColor is"
-            - "after step 1 (typeMath): $c.textColor is"
-            - "after step 1 (typeMath): $e0.textColor is"
-            - "after step 1 (typeMath): $e0.backgroundColor is"
-            - "after step 1 (typeMath): $e0.textStyleDescription is"
-            - "after step 1 (typeMath): $d0.textColor is"
-            - "after step 1 (typeMath): $d0.backgroundColor is"
-            - "after step 1 (typeMath): $d0.textStyleDescription is"
-            - "after step 1 (typeMath): $e2.textColor is"
-            - "after step 1 (typeMath): $e2.backgroundColor is"
-            - "after step 1 (typeMath): $e2.textStyleDescription is"
-            - "after step 1 (typeMath): $d2.textColor is"
-            - "after step 1 (typeMath): $d2.backgroundColor is"
-            - "after step 1 (typeMath): $d2.textStyleDescription is"
-            - "after step 1 (typeMath): $e.textColor is"
-            - "after step 1 (typeMath): $e.backgroundColor is"
-            - "after step 1 (typeMath): $e.textStyleDescription is"
-            - "after step 1 (typeMath): $d.textColor is"
-            - "after step 1 (typeMath): $d.backgroundColor is"
-            - "after step 1 (typeMath): $d.textStyleDescription is"
-            - "after step 2 (typeMath): $c.textColor is"
-            - "after step 2 (typeMath): $c.backgroundColor is"
-            - "after step 2 (typeMath): $c.textStyleDescription is"
-            - "after step 2 (typeMath): $e0.textColor is"
-            - "after step 2 (typeMath): $e0.backgroundColor is"
-            - "after step 2 (typeMath): $e0.textStyleDescription is"
-            - "after step 2 (typeMath): $d0.textColor is"
-            - "after step 2 (typeMath): $d0.backgroundColor is"
-            - "after step 2 (typeMath): $d0.textStyleDescription is"
-            - "after step 2 (typeMath): $e2.textColor is"
-            - "after step 2 (typeMath): $e2.backgroundColor is"
-            - "after step 2 (typeMath): $e2.textStyleDescription is"
-            - "after step 2 (typeMath): $d2.textColor is"
-            - "after step 2 (typeMath): $d2.backgroundColor is"
-            - "after step 2 (typeMath): $d2.textStyleDescription is"
-            - "after step 2 (typeMath): $e.textColor is"
-            - "after step 2 (typeMath): $e.backgroundColor is"
-            - "after step 2 (typeMath): $e.textStyleDescription is"
-            - "after step 2 (typeMath): $d.textColor is"
-            - "after step 2 (typeMath): $d.backgroundColor is"
-            - "after step 2 (typeMath): $d.textStyleDescription is"
 ```
 
 ```yaml case

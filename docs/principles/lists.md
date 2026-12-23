@@ -5931,12 +5931,6 @@ expect:
     shows: "(1, 2), (3, 4) 3 1"
     diagnostics:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber written on a point drawn as text"
-        fails:
-            - 'after the load: no info at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -6274,12 +6268,6 @@ expect:
     shows: "(1, 2), (3, 4) 3 2"
     diagnostics:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber written on a point drawn as text"
-        fails:
-            - 'after the load: no info at "styleNumber=\"3\""'
 ```
 
 ```yaml case
