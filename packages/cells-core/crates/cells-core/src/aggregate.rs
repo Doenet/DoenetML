@@ -1259,23 +1259,26 @@ pub(crate) trait AggregateTree {
             .is_none_or(|p| self.flag_on(k, p))
     }
 
-    /// Component `c`'s join of its iterations' texts ([`AggOp::Texts`] over
-    /// [`Collection::Iterations`]): each item's default prop, separated by
-    /// a space, joined in chunks of at most `CHUNK` (a `<lorem>`'s words,
+    /// Component `c`'s join of its iterations' texts ([`AggOp::Texts`] or
+    /// [`AggOp::TextsWith`] over [`Collection::Iterations`]): each item's
+    /// default prop, separated by a space (or the separator named), joined
+    /// in chunks of at most `CHUNK` (a `<lorem>`'s words,
     /// CORE-REQUESTS row 79), if it has one. Where the graph's one iteration
     /// stands for every iteration, a counted value. Walked with the
     /// tabulars' column counts ([`Self::num_columns_all`]), which list
     /// every component already.
     fn text_join(&mut self, c: Self::C) {
-        let Some(pi) = self.plan_props(c).and_then(|props| {
-            props.iter().position(|p| {
-                matches!(
-                    p,
-                    Source::Flow(Flow::Aggregate(Aggregate {
-                        op: AggOp::Texts,
-                        over: Collection::Iterations,
-                    }))
-                )
+        let Some((pi, op, sep)) = self.plan_props(c).and_then(|props| {
+            props.iter().enumerate().find_map(|(pi, p)| match p {
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: op @ AggOp::Texts,
+                    over: Collection::Iterations,
+                })) => Some((pi, *op, crate::program::texts::Sep::Space)),
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: op @ AggOp::TextsWith(sep),
+                    over: Collection::Iterations,
+                })) => Some((pi, *op, *sep)),
+                _ => None,
             })
         }) else {
             return;
@@ -1293,11 +1296,12 @@ pub(crate) trait AggregateTree {
         if deeper {
             self.mark_counted(s);
         }
+        // A join of joins is the join: chunks joined by the same separator.
         let join = |n: usize| {
             OpSpec::Sym(crate::program::SymKind::JoinWith {
                 n: byte(n),
                 kinds: 0,
-                sep: crate::program::texts::Sep::Space,
+                sep,
             })
         };
         while texts.len() > CHUNK {
@@ -1307,7 +1311,7 @@ pub(crate) trait AggregateTree {
                 .collect();
         }
         let n = texts.len();
-        self.fill(s, AggOp::Texts, Fill::Op(join(n), texts));
+        self.fill(s, op, Fill::Op(join(n), texts));
     }
 
     /// Every tabular's `numColumns` ([`AggOp::NumColumns`],

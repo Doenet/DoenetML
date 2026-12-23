@@ -482,7 +482,7 @@ impl ComponentType {
             // A chart's group of data: its values.
             Series => ListOf(Number),
             // Its pieces, each a text, as a repeat's items are typed.
-            Split => ByElement,
+            Split | TextPieces => ByElement,
             // inputs-ode group
             // An ODE system holds its solutions (ADR 0118); a right-hand
             // side is a math.

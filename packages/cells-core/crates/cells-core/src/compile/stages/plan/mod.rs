@@ -854,6 +854,11 @@ impl<'a> Planning<'a> {
             ElemShape::ExtendProp(p) => {
                 self.plan_extend_prop(t, e, p)?;
                 self.tables[t.index()].plans[e.index()].settings_from = Some(p);
+                // A structure planned from a prop (a text's pieces, #2988)
+                // has the item its type declares.
+                if matches!(self.rd.own_row(t, e).body, Body::Repeat { .. }) {
+                    self.plan_iteration_names(t, e);
+                }
                 Ok(())
             }
             // A choice records its input's submissions, so only a copy

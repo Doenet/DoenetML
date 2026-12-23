@@ -487,14 +487,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] x hello" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a text response before the first submission is an empty text, not ＿"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeText): shows"
 ```
 
 ```yaml case

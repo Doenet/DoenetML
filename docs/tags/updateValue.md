@@ -125,13 +125,6 @@ doenetML: <point name="Q">9</point><updateValue name="uv" target="$Q.xs" newValu
 expect: { references: [ { ref: $Q.x, value: 9 } ] }
 steps:
     - { do: click, name: uv, expect: { references: [ { ref: $Q.x, value: 10 } ] } }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point of one coordinate as a target takes no number (as $Q does not): the plan reads $Q.xs as a point, so its target is no cell and newValue is read as math, but the seal types the expression of its one coordinate as a number, built as the constant blank; the click changes nothing, with a warning"
-        fails:
-            - "after step 1 (click): $Q.x is"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$Q.xs\" newValue=\"10\"/>"'
 ```
 
 ```yaml case

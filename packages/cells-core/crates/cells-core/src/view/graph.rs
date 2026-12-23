@@ -1225,6 +1225,11 @@ pub(crate) fn graph_label_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if flag(r.doc, c, "maskLabel") {
         out.insert("maskLabel".into(), true.into());
     }
+    // Whether its points' coordinates show while it is dragged, true
+    // unless written false, as a point's (a polygon's, a curve's).
+    if !flag_or(r.doc, c, "showCoordsWhenDragging", true) {
+        out.insert("showCoordsWhenDragging".into(), false.into());
+    }
     if !text.is_empty() {
         out.insert(
             "labelTextStyle".into(),
