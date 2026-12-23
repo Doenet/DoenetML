@@ -2016,8 +2016,8 @@ doenetML: <setup><label name="l" for="$mi">L</label></setup><p>$l <label extend=
 expect: { shows: "L L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "for is refused, and a label isn't drawn in a paragraph"
+        ref: "#4246"
+        reason: "the input the extend's label doesn't name isn't reported"
         fails:
             - 'after the load: no accessibility level 1 at "<mathInput"'
 ```

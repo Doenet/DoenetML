@@ -299,7 +299,8 @@ is shown would tell the author after a reader had met it.
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
 has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>` written
-after its input), #3982 (the cells core refuses `for`), #4410 (the cells core sends an input in an
+after its input), #4246 (the cells core doesn't report an answer's own input), #4128 (the cells core
+gives no warning for a label that labels nothing), #4410 (the cells core sends an input in an
 equation no name from it, and reports it).
 
 **Cases.**
@@ -628,8 +629,8 @@ expect:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "for is refused on a label: an error, and no warning; the answer is refused (two text inputs)"
+        ref: "#4128"
+        reason: "no warning"
         fails:
             - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
 ```

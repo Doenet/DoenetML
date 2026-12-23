@@ -465,8 +465,8 @@ steps:
       expect: { shows: "[e] [e] e|«order»|«order»" }
 expectedFailures:
     cells:
-        ref: "#3690"
-        reason: "the choices are drawn in written order but chosen by the shuffled one; choiceTexts, shuffleOrder and preserveLastChoice are not properties (#2995); the extend draws no choices (#3692)"
+        ref: "#3692, #3722"
+        reason: "the extend draws no choices (#3692), and with nothing chosen a value is an empty text, not a blank (#3722)"
         fails:
             - "after the load (variant 1): shows"
             - "after step 1 (choose) (variant 1): shows"

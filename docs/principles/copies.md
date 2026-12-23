@@ -1592,7 +1592,7 @@ a reference in it keeps its referent (COPIES-1.6).
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
 **Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value), #3982 (the cells core doesn't draw a label in a paragraph), #4418 (the cells core: a copy of
+value), #4418 (the cells core: a copy of
 a tag made from a property keeps following it).
 
 **Cases.**
@@ -1818,7 +1818,7 @@ written on the copy applies.
 
 **Related.** REFERENCES-1.5, COPIES-1.1, COPIES-2.3, INHERITANCE-1.7.
 
-**Status.** Known violation: #3982 (the cells core refuses `for`).
+**Status.** Known violation: #4246 (the cells core doesn't report an input a label's `for` no longer names).
 
 **Cases.**
 
@@ -1851,8 +1851,8 @@ doenetML: <setup><label name="l" for="$mi">L</label></setup><p><label copy="$l"/
 expect: { shows: "L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "for is refused, and a label isn't drawn in a paragraph"
+        ref: "#4246"
+        reason: "the input the copy's label doesn't name isn't reported"
         fails:
             - 'after the load: no accessibility level 1 at "<mathInput"'
 ```

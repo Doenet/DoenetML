@@ -7486,8 +7486,8 @@ expectedFailures:
         fails:
             - 'no warning at "credit=\"abc\"'
     cells:
-        ref: "#3760"
-        reason: "the answer with credit=\"abc\" is refused (#3734); disableWrongChoices is cells-unsupported-attribute"
+        ref: "#3734"
+        reason: "credit=\"abc\" is refused with an error, not read as a wrong choice with a warning"
         fails:
             - "after the load: shows"
             - 'no warning at "credit=\"abc\"'
