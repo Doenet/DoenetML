@@ -6509,6 +6509,46 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] true 0" } }
 ```
 
+```yaml case
+principle: SAVING-1.1
+name: a response changed while its case is withheld ends justSubmitted; one unchanged keeps it, through a reload, with an else too
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <mathInput name="x" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$b"><answer name="ans"><mathInput name="w" bindValueTo="$x"/><award>9</award></answer><p>$ans.justSubmitted $ans.creditAchieved</p></case></conditionalContent>
+expect: { shows: "[true] [1] [answer] false 0" }
+steps:
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 0" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: reload, expect: { shows: "[false] [9]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 1" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5]" } }
+    - { do: reload, expect: { shows: "[false] [5]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - do: load
+      doenetML: |
+          <booleanInput name="b" prefill="true"/>
+          <mathInput name="x" prefill="1"/>
+          <conditionalContent name="cc"><case condition="$b"><answer name="ans"><mathInput name="w" bindValueTo="$x"/><award>9</award></answer><p>$ans.justSubmitted $ans.creditAchieved</p></case><else>no</else></conditionalContent>
+      expect: { shows: "[true] [1] [answer] false 0" }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 0" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: reload, expect: { shows: "[false] [9] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5] no" } }
+    - { do: reload, expect: { shows: "[false] [5] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+```
+
 ### answer.own-response: an award reading its own answer's response is an error at load
 
 **Statement.** An award can't read its own answer's responses, current or submitted (`$a`,

@@ -524,6 +524,17 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a statistics table's drawn cells`: the text of each cell of the table a
   `<summaryStatistics>` draws (its statistics rounded, padded, a count whole), which `shows` gives
   nothing for and `renders` describes only for what a graph draws.
+- `a step for <fractionInput>`: typing into a fraction input's numerator or denominator, entered
+  or not.
+- `the "answered" event`: the event a host receives when a value is entered in an input, by the
+  reader or by the core entering an edit for them, with the response.
+- `a reload with other flags`: a `reload` whose host gives other flags than the load's (a document
+  made `readOnly` after the reader worked in it); a case's `flags` are the same at every load.
+- `a reload into an edited document`: a `reload` of the saved state into a document the author
+  edited since it was saved; a `load` step loads with nothing saved. What such a reload keeps is
+  SAVING's Tier 3 note, which no principle states.
+- `a drag of a <boolean> in a graph`: a drag of a `<boolean>` drawn in a graph, by its anchor,
+  which the `drag` step doesn't take.
 
 ### The check
 

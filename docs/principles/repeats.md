@@ -647,6 +647,18 @@ steps:
               - { ref: "$r[1].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.justSubmitted", value: true }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0]" }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          shows: "[2] [answer], [answer]"
+          references:
+              - { ref: "$r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$r[1].ans.justSubmitted", value: true }
 ```
 
 ```yaml case
