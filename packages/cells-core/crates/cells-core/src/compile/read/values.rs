@@ -71,6 +71,14 @@ impl<'a> SourceReader<'a> {
                 }
             };
         }
+        // A descendant by name (`$a.hex2`, a module's text, a copy's too),
+        // where the name is no prop of the type: what it reads.
+        if let (Some(name), [_, child]) = (prop, names)
+            && !super::refs::names_prop(elem.component_type, name)
+            && let Ok(Some(x)) = self.child_named(cur_t, e, *child)
+        {
+            return prop_is_text(self.outlined(cur_t).elems[x.index()].component_type, None);
+        }
         prop_is_text(elem.component_type, prop)
     }
 
