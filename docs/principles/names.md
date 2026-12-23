@@ -2183,13 +2183,6 @@ doenetML: <repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence
 expect:
     diagnostics:
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a section number, a text, given whole to a number is not converted, so the repeat is refused"
-        fails:
-            - 'after the load: no error at "$s.sectionNumber"'
-            - "after the load: unexpected error cells-value-does-not-fit"
 ```
 
 ```yaml case
@@ -2318,11 +2311,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "the selection is refused for a count that is not fixed at load"
+        reason: "the cycle is found and marked, but the select it boxes gives no info that variants may repeat (i0023): the variants analysis reads outlining's elements, where it is a box"
         fails:
             - 'after the load: no info at "<select numToSelect=\"$s.sectionNumber\"><option><section/></option><option><p/></option></select>"'
-            - 'after the load: no error at "$s.sectionNumber"'
-            - "after the load: unexpected error cells-value-does-not-fit at \"<select numToSelect=\\\"$s.sectionNumber\\\"><option><section/"
 ```
 
 ```yaml case
@@ -2400,10 +2391,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "a collect of sections is refused, and so is a repeat's count that is a section's number, a text"
+        reason: "a collect of sections is refused"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence name=\"r\"'
             - "after the load: unexpected error cells-bad-collect-type at \"componentType=\\\"section\\\"\""
 ```
 
@@ -2416,13 +2406,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $b.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "a repeat's count that is a problem's number, a text, is refused"
-        fails:
-            - 'after the load: no error at "$b.sectionNumber"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence to=\"$b.sectionNumber\">'
 ```
 
 ```yaml case
@@ -2439,11 +2422,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "the selection is refused for a count that is not fixed at load"
+        reason: "the cycle is found and marked, but the select it boxes gives no info that variants may repeat (i0023): the variants analysis reads outlining's elements, where it is a box"
         fails:
             - 'after the load: no info at "<select numToSelect=\"$s.ownNumber\"><option><section/></option><option><section/></option></select>"'
-            - 'after the load: no error at "$s.ownNumber"'
-            - 'after the load: unexpected error cells-choice-domain at "<select numToSelect=\"$s.ownNumber\">'
 ```
 
 ```yaml case

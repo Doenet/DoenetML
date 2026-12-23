@@ -980,15 +980,6 @@ expectedFailures:
             - 'after step 2 (submit): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
             - 'after step 3 (reload): no error at "$a.submittedResponse[2][1]"'
             - 'after step 3 (reload): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
-    cells:
-        ref: "#4551"
-        reason: "the index is read now, but after a choice or a submit the entry it gives isn't the one the choices selected give"
-        fails:
-            - 'after step 1 (choose): c shows'
-            - 'after step 2 (submit): c shows'
-            - 'after step 2 (submit): s shows'
-            - 'after step 3 (reload): c shows'
-            - 'after step 3 (reload): s shows'
 ```
 
 ```yaml case

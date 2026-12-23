@@ -196,6 +196,25 @@ impl<'a> PlanCtx<'_, 'a> {
         let d = self.p.rd.dast;
         let scope = self.p.rd.child_scope(t, e);
         let children = self.elem().children.clone();
+        // A label of one text element is that text, which a change
+        // written to the label sets (`$ti.label` of
+        // `<label><text>Hello</text></label>`, INHERITANCE-1.9, #2984).
+        if mode == Joined::Shown
+            && let [Child::Elem(k)] = children[..]
+        {
+            let p = self.p.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(k)],
+                None,
+                RefDisplay::Spelled("(a child)".into()),
+            ));
+            if self.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text)
+                && self.p.rd.own_row(t, k).node != NodeId::NONE
+                && d.attr_peek(self.p.rd.own_row(t, k).node, "hide").is_none()
+            {
+                return Ok(Some(Source::reference(p)));
+            }
+        }
         let mut parts = Vec::with_capacity(children.len());
         for ch in children {
             let source = match ch {
@@ -2073,8 +2092,8 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.tables[self.t.index()].plans[self.e.index()].reads_as = Some(ty);
     }
 
-    pub(crate) fn element_rows(&mut self, pieces: &[ListPiece], n: usize) {
-        self.p.element_rows(self.t, self.e, pieces, n);
+    pub(crate) fn element_rows(&mut self, pieces: &[ListPiece], n: usize, wide: bool) {
+        self.p.element_rows(self.t, self.e, pieces, n, wide);
     }
 
     /// A list of components' rows: its children as they stand, the
@@ -2417,6 +2436,23 @@ impl<'a> PlanCtx<'_, 'a> {
             )
         })?;
         self.ref_prop(p, ty.prop_defs()[pi].name)
+    }
+
+    /// The capped list `p` names whole by a path of names alone (a
+    /// selection of a computed count, a list operator over a collection
+    /// whose count is a cell; ADR 0129, amended): a reference to its live
+    /// length and one to each of its first `cap` entries (`$p[k]`), the
+    /// missing value past its end. None for anything else.
+    pub(crate) fn capped_items(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+        let r = &self.p.ar.refs[p.index()];
+        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let ty = self.ref_elem_type(p)?;
+        let live = ty.live_len()?;
+        let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
+        let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
+        Some((count, items))
     }
 
     /// A reference to item `k` (1-based) of the collection `p` names by a

@@ -3484,8 +3484,8 @@ expectedFailures:
             - "after the load: renders s.p: textColor"
             - "after the load: renders s.li: textColor"
     cells:
-        ref: "#4227"
-        reason: "the section is sent its style, but it is drawn as a division, whose renderer reads none: its heading, words and list items are in the page's color"
+        ref: "#4227 (#4042 comment 8003857821)"
+        reason: "the core sends the section its style, but names it `division`, which textStyles.ts reads as a renderer that reads no style: the element name and the renderer map are the prototype team's to agree"
         fails:
             - "after the load: renders s: textColor"
             - "after the load: renders s: textColorDarkMode"
@@ -6071,14 +6071,6 @@ expect: { shows: "" }
 steps:
     - { do: click, name: uv, expect: { shows: "Hello!" } }
     - { do: reload, expect: { shows: "Hello!" } }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "a button's label with none written is a constant no updateValue can change (w0223), and the button doesn't show its label property"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (reload): shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$uv.label\" newValue=\"Hello!\"/>"'
 ```
 
 ```yaml case

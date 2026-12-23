@@ -4901,8 +4901,8 @@ expectedFailures:
             - 'after the load: no warning at "$emptyN"'
             - 'after the load: no warning at "<sum>$empty</sum>"'
     cells:
-        ref: "#3984, #4458, #4235"
-        reason: "the empty target gives one 0, which a math, a number and a sum read as one value with no warning"
+        ref: "#4563, #4458"
+        reason: "a text holding the empty results shows ＿, not nothing, and a number reading them has no warning (the math, the sum and the list are right)"
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "$emptyN"'

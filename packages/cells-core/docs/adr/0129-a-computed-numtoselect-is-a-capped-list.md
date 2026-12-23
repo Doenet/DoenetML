@@ -142,9 +142,15 @@ them has a count that is a cell, so they listed NaN or one entry
   reference to it (`<sum>$s</sum>`, `<list>$s 7</list>`) is one value of
   its live entries, as a selection's of a computed count is.
 
-Not done: a capped list among such an operator's operands
-(`<sort>$s</sort>` of a capped `$s`) is refused for its arity, not
-read as its live entries. A tally with no categories and no such
-collection still splices at its operands' count.
+- A capped list read whole among such an operator's operands, or a
+  typed list's items, alone too (`<sort>$sh</sort>`, `<list
+  type="number">0 $s</list>`, `<list extend="$s"/>`), is read the same
+  way: its first [`MAX_LIVE_ITEMS`] entries (`capped_items`), its live
+  length its count. This replaces the "not done" above for these
+  operators and the typed lists.
+
+Not done: a tally with no categories and no such collection still
+splices at its operands' count, so `<sum>$t</sum>` of
+`<tally>1 4 1</tally>` reads its missing entry.
 
 [`MAX_LIVE_ITEMS`]: ../../crates/cells-core/src/components/operators/sort.rs

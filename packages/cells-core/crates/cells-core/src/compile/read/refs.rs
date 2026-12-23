@@ -1485,11 +1485,32 @@ impl<'a> SourceReader<'a> {
                     // response, a list held as one math (#3668), read
                     // inside its handle as a math's entry is.
                     if !record.0 && i + 1 == parts.len() && d.part_indices(part).next().is_some() {
-                        let (x, sel) = self.response_at(ar, cur_t, e, record, &[], display)?;
+                        // A choice input that selects several: the text of
+                        // the choice at that place, live or as submitted
+                        // (#4551), the answer's own.
+                        let several = self.records_list(cur_t, e);
+                        let (x, sel) = if several {
+                            let ty = self.outlined(cur_t).elems[e.index()].component_type;
+                            (
+                                e,
+                                ty.resolve_prop("response").expect("an answer's response"),
+                            )
+                        } else {
+                            self.response_at(ar, cur_t, e, record, &[], display)?
+                        };
                         if x != e {
                             steps.push(Step::Elem(x));
                         }
                         let x_ty = self.outlined(cur_t).elems[x.index()].component_type;
+                        let several_seq = several
+                            .then(|| {
+                                x_ty.shape().sequence_position(if record.1 {
+                                    "submittedTexts"
+                                } else {
+                                    "responseTexts"
+                                })
+                            })
+                            .flatten();
                         // A list of texts: its entries, one cell each, live
                         // or as submitted (#3668).
                         let entry_seq = self
@@ -1504,7 +1525,8 @@ impl<'a> SourceReader<'a> {
                                 };
                                 x_ty.shape().sequence_position(name)
                             })
-                            .flatten();
+                            .flatten()
+                            .or(several_seq);
                         // A text has no entries, and an entry's entry is
                         // none: an error at the reference (NAMES-1.3).
                         let textual = entry_seq.is_none() && self.response_is_text(ar, cur_t, e, x);
