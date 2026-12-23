@@ -551,14 +551,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0091 at "<text extend=\"$a.currentResponse\"/>"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected error doenet-e0091 at "<text extend=\"$a.currentResponse\"/>"'
-    cells:
-        ref: "#3680"
-        reason: "a `<considerAsResponses>` naming a `<conditionalContent>` is unsupported, an error at the answer"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses'
 ```
 
 ```yaml case
@@ -570,14 +562,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "y" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "x" }] } }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses holding a conditional is refused"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (setBoolean): p shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"same\"><considerAsResponses>'
 ```
 
 ```yaml case
@@ -633,10 +617,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming a conditionalContent is refused, an error at the answer"
+        reason: "the error is at the conditional, but the answer is still drawn beside a box that names no code, where the current core draws the box alone"
         fails:
-            - 'after the load: no error at "<conditionalContent><case condition=\"$b\"><'
-            - 'unexpected error cells-unsupported at "<answer name=\"mixed\"><considerAsResponses><'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -682,6 +665,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><line/>'
             - 'after the load: no error at "<text extend=\"$ans.currentResponse\"/>"'
             - 'after the load: unexpected error cells-path-too-deep at "<line extend=\"$ans.currentResponse\"/>"'
+            - "after the load: no error at \"<text extend=\\\"$ans.currentResponse\\\"/>\""
 ```
 
 ```yaml case
@@ -1015,8 +999,6 @@ expectedFailures:
             - 'after the load: no info at "<boolean name=\"m\" extend=\"$cc\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<boolean name=\"k\" extend=\"$cc\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"c\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"e\"'
             - 'after the load: unexpected error doenet-e0065 at "<boolean name=\"m\" extend=\"$cc\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"d\"'
             - "after step 1 (submit): Error"

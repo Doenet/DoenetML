@@ -1214,6 +1214,28 @@ impl<'a> SourceReader<'a> {
                         .machinery
                         == Some(Machinery::Answer)
                 {
+                    // `$a.submittedResponse[2]`: an entry of the one
+                    // response, a list held as one math (#3668), read
+                    // inside its handle as a math's entry is.
+                    if !record.0 && i + 1 == parts.len() && d.part_indices(part).next().is_some() {
+                        let (x, sel) = self.response_at(ar, cur_t, e, record, &[], display)?;
+                        if x != e {
+                            steps.push(Step::Elem(x));
+                        }
+                        prop = Some(RefProp::of(
+                            self.outlined(cur_t).elems[x.index()].component_type,
+                            sel,
+                        ));
+                        for expr in d.part_indices(part) {
+                            let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                            entries.push(EntryIndex {
+                                index,
+                                width: EntryIndex::IN_HANDLE,
+                            });
+                        }
+                        at = At::Elem(x);
+                        break;
+                    }
                     if d.part_indices(part).next().is_some() {
                         return Err(Error::Banned(format!(
                             "'${display}' indexes an answer's responses, a record reached by name: name the input, as $a.{name}.mi"
@@ -2427,11 +2449,11 @@ impl<'a> SourceReader<'a> {
                         let ip = self.plan_index(ar, t, scope, expr, display)?;
                         steps.push(Step::Item(Collection::ListPoints, ip));
                     }
-                    // A spreadsheet's cells are indexed through `cells`.
-                    _ if crate::components::containers::spreadsheet::placement::Sheet::of(
-                        self.outlined(cur_t).elems[e.index()].component_type,
-                    )
-                    .is_some() =>
+                    // A spreadsheet's cells are indexed through `cells`, a
+                    // solver's solutions through `solutions`, as the
+                    // current core's `indexThroughProperty` says.
+                    _ if let Some(through) =
+                        index_through(self.outlined(cur_t).elems[e.index()].component_type) =>
                     {
                         let written = display.to_string();
                         let base = written.split('[').next().unwrap_or(&written).to_string();
@@ -2441,7 +2463,7 @@ impl<'a> SourceReader<'a> {
                                 .component_type
                                 .tag()
                                 .to_string(),
-                            "cells".into(),
+                            through.into(),
                             base,
                         ));
                     }
@@ -3113,6 +3135,29 @@ impl<'a> SourceReader<'a> {
         });
         let first = types.next()??;
         types.all(|ty| ty == Some(first)).then_some(cid)
+    }
+
+    /// The types, named for an author, of the elements the cases of a
+    /// reactive choice element `e` of template `t` (a `<conditionalContent>`)
+    /// hold, when each holds one element and they are of two or more
+    /// types (CHOICES-1.5); None for any other.
+    pub(in crate::compile) fn case_types(&self, t: TemplateId, e: ElemId) -> Option<String> {
+        let Body::Choice(cid) = self.outlined(t).elems[e.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        if !def.reactive {
+            return None;
+        }
+        let mut kinds: Vec<&str> = Vec::new();
+        for &b in &def.branches {
+            let x = self.one_elem(b)?;
+            let tag = self.outlined(b).elems[x.index()].component_type.tag();
+            if !kinds.contains(&tag) {
+                kinds.push(tag);
+            }
+        }
+        (kinds.len() > 1).then(|| kinds.join(", "))
     }
 
     /// The one element wrapper `e` of template `t` holds and stands for
@@ -4343,4 +4388,14 @@ fn point_coord(name: &str) -> Option<i64> {
         "y" | "x2" => Some(2),
         _ => None,
     }
+}
+
+/// The property a component of type `ty` is indexed through, where an
+/// index written on it names nothing (`doenet-w0182`): a spreadsheet's
+/// `cells`, a solver's `solutions`.
+fn index_through(ty: ComponentType) -> Option<&'static str> {
+    if crate::components::containers::spreadsheet::placement::Sheet::of(ty).is_some() {
+        return Some("cells");
+    }
+    (ty.prop_index("solutions").is_some()).then_some("solutions")
 }

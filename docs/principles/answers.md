@@ -892,8 +892,8 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "after a submission the modules' paragraphs run together and the mark stays hidden (since 4f044188e, not 9df052f7d or ed68b82ca)"
+        ref: "#4650"
+        reason: "the headless harness drops an element of a module copy that unhides; core's flat DAST has it"
         fails:
             - "after step 3 (submit): d shows"
             - "after step 4 (typeMath): d shows"
@@ -1772,15 +1772,6 @@ steps:
     - { do: typeMath, name: b, value: "2", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] [answer] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of an answer is cells-banned"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"a\" copy=\"$s1\"><award>'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"b\" copy=\"$s2\"><award>'
-            - 'after step 1 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
@@ -3740,12 +3731,6 @@ expect: { shows: "[answer] [answer] 0" }
 steps:
     - { do: typeMath, name: b, value: "1, 2", expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of a list answer whose input it makes grades 0: what is typed into the copy's input isn't its submission"
-        fails:
-            - 'after step 2 (submit): shows'
 ```
 
 ```yaml case
@@ -4018,10 +4003,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list of maths marked isResponse is one response, but an entry of it can't be reached by an index, and a list of booleans marked so is its references' responses"
+        reason: "a list of booleans marked isResponse is its references' responses, not one response holding the list"
         fails:
-            - "after step 14 (submit): $a.submittedResponse[1] is [\"<_error> with no value\"], expected \"x+y\""
-            - "after step 14 (submit): $a.submittedResponse[2] is [\"<_error> with no value\"], expected \"z\""
             - "after step 14 (submit): $c.submittedResponse[2] is [\"<_error> with no value\"], expected true"
 ```
 
@@ -4073,12 +4056,6 @@ steps:
               - { ref: $a.numSubmittedResponses, value: 1 }
               - { ref: "$a.submittedResponse[2]", value: 2 }
               - { ref: $b.numSubmittedResponses, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
-        fails:
-            - "after step 32 (submit): $a.submittedResponse[2] is [\"<_error> with no value\"], expected 2"
 ```
 
 ### ANSWERS-1.9: an answer with nothing entered earns no credit
@@ -4353,14 +4330,6 @@ expectedFailures:
             - 'after step 3 (submit): no warning at "$mi"'
             - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>not $mi</when>"'
             - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
-    cells:
-        ref: "#4609"
-        reason: "no warning at a math that is an operand of a condition in a when"
-        fails:
-            - 'after the load: no warning at "$mi"'
-            - 'after step 1 (submit): no warning at "$mi"'
-            - 'after step 2 (submit): no warning at "$mi"'
-            - 'after step 3 (submit): no warning at "$mi"'
 ```
 
 ### ANSWERS-2.1: with no inputs, its responses are the references inside its awards
