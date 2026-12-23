@@ -2021,6 +2021,17 @@ fn a_cell_with_no_children_sends_the_text_it_is_prefilled_with() {
     );
     assert!(!props(element(&root, &v, &doc, "e")).contains_key("text"));
     assert!(!props(element(&root, &v, &doc, "c")).contains_key("text"));
+
+    // A prefill of references: the text they show, as the current core's.
+    let doc = load(
+        r#"<text name="t1">hi</text><tabular><row><cell name="p" prefill="$t1 there" /><cell name="q" prefill="$t1" /></row></tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "p"));
+    let q = props(element(&root, &v, &doc, "q"));
+    assert_eq!(p["text"], Value::from("hi there"));
+    assert_eq!(q["text"], Value::from("hi"));
 }
 
 #[test]
@@ -2749,6 +2760,29 @@ fn a_hidden_choice_is_sent_hidden() {
         props(element(&root, &view, &doc, "ci"))["choicesHidden"],
         serde_json::json!([false, true, false])
     );
+}
+
+/// A copy of a label that holds markup (`$ti.label`) is drawn as a label
+/// with the label's children, its markup kept (CORE-REQUESTS row 118).
+#[test]
+fn a_copy_of_a_label_keeps_its_markup() {
+    let doc = load(
+        r#"<textInput name="ti"><label>T <delete>A</delete></label></textInput><p name="pCopy">$ti.label</p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "pCopy") else {
+        panic!("pCopy is drawn");
+    };
+    let FlatDastContent::Element(copy) = &children[0] else {
+        panic!("pCopy holds an element");
+    };
+    let FlatDastElement::Element { name, children, .. } = &root.elements[&copy.id] else {
+        panic!("the copy is drawn");
+    };
+    assert_eq!(name, "label");
+    assert!(children.iter().any(|k| matches!(k, FlatDastContent::Element(e)
+        if matches!(&root.elements[&e.id], FlatDastElement::Element { name, .. } if name == "delete"))));
 }
 
 /// `inline` on an answer of choices draws the choice input it makes
