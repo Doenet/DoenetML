@@ -1345,7 +1345,7 @@ impl Reader<'_> {
 
     /// Content nodes read as a value ([`ChildValue`]): a reference among
     /// them is planned here, where it was written.
-    fn parse_value_children(
+    pub(in crate::compile) fn parse_value_children(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
