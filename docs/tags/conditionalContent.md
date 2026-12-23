@@ -65,6 +65,18 @@ expectedFailures:
             - 'after the load: no warning at "condition=\"false\""'
 ```
 
+```yaml case
+name: a condition that is one reference, ignored beside cases, is a warning at the condition
+doenetML: <boolean name="c">true</boolean><conditionalContent condition="$c"><case condition="true">x</case></conditionalContent>
+expect: { shows: "true x", diagnostics: [{ level: warning, marks: condition="$c" }] }
+expectedFailures:
+    cells:
+        ref: "#3834"
+        reason: "the condition is ignored with no warning"
+        fails:
+            - 'after the load: no warning at "condition=\"$c\""'
+```
+
 ### conditionalContent.case-condition-satisfied: `conditionSatisfied` is whether a case's condition is true
 
 **Statement.** `$c.conditionSatisfied` of a `<case>` named `c` is whether its condition is true now,

@@ -4665,6 +4665,41 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
 ```
 
+```yaml case
+name: a tag made from a property is fixed by its source or by where it sits, a paragraph or a group, and fixed="false" on it undoes only where it sits
+principle: INHERITANCE-1.5
+doenetML: |
+    <setup><point name="P">(1,2)</point><point name="Q" fixed>(3,4)</point><point name="R" fixed="false">(5,6)</point>
+    <math name="m">y</math><math name="mf" fixed>y</math><math name="mu" fixed="false">y</math></setup>
+    <p fixed><math extend="$P.x" name="a"/><math extend="$R.x" name="c"/><math extend="$m.value" name="d"/><math extend="$mf.value" name="e"/><math extend="$mu.value" name="f"/><math extend="$m.value" name="o" fixed="false"/><math extend="$P.x" name="op" fixed="false"/><math name="z">x</math></p>
+    <group fixed><math extend="$P.x" name="ga"/><math extend="$Q.x" name="gb"/><math extend="$R.x" name="gc"/><math extend="$m.value" name="gd"/><math extend="$mf.value" name="ge"/><math extend="$P.x" name="go" fixed="false"/></group>
+    <math extend="$P.x" name="na"/><math extend="$Q.x" name="nb"/><math extend="$m.value" name="nd"/><math extend="$mf.value" name="ne"/><math extend="$mu.value" name="nf"/>
+    <p name="p1">$z.fixed $a.fixed $c.fixed $d.fixed $e.fixed $f.fixed|$o.fixed $op.fixed</p>
+    <p name="p2">$ga.fixed $gb.fixed $gc.fixed $gd.fixed $ge.fixed|$go.fixed</p>
+    <p name="p3">$na.fixed $nb.fixed $nd.fixed $ne.fixed $nf.fixed</p>
+expect: { showsOf: [{ name: p1, shows: "true true true true true true|false false" }, { name: p2, shows: "true true true true true|false" }, { name: p3, shows: "false true false true false" }] }
+```
+
+```yaml case
+name: a change to an attribute of an extend written fixed="false" is refused by its fixed source, a hide or a graph's bound
+principle: ATTRIBUTES-2.4
+doenetML: |
+    <p name="p"><text name="t" fixed hide="false">a</text><text extend="$t" name="c" fixed="false"/></p>
+    <graph name="g" fixed xMin="-4"/><graph extend="$g" name="h" fixed="false"/><text name="free" hide="false">b</text>
+    <updateValue name="u1" target="$c.hide" newValue="true" type="boolean"/><updateValue name="u2" target="$h.xMin" newValue="-8" type="number"/><updateValue name="u3" target="$free.hide" newValue="true" type="boolean"/>
+expect: { showsOf: [{ name: p, shows: aa }], renders: { g: { xMin: -4 }, h: { xMin: -4 } } }
+steps:
+    - { do: click, name: u1, expect: { showsOf: [{ name: p, shows: aa }] } }
+    - { do: click, name: u2, expect: { renders: { g: { xMin: -4 }, h: { xMin: -4 } } } }
+expectedFailures:
+    cells:
+        ref: "#3204"
+        reason: "the change to the extend is made: it is hidden, and the graph warns that nothing took the change"
+        fails:
+            - "after step 1 (click): p shows"
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+```
+
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
 
 **Rule.** This follows from INHERITANCE-1.5. A reference takes its source's *own* `hide`,

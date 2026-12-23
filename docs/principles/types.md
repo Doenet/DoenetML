@@ -264,6 +264,149 @@ expectedFailures:
             - 'after the load: unexpected error cells-arity-mismatch at "<point extend=\"$a.selectedValue\"/>"'
 ```
 
+```yaml case
+name: a tag that can't be made from a property is an error at load in a case never shown, and a property has its type through a group and a number
+doenetML: |
+    <booleanInput name="b"/><setup><number name="n">3</number><point name="P">(1,2)</point><group name="g">$P.x</group></setup><conditionalContent><case condition="$b"><point extend="$n.value"/></case></conditionalContent>
+    <p name="p"><math extend="$g"/>|<number extend="$P.x"/></p>
+expect: { showsOf: [{ name: p, shows: "1|1" }], diagnostics: &d [{ level: error, marks: '<point extend="$n.value"/>', code: doenet-e0065 }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#3714"
+        reason: "a math made from a group holding one math is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
+```
+
+```yaml case
+name: a choice input of words can't make a point, whole or by an entry of its selected values; one of maths can
+doenetML: |
+    <booleanInput name="b"/><choiceInput name="words"><choice>cat</choice><choice>dog</choice></choiceInput><choiceInput name="maths" preselectChoice="1"><choice><math>(1,2)</math></choice><choice><m>y</m></choice></choiceInput>
+    <conditionalContent><case condition="$b"><point extend="$words"/><point extend="$words.selectedValues[1]"/></case></conditionalContent><p name="p"><point extend="$maths"/></p>
+expect: { showsOf: [{ name: p, shows: "(1, 2)" }], diagnostics: [{ level: error, marks: '<point extend="$words"/>' }, { level: error, marks: '<point extend="$words.selectedValues[1]"/>' }] }
+expectedFailures:
+    cells:
+        ref: "#3731, #2995"
+        reason: "a math choice input's value is a text, so no point is made from it, and preselectChoice is an unsupported attribute"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"maths\"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$maths\"/>"'
+```
+
+```yaml case
+name: choices a repeat makes from an empty list have the list's type, a text that can't make a point, or a math that may later
+doenetML: |
+    <setup><list name="tl" type="text"/><list name="ml" type="math"/></setup><choiceInput name="texts"><repeat for="$tl" valueName="v"><choice>$v</choice></repeat></choiceInput><choiceInput name="maths"><repeat for="$ml" valueName="v"><choice>$v</choice></repeat></choiceInput>
+    <p name="p1"><point extend="$texts"/></p><p name="p2"><point extend="$maths"/></p>
+expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "＿" }], diagnostics: [{ level: error, marks: '<point extend="$texts"/>' }, { level: info, marks: '<point extend="$maths"/>' }] }
+expectedFailures:
+    js:
+        ref: "#4421"
+        reason: "the missing point shows (0, 0)"
+        fails:
+            - "after the load: p2 shows"
+    cells:
+        ref: "#3694, #3731"
+        reason: "a repeat among the choices is refused, and a math choice input's value is a text"
+        fails:
+            - "after the load: p2 shows"
+            - 'after the load: no info at "<point extend=\"$maths\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"texts\"'
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"maths\"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$maths\"/>"'
+```
+
+```yaml case
+name: a choice of words added to a copy of a choice input of maths makes the copy's values texts
+principle: COPIES-1.10
+doenetML: |
+    <choiceInput name="ci"><choice><math>(1,2)</math></choice></choiceInput><choiceInput name="ci2" copy="$ci"><choice>dog</choice></choiceInput>
+    <p name="p2"><point extend="$ci2"/></p><p name="p3">$ci2.selectedValue</p>
+expect: { showsOf: [{ name: p2, shows: "⟦⟧" }], diagnostics: &d [{ level: error, marks: '<point extend="$ci2"/>' }] }
+steps:
+    - { do: choose, name: ci2, index: 2, expect: { showsOf: [{ name: p3, shows: dog }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#4426"
+        reason: "the choice written on the copy isn't added"
+        fails:
+            - "after step 1 (choose): Error"
+```
+
+```yaml case
+name: a math with space around it in a choice makes the values texts, and the choice shows what it holds
+doenetML: |
+    <choiceInput name="c"><choice> <math>x</math> </choice></choiceInput><p name="p">$c</p><p name="q"><point extend="$c"/></p>
+expect: &e { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<point extend="$c"/>' }] }
+steps:
+    - { do: choose, name: c, index: 1, expect: { showsOf: [{ name: p, shows: x }, { name: q, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<point extend="$c"/>' }] } }
+```
+
+```yaml case
+name: choices that hold a lorem have text values
+doenetML: |
+    <choiceInput name="ci"><choice><lorem generateWords="3"/></choice><choice><lorem generateWords="3"/></choice></choiceInput><p name="p"><text extend="$ci.selectedValue" hide/></p><p name="q"><point extend="$ci.selectedValue"/></p>
+expect: { showsOf: [{ name: p, shows: "" }, { name: q, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<point extend="$ci.selectedValue"/>' }] }
+```
+
+```yaml case
+name: a choice of math whose LaTeX doesn't parse is a math, a blank
+doenetML: |
+    <choiceInput name="ci" preselectChoice="1"><choice><m>\frac{</m></choice><choice><math>x</math></choice></choiceInput><p name="p">$ci</p><p name="q"><math extend="$ci"/></p>
+expect: { showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "＿" }] }
+expectedFailures:
+    cells:
+        ref: "#2995, #3723"
+        reason: "preselectChoice is an unsupported attribute, and a choice holding an <m> is a text"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\"'
+```
+
+```yaml case
+name: a slider's value and items are texts with type text and numbers without, and an animation's letters are texts
+doenetML: |
+    <booleanInput name="b"/><slider name="s" type="text"><text>a</text><text>b</text></slider><slider name="n" from="1" to="5"/><animateFromSequence name="an" type="letters" from="a" to="e"/>
+    <conditionalContent><case condition="$b"><point extend="$s"/><point extend="$s.value"/></case></conditionalContent><p name="p1"><point extend="$n.value"/></p><p name="p2"><math extend="$n"/></p><p name="p3"><list extend="$s.items"/></p><p name="p4"><text extend="$an.value"/></p><p name="p5"><point extend="$an.value"/></p>
+expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "1" }, { name: p3, shows: "a, b" }, { name: p4, shows: a }, { name: p5, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<point extend="$s"/>' }, { level: error, marks: '<point extend="$s.value"/>' }, { level: error, marks: '<point extend="$n.value"/>' }, { level: error, marks: '<point extend="$an.value"/>' }] }
+expectedFailures:
+    cells:
+        ref: "#2997"
+        reason: "a slider takes no type, and has no items property"
+        fails:
+            - "after the load: p3 shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"s\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
+```
+
+```yaml case
+name: the categories a tally finds have its items' type, also when it has no items
+doenetML: |
+    <setup><list name="ml" type="math"/><tally name="numbers"><number>2</number><number>1</number><number>2</number></tally><tally name="maths"><math>2</math><math>1</math></tally><tally name="pieces">007 008 007</tally><tally name="empty">$ml</tally></setup>
+    <p name="p1">$numbers.categories|$maths.categories|$pieces.categories</p><p name="p2"><point extend="$numbers.categories[1]"/></p><p name="p3"><text extend="$maths.categories[1]"/></p><p name="p4"><point extend="$empty.categories[1]"/></p>
+expect: { showsOf: [{ name: p1, shows: "1, 2|1, 2|7, 8" }, { name: p2, shows: "⟦⟧" }, { name: p3, shows: "1" }, { name: p4, shows: "＿" }], diagnostics: [{ level: error, marks: '<point extend="$numbers.categories[1]"/>' }, { level: info, marks: '<point extend="$empty.categories[1]"/>' }] }
+expectedFailures:
+    js:
+        ref: "#4421"
+        reason: "the missing point shows (0, 0)"
+        fails:
+            - "after the load: p4 shows"
+    cells:
+        ref: "#3913, #4425, #3444"
+        reason: "categories shows only its first entry, a text made from an entry shows a tag name, and a point from a math known only as the document runs is an error"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p3 shows"
+            - "after the load: p4 shows"
+            - 'after the load: no info at "<point extend=\"$empty.categories[1]\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<point extend=\"$empty.categories[1]\"/>"'
+```
+
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load
 
 **Rule.** An answer's responses are reached by name, and each has its own type, decided at load:

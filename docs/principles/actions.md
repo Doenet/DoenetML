@@ -2190,6 +2190,33 @@ expectedFailures:
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
+```yaml case
+name: a prefill written as text takes newValue as a text, and a type that says number is an error, ignored
+doenetML: |
+    <textInput name="ti" prefill="abc"/><updateValue name="u1" target="$ti.prefill" newValue="5" type="number"/><updateValue name="u2" target="$ti.prefill" newValue="zz"/><p name="p">$ti.prefill</p>
+expect: { showsOf: [{ name: p, shows: abc }], diagnostics: &d [{ level: error, marks: type="number", code: doenet-e0096 }] }
+steps:
+    - { do: click, name: u1, expect: { showsOf: [{ name: p, shows: "5" }], diagnostics: *d } }
+    - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: zz }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#3611, #4099"
+        reason: "prefill is not a property, and a type that disagrees is no error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "type=\"number\""'
+            - 'after the load: unexpected error cells-unknown-prop at "$ti.prefill"'
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): no error at "type=\"number\""'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$ti.prefill"'
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): no error at "type=\"number\""'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 2 (click): unexpected error cells-unknown-prop at "$ti.prefill"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+```
+
 ### ACTIONS-1.4: a list target is set as a whole
 
 **Rule.** A list named as a target is one target, set as a whole: `newValue` is read as a list of

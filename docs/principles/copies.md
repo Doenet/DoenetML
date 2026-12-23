@@ -744,6 +744,40 @@ expectedFailures:
             - "after step 3 (drag): $r[1].P is"
 ```
 
+```yaml case
+name: a copyWithState of a repeat carries the reader's changes to a hide, a graph's bound and a dragged anchor in an iteration
+doenetML: |
+    <div><repeat name="r" for="1 2" valueName="v"><text name="t" hide="false">$v</text><graph name="g" xMin="-3"><number name="n" anchor="(1,2)">$v</number></graph></repeat></div>
+    <booleanInput name="b" bindValueTo="$r[1].t.hide"/><updateValue name="u" target="$r[1].g.xMin" newValue="-9" type="number"/><booleanInput name="show"/>
+    <conditionalContent condition="$show" name="cc"><repeat copyWithState="$r" name="rc"/></conditionalContent>
+expect: { renders: { "$r[1].g": { xMin: -3 } } }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: {} }
+    - { do: click, name: u, expect: { renders: { "$r[1].g": { xMin: -9 } } } }
+    - { do: drag, name: "r[1].n", to: [7, 8], expect: { renders: { "$r[1].n": { anchor: [7, 8] } } } }
+    - { do: setBoolean, name: show, value: true, expect: { renders: { "$cc.rc[1].g": { xMin: -9 }, "$cc.rc[1].n": { anchor: [7, 8] }, "$cc.rc[2].n": { anchor: [1, 2] } }, references: [{ ref: "$cc.rc[1].t.hide", value: true }, { ref: "$cc.rc[2].t.hide", value: false }] } }
+expectedFailures:
+    js:
+        ref: "#3243"
+        reason: "the graph's bound starts again as written"
+        fails:
+            - "after step 4 (setBoolean): renders $cc.rc[1].g: xMin"
+    cells:
+        ref: "#3015"
+        reason: "a copyWithState of a repeat is refused"
+        fails:
+            - 'after the load: unexpected error cells-banned at ""'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at ""'
+            - 'after step 2 (click): unexpected error cells-banned at ""'
+            - 'after step 3 (drag): unexpected error cells-banned at ""'
+            - "after step 4 (setBoolean): renders $cc.rc[1].g: it does not resolve (notFound)"
+            - "after step 4 (setBoolean): renders $cc.rc[1].n: it does not resolve (notFound)"
+            - "after step 4 (setBoolean): renders $cc.rc[2].n: it does not resolve (notFound)"
+            - "after step 4 (setBoolean): $cc.rc[1].t.hide is"
+            - "after step 4 (setBoolean): $cc.rc[2].t.hide is"
+            - 'after step 4 (setBoolean): unexpected error cells-banned at ""'
+```
+
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
 
 **Rule.** The random choices of a `<select>`, `<selectFromSequence>`, `<shuffle>`, sampler or
@@ -927,6 +961,23 @@ expectedFailures:
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
 ```
 
+```yaml case
+name: a copied group's tag made from a property of a point in it takes the copy's own point, with its display settings; an extend's, the source's
+doenetML: |
+    <group name="g"><mathInput name="k" prefill="3"/><point name="Q" displayDigits="$k" hide>(1.23456,2)</point><math extend="$Q.x" name="c"/></group>|<group extend="$g" name="g2"/>|<group copy="$g" name="g3"/>
+expect: { shows: "[3] 1.23|[3] 1.23|[3] 1.23" }
+steps:
+    - { do: typeMath, name: g.k, value: "5", expect: { shows: "[5] 1.2346|[5] 1.2346|[3] 1.23" } }
+    - { do: typeMath, name: g3.k, value: "2", expect: { shows: "[5] 1.2346|[5] 1.2346|[2] 1.2" } }
+expectedFailures:
+    cells:
+        ref: "#4419"
+        reason: "the point's displayDigits from a reference is ignored"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+```
+
 ### COPIES-1.6: references to outside the copied part keep their referents
 
 **Rule.** A reference in copied content whose referent is outside the copied part keeps that
@@ -963,6 +1014,45 @@ expect: { shows: 1 1 2 1 }
 name: an outside referent is kept where two names would make it ambiguous
 doenetML: <section name="A"><number name="n">1</number><group name="g"><p>$n</p></group></section><section name="U"><group copy="$A.g"/></section><section><number name="n">2</number></section>
 expect: { shows: 1 1 1 2 }
+```
+
+```yaml case
+name: a copy of a repeat whose iterations read a property and an entry of a collect shows what they show, made at load or later, as the settings and a hide change
+doenetML: |
+    <mathInput name="k" prefill="4"/><booleanInput name="h"/><booleanInput name="show"/>
+    <setup><point name="P" displayDigits="$k">(1.23456,2)</point></setup><p name="src"><math displayDigits="$k" hide="$h">2.34567</math><math>3.45678</math></p>
+    <setup><collect name="col" componentType="math" from="$src"/></setup>
+    <p name="p"><repeatForSequence name="r" from="1" to="2" indexName="i"><math extend="$P.x" simplify/>;<math extend="$col[$i]" simplify/></repeatForSequence></p>
+    <p name="q"><repeatForSequence copy="$r"/></p><p name="s"><conditionalContent condition="$show"><repeatForSequence copy="$r"/></conditionalContent></p>
+expect: { showsOf: [{ name: p, shows: "1.235;2.346, 1.235;3.46" }, { name: q, shows: "1.235;2.346, 1.235;3.46" }] }
+steps:
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2;2.3, 1.2;3.46" }, { name: q, shows: "1.2;2.3, 1.2;3.46" }] } }
+    - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "1.2;, 1.2;3.46" }, { name: q, shows: "1.2;, 1.2;3.46" }] } }
+    - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: s, shows: "1.2;, 1.2;3.46" }] } }
+expectedFailures:
+    cells:
+        ref: "#3015, #4422, #4419"
+        reason: "a copy of a repeat is refused, a tag made from a collect's entry too, and the point's displayDigits from a reference is ignored"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unsupported at "<math extend=\"$col[$i]\" simplify/>"'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"/>"'
+            - 'after the load: unexpected error cells-banned at ""'
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): q shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math extend=\"$col[$i]\" simplify/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at ""'
+            - "after step 2 (setBoolean): p shows"
+            - "after step 2 (setBoolean): q shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math extend=\"$col[$i]\" simplify/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-banned at ""'
+            - "after step 3 (setBoolean): s shows"
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math extend=\"$col[$i]\" simplify/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-banned at ""'
 ```
 
 ### COPIES-1.7: to start from another component's current value, use `initialValue` or copy its value
@@ -1204,6 +1294,88 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after step 1 (typeText): p shows"
+```
+
+```yaml case
+name: a copy of a tag made from a property keeps the display settings the tag showed, taken, by default, or of a copied list's entry, as they change
+principle: [PROPERTIES-1.1, COPIES-2.1]
+doenetML: |
+    <mathInput name="k" prefill="4"/><mathInput name="mi" prefill="1.23456789"/>
+    <setup><point name="P" displayDigits="$k">(1.23456,2)</point><math extend="$P.x" name="c"/><math extend="$mi.value" name="miv"/></setup>
+    <p name="p">$c|<math copy="$c"/>|<math copy="$c" displayDigits="5"/></p>
+    <p name="q">$miv|<math copy="$miv"/></p>
+expect: { showsOf: [{ name: p, shows: "1.235|1.235|1.2346" }, { name: q, shows: "1.23456789|1.23456789" }] }
+steps:
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2|1.235|1.2346" }] } }
+    - { do: typeMath, name: mi, value: "9.87654321", expect: { showsOf: [{ name: q, shows: "9.87654321|1.23456789" }] } }
+expectedFailures:
+    cells:
+        ref: "#4419, #3603, #4418"
+        reason: "the point's displayDigits from a reference is ignored, the input's value has the default rounding, and the copy follows the input"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): q shows"
+```
+
+```yaml case
+name: a point's coordinates as a list, a vertex, and a number collected from a property follow their source's display settings; a copy of that number keeps them
+principle: PROPERTIES-1.1
+doenetML: |
+    <mathInput name="k" prefill="4"/><setup><point name="P" displayDigits="$k">(1.23456,2.34567)</point>
+    <graph><polygon name="pg" vertices="(1.23456,2.34567) (3,4) (5,6)" displayDigits="$k"/></graph><number name="n" displayDigits="$k">1.23456</number></setup>
+    <p name="pn">$n.value</p><setup><collect name="g" componentType="number" from="$pn"/></setup>
+    <p name="p">$P.xs|$pg.vertices[1]|<number extend="$g[1]"/>|<number copy="$g[1]"/></p>
+expect: { showsOf: [{ name: p, shows: "1.235, 2.346|(1.235, 2.346)|1.235|1.235" }] }
+steps:
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2, 2.3|(1.2, 2.3)|1.2|1.235" }] } }
+expectedFailures:
+    cells:
+        ref: "#2989, #3447, #4419, #4418"
+        reason: "a point has no xs property, a vertex is one number, and the copy follows the rounding"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$P.xs"'
+```
+
+```yaml case
+name: a copy of a math's value keeps how the math was simplified and expanded when it was made
+doenetML: |
+    <setup><math name="m" simplify="full" expand="false">(x+1)^2+x</math></setup>
+    <updateValue name="u1" target="$m.expand" newValue="true" type="boolean"/><updateValue name="u2" target="$m.simplify" newValue="none" type="text"/><booleanInput name="show"/>
+    <p name="q">$m</p><p name="p"><conditionalContent condition="$show"><math copy="$m.value"/></conditionalContent></p>
+expect: { showsOf: [{ name: q, shows: "x + (x + 1)^{2}" }] }
+steps:
+    - { do: click, name: u1, expect: { showsOf: [{ name: q, shows: "x^{2} + 3 x + 1" }] } }
+    - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: p, shows: "x^{2} + 3 x + 1" }] } }
+    - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: "x^{2} + 3 x + 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#2987, #3477"
+        reason: "simplify and expand are not properties, and a copy of a math's value as a math is unsupported"
+        fails:
+            - 'after the load: unexpected error cells-unknown-prop at "$m.expand"'
+            - 'after the load: unexpected error cells-unknown-prop at "$m.simplify"'
+            - 'after the load: unexpected error cells-unsupported at ""'
+            - "after step 1 (click): q shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$m.expand"'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$m.simplify"'
+            - 'after step 1 (click): unexpected error cells-unsupported at ""'
+            - "after step 2 (setBoolean): p shows"
+            - 'after step 2 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$m.expand"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$m.simplify"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at ""'
+            - "after step 3 (click): p shows"
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 3 (click): unexpected error cells-unknown-prop at "$m.expand"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - 'after step 3 (click): unexpected error cells-unknown-prop at "$m.simplify"'
+            - 'after step 3 (click): unexpected error cells-unsupported at ""'
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag

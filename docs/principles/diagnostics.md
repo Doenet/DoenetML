@@ -3092,6 +3092,26 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<problem renameTo=\"L\"><p>b</p></problem>"'
 ```
 
+```yaml case
+name: a select's type that names no type is an error at it, also when its options are written
+doenetML: |
+    <p name="p"><select type="banana"><option><math>x+x</math></option></select></p>
+expect: { showsOf: [{ name: p, shows: "x + x ⟦⟧" }], diagnostics: [{ level: error, marks: type="banana" }] }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "the type is ignored with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "type=\"banana\""'
+    cells:
+        ref: "#3072"
+        reason: "the type is ignored with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "type=\"banana\""'
+```
+
 ---
 
 ## Diagnostics over time

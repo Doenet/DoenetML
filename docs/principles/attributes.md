@@ -262,6 +262,49 @@ steps:
       expect: { shows: "[graph] [1] [-8] 1 -8" }
 ```
 
+```yaml case
+name: a reader's change to a hide not written, or written with no value, is kept through a reload
+doenetML: |
+    <p name="p">|<text name="t2">b</text>|<text name="t3" hide>c</text>|</p><booleanInput name="b2" bindValueTo="$t2.hide"/><booleanInput name="b3" bindValueTo="$t3.hide"/>
+expect: { shows: "|b|| [false] [true]" }
+steps:
+    - { do: setBoolean, name: b2, value: true, expect: { shows: "||| [true] [true]" } }
+    - { do: setBoolean, name: b3, value: false, expect: { showsOf: [{ name: p, shows: "||c|" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "||c|" }] } }
+```
+
+```yaml case
+name: a dragged anchor written as numbers is kept through a reload, and a copy made from the DoenetML keeps the anchor written, and can be dragged
+principle: COPIES-1.1
+doenetML: <graph><text name="t" anchor="(1,2)">a</text></graph><graph><text name="c" copy="$t"/></graph>
+expect: { renders: { t: { anchor: [1, 2] }, c: { anchor: [1, 2] } } }
+steps:
+    - { do: drag, name: t, to: [3, -5], expect: { renders: { t: { anchor: [3, -5] }, c: { anchor: [1, 2] } } } }
+    - { do: reload, expect: { renders: { t: { anchor: [3, -5] }, c: { anchor: [1, 2] } } } }
+    - { do: drag, name: c, to: [6, 7], expect: { renders: { t: { anchor: [3, -5] }, c: { anchor: [6, 7] } } } }
+expectedFailures:
+    cells:
+        ref: "#4420"
+        reason: "the copy shares its source's anchor"
+        fails:
+            - "after step 1 (drag): renders c: anchor"
+            - "after step 2 (reload): renders c: anchor"
+            - "after step 3 (drag): renders t: anchor"
+```
+
+```yaml case
+name: a change to an attribute written as text reaches the extends that take it, not one that writes its own, and one change may set two attributes, all kept through a reload
+principle: [ATTRIBUTES-2.4, PROPERTIES-1.2]
+doenetML: |
+    <p name="p"><text name="t" hide="false">a</text>|<text extend="$t"/>|<text extend="$t" hide="false"/></p><booleanInput name="b" bindValueTo="$t.hide"/>
+    <graph name="g" xMin="-4" xMax="6"/><updateValue name="uv" target="$g.xScale" newValue="20" type="number"/>
+expect: { showsOf: [{ name: p, shows: "a|a|a" }], renders: { g: { xMin: -4, xMax: 6 } } }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "||a" }] } }
+    - { do: click, name: uv, expect: { renders: { g: { xMin: -9, xMax: 11 } } } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "||a" }], renders: { g: { xMin: -9, xMax: 11 } } } }
+```
+
 ### ATTRIBUTES-1.2: an attribute that is exactly one reference reads as that reference
 
 **Rule.** An attribute whose whole value is one reference (`hide="$b"`, `xMin="$n"`) is the value

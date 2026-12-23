@@ -562,6 +562,20 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\" simplify parseScientificNotation>'
 ```
 
+```yaml case
+name: in an attribute too, e is a letter, so an anchor of 1e3 is 1 times e3
+principle: ATTRIBUTES-1.1
+doenetML: <graph><math name="m" anchor="(1e3,2)">x</math></graph><p name="p">$m.anchor</p>
+expect: { showsOf: [{ name: p, shows: '(\operatorname{e3}, 2)' }] }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math has no anchor property"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$m.anchor"'
+```
+
 ## Simplifying
 
 ### math.simplify: `simplify` and its levels
@@ -976,6 +990,24 @@ name: roots written in LaTeX, a number and a sign taken out
 doenetML: |
     <p><math format="latex">\sqrt[3]{-24x^6}</math>|<math format="latex" simplify>\sqrt[3]{-24x^6}</math>|<math format="latex" simplify assumptions="x ∈ R">\sqrt[6]{128x^6}</math></p>
 expect: { shows: '\sqrt[3]{-24 x^{6}}|-2 \sqrt[3]{3 x^{6}}|2 |x| \sqrt[6]{2}' }
+```
+
+```yaml case
+name: an assumption is read with the math's own splitSymbols, so one about xy is about the one symbol
+principle: ATTRIBUTES-1.1
+doenetML: <p><math simplify splitSymbols="false" assumptions="xy > 0">sqrt(xy^2)</math>|<math simplify splitSymbols="false">sqrt(xy^2)</math></p>
+expect: { shows: "\\operatorname{xy}|\\sqrt{\\operatorname{xy}^{2}}" }
+expectedFailures:
+    js:
+        ref: "#4428"
+        reason: "the assumption is not used"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4428"
+        reason: "the assumption is not used"
+        fails:
+            - "after the load: shows"
 ```
 
 ## How it is shown

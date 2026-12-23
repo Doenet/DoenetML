@@ -534,6 +534,409 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$Q.x.bogus"'
 ```
 
+```yaml case
+name: a property after a vertex, a point of a line, the head of a vector or the center of a circle is that point's, and so on down a chain
+doenetML: |
+    <graph><polygon name="pg" vertices="(1,2) (3,4) (5,6)"/><line name="l" through="(7,8) (9,10)"/><vector name="v" tail="(0,0)" head="(4,3)"/><circle name="c" center="(6,1)" radius="1"/></graph>
+    <p name="p1">$pg.vertices[3].x|$pg.vertices[3][1]|$pg.vertices[3].coords|$pg.vertices[3].xs|$pg.vertices[3].xs[2]|$pg.vertices[3].x.latex|$pg.vertices[3].x.value</p>
+    <p name="p2">$l.points[1].x|$l.points[1][2]|$l.points[1].coords|$l.points[1].xs[1]|$l.points[1].x.latex</p>
+    <p name="p3">$v.head.x|$v.head[1]|$v.head.coords|$c.center.x|$c.center.coords</p>
+expect: { showsOf: [{ name: p1, shows: "5|5|(5, 6)|5, 6|6|5|5" }, { name: p2, shows: "7|8|(7, 8)|7|7" }, { name: p3, shows: "4|4|(4, 3)|6|(6, 1)" }] }
+expectedFailures:
+    cells:
+        ref: "#4417"
+        reason: "a property after a property, or after an index into one, is cells-path-too-deep: an error with a box"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - "after the load: p3 shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords"'
+            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].xs"'
+            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].xs[2]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].x.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].x.value"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].x.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$v.head.coords"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c.center.coords"'
+```
+
+```yaml case
+name: a property after a property of a point is that value's, as after a math
+doenetML: |
+    <graph><point name="Q">(1/2,2)</point></graph>
+    <p name="p">$Q.x.latex|$Q.xs[1].latex|$Q.x.text|$Q.xs[1].text|$Q.coords.text|$Q.x.latex.text</p>
+    <p name="q">$Q.latex|$Q.coords.latex</p>
+expect: { showsOf: [{ name: p, shows: "\\frac{1}{2}|\\frac{1}{2}|1/2|1/2|(1/2, 2)|\\frac{1}{2}" }, { name: q, shows: "\\left( \\frac{1}{2}, 2 \\right)|\\left( \\frac{1}{2}, 2 \\right)" }] }
+expectedFailures:
+    cells:
+        ref: "#4417, #2989"
+        reason: "a property after a property is cells-path-too-deep, and a point has no xs or latex property"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - 'after the load: unexpected error cells-unknown-prop at "$Q.xs[1].latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.text"'
+            - 'after the load: unexpected error cells-unknown-prop at "$Q.xs[1].text"'
+            - 'after the load: unexpected error cells-path-too-deep at "$Q.coords.text"'
+            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex.text"'
+            - 'after the load: unexpected error cells-unknown-prop at "$Q.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$Q.coords.latex"'
+```
+
+```yaml case
+name: a chain, in a paragraph or on a tag, follows a vertex or a point as it is dragged
+doenetML: |
+    <graph><polygon name="pg" vertices="(1,2) (3,4) (5,6)"/><point name="Q">(1,2)</point></graph>
+    <p name="p">$pg.vertices[3].coords|$Q.x.latex|<text extend="$Q.x.latex"/>|<math extend="$pg.vertices[2].coords"/></p>
+expect: { showsOf: [{ name: p, shows: "(5, 6)|1|1|(3, 4)" }] }
+steps:
+    - { do: drag, name: pg, part: 3, to: [-1, -2], expect: { showsOf: [{ name: p, shows: "(-1, -2)|1|1|(3, 4)" }] } }
+    - { do: drag, name: Q, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(-1, -2)|3|3|(3, 4)" }] } }
+    - { do: drag, name: pg, part: 2, to: [-5, -6], expect: { showsOf: [{ name: p, shows: "(-1, -2)|3|3|(-5, -6)" }] } }
+    - { do: drag, name: Q, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(-1, -2)|5|5|(-5, -6)" }] } }
+expectedFailures:
+    cells:
+        ref: "#4417"
+        reason: "a property after a property is cells-path-too-deep: an error with a box"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords"'
+            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[2].coords"'
+            - "after step 1 (drag): p shows"
+            - 'after step 1 (drag): unexpected error cells-path-too-deep at "$pg.vertices[3].coords"'
+            - 'after step 1 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - 'after step 1 (drag): unexpected error cells-path-too-deep at "$pg.vertices[2].coords"'
+            - "after step 2 (drag): p shows"
+            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$pg.vertices[3].coords"'
+            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$pg.vertices[2].coords"'
+            - "after step 3 (drag): p shows"
+            - 'after step 3 (drag): unexpected error cells-path-too-deep at "$pg.vertices[3].coords"'
+            - 'after step 3 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - 'after step 3 (drag): unexpected error cells-path-too-deep at "$pg.vertices[2].coords"'
+            - "after step 4 (drag): p shows"
+            - 'after step 4 (drag): unexpected error cells-path-too-deep at "$pg.vertices[3].coords"'
+            - 'after step 4 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - 'after step 4 (drag): unexpected error cells-path-too-deep at "$pg.vertices[2].coords"'
+```
+
+```yaml case
+name: a chain is read in an attribute, in a math, and on a tag whose own properties follow
+principle: NAMES-1.3
+doenetML: |
+    <graph><polygon name="pg" vertices="(1,2) (3,4) (5,6)"/><line name="l" through="(7,8) (9,10)"/><point name="Q">(1/2,2)</point>
+    <point name="R" x="$pg.vertices[3].coords.x" y="$l.points[1].xs[2]"/></graph>
+    <p name="p"><math extend="$l.points[1].xs[1]"/>|<text name="t" extend="$Q.x.latex"/> $t|<math name="a" extend="$pg.vertices[2].coords"/> $a.x|<math>$l.points[1].xs[1] + 1</math></p>
+expect: { renders: { R: { coords: [5, 8] } }, showsOf: [{ name: p, shows: "7|\\frac{1}{2} \\frac{1}{2}|(3, 4) 3|7 + 1" }] }
+expectedFailures:
+    cells:
+        ref: "#4417"
+        reason: "a property after a property is cells-path-too-deep: an error with a box"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders R: coords"
+            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords.x"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].xs[2]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[2].coords"'
+```
+
+```yaml case
+name: a property after an entry of a list or a collect is that entry's, and a chain after it goes on
+principle: [NAMES-1.3, INTERACTION-1.2]
+doenetML: |
+    <graph name="gr"><point>(3,2)</point><point>(5,4)</point></graph>
+    <setup><collect name="c" from="$gr" componentType="point"/><list name="pl" type="point">(1,2) (3,4) (5,6)</list><list name="ml" type="math">x y</list><sequence name="s" from="1" to="3"/></setup>
+    <mathInput name="n" prefill="1"/><mathInput name="w" bindValueTo="$pl[3].coords.x"/>
+    <p name="p">$pl[2].coords.latex|$pl[2].x.latex|$pl[2].xs[2].latex|$c[2].coords.latex|$c[2].x.latex|$ml[2].latex.text|$s[2].value.latex</p>
+    <p name="q">$pl[$n].coords.latex|<text extend="$pl[$n].x.latex"/></p><p name="r">$pl</p>
+expect: { showsOf: [{ name: p, shows: "\\left( 3, 4 \\right)|3|4|\\left( 5, 4 \\right)|5|y|2" }, { name: q, shows: "\\left( 1, 2 \\right)|1" }] }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: q, shows: "\\left( 5, 6 \\right)|5" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: q, shows: "\\left( 3, 4 \\right)|3" }] } }
+    - { do: typeMath, name: w, value: "9", expect: { showsOf: [{ name: r, shows: "(1, 2), (3, 4), (9, 6)" }] } }
+expectedFailures:
+    cells:
+        ref: "#4378, #4417"
+        reason: "a property after an entry, and one after that, are refused (cells-path-too-deep): an error with a box"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$pl[2].coords.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$pl[2].x.latex"'
+            - 'after the load: unexpected error cells-unknown-prop at "$pl[2].xs[2].latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[2].coords.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[2].x.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$ml[2].latex.text"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[2].value.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$pl[$n].coords.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$pl[$n].x.latex"'
+            - "after step 1 (typeMath): q shows"
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$pl[2].coords.latex"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$pl[2].x.latex"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pl[2].xs[2].latex"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].coords.latex"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].x.latex"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$s[2].value.latex"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].coords.latex"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].x.latex"'
+            - "after step 2 (typeMath): q shows"
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$pl[2].coords.latex"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$pl[2].x.latex"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$pl[2].xs[2].latex"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].coords.latex"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].x.latex"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$s[2].value.latex"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].coords.latex"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].x.latex"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[2].coords.latex"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[2].x.latex"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$pl[2].xs[2].latex"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].coords.latex"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].x.latex"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$s[2].value.latex"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].coords.latex"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].x.latex"'
+```
+
+```yaml case
+name: a chain through an index from an input follows the index, in a paragraph and on a tag; a copy keeps what it read
+principle: [NAMES-1.3, COPIES-1.5]
+doenetML: |
+    <graph><line name="l" through="(7,8) (9,10)"/></graph><mathInput name="pn" prefill="1"/><mathInput name="cn" prefill="1"/>
+    <p name="p">$l.points[$pn].xs[$cn]|$l.points[$pn].coords.latex|<math name="m" extend="$l.points[$pn].coords"/> $m.x|<math extend="$l.points[2].xs[$pn]"/>|<text extend="$l.points[$pn].coords.latex"/></p>
+    <p name="q"><math copy="$l.points[$pn].coords"/></p>
+expect: { showsOf: [{ name: p, shows: "7|\\left( 7, 8 \\right)|(7, 8) 7|9|\\left( 7, 8 \\right)" }, { name: q, shows: "(7, 8)" }] }
+steps:
+    - { do: typeMath, name: cn, value: "2", expect: { showsOf: [{ name: p, shows: "8|\\left( 7, 8 \\right)|(7, 8) 7|9|\\left( 7, 8 \\right)" }] } }
+    - { do: typeMath, name: pn, value: "2", expect: { showsOf: [{ name: p, shows: "10|\\left( 9, 10 \\right)|(9, 10) 9|10|\\left( 9, 10 \\right)" }, { name: q, shows: "(7, 8)" }] } }
+expectedFailures:
+    cells:
+        ref: "#4417"
+        reason: "a property after an index into a property is cells-path-too-deep, so a tag made from it is refused too"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[$pn].xs[$cn]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[$pn].coords.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[$pn].coords"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[2].xs[$pn]"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].xs[$cn]"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].coords.latex"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].coords"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[2].xs[$pn]"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
+            - "after step 2 (typeMath): p shows"
+            - "after step 2 (typeMath): q shows"
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].xs[$cn]"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].coords.latex"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].coords"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[2].xs[$pn]"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
+```
+
+```yaml case
+name: a property after an entry of a vector's components is that math's, and a change to it moves the head
+principle: [LISTS-2.3, INTERACTION-1.2]
+doenetML: |
+    <graph><vector name="v" tail="(1,1)" head="(4,5)"/></graph><mathInput name="n" prefill="1"/><mathInput name="w" bindValueTo="$v.xs[1]"/><mathInput name="w2" bindValueTo="$v.xs[2].value"/>
+    <p name="p">$v.xs[1].text|<text extend="$v.xs[1].latex"/>|$v.xs[$n].latex|$v.head.xs|$v.xs|$v.head $v.displacement</p>
+expect: { showsOf: [{ name: p, shows: "3|3|3|4, 5|3, 4|(4, 5) (3, 4)" }] }
+steps:
+    - { do: typeMath, name: w, value: "7", expect: { showsOf: [{ name: p, shows: "7|7|7|8, 5|7, 4|(8, 5) (7, 4)" }] } }
+    - { do: typeMath, name: w2, value: "9", expect: { showsOf: [{ name: p, shows: "7|7|7|8, 10|7, 9|(8, 10) (7, 9)" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "7|7|9|8, 10|7, 9|(8, 10) (7, 9)" }] } }
+expectedFailures:
+    cells:
+        ref: "#2989, #4417"
+        reason: "a vector has no xs property, and a property after a property is cells-path-too-deep"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$v.xs[1]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$v.xs[2].value"'
+            - 'after the load: unexpected error cells-unknown-prop at "$v.xs[1].text"'
+            - 'after the load: unexpected error cells-unknown-prop at "$v.xs[1].latex"'
+            - 'after the load: unexpected error cells-unknown-prop at "$v.xs[$n].latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$v.head.xs"'
+            - 'after the load: unexpected error cells-unknown-prop at "$v.xs"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1]"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.xs[2].value"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1].text"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1].latex"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.xs[$n].latex"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$v.head.xs"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.xs"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1]"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.xs[2].value"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1].text"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1].latex"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.xs[$n].latex"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$v.head.xs"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.xs"'
+            - "after step 3 (typeMath): p shows"
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1]"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$v.xs[2].value"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1].text"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1].latex"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$v.xs[$n].latex"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$v.head.xs"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$v.xs"'
+```
+
+```yaml case
+name: a change through a chain, and a dragged point a chain reads, are kept through a reload
+principle: SAVING-2.1
+doenetML: |
+    <graph><line name="l" through="(7,8) (9,10)"/><point name="Q">(1,2)</point></graph><mathInput name="mi" bindValueTo="$l.points[1].xs[1]"/>
+    <p name="p">$l.points[1].coords|$Q.x.latex</p>
+expect: { showsOf: [{ name: p, shows: "(7, 8)|1" }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "(3, 8)|1" }], renders: { l: { points: [[3, 8], [9, 10]] } } } }
+    - { do: drag, name: Q, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(3, 8)|5" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(3, 8)|5" }] } }
+expectedFailures:
+    cells:
+        ref: "#4417"
+        reason: "a property after a property is cells-path-too-deep, so nothing takes the change"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
+            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): renders l: points"
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].coords"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - "after step 2 (drag): p shows"
+            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
+            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$l.points[1].coords"'
+            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - "after step 3 (reload): p shows"
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "$l.points[1].coords"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "$Q.x.latex"'
+```
+
+```yaml case
+name: a step of a chain that names nothing is an error at the reference, after a property, after an index, and where another step follows it
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <graph><line name="l" through="(7,8) (9,10)"/><point name="Q">(1/2,2)</point></graph>
+    <setup><list name="pl" type="point">(1,2) (3,4)</list></setup><p>$Q.bad|$Q.x.bad|$Q.bad.x|$Q.x.bad.latex|$Q.x.Latex|$l.points[1].bad|$l.points[1].x.bad|$pl[2].bad.latex</p>
+expect:
+    shows: "[graph] ⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧"
+    diagnostics:
+        - { level: error, marks: $Q.bad }
+        - { level: error, marks: $Q.x.bad }
+        - { level: error, marks: $Q.bad.x }
+        - { level: error, marks: $Q.x.bad.latex }
+        - { level: error, marks: $Q.x.Latex }
+        - { level: error, marks: "$l.points[1].bad" }
+        - { level: error, marks: "$l.points[1].x.bad" }
+        - { level: error, marks: "$pl[2].bad.latex" }
+expectedFailures:
+    js:
+        ref: "#2852"
+        reason: "a step that names nothing is a warning or silent, and a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$Q.x.bad"'
+            - 'after the load: no error at "$Q.x.bad.latex"'
+            - 'after the load: no error at "$Q.x.Latex"'
+            - 'after the load: no error at "$l.points[1].bad"'
+            - 'after the load: no error at "$l.points[1].x.bad"'
+            - 'after the load: no error at "$pl[2].bad.latex"'
+            - 'after the load: unexpected warning doenet-w0104 at "$Q.x.bad"'
+            - 'after the load: unexpected warning doenet-w0104 at "$Q.x.bad.latex"'
+            - 'after the load: unexpected warning doenet-w0104 at "$Q.x.Latex"'
+            - 'after the load: unexpected warning doenet-w0104 at "$l.points[1].bad"'
+            - 'after the load: unexpected warning doenet-w0104 at "$l.points[1].x.bad"'
+            - 'after the load: unexpected warning doenet-w0104 at "$pl[2].bad.latex"'
+```
+
+```yaml case
+name: a chain after a literal index past the end the DoenetML fixes, or below 1, is an error
+principle: [DIAGNOSTICS-2.7, NAMES-1.3]
+doenetML: |
+    <graph><polygon name="pg" vertices="(1,2) (3,4) (5,6)"/><line name="l" through="(7,8) (9,10)"/><point name="Q">(1/2,2)</point></graph>
+    <setup><list name="pl" type="point">(1,2) (3,4)</list><sequence name="s" from="1" to="3"/><vector name="v" tail="(1,1)" head="(4,5)"/></setup><p>$l.points[3]|$l.points[3].x|$l.points[3].coords|$pg.vertices[4].x.latex|$Q.xs[0]|$Q.xs[0].latex|$pl[5].x.latex|$s[7].value.latex|$v.xs[3].text</p>
+expect:
+    shows: "[graph] ⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧"
+    diagnostics:
+        - { level: error, marks: "$l.points[3]" }
+        - { level: error, marks: "$l.points[3].x" }
+        - { level: error, marks: "$l.points[3].coords" }
+        - { level: error, marks: "$pg.vertices[4].x.latex" }
+        - { level: error, marks: "$Q.xs[0]" }
+        - { level: error, marks: "$Q.xs[0].latex" }
+        - { level: error, marks: "$pl[5].x.latex" }
+        - { level: error, marks: "$s[7].value.latex" }
+        - { level: error, marks: "$v.xs[3].text" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "an index past the end or below 1 is a warning or silent, and a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$l.points[3]"'
+            - 'after the load: no error at "$l.points[3].x"'
+            - 'after the load: no error at "$l.points[3].coords"'
+            - 'after the load: no error at "$pg.vertices[4].x.latex"'
+            - 'after the load: no error at "$Q.xs[0]"'
+            - 'after the load: no error at "$Q.xs[0].latex"'
+            - 'after the load: no error at "$pl[5].x.latex"'
+            - 'after the load: no error at "$s[7].value.latex"'
+            - 'after the load: no error at "$v.xs[3].text"'
+            - 'after the load: unexpected warning doenet-w0104 at "$Q.xs[0].latex"'
+            - 'after the load: unexpected warning doenet-w0104 at "$Q.xs[0]"'
+    cells:
+        ref: "#3075"
+        reason: "a literal index past the end of a property is silent, and a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$l.points[3]"'
+            - 'after the load: no error at "$l.points[3].x"'
+```
+
+```yaml case
+name: a property an entry lacks is an error, though the index before it is from an input
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <graph><line name="l" through="(1,2) (5,6)"/><point name="P">(3,4)</point></graph><mathInput name="n" prefill="1"/>
+    <p>$P.xs[$n].bad|$P.xs[$n].Latex|$l.points[$n].bad</p>
+expect:
+    shows: "[graph] [1] ⟦⟧|⟦⟧|⟦⟧"
+    diagnostics:
+        - { level: error, marks: "$P.xs[$n].bad" }
+        - { level: error, marks: "$P.xs[$n].Latex" }
+        - { level: error, marks: "$l.points[$n].bad" }
+expectedFailures:
+    js:
+        ref: "#2852"
+        reason: "a property the entry lacks is a warning or silent, and a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$P.xs[$n].bad"'
+            - 'after the load: no error at "$P.xs[$n].Latex"'
+            - 'after the load: no error at "$l.points[$n].bad"'
+            - 'after the load: unexpected warning doenet-w0104 at "$P.xs[$n].bad"'
+            - 'after the load: unexpected warning doenet-w0104 at "$P.xs[$n].Latex"'
+            - 'after the load: unexpected warning doenet-w0104 at "$l.points[$n].bad"'
+```
+
 ### PROPERTIES-1.5: an entry of a property is reached by an index, not by a name of its own
 
 **Rule.** A property that holds several values has its entries read by an index: `$P.xs[2]` is a

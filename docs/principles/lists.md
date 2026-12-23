@@ -2067,6 +2067,37 @@ expectedFailures:
       - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$col.'
 ```
 
+```yaml case
+name: a name after a property that is a list is an error, on a line, a polygon, a point, a point in a repeat and a collected one
+doenetML: |
+    <graph><polygon name="pg" vertices="(1,2) (3,4) (5,6)"/><line name="l" through="(7,8) (9,10)"/><point name="Q">(1,2)</point></graph>
+    <setup><repeat name="r" for="1"><point name="P">(1,2)</point></repeat><group name="gr"><point>(3,2)</point><point>(5,4)</point></group><collect name="c" from="$gr" componentType="point"/></setup>
+    <p>$l.points.x|$pg.vertices.coords|$Q.xs.hide|$r[1].P.xs.text|$c[2].xs.text</p>
+expect:
+    shows: "[graph] ⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧"
+    diagnostics:
+        - { level: error, marks: $l.points.x }
+        - { level: error, marks: $pg.vertices.coords }
+        - { level: error, marks: $Q.xs.hide }
+        - { level: error, marks: "$r[1].P.xs.text" }
+        - { level: error, marks: "$c[2].xs.text" }
+expectedFailures:
+    js:
+        ref: "#2674, #2852"
+        reason: "the name is a warning, or an info in a repeat, and a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$l.points.x"'
+            - 'after the load: no error at "$pg.vertices.coords"'
+            - 'after the load: no error at "$Q.xs.hide"'
+            - 'after the load: no error at "$r[1].P.xs.text"'
+            - 'after the load: no error at "$c[2].xs.text"'
+            - 'after the load: unexpected warning doenet-w0200 at "$l.points.x"'
+            - 'after the load: unexpected warning doenet-w0200 at "$pg.vertices.coords"'
+            - 'after the load: unexpected warning doenet-w0200 at "$Q.xs.hide"'
+            - 'after the load: unexpected info doenet-i0018 at "$r[1].P.xs.text"'
+            - 'after the load: unexpected warning doenet-w0104 at "$c[2].xs.text"'
+```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
 
@@ -3249,6 +3280,40 @@ expectedFailures:
       - "after the load: shows"
 ```
 
+```yaml case
+name: a number beside a text is an error in a tally and in a slider's markers, written there or in a group; words among the numbers of a tally written as text are maths
+doenetML: |
+    <p name="p1"><tally><number>1</number><text>a</text></tally></p><slider name="s1"><markers><number>1</number><text>a</text></markers></slider>
+    <p name="p2"><tally><group><number>1</number><text>a</text></group></tally></p><p name="p3"><tally><group><number>1</number><number>2</number></group><text>a</text></tally></p><p name="p4"><tally>1 2 apple</tally></p><slider name="s2"><markers><group><number>1</number><text>a</text></group></markers></slider>
+expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "⟦⟧" }, { name: p3, shows: "⟦⟧" }, { name: p4, shows: "1, 1, 1" }], diagnostics: [{ level: error, marks: '<tally><group><number>1</number><number>2</number></group><text>a</text></tally>' }, { level: error, marks: '<tally><number>1</number><text>a</text></tally>' }, { level: error, marks: '<markers><number>1</number><text>a</text></markers>' }, { level: error, marks: '<tally><group><number>1</number><text>a</text></group></tally>' }, { level: error, marks: '<markers><group><number>1</number><text>a</text></group></markers>' }] }
+expectedFailures:
+    cells:
+        ref: "#4396"
+        reason: "a number beside a text in a tally is no error"
+        fails:
+            - "after the load: p1 shows"
+            - 'after the load: no error at "<tally><number>1</number><text>a</text></tally>"'
+```
+
+```yaml case
+name: an input among a sort's or a shuffle's items, or a repeat's, is an item of its value's type
+principle: REPEATS-2.1
+doenetML: |
+    <choiceInput name="c1" preselectChoice="1"><choice>10</choice></choiceInput><slider name="sl" initialValue="3"/><slider name="st" type="text"><text>x</text></slider><choiceInput name="ci"><choice>x</choice></choiceInput><setup><number name="n">1</number></setup>
+    <p name="p1"><sort>$c1<number>9</number></sort></p><p name="p2"><sort>$sl<number>2</number></sort></p><p name="p3"><shuffle>$st<text>x</text></shuffle></p><p name="p4"><repeat for="$ci $n" valueName="v">$v</repeat></p>
+expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "2, 3" }, { name: p3, shows: "x, x" }, { name: p4, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<sort>$c1<number>9</number></sort>' }, { level: error, marks: 'for="$ci $n"' }] }
+expectedFailures:
+    cells:
+        ref: "#2995, #2997, #3825"
+        reason: "preselectChoice and a slider's type are unsupported attributes, and a for of several references is refused"
+        fails:
+            - "after the load: p3 shows"
+            - 'after the load: no error at "for=\"$ci $n\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"c1\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"st\"'
+            - 'after the load: unexpected error doenet-e0076 at "<shuffle>$st<text>x</text></shuffle>"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$ci $n\" valueName=\"v\">$v</repeat>"'
+```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
 
