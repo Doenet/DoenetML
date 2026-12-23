@@ -663,7 +663,7 @@ impl ComponentType {
 
     /// The type a tag in the source makes, if any; internal types have none.
     pub fn from_tag(tag: &str) -> Option<Self> {
-        static BY_TAG: std::sync::OnceLock<std::collections::HashMap<&'static str, ComponentType>> =
+        static BY_TAG: std::sync::OnceLock<crate::fx::HashMap<&'static str, ComponentType>> =
             std::sync::OnceLock::new();
         let by_tag = BY_TAG.get_or_init(|| {
             ComponentType::ALL
@@ -1683,6 +1683,35 @@ impl ComponentType {
         }
     }
 
+    /// The port a bare reference reads where a value is read: its default
+    /// prop's, or, for a collection with none, the list of its items'
+    /// values (ADR 0041 decision 5, CORE-REQUESTS 126).
+    pub fn value_sel(self) -> Option<PropSel> {
+        match self.default_prop() {
+            Some(_) => self.default_sel(),
+            None if self.def().machinery == Some(Machinery::Collect) => self.resolve_prop("values"),
+            None => None,
+        }
+    }
+
+    /// Where a math list reads an item of this type (`SymKind::ListOfMath`):
+    /// its expression's port (None for a number, held as one) and its
+    /// value's. None for a text, boolean or point.
+    pub fn math_list_ports(self) -> Option<(Option<usize>, usize)> {
+        use crate::compile::api::ValueKind as K;
+        let value = self.prop_index(self.default_prop()?)?;
+        if let Some(x) = self.expr_of(value) {
+            return Some((Some(usize::from(x.at)), value));
+        }
+        match PropType::Is(self).value_kind() {
+            Some(K::Number) => Some((None, value)),
+            Some(K::Text | K::Boolean | K::Point) => None,
+            // A math, or an item the element types (an iterate): its
+            // value is a math handle.
+            _ => Some((Some(value), value)),
+        }
+    }
+
     /// Where the expression prop `pi` stands for is, if it stands for one
     /// ([`PropDef::expr`]).
     pub fn expr_of(self, pi: usize) -> Option<ExprOf> {
@@ -2285,7 +2314,9 @@ mod tests {
         // constraint, one per iteration (#3380).
         // `choice_runs`: the choices a choice input's `<shuffle>` or
         // `<sort>` orders, which the outline makes its own (#3694).
-        const PLAN_CTX_METHODS: usize = 125;
+        // `child_literal_text`: a card's text as written, for a card
+        // sort's warning that one text is in two piles (`doenet-w0248`).
+        const PLAN_CTX_METHODS: usize = 126;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

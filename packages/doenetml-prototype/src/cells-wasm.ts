@@ -2,42 +2,74 @@
  * The cells core's wasm compiled once in the page, for every cells worker a
  * document starts (the worker's `setWasmModule`). A worker that compiles its
  * own holds its own copy of the compiled code, about 9 MB; workers given one
- * module share it.
- *
- * `@doenet/doenetml-worker`'s `compileCellsWasm` (`src/sharedCellsWasm.ts`)
- * does the same, but its only entry is the worker's own bundle, which the
- * page should not load: this is that function, kept to the prototype.
+ * module share it. `compileCellsWasm` is `@doenet/doenetml-worker`'s small
+ * entry of its own (no imports), not the worker's bundle.
  */
-const compiled = new Map<string, Promise<WebAssembly.Module>>();
+import { compileCellsWasm } from "@doenet/doenetml-worker/sharedCellsWasm.js";
+
+export { compileCellsWasm };
+
+/** The key on the topmost same-origin window of the modules compiled there. */
+const PAGE_MODULES_KEY = "__doenetCellsWasmModules";
 
 /**
- * The cells core's wasm at `url` (an `http(s):` or `data:` URL), compiled
- * once per page: every call for the same URL gets the same module, streamed
- * where the response allows it. A failure is not kept, so a later call tries
- * again.
+ * The compiled modules shared by every same-origin realm of the page: kept on
+ * the topmost window this realm can reach, since a host puts each viewer in
+ * its own iframe and `compileCellsWasm`'s cache is one realm's. Only finished
+ * modules are kept: a promise of an iframe since removed might never settle.
+ * A module compiled in another realm posts to a worker as well (one agent
+ * cluster). `null` when no window is reachable.
  */
-export function compileCellsWasm(url: string): Promise<WebAssembly.Module> {
-    let module = compiled.get(url);
-    if (!module) {
-        module = (async () => {
-            const response = await fetch(url);
-            if (!response.ok) {
-                throw Error(
-                    `could not fetch the cells core's wasm: ${response.status}`,
-                );
-            }
-            if (typeof WebAssembly.compileStreaming === "function") {
-                try {
-                    return await WebAssembly.compileStreaming(response.clone());
-                } catch {
-                    // A server that sends the wasm with another MIME type:
-                    // compiled from its bytes instead.
-                }
-            }
-            return WebAssembly.compile(await response.arrayBuffer());
-        })();
-        module.catch(() => compiled.delete(url));
-        compiled.set(url, module);
+function pageModules(): Map<string, WebAssembly.Module> | null {
+    if (typeof window === "undefined") return null;
+    let top: Window = window;
+    try {
+        while (top.parent !== top) {
+            const parent = top.parent;
+            // Throws for a cross-origin parent.
+            void parent.location.href;
+            top = parent;
+        }
+    } catch {
+        // `top` is the topmost same-origin window.
+    }
+    const holder = top as unknown as Record<string, unknown>;
+    const existing = holder[PAGE_MODULES_KEY];
+    if (existing instanceof Map) return existing;
+    // A Map of another realm fails `instanceof`; any map-like one will do.
+    if (
+        existing &&
+        typeof (existing as Map<string, unknown>).get === "function" &&
+        typeof (existing as Map<string, unknown>).set === "function"
+    ) {
+        return existing as Map<string, WebAssembly.Module>;
+    }
+    const modules = new Map<string, WebAssembly.Module>();
+    holder[PAGE_MODULES_KEY] = modules;
+    return modules;
+}
+
+/**
+ * The cells wasm at `url` compiled once for the page's same-origin realms:
+ * the module another realm already compiled, or this realm's compile, kept
+ * for the others.
+ */
+export async function compilePageCellsWasm(
+    url: string,
+): Promise<WebAssembly.Module> {
+    let modules: Map<string, WebAssembly.Module> | null = null;
+    try {
+        modules = pageModules();
+        const shared = modules?.get(url);
+        if (shared) return shared;
+    } catch {
+        modules = null;
+    }
+    const module = await compileCellsWasm(url);
+    try {
+        modules?.set(url, module);
+    } catch {
+        // A holder that went away: this realm keeps its own.
     }
     return module;
 }
@@ -66,7 +98,7 @@ export async function shareCompiledWasm(
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
         const module = await Promise.race([
-            compileCellsWasm(wasmUrl),
+            compilePageCellsWasm(wasmUrl),
             new Promise<null>((resolve) => {
                 timer = setTimeout(() => resolve(null), timeoutMs);
             }),

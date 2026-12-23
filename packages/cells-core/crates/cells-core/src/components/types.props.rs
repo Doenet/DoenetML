@@ -1182,7 +1182,7 @@ impl ComponentType {
                 ("hideWritten", Is(Boolean)),
                 ("hidden", Is(Boolean)),
             ],
-            Collect => &[],
+            Collect => &[("values", Is(Math))],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),

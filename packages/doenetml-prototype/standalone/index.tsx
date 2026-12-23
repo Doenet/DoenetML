@@ -2,8 +2,9 @@
  * The prototype viewer, on the cells core, for a host page: the API of
  * `@doenet/standalone` (`renderDoenetViewerToContainer`,
  * `renderDoenetEditorToContainer`, the style-palette globals), drawn with
- * the prototype's `DoenetML` and `EditorViewer`. Built as one script
- * (`vite.standalone.config.ts`) with `doenetml-worker/cells-worker.js` and
+ * the prototype's `DoenetML` and, in a chunk of its own loaded when an
+ * editor is first drawn (`./editor`), its `DoenetEditor`. Built as an ES
+ * module (`vite.standalone.config.ts`) with `doenetml-worker/cells-worker.js` and
  * the cells core's WebAssembly beside it, and a stylesheet whose every rule
  * is scoped to the containers the bundle draws into, so the host page is
  * not restyled. `@doenet/doenetml-iframe` loads it as its `standaloneUrl`.
@@ -11,14 +12,16 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { getStylePalette, getStylePalettes } from "@doenet/utils";
-// The viewer and the editor themselves, not `../src/index`: that also
-// exports `DoenetEditor`, the legacy editor around the viewer, and an IIFE
-// keeps all of `@doenet/doenetml` it imports (its stylesheets are side
-// effects), the JS core's viewer and worker included.
+// The viewer itself, not `../src/index`: that also exports `DoenetEditor`,
+// the legacy editor around the viewer, which brings all of
+// `@doenet/doenetml` with it (its stylesheets are side effects), the JS
+// core's viewer and worker included. The editor is `./editor`'s chunk.
 import "../src/styles/index.css";
 import "@doenet/ui-components/style.css";
 import { DoenetML } from "../src/DoenetML";
 import { EditorViewer } from "../src/editor/editor-viewer";
+import type { DoenetEditorHandle } from "../src/doenet-editor";
+import type { DiagnosticsTabId } from "@doenet/doenetml";
 import { doenetGlobalConfig } from "../src/global-config";
 import { ResizeWatcher } from "../../standalone/src/resize-watcher";
 
@@ -230,46 +233,106 @@ export function renderDoenetViewerToContainer(
     );
 }
 
+/** The editor's handle (`DoenetEditorHandle`), as `@doenet/standalone`
+ * returns it. */
+export type StandaloneEditorHandle = Pick<
+    DoenetEditorHandle,
+    "openDiagnosticsTab" | "closeDiagnosticsPanel" | "updateRenderedView"
+>;
+
+/** The editor, a chunk of its own (`./editor`), loaded when one is first
+ * drawn, and drawn once its stylesheet has loaded. */
+const LazyDoenetEditor = React.lazy(() =>
+    import("./editor").then(async (editor) => {
+        await editor.stylesheetLoaded;
+        return editor;
+    }),
+);
+
+/**
+ * The handle of the editor drawn into each container, one per container
+ * across repeat calls, as `@doenet/standalone` keeps it: its calls go to
+ * the editor once it is drawn, and wait for it until then (the editor's
+ * chunk is still loading, or React has not committed yet).
+ */
+type EditorHandleEntry = {
+    mounted: DoenetEditorHandle | null;
+    pending: ((h: DoenetEditorHandle) => void)[];
+    handle: StandaloneEditorHandle;
+    ref: (h: DoenetEditorHandle | null) => void;
+};
+const editorHandles = new WeakMap<Element, EditorHandleEntry>();
+
+function editorHandleOf(container: Element) {
+    let entry = editorHandles.get(container);
+    if (!entry) {
+        const e: EditorHandleEntry = {
+            mounted: null,
+            pending: [],
+            handle: null as unknown as StandaloneEditorHandle,
+            ref: (h: DoenetEditorHandle | null) => {
+                e.mounted = h;
+                if (h) {
+                    for (const action of e.pending.splice(0)) action(h);
+                } else {
+                    e.pending.length = 0;
+                }
+            },
+        };
+        const call = (action: (h: DoenetEditorHandle) => void) => {
+            if (e.mounted) action(e.mounted);
+            else e.pending.push(action);
+        };
+        e.handle = {
+            openDiagnosticsTab: (tabId: DiagnosticsTabId) =>
+                call((h) => h.openDiagnosticsTab(tabId)),
+            closeDiagnosticsPanel: () => call((h) => h.closeDiagnosticsPanel()),
+            updateRenderedView: () => call((h) => h.updateRenderedView()),
+        };
+        editorHandles.set(container, e);
+        entry = e;
+    }
+    return entry;
+}
+
 /**
  * Render the editor, with the viewer beside it, into `container`, as
- * `@doenet/standalone` does, and return the handle it returns. The
- * prototype's editor has no diagnostics tabs, and renders an edit when its
- * Refresh button is pressed, so the handle's calls do nothing yet.
+ * `@doenet/standalone` does: the prototype's `DoenetEditor` (the legacy
+ * editor around the prototype's viewer), given the container's
+ * `addVirtualKeyboard`, MathJax and locale attributes and then `config` as
+ * its props, and return its handle (`StandaloneEditorHandle`). Repeat calls
+ * with one container render in place and return the same handle.
  */
 export function renderDoenetEditorToContainer(
     container: Element,
     doenetMLSource?: string,
     config?: Record<string, any>,
-) {
+): StandaloneEditorHandle {
     const source = sourceOf(container, doenetMLSource);
+    // The editor takes no flags, so only these attributes count.
     const {
-        doenetmlChangeCallback,
-        immediateDoenetmlChangeCallback,
-        width = "100%",
-        height = "500px",
-        viewerLocation,
-        showFormatter,
-    } = config ?? {};
-    // The editor fills its box, which is `width` by `height` as in
-    // `DoenetEditor` (the iframe wrapper passes the frame's `100vh`).
+        addVirtualKeyboard,
+        mathjaxUrl,
+        useExistingMathjax,
+        documentLocale,
+        uiLocale,
+    } = dataAttributes(container);
+    const entry = editorHandleOf(container);
     rootOf(container).render(
-        <div style={{ width, height }}>
-            <EditorViewer
+        <React.Suspense fallback={null}>
+            <LazyDoenetEditor
+                ref={entry.ref}
                 doenetML={source}
-                viewerLocation={viewerLocation}
-                showFormatter={showFormatter}
-                onChange={(changed) => {
-                    immediateDoenetmlChangeCallback?.(changed);
-                    doenetmlChangeCallback?.(changed);
-                }}
+                addVirtualKeyboard={addVirtualKeyboard}
+                mathjaxUrl={mathjaxUrl}
+                useExistingMathjax={useExistingMathjax}
+                documentLocale={documentLocale}
+                uiLocale={uiLocale}
+                {...config}
             />
-        </div>,
+        </React.Suspense>,
     );
-    return {
-        openDiagnosticsTab(_tabId: string) {},
-        closeDiagnosticsPanel() {},
-        updateRenderedView() {},
-    };
+    return entry.handle;
 }
 
 // The globals a page that loads this bundle by URL calls, as
