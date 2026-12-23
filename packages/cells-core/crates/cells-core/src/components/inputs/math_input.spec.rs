@@ -174,4 +174,12 @@ spec! {
         expect { "a.value" = 50, "b.expr" = "x^2", "c.x" = "1", "c.y" = "2",
                  "d.numItems" = 0, "e.numItems" = 3 }
     }
+
+    // Its `prefillLatex` read back as written, `""` unwritten (ADR 0124).
+    case "prefillLatex reads back as written" {
+        doenet r#"<mathInput name="a" prefillLatex="\frac{1}{2}"><label>a</label></mathInput>
+                  <mathInput name="b"><label>b</label></mathInput>
+                  <text name="t">$a.prefillLatex</text><text name="u">$b.prefillLatex</text>"#;
+        expect { "t.value" = "\\frac{1}{2}", "u.value" = "" }
+    }
 }

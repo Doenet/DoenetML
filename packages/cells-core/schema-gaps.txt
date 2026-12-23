@@ -200,7 +200,6 @@
 *.pointsInRows                     #2866
 *.prefigureXML                     #2866
 *.prefillDenominator               #2866
-*.prefillLatex                     #2866
 *.prefillNumerator                 #2866
 *.preserveSimilarity               #2866
 *.previousLabel                    #2866
@@ -255,7 +254,6 @@ abs.unordered                      #2866
 abs.x                              #2866
 abs.y                              #2866
 alert.text                         #2866
-and.text                           #2866
 answer@handGraded                  #2866
 answer@matchPartial                #2866
 answer@parseScientificNotation     #2866
@@ -625,7 +623,6 @@ extractMath.x                      #2866
 extractMath.y                      #2866
 extractMathOperator.draggable      #2866
 extractMathOperator.math           #2866
-extractMathOperator.text           #2866
 floor@assumptions                  #2866
 floor@createIntervals              #2866
 floor@createVectors                #2866
@@ -679,9 +676,7 @@ gcd.x                              #2866
 gcd.y                              #2866
 hasSameFactoring.text              #2866
 hint.title                         #2866
-iff.text                           #2866
 image.draggable                    #2866
-implies.text                       #2866
 indexOf@asList                     #2866
 indexOf.avoidScientificNotation    #2866
 indexOf.displayDecimals            #2866
@@ -724,10 +719,6 @@ interval.y                         #2866
 ionicCompound@atomicNumber         #2866
 ionicCompound@charge               #2866
 ionicCompound@symbol               #2866
-isBetween.text                     #2866
-isBlank.text                       #2866
-isInteger.text                     #2866
-isNumber.text                      #2866
 label.draggable                    #2866
 label.latex                        #2866
 label.text                         #2866
@@ -876,14 +867,12 @@ mrow.draggable                     #2866
 mrow.math                          #2866
 nbsp.text                          #2866
 ndash.text                         #2866
-not.text                           #2866
 number.draggable                   #2866
 odeSystem@number                   #2866
 odeSystem.equationTag              #2866
 option@selectForVariants           #3900  read by the select of an <option copy>
 option@selectWeight                #3900  read by the select of an <option copy>
 option.selectForVariants           #2866
-or.text                            #2866
 parabola@applyStyleToLabel         #2866
 parabola@draggable                 #2866
 parabola@flipFunction              #2866
@@ -937,7 +926,6 @@ piecewiseFunction.text             #2866
 piecewiseFunction.variables        #2866
 pluralize.draggable                #2866
 pluralize.math                     #2866
-pluralize.text                     #2866
 point.latex                        #2866
 point.value                        #2866
 polygon.numSides                   #2866
@@ -1257,7 +1245,6 @@ xLabel@draggable                   #2866
 xLabel@positionFromAnchor          #2866
 xLabel.draggable                   #2866
 xLabel.latex                       #2866
-xor.text                           #2866
 yLabel@anchor                      #2866
 yLabel@draggable                   #2866
 yLabel@positionFromAnchor          #2866
