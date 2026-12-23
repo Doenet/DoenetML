@@ -275,3 +275,17 @@ pub(crate) mod constraint_union {
         owner: Point,
     }
 }
+
+impl crate::components::ComponentType {
+    /// Whether it is drawn as text outside a graph (a point's coordinates,
+    /// a vector, a line's equation, an angle, a function's formula), in the
+    /// text color around it, so a `styleNumber` written on it there colors
+    /// nothing (INHERITANCE-1.5, `doenet-i0067`).
+    pub(crate) fn drawn_as_text_outside_graph(self) -> bool {
+        use crate::components::ComponentType as T;
+        matches!(
+            self,
+            T::Point | T::Vector | T::Line | T::Angle | T::Function
+        )
+    }
+}

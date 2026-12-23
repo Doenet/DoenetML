@@ -4048,6 +4048,27 @@ fn an_evaluate_at_a_blank_puts_the_blank_in() {
     assert_eq!(ev["latex"], Value::from("＿^{2} + 1"));
 }
 
+/// A math, or an operator over math, is typeset as its `renderMode` says,
+/// `display` or `inline`, as the current core's; a copy as what it copies.
+#[test]
+fn a_maths_and_an_operators_render_mode_is_shown() {
+    let doc = load(
+        r#"<p><math name="md" renderMode="display">x+1</math><math name="mi">x</math>
+           <abs name="ad" renderMode="display">x</abs><sum name="si"><math>x</math><math>y</math></sum>
+           <round name="rd" renderMode="Display">x</round><math name="mc" extend="$md"/></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| props(element(&root, &view, &doc, name))["renderMode"].clone();
+    assert_eq!(prop("md"), "display");
+    assert_eq!(prop("mi"), "inline");
+    assert_eq!(prop("ad"), "display");
+    assert_eq!(prop("si"), "inline");
+    assert_eq!(prop("rd"), "display");
+    assert_eq!(prop("mc"), "display");
+}
+
 /// A name after a point-valued prop selects of that point (#3163): a
 /// line's point's `coords` and `xs[1]`, a vector's head's `xs`; and a
 /// slider of numbers draws its numbers as ticks, not as children.
@@ -4149,4 +4170,29 @@ fn an_index_after_a_choice_of_one_reads_into_what_it_shows() {
         ),
         "(1, 2)"
     );
+}
+
+/// A second index reads inside the entry a math holds, a tuple of tuples
+/// indexed twice (#3163).
+#[test]
+fn a_math_holding_a_tuple_of_tuples_is_indexed_twice() {
+    let doc = load(r#"<math name="m">((1,2),(3,4))</math><p name="p">$m[2][1] $m[1][2] $m[2]</p>"#)
+        .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "3 2 (3, 4)"
+    );
+}
+
+/// A name inside a list is reached through the list's extend, which
+/// holds no components of its own (#3163).
+#[test]
+fn a_name_in_a_list_is_reached_through_its_extend() {
+    let doc = load(
+        r#"<list name="l"><math name="h">x</math> 2</list><list name="e" extend="$l"/><p name="p">$e.h</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "x");
 }

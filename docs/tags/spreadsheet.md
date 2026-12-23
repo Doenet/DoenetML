@@ -1684,31 +1684,10 @@ expect:
         - { ref: $v.cellE6.text, value: D4 }
 expectedFailures:
     cells:
-        ref: "#3367"
-        reason: "a spreadsheet's whole row, column or range is unsupported: rangeB2C3 is cells-unknown-prop, rowN and columnN are cells-unsupported"
+        ref: "#4146"
+        reason: "a row without a rowNum goes after the lowest row that has a cell (#4146), so $s.rowA lands below the column's cells, at row 5; this case expects the current core's row 4"
         fails:
-            - "after the load: $t.cellA1.text is"
-            - "after the load: $t.cellB2.text is"
-            - "after the load: $t.cellC1.text is"
-            - "after the load: $t.cellD4.text is"
-            - "after the load: $t.cellA3.text is"
-            - "after the load: $t.cellB4.text is"
-            - "after the load: $u.numColumns is"
-            - "after the load: $u.cellA3.text is"
             - "after the load: $u.cellA4.text is"
-            - "after the load: $u.cellE2.text is"
-            - "after the load: $u.cellF4.text is"
-            - "after the load: $v.numRows is"
-            - "after the load: $v.cellB3.text is"
-            - "after the load: $v.cellE6.text is"
-            - "after the load: unexpected error cells-unknown-prop at \"$s.rangeC3D4\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.rangeA1B4\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.rangeD2C1\""
-            - "after the load: unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\" rowNum=\\\"3\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<column extend=\\\"$s.column3\\\" colNum=\\\"5\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"$s.rowA\""
-            - "after the load: unexpected error cells-unsupported at \"$s.columnB\""
-            - "after the load: unexpected error cells-unsupported at \"<cellBlock extend=\\\"$s.cells\\\" rowNum=\\\"3\\\" colNum=\\\"2\\\"/>\""
 ```
 
 ```yaml case
@@ -1730,19 +1709,6 @@ expect:
         - { ref: $t.cellE2.text, value: gamma }
         - { ref: $t.cellD3.text, value: alpha }
         - { ref: $t.cellE4.text, value: gamma }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet's range is unsupported: rangeE1F2 is cells-unknown-prop"
-        fails:
-            - "after the load: $t.cellA1.text is"
-            - "after the load: $t.cellB1.text is"
-            - "after the load: $t.cellB2.text is"
-            - "after the load: $t.cellD1.text is"
-            - "after the load: $t.cellE2.text is"
-            - "after the load: $t.cellD3.text is"
-            - "after the load: $t.cellE4.text is"
-            - "after the load: unexpected error cells-unknown-prop at \"$s.rangeE1F2\""
 ```
 
 ```yaml case
@@ -1908,44 +1874,25 @@ steps:
 expectedFailures:
     cells:
         ref: "#3367"
-        reason: "a spreadsheet's whole row, column or range is unsupported, and an extend of a cell by its address is refused (cells-unsupported)"
+        reason: "what is typed into a cell that extends a place of a spreadsheet is dropped: it doesn't reach the place"
         fails:
-            - "after the load: renders t: rows[1][1] is"
-            - "after the load: renders t: rows[1][2] is"
-            - "after the load: renders t: rows[2][1] is"
-            - "after the load: renders u: rows[1]: 2 cells drawn ([\"\",\"\"]), expected 3"
-            - "after the load: unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
-            - "after the load: unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
             - "after step 1 (typeCell): renders s: rows[1][1] is"
-            - "after step 1 (typeCell): renders t: rows[1][2] is"
-            - "after step 1 (typeCell): renders t: rows[2][1] is"
-            - "after step 1 (typeCell): renders u: rows[1]: 2 cells drawn ([\"\",\"\"]), expected 3"
-            - "after step 1 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
+            - "after step 1 (typeCell): renders t: rows[1][1] is"
+            - "after step 1 (typeCell): renders u: rows[2][1] is"
             - "after step 2 (typeCell): renders s: rows[1][1] is"
             - "after step 2 (typeCell): renders s: rows[2][2] is"
-            - "after step 2 (typeCell): renders t: rows[1][2] is"
-            - "after step 2 (typeCell): renders t: rows[2][1] is"
+            - "after step 2 (typeCell): renders t: rows[1][1] is"
             - "after step 2 (typeCell): renders t: rows[2][2] is"
-            - "after step 2 (typeCell): renders u: rows[1]: 2 cells drawn ([\"\",\"2\"]), expected "
-            - "after step 2 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
+            - "after step 2 (typeCell): renders u: rows[1][2] is"
+            - "after step 2 (typeCell): renders u: rows[2][1] is"
+            - "after step 2 (typeCell): renders u: rows[2][3] is"
             - "after step 3 (typeCell): renders s: rows[1][1] is"
             - "after step 3 (typeCell): renders s: rows[2][2] is"
-            - "after step 3 (typeCell): renders t: rows[1][2] is"
-            - "after step 3 (typeCell): renders t: rows[2][1] is"
+            - "after step 3 (typeCell): renders t: rows[1][1] is"
             - "after step 3 (typeCell): renders t: rows[2][2] is"
-            - "after step 3 (typeCell): renders u: rows[1]: 2 cells drawn ([\"\",\"2\"]), expected "
-            - "after step 3 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
-            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
-            - "after the load: renders u: rows[2]: 2 cells drawn ([\"a\",\"\"]), expected 3"
-            - "after step 1 (typeCell): renders u: rows[2]: 2 cells drawn ([\"a\",\"\"]), expected 3"
-            - "after step 2 (typeCell): renders u: rows[2]: 2 cells drawn ([\"a\",\"\"]), expected 3"
-            - "after step 3 (typeCell): renders u: rows[2]: 2 cells drawn ([\"a\",\"\"]), expected 3"
+            - "after step 3 (typeCell): renders u: rows[1][2] is"
+            - "after step 3 (typeCell): renders u: rows[2][1] is"
+            - "after step 3 (typeCell): renders u: rows[2][3] is"
 ```
 
 ```yaml case
@@ -1973,32 +1920,24 @@ steps:
 expectedFailures:
     cells:
         ref: "#3367"
-        reason: "a spreadsheet's whole cells, range or column is unsupported as an extend's source, and a range isn't a property"
+        reason: "what is typed into a cell that extends a place of a spreadsheet is dropped: it doesn't reach the place"
         fails:
-            - "after the load: renders v: rows: 1 drawn, expected 5"
-            - "after the load: unexpected error cells-unsupported at \"<cellBlock extend=\\\"$s.cells\\\" rowNum=\\\"2\\\" colNum=\\\"2\\\"/>\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.rangeB1A2\""
-            - "after the load: unexpected error cells-unsupported at \"<column extend=\\\"$s.column2\\\" colNum=\\\"5\\\"/>\""
             - "after step 1 (typeCell): renders s: rows[1][1] is"
-            - "after step 1 (typeCell): renders v: rows: 1 drawn, expected 5"
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cellBlock extend=\\\"$s.cells\\\" rowNum=\\\"2\\\" colNum=\\\"2\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeB1A2\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.column2\\\" colNum=\\\"5\\\"/>\""
+            - "after step 1 (typeCell): renders v: rows[2][2] is"
+            - "after step 1 (typeCell): renders v: rows[4][1] is"
             - "after step 2 (typeCell): renders s: rows[1][1] is"
             - "after step 2 (typeCell): renders s: rows[1][2] is"
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cellBlock extend=\\\"$s.cells\\\" rowNum=\\\"2\\\" colNum=\\\"2\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeB1A2\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.column2\\\" colNum=\\\"5\\\"/>\""
             - "after step 3 (typeCell): renders s: rows[1][1] is"
             - "after step 3 (typeCell): renders s: rows[1][2] is"
             - "after step 3 (typeCell): renders s: rows[2][2] is"
-            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cellBlock extend=\\\"$s.cells\\\" rowNum=\\\"2\\\" colNum=\\\"2\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeB1A2\""
-            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.column2\\\" colNum=\\\"5\\\"/>\""
-            - "after step 4 (typeCell): renders v: rows: 1 drawn, expected 5"
-            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cellBlock extend=\\\"$s.cells\\\" rowNum=\\\"2\\\" colNum=\\\"2\\\"/>\""
-            - "after step 4 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeB1A2\""
-            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.column2\\\" colNum=\\\"5\\\"/>\""
+            - "after step 4 (typeCell): renders v: rows[1][5] is"
+            - "after step 4 (typeCell): renders v: rows[2][2] is"
+            - "after step 4 (typeCell): renders v: rows[2][3] is"
+            - "after step 4 (typeCell): renders v: rows[2][5] is"
+            - "after step 4 (typeCell): renders v: rows[3][3] is"
+            - "after step 4 (typeCell): renders v: rows[4][1] is"
+            - "after step 4 (typeCell): renders v: rows[4][2] is"
+            - "after step 4 (typeCell): renders v: rows[5][2] is"
 ```
 
 ```yaml case
