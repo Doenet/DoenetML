@@ -9,6 +9,13 @@ use crate::spec;
 spec! {
     formatted;
 
+    // Its text, LaTeX and math, as a `<number>`'s.
+    case "an integer's text, latex and math" {
+        doenet r#"<integer name="i">2.6</integer>
+                  <p name="p">$i.text|$i.latex|$i.math</p>"#;
+        expect { "p.text" = "3|3|3" }
+    }
+
     case "an integer rounds its children, and a copy has its value" {
         doenet r#"<integer extend="$int1" name="int2"/>
                   <integer name="int1">1.2+1.1</integer>

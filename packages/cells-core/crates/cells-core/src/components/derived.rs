@@ -351,8 +351,7 @@ const MATH_VALUED_OPERATORS: &[ComponentType] = &[
 ];
 
 /// Those whose text and LaTeX show by the defaults a `<math>` shows by: not
-/// a `<round>`, which shows 14 digits by default, which `MathText` does
-/// not know.
+/// a `<round>`, which shows 14 digits by default (`MathText::rounded`).
 const MATH_SHOWN_OPERATORS: &[ComponentType] = &[
     // A matrix (#2866).
     ComponentType::Matrix,
@@ -681,6 +680,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: false,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN,
         echo: None,
@@ -692,6 +692,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN,
         echo: None,
@@ -699,6 +700,43 @@ pub(crate) const DERIVED: &[Derived] = &[
     },
     Derived {
         of: &[ComponentType::Number],
+        name: "math",
+        spec: OpSpec::Sym(SymKind::NumberAsMath {
+            writes: false,
+            symbolic: false,
+        }),
+        args: &["value"],
+        echo: None,
+        up: None,
+    },
+    // An `<integer>`'s, as a `<number>`'s: no `displayBlanks`, its value
+    // never blank.
+    Derived {
+        of: &[ComponentType::Integer],
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: true,
+            rounded: false,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::Integer],
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: true,
+            rounded: false,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::Integer],
         name: "math",
         spec: OpSpec::Sym(SymKind::NumberAsMath {
             writes: false,
@@ -716,6 +754,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: false,
             number: false,
+            rounded: false,
         }),
         args: MATH_SHOWN,
         echo: None,
@@ -727,6 +766,32 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: false,
+            rounded: false,
+        }),
+        args: MATH_SHOWN,
+        echo: None,
+        up: None,
+    },
+    // A `<round>`'s, which shows 14 digits where no setting says.
+    Derived {
+        of: &[ComponentType::Round],
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: false,
+            rounded: true,
+        }),
+        args: MATH_SHOWN,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::Round],
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: false,
+            rounded: true,
         }),
         args: MATH_SHOWN,
         echo: None,
@@ -770,6 +835,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: false,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN,
         echo: None,
@@ -781,6 +847,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN,
         echo: None,
@@ -792,6 +859,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: false,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN_NEVER_BLANK,
         echo: None,
@@ -803,6 +871,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN_NEVER_BLANK,
         echo: None,

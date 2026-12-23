@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 55,
-            "computed": 258,
+            "computed": 249,
             "meta": 6,
             "style": 9
         },
-        "missing_properties": 328,
+        "missing_properties": 319,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 560,
+        "refused_attributes": 554,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -440,12 +440,10 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "label",
                     "domain",
                     "simplify",
                     "expand",
                     "variables",
-                    "formula",
                     "latex",
                     "text",
                     "numMinima",
@@ -477,7 +475,6 @@
                 "numInputs",
                 "numOutputs",
                 "domain",
-                "applyStyleToLabel",
                 "minima",
                 "maxima",
                 "extrema",
@@ -486,9 +483,7 @@
                 "variables",
                 "variable",
                 "symbolic",
-                "nearestPointAsCurve",
-                "lineStyle",
-                "lineWidth"
+                "nearestPointAsCurve"
             ]
         },
         "clampNumber": {
@@ -1185,9 +1180,7 @@
         },
         "integer": {
             "attributes": 19,
-            "missing": {
-                "computed": ["text", "math", "latex"]
-            },
+            "missing": {},
             "properties": 24,
             "refused": ["disabled"]
         },
@@ -1989,8 +1982,7 @@
         "round": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["assumptions"],
-                "computed": ["latex", "text"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -2542,12 +2534,10 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "label",
                     "domain",
                     "simplify",
                     "expand",
                     "variables",
-                    "formula",
                     "latex",
                     "text",
                     "numMinima",
@@ -2579,7 +2569,6 @@
                 "numInputs",
                 "numOutputs",
                 "domain",
-                "applyStyleToLabel",
                 "minima",
                 "maxima",
                 "extrema",
@@ -2588,9 +2577,7 @@
                 "variables",
                 "variable",
                 "symbolic",
-                "nearestPointAsCurve",
-                "lineStyle",
-                "lineWidth"
+                "nearestPointAsCurve"
             ]
         },
         "wrapNumberPeriodic": {

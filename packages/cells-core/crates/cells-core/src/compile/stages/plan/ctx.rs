@@ -4099,6 +4099,7 @@ fn math_latex(math: Port) -> Source {
         OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: false,
+            rounded: false,
         }),
         args,
     )

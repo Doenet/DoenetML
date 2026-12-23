@@ -614,6 +614,7 @@ impl<'c> Builder<'c> {
         let spec = OpSpec::Sym(SymKind::MathText {
             latex: then.latex,
             number: false,
+            rounded: false,
         });
         let s = self.op_slot(spec, &inputs, scope);
         self.derived.insert(s, crate::program::ValueType::Text);

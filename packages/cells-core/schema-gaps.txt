@@ -395,9 +395,6 @@ indexOf@asList                     #2866
 indexOf.numItems                   #2866
 intComma.math                      #2866
 intComma.text                      #2866
-integer.latex                      #2866
-integer.math                       #2866
-integer.text                       #2866
 interval@assumptions               #2866
 interval@unordered                 #2866
 interval.unordered                 #2866
@@ -524,8 +521,6 @@ rightHandSide.matrixSize           #2866
 rightHandSide.numColumns           #2866
 rightHandSide.numRows              #2866
 rightHandSide.rows                 #2866
-round.latex                        #2866  shown with 14 digits by default, which MathText does not take
-round.text                         #2866  shown with 14 digits by default, which MathText does not take
 round@assumptions                  #2866
 round@createIntervals              #2866
 round@createVectors                #2866
