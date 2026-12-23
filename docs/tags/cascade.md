@@ -17,7 +17,8 @@ a held-back untitled section shows nothing there; its heading is read with `rend
 ### cascade.steps: a cascade shows its next step once the reader completes the one before
 
 **Statement.** Each child of a `<cascade>` but a `<title>`, a `<setup>` or a `<cascadeMessage>` is a
-step: a section, a problem, a paragraph, a nested cascade. A cascade shows its first step, and each
+step: a section, a problem, a paragraph, a nested cascade. A step is a tag: text written directly in
+a cascade, between its steps, is no step, and it isn't held back. A cascade shows its first step, and each
 next step once the one before is complete: its answers' credit, as last submitted, is full, or it
 has no answers to weigh. Until then, a step not yet reached that is a division (a section, a
 problem) shows only its heading, a nested cascade nothing but, as the next step, its message
@@ -119,7 +120,8 @@ steps before it, and one that completes it again counts the complete steps after
 prose, or one whose answers all have `weight="0"` (ANSWERS-1.5), is complete; a nested cascade is
 complete once all its steps are. A `<title>`, a `<setup>` and a `<cascadeMessage>` aren't steps, so
 they aren't counted. `revealAll` and `hideFutureSections` change what shows, not the count, and a
-reload keeps it. Whether text written directly in a cascade, between its steps, is counted is open.
+reload keeps it. Text written directly in a cascade is no step
+(`cascade.steps`), so it isn't counted.
 
 ```yaml case
 name: numCompleted counts the steps complete from the first, a step of two answers once both are right, and goes back with a wrong answer
@@ -190,6 +192,24 @@ steps:
     - { do: submit, name: q2, expect: { shows: "pr x [answer] i1 [answer] i2 last 4 2 5" } }
     - { do: typeMath, name: m1, value: "3", expect: { shows: "pr x [answer] i1 [answer] i2 last 4 2 5" } }
     - { do: submit, name: q1, expect: { shows: "pr x [answer] m1 1 2 5" } }
+```
+
+```yaml case
+name: text written directly in a cascade isn't counted, and shows throughout
+principle: cascade.steps
+doenetML: <cascade name="c"><p>a</p>hello<p>b <answer name="q1">1</answer></p>bye<p>c</p></cascade><p name="n">$c.numCompleted</p>
+expect: { shows: "a hello b [answer] bye 1" }
+steps:
+    - { do: typeMath, name: q1, value: "1", expect: { shows: "a hello b [answer] bye 1" } }
+    - { do: submit, name: q1, expect: { shows: "a hello b [answer] bye c 3" } }
+expectedFailures:
+    js:
+        ref: "#4429"
+        reason: "each piece of text is counted as a step: 2, then 5"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (submit): shows"
 ```
 
 ```yaml case

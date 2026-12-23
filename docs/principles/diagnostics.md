@@ -3197,6 +3197,16 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<problem renameTo=\"L\"><p>b</p></problem>"'
 ```
 
+```yaml case
+name: asList on a cascade in a problems is ignored with a deprecation warning, and its problems are numbered among the list's
+principle: problem.number
+doenetML: <problems><cascade asList="false"><problem name="a"><p>a</p></problem><problem name="b"><p>b</p></problem></cascade><problem name="d"><p>d</p></problem></problems><p name="n">$a.sectionNumber $b.sectionNumber $d.sectionNumber</p>
+expect:
+    showsOf: [{ name: n, shows: "1 2 3" }]
+    diagnostics:
+        - { level: warning, marks: 'asList="false"' }
+```
+
 ---
 
 ## Diagnostics over time
