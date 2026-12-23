@@ -8,6 +8,7 @@
 //! typed there.
 
 use crate::compile::api::*;
+use crate::program::texts::Sep;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::document::{ActionView, CompIdx};
@@ -36,6 +37,9 @@ component! {
         hide: display,
         // Attributes read back as the current core shows them (ADR 0124).
         width: echo("100%"),
+        // Its `height` as written, else 40 pixels and 23 a row, as the
+        // current core's default.
+        height: by_planner { text, derived },
         // Its headers, and how many rows and columns stay in view,
         // rounded a half up (PROPERTIES-2.1).
         rowHeaders: by_planner { boolean, rendered },
@@ -239,7 +243,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .map(|s| Wire::scalar(s, GivenId::Attr(a, 0)))
             .unwrap_or_else(|| Wire::constant(1.0))
     };
+    // Not read: not made (ADR 0127).
+    let height = if !ctx.reads_prop("height") {
+        Wire::absent()
+    } else if let Some(written) = super::table_layout::written_size(ctx, "height")? {
+        written
+    } else {
+        let rows = wiring.hidden(Source::computed_k(OpSpec::Mul, at.numRows, 23.0));
+        let px = wiring.hidden(Source::computed_k(OpSpec::Add, rows, 40.0));
+        let unit = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("px")))));
+        Wire::computed(super::section::join_with(2, Sep::Empty), vec![px, unit])
+    };
     wiring.set_planned(Planned {
+        height,
         minNumRows: min_rows,
         minNumColumns: min_cols,
         fixedRowsTop: fixed_rows,

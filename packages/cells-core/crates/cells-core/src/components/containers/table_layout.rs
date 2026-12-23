@@ -165,3 +165,40 @@ mod tests {
         assert_eq!(vocabulary("Top", VALIGNS), Some("top"));
     }
 }
+
+/// A written size as the current core writes it back: a percent as
+/// written, a bare number or pixels as pixels ("35%", "40px"); none for
+/// any other unit.
+pub(crate) fn size_text(written: &str) -> Option<String> {
+    let t = written.trim();
+    let (n, unit) = match t.strip_suffix('%') {
+        Some(n) => (n, "%"),
+        None => (t.strip_suffix("px").unwrap_or(t), "px"),
+    };
+    let v: f64 = n.trim().parse().ok().filter(|v: &f64| v.is_finite())?;
+    Some(format!("{v}{unit}"))
+}
+
+/// The size written on attribute `name` of the element a planner plans,
+/// as [`size_text`] writes it, a given text; none when not written. A
+/// size in another unit is refused (no silent wrong value), so a planner
+/// asks only where the document reads the prop.
+pub(crate) fn written_size(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    name: &str,
+) -> crate::error::Result<Option<crate::compile::api::Wire>> {
+    use crate::compile::api::{Leaf, Source, Wire};
+    let Some(w) = ctx.written_attr_text(name) else {
+        return Ok(None);
+    };
+    match size_text(&w) {
+        Some(text) => Ok(Some(Wire::from(Source::Leaf(Leaf::GivenText(Some(
+            ctx.intern(&text),
+        )))))),
+        None => Err(crate::error::Error::Unsupported(format!(
+            "reading the {name} \"{}\" of a <{}>: only a percent or pixels",
+            w.trim(),
+            ctx.component_type().tag()
+        ))),
+    }
+}
