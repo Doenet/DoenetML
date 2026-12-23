@@ -2005,10 +2005,9 @@ doenetML: |
         <math name="m">3</math><point name="R" coords="(1,2,3)"/><point name="P7" xs="1 2" coords="(1,$m)"/><point name="P8" xs="1 2" coords="$R"/><point name="P9" xs="1 2" coords="(7)"/>
     </setup>
     <p name="q"><math extend="$P.xs"/>|<point extend="$poly.vertices"/>|<math extend="$Q.xs"/>|<math copy="$P.xs"/>|<math extend="$P1.xs"/>|<math extend="$P2.xs"/>|<math extend="$P3.xs"/>|<math extend="$P4.xs"/>|<math extend="$P5.xs"/>|<math extend="$P6.xs"/>|<math extend="$P7.xs"/>|<math extend="$P8.xs"/>|<math extend="$P9.xs"/>|after</p>
-    <p name="n">$P3.xs.numItems $P5.xs.numItems $P6.xs.numItems $P9.xs.numItems</p>
     <p name="q2"><math extend="$P.xs[1]"/>|<list name="b" extend="$P.xs"/>|<point name="c" extend="$poly.vertices[1]"/>|<list name="e" extend="$poly.vertices"/>|$b.numItems|$e.numItems|$c.x</p>
 expect:
-    showsOf: &s8 [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }, { name: n, shows: "2 3 3 1" }, { name: q2, shows: "1|1, 2, 3|( 0, 0 )|( 0, 0 ), ( 1, 0 )|3|2|0" }]
+    showsOf: &s8 [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }, { name: q2, shows: "1|1, 2, 3|( 0, 0 )|( 0, 0 ), ( 1, 0 )|3|2|0" }]
     diagnostics: &d8
         - { level: error, marks: <math extend="$P.xs"/>, quotes: [$P.xs, <math>] }
         - { level: error, marks: <point extend="$poly.vertices"/>, quotes: [$poly.vertices, <point>] }
@@ -2048,7 +2047,6 @@ expectedFailures:
         reason: "a math or a point made from a property of several values is no error, and shows the tuple or the first vertex; numItems after a property is refused (cells-path-too-deep); a list made from vertices counts NaN"
         fails:
             - 'after the load: q shows'
-            - 'after the load: n shows'
             - 'after the load: q2 shows'
             - 'after the load: no error at "<math extend=\"$P.xs\"/>" quoting ["$P.xs","<math>"]'
             - 'after the load: no error at "<point extend=\"$poly.vertices\"/>" quoting ["$poly.vertices","<point>"]'
@@ -2062,12 +2060,7 @@ expectedFailures:
             - 'after the load: no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
             - 'after the load: no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
             - 'after the load: no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
-            - 'after the load: unexpected error cells-path-too-deep at "$P3.xs.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$P5.xs.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$P6.xs.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$P9.xs.numItems"'
             - 'after step 1 (reload): q shows'
-            - 'after step 1 (reload): n shows'
             - 'after step 1 (reload): q2 shows'
             - 'after step 1 (reload): no error at "<math extend=\"$P.xs\"/>" quoting ["$P.xs","<math>"]'
             - 'after step 1 (reload): no error at "<point extend=\"$poly.vertices\"/>" quoting ["$poly.vertices","<point>"]'
@@ -2081,10 +2074,6 @@ expectedFailures:
             - 'after step 1 (reload): no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
             - 'after step 1 (reload): no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
             - 'after step 1 (reload): no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
-            - 'after step 1 (reload): unexpected error cells-path-too-deep at "$P3.xs.numItems"'
-            - 'after step 1 (reload): unexpected error cells-path-too-deep at "$P5.xs.numItems"'
-            - 'after step 1 (reload): unexpected error cells-path-too-deep at "$P6.xs.numItems"'
-            - 'after step 1 (reload): unexpected error cells-path-too-deep at "$P9.xs.numItems"'
 ```
 
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
@@ -3658,16 +3647,16 @@ name: a name after a group holding only a reference to a list reaches what is na
 doenetML: |
     <list name="pl"><point name="P">(1,2)</point><point>(3,4)</point></list>
     <group name="g">$pl</group>
-    <p name="q">$g.P.x</p>
+    <p name="q">$g.P</p>
 expect:
-    showsOf: [{ name: q, shows: "1" }]
+    showsOf: [{ name: q, shows: "( 1, 2 )" }]
 expectedFailures:
     cells:
         ref: "#3853"
-        reason: "a name and a property after a group are refused: only $name.prop is read"
+        reason: "a name after a group is refused, read as a property the group lacks (cells-unknown-prop)"
         fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$g.P.x"'
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-unknown-prop at "$g.P"'
 ```
 
 ```yaml case

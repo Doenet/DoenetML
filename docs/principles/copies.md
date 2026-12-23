@@ -2339,9 +2339,10 @@ doenetML: |
     <p><repeat copy="$r2" valueName="u" indexName="i"><number>$u$i</number></repeat></p>
     <p><repeatForSequence from="1" to="2" name="r4"><number>7</number></repeatForSequence></p>
     <p><repeatForSequence copy="$r4" valueName="u"><number>2$u</number></repeatForSequence></p>
-expect: { shows: "[1] 1, 2, 3 1x2, 2x4, 3x6 110, 220, 330 1, 2 11, 24 7, 7 72, 74" }
+    <p><repeatForSequence copy="$r" valueName="v"><number>2$v</number></repeatForSequence></p>
+expect: { shows: "[1] 1, 2, 3 1x2, 2x4, 3x6 110, 220, 330 1, 2 11, 24 7, 7 72, 74 12, 24, 36" }
 steps:
-    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 2, 3 2x4, 3x6 210, 320 1, 2 11, 24 7, 7 72, 74" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 2, 3 2x4, 3x6 210, 320 1, 2 11, 24 7, 7 72, 74 24, 36" } }
 expectedFailures:
     cells:
         ref: "#4753"
@@ -2533,7 +2534,8 @@ doenetML: |
         <math name="m" hide displayDigits="5">1.23456789</math>
     </setup>
     <p name="pa"><list extend="$ml" name="le"/>|<list copy="$le" name="c"/>|<list extend="$P" name="eP"/>|<list copy="$eP" name="cP"/></p>
-    <p name="pb"><list copy="$mf" name="d"/>|<list copy="$d" name="dd"/>|<list extend="$dd" name="edd"/>|<list copy="$pl" name="cpl"/>|<list copy="$cpl" name="ccpl"/>|<point copy="$ccpl[1]" name="Q"/></p>
+    <p name="pb"><list copy="$mf" name="d"/>|<list copy="$d" name="dd"/>|<list copy="$pl" name="cpl"/>|<list copy="$cpl" name="ccpl"/>|<point copy="$ccpl[1]" name="Q"/></p>
+    <p><list extend="$dd" name="edd"/></p>
     <p name="pg"><list name="ge">$g</list>|<list copy="$g" name="gc"/>|<list copy="$gc" name="gcc"/>|<list extend="$gh" name="eh"/>|<list copy="$gh" name="ch"/>|<list copy="$ch" name="cch"/></p>
     <p name="p1"><list copy="$m5" name="k"/>|<list copy="$m5" name="ks" hide="false"/>|<math copy="$m" name="cm"/></p>
     <booleanInput name="bl"/>
@@ -2555,6 +2557,7 @@ steps:
       expect:
           showsOf:
               - { name: pa, shows: "1.2, 2|1.2, 2||" }
+              - { name: pb, shows: "1.2, 2|1.2, 2|( 1, 2 ), ( 3, 4 )|( 1, 2 ), ( 3, 4 )|( 1, 2 )" }
               - { name: v, shows: "false false true|false true false true false true true true true|false false false true true true|true true 2 false" }
     - { do: setBoolean, name: bh, value: true, expect: { showsOf: [{ name: u, shows: "true false true false false|false false" }] } }
     - { do: setBoolean, name: bm, value: true, expect: { showsOf: [{ name: u, shows: "true false true true false|false false" }] } }
