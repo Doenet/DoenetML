@@ -957,3 +957,31 @@ fn a_component_written_in_consider_as_responses_is_a_response() {
         "[2, 3) | (0, 1) | (0, 1)"
     );
 }
+
+/// The references a `<repeat>` in a `<considerAsResponses>` makes are
+/// responses of their own, one per iteration, beside the answer's other
+/// responses (#3680).
+#[test]
+fn the_references_a_repeat_in_consider_as_responses_makes_are_responses() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<mathInput name="mi" list prefill="1,2"/><text name="t">a b</text>
+        <answer name="a"><considerAsResponses><repeat for="1 2" valueName="v">$mi[$v]</repeat></considerAsResponses><award><when>true</when></award></answer>
+        <answer name="b"><considerAsResponses>$mi[1] <repeat for="$t" valueName="v" type="text">$v</repeat></considerAsResponses><award><when>true</when></award></answer>
+        <p name="p">$a.numResponses $a.numSubmittedResponses $b.numResponses $b.numSubmittedResponses</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "2 0 2 0");
+    for name in ["a", "b"] {
+        let x = doc.resolve_path(name).unwrap();
+        doc.act(x, "submitAnswer", &[]);
+    }
+    assert_eq!(doc.rendered_text(p), "2 2 2 2");
+}

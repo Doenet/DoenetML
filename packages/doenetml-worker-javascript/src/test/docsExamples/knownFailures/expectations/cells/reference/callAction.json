@@ -22,8 +22,8 @@
         ]
     },
     "reference/callAction.mdx#d9af29b099": {
-        "ref": "#3013, #2983, #2982",
-        "reason": "addChildren is refused (the rectangle it adds is no tag: its attributes are unsupported), a circle has no styleNumber property, so changeColor refuses its write, and disabled is an unsupported attribute on an updateValue",
+        "ref": "#3013, #2983",
+        "reason": "addChildren is refused (the rectangle it adds is no tag: its attributes are unsupported), and a circle's styleNumber can't take the updateValue's change (doenet-w0223)",
         "fails": [
             "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction  ",

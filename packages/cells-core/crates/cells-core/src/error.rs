@@ -372,7 +372,7 @@ pub enum Error {
     DynamicIndex(String),
     /// A reference's index is not a number. One that is a number but names
     /// no entry reads the missing value instead (ADR 0041).
-    #[error("bad index in '${0}'")]
+    #[error("'${0}' names nothing: an index is a number, or a reference to one")]
     BadIndex(String),
     /// A reference indexes a component that is neither a repeat nor a collect.
     #[error(
