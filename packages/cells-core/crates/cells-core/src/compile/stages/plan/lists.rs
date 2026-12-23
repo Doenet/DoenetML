@@ -374,6 +374,26 @@ impl<'a> Planning<'a> {
         // by what is written in it (LISTS-2.5): a group holding a list is
         // an error there too (LISTS-2.11).
         let lists = converts || own.type_decl() == TypeDecl::ByElement;
+        // A repeat or a collect beside other items of a typed list: as many
+        // entries as it makes, known only when built, among entries the
+        // list fixes (#4176). Refused, not read as one entry.
+        if converts && pieces.len() > 1 {
+            for piece in &pieces {
+                if let ListPiece::Element(p) = piece {
+                    let plan = &self.ar.refs[p.index()];
+                    if let Some(&Step::Elem(x)) = plan.steps.last() {
+                        let rt = self.rd.template_up(t, plan.hops);
+                        let row = self.rd.referent_row(rt, x);
+                        if matches!(row.body, Body::Repeat { .. } | Body::Collect { .. }) {
+                            return Err(Error::Unsupported(format!(
+                                "a <{}> beside other items of a typed <list>: write it alone in the list",
+                                self.rd.dast.str(row.node)
+                            )));
+                        }
+                    }
+                }
+            }
+        }
         for (k, piece) in pieces.into_iter().enumerate() {
             let piece_kind = match &piece {
                 ListPiece::Element(p) => ListPiece::Element(*p),

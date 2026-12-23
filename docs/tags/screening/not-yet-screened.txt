@@ -118,7 +118,6 @@ tagSpecific/addChildren.test.ts
 tagSpecific/afterBooleansAndCycles.test.ts
 tagSpecific/angle.test.ts
 tagSpecific/bestfitline.test.ts
-tagSpecific/booleanlist.test.ts
 tagSpecific/booleanoperators.test.ts
 tagSpecific/booleanoperatorsonmath.test.ts
 tagSpecific/cardSort.test.ts
@@ -150,8 +149,6 @@ tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
 tagSpecific/list.test.ts
-tagSpecific/listEntryHide.test.ts
-tagSpecific/listEntryReadsOneEntry.test.ts
 tagSpecific/listInBrackets.test.ts
 tagSpecific/listMessagesAndArguments.test.ts
 tagSpecific/listOfObjects.test.ts
@@ -159,8 +156,6 @@ tagSpecific/listSeparation.test.ts
 tagSpecific/listTypeDiagnostics.test.ts
 tagSpecific/listTypeNames.test.ts
 tagSpecific/listcomponentpointlists.test.ts
-tagSpecific/listcomponents.test.ts
-tagSpecific/listcomponentvaluelists.test.ts
 tagSpecific/listentrytargets.test.ts
 tagSpecific/listsInMathAndInputs.test.ts
 tagSpecific/lorem.test.ts
@@ -188,9 +183,7 @@ tagSpecific/split.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
 tagSpecific/textPiecesAreMaths.test.ts
-tagSpecific/unenteredEdits.test.ts
 tagSpecific/when.test.ts
-tagSpecific/withheldContent.test.ts
 utils/cardSort.test.ts
 utils/collectionsAtLoad.test.ts
 utils/componentKinds.test.ts
@@ -202,10 +195,7 @@ utils/repeatTemplate.test.ts
 utils/rootNames.test.ts
 utils/sourceLocation.test.ts
 utils/statePersistence.test.ts
-utils/statePersistenceContents.test.ts
-utils/statePersistenceKeying.test.ts
 utils/statePersistenceRace.test.ts
-utils/statePersistenceShadows.test.ts
 utils/statePersistenceTimers.test.ts
 utils/validCombinations.test.ts
 utils/valueFunctions.test.ts

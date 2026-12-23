@@ -845,6 +845,20 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     match fit(have, want) {
         Fit::Same => read(from.default_prop()),
         Fit::StandsIn { prop, then } if then.is_none_or(Conversion::is_built) => read(Some(prop)),
+        // A point or a vector of an input's math value (REFERENCES-2.2):
+        // the value, whose entries it reads as the document runs, as
+        // `extend="$mi.value"` does.
+        Fit::StandsIn {
+            prop,
+            then: Some(c),
+        } if c.from == AuthorType::Tag(ComponentType::Math)
+            && matches!(
+                c.to,
+                AuthorType::Tag(ComponentType::Point | ComponentType::Vector)
+            ) =>
+        {
+            read(Some(prop))
+        }
         Fit::Converts(c) => c
             .built_prop(from)
             .map_or(ExtendAs::NotBuilt, ExtendAs::Prop),
