@@ -6420,8 +6420,8 @@ expect: { shows: "0" }
 ### LISTS-1.4: a list entry stands for the component it came from
 
 **Rule.** An entry of a list, a `<collect>`, a `<sort>` or a `<shuffle>` stands for the component
-it came from: its value, its label, `fixed`, `draggable`, its display settings, its own `styleNumber`
-and its own `hide` (LISTS-1.5). A property of a component, such as `$line.point1`, is a value, not
+it came from: its value, its label, `fixed`, `draggable`, its display settings (unless the list
+writes its own, LISTS-1.5), its own `styleNumber` and its own `hide` (LISTS-1.5). A property of a component, such as `$line.point1`, is a value, not
 a component, so it has no label of its own (PROPERTIES-1.1).
 
 **Examples.**
@@ -6747,11 +6747,21 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
    list (INHERITANCE-2.4). `$l` placed elsewhere keeps an entry hidden when its source is hidden.
 3. **Properties are values and include hidden entries:** `numItems`, an index, and `$l[k].text`.
 4. **A copy hides the same entries as its source** (COPIES-1.1).
-5. **A list's own attributes act on its entries as a container's do** (INHERITANCE-1.5): they fill
-   in what an entry's source doesn't set, and never override or clear it. `hide="false"` on a list
-   doesn't reveal entries whose sources are hidden; an entry's own `styleNumber` and display
-   settings win, and the list's apply where the source sets none. To override many entries, write
-   an extend of each.
+5. **A list's own attributes act on its entries.** For the **display settings** (`displayDigits`,
+   `displayDecimals`, `padZeros`, …), what is written closest to where the value is shown wins: an
+   entry's come from the first of these that applies: (1) what is written on the item in the list,
+   an extend written there included; (2) what is written on the list; (3) what the value brings with
+   it: its source's written setting, or a tag's own digits (what a `<round>` rounds to, a math
+   input's 10 digits); (4) what is written on a container around the list (INHERITANCE-1.8); (5)
+   the usual default. So with `<number name="n" displayDigits="5">3.14159265</number>`,
+   `<list displayDigits="3">$n <number displayDigits="5">3.14159265</number> <number extend="$n" displayDigits="4"/></list>`
+   shows `3.14, 3.1416, 3.142`. An extend or a copy of a whole list that writes a display setting
+   is a list writing it: the items written in the source list keep their own. This order is for
+   the display settings only. For every other attribute (`styleNumber`, `fixed`, `hide`, …), a
+   list's own act as a container's do (INHERITANCE-1.5): they fill in what an entry's source
+   doesn't set, and never override or clear it. `hide="false"` on a list doesn't reveal entries
+   whose sources are hidden; an entry's own `styleNumber` wins, and the list's applies where the
+   source sets none. To override many entries, write an extend of each.
 6. **A tag that reads its children while ignoring its own hiding** (a `<choice>`'s text, the
    child an `<li>` leads with, a `<chart>`'s series) counts a child exactly when it would be drawn
    if the tag were shown, counting everything between them, the list included.
@@ -6765,13 +6775,18 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
 | `<list name="l"><math hide>x</math><math>y</math></list><p>$l</p><math>($l)</math>`                                                        | shows `y y (x, y)`         |
 | `<collect componentType="math" from="$g" hide="false"/><group name="g"><math hide>x</math><math>y</math></group>`                          | shows `y y`                |
 | `<list name="l" styleNumber="2"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[2].styleNumber</p>` | shows `(1, 2), (3, 4) 3 2` |
+| `<number name="n" displayDigits="5">3.14159265</number><p><list displayDigits="3">$n <number displayDigits="5">3.14159265</number> <number extend="$n" displayDigits="4"/></list></p>` | shows `3.1416 3.14, 3.1416, 3.142` |
+| `<p><list><round numDecimals="4">3.14159265</round></list> <list displayDigits="2"><round numDecimals="4">3.14159265</round></list></p>` | shows `3.1416 3.1` |
 
 **Why.** `hide` on an entry means what it means on any component, and every list is one family.
 
 **Related.** LISTS-2.7, LISTS-1.4, INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2.
 
-**Status.** Known violations: #3831 (the JavaScript core: a collect's display settings override an
-entry's own), #3851 (the cells core: a collect's own settings don't fill in its entries'), #4283
+**Status.** Known violations: #4657 (the JavaScript core: a list's usual default digits win over
+what an entry's value brings, and a `<sort>` or `<shuffle>` takes no display settings), #4658 (the
+cells core: a list's usual default digits win over what an entry's value brings, an extend written
+in a list keeps its source's settings over the list's, and a sort's or shuffle's settings win over
+an item written in it), #3851 (the cells core: a collect's own settings don't fill in its entries'), #4283
 (both cores: an extend's display settings override an entry's own), #4277 (the cells core: a list of
 maths doesn't give its display settings to its entries), #4278 (the cells core: a hidden list shows
 through a reference in another list, and an extend of a list shows its hidden entry).
@@ -6899,7 +6914,7 @@ expectedFailures:
 
 ```yaml case
 principle: INHERITANCE-1.8
-name: "a collect's display settings fill in what its entries' sources don't set"
+name: "a collect shows its entries as their sources do, and the display settings it writes decide over theirs"
 doenetML: |
     <section name="s">
       <math displayDigits="2">3.14159265</math>
@@ -6911,16 +6926,11 @@ doenetML: |
     <p><collect componentType="number" from="$s" /></p>
     <p><collect componentType="math" from="$s" displayDigits="5" /></p>
 expect:
-    shows: "3.1 2.72 1.2 3.1, 2.72 1.2 3.1, 2.7183"
+    shows: "3.1 2.72 1.2 3.1, 2.72 1.2 3.1416, 2.7183"
 expectedFailures:
-    js:
-        ref: "#3831"
-        reason: "the collect's displayDigits overrides the one its source writes: 3.1416"
-        fails:
-            - "after the load: shows"
     cells:
         ref: "#3851"
-        reason: "the collect's displayDigits isn't given to an entry whose source sets none: 2.72"
+        reason: "the collect's displayDigits isn't given to its entries: 3.1, 2.72"
         fails:
             - "after the load: shows"
 ```
@@ -7004,7 +7014,7 @@ expectedFailures:
 
 ```yaml case
 principle: INHERITANCE-1.8
-name: a list's display settings fill in what an entry written in it, or a referenced entry's source, doesn't set
+name: an entry written in a list keeps its own display settings, and the list's decide over those a referenced entry's source writes
 doenetML: |
     <math name="a" displayDigits="5">1.41421356</math>
     <p name="pl"><list type="math" displayDigits="2">3.14159265 <math displayDigits="6">2.718281828</math> <math padZeros>1</math></list></p>
@@ -7013,20 +7023,130 @@ doenetML: |
 expect:
     showsOf:
         - { name: pl, shows: "3.1, 2.71828, 1.0" }
-        - { name: pr, shows: "1.4142" }
+        - { name: pr, shows: "1.4" }
         - { name: pn, shows: "1.4142" }
 expectedFailures:
-    js:
-        ref: "#4442"
-        reason: "the list's displayDigits override those the referenced math writes: 1.4"
-        fails:
-            - "after the load: pr shows"
     cells:
-        ref: "#4277"
-        reason: "the list's pieces and both references are shown unrounded"
+        ref: "#4658"
+        reason: "with no setting on the list, its usual default digits win over the five the referenced math writes: 1.41"
         fails:
-            - "after the load: pr shows"
             - "after the load: pn shows"
+```
+
+```yaml case
+principle: INHERITANCE-1.8
+name: in a list, an item's own display settings win, then the list's, then those its value's source writes
+doenetML: |
+    <number displayDigits="5" name="n">3.14159265</number>
+    <p name="p"><list displayDigits="3">$n <number displayDigits="5">3.14159265</number> <number extend="$n" displayDigits="4"/></list></p>
+    <p name="q"><list displayDigits="3"><number extend="$n"/></list></p>
+expect:
+    showsOf:
+        - { name: p, shows: "3.14, 3.1416, 3.142" }
+        - { name: q, shows: "3.14" }
+expectedFailures:
+    cells:
+        ref: "#4658"
+        reason: "an extend written in the list with no setting of its own keeps its source's displayDigits over the list's: 3.1416"
+        fails:
+            - "after the load: q shows"
+```
+
+```yaml case
+principle: [INHERITANCE-1.8, VALUES-2.1]
+name: in a list writing no display setting, a round and a math input's value show their own digits; a list's displayDigits decides over them
+doenetML: |
+    <mathInput name="mi" prefill="3.14159265"/>
+    <p name="a"><list><round numDecimals="4">3.14159265</round> $mi</list></p>
+    <p name="b"><list type="number"><round numDecimals="4">3.14159265</round> $mi</list></p>
+    <p name="c"><list type="math"><round numDecimals="4">3.14159265</round> $mi</list></p>
+    <p name="d"><list displayDigits="2"><round numDecimals="4">3.14159265</round> $mi</list></p>
+    <p name="e"><list type="number" displayDigits="2"><round numDecimals="4">3.14159265</round> $mi</list></p>
+    <p name="f"><list type="math" displayDigits="2"><round numDecimals="4">3.14159265</round> $mi</list></p>
+expect:
+    showsOf:
+        - { name: a, shows: "3.1416, 3.14159265" }
+        - { name: b, shows: "3.1416, 3.14159265" }
+        - { name: c, shows: "3.1416, 3.14159265" }
+        - { name: d, shows: "3.1, 3.1" }
+        - { name: e, shows: "3.1, 3.1" }
+        - { name: f, shows: "3.1, 3.1" }
+expectedFailures:
+    js:
+        ref: "#4657"
+        reason: "the list's usual default digits win over the round's and the math input's own: 3.14, 3.14"
+        fails:
+            - "after the load: a shows"
+            - "after the load: b shows"
+            - "after the load: c shows"
+    cells:
+        ref: "#4658"
+        reason: "the list's usual default digits win over the round's and the math input's own: 3.14, 3.14"
+        fails:
+            - "after the load: a shows"
+            - "after the load: b shows"
+            - "after the load: c shows"
+```
+
+```yaml case
+name: a mathList reading a repeat of rounds, an extend of it or two of its entries shows each round's digits
+doenetML: |
+    <list type="number" name="l">1 2 -3</list>
+    <p name="p"><repeat name="r" for="$l" valueName="v"><round numDecimals="10">$v/7</round></repeat></p>
+    <p name="p3"><mathList>$r</mathList></p>
+    <p name="p4"><mathList extend="$r" /></p>
+    <p name="p5"><mathList>$r[1] $r[2]</mathList></p>
+expect:
+    showsOf:
+        - { name: p3, shows: "0.1428571429, 0.2857142857, -0.4285714286" }
+        - { name: p4, shows: "0.1428571429, 0.2857142857, -0.4285714286" }
+        - { name: p5, shows: "0.1428571429, 0.2857142857" }
+    diagnostics:
+        - { level: warning, marks: "<mathList>$r</mathList>", code: doenet-w0267 }
+        - { level: warning, marks: '<mathList extend="$r" />', code: doenet-w0267 }
+        - { level: warning, marks: "<mathList>$r[1] $r[2]</mathList>", code: doenet-w0267 }
+expectedFailures:
+    js:
+        ref: "#4657"
+        reason: "the mathList's usual default digits win over each round's own: 0.143, 0.286, -0.429"
+        fails:
+            - "after the load: p3 shows"
+            - "after the load: p4 shows"
+            - "after the load: p5 shows"
+    cells:
+        ref: "#4658, #3015"
+        reason: "a bare reference to a repeat and an extend of a repeat are refused; two of its entries show the mathList's usual default digits"
+        fails:
+            - "after the load: p3 shows"
+            - "after the load: p4 shows"
+            - "after the load: p5 shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<mathList>$r</mathList>"'
+            - 'after the load: unexpected error doenet-e0065 at "<mathList extend=\"$r\" />"'
+```
+
+```yaml case
+name: a sort's and a shuffle's display settings decide over those an entry's source writes, and an item written in them keeps its own
+doenetML: |
+    <number displayDigits="5" name="n">3.14159265</number>
+    <p name="s"><sort displayDigits="3">$n <number displayDigits="5">2.718281828</number> 1.41421356</sort></p>
+    <p name="h"><shuffle displayDigits="3">$n</shuffle></p>
+expect:
+    showsOf:
+        - { name: s, shows: "1.41, 2.7183, 3.14" }
+        - { name: h, shows: "3.14" }
+expectedFailures:
+    js:
+        ref: "#4657"
+        reason: "displayDigits is an invalid attribute on a <sort> and a <shuffle>: $n shows its source's 3.1416"
+        fails:
+            - "after the load: s shows"
+            - "after the load: h shows"
+            - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"3\""'
+    cells:
+        ref: "#4658"
+        reason: "the sort's displayDigits wins over the one written on the number in it: 2.72"
+        fails:
+            - "after the load: s shows"
 ```
 
 ```yaml case

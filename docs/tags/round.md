@@ -61,7 +61,11 @@ steps:
 **Statement.** A round shows the digits it rounds to: with `numDecimals="10"`, each of the ten
 places, and with `numDigits="8"`, each of the eight significant digits (it adds no zeros at the end,
 so `2` to three places shows `2`). Written on the round, `displayDigits` or `displayDecimals`
-decides what it shows instead; its value is still the one it rounds to.
+decides what it shows instead; its value is still the one it rounds to. The digits it rounds to are
+what the round brings with it: in a list, a display setting written on the list decides over them,
+and with none written there the round shows its own (LISTS-1.5); one written on a container around
+the round, such as a section, replaces only the usual default, so it leaves them alone
+(INHERITANCE-1.8).
 
 ```yaml case
 name: a round with numDecimals shows each place it rounds to
