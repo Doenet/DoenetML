@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 74,
-            "computed": 261,
-            "meta": 9,
+            "computed": 258,
+            "meta": 6,
             "style": 9
         },
-        "missing_properties": 353,
+        "missing_properties": 347,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 569,
+        "refused_attributes": 560,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -285,12 +285,9 @@
         },
         "callAction": {
             "attributes": 18,
-            "missing": {
-                "computed": ["anchor"],
-                "meta": ["draggable"]
-            },
+            "missing": {},
             "properties": 13,
-            "refused": ["draggable", "anchor", "positionFromAnchor"]
+            "refused": []
         },
         "caption": {
             "attributes": 6,
@@ -2473,12 +2470,9 @@
         },
         "triggerSet": {
             "attributes": 14,
-            "missing": {
-                "computed": ["anchor"],
-                "meta": ["draggable"]
-            },
+            "missing": {},
             "properties": 12,
-            "refused": ["draggable", "anchor", "positionFromAnchor"]
+            "refused": []
         },
         "ul": {
             "attributes": 17,
@@ -2488,12 +2482,9 @@
         },
         "updateValue": {
             "attributes": 16,
-            "missing": {
-                "computed": ["anchor"],
-                "meta": ["draggable"]
-            },
+            "missing": {},
             "properties": 13,
-            "refused": ["draggable", "anchor", "positionFromAnchor"]
+            "refused": []
         },
         "variance": {
             "attributes": 31,

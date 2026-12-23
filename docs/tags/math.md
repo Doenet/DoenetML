@@ -1053,12 +1053,6 @@ expect:
         - { ref: $a.displaySmallAsZero, value: 0 }
         - { ref: $b.displaySmallAsZero, value: 1.0e-14 }
         - { ref: $c.displaySmallAsZero, value: 1.0e-12 }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "the property is NaN when displaySmallAsZero isn't written"
-        fails:
-            - "after the load: $b.displaySmallAsZero is"
 ```
 
 ### math.scientific-display: very large and very small numbers are shown in scientific notation

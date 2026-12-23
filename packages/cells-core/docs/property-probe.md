@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   353 | 6164 |    6% |
+| properties missing                                  |   347 | 6164 |    6% |
 | … attribute echo                                    |    74 |      |       |
-| … computed                                          |   261 |      |       |
-| … meta                                              |     9 |      |       |
+| … computed                                          |   258 |      |       |
+| … meta                                              |     6 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   569 | 4863 |   12% |
+| attributes refused                                  |   560 | 4863 |   12% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -55,7 +55,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `booleanInput`                   |          0/20 |    0 |     0 |    0 |        0 |          0/15 |
 | `br`                             |           0/7 |    0 |     0 |    0 |        0 |           1/6 |
 | `c`                              |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `callAction`                     |          2/13 |    1 |     0 |    0 |        1 |          3/18 |
+| `callAction`                     |          0/13 |    0 |     0 |    0 |        0 |          0/18 |
 | `caption`                        |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `card`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `cardSort`                       |          1/37 |    0 |     0 |    0 |        1 |          2/22 |
@@ -282,9 +282,9 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `theorem`                        |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `title`                          |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
 | `triangle`                       |          0/40 |    0 |     0 |    0 |        0 |          4/38 |
-| `triggerSet`                     |          2/12 |    1 |     0 |    0 |        1 |          3/14 |
+| `triggerSet`                     |          0/12 |    0 |     0 |    0 |        0 |          0/14 |
 | `ul`                             |          0/19 |    0 |     0 |    0 |        0 |          0/17 |
-| `updateValue`                    |          2/13 |    1 |     0 |    0 |        1 |          3/16 |
+| `updateValue`                    |          0/13 |    0 |     0 |    0 |        0 |          0/16 |
 | `variance`                       |          2/53 |    0 |     0 |    2 |        0 |          5/31 |
 | `variantControl`                 |           0/7 |    0 |     0 |    0 |        0 |          1/12 |
 | `vector`                         |          0/40 |    0 |     0 |    0 |        0 |          3/32 |
