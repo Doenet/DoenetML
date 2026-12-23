@@ -803,7 +803,7 @@ fn constant_param(
     // A sampler draws again when resampled.
     let sampler =
         changeable.is_some_and(|ty| ty.def().actions.iter().any(|a| a.name == "resample"));
-    let error = Error::ChoiceNotConstant {
+    let error = Error::ChoiceNotConstant(Box::new(crate::error::ChoiceNotConstant {
         tag: tag.into(),
         attr: attr.into(),
         text: attr_text(c, node, attr),
@@ -811,7 +811,7 @@ fn constant_param(
         reference: attr_reference(c, node, attr),
         changeable: changeable.map(|ty| ty.tag().into()),
         sampler,
-    };
+    }));
     // Marked at the attribute, when the element writes it.
     let written = !node.is_none() && c.dast.attr(node, attr).is_some();
     Err(if written { error.at_attr(attr) } else { error })

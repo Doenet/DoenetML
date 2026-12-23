@@ -22,7 +22,9 @@ component! {
     /// what `calculateSequenceParameters` gives from whichever are given;
     /// `exclude` holds at most [`MAX_EXCLUDE`] values, the rest missing.
     tags: ["sequence"],
-    flags: [internal, generated],
+    // Its items follow its table alone (ADR 0091): a copy of what holds
+    // it is cloned with a body of its own item (CORE-REQUESTS row 13).
+    flags: [internal, generated, derived_items],
     structure: Repeat { count: numComponents },
     item: Number(item),
     props {
@@ -43,6 +45,10 @@ component! {
         hide: by_planner { rendered },
         // 1 when a sequence of letters shows them in lower case (ADR 0074).
         lowercase: by_planner,
+    }
+    alternate_names {
+        // Its count, as a collection's is named (LISTS-2.3, #3003).
+        numItems: numComponents,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }

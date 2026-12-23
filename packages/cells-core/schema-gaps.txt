@@ -481,7 +481,6 @@ binCounts.avoidScientificNotation  #2866
 binCounts.displayDecimals          #2866
 binCounts.displayDigits            #2866
 binCounts.displaySmallAsZero       #2866
-binCounts.numItems                 #2866
 binCounts.padZeros                 #2866
 binCounts.styleNumber              #2866
 block.styleNumber                  #2866
@@ -793,13 +792,9 @@ count.text                         #2866
 count.unordered                    #2866
 count.x                            #2866
 count.y                            #2866
-cumulativeMax.numItems             #2866
 cumulativeMax.styleNumber          #2866
-cumulativeMin.numItems             #2866
 cumulativeMin.styleNumber          #2866
-cumulativeProduct.numItems         #2866
 cumulativeProduct.styleNumber      #2866
-cumulativeSum.numItems             #2866
 cumulativeSum.styleNumber          #2866
 curve@draggable                    #2866
 curve@numDiscretizationPoints      #2866
@@ -822,7 +817,6 @@ derivative.variables               #2866
 derivative.xScale                  #2866
 derivative.yScale                  #2866
 description.styleNumber            #2866
-differences.numItems               #2866
 differences.styleNumber            #2866
 displayDoenetML.styleNumber        #2866
 div.styleNumber                    #2866
@@ -1218,7 +1212,6 @@ mathInput@draggable                #2866
 mathInput@format                   #2866
 mathInput@positionFromAnchor       #2866
 mathInput.draggable                #2866
-mathInput.matrixSize               #2866
 mathInput.prefill                  #2866
 mathInput.rows                     #2866
 mathInput.styleNumber              #2866
@@ -1661,12 +1654,9 @@ sampleRandomNumbers.avoidScientificNotation #2866
 sampleRandomNumbers.displayDecimals #2866
 sampleRandomNumbers.displayDigits  #2866
 sampleRandomNumbers.displaySmallAsZero #2866
-sampleRandomNumbers.from           #2866
 sampleRandomNumbers.means          #2866
 sampleRandomNumbers.padZeros       #2866
-sampleRandomNumbers.step           #2866
 sampleRandomNumbers.styleNumber    #2866
-sampleRandomNumbers.to             #2866
 sampleRandomNumbers.variances      #2866
 sbsGroup.styleNumber               #2866
 searchSorted@asList                #2866
@@ -1678,7 +1668,6 @@ searchSorted.numItems              #2866
 searchSorted.padZeros              #2866
 searchSorted.styleNumber           #2866
 section.styleNumber                #2866
-select.numItems                    #2866
 select.styleNumber                 #2866
 selectFromSequence.avoidScientificNotation #2866
 selectFromSequence.displayDecimals #2866
@@ -1696,12 +1685,9 @@ selectRandomNumbers.avoidScientificNotation #2866
 selectRandomNumbers.displayDecimals #2866
 selectRandomNumbers.displayDigits  #2866
 selectRandomNumbers.displaySmallAsZero #2866
-selectRandomNumbers.from           #2866
 selectRandomNumbers.means          #2866
 selectRandomNumbers.padZeros       #2866
-selectRandomNumbers.step           #2866
 selectRandomNumbers.styleNumber    #2866
-selectRandomNumbers.to             #2866
 selectRandomNumbers.variances      #2866
 sequence.avoidScientificNotation   #2866
 sequence.displayDecimals           #2866
@@ -1784,7 +1770,6 @@ sortIndices.avoidScientificNotation #2866
 sortIndices.displayDecimals        #2866
 sortIndices.displayDigits          #2866
 sortIndices.displaySmallAsZero     #2866
-sortIndices.numItems               #2866
 sortIndices.padZeros               #2866
 sortIndices.styleNumber            #2866
 span.styleNumber                   #2866

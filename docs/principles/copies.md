@@ -315,16 +315,6 @@ steps:
     - { do: submit, name: "sec3.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] 1 0 1" } }
     - { do: typeMath, name: sec3.n, value: "2", expect: { shows: "[1] [answer] [answer] [2] [answer], [answer] 1 0 1" } }
     - { do: reload, expect: { shows: "[1] [answer] [answer] [2] [answer], [answer] 1 0 1" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of a repeat is cells-banned, and a section copy holding a sequence uncopyable: typing into sec3's answer throws"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-uncopyable-type at "<section name=\"sec3\"'
-            - 'unexpected error cells-unknown-prop at "$sec3.r[1].ans.creditAchieved"'
-            - "after step 2 (submit): shows"
-            - 'after step 3 (typeMath): Error: "sec3.r[1].ans" does not resolve'
 ```
 
 ```yaml case
