@@ -47,8 +47,18 @@ component! {
 /// Rounded by significant digits when `numDigits` is written, else by
 /// decimal places.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let attrs = Attrs::of(ctx.record());
+    let mut attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
+    // Text that is no number is an error at the attribute, read as not
+    // written (DIAGNOSTICS-2.8, #3072).
+    for (name, value) in [
+        ("numDecimals", &mut attrs.numDecimals),
+        ("numDigits", &mut attrs.numDigits),
+    ] {
+        if ctx.literal_not_a_number(name) {
+            *value = None;
+        }
+    }
     // Over math, the places or digits as written: an integer.
     let whole = |s: &Source| s.literal().map(|v| v.round() as i32);
     let (op, by, post) = match &attrs.numDigits {

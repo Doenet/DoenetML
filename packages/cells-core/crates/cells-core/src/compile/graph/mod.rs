@@ -537,7 +537,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         elem_children: FxMap::default(),
         collected: FxMap::default(),
         step_gates: FxMap::default(),
-        consts: std::collections::HashMap::new(),
+        consts: crate::fx::HashMap::default(),
         missing: None,
         x: Arena::default(),
         instantiated: FxMap::default(),
@@ -605,7 +605,7 @@ pub(super) struct Stamp<'c> {
     /// One node per constant an operator or a hold reads, by its bits:
     /// hashed in full, since a whole number's bits end in zeros, which a
     /// multiplying hash keeps.
-    pub(super) consts: std::collections::HashMap<u64, GraphNode>,
+    pub(super) consts: crate::fx::HashMap<u64, GraphNode>,
     /// The one node holding the missing value.
     pub(super) missing: Option<GraphNode>,
     /// The math stamped, its leaves nodes (the build's arena).
@@ -1025,6 +1025,11 @@ impl<'c> Stamp<'c> {
                     let flag = self.slot(Comp::Made(case), at);
                     self.set(flag, Def::Const(Some(0.0)));
                 }
+                // Nor does it have a style of its own (ADR 0126).
+                if let Some(at) = Role::Case.ty().style_prop() {
+                    let style = self.slot(Comp::Made(case), at);
+                    self.set(style, Def::Const(Some(f64::NAN)));
+                }
                 // Its `hide`, which every type has (ADR 0133): not given.
                 if let Some(at) = Role::Case.ty().prop_index("hide") {
                     let hide = self.slot(Comp::Made(case), at);
@@ -1187,11 +1192,14 @@ impl<'c> Stamp<'c> {
                     Def::op(GraphOp::Spec(OpSpec::Vec(VecOp::Choose { n })), inputs)
                 }
             };
-            // One kind of value in every branch, which the stand-in holds.
-            if self.value_type(first) == PortType::Text {
+            // One kind of value in every branch, which the stand-in holds:
+            // a text, or a math held as an expression (a math list's
+            // entries), else it is read as a number ("0, 1" for "1, 2").
+            let kind = self.value_type(first);
+            if matches!(kind, PortType::Text | PortType::Math) {
                 self.g
                     .typed
-                    .push((self.slot(Comp::Made(w), port), PortType::Text.value_type()));
+                    .push((self.slot(Comp::Made(w), port), kind.value_type()));
             }
             let s = self.slot(Comp::Made(w), port);
             self.set(s, def);

@@ -1,12 +1,14 @@
 a document with nothing scored has full credit: cells 9 · essential 0 · constant 9 · instrs 0 · components 2
-the automatic name _document1 names the document: cells 38 · essential 10 · constant 15 · instrs 12 · components 4
-a paginator's sections count their answers flat: cells 142 · essential 44 · constant 37 · instrs 56 · components 14
-documentWideCheckWork turned on late keeps the answers just submitted: cells 58 · essential 13 · constant 13 · instrs 29 · components 4
-an empty problem carries no weight: cells 52 · essential 11 · constant 22 · instrs 16 · components 5
-answers and problems of weight 0 count for nothing: cells 197 · essential 53 · constant 42 · instrs 91 · components 14
-the document's credit as a value: cells 40 · essential 10 · constant 16 · instrs 13 · components 4
-an attribute nothing reads warns, and the document loads: cells 40 · essential 10 · constant 17 · instrs 12 · components 4
-an answer counts only while every case around it is active: cells 83 · essential 24 · constant 23 · instrs 34 · components 11
-hidden answers still count: cells 75 · essential 22 · constant 26 · instrs 25 · components 8
+the automatic name _document1 names the document: cells 39 · essential 11 · constant 15 · instrs 12 · components 4
+a paginator's sections count their answers flat: cells 146 · essential 48 · constant 37 · instrs 56 · components 14
+documentWideCheckWork turned on late keeps the answers just submitted: cells 59 · essential 14 · constant 13 · instrs 29 · components 4
+an empty problem carries no weight: cells 53 · essential 12 · constant 22 · instrs 16 · components 5
+answers and problems of weight 0 count for nothing: cells 202 · essential 58 · constant 42 · instrs 91 · components 14
+the document's credit as a value: cells 41 · essential 11 · constant 16 · instrs 13 · components 4
+an attribute nothing reads warns, and the document loads: cells 41 · essential 11 · constant 17 · instrs 12 · components 4
+an answer counts only while every case around it is active: cells 85 · essential 26 · constant 23 · instrs 34 · components 11
+hidden answers still count: cells 77 · essential 24 · constant 26 · instrs 25 · components 8
 its locale is its lang, else en: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 with no lang its locale is en: cells 11 · essential 0 · constant 11 · instrs 0 · components 3
+a nested document in its parent's language is a container: cells 11 · essential 0 · constant 11 · instrs 0 · components 6
+a nested document in another language is refused: cells 12 · essential 1 · constant 11 · instrs 0 · components 4

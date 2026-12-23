@@ -1392,9 +1392,25 @@ describe("step 3 components", () => {
         expect(df[199]).toEqual([1, 2]);
         expect(vector).toEqual([]);
         expect(curves[0].children).toEqual([]);
-        // In text it has no view yet.
-        expect(props("function")).toEqual({});
+        // In text it is drawn as its formula, inline (function.text,
+        // CORE-REQUESTS row 123).
+        expect(props("function").renderMode).toBe("inline");
     });
+
+    // Known failure (#3645, CORE-REQUESTS row 130): a function nothing
+    // else reads is not placed in text by the compile, so its formula is
+    // not live there and its view's LaTeX is the blank. `it.fails` reports
+    // once this passes: then make it a plain `it`.
+    it.fails(
+        "#3645: a function in text that nothing reads shows its formula",
+        async () => {
+            const { props } = await open(`<p><function>x</function></p>`);
+            expect(props("function")).toEqual({
+                latex: "x",
+                renderMode: "inline",
+            });
+        },
+    );
 
     it("draws a curve whose samples are folded into constants", async () => {
         // `fixAxes` holds the graph's bounds, so the samples read only

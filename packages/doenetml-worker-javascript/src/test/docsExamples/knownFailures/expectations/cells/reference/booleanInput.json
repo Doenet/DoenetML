@@ -4,14 +4,10 @@
         "reason": "anchor on a boolean input is an unsupported attribute: an error box",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"showGrid\\\" anchor=",
-            "after the load: unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"hideCircle\\\" anchor=",
             "after step 1 (setBoolean): shows",
-            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"showGrid\\\" anchor=",
-            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"hideCircle\\\" anchor=",
             "after step 2 (setBoolean): shows",
-            "after step 2 (setBoolean): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"showGrid\\\" anchor=",
-            "after step 2 (setBoolean): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"hideCircle\\\" anchor="
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-7,7)\\\"\"",
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-7,5)\\\"\""
         ]
     },
     "reference/booleanInput.mdx#ca83a4bd1b": {

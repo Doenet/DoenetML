@@ -46,7 +46,7 @@ impl<'a> Boxes<'a> {
         Boxes {
             prior,
             errors: Vec::new(),
-            here: HashSet::new(),
+            here: HashSet::default(),
             restart: None,
             stage: Stage::Outline,
         }
@@ -223,8 +223,8 @@ impl Boxes<'_> {
             outlined: &templates[t.index()],
             tables: &tables[t.index()],
         };
-        let mut boxes = HashSet::new();
-        let mut dead = HashSet::new();
+        let mut boxes = HashSet::default();
+        let mut dead = HashSet::default();
         for t in TemplateId::below(templates.len()) {
             let tpl = view(t);
             for (el, b) in tpl.outlined.elems.iter().zip(&tpl.tables.boxes) {
@@ -348,7 +348,7 @@ pub(in crate::compile) fn subtree(
     t: TemplateId,
     e: ElemId,
 ) -> Vec<(TemplateId, ElemId)> {
-    let mut seen: HashSet<(TemplateId, ElemId)> = HashSet::from([(t, e)]);
+    let mut seen: HashSet<(TemplateId, ElemId)> = HashSet::from_iter([(t, e)]);
     let mut out = vec![(t, e)];
     let mut i = 0;
     while i < out.len() {
@@ -381,7 +381,6 @@ pub(in crate::compile) fn subtree(
 #[cfg(test)]
 mod tests {
     use crate::compile::*;
-    use crate::testing::dast::{document, el};
 
     /// Template and element of the element named `name`.
     fn find(compiled: &Compiled, name: &str) -> (TemplateId, ElemId) {
@@ -400,10 +399,13 @@ mod tests {
     /// while the build reads the box's row and makes nothing under it.
     #[test]
     fn a_box_keeps_what_outlining_made_of_it() {
-        let dast = document([el("graph")
-            .name("g")
-            .attr("xmin", "1+")
-            .child(el("point").name("a").attr("x", "1"))]);
+        // `size` is read as written, so a reference in it is refused and
+        // boxes the graph.
+        let json = crate::testing::test_utils::dast_json(
+            r#"<text name="b">small</text>
+               <graph name="g" size="$b"><point name="a" x="1"/></graph>"#,
+        );
+        let dast = crate::dast::load(json.as_bytes()).unwrap();
         let compiled = crate::testing::compile(&dast).unwrap();
         let (t, g) = find(&compiled, "g");
         let (_, a) = find(&compiled, "a");

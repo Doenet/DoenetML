@@ -25,13 +25,22 @@ for (let i = 0; i < args.length; i++) {
     else if (args[i] === "--serve") serve = true;
 }
 
-function strip(o) {
-    if (Array.isArray(o)) return o.map(strip);
+/**
+ * `o` without its source positions. The keys of an element's `attributes`
+ * are attribute names, not positions: a `<legend position>` keeps its
+ * attribute.
+ */
+function strip(o, attributes = false) {
+    if (Array.isArray(o)) return o.map((x) => strip(x));
     if (o && typeof o === "object") {
         const r = {};
         for (const [k, v] of Object.entries(o)) {
+            if (attributes) {
+                r[k] = strip(v);
+                continue;
+            }
             if (k === "position" || k === "sources") continue;
-            r[k] = strip(v);
+            r[k] = strip(v, k === "attributes");
         }
         return r;
     }

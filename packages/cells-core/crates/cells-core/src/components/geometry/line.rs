@@ -5,7 +5,7 @@ use super::{DEFAULT_FIRST_POINT, DEFAULT_SECOND_POINT};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::program::VecOp;
 
 component! {
@@ -164,10 +164,34 @@ pub(super) fn plan_as(
             .then(|| attrs.children.clone())
             .flatten()
     });
+    // What the DoenetML shows is ignored, a warning at it (DIAGNOSTICS-2.8,
+    // #4071): an equation wins over `through` and `slope`, two points over
+    // `slope`; points in `through` past the second are not used.
+    let ignore = |ctx: &mut PlanCtx<'_, '_>, name: &str, why: &str| {
+        ctx.warn_at_attribute(
+            name,
+            "cells-ignored-attribute",
+            &format!("{name} is ignored: {why}"),
+            &[("attribute", name.to_string())],
+        );
+    };
+    if attrs.equation.is_some() {
+        if !through.is_empty() {
+            ignore(ctx, "through", "the equation places the line");
+        }
+        if attrs.slope.is_some() {
+            ignore(ctx, "slope", "the equation places the line");
+        }
+    } else if through.len() >= 2 && attrs.slope.is_some() {
+        ignore(ctx, "slope", "two points place the line");
+    }
     if through.len() > 2 {
-        return Err(Error::Unsupported(
-            "a line through more than two points".into(),
-        ));
+        ctx.warn_at_attribute(
+            "through",
+            "cells-ignored-attribute",
+            "only the first two points are used: two points place a line",
+            &[("attribute", "through".to_string())],
+        );
     }
 
     if let Some(equation) = equation {

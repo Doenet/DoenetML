@@ -69,7 +69,7 @@ spec! {
         }
     }
 
-    case "a domain that is not one interval is warned about and ignored" {
+    case "a domain that is not one interval is an error at domain, and ignored" {
         doenet r#"<function name="f" domain="(-1,2) (0,3)">x</function>
                   <evaluate forceNumeric name="a" function="$f" input="5"/>"#;
         diagnostics["cells-bad-domain"]
@@ -194,7 +194,7 @@ spec! {
         expect { "a.expr" = "10" }
     }
 
-    case "a variable that is no name is warned about and the default used" {
+    case "a variable that is no name is an error at variables, and the default used" {
         doenet r#"<function name="f" variables="sin(x)">x+1</function>
                   <evaluate name="a" function="$f" input="1"/>"#;
         diagnostics["cells-bad-variable"]

@@ -22,6 +22,7 @@ mod remap;
 mod repeat_group;
 mod repeat_literal;
 mod rows;
+mod style;
 
 use crate::compile::*;
 use crate::components::HOLD_PROPS;
@@ -64,6 +65,9 @@ struct Planning<'a> {
     /// where it does, a literal or unwritten `hide` is a value a request
     /// may set (ADR 0071). Read once: a scan of the whole source.
     hide_named: bool,
+    /// Whether any element writes `styleNumber`: where none does, every
+    /// style number is its type's default (ADR 0126).
+    style_written: bool,
     /// What container copies' clones were cloned from (ADR 0056).
     clones: Clones,
     /// What each answer response planned reads of its input, by template
@@ -75,7 +79,7 @@ struct Planning<'a> {
     /// The `<cell>`s that extend a place of a spreadsheet's grid
     /// (`<cell extend="$s.cells[2][1]"/>`), each with the reference to
     /// that place's text, which its planner reads as its content.
-    place_texts: std::collections::HashMap<(TemplateId, ElemId), RefId>,
+    place_texts: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
 }
 
 /// Plan every element and every `$ref` child outlining found (`work`),
@@ -145,7 +149,9 @@ impl<'a> Planning<'a> {
     ) -> Self {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
         let hide_named = rd.dast.mentions_part("hide");
+        let style_written = rd.dast.writes_attr("styleNumber");
         Planning {
+            style_written,
             flags_named,
             hide_named,
             rd: Rows::new(rd),
@@ -623,6 +629,7 @@ impl<'a> Planning<'a> {
         self.plan_links(t, e)?;
         let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;
         self.tables[t.index()].plans[e.index()].hold = hold;
+        crate::trace::tally("style").run(|| self.plan_style_number(t, e))?;
         Ok(())
     }
 
@@ -1005,6 +1012,12 @@ impl<'a> Planning<'a> {
         mark_aggregates(own_type, &mut props);
         if let Some(pi) = own_type.prop_index("hide") {
             props[pi] = self.collect_hide(t, e);
+        }
+        if let Some(pi) = own_type.prop_index("values") {
+            props[pi] = Source::aggregate(crate::components::Aggregate {
+                op: AggOp::Values { first: None },
+                over: crate::components::Collection::Gathered,
+            });
         }
         if let Some(pi) = own_type.prop_index("maxNumber") {
             props[pi] = Source::constant(self.collect_max(node)?);

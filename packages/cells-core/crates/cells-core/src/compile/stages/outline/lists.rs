@@ -199,7 +199,11 @@ impl Outlining<'_> {
             for (ei, el) in tpl.elems.iter().enumerate() {
                 if el.node == NodeId::NONE
                     || d.kind(el.node) != NodeKind::Element
-                    || el.component_type.resolve_prop("componentOrder").is_none()
+                    || !el
+                        .component_type
+                        .shape()
+                        .sequences()
+                        .contains(&"componentOrder")
                 {
                     continue;
                 }
