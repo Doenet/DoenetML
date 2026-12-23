@@ -1,6 +1,0 @@
-{
-    "reference/aside.mdx#6885738138": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'includeAutoNumber' is not supported on <aside> in this core: nothing reads it, so the tag is made without it"
-    }
-}

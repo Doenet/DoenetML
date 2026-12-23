@@ -1369,10 +1369,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "a math input has no prop rawRendererValue: the LaTeX its box holds never reaches the core, which receives the expression parsed; and a typed 0.0000000007 reloads as 7 * 10^-10, a product, so its text is in scientific notation after a reload"
+        reason: "the API's request of a math input's value as { latex } sends the core the expression parsed, not the LaTeX typed, so its rawRendererValue never holds it (the bridge's updateRawValue does send it)"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$mi.rawRendererValue"'
             - "after step 1 (editMath): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"

@@ -91,7 +91,7 @@ fn wiring_of(id: ExprId, variable: Source, inequalities: bool) -> ElemWiring {
 
 /// What `extend="$x.prop"` makes of a value: the subset of expression
 /// `id`, in `x`, as intervals.
-pub(crate) fn extended(id: ExprId) -> Vec<Source> {
+pub(crate) fn extended(id: ExprId, _: crate::program::Post) -> Vec<Source> {
     wiring_of(id, Source::Leaf(Leaf::Const(NO_VALUE)), false)
         .finish()
         .0

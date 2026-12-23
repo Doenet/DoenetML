@@ -391,15 +391,13 @@ expectedFailures:
             - 'after the load (variant 2): unexpected warning doenet-w0100 at "$g.s[2]"'
     cells:
         ref: "#3894"
-        reason: "an extend of a pick is cells-uncopyable-type, and an index after a name in a pick ($o[2].s[1]) is cells-banned"
+        reason: "an extend of a pick is cells-uncopyable-type, so a name through it ($g.s[2]) is unknown"
         fails:
             - "after the load (variant 1): shows"
             - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
-            - 'after the load (variant 1): unexpected error cells-banned at "$o[2].s[1]"'
             - 'after the load (variant 1): unexpected error cells-unknown-prop at "$g.s[2]"'
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
-            - 'after the load (variant 2): unexpected error cells-banned at "$o[2].s[1]"'
             - 'after the load (variant 2): unexpected error cells-unknown-prop at "$g.s[2]"'
 ```
 
@@ -413,17 +411,6 @@ doenetML: |
     </select>
     <p>|<group extend="$o[2]" name="g"/>|$o[2].s[1]|$g.s[2]|</p>
 expect: { shows: "«a», «b», «c», «d» |«c», «d»|«c»|«d»|" }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "an extend of a pick is cells-uncopyable-type, so a name through it ($g.s[2]) is unknown"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
-            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$g.s[2]"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
-            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$g.s[2]"'
 ```
 
 ```yaml case
@@ -440,14 +427,12 @@ expect: { shows: "«a», «b», «c», «d», «e», «f», «g», «h» |«e»,
 expectedFailures:
     cells:
         ref: "#3894"
-        reason: "an index after a name in a pick ($o[2].p[1]) is cells-banned, as an extend's path and as a reference"
+        reason: "an extend of a pick (<group extend=\"$o[2].p[1]\"/>) is cells-uncopyable-type"
         fails:
             - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-banned at "<group extend=\"$o[2].p[1]\"/>"'
-            - 'after the load (variant 1): unexpected error cells-banned at "$o[2].p[1].s[2]"'
+            - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<group extend=\"$o[2].p[1]\"/>"'
             - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-banned at "<group extend=\"$o[2].p[1]\"/>"'
-            - 'after the load (variant 2): unexpected error cells-banned at "$o[2].p[1].s[2]"'
+            - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<group extend=\"$o[2].p[1]\"/>"'
 ```
 
 ```yaml case
@@ -678,13 +663,6 @@ doenetML: |
     <math hide name="y1">a</math>
     <p extend="$sel[2]"/>
 expect: { shows: "1: 3 x a 1: 3 x a 1: 3 x a" }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: 'an extend of a pick of a select of several is refused (cells-uncopyable-type)'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$sel[2]\"/>"'
 ```
 
 ```yaml case

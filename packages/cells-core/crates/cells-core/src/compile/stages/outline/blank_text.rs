@@ -202,6 +202,13 @@ pub(super) fn parse_holders(dast: &Dast) -> HashSet<NodeId> {
     out
 }
 
+/// Whether an element with tag `tag` is made without a child in error,
+/// which is shown below it: the current core's types with
+/// `leavesOutChildErrors`.
+fn leaves_out_child_errors(tag: &str) -> bool {
+    matches!(tag, "graph" | "point")
+}
+
 /// Whether an element with tag `tag` keeps its children as the text it
 /// edits, never as components: one whose content is another document's
 /// source (`source_content`, a `<codeEditor>`'s, ADR 0118).
@@ -222,6 +229,14 @@ fn collect_holders(dast: &Dast, n: NodeId, out: &mut HashSet<NodeId>) -> bool {
             let mut holds = false;
             for &c in dast.children(n) {
                 holds |= collect_holders(dast, c, out);
+            }
+            // A `<graph>` or a `<point>` leaves a child in error out and
+            // is made without it, so the error goes no further up (the
+            // current core's `leavesOutChildErrors`, DIAGNOSTICS-2.5,
+            // CORE-REQUESTS row 61); one in an attribute boxes it all the
+            // same.
+            if leaves_out_child_errors(dast.str(n)) {
+                holds = false;
             }
             for a in dast.attrs(n) {
                 for &c in dast.attr_children(a) {

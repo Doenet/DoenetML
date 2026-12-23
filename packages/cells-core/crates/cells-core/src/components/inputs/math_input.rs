@@ -51,6 +51,11 @@ component! {
         // shows the field as typed while the value is still that edit
         // (CORE-REQUESTS row 92). Empty until something is typed.
         typedLatex: by_planner { private, text, written_by_action },
+        // The LaTeX its box holds (mathInput.box, CORE-REQUESTS row 132):
+        // what was typed while it is being typed over the value, or while
+        // the value is still the edit it was typed as; else its value's
+        // `latex`, empty for a blank value. Planned only where read.
+        rawRendererValue: by_planner { text, derived },
         // Whether a student entered a value, and whether they typed
         // (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
@@ -516,6 +521,7 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         vec![at.expr],
     ));
     let blank_count = wiring.hidden(Source::computed(OpSpec::Mul, vec![count, blank]));
+    let raw = raw_renderer_value(wiring, &texts, current, blank);
     wiring.set_planned(Planned {
         x,
         y,
@@ -536,7 +542,66 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
         minWidth: Source::Leaf(Leaf::GivenText(Some(texts.min_width))).into(),
         typedLatex: Wire::given_text(GivenId::Param(param::TYPED_LATEX), texts.empty),
+        rawRendererValue: raw,
     });
+}
+
+/// `rawRendererValue`, where the document reads it (CORE-REQUESTS row
+/// 132): the LaTeX typed, while it is the box's (some was typed, and the
+/// edit is typed over the value, `current`, or is the value), as the
+/// view's (`math_input_props`); else the value's LaTeX as its `latex`, empty
+/// for a blank value (`blank`).
+fn raw_renderer_value(wiring: &mut ElemWiring, texts: &Texts, current: Port, blank: Port) -> Wire {
+    if !crate::compile::name_read("rawRendererValue") {
+        return Wire::absent();
+    }
+    let at = Props::PORTS;
+    let entered = wiring.hidden(Source::computed(
+        OpSpec::Same,
+        vec![at.immediateEdit, at.expr],
+    ));
+    let held = wiring.hidden(Source::computed(OpSpec::Add, vec![current, entered]));
+    let held = wiring.hidden(Source::op(
+        OpSpec::Lt,
+        vec![Arg::Const(0.0), Arg::Own(held)],
+    ));
+    let typed = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::TextLength),
+        vec![at.typedLatex],
+    ));
+    let typed = wiring.hidden(Source::op(
+        OpSpec::Lt,
+        vec![Arg::Const(0.0), Arg::Own(typed)],
+    ));
+    let shows_typed = wiring.hidden(Source::computed(OpSpec::Mul, vec![held, typed]));
+    let raw_pick = wiring.hidden(Source::computed_k(OpSpec::Add, shows_typed, 1.0));
+    let latex = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: false,
+        }),
+        vec![
+            at.expr,
+            at.value,
+            at.displayDigits,
+            at.displayDecimals,
+            at.displaySmallAsZero,
+            at.padZeros,
+            at.avoidScientificNotation,
+            at.displayBlanks,
+        ],
+    ));
+    let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(texts.empty))));
+    let blank_pick = wiring.hidden(Source::computed_k(OpSpec::Add, blank, 1.0));
+    let shown = wiring.hidden(Source::computed(
+        OpSpec::Vec(VecOp::Choose { n: 2 }),
+        vec![blank_pick, latex, empty],
+    ));
+    Source::computed(
+        OpSpec::Vec(VecOp::Choose { n: 2 }),
+        vec![raw_pick, shown, at.typedLatex],
+    )
+    .into()
 }
 
 /// `updateImmediateValue(expr, latex?)`: the expression being typed, a

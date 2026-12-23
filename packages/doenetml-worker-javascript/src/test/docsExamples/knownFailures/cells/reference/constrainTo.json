@@ -1,8 +1,4 @@
 {
-    "reference/constrainTo.mdx#6c8caea6ca": {
-        "ref": "#2983",
-        "reason": "cells-unknown-prop: component 'circ' has no prop 'styleDescriptionWithNoun'"
-    },
     "reference/constrainTo.mdx#77ff239bc9": {
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: an evaluation inside math (`$$f(x)`, an <evaluate>) of $fprime, whose formula reads <derivative>, which is no number: name an <evaluate> and write its value as a refere"

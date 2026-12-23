@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 104,
-            "computed": 1363,
+            "attribute echo": 99,
+            "computed": 1247,
             "meta": 64,
             "style": 293
         },
-        "missing_properties": 1824,
+        "missing_properties": 1703,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
-        "refused_attributes": 1101,
+        "refused_attributes": 1088,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -134,14 +134,7 @@
             ],
             "attributes": 26,
             "missing": {
-                "computed": [
-                    "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation"
-                ]
+                "computed": ["label"]
             },
             "properties": 25,
             "refused": ["disabled", "maskLabel"]
@@ -324,11 +317,6 @@
                 "colorAnswersSeparately",
                 "submitLabel",
                 "displayDigitsForCreditAchieved",
-                "includeAutoName",
-                "includeAutoNumber",
-                "noAutoTitle",
-                "includeAutoNameIfNoTitle",
-                "includeAutoNumberIfNoTitle",
                 "asList",
                 "level",
                 "completedColorRequiresCredit"
@@ -409,11 +397,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "numDimensions",
                     "variables",
                     "equation",
@@ -530,36 +513,26 @@
         },
         "caption": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
         "card": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
         "cardSort": {
             "attributes": 22,
             "missing": {
-                "attribute echo": [
-                    "disableAfterCorrect",
-                    "displayDigitsForResponses",
-                    "displayDigitsForCreditAchieved",
-                    "labelIsName"
-                ],
+                "attribute echo": ["displayDigitsForCreditAchieved"],
                 "computed": [
                     "submitLabel",
                     "showCorrectness",
                     "label",
                     "numSubmittedResponses",
-                    "shortDescription",
-                    "responseOrder"
+                    "shortDescription"
                 ],
                 "style": ["colorCorrectness"]
             },
@@ -774,11 +747,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "hideOffGraphIndicator",
                     "parMax",
                     "parMin"
@@ -939,11 +907,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "preserveSimilarity",
                     "allowDilation",
                     "verticesDraggable",
@@ -1237,11 +1200,6 @@
             "attributes": 34,
             "missing": {
                 "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "numDimensions",
                     "hiddenControls",
                     "extrapolateBackwardMode",
@@ -1449,11 +1407,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
@@ -1491,11 +1444,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "numDimensions",
                     "hiddenControls",
                     "extrapolateBackwardMode",
@@ -1535,11 +1483,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "numDimensions",
                     "variables",
                     "coeffVar1",
@@ -1569,11 +1512,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
@@ -1827,7 +1765,7 @@
         "footnote": {
             "attributes": 6,
             "missing": {
-                "computed": ["text", "footnoteTag"]
+                "computed": ["footnoteTag"]
             },
             "properties": 9,
             "refused": []
@@ -1963,11 +1901,6 @@
             "missing": {
                 "attribute echo": ["xTickScaleFactor", "yTickScaleFactor"],
                 "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "hasAuthorAnnotations",
                     "prefigureXML",
                     "effectiveRenderer"
@@ -2447,11 +2380,6 @@
             "attributes": 25,
             "missing": {
                 "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "numDimensions",
                     "variables",
                     "coeffVar1",
@@ -2474,13 +2402,6 @@
         "lineSegment": {
             "attributes": 28,
             "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation"
-                ],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 30,
@@ -2544,7 +2465,7 @@
             "attributes": 8,
             "missing": {},
             "properties": 3,
-            "refused": ["rendered", "asList"]
+            "refused": []
         },
         "matchesPattern": {
             "attributes": 26,
@@ -2660,8 +2581,6 @@
                     "vector",
                     "list",
                     "matrix",
-                    "rows",
-                    "columns",
                     "x",
                     "y",
                     "z",
@@ -3206,17 +3125,7 @@
         "parabola": {
             "attributes": 30,
             "missing": {
-                "computed": [
-                    "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
-                    "parMax",
-                    "parMin",
-                    "throughPoints"
-                ],
+                "computed": ["label", "parMax", "parMin", "throughPoints"],
                 "meta": ["draggable"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
@@ -3364,11 +3273,9 @@
         },
         "pile": {
             "attributes": 8,
-            "missing": {
-                "attribute echo": ["rendered"]
-            },
+            "missing": {},
             "properties": 3,
-            "refused": ["rendered", "asList"]
+            "refused": []
         },
         "pluralize": {
             "attributes": 13,
@@ -3399,11 +3306,6 @@
             "attributes": 29,
             "missing": {
                 "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "hideOffGraphIndicator",
                     "latex",
                     "numDimensionsForConstraints",
@@ -3435,11 +3337,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions",
@@ -3467,11 +3364,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions"
@@ -3494,9 +3386,7 @@
         },
         "premise": {
             "attributes": 7,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -3598,8 +3488,7 @@
                     "weight",
                     "aggregateScores",
                     "creditAchieved",
-                    "percentCreditAchieved",
-                    "title"
+                    "percentCreditAchieved"
                 ],
                 "style": ["colorCorrectness", "completedColorRequiresCredit"]
             },
@@ -3614,12 +3503,8 @@
                 "colorAnswersSeparately",
                 "submitLabel",
                 "displayDigitsForCreditAchieved",
-                "includeAutoName",
-                "noAutoTitle",
-                "includeAutoNameIfNoTitle",
                 "asList",
                 "level",
-                "renameTo",
                 "completedColorRequiresCredit"
             ]
         },
@@ -3646,14 +3531,7 @@
         "ray": {
             "attributes": 22,
             "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
-                    "numDimensions"
-                ],
+                "computed": ["numDimensions"],
                 "meta": ["draggable"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
@@ -3669,11 +3547,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions",
@@ -3757,11 +3630,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions",
@@ -4585,7 +4453,7 @@
         "tabular": {
             "attributes": 14,
             "missing": {
-                "attribute echo": ["width", "height"]
+                "attribute echo": ["height"]
             },
             "properties": 16,
             "refused": []
@@ -4685,9 +4553,7 @@
         },
         "title": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 9,
             "refused": []
         },
@@ -4700,11 +4566,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions",
@@ -4807,14 +4668,7 @@
         "vector": {
             "attributes": 32,
             "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
-                    "latex"
-                ],
+                "computed": ["latex"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -4997,7 +4851,7 @@
         "xLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "hasLatex", "text", "latex"],
+                "computed": ["anchor", "hasLatex", "latex"],
                 "meta": ["draggable"],
                 "style": [
                     "textColor",
@@ -5040,7 +4894,7 @@
         "yLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "hasLatex", "text", "latex"],
+                "computed": ["anchor", "hasLatex", "latex"],
                 "meta": ["draggable"],
                 "style": [
                     "textColor",

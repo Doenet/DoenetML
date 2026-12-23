@@ -538,13 +538,4 @@ expect:
         - { ref: $two.textColor, value: orange }
         - { ref: $twelve.textColor, value: orange }
         - { ref: $three.textColor, value: green }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor isn't a property: every reference reads null"
-        fails:
-            - "after the load: $t.textColor is"
-            - "after the load: $two.textColor is"
-            - "after the load: $twelve.textColor is"
-            - "after the load: $three.textColor is"
 ```
