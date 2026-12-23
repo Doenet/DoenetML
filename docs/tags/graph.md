@@ -4117,18 +4117,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4253"
-        reason: "an image takes no anchor or positionFromAnchor"
+        reason: "an image with fixLocation is still sent movable, and a drag moves its anchor"
         fails:
-            - "after the load: renders im: it is"
-            - "after the load: renders k: it is"
-            - "after step 1 (drag): renders im: it is"
-            - "after step 2 (drag): renders k: it is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerRight\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerRight\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerRight\""'
+            - "after the load: renders k: movable"
+            - "after step 2 (drag): renders k: anchor"
 ```
 
 ```yaml case

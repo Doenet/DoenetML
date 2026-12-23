@@ -1941,10 +1941,6 @@ expectedFailures:
         fails:
             - 'unexpected error cells-no-default-prop at "<updateValue name=\"u1\"'
             - "after step 5 (click): Error: no click for a <_error>"
-            - "after a save and reload: <span>"
-            - "after a save and reload: it saves"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$bl\" newValue=\"true\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$bl\" newValue=\"true\"/>"'
 ```
 
 ```yaml case
@@ -2370,8 +2366,8 @@ expectedFailures:
         ref: "#3045, #3854"
         reason: "the error (cells-unknown-prop) doesn't quote $r.n, and a click of uv adds a warning (w0223)"
         fails:
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.n\\\" newValue=\\\"3\\\"/>\""
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.n\\\" newValue=\\\"3\\\"/>\""
 ```
 
 ```yaml case
@@ -2405,8 +2401,10 @@ expectedFailures:
         reason: "the error (cells-unknown-prop) doesn't quote $r.value, and a click of uv adds a warning (w0223)"
         fails:
             - 'after the load: no error at "$r.value" quoting'
-            - 'after the load: unexpected error cells-unknown-prop at "<updateValue name=\"uv\" target=\"$r.value\" newValue=\"7\"/>"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after the load: unexpected error cells-unknown-prop at \"$r.value\""
+            - "after step 1 (click): no error at \"$r.value\" quoting [\"$r.value\"]"
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.value\\\" newValue=\\\"7\\\"/>\""
+            - "after step 1 (click): unexpected error cells-unknown-prop at \"$r.value\""
 ```
 
 ```yaml case
@@ -2445,8 +2443,22 @@ expectedFailures:
         reason: "the error at $r.mi (cells-unknown-prop) doesn't quote it, and a click of uv1 or uv2 adds a warning (w0223) and an error at $r.mi.value (cells-path-too-deep)"
         fails:
             - 'after the load: no error at "$r.mi" quoting'
-            - 'after the load: unexpected error cells-unknown-prop at "<updateValue name=\"uv1\" target=\"$r.mi\" newValue=\"7\"/>"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after the load: unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - "after step 1 (click): unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 1 (click): unexpected error cells-path-too-deep at \"$r.mi.value\""
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - "after step 2 (click): unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$r.mi.value\\\" newValue=\\\"8\\\"/>\""
+            - "after step 2 (click): unexpected error cells-path-too-deep at \"$r.mi.value\""
+            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - "after step 3 (click): unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$r.mi.value\\\" newValue=\\\"8\\\"/>\""
+            - "after step 3 (click): unexpected error cells-path-too-deep at \"$r.mi.value\""
+            - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - "after step 4 (click): unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$r.mi.value\\\" newValue=\\\"8\\\"/>\""
+            - "after step 4 (click): unexpected error cells-path-too-deep at \"$r.mi.value\""
 ```
 
 ```yaml case
@@ -3918,10 +3930,9 @@ expectedFailures:
         reason: "the error (cells-unknown-prop) doesn't quote $r.m"
         fails:
             - 'after the load: no error at "$r.m" quoting'
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "<animateFromSequence name=\"a2\" target=\"$r.m\" from=\"1\" to=\"5\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"s2\" target=\"$a2\" actionName=\"startAnimation\"/>"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after the load: unexpected error cells-unknown-prop at \"$r.m\""
+            - "after step 1 (click): no error at \"$r.m\" quoting [\"$r.m\"]"
+            - "after step 1 (click): unexpected error cells-unknown-prop at \"$r.m\""
 ```
 
 ```yaml case

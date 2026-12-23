@@ -862,7 +862,6 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
-            - "after a save and reload"
 ```
 
 ```yaml case
@@ -887,14 +886,6 @@ steps:
           showsOf:
               - { name: ps, shows: "11, 5, 5" }
               - { name: pt, shows: "5, 5, 11" }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the entry the write changed is lost on reload"
-        fails:
-            - "after a save and reload (variant 1)"
-            - "after a save and reload (variant 2)"
-            - "after a save and reload (variant 3)"
 ```
 
 
@@ -1849,9 +1840,8 @@ expectedFailures:
         ref: "#3854"
         reason: "a click of the updateValue whose target is in error adds a warning (w0223)"
         fails:
-            - 'after the load: no error at "$col.x"'
-            - 'after the load: unexpected error cells-unknown-prop at "<updateValue name=\"uv1\" target=\"$col.x\" newValue=\"2$(p.x)\" />"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$col.x\\\" newValue=\\\"2$(p.x)\\\" />\""
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$col.x\\\" newValue=\\\"2$(p.x)\\\" />\""
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -4753,11 +4743,9 @@ expectedFailures:
         reason: "a property after a collect's entry is unknown, and a reference to the collect can't be copied"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct2"'
             - 'after the load: no error at "$c.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "<p>$c.styleNumber</p>"'
 ```
 
 ```yaml case

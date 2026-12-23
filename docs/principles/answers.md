@@ -1130,12 +1130,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3667"
-        reason: "a <when> written in an answer, or one beside several inputs, is cells-unsupported"
+        reason: "an answer whose <when> reads a forAnswer input gives no credit at its submission, and a w0203 at that when"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\'
-            - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
             - 'unexpected warning doenet-w0203 at "<when>$mf = x</when>"'
+            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -1207,7 +1205,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<award><group><math>x</math></group></award>"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\"><mathInput name=\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\"><mathInput name=\"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a3\"><mathInput name=\"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a5\"><award><group><when>'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a6\"><mathInput name=\"'
@@ -1371,9 +1368,7 @@ expectedFailures:
         ref: "#3667"
         reason: "a <group> in an answer is cells-unsupported, and no w0205"
         fails:
-            - 'after the load: shows'
             - 'after the load: no warning at "<math>x</math>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><textInput/><group><math>x</'
 ```
 
 ```yaml case

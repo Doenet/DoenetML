@@ -396,13 +396,6 @@ steps:
               - { level: warning, marks: <numberList name="m">2 3</numberList> }
               - { level: warning, marks: <numberList>5 <numberList>6 7</numberList></numberList> }
               - { level: warning, marks: <numberList>6 7</numberList> }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the entries typed in are saved, but lost on reload: the list shows 2 and 6 again"
-        fails:
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case

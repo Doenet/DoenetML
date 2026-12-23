@@ -529,8 +529,7 @@ expectedFailures:
             - 'after the load: no error at "$l[2][1]"'
             - "after step 1 (drag): shows"
             - "after step 1 (drag): renders Q: coords"
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
+            - "after a save and reload: <graph>"
 ```
 
 ```yaml case

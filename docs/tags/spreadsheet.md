@@ -1012,14 +1012,14 @@ expect:
 expectedFailures:
     cells:
         ref: "#4032, #3367"
-        reason: "a reference in a cell's prefill is refused (cells-banned)"
+        reason: "a reference in a spreadsheet cell's prefill is refused (cells-unsupported, 118d492c9)"
         fails:
             - "after the load: $s.cellA1.text is"
             - "after the load: $s.cellB1.text is"
             - "after the load: $s.cellC1.text is"
-            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
 ```
 
 ```yaml case
@@ -1063,32 +1063,32 @@ steps:
 expectedFailures:
     cells:
         ref: "#4032"
-        reason: "a reference in a cell's prefill is refused (cells-banned)"
+        reason: "a reference in a spreadsheet cell's prefill is refused (cells-unsupported, 118d492c9)"
         fails:
             - "after the load: renders s: rows[1][1] is"
             - "after the load: renders s: rows[1][2] is"
             - "after the load: renders s: rows[1][3] is"
             - "after the load: renders s: rows[1][4] is"
-            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
-            - "after step 4 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after step 4 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after step 4 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after step 4 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
 ```
 
 ## What the reader types
@@ -1278,16 +1278,6 @@ steps:
       expect:
           renders:
               s: { kind: spreadsheet, rows: [[a, "5", ""], ["", "", ""], ["", "", x]] }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB1\\\"/>\""
-            - "after step 1 (typeCell): shows"
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB1\\\"/>\""
 ```
 
 ```yaml case
@@ -1451,27 +1441,6 @@ steps:
               - { ref: $g.text, value: C }
           renders:
               s: { kind: spreadsheet, rows: [[A, ""], ["", C]] }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
-        fails:
-            - "after the load: $e.text is"
-            - "after the load: $f.text is"
-            - "after the load: $g.text is"
-            - "after the load: unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB2\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" name=\\\"f\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellB2\\\" name=\\\"g\\\"/>\""
-            - "after step 1 (typeCell): $f.text is"
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB2\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" name=\\\"f\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellB2\\\" name=\\\"g\\\"/>\""
-            - "after step 2 (typeCell): $e.text is"
-            - "after step 2 (typeCell): $f.text is"
-            - "after step 2 (typeCell): $g.text is"
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB2\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" name=\\\"f\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellB2\\\" name=\\\"g\\\"/>\""
 ```
 
 ```yaml case
@@ -1850,10 +1819,6 @@ expectedFailures:
         reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
         fails:
             - "after the load: $t.cellB4.text is"
-            - "after the load: $t.cellB2.text is"
-            - "after the load: $out.text is"
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellC3\\\" name=\\\"out\\\"/>\""
 ```
 
 ```yaml case
@@ -1924,55 +1889,31 @@ expectedFailures:
         ref: "#3367"
         reason: "an extend of a spreadsheet's cell by an index, and a whole row or column by an index, are refused (cells-unsupported)"
         fails:
-            - "after the load: $r.cellA1.text is"
-            - "after the load: $r.cellB1.text is"
-            - "after the load: $r.cellC1.text is"
-            - "after the load: $r.cellD1.text is"
-            - "after the load: $r.cellE1.text is"
-            - "after the load: $r.cellF1.text is"
             - "after the load: $w.cellA3.text is"
             - "after the load: $v.cellC1.text is"
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.row1[$n]\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.rows[1][$n]\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cells[$n][2]\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.columns[2][$n]\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.column2[$n]\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cells[1][$n]\\\"/>\""
             - "after the load: unexpected error cells-unsupported at \"$s.columns[$n]\""
             - "after the load: unexpected error cells-unsupported at \"$s.rows[$n]\""
-            - "after step 1 (typeMath): $r.cellA1.text is"
-            - "after step 1 (typeMath): $r.cellB1.text is"
-            - "after step 1 (typeMath): $r.cellC1.text is"
-            - "after step 1 (typeMath): $r.cellD1.text is"
-            - "after step 1 (typeMath): $r.cellE1.text is"
-            - "after step 1 (typeMath): $r.cellF1.text is"
             - "after step 1 (typeMath): $w.cellA3.text is"
             - "after step 1 (typeMath): $v.cellC1.text is"
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.row1[$n]\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.rows[1][$n]\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cells[$n][2]\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.columns[2][$n]\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.column2[$n]\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cells[1][$n]\\\"/>\""
             - "after step 1 (typeMath): unexpected error cells-unsupported at \"$s.columns[$n]\""
             - "after step 1 (typeMath): unexpected error cells-unsupported at \"$s.rows[$n]\""
             - "after step 2 (typeMath): $r.cellA1.text is"
-            - "after step 2 (typeMath): no info at \"<cell extend=\\\"$s.row1[$n]\\\"/>\""
-            - "after step 2 (typeMath): no info at \"<cell extend=\\\"$s.rows[1][$n]\\\"/>\""
-            - "after step 2 (typeMath): no info at \"<cell extend=\\\"$s.cells[$n][2]\\\"/>\""
-            - "after step 2 (typeMath): no info at \"<cell extend=\\\"$s.columns[2][$n]\\\"/>\""
-            - "after step 2 (typeMath): no info at \"<cell extend=\\\"$s.column2[$n]\\\"/>\""
-            - "after step 2 (typeMath): no info at \"<cell extend=\\\"$s.cells[1][$n]\\\"/>\""
             - "after step 2 (typeMath): no info at \"$s.columns[$n]\""
             - "after step 2 (typeMath): no info at \"$s.rows[$n]\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.row1[$n]\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.rows[1][$n]\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cells[$n][2]\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.columns[2][$n]\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.column2[$n]\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cells[1][$n]\\\"/>\""
             - "after step 2 (typeMath): unexpected error cells-unsupported at \"$s.columns[$n]\""
             - "after step 2 (typeMath): unexpected error cells-unsupported at \"$s.rows[$n]\""
+            - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.row1[$n]\\\"/>\""
+            - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.rows[1][$n]\\\"/>\""
+            - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.cells[$n][2]\\\"/>\""
+            - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.columns[2][$n]\\\"/>\""
+            - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.column2[$n]\\\"/>\""
+            - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.cells[1][$n]\\\"/>\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<cell extend=\\\"$s.row1[$n]\\\"/>\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<cell extend=\\\"$s.rows[1][$n]\\\"/>\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<cell extend=\\\"$s.cells[$n][2]\\\"/>\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<cell extend=\\\"$s.columns[2][$n]\\\"/>\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<cell extend=\\\"$s.column2[$n]\\\"/>\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<cell extend=\\\"$s.cells[1][$n]\\\"/>\""
 ```
 
 ```yaml case
@@ -2030,42 +1971,38 @@ expectedFailures:
             - "after the load: renders t: rows[1][2] is"
             - "after the load: renders t: rows[2][1] is"
             - "after the load: renders u: rows[1]: 2 cells drawn ([\"\",\"\"]), expected 3"
-            - "after the load: renders u: rows[2]: 2 cells drawn ([\"\",\"\"]), expected 3"
             - "after the load: unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
             - "after the load: unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
             - "after the load: unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\" colNum=\\\"1\\\"/>\""
             - "after step 1 (typeCell): renders s: rows[1][1] is"
             - "after step 1 (typeCell): renders t: rows[1][2] is"
             - "after step 1 (typeCell): renders t: rows[2][1] is"
             - "after step 1 (typeCell): renders u: rows[1]: 2 cells drawn ([\"\",\"\"]), expected 3"
-            - "after step 1 (typeCell): renders u: rows[2]: 2 cells drawn ([\"\",\"\"]), expected 3"
             - "after step 1 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
             - "after step 1 (typeCell): unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
             - "after step 1 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\" colNum=\\\"1\\\"/>\""
             - "after step 2 (typeCell): renders s: rows[1][1] is"
             - "after step 2 (typeCell): renders s: rows[2][2] is"
             - "after step 2 (typeCell): renders t: rows[1][2] is"
             - "after step 2 (typeCell): renders t: rows[2][1] is"
             - "after step 2 (typeCell): renders t: rows[2][2] is"
             - "after step 2 (typeCell): renders u: rows[1]: 2 cells drawn ([\"\",\"2\"]), expected "
-            - "after step 2 (typeCell): renders u: rows[2]: 2 cells drawn ([\"\",\"\"]), expected 3"
             - "after step 2 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
             - "after step 2 (typeCell): unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
             - "after step 2 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\" colNum=\\\"1\\\"/>\""
             - "after step 3 (typeCell): renders s: rows[1][1] is"
             - "after step 3 (typeCell): renders s: rows[2][2] is"
             - "after step 3 (typeCell): renders t: rows[1][2] is"
             - "after step 3 (typeCell): renders t: rows[2][1] is"
             - "after step 3 (typeCell): renders t: rows[2][2] is"
             - "after step 3 (typeCell): renders u: rows[1]: 2 cells drawn ([\"\",\"2\"]), expected "
-            - "after step 3 (typeCell): renders u: rows[2]: 2 cells drawn ([\"\",\"\"]), expected 3"
             - "after step 3 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
             - "after step 3 (typeCell): unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
             - "after step 3 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\" colNum=\\\"1\\\"/>\""
+            - "after the load: renders u: rows[2]: 2 cells drawn ([\"a\",\"\"]), expected 3"
+            - "after step 1 (typeCell): renders u: rows[2]: 2 cells drawn ([\"a\",\"\"]), expected 3"
+            - "after step 2 (typeCell): renders u: rows[2]: 2 cells drawn ([\"a\",\"\"]), expected 3"
+            - "after step 3 (typeCell): renders u: rows[2]: 2 cells drawn ([\"a\",\"\"]), expected 3"
 ```
 
 ```yaml case
@@ -2083,8 +2020,6 @@ expectedFailures:
         fails:
             - "after the load: renders t: rows[2][3] is"
             - "after the load: renders t: rows[3][1] is"
-            - "after the load: renders t: rows[4][2] is"
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellC3\\\" colNum=\\\"B\\\" rowNum=\\\"4\\\"/>\""
 ```
 
 ```yaml case
@@ -2156,13 +2091,10 @@ expectedFailures:
         fails:
             - "after the load: p shows \"[＿]\", expected \"[B]\""
             - "after the load: unexpected error cells-unsupported at \"$s.rows[$n]\""
-            - "after the load: unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$v.cellB1\\\"/>\""
             - "after step 1 (typeMath): no info at \"$s.rows[$n]\""
             - "after step 1 (typeMath): unexpected error cells-unsupported at \"$s.rows[$n]\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$v.cellB1\\\"/>\""
             - "after step 2 (typeMath): p shows \"[＿]\", expected \"[E]\""
             - "after step 2 (typeMath): unexpected error cells-unsupported at \"$s.rows[$n]\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$v.cellB1\\\"/>\""
 ```
 
 ## Open items
