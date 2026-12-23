@@ -22,12 +22,9 @@
 cardSort@colorCorrectness          #3349
 cardSort@showCorrectness           #3349
 cardSort@submitLabel               #3349
-match@asList                       #3349
-match@rendered                     #3349
 matching@colorCorrectness          #3349
 matching@showCorrectness           #3349
 matching@submitLabel               #3349
-premise.text                       #3349
 
 # On every type: disabled, an accepted divergence (ADR 0133).
 *@disabled                         #3212  accepted: INHERITANCE-1.4, only what a reader works and containers (ADR 0122, 0133)
@@ -362,12 +359,7 @@ aside@asList                       #2866
 aside@colorAnswersSeparately       #2866
 aside@colorCorrectness             #2866
 aside@completedColorRequiresCredit #2866
-aside@includeAutoName              #2866
-aside@includeAutoNameIfNoTitle     #2866
-aside@includeAutoNumber            #2866
-aside@includeAutoNumberIfNoTitle   #2866
 aside@maxNumAttempts               #2866
-aside@noAutoTitle                  #2866
 aside@sectionWideCheckWork         #2866
 aside@showCorrectness              #2866
 aside@submitLabel                  #2866
@@ -425,7 +417,6 @@ callAction@anchor                  #2866
 callAction@draggable               #2866
 callAction@positionFromAnchor      #2866
 callAction.draggable               #2866
-caption.text                       #2866
 cascade.asList                     #2866
 cascadeMessage@aggregateScores     #2866
 cascadeMessage@colorAnswersSeparately #2866
@@ -703,7 +694,6 @@ derivative.latex                   #2866
 derivative.text                    #2866
 derivative.variables               #2866
 document@type                      #2866
-document.title                     #2866
 eigenDecomposition.avoidScientificNotation #2866
 eigenDecomposition.displayDecimals #2866
 eigenDecomposition.displayDigits   #2866
@@ -848,7 +838,6 @@ floor.text                         #2866
 floor.unordered                    #2866
 floor.x                            #2866
 floor.y                            #2866
-footnote.text                      #2866
 fractionInput@format               #2866
 fractionInput@functionSymbols      #2866
 fractionInput@parseScientificNotation #2866
@@ -1285,11 +1274,7 @@ proof@asList                       #2866
 proof@colorAnswersSeparately       #2866
 proof@colorCorrectness             #2866
 proof@completedColorRequiresCredit #2866
-proof@includeAutoName              #2866
-proof@includeAutoNameIfNoTitle     #2866
 proof@maxNumAttempts               #2866
-proof@noAutoTitle                  #2866
-proof@renameTo                     #2866
 proof@sectionWideCheckWork         #2866
 proof@showCorrectness              #2866
 proof@submitLabel                  #2866
@@ -1300,7 +1285,6 @@ proof.maxNumAttempts               #2866
 proof.numAttemptsLeft              #2866
 proof.numSubmissions               #2866
 proof.percentCreditAchieved        #2866
-proof.title                        #2866
 proof.weight                       #2866
 q.text                             #2866
 ray@draggable                      #2866
@@ -1580,7 +1564,6 @@ sum.unordered                      #2866
 sum.x                              #2866
 sum.y                              #2866
 tabular.height                     #2866
-tabular.width                      #2866
 tag.text                           #2866
 tagc.text                          #2866
 tage.text                          #2866
@@ -1596,7 +1579,6 @@ textInput@anchor                   #2866
 textInput@draggable                #2866
 textInput@positionFromAnchor       #2866
 textInput.draggable                #2866
-title.text                         #2866
 triangle.avoidScientificNotation   #2866
 triangle.displayDecimals           #2866
 triangle.displayDigits             #2866

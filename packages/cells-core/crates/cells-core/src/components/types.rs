@@ -505,6 +505,7 @@ impl ComponentType {
             TextList | CappedTextList => ListOf(Text),
             BooleanList | CappedBooleanList => ListOf(Boolean),
             PointList | Intersection => ListOf(Point),
+            VectorList => ListOf(Vector),
             IntervalList => ListOf(Interval),
             // Indices and counts (ADR 0078).
             SortIndices | Tally | BinCounts => ListOf(Integer),

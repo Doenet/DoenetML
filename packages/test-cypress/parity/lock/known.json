@@ -148,11 +148,6 @@
             "origin": "cypress/tagSpecific/image.cy.js:832",
             "known": [
                 {
-                    "diff": "dom:(page)",
-                    "issue": 3010,
-                    "note": "image source written with a reference"
-                },
-                {
                     "diff": "dom:image",
                     "issue": 2920
                 }
@@ -219,11 +214,6 @@
         "lock-52d4d97725": {
             "origin": "docs/reference/image.mdx:355",
             "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 3002,
-                    "note": "image draggable unsupported"
-                },
                 {
                     "diff": "dom:componentSize",
                     "issue": 3960
@@ -469,10 +459,6 @@
             "known": [
                 {
                     "diff": "dom:aside",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:lorem",
                     "issue": 3960
                 },
                 {

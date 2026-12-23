@@ -10,11 +10,13 @@ import {
 import type { Attempt } from "../state/redux-slices/core/thunks";
 import {
     listenForFlushState,
+    listenForSubmitAllAnswers,
     listenForPageHide,
     type HostSettings,
 } from "../host";
 import { localizeDiagnostics } from "../state/instance";
 import { selfSelector as coreSelector } from "../state/redux-slices/core/slice";
+import { coreActions } from "../state/redux-slices/core";
 
 export function PageViewer({
     source,
@@ -52,6 +54,17 @@ export function PageViewer({
     // A host's request to report the state now, before it takes the
     // document away (`SPLICE.flushState`).
     React.useEffect(() => listenForFlushState(store.instance), [store]);
+
+    // A host's request to submit every answer (`SPLICE.submitAllAnswers`).
+    React.useEffect(
+        () =>
+            listenForSubmitAllAnswers(
+                store.instance,
+                () => store.dispatch(coreActions.submitAllAnswers()),
+                () => store.instance.worker != null,
+            ),
+        [store],
+    );
 
     // And what the worker's throttle holds back, when the page hides or is
     // hidden, before it can go away with no time to ask the worker (#1726).

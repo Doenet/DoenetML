@@ -5825,12 +5825,6 @@ steps:
     - { do: click, name: uv2, expect: { shows: "[0.2] [answer] [answer] [] [0.5] 0.2, 0.3, 0.5" } }
     - { do: typeMath, name: y, value: "1", expect: {} }
     - { do: submit, name: ans2, expect: { references: [{ ref: $ans2.creditAchieved, value: 0.3 }] } }
-expectedFailures:
-    cells:
-        ref: "#3758"
-        reason: "a choice's credit written through a bound input is lost at a reload"
-        fails:
-            - "after a save and reload"
 ```
 
 ```yaml case
