@@ -17,7 +17,7 @@ impl View {
         let mut stack = vec![(c, in_graph)];
         // Each element once: two elements may name each other in their
         // props (a `<label for>` and the input it names, #2927).
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = crate::fx::HashSet::default();
         while let Some((c, in_graph)) = stack.pop() {
             if !seen.insert(c) {
                 continue;
