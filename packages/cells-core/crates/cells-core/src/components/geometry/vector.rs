@@ -153,6 +153,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let has_content =
         attrs.children.as_ref().is_some_and(|n| !n.is_empty()) && !ctx.content_nodes().is_empty();
     let (has_displacement, has_xs) = (attrs.displacement.is_some(), !attrs.xs.is_empty());
+    // A piece written as an array, a set or an interval (#3327): its own
+    // `doenet-i0053` explains the count it gives, so no `doenet-w0008`
+    // (DIAGNOSTICS-2.4).
+    let mut not_coords = false;
     let (base, base_named) = if let Some(d) = attrs.displacement {
         (
             point(Some(d), attr::displacement)?,
@@ -169,6 +173,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             })),
             Named::Attr("xs"),
         )
+    } else if let Some((kind, suggestion, text)) = attrs
+        .children
+        .as_ref()
+        .and_then(|nodes| ctx.written_text(nodes))
+        .and_then(|text| super::point::not_coordinates(&text).map(|(k, s)| (k, s, text)))
+    {
+        // Content that isn't coordinates (`[1,2]`): one coordinate, the
+        // blank, with `doenet-i0053`, which explains the count (#3327).
+        super::point::warn_not_coordinates(
+            ctx,
+            ComponentType::Vector,
+            None,
+            &text,
+            kind,
+            suggestion,
+        );
+        not_coords = true;
+        (Some(vec![Wire::missing()]), Named::Content)
     } else if let Some(nodes) = &attrs.children {
         let coords = ctx.coords(nodes)?;
         (
@@ -268,8 +290,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => None,
     };
-    let tail = point(attrs.tail, attr::tail)?;
-    let head = point(attrs.head, attr::head)?;
+    // A `tail` or `head` written as an array (`tail="[1,2]"`) isn't
+    // coordinates: it gives nothing, with `doenet-i0053` at it (#3327).
+    let mut piece =
+        |name: &'static str, p: Option<PointAttr>, a: Attr| -> Result<Option<Vec<Wire>>> {
+            if let Some(text) = ctx
+                .written_attr_nodes(name)
+                .and_then(|n| ctx.written_text(&n))
+                && let Some((kind, suggestion)) = super::point::not_coordinates(&text)
+            {
+                super::point::warn_not_coordinates(
+                    ctx,
+                    ComponentType::Vector,
+                    Some(name),
+                    &text,
+                    kind,
+                    suggestion,
+                );
+                not_coords = true;
+                return Ok(None);
+            }
+            point(p, a)
+        };
+    let tail = piece("tail", attrs.tail, attr::tail)?;
+    let head = piece("head", attrs.head, attr::head)?;
     let len = |p: &Option<Vec<Wire>>| p.as_ref().map(Vec::len);
     // One of another dimension than what it goes with leaves the vector no
     // value: each coordinate is blank while the counts differ, with an info
@@ -303,7 +347,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         if has_displacement || has_xs || coordinate_given[..last_given.max(2)].iter().all(|&g| g) {
             None
         } else {
-            lone_blank(ctx, &mut wiring, attrs.children.as_deref())?
+            lone_blank(ctx, &mut wiring, attrs.children.as_deref(), last_given)?
         };
     // Each piece's coordinate times 1 while the input's count is `n`,
     // else blank.
@@ -351,7 +395,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             || ["tail", "head", "displacement", "xs", "x", "y", "z"]
                 .iter()
                 .any(|a| ctx.written_attr_nodes(a).is_some());
-        if writes_a_piece {
+        if writes_a_piece && !not_coords {
             warn_mismatch(ctx, first, &written, first_count, second, second_count);
         }
         let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
@@ -553,7 +597,7 @@ fn plan_dims(
     n: usize,
     (tail, head, displacement): Pieces,
     draggable_flags: impl Fn(&mut ElemWiring) -> (Wire, Wire, Wire),
-    blank: Option<Port>,
+    blank: Option<[Port; 2]>,
 ) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let tail_ports = [at.tailX, at.tailY, at.tailZ];
@@ -639,12 +683,16 @@ fn plan_dims(
     Ok(wiring)
 }
 
-/// `n`, or the blank while `blank` is 1 (the content wholly blank).
-fn num_dimensions(wiring: &mut ElemWiring, n: usize, blank: Option<Port>) -> Wire {
+/// `n`, or with content of a size known only as the document runs, its
+/// count, at least the last coordinate attribute given and at most `n`,
+/// and the blank while it is wholly blank (`blank`: that flag and that
+/// count).
+fn num_dimensions(wiring: &mut ElemWiring, n: usize, blank: Option<[Port; 2]>) -> Wire {
     match blank {
-        Some(b) => {
+        Some([b, dims]) => {
+            let dims = wiring.hidden(Source::computed_k(OpSpec::Min, dims, n as f64));
             let shown = wiring.hidden(Source::computed(OpSpec::Not, vec![b]));
-            let kept = wiring.hidden(Source::computed_k(OpSpec::Mul, shown, n as f64));
+            let kept = wiring.hidden(Source::computed(OpSpec::Mul, vec![shown, dims]));
             Source::computed_k(OpSpec::ZeroTo, kept, crate::program::MISSING).into()
         }
         None => Wire::constant(n as f64),
@@ -652,13 +700,14 @@ fn num_dimensions(wiring: &mut ElemWiring, n: usize, blank: Option<Port>) -> Wir
 }
 
 /// Whether the content, one reference to a math whose tuple is known only
-/// as the document runs (a list's entry), is wholly blank: a 0/1 port.
-/// None for any other content.
+/// as the document runs (a list's entry), is wholly blank, a 0/1 port, and
+/// its count, at least `last_given`. None for any other content.
 fn lone_blank(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     nodes: Option<&[crate::dast::NodeId]>,
-) -> Result<Option<Port>> {
+    last_given: usize,
+) -> Result<Option<[Port; 2]>> {
     let Some(nodes) = nodes else {
         return Ok(None);
     };
@@ -682,10 +731,13 @@ fn lone_blank(
         id,
         crate::program::Post::None,
     )));
-    Ok(Some(wiring.hidden(Source::computed(
+    let blank = wiring.hidden(Source::computed(
         OpSpec::Sym(crate::program::SymKind::IsBlank),
         vec![expr],
-    ))))
+    ));
+    let dims = wiring.hidden(Source::dims(p));
+    let dims = wiring.hidden(Source::computed_k(OpSpec::Max, dims, last_given as f64));
+    Ok(Some([blank, dims]))
 }
 
 #[cfg(all(test, feature = "testing"))]

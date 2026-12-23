@@ -126,14 +126,38 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `<q>` that between its quotes, a character itself). None when an
     /// element child has no value to join and is no such tag (an `<m>`).
     pub(crate) fn children_joined(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
-        self.children_joined_as(wiring, false)
+        self.children_joined_as(wiring, Joined::Plain)
     }
 
     /// [`children_joined`](Self::children_joined), an element child as it
     /// shows in a label's text (INHERITANCE-1.9): `<em>` its children's
     /// text, an `<m>` of written text that LaTeX in `\(` and `\)`.
     pub(crate) fn children_shown(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
-        self.children_joined_as(wiring, true)
+        self.children_joined_as(wiring, Joined::Shown)
+    }
+
+    /// A label's children as plain text (`latex` false) or as LaTeX:
+    /// as [`children_shown`](Self::children_shown) joins them, but an
+    /// element child with a `text` (a `latex`) its own, an `<m>` or a
+    /// `<math>` its math so written (#4614).
+    pub(crate) fn children_as_text(
+        &mut self,
+        wiring: &mut ElemWiring,
+        latex: bool,
+    ) -> Result<Option<Source>> {
+        self.children_joined_as(wiring, Joined::Text { latex })
+    }
+
+    /// A reference to element child `k`'s prop `name`, if its type has one.
+    fn child_prop(&mut self, k: ElemId, name: &str) -> Option<RefId> {
+        let ty = self.p.rd.own_row(self.t, k).component_type;
+        let sel = ty.resolve_prop(name)?;
+        Some(self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            Some(crate::compile::ir::RefProp::of(ty, sel)),
+            RefDisplay::Spelled("(a child)".into()),
+        )))
     }
 
     /// Element `k` as it shows in a label's text: an `<m>` written as text
@@ -166,7 +190,7 @@ impl<'a> PlanCtx<'_, 'a> {
     fn children_joined_as(
         &mut self,
         wiring: &mut ElemWiring,
-        shown: bool,
+        mode: Joined,
     ) -> Result<Option<Source>> {
         let (t, e) = (self.t, self.e);
         let d = self.p.rd.dast;
@@ -184,7 +208,14 @@ impl<'a> PlanCtx<'_, 'a> {
                     let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
                     self.joined_ref(wiring, p)
                 }
-                Child::Elem(k) if shown => match self.label_shown(k, wiring)? {
+                Child::Elem(k)
+                    if let Joined::Text { latex } = mode
+                        && let Some(p) =
+                            self.child_prop(k, if latex { "latex" } else { "text" }) =>
+                {
+                    self.joined_ref(wiring, p)
+                }
+                Child::Elem(k) if mode != Joined::Plain => match self.label_shown(k, wiring)? {
                     Some(source) => source,
                     None => return Ok(None),
                 },
@@ -311,6 +342,7 @@ impl<'a> PlanCtx<'_, 'a> {
                             .plays(Role::Group)
                             && {
                                 let p = self.p.ar.push_ref(RefPlan {
+                                    then: None,
                                     hops: 0,
                                     steps: vec![Step::Elem(k)],
                                     prop: None,
@@ -1457,6 +1489,19 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The nodes of attribute `name` as the element writes it, or None.
+    /// The text `nodes` write, when every one of them is text.
+    pub(crate) fn written_text(&self, nodes: &[NodeId]) -> Option<String> {
+        let d = self.p.rd.dast;
+        let mut out = String::new();
+        for &n in nodes {
+            if d.kind(n) != NodeKind::Text {
+                return None;
+            }
+            out.push_str(d.str(n));
+        }
+        Some(out)
+    }
+
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
         let node = self.node();
         if node == NodeId::NONE {
@@ -1741,7 +1786,16 @@ impl<'a> PlanCtx<'_, 'a> {
             c.rd.parse_tokens(&mut c.ar, &sides[0], src)?,
             c.rd.parse_tokens(&mut c.ar, &sides[1], src)?,
         );
-        let diff = c.ar.arena.push(Expr::Sub(lhs, rhs));
+        // Everything moved to the left (`lhs - rhs`), as the current core
+        // reads the equation written; a zero side orients to the other, so
+        // `0 = a x + b y + c`, the form a line's equation is written in,
+        // keeps its coefficients.
+        let zero = |id| matches!(c.ar.arena.get(id), Expr::Num(v) if *v == 0.0);
+        let diff = if zero(lhs) && !zero(rhs) {
+            rhs
+        } else {
+            c.ar.arena.push(Expr::Sub(lhs, rhs))
+        };
         let diff = c.inline_symbolic_maths(t, e, diff)?;
         Ok(
             super::expr::linear_coeffs(&mut c.ar.arena, diff, vx, vy).map(|[a, b, k]| {
@@ -2527,24 +2581,29 @@ impl<'a> PlanCtx<'_, 'a> {
     /// what a dropdown extend can't show as text (REFERENCES-1.11).
     pub(crate) fn extend_input_in(&self, child: &str) -> Option<String> {
         let node = self.extend_node()?;
-        let d = self.p.rd.dast;
-        let element = |n: NodeId| d.kind(n) == crate::dast::NodeKind::Element;
-        fn input_under(d: &crate::dast::Dast, n: NodeId) -> Option<String> {
-            d.children(n).iter().find_map(|&k| {
-                if d.kind(k) != crate::dast::NodeKind::Element {
-                    return None;
-                }
-                let tag = d.str(k);
-                if tag.ends_with("Input") {
-                    return Some(tag.to_string());
-                }
-                input_under(d, k)
-            })
+        input_in(self.p.rd.dast, node, child).map(|(_, tag)| tag)
+    }
+
+    /// An input written in a `<{child}>` of the element itself
+    /// (`<choice><textInput/></choice>` of an inline choice input), which
+    /// the `<{tag}>` shows as text and can't show: an error at the input,
+    /// boxing nothing (REFERENCES-1.11). Whether there was one.
+    pub(crate) fn error_at_input_in(&mut self, child: &str, tag: &str) -> bool {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return false;
         }
-        d.children(node)
-            .iter()
-            .filter(|&&k| element(k) && d.str(k) == child)
-            .find_map(|&k| input_under(d, k))
+        let Some((input, written)) = input_in(self.p.rd.dast, node, child) else {
+            return false;
+        };
+        self.p.ar.error_at(
+            input,
+            &Error::InputNotShown {
+                input: written,
+                tag: tag.into(),
+            },
+        );
+        true
     }
 
     pub(crate) fn writes_child(&self, tag: &str) -> bool {
@@ -2606,6 +2665,21 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.node();
         let args = args.iter().cloned().collect();
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
+    }
+
+    /// A warning with code `code` at the element, whatever its code's
+    /// prefix: the current core's `doenet-i…` reported as a warning where
+    /// the DoenetML decides it (DIAGNOSTICS-2.2; an array written as a
+    /// point, #3327).
+    pub(crate) fn warn_decided(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) {
+        let mut d = Diagnostic::warning(code, Some(self.node()), message.into());
+        d.args = crate::diagnostics::texts(args.iter().cloned());
+        self.p.ar.report(d);
     }
 
     /// An info with code `code` about the element's attribute `attr`, or
@@ -3532,6 +3606,7 @@ impl Planning<'_> {
                 return Some(None);
             };
             let plan = RefPlan {
+                then: None,
                 hops,
                 steps: vec![Step::Elem(ae)],
                 prop: Some(prop),
@@ -3705,4 +3780,36 @@ pub(crate) struct ChoiceRun {
     pub(crate) end: usize,
     /// Each choice's literal text.
     pub(crate) texts: Vec<Option<String>>,
+}
+
+/// The first input written, at any depth, in a `<{child}>` child of
+/// `node`, with its tag.
+fn input_in(d: &crate::dast::Dast, node: NodeId, child: &str) -> Option<(NodeId, String)> {
+    fn input_under(d: &crate::dast::Dast, n: NodeId) -> Option<(NodeId, String)> {
+        d.children(n).iter().find_map(|&k| {
+            if d.kind(k) != crate::dast::NodeKind::Element {
+                return None;
+            }
+            let tag = d.str(k);
+            if tag.ends_with("Input") {
+                return Some((k, tag.to_string()));
+            }
+            input_under(d, k)
+        })
+    }
+    d.children(node)
+        .iter()
+        .filter(|&&k| d.kind(k) == crate::dast::NodeKind::Element && d.str(k) == child)
+        .find_map(|&k| input_under(d, k))
+}
+
+/// How [`PlanCtx::children_joined_as`] reads an element child.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Joined {
+    /// As its value joins.
+    Plain,
+    /// As it shows in a label's text.
+    Shown,
+    /// Its `text`, or its `latex`, where it has one, else as shown.
+    Text { latex: bool },
 }

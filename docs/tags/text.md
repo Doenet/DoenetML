@@ -390,13 +390,6 @@ expect:
         - { ref: $t.positionFromAnchor, value: left }
         - { ref: $t.draggable, value: true }
         - { ref: $k.draggable, value: false }
-expectedFailures:
-    cells:
-        ref: "#3579"
-        reason: "a text's anchor, positionFromAnchor and draggable have no value"
-        fails:
-            - "after the load: $t.draggable is"
-            - "after the load: $k.draggable is"
 ```
 
 ```yaml case
@@ -512,10 +505,9 @@ expectedFailures:
         ref: "#3579, #4237"
         reason: "a text's anchor, positionFromAnchor and draggable have no value, a position from an input isn't taken, and fixed and draggable aren't sent"
         fails:
-            - "renders t: positionFromAnchor"
-            - "renders u: movable"
-            - "renders u: anchor"
-            - 'unexpected error cells-unknown-prop at "$u.draggable"'
+            - 'renders t: positionFromAnchor'
+            - 'renders u: movable'
+            - 'renders u: anchor'
 ```
 
 ## Changes

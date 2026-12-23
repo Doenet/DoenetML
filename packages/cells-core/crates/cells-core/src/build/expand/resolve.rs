@@ -60,6 +60,12 @@ impl<'c> Builder<'c> {
                 if let ([one], 0) = (targets.as_slice(), j) {
                     return Ok(*one);
                 }
+                // A reference naming nothing at the load (an entry of an
+                // empty list): each coordinate the blank (#3444).
+                let missing = self.missing_slot();
+                if targets.is_empty() || targets == [missing] {
+                    return Ok(missing);
+                }
                 if targets.len() < 2 || targets.len() <= j as usize {
                     return Err(Error::ArityMismatch {
                         component_type: component_type.tag().into(),
@@ -551,6 +557,51 @@ impl<'c> Builder<'c> {
     /// `targets_of`, then the plan's entry steps on the cells the port
     /// holds (ADR 0041): what a reference to a port names.
     pub(in crate::build) fn port_targets(
+        &mut self,
+        target: Resolved,
+        prop: Option<RefProp>,
+        plan: RefId,
+        expected: Option<usize>,
+        scope: ScopeId,
+    ) -> Result<Vec<SlotId>> {
+        let Some(then) = self.compiled.plans.refs[plan.index()].then else {
+            return self.value_targets(target, prop, plan, expected, scope);
+        };
+        // A math's text or LaTeX after its prop (#4417), as the template
+        // graph makes it.
+        let slots = self.value_targets(target, prop, plan, None, scope)?;
+        let missing = self.missing_slot();
+        let nan = self.const_slot(f64::NAN);
+        let (expr, node) = match slots[..] {
+            [one] if one != missing => {
+                // Its expression where it is a math cell, else its number.
+                match self.value_type(one) {
+                    crate::program::ValueType::Math => (one, one),
+                    _ => (nan, one),
+                }
+            }
+            // A point's coordinates: the tuple of them.
+            [_, _, ..] => {
+                let n = crate::limits::byte(slots.len());
+                let tuple =
+                    self.op_slot(OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), &slots, scope);
+                (tuple, nan)
+            }
+            _ => return Ok(vec![missing]),
+        };
+        let mut inputs = vec![expr, node];
+        inputs.extend([nan; 6]);
+        let spec = OpSpec::Sym(SymKind::MathText {
+            latex: then.latex,
+            number: false,
+        });
+        let s = self.op_slot(spec, &inputs, scope);
+        self.derived.insert(s, crate::program::ValueType::Text);
+        Ok(vec![s])
+    }
+
+    /// `port_targets` before a text or LaTeX after the prop.
+    fn value_targets(
         &mut self,
         target: Resolved,
         prop: Option<RefProp>,

@@ -535,14 +535,33 @@ expect:
 name: an index right after the record is an error made into a tag, on the current record, and for an input with no name
 doenetML: |
     <answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer>
-    <p>$a.currentResponses[2]</p><p><math extend="$a.submittedResponses[1]"/></p>
+    <p>$a.currentResponses[2]</p>
     <answer name="b"><mathInput/><mathInput name="n"/><award><when>true</when></award></answer><p>$b.currentResponses[1]</p>
 expect:
-    shows: "[answer] ⟦w0188⟧ ⟦w0188⟧ [answer] ⟦w0188⟧"
+    shows: "[answer] ⟦w0188⟧ [answer] ⟦w0188⟧"
     diagnostics:
         - { level: error, marks: "$a.currentResponses[2]", code: doenet-w0188 }
-        - { level: error, marks: '<math extend="$a.submittedResponses[1]"/>', code: doenet-w0188 }
         - { level: error, marks: "$b.currentResponses[1]", code: doenet-w0188 }
+steps:
+    - do: load
+      doenetML: |
+          <answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer>
+          <p><math extend="$a.submittedResponses[1]"/></p>
+      expect:
+          shows: "[answer] ＿ ⟦w0188⟧"
+          diagnostics:
+              - { level: error, marks: '<math extend="$a.submittedResponses[1]"/>', code: doenet-w0188 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a box in place of the math, not the math as `＿` with its box after it"
+        fails:
+            - "after step 1 (load): shows"
+    cells:
+        ref: "#3075"
+        reason: "a box in place of the math, not the math as ＿ with its box after it"
+        fails:
+            - "after step 1 (load): shows"
 ```
 
 ```yaml case
@@ -932,23 +951,13 @@ expectedFailures:
         ref: "#4551"
         reason: "an index after the one response is refused"
         fails:
-            - "after the load: c shows"
-            - "after the load: s shows"
-            - 'after the load: unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after the load: unexpected error cells-banned at "$a.currentResponse[2]"'
-            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[1]"'
-            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 1 (typeMath): c shows"
-            - "after step 1 (typeMath): s shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.currentResponse[2]"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.submittedResponse[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 2 (submit): s shows"
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[2]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[1]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[2]"'
+            - 'after the load: t1 shows'
+            - 'after the load: no error at "$t.submittedResponse[1]'
+            - 'after the load: no error at "$t.currentResponse[1]'
+            - 'after step 1 (typeMath): no error at "$t.submittedResponse[1]'
+            - 'after step 1 (typeMath): no error at "$t.currentResponse[1]'
+            - 'after step 2 (submit): no error at "$t.submittedResponse[1]'
+            - 'after step 2 (submit): no error at "$t.currentResponse[1]'
 ```
 
 ```yaml case
@@ -986,26 +995,16 @@ expectedFailures:
         ref: "#4551"
         reason: "an index after the one response is refused"
         fails:
-            - "after the load: c shows"
-            - "after the load: s shows"
-            - 'after the load: unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after the load: unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 1 (choose): c shows"
-            - "after step 1 (choose): s shows"
-            - 'after step 1 (choose): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 1 (choose): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after step 1 (choose): unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 2 (submit): c shows"
-            - "after step 2 (submit): s shows"
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 3 (reload): c shows"
-            - "after step 3 (reload): s shows"
-            - 'after step 3 (reload): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 3 (reload): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after step 3 (reload): unexpected error cells-banned at "$a.submittedResponse[2]"'
+            - 'after step 1 (choose): c shows'
+            - 'after step 2 (submit): c shows'
+            - 'after step 2 (submit): s shows'
+            - 'after step 3 (reload): c shows'
+            - 'after step 3 (reload): s shows'
+            - 'after the load: e shows'
+            - 'after the load: no error at "$a.submittedResponse[2][1]'
+            - 'after step 1 (choose): no error at "$a.submittedResponse[2][1]'
+            - 'after step 2 (submit): no error at "$a.submittedResponse[2][1]'
+            - 'after step 3 (reload): no error at "$a.submittedResponse[2][1]'
 ```
 
 ```yaml case
@@ -3294,11 +3293,11 @@ expectedFailures:
         ref: "#3668"
         reason: "a collect or group in an answer is cells-unsupported, and a sequence in an answer isn't compared as a list"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"q25\">'
-            - "after step 70 (submit): $q13.creditAchieved is"
-            - "after step 74 (submit): $q14.creditAchieved is"
-            - "after step 84 (submit): $q17.creditAchieved is [0], expected 1"
-            - "after step 115 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that"
+            - 'after step 70 (submit): $q13.creditAchieved is'
+            - 'after step 74 (submit): $q14.creditAchieved is'
+            - 'after step 84 (submit): $q17.creditAchieved is [0], expected 1'
+            - 'after step 144 (submit): $q30.creditAchieved is'
+            - 'after step 146 (submit): $q30.creditAchieved is'
 ```
 
 ```yaml case
@@ -4773,7 +4772,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3705"
-        reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
+        reason: "a copy of an award whose <when> holds an element is refused (#3705, ADR 0130: each copy needs its own instance of what the when holds), and a submit then lands on its error box"
         fails:
             - 'unexpected error cells-unsupported at "<answer name=\"c3\"><award copy=\"$aw3\"'
             - 'unexpected error cells-unsupported at "<answer name=\"c5\"><award copy=\"$aw5\"'
@@ -4829,30 +4828,10 @@ steps:
     - { do: submit, name: sec2.s2, expect: { showsOf: [{ name: p1, shows: "1 1 | 1 1 | 1 1 | 1 1" }, { name: p2, shows: "1 0 | 1 0 | 1 0 | 1 0" }, { name: nr, shows: "1 1 1 1 1 1 1 1" }] } }
 expectedFailures:
     cells:
-        ref: "#3705"
-        reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays, inside an award too; the case expects none"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 1 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 2 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 3 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 4 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 5 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 6 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 7 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 8 (submit): p1 shows "1 1 | 1 1 | 1 1 | 1 0", expected "1 1 | 1 1 | 1 1 | 1 1"'
-            - 'after step 8 (submit): p2 shows "1 1 | 1 1 | 1 1 | 1 0", expected "1 1 | 1 1 | 1 1 | 1 1"'
-            - 'after step 8 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 9 (typeMath): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 10 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 11 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 12 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 13 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 14 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 15 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 16 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 17 (submit): p1 shows "1 1 | 1 1 | 1 1 | 1 0", expected "1 1 | 1 1 | 1 1 | 1 1"'
-            - 'after step 17 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'unexpected info doenet-i0054 at "$r[$i].q.x'
 ```
 
 ```yaml case
@@ -4999,7 +4978,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3705"
-        reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
+        reason: "a copy of an award whose <when> holds an element is refused (#3705, ADR 0130: each copy needs its own instance of what the when holds), and a submit then lands on its error box"
         fails:
             - 'unexpected error cells-unsupported at "<answer name=\"c3\"><award copy=\"$aw3\"'
             - 'unexpected error cells-unsupported at "<answer name=\"d3\"><award copy=\"$bw3\"'
@@ -5045,21 +5024,10 @@ steps:
     - { do: submit, name: sec2.s1, expect: { showsOf: [{ name: p1, shows: "5 1 0 | 5 1 0 | 5 1 0 | 5 1 0" }, { name: nr, shows: "1 1 1 1" }] } }
 expectedFailures:
     cells:
-        ref: "#3705"
-        reason: "the answer in the extend of a section shows no submitted response (`sec2.s1`), and an index a reader enters gives an info (i0054) at each `$l[$i]`"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays, inside an award too; the case expects none"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 1 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 2 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 3 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - "after step 4 (submit): p1 shows"
-            - 'after step 4 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 6 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 7 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 8 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - "after step 9 (submit): p1 shows"
-            - 'after step 9 (submit): unexpected info doenet-i0054 at "$l[$i]"'
+            - 'unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ```yaml case

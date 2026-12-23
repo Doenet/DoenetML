@@ -18,15 +18,7 @@
         "reason": "addChildren and deleteChildren do nothing, a collect can't be read as the polygon's vertices, and anchor is refused on a callAction",
         "fails": [
             "after the load: $poly.numVertices is",
-            "after the load: unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
-            "after the load: unexpected warning cells-action-unsupported at \"<callAction name=\\\"delete\\\"",
-            "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
-            "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"delete\\\"",
             "after step 2 (click): $poly.numVertices is",
-            "after step 2 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
-            "after step 2 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"delete\\\"",
-            "after step 3 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
-            "after step 3 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"delete\\\"",
             "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-8,-8)\\\"\"",
             "unexpected error cells-unsupported-attribute at \"anchor=\\\"(7,-8)\\\"\""
         ]

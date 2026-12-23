@@ -697,6 +697,7 @@ impl<'a> SourceReader<'a> {
                     ar.error_at(m, &e);
                 }
                 Ok(ar.push_ref(RefPlan {
+                    then: None,
                     hops: 0,
                     steps: vec![Step::Nothing],
                     prop: None,
@@ -960,12 +961,84 @@ impl<'a> SourceReader<'a> {
     }
 
     fn walk_ref(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) -> Result<RefId> {
+        match self.walk_ref_upto(ar, t, scope, m, None) {
+            Err(e @ Error::PathTooDeep(_)) => self.walk_value_text(ar, t, scope, m).ok_or(e),
+            other => other,
+        }
+    }
+
+    /// A path too deep that ends on names of a math's or a number's
+    /// own (`$Q.x.latex`, `$Q.x.latex.text`, `$Q.x.value`): the path
+    /// before them, then its value's text or LaTeX (PROPERTIES-1.3,
+    /// #4417). None where the path before them is no math, number or
+    /// text, or a name after a text is no text's.
+    fn walk_value_text(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<RefId> {
+        let d = self.dast;
+        let names = d.macro_path(m);
+        let parts: Vec<_> = d.macro_parts(m).collect();
+        let trailing = names
+            .iter()
+            .zip(&parts)
+            .rev()
+            .take_while(|&(&n, &part)| {
+                d.part_indices(part).next().is_none()
+                    && matches!(d.strings.get(n).trim(), "latex" | "text" | "value")
+            })
+            .count();
+        // The path before them names a prop.
+        for k in 1..=trailing.min(names.len().saturating_sub(2)) {
+            let Ok(r) = self.walk_ref_upto(ar, t, scope, m, Some(names.len() - k)) else {
+                continue;
+            };
+            ar.refs[r.index()].prop?;
+            let of_text = match self.ref_value_kind(ar, t, r)? {
+                // A point's coordinates are the tuple of them.
+                ValueKind::Math | ValueKind::Number | ValueKind::Point => false,
+                ValueKind::Text => true,
+                _ => return None,
+            };
+            let mut text = of_text.then_some(ValueText { latex: false });
+            for &n in &names[names.len() - k..] {
+                match (d.strings.get(n).trim(), text) {
+                    // A math's or a number's value is itself; a text's
+                    // value or text is itself.
+                    ("value", _) | ("text", Some(_)) => {}
+                    ("latex", None) => text = Some(ValueText { latex: true }),
+                    ("text", None) => text = Some(ValueText { latex: false }),
+                    // A text has no LaTeX.
+                    _ => return None,
+                }
+            }
+            let plan = &mut ar.refs[r.index()];
+            plan.node = m;
+            // Read as it is where the path before them is a text.
+            plan.then = text.filter(|_| !of_text);
+            return Some(r);
+        }
+        None
+    }
+
+    fn walk_ref_upto(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        upto: Option<usize>,
+    ) -> Result<RefId> {
         let _s = crate::trace::tally("plan ref");
         let d = self.dast;
         let g = crate::trace::tally("parts");
         let display = Written(d, m);
         let names = d.macro_path(m);
-        let parts: Vec<_> = d.macro_parts(m).collect();
+        let names = &names[..upto.unwrap_or(names.len())];
+        let parts: Vec<_> = d.macro_parts(m).take(names.len()).collect();
         drop(g);
         let g = crate::trace::tally("lookup");
         // The document the reference is written in (NAMES-1.6).
@@ -2270,6 +2343,7 @@ impl<'a> SourceReader<'a> {
                         return Err(Error::DynamicIndex(display.to_string()));
                     }
                     let q = ar.push_ref(RefPlan {
+                        then: None,
                         hops,
                         steps: steps.clone(),
                         prop: Some(RefProp::of(ek, order)),
@@ -2584,6 +2658,7 @@ impl<'a> SourceReader<'a> {
         };
         let _p = crate::trace::tally("push");
         let plan = RefPlan {
+            then: None,
             hops,
             steps,
             prop,
@@ -2650,6 +2725,7 @@ impl<'a> SourceReader<'a> {
         let x = *self.settled.index_exprs.get(&(t, *expr.first()?))?;
         let ty = self.outlined(t).elems[x.index()].component_type;
         let p = ar.push_ref(RefPlan {
+            then: None,
             hops: 0,
             steps: vec![Step::Elem(x)],
             prop: Some(RefProp::of(
@@ -3056,6 +3132,7 @@ impl<'a> SourceReader<'a> {
             return None;
         }
         let p = ar.push_ref(RefPlan {
+            then: None,
             hops,
             steps: vec![Step::Elem(e0)],
             prop: None,
@@ -3452,6 +3529,9 @@ impl<'a> SourceReader<'a> {
             // copied, is sealing's to decide.
             && !ty.plays(crate::components::Role::Group)
             && !self.iface_is_choice(*cid, id)
+            // A container is copied case by case by outlining (#3840);
+            // read whole anywhere else, sealing refuses it.
+            && !ty.container()
             && (!ty.copyable() || ty.symbolic())
         {
             return Err(Error::Unsupported(format!(
@@ -3501,6 +3581,43 @@ impl<'a> SourceReader<'a> {
                 .through_unnamed_choice(b, path)
                 .map_or(other, NameHit::One),
         }
+    }
+
+    /// The conditional and the element each of its cases names, when
+    /// reference `p` reads interface name of a reactive choice whole, with
+    /// no prop or index, and every case names an element at its root
+    /// level (`$cc.p`, #3840): what a copy of it copies, case by case.
+    pub(in crate::compile) fn iface_cases(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Option<(ChoiceId, Vec<ElemId>)> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        if path.is_empty() || !self.choice(*cid).reactive {
+            return None;
+        }
+        // Every case's stands as one type that is no value (a paragraph,
+        // a group of two): one that is a value is read through the
+        // interface's stand-in, and cases that differ are refused there.
+        if self.iface_stand_type(*cid, path)?.copyable() {
+            return None;
+        }
+        let xs: Option<Vec<ElemId>> = self
+            .choice(*cid)
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, path) {
+                NameHit::One(x) => Some(x),
+                _ => None,
+            })
+            .collect();
+        Some((*cid, xs?))
     }
 
     /// The unnamed choice branch `b` holds as its one element, when the one
@@ -3714,6 +3831,26 @@ impl SourceReader<'_> {
         // of the values its referent records: its responses are the
         // referent's (ADR 0098).
         let row = &self.outlined(t).elems[e.index()];
+        // A copy of an answer (`copy`, or one in a copy or an extend of
+        // what holds it) records into its own clone of each value
+        // response its referent makes, which its own submit fills: the
+        // record it reads is that clone, not the referent's (#3705).
+        if made.is_empty()
+            && self.settled.answers_outlined
+            && !self.settled.value_responses.contains_key(&(t, e))
+            && let Some(r) = row.extend.and_then(|p| self.plan_elem_target(ar, t, p))
+            && r != e
+            && let Ok((x, sel)) = self.response_at(ar, t, r, (plural, submitted), field, display)
+            && x != r
+            && let Some(k) = self.elem_children(t, e).into_iter().find(|&k| {
+                let kid = &self.outlined(t).elems[k.index()];
+                kid.cloned
+                    && kid.node == NodeId::NONE
+                    && kid.extend.and_then(|p| self.plan_elem_target(ar, t, p)) == Some(x)
+            })
+        {
+            return Ok((k, sel));
+        }
         if made.is_empty()
             && self.settled.answers_outlined
             && row.cloned

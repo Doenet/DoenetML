@@ -17,7 +17,6 @@ chemistry/ion.test.ts
 chemistry/ionicCompound.test.ts
 chemistry/orbitalDiagram.test.ts
 conformance/collections.test.ts
-copying/branch_names.test.ts
 copying/collections_keep_their_kind.test.ts
 copying/container_copy_variants.test.ts
 copying/context_attributes.test.ts
@@ -37,8 +36,6 @@ copying/group_copy_variants.test.ts
 copying/indexSelectsInstances.test.ts
 copying/list_extend_attributes.test.ts
 copying/never_shows_null.test.ts
-copying/one_shown_thing.test.ts
-copying/references_to_hidden.test.ts
 copying/sampler_copies.test.ts
 copying/type_change.test.ts
 copying/type_change_run_time.test.ts

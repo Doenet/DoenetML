@@ -821,136 +821,112 @@ expectedFailures:
         ref: "#4444, #4498"
         reason: "a math made with state from a list entry is refused (#4444), a point made with state follows its source's hide, read as a number (#4498), and a number made with state from a collect's entry has no hide and follows its source's"
         fails:
-            - "after the load: shows"
-            - "after the load: $m1c.hide is"
-            - "after the load: $m2c.hide is"
-            - "after the load: $m3c.hide is"
-            - "after the load: $c1.hide is"
-            - "after the load: $c2.hide is"
-            - "after the load: $c3.hide is"
-            - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after the load: shows'
+            - 'after the load: $m1c.hide is'
+            - 'after the load: $m2c.hide is'
+            - 'after the load: $m3c.hide is'
+            - 'after the load: $c1.hide is'
+            - 'after the load: $c2.hide is'
+            - 'after the load: $c3.hide is'
             - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 1 (setBoolean): $p1.hide is"
-            - "after step 1 (setBoolean): $m1c.hide is"
-            - "after step 1 (setBoolean): $m2c.hide is"
-            - "after step 1 (setBoolean): $m3c.hide is"
-            - "after step 1 (setBoolean): $c1.hide is"
-            - "after step 1 (setBoolean): $c2.hide is"
-            - "after step 1 (setBoolean): $c3.hide is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 1 (setBoolean): $p1.hide is'
+            - 'after step 1 (setBoolean): $m1c.hide is'
+            - 'after step 1 (setBoolean): $m2c.hide is'
+            - 'after step 1 (setBoolean): $m3c.hide is'
+            - 'after step 1 (setBoolean): $c1.hide is'
+            - 'after step 1 (setBoolean): $c2.hide is'
+            - 'after step 1 (setBoolean): $c3.hide is'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 2 (setBoolean): $p1.hide is"
-            - "after step 2 (setBoolean): $p2.hide is"
-            - "after step 2 (setBoolean): $m1c.hide is"
-            - "after step 2 (setBoolean): $m2c.hide is"
-            - "after step 2 (setBoolean): $m3c.hide is"
-            - "after step 2 (setBoolean): $c1.hide is"
-            - "after step 2 (setBoolean): $c2.hide is"
-            - "after step 2 (setBoolean): $c3.hide is"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 2 (setBoolean): $p1.hide is'
+            - 'after step 2 (setBoolean): $p2.hide is'
+            - 'after step 2 (setBoolean): $m1c.hide is'
+            - 'after step 2 (setBoolean): $m2c.hide is'
+            - 'after step 2 (setBoolean): $m3c.hide is'
+            - 'after step 2 (setBoolean): $c1.hide is'
+            - 'after step 2 (setBoolean): $c2.hide is'
+            - 'after step 2 (setBoolean): $c3.hide is'
             - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 3 (setBoolean): $p1.hide is"
-            - "after step 3 (setBoolean): $p2.hide is"
-            - "after step 3 (setBoolean): $m1c.hide is"
-            - "after step 3 (setBoolean): $m2c.hide is"
-            - "after step 3 (setBoolean): $m3c.hide is"
-            - "after step 3 (setBoolean): $c1.hide is"
-            - "after step 3 (setBoolean): $c2.hide is"
-            - "after step 3 (setBoolean): $c3.hide is"
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 3 (setBoolean): $p1.hide is'
+            - 'after step 3 (setBoolean): $p2.hide is'
+            - 'after step 3 (setBoolean): $m1c.hide is'
+            - 'after step 3 (setBoolean): $m2c.hide is'
+            - 'after step 3 (setBoolean): $m3c.hide is'
+            - 'after step 3 (setBoolean): $c1.hide is'
+            - 'after step 3 (setBoolean): $c2.hide is'
+            - 'after step 3 (setBoolean): $c3.hide is'
             - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 4 (setBoolean): $p1.hide is"
-            - "after step 4 (setBoolean): $p2.hide is"
-            - "after step 4 (setBoolean): $m1c.hide is"
-            - "after step 4 (setBoolean): $m2c.hide is"
-            - "after step 4 (setBoolean): $m3c.hide is"
-            - "after step 4 (setBoolean): $c1.hide is"
-            - "after step 4 (setBoolean): $c2.hide is"
-            - "after step 4 (setBoolean): $c3.hide is"
-            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 4 (setBoolean): $p1.hide is'
+            - 'after step 4 (setBoolean): $p2.hide is'
+            - 'after step 4 (setBoolean): $m1c.hide is'
+            - 'after step 4 (setBoolean): $m2c.hide is'
+            - 'after step 4 (setBoolean): $m3c.hide is'
+            - 'after step 4 (setBoolean): $c1.hide is'
+            - 'after step 4 (setBoolean): $c2.hide is'
+            - 'after step 4 (setBoolean): $c3.hide is'
             - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 5 (setBoolean): shows"
-            - "after step 5 (setBoolean): $p1.hide is"
-            - "after step 5 (setBoolean): $p2.hide is"
-            - "after step 5 (setBoolean): $p3.hide is"
-            - "after step 5 (setBoolean): $m1c.hide is"
-            - "after step 5 (setBoolean): $m2c.hide is"
-            - "after step 5 (setBoolean): $m3c.hide is"
-            - "after step 5 (setBoolean): $c1.hide is"
-            - "after step 5 (setBoolean): $c2.hide is"
-            - "after step 5 (setBoolean): $c3.hide is"
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 5 (setBoolean): shows'
+            - 'after step 5 (setBoolean): $p1.hide is'
+            - 'after step 5 (setBoolean): $p2.hide is'
+            - 'after step 5 (setBoolean): $p3.hide is'
+            - 'after step 5 (setBoolean): $m1c.hide is'
+            - 'after step 5 (setBoolean): $m2c.hide is'
+            - 'after step 5 (setBoolean): $m3c.hide is'
+            - 'after step 5 (setBoolean): $c1.hide is'
+            - 'after step 5 (setBoolean): $c2.hide is'
+            - 'after step 5 (setBoolean): $c3.hide is'
             - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 6 (reload): shows"
-            - "after step 6 (reload): $p1.hide is"
-            - "after step 6 (reload): $p2.hide is"
-            - "after step 6 (reload): $p3.hide is"
-            - "after step 6 (reload): $m1c.hide is"
-            - "after step 6 (reload): $m2c.hide is"
-            - "after step 6 (reload): $m3c.hide is"
-            - "after step 6 (reload): $c1.hide is"
-            - "after step 6 (reload): $c2.hide is"
-            - "after step 6 (reload): $c3.hide is"
-            - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 6 (reload): shows'
+            - 'after step 6 (reload): $p1.hide is'
+            - 'after step 6 (reload): $p2.hide is'
+            - 'after step 6 (reload): $p3.hide is'
+            - 'after step 6 (reload): $m1c.hide is'
+            - 'after step 6 (reload): $m2c.hide is'
+            - 'after step 6 (reload): $m3c.hide is'
+            - 'after step 6 (reload): $c1.hide is'
+            - 'after step 6 (reload): $c2.hide is'
+            - 'after step 6 (reload): $c3.hide is'
             - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 7 (setBoolean): $p2.hide is"
-            - "after step 7 (setBoolean): $p3.hide is"
-            - "after step 7 (setBoolean): $m1c.hide is"
-            - "after step 7 (setBoolean): $m2c.hide is"
-            - "after step 7 (setBoolean): $m3c.hide is"
-            - "after step 7 (setBoolean): $c1.hide is"
-            - "after step 7 (setBoolean): $c2.hide is"
-            - "after step 7 (setBoolean): $c3.hide is"
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 7 (setBoolean): $p2.hide is'
+            - 'after step 7 (setBoolean): $p3.hide is'
+            - 'after step 7 (setBoolean): $m1c.hide is'
+            - 'after step 7 (setBoolean): $m2c.hide is'
+            - 'after step 7 (setBoolean): $m3c.hide is'
+            - 'after step 7 (setBoolean): $c1.hide is'
+            - 'after step 7 (setBoolean): $c2.hide is'
+            - 'after step 7 (setBoolean): $c3.hide is'
             - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 8 (setBoolean): $p3.hide is"
-            - "after step 8 (setBoolean): $m1c.hide is"
-            - "after step 8 (setBoolean): $m2c.hide is"
-            - "after step 8 (setBoolean): $m3c.hide is"
-            - "after step 8 (setBoolean): $c1.hide is"
-            - "after step 8 (setBoolean): $c2.hide is"
-            - "after step 8 (setBoolean): $c3.hide is"
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 8 (setBoolean): $p3.hide is'
+            - 'after step 8 (setBoolean): $m1c.hide is'
+            - 'after step 8 (setBoolean): $m2c.hide is'
+            - 'after step 8 (setBoolean): $m3c.hide is'
+            - 'after step 8 (setBoolean): $c1.hide is'
+            - 'after step 8 (setBoolean): $c2.hide is'
+            - 'after step 8 (setBoolean): $c3.hide is'
             - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 9 (setBoolean): $p3.hide is"
-            - "after step 9 (setBoolean): $m1c.hide is"
-            - "after step 9 (setBoolean): $m2c.hide is"
-            - "after step 9 (setBoolean): $m3c.hide is"
-            - "after step 9 (setBoolean): $c1.hide is"
-            - "after step 9 (setBoolean): $c2.hide is"
-            - "after step 9 (setBoolean): $c3.hide is"
-            - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 9 (setBoolean): $p3.hide is'
+            - 'after step 9 (setBoolean): $m1c.hide is'
+            - 'after step 9 (setBoolean): $m2c.hide is'
+            - 'after step 9 (setBoolean): $m3c.hide is'
+            - 'after step 9 (setBoolean): $c1.hide is'
+            - 'after step 9 (setBoolean): $c2.hide is'
+            - 'after step 9 (setBoolean): $c3.hide is'
             - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 10 (setBoolean): $p3.hide is"
-            - "after step 10 (setBoolean): $m1c.hide is"
-            - "after step 10 (setBoolean): $m2c.hide is"
-            - "after step 10 (setBoolean): $m3c.hide is"
-            - "after step 10 (setBoolean): $c1.hide is"
-            - "after step 10 (setBoolean): $c2.hide is"
-            - "after step 10 (setBoolean): $c3.hide is"
-            - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 10 (setBoolean): $p3.hide is'
+            - 'after step 10 (setBoolean): $m1c.hide is'
+            - 'after step 10 (setBoolean): $m2c.hide is'
+            - 'after step 10 (setBoolean): $m3c.hide is'
+            - 'after step 10 (setBoolean): $c1.hide is'
+            - 'after step 10 (setBoolean): $c2.hide is'
+            - 'after step 10 (setBoolean): $c3.hide is'
             - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 11 (setBoolean): shows"
-            - "after step 11 (setBoolean): $m1c.hide is"
-            - "after step 11 (setBoolean): $m2c.hide is"
-            - "after step 11 (setBoolean): $m3c.hide is"
-            - "after step 11 (setBoolean): $c1.hide is"
-            - "after step 11 (setBoolean): $c2.hide is"
-            - "after step 11 (setBoolean): $c3.hide is"
-            - 'after step 11 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 11 (setBoolean): shows'
+            - 'after step 11 (setBoolean): $m1c.hide is'
+            - 'after step 11 (setBoolean): $m2c.hide is'
+            - 'after step 11 (setBoolean): $m3c.hide is'
+            - 'after step 11 (setBoolean): $c1.hide is'
+            - 'after step 11 (setBoolean): $c2.hide is'
+            - 'after step 11 (setBoolean): $c3.hide is'
             - 'after step 11 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 11 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
 ```
 
 ```yaml case
@@ -2178,13 +2154,6 @@ steps:
       name: a
       value: "3"
       expect: { shows: "[3] y = 3 x" }
-expectedFailures:
-    cells:
-        ref: "#3808"
-        reason: "the line's equation shows rescaled (0 = -0.4 x + 0.2 y)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case

@@ -76,7 +76,7 @@ impl<'a> SourceReader<'a> {
                         _ => &entries[..],
                     };
                     out.push(GivenPoint::Tuple(
-                        self.point_from_entries(ar, entries, src)?,
+                        self.point_from_entries(ar, t, entries, src)?,
                     ));
                 }
                 Token::Comma => i += 1,
