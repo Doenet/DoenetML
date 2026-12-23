@@ -50,6 +50,17 @@ spec! {
         diagnostics["doenet-w0248"]
     }
 
+    case "a card's text, and what a card sort reads back as the current core's" {
+        doenet r#"<cardSort name="s" shuffleOrder="false">
+                    <pile><card name="c1">a <em>big</em> cat</card><card>b</card></pile>
+                    <card>c</card>
+                  </cardSort>
+                  <boolean name="d">$s.disableAfterCorrect</boolean>
+                  <integer name="g">$s.displayDigitsForResponses</integer>
+                  <boolean name="l">$s.labelIsName</boolean>"#;
+        expect { "c1.text" = "a big cat", "d.value" = 0, "g.value" = 10, "l.value" = 0 }
+    }
+
     case "partial credit is the share of cards that would not have to move" {
         doenet r#"<cardSort name="s" shuffleOrder="false" matchPartial showItemFeedback>
                     <pile><card>a1</card><card>a2</card><card>a3</card></pile>
