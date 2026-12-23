@@ -295,6 +295,38 @@ steps:
               - { name: p, shows: "[] [3]" }
 ```
 
+```yaml case
+name: a function of two variables, its variables, a coefficient, the initial value and the count from math inputs
+doenetML: |
+    <mathInput name="x" prefill="x"/><mathInput name="y" prefill="y"/><mathInput name="a" prefill="3"/><mathInput name="u" prefill="(2,1)"/><mathInput name="n" prefill="2"/>
+    <setup>
+      <function name="f" variables="$x $y" simplify>($a$x-2$y, $x+4$y)</function>
+      <functionIterates name="fi" function="$f" initialValue="$u" numIterates="$n"/>
+    </setup>
+    <p name="p">$fi.iterates</p>
+expect: { showsOf: [{ name: p, shows: "( 4, 6 ), ( 0, 28 )" }] }
+steps:
+    - { do: typeMath, name: x, value: q, expect: { showsOf: [{ name: p, shows: "( 4, 6 ), ( 0, 28 )" }] } }
+    - { do: typeMath, name: a, value: "-4", expect: { showsOf: [{ name: p, shows: "( -10, 6 ), ( 28, 14 )" }] } }
+    - { do: typeMath, name: u, value: "(-8,9)", expect: { showsOf: [{ name: p, shows: "( 14, 28 ), ( -112, 126 )" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "( 14, 28 ), ( -112, 126 ), ( 196, 392 )" }] } }
+expectedFailures:
+    cells:
+        ref: "#4404"
+        reason: "one variable is read from the two references"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+            - "after step 3 (typeMath): p shows"
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+            - "after step 4 (typeMath): p shows"
+            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+```
+
 ## Read as numbers
 
 ### functionIterates.number-list: the iterates in a number list are one entry each, displayed by the list
@@ -456,7 +488,8 @@ expectedFailures:
 
 **Statement.** A function whose variables are as many as its outputs (`variables="u v"`, a
 formula `(v, u+v)`) iterates from an initial value with that many entries, a tuple: each iterate is
-a tuple. An iterate is read as a point wherever a point is read: a point's content, an extend, a
+a tuple. A vector in angle brackets, as the formula or the initial value, iterates as the tuple does
+(point.coordinates); the initial value itself, in `allIteratesWithInitial`, is shown as written. An iterate is read as a point wherever a point is read: a point's content, an extend, a
 repeat's value (`point.coordinates`); or one entry at a time (`$x[1]`).
 
 ```yaml case
@@ -521,6 +554,43 @@ expectedFailures:
             - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\">$fi.finalIterate</point>"'
             - 'after the load: unexpected error doenet-e0065 at "<point name=\"Q\" extend=\"$fi[1]\"/>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"R\">$t</point>"'
+```
+
+```yaml case
+name: a formula and an initial value written as vectors in angle brackets iterate as tuples do, and the initial value is shown as written
+doenetML: |
+    <mathInput name="u" prefill="⟨2,1⟩"/><mathInput name="a" prefill="3"/><mathInput name="n" prefill="2"/>
+    <setup>
+      <function name="f" variables="x y" simplify>⟨$a x-2y, x+4y⟩</function>
+      <functionIterates name="fi" function="$f" initialValue="$u" numIterates="$n"/>
+      <function name="g" variables="x y">(y, x+y)</function>
+      <functionIterates name="gi" function="$g" initialValue="⟨1,1⟩" numIterates="2"/>
+    </setup>
+    <p name="p">$fi.iterates</p>
+    <p name="q">$gi.iterates|$gi.allIteratesWithInitial</p>
+expect: { showsOf: [{ name: p, shows: "(4, 6), (0, 28)" }, { name: q, shows: "(1, 2), (2, 3)|\\langle 1, 1 \\rangle, (1, 2), (2, 3)" }] }
+steps:
+    - { do: typeMath, name: u, value: "\\langle -8,9 \\rangle", expect: { showsOf: [{ name: p, shows: "(-42, 28), (-182, 70)" }] } }
+    - { do: typeMath, name: a, value: "-4", expect: { showsOf: [{ name: p, shows: "(14, 28), (-112, 126)" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "(14, 28), (-112, 126), (196, 392)" }] } }
+expectedFailures:
+    cells:
+        ref: "#4401"
+        reason: "a vector in angle brackets is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+            - 'after the load: unexpected error cells-bad-math at "<functionIterates name=\"gi\"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<functionIterates name=\"gi\"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+            - 'after step 2 (typeMath): unexpected error cells-bad-math at "<functionIterates name=\"gi\"'
+            - "after step 3 (typeMath): p shows"
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+            - 'after step 3 (typeMath): unexpected error cells-bad-math at "<functionIterates name=\"gi\"'
 ```
 
 ## Attributes
@@ -861,16 +931,45 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
     cells:
-        ref: "#3444, #4299"
-        reason: "a tuple from a math input is refused: an error at the whole tag, and one blank iterate"
+        ref: "#4299"
+        reason: "an initial value of another size gives iterates of blank pairs, not blanks, with no info"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<functionIterates name=\"fi\"'
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<functionIterates name=\"fi\"'
             - "after step 2 (typeMath): p shows"
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<functionIterates name=\"fi\"'
+```
+
+```yaml case
+name: a formula, variables and an initial value from math inputs, blank with an info until all three have one size
+doenetML: |
+    <mathInput list name="vars" prefill="x,y"/><mathInput name="k" prefill="(xy, x+y)"/><mathInput name="u" prefill="(2,1)"/>
+    <setup>
+      <function name="f" variables="$vars">$k</function>
+      <functionIterates name="fi" function="$f" initialValue="$u" numIterates="2"/>
+    </setup>
+    <p name="p">[$fi.iterates]</p>
+expect: { showsOf: [{ name: p, shows: "[( 2, 3 ), ( 6, 5 )]" }] }
+steps:
+    - { do: typeMath, name: k, value: "(xy, x+yz, x-z)", expect: { showsOf: [{ name: p, shows: "[＿, ＿]" }], diagnostics: [{ level: info, marks: function="$f" }] } }
+    - { do: typeMath, name: vars, value: "x,y,z", expect: { showsOf: [{ name: p, shows: "[＿, ＿]" }], diagnostics: [{ level: info, marks: function="$f" }] } }
+    - { do: typeMath, name: u, value: "(2,1,-4)", expect: { showsOf: [{ name: p, shows: "[( 2, -2, 6 ), ( -4, -10, -4 )]" }] } }
+expectedFailures:
+    js:
+        ref: "#4292"
+        reason: "no info for an initial value of another size"
+        fails:
+            - 'after step 2 (typeMath): no info at "function=\"$f\""'
+    cells:
+        ref: "#4404, #4299"
+        reason: "one variable is read from the reference, and the iterates are blank with no info"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): no info at "function=\"$f\""'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): no info at "function=\"$f\""'
+            - "after step 3 (typeMath): p shows"
 ```
 
 ## Open items

@@ -56,7 +56,8 @@ symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is a type mix: `false
 (VALUES-1.4). So are two booleans with nothing between them, written in place
 (`<boolean>true</boolean><boolean>false</boolean>`) or by reference (`$a$b`): they are read as a
 product, and each boolean as an operand is a type mix, so the `<boolean>` is `false`, with a warning
-at each of them (VALUES-1.4).
+at each of them (VALUES-1.4). Such a pair compared with a value (`$a$b = true`) is no value, so the
+comparison is `false` (VALUES-1.3), with the same warnings.
 
 ```yaml case
 name: true and false in any case, with spaces around them
@@ -143,6 +144,40 @@ expectedFailures:
             - 'after the load: no warning at "<boolean>false</boolean>"'
             - 'after the load: no warning at "<boolean>true</boolean>"'
             - 'after the load: no warning at "$b"'
+```
+
+```yaml case
+name: two booleans with nothing between them compared with a value make the comparison false, with the same warnings
+doenetML: |
+    <boolean name="a">true</boolean><boolean name="b">false</boolean><boolean name="f">false</boolean>
+    <p><boolean>$a$b = true</boolean>|<boolean>$a$b = false</boolean>|<boolean>$f$f = false</boolean>|<boolean>$a$a = true</boolean></p>
+expect:
+    shows: "true false false false|false|false|false"
+    diagnostics:
+        - { level: warning, marks: $a }
+        - { level: warning, marks: $b }
+        - { level: warning, marks: $a }
+        - { level: warning, marks: $b }
+        - { level: warning, marks: $f }
+        - { level: warning, marks: $f }
+        - { level: warning, marks: $a }
+        - { level: warning, marks: $a }
+expectedFailures:
+    js:
+        ref: "#4393, #2854"
+        reason: "true, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$a"'
+            - 'after the load: no warning at "$b"'
+            - 'after the load: no warning at "$f"'
+    cells:
+        ref: "#4368"
+        reason: "a warning only at the first boolean of each pair"
+        fails:
+            - 'after the load: no warning at "$b"'
+            - 'after the load: no warning at "$f"'
+            - 'after the load: no warning at "$a"'
 ```
 
 ### boolean.logic: `not`, `and` and `or`, with brackets; a comparison groups first, then `not`, then `and`, then `or`
@@ -882,6 +917,37 @@ doenetML: |
     <p><boolean><list>1 2</list> = <list>1, 2</list></boolean>|<boolean><list>1 2</list> = <list>2 1</list></boolean>|<boolean><list unordered>1 2</list> = <list>2 1</list></boolean>|<boolean unorderedCompare><list>1 2</list> = <list>2 1</list></boolean>|<boolean><list></list> = <list>1</list></boolean>|<boolean><list>1 2</list> = <sequence from="1" to="2"/></boolean></p>
     <p><boolean><list type="text">a b</list> = <list type="text">b a</list></boolean>|<boolean><list type="text" unordered>a b</list> = <list type="text">b a</list></boolean>|<boolean><list type="boolean">true false</list> = <list type="boolean">true false</list></boolean></p>
 expect: { shows: "true|false|true|true|false|true false|true|true" }
+```
+
+```yaml case
+principle: [VALUES-2.3, VALUES-1.2]
+name: a blank entry from an index past the end counts, so a list holding one doesn't equal the list without it
+doenetML: |
+    <p><list name="n" type="number">3</list> <list name="m" type="math">x</list> <list name="t" type="text">dog</list> <number name="five">5</number></p>
+    <p><boolean><list type="number">$n[$five] 3</list> = <list type="number">3</list></boolean>|<boolean><list type="math">$m[$five] x</list> = <list type="math">x</list></boolean>|<boolean><list type="text">$t[$five] dog</list> = <list type="text">dog</list></boolean></p>
+expect:
+    shows: "3 x dog 5 false|false|false"
+    diagnostics:
+        - { level: info, marks: "$n[$five]" }
+        - { level: info, marks: "$m[$five]" }
+        - { level: info, marks: "$t[$five]" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
+        fails:
+            - 'after the load: no info at "$n[$five]"'
+            - 'after the load: no info at "$m[$five]"'
+            - 'after the load: no info at "$t[$five]"'
+    cells:
+        ref: "#3536"
+        reason: "a list in a boolean is unsupported: each boolean is an error, and there is no info"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "$n[$five]"'
+            - 'after the load: no info at "$m[$five]"'
+            - 'after the load: no info at "$t[$five]"'
+            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case

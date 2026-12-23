@@ -20,14 +20,18 @@ impl Seal<'_> {
             {
                 continue;
             }
-            for step in &r.steps {
+            for (k, step) in r.steps.iter().enumerate() {
                 if let Step::Iface(cid, id) = step {
+                    let text = self.names.path_text(id);
                     let def = &mut self.choice_seals[cid.index()];
                     if let std::collections::hash_map::Entry::Vacant(v) =
                         def.used_at.entry(id.clone())
                     {
                         v.insert(IfaceIdx::from_index(def.used.len()));
-                        def.used.push(self.names.path_text(id));
+                        def.used.push(text.clone());
+                    }
+                    if !matches!(r.steps.get(k + 1), Some(Step::Item(Collection::Picks, _))) {
+                        def.read_whole.insert(text);
                     }
                 }
             }
@@ -161,7 +165,8 @@ impl Seal<'_> {
             for name in &self.choice_seals[cid].used {
                 match iface.get(name) {
                     Some((component_type, _))
-                        if !component_type.copyable() || component_type.symbolic() =>
+                        if (!component_type.copyable() || component_type.symbolic())
+                            && self.choice_seals[cid].read_whole.contains(name) =>
                     {
                         failure = Some(Error::Unsupported(format!(
                             "a <{}> in a branch interface ('{name}')",

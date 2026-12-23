@@ -6,7 +6,8 @@ cases that check it, run on the JavaScript core and the cells core.
 
 What it shares with the other list operators is the principles': its items are found as a
 `<list>`'s are, and a wrapper of several is one item it can't add, an error at load at the tag
-(LISTS-2.5); its result is a list, which an index reads and whose `numItems` is its own (LISTS-1.2,
+(LISTS-2.5); an item of another value type, such as a `<text>`, converts as in a `<list>` with
+`type` written, with no error (LISTS-2.5, LISTS-2.8); its result is a list, which an index reads and whose `numItems` is its own (LISTS-1.2,
 LISTS-1.3); a blank item is held as a part of a math result (`1 + ＿`), and makes a
 number result a blank (VALUES-2.3).
 
