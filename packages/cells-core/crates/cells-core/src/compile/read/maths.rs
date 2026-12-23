@@ -1184,6 +1184,7 @@ impl SourceReader<'_> {
             (1..=k)
                 .map(|i| {
                     ar.push_ref(RefPlan {
+                        then: None,
                         hops: 0,
                         steps: vec![
                             Step::Elem(x),
