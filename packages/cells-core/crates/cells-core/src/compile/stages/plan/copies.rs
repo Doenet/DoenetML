@@ -44,18 +44,20 @@ impl<'a> Planning<'a> {
                 component_type: component_type.tag().into(),
             });
         }
-        // A text made from a value that is no text (REFERENCES-2.2), by an
-        // extend or a copy (COPIES-1.8): planned as one with the value
-        // written in it, which shows it.
+        // A text made from a value (REFERENCES-2.2), by an extend or a copy
+        // (COPIES-1.8): planned as one with the value written in it, which
+        // shows it, and reads its words and characters (#2988). A linked
+        // extend of a text's own value too; a copy of one is a seed below.
         if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
             && component_type
                 .prop_defs()
                 .get(value)
                 .is_some_and(|d| d.text)
-            && !matches!(
-                self.rd.ref_value_kind(&self.ar, t, p),
-                Some(ValueKind::Text) | None
-            )
+            && match self.rd.ref_value_kind(&self.ar, t, p) {
+                None => false,
+                Some(ValueKind::Text) => !self.rd.own_row(t, e).copy.unlinked(),
+                Some(_) => true,
+            }
             && component_type.def().children.kind == ChildrenKind::Value
         {
             return self.plan_extend_prop_as_children(t, e, p);

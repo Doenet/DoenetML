@@ -137,9 +137,9 @@ component! {
 /// (a place that names none, or one given before, is passed over), 0 when
 /// it is not among them, so the input reports them in the order given, as
 /// the current core keeps them; else `selectedIndex` is requested the
-/// first place, 0 (none) for none. The current core also passes over a
-/// disabled choice's place; a `disabled` choice is refused at load here,
-/// so none is.
+/// first place, 0 (none) for none. A disabled choice's place is passed
+/// over, as the current core passes it: choosing it alone changes
+/// nothing.
 fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let changed = view.request(Props::AT.valueChanged, 1.0);
     let choices: Vec<CompIdx> = view
