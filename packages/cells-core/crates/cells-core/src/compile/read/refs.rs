@@ -787,7 +787,22 @@ impl<'a> SourceReader<'a> {
                 Err(e) => Err(e),
             };
         }
+        // A reference whose walk reaches itself again names itself through
+        // a list's item (#4579): a cycle, not an endless walk.
+        if ar.walking.contains(&key) {
+            return Err(Error::Cycle(format!(
+                "${}",
+                self.dast
+                    .macro_path(m)
+                    .iter()
+                    .map(|&p| self.dast.strings.get(p))
+                    .collect::<Vec<_>>()
+                    .join(".")
+            )));
+        }
+        ar.walking.push(key);
         let r = self.walk_ref(ar, t, scope, m);
+        ar.walking.pop();
         if ar.walks.is_some() {
             let walked = match &r {
                 Ok(p) => {
