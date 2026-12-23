@@ -490,7 +490,7 @@ expect:
         - { ref: $c3, value: "z+1" }
 expectedFailures:
     js:
-        ref: "C4D-4"
+        ref: "#4765"
         reason: "a copy of a math substitute written with type text is the math's value as text, y + 1, not the source's content read as text"
         fails:
             - "after the load: $c2 is"
@@ -2373,7 +2373,7 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "yesmore" }] } }
 expectedFailures:
     js:
-        ref: "C4D-3"
+        ref: "#4764"
         reason: "the written child makes a case of its own, shown while b is false, and the source's case keeps its own condition"
         fails:
             - "after the load: q shows"
@@ -2624,7 +2624,7 @@ steps:
     - { do: setBoolean, name: bl, value: true, expect: { showsOf: [{ name: u, shows: "true false true true false|true true" }] } }
 expectedFailures:
     cells:
-        ref: "#2982, #4597, #4747, #4749, C4D-5"
+        ref: "#2982, #4597, #4747, #4749, #4766"
         reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a point or from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; unordered from a reference on a math is an error (e0090); the extend of a copy of a copy of the list shows 0, 1"
         fails:
             - 'after step 1 (setBoolean): pb shows'

@@ -4809,7 +4809,7 @@ steps:
     - { do: reload, expect: { showsOf: *m1, diagnostics: *m1d } }
 expectedFailures:
     js:
-        ref: "C4D-1"
+        ref: "#4762"
         reason: "a group made from a module or a substitute is no error: it shows what they show"
         fails:
             - "after the load: q shows"
@@ -4863,7 +4863,7 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c1 } }
 expectedFailures:
     js:
-        ref: "C4D-2"
+        ref: "#4763"
         reason: "a group made from one pick of a chooser that picks several is no error: it shows the pick"
         fails:
             - "after the load: q shows"

@@ -143,7 +143,7 @@ expect:
         - { level: warning, marks: '<textList name="c2" copy="$m2"/>', code: doenet-w0267 }
 expectedFailures:
     cells:
-        ref: "C4D-5, C4D-6"
+        ref: "#4766, #4767"
         reason: "the extend of the list of maths shows 0, 1; a copy by a typed list tag of another type is an error (e0065)"
         fails:
             - "after the load: q shows"
