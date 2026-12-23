@@ -263,6 +263,14 @@ spec! {
     // it, read as its `splitSymbols`, `functionSymbols` and
     // `parseScientificNotation` say where they write none, as the current
     // core's maths take their parent's; its `format` they don't take.
+    // Its functionSymbols read back as the current core's text list.
+    case "its functionSymbols read back as written, else f, g" {
+        doenet r#"<sum name="s" functionSymbols="h  k,m">1 2</sum><abs name="a">x</abs>
+                  <mathInput name="mi" functionSymbols="h k"><label>m</label></mathInput>
+                  <text name="t">$s.functionSymbols | $a.functionSymbols | $mi.functionSymbols</text>"#;
+        expect { "t.value" = "h  k, m | f, g | h, k" }
+    }
+
     case "its operands read as its splitSymbols and functionSymbols say" {
         doenet r#"<sum name="a" splitSymbols="false">xy 2</sum><sum name="b">xy 2</sum>
                   <product name="c" functionSymbols="h">h(x) 2</product>

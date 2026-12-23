@@ -60,6 +60,9 @@ pub(crate) struct Echo {
     /// where that is no number (`valueOnNaN="0"`, as the current core's
     /// `layer`).
     pub(crate) integer: bool,
+    /// A list of words (`functionSymbols`): what is written as the
+    /// current core shows its text list ([`words_shown`]).
+    pub(crate) words: bool,
 }
 
 impl Echo {
@@ -208,6 +211,7 @@ const fn echo(of: &'static [ComponentType], name: &'static str, default: &'stati
             default,
             choices: None,
             integer: false,
+            words: false,
         }),
         up: None,
     }
@@ -222,6 +226,31 @@ const fn echo_integer(
     let mut row = echo(of, name, default);
     if let Some(echo) = row.echo.as_mut() {
         echo.integer = true;
+    }
+    row
+}
+
+/// A list of words as the current core's text list shows it (ADR 0041,
+/// decision 9): split at commas when there are any, each trimmed, else at
+/// spaces; joined with `, `.
+pub(crate) fn words_shown(text: &str) -> String {
+    let words: Vec<&str> = if text.contains(',') {
+        text.split(',').map(str::trim).collect()
+    } else {
+        text.split_whitespace().collect()
+    };
+    words.join(", ")
+}
+
+/// The row of a word-list echo ([`Echo::words`]) of `of` named `name`.
+const fn echo_words(
+    of: &'static [ComponentType],
+    name: &'static str,
+    default: &'static str,
+) -> Derived {
+    let mut row = echo(of, name, default);
+    if let Some(echo) = row.echo.as_mut() {
+        echo.words = true;
     }
     row
 }
@@ -241,6 +270,7 @@ const fn echo_choice(
             default: super::define::choice_value(choices[0]),
             choices: Some(choices),
             integer: false,
+            words: false,
         }),
         up: None,
     }
@@ -1080,6 +1110,34 @@ pub(crate) const DERIVED: &[Derived] = &[
     // the types whose planner does not plan them: each row on every type
     // it lists. A list, a size or a math (`functionSymbols`,
     // `assumptions`, `width`) is no echo.
+    // The function symbols the operators over math and a math input
+    // read their text with (`over_math::reading`, `math_input`), as
+    // written, else `f, g`.
+    echo_words(
+        &[
+            ComponentType::Abs,
+            ComponentType::Sign,
+            ComponentType::Floor,
+            ComponentType::Ceil,
+            ComponentType::Round,
+            ComponentType::SetSmallToZero,
+            ComponentType::Sum,
+            ComponentType::Product,
+            ComponentType::Mean,
+            ComponentType::Median,
+            ComponentType::Min,
+            ComponentType::Max,
+            ComponentType::Mod,
+            ComponentType::Gcd,
+            ComponentType::Lcm,
+            ComponentType::Count,
+            ComponentType::Variance,
+            ComponentType::StandardDeviation,
+            ComponentType::MathInput,
+        ],
+        "functionSymbols",
+        "f, g",
+    ),
     echo_choice(MATH_OPERATORS, "format", &["text", "latex"]),
     echo_choice(
         MATH_OPERATORS,
@@ -1322,6 +1380,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             default: "false",
             choices: None,
             integer: false,
+            words: false,
         }),
         up: None,
     },
