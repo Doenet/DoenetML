@@ -1,4 +1,4 @@
 its layout attributes are presentation: cells 10 · essential 0 · constant 10 · instrs 0 · components 10
 a reference in a layout attribute is refused: cells 8 · essential 0 · constant 8 · instrs 0 · components 5
-a row's header follows a reference: cells 11 · essential 2 · constant 9 · instrs 0 · components 5
+a row's header follows a reference: cells 12 · essential 3 · constant 9 · instrs 0 · components 5
 an attribute nothing reads is an error, and the tag is made without it: cells 8 · essential 0 · constant 8 · instrs 0 · components 5
