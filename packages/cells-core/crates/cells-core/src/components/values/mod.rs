@@ -286,6 +286,19 @@ pub(crate) fn plan_list_as(
             component_type.tag()
         )));
     }
+    // An `<m>` among maths is the math its LaTeX writes, as a `<math>`
+    // reads it (#3163).
+    let entries: Vec<ListEntry> = if kind == EntryKind::Math {
+        entries
+            .into_iter()
+            .map(|entry| match entry {
+                ListEntry::Ref(p) => ListEntry::Ref(ctx.notation_math(p).unwrap_or(p)),
+                other => other,
+            })
+            .collect()
+    } else {
+        entries
+    };
     // A reference or an element child of another type than the list's
     // entries: converted, a type mix, or refused (`fit_entry`).
     let mut fits = Vec::with_capacity(entries.len());

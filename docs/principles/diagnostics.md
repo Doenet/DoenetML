@@ -2305,12 +2305,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$s.cellC1"'
             - 'after the load: no error at "$s.cellA3"'
-    cells:
-        ref: "#3367"
-        reason: "an address past the edge of a grid whose size the DoenetML fixes is no error: it reads as missing"
-        fails:
-            - 'after the load: no error at "$s.cellC1"'
-            - 'after the load: no error at "$s.cellA3"'
 ```
 
 ```yaml case
@@ -2338,10 +2332,10 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$s.cellC1"'
     cells:
-        ref: "#3367"
-        reason: "no info: an address past an edge that can change reads as missing, silently"
+        ref: "#3949"
+        reason: "the info is decided at compile, from the start and for good, as an index past a repeat's length read from an input is: it stays once the address is on the grid"
         fails:
-            - 'after the load: no info at "$s.cellC1"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s.cellC1"'
 ```
 
 ```yaml case

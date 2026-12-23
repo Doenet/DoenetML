@@ -174,6 +174,12 @@ pub(in crate::compile) struct Settled {
     /// outlining made of an index that is an expression (`$l[round($s+3)]`,
     /// CORE-REQUESTS row 134): the index reads its value, rounded.
     pub(in crate::compile) index_exprs: HashMap<(TemplateId, NodeId), ElemId>,
+    /// By the body template of a copy of a repeat that writes children of
+    /// its own (NAMES-1.4): the references written in those children, and
+    /// the iteration names the copy takes from its source, which they
+    /// don't see.
+    pub(in crate::compile) copy_written:
+        HashMap<TemplateId, (crate::fx::HashSet<NodeId>, Vec<ElemId>)>,
     /// By the hidden `<number>` of an expression index, the index's
     /// nodes: its content.
     pub(in crate::compile) index_expr_nodes: HashMap<(TemplateId, ElemId), Box<[NodeId]>>,

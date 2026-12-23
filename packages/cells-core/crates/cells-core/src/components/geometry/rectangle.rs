@@ -65,6 +65,8 @@ component! {
     alternate_names {
         centerX1: cx,
         centerX2: cy,
+        // A side for each vertex, as the current core counts them.
+        numSides: numVertices,
     }
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     // Its style overrides (ADR 0084), over its style's.

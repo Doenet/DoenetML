@@ -24,7 +24,8 @@ spec! {
         expect {
             "l.points" = [1, 3, 3, 7], "l.slope" = 2,
             "l.xIntercept" = -0.5, "l.yIntercept" = 1,
-            "l.coeffvar1" = 4, "l.coeffvar2" = -2, "l.coeff0" = 2,
+            // As the current core gives them: y1 - y2, x2 - x1, x1 y2 - x2 y1.
+            "l.coeffvar1" = -4, "l.coeffvar2" = 2, "l.coeff0" = -2,
         }
         // The whole line dragged: both points by the same shift.
         request { "l.point1" = (2, 3), "l.point2" = (4, 7) }
