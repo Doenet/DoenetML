@@ -1,11 +1,11 @@
-samples of a discrete uniform: cells 23 · essential 1 · constant 16 · instrs 2 · components 7
-one sample by default: cells 15 · essential 1 · constant 11 · instrs 3 · components 4
+samples of a discrete uniform: cells 18 · essential 1 · constant 11 · instrs 2 · components 7
+one sample by default: cells 14 · essential 1 · constant 10 · instrs 3 · components 4
 a sample count that is no whole number is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-the distribution's moments: cells 19 · essential 1 · constant 14 · instrs 2 · components 5
-a hypergeometric drawing the whole population (ADR 0079): cells 19 · essential 1 · constant 14 · instrs 2 · components 5
-a binomial is a fair trial by default (ADR 0079): cells 25 · essential 2 · constant 17 · instrs 4 · components 7
-a poisson's mean is 1 by default (ADR 0079): cells 23 · essential 2 · constant 15 · instrs 4 · components 7
-a log-normal with no spread is one value (ADR 0079): cells 21 · essential 2 · constant 14 · instrs 4 · components 6
-a normal mixture's moments, a single spread for every component (ADR 0079): cells 27 · essential 2 · constant 19 · instrs 4 · components 7
-parameters that describe no distribution are the current core's warning (ADR 0079): cells 16 · essential 1 · constant 13 · instrs 2 · components 3
-a normal mixture's lists of other lengths are its warning (ADR 0079): cells 13 · essential 1 · constant 10 · instrs 2 · components 3
+the distribution's moments: cells 16 · essential 1 · constant 11 · instrs 2 · components 5
+a hypergeometric drawing the whole population (ADR 0079): cells 16 · essential 1 · constant 11 · instrs 2 · components 5
+a binomial is a fair trial by default (ADR 0079): cells 21 · essential 2 · constant 13 · instrs 4 · components 7
+a poisson's mean is 1 by default (ADR 0079): cells 19 · essential 2 · constant 11 · instrs 4 · components 7
+a log-normal with no spread is one value (ADR 0079): cells 18 · essential 2 · constant 11 · instrs 4 · components 6
+a normal mixture's moments, a single spread for every component (ADR 0079): cells 23 · essential 2 · constant 15 · instrs 4 · components 7
+parameters that describe no distribution are the current core's warning (ADR 0079): cells 15 · essential 1 · constant 12 · instrs 2 · components 3
+a normal mixture's lists of other lengths are its warning (ADR 0079): cells 12 · essential 1 · constant 9 · instrs 2 · components 3

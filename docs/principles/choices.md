@@ -345,19 +345,6 @@ steps:
       expect: { shows: "[3] [0.01] |«c»| 3 true" }
     - do: reload
       expect: { shows: "[3] [0.01] |«c»| 3 true" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a numSamples from a reference is refused: an error box in place of the sampler"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
-            - "after step 3 (reload): shows"
-            - 'after step 3 (reload): unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
 ```
 
 ```yaml case
@@ -995,14 +982,6 @@ expect:
     references:
         - { ref: "$k[1]", value: 1.9999999999 }
         - { ref: "$k[2]", value: 2.9999999999 }
-expectedFailures:
-    cells:
-        ref: "#4385"
-        reason: "a count within floating point of a whole number is rounded up, and a sequence with no from starts a step before to's whole part, not at its fraction"
-        fails:
-            - "after the load: shows"
-            - "after the load: $k[1] is"
-            - "after the load: $k[2] is"
 ```
 
 ```yaml case
