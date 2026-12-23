@@ -117,6 +117,10 @@ pub(in crate::compile) struct Settled {
     /// records among them: before, a reference to an answer's one
     /// response can't yet tell whether it is the answer's own.
     pub(in crate::compile) answers_outlined: bool,
+    /// By (template, award), the award an award copy in an answer is
+    /// made from (`<award copy="$aw"/>`), in the same template: its
+    /// children type the answer as the written-out award's would (#3705).
+    pub(in crate::compile) award_sources: HashMap<(TemplateId, ElemId), ElemId>,
     /// The references in an answer's whens, by [`WhenRef`].
     pub(in crate::compile) when_refs: HashMap<WhenRef, RefId>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the
@@ -130,6 +134,11 @@ pub(in crate::compile) struct Settled {
     /// with the answer that owns it (ANSWERS-1.2).
     pub(in crate::compile) iteration_responses:
         HashMap<(TemplateId, ElemId), (ElemId, (TemplateId, ElemId))>,
+    /// By (template, answer), each `<repeat>` written in one of its
+    /// `<considerAsResponses>` (#3680): the repeat, its body template, and
+    /// each reference its body makes with the `response` made for it in
+    /// that template, a response per iteration.
+    pub(in crate::compile) considered_repeats: HashMap<(TemplateId, ElemId), Vec<ConsideredRepeat>>,
     /// By (template, answer), the inputs outside it that name it with
     /// `forAnswer` (ADR 0094), in document order, each with a reference to
     /// it from the answer: its inputs, a response each.
@@ -155,8 +164,30 @@ pub(in crate::compile) struct Settled {
     /// element's node: an attribute resolves as if it were written in a
     /// child of its tag (NAMES-2.1).
     pub(in crate::compile) attr_owner: HashMap<NodeId, NodeId>,
+    /// The `<label>` children that are content, not presentation: written
+    /// in an element whose type joins its children's text and has no
+    /// label of its own (a `<text>`'s, CORE-REQUESTS row 122).
+    pub(in crate::compile) content_labels: crate::fx::HashSet<NodeId>,
+    /// The references to a `<description>` (`$d`), told from the source:
+    /// one name, no index or prop, every element of that name a
+    /// `<description>` (#4134). Each describes where it is written, as
+    /// `<description extend="$d"/>` would.
+    pub(in crate::compile) description_refs: crate::fx::HashSet<NodeId>,
     /// By (template, node), the element outlining made of the node.
     pub(in crate::compile) elem_at: HashMap<(TemplateId, NodeId), ElemId>,
+    /// By (template, first node of the index), the hidden `<number>`
+    /// outlining made of an index that is an expression (`$l[round($s+3)]`,
+    /// CORE-REQUESTS row 134): the index reads its value, rounded.
+    pub(in crate::compile) index_exprs: HashMap<(TemplateId, NodeId), ElemId>,
+    /// By the body template of a copy of a repeat that writes children of
+    /// its own (NAMES-1.4): the references written in those children, and
+    /// the iteration names the copy takes from its source, which they
+    /// don't see.
+    pub(in crate::compile) copy_written:
+        HashMap<TemplateId, (crate::fx::HashSet<NodeId>, Vec<ElemId>)>,
+    /// By the hidden `<number>` of an expression index, the index's
+    /// nodes: its content.
+    pub(in crate::compile) index_expr_nodes: HashMap<(TemplateId, ElemId), Box<[NodeId]>>,
     /// Every place that wants another place's type, resolved by the
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:
@@ -202,6 +233,11 @@ pub(in crate::compile) struct Record {
 /// A recorded cross-element read: the reader, and the reference to what it
 /// read.
 pub(in crate::compile) type Read = (TemplateId, ElemId, RefId);
+
+/// A `<repeat>` written in an answer's `<considerAsResponses>` (#3680):
+/// the repeat, its body template, and each reference its body makes with
+/// the `response` made for it in that template.
+pub(in crate::compile) type ConsideredRepeat = (ElemId, TemplateId, Vec<(RefId, ElemId)>);
 
 /// An input an answer's when reads, as `input_named` keys it: how many
 /// templates up, and which element.

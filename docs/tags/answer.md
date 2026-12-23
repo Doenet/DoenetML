@@ -632,16 +632,6 @@ steps:
     - { do: typeText, name: b, value: hello there, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 0.5 0" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a list of texts in an answer or an award is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\" matchPartial><list'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\"><award matchPartial><'
-            - 'after step 1 (typeText): Error: the cells bridge has no renderer action _error.'
-            - 'unexpected error cells-unsupported at "<award matchPartial><list type=\"text\">  hello there </list></award>"'
 ```
 
 ```yaml case
@@ -677,14 +667,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
+        reason: "a <list type=\"text\" isResponse> is recorded as one response per text, not one response holding the list"
         fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial><'
-            - 'unexpected error cells-unsupported at "<answer name=\"b\"><award matchPartial><'
-            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.'
-            - 'unexpected error cells-unsupported at "<when><list type=\"text\" isResponse>$ti1 $ti2</list> = <list type=\"text\">hello there</list></when>"'
-            - 'unexpected error cells-unsupported at "<when><list type=\"text\">$ti1 $ti2</list> = <list type=\"text\">hello there</list></when>"'
+            - "after step 7 (submit): $a.numSubmittedResponses is"
+            - "after step 7 (submit): $a.submittedResponse[2] is"
 ```
 
 ### answer.added-input: an answer with no input adds one of its type
@@ -1062,6 +1048,24 @@ steps:
     - { do: submit, name: n, expect: {} }
     - { do: submit, name: r, expect: {} }
     - { do: submit, name: e, expect: { showsOf: [{ name: cr, shows: "0 0 0 0 0" }] } }
+    - { do: typeMath, name: mi, value: '\sqrt[3]{-2}', expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: p, expect: {} }
+    - { do: submit, name: n, expect: {} }
+    - { do: submit, name: r, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: cr, shows: "1 1 1 1 0" }] } }
+    - { do: typeMath, name: mi, value: "2", expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: p, expect: {} }
+    - { do: submit, name: n, expect: {} }
+    - { do: submit, name: r, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: cr, shows: "0 0 0 0 0" }] } }
+    - { do: typeMath, name: mi, value: '-\sqrt[3]{2}', expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: p, expect: {} }
+    - { do: submit, name: n, expect: {} }
+    - { do: submit, name: r, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: cr, shows: "1 1 1 1 0" }] } }
 ```
 
 ### answer.conditions: an award's `<when>` may be any condition on the responses
@@ -1161,11 +1165,8 @@ expectedFailures:
         ref: "#3699"
         reason: "a chain of inequalities doesn't parse: the answers are refused"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a\"><mathInput name=\"m1\" />'
-            - 'unexpected error cells-bad-math at "<answer name=\"b\"><mathInput name=\"m2\" />'
-            - 'unexpected error cells-bad-math at "<answer name=\"c\"><mathInput name=\"m3\" />'
-            - 'after step 1 (typeMath): Error: "m1" does not resolve: notFound'
+            - "after step 18 (submit): shows"
+            - "after step 42 (submit): shows"
 ```
 
 ```yaml case
@@ -1398,6 +1399,10 @@ steps:
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) [1] [3] [graph: point] [answer] 0.6" } }
   - { do: typeMath, name: partialCriterion, value: "2", expect: {} }
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) [1] [2] [graph: point] [answer] 0" } }
+  - { do: drag, name: A, to: [-3, 9], expect: {} }
+  - { do: submit, name: a, expect: { shows: "(-4.1,7.4) [1] [2] [graph: point] [answer] 0.6" } }
+  - { do: drag, name: A, to: [-3.5, 8], expect: {} }
+  - { do: submit, name: a, expect: { shows: "(-4.1,7.4) [1] [2] [graph: point] [answer] 1" } }
 ```
 
 ```yaml case
@@ -1503,6 +1508,8 @@ steps:
     - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 0 }] } }
     - { do: typeMath, name: resp, value: "(2x-2)(x+1)/2", expect: {} }
     - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: resp, value: '\sqrt{x^2-1}^2', expect: {} }
+    - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 0 }] } }
 ```
 
 ```yaml case
@@ -1599,6 +1606,10 @@ steps:
     - { do: typeMath, name: resp, value: "(6x-6)(8x+8)/6", expect: {} }
     - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 0 }] } }
     - { do: typeMath, name: resp, value: "0.5(6x-6)(4x+4)/3", expect: {} }
+    - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: resp, value: "4x^2-4", expect: {} }
+    - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: resp, value: "(3x-3)(8x+8)/6", expect: {} }
     - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 1 }] } }
 ```
 
@@ -1883,6 +1894,12 @@ steps:
     - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 1 }] } }
     - { do: typeMath, name: resp, value: "(4x+8)(x+2)", expect: {} }
     - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: resp, value: '4\sqrt{x^2+4x+4}^2', expect: {} }
+    - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: resp, value: "4(x+2)^2", expect: {} }
+    - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: resp, value: '\sqrt{4x^2+16x+16}^2', expect: {} }
+    - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 0 }] } }
 ```
 
 ### answer.compare-settings: a comparison setting is written on the answer, an award or a `<when>`, and passes down
@@ -1992,8 +2009,16 @@ expectedFailures:
             - "after the load: shows"
             - 'no warning at "simplifyOnCompare'
             - 'no warning at "expandOnCompare'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"b\" expandOnCompare=\"true\">x^2+2x+1</'
             - "after step 8 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 5 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 6 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 8 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
 ```
 
 ```yaml case
@@ -2200,14 +2225,6 @@ steps:
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 1 0 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3640"
-        reason: "caseInsensitiveMatch on a math answer or an award is refused, and isn't read on a <when> (#3710)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><award>x+Y</award><award '
-            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -2246,15 +2263,6 @@ steps:
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 1 0 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3640"
-        reason: "caseInsensitiveMatch on an award is refused, and isn't read on a <when> (#3710)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer type=\"text\" name=\"c\"><award>'
-            - 'unexpected error cells-unsupported-attribute at "<when caseInsensitiveMatch>$ti = <text>Hello '
-            - "after step 3 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
 ```yaml case
@@ -2331,11 +2339,6 @@ expectedFailures:
         reason: "two empty lists aren't equal"
         fails:
             - "after step 5 (submit): shows"
-    cells:
-        ref: "#3536"
-        reason: "a list in a <when> is refused"
-        fails:
-            - 'after step 5 (submit): shows'
 ```
 
 ```yaml case
@@ -2495,6 +2498,10 @@ steps:
     - { do: submit, name: sc, expect: { showsOf: [{ name: cr, shows: "1" }] } }
     - { do: typeMath, name: resp, value: 5x^2+16, expect: {} }
     - { do: submit, name: sc, expect: { showsOf: [{ name: cr, shows: "0" }] } }
+    - { do: typeMath, name: resp, value: x^2+5+x^2+3x^2+11, expect: {} }
+    - { do: submit, name: sc, expect: { showsOf: [{ name: cr, shows: "1" }] } }
+    - { do: typeMath, name: resp, value: 1x^2+2-0x^2+3+3x^2+x^2+7+4, expect: {} }
+    - { do: submit, name: sc, expect: { showsOf: [{ name: cr, shows: "0" }] } }
 ```
 
 ```yaml case
@@ -2603,6 +2610,15 @@ steps:
     - { do: submit, name: n, expect: {} }
     - { do: submit, name: s2, expect: {} }
     - { do: submit, name: n2, expect: { showsOf: [{ name: cr, shows: "0 1 0 0" }] } }
+    - { do: typeMath, name: resp2, value: '(2x-3)(4-x) + \sin(x)^2+\cos(x)^2', expect: {} }
+    - { do: submit, name: s2, expect: {} }
+    - { do: submit, name: n2, expect: { showsOf: [{ name: cr, shows: "0 1 1 1" }] } }
+    - { do: typeMath, name: resp2, value: (2x-3)(4-x), expect: {} }
+    - { do: submit, name: s2, expect: {} }
+    - { do: submit, name: n2, expect: { showsOf: [{ name: cr, shows: "0 1 0 0" }] } }
+    - { do: typeMath, name: resp2, value: '-2x^2+11x-12 + \sin(x)^2+\cos(x)^2', expect: {} }
+    - { do: submit, name: s2, expect: {} }
+    - { do: submit, name: n2, expect: { showsOf: [{ name: cr, shows: "0 1 1 1" }] } }
 ```
 
 ```yaml case
@@ -2640,6 +2656,21 @@ steps:
     - { do: submit, name: x, expect: {} }
     - { do: submit, name: es, expect: {} }
     - { do: submit, name: xs, expect: { showsOf: [{ name: cr, shows: "0 0 0 0 0 0" }] } }
+    - { do: typeMath, name: resp2, value: '-5\exp(-t)', expect: {} }
+    - { do: submit, name: e, expect: {} }
+    - { do: submit, name: x, expect: {} }
+    - { do: submit, name: es, expect: {} }
+    - { do: submit, name: xs, expect: { showsOf: [{ name: cr, shows: "0 0 1 1 1 1" }] } }
+    - { do: typeMath, name: resp2, value: 5e^(-t), expect: {} }
+    - { do: submit, name: e, expect: {} }
+    - { do: submit, name: x, expect: {} }
+    - { do: submit, name: es, expect: {} }
+    - { do: submit, name: xs, expect: { showsOf: [{ name: cr, shows: "0 0 0 0 0 0" }] } }
+    - { do: typeMath, name: resp2, value: '-5/\exp(t)', expect: {} }
+    - { do: submit, name: e, expect: {} }
+    - { do: submit, name: x, expect: {} }
+    - { do: submit, name: es, expect: {} }
+    - { do: submit, name: xs, expect: { showsOf: [{ name: cr, shows: "0 0 1 1 1 1" }] } }
 ```
 
 ```yaml case
@@ -3083,6 +3114,11 @@ steps:
     - { do: submit, name: ansW, expect: {} }
     - { do: submit, name: ansF, expect: {} }
     - { do: submit, name: ansN, expect: { showsOf: [{ name: cr, shows: "1 1 1" }] } }
+    - { do: typeMath, name: m1, value: "(2,1)", expect: {} }
+    - { do: typeMath, name: m2, value: "(3,4)", expect: {} }
+    - { do: submit, name: ansW, expect: {} }
+    - { do: submit, name: ansF, expect: {} }
+    - { do: submit, name: ansN, expect: { showsOf: [{ name: cr, shows: "0.75 0.75 0" }] } }
 ```
 
 ```yaml case
@@ -3113,6 +3149,10 @@ steps:
     - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.5 0" }] } }
     - { do: typeMath, name: m1, value: "(1,2)", expect: {} }
     - { do: typeMath, name: m2, value: "(4,3)", expect: {} }
+    - { do: submit, name: ansP, expect: {} }
+    - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.75 0" }] } }
+    - { do: typeMath, name: m1, value: "(2,1)", expect: {} }
+    - { do: typeMath, name: m2, value: "(3,4)", expect: {} }
     - { do: submit, name: ansP, expect: {} }
     - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.75 0" }] } }
 expectedFailures:
@@ -3150,6 +3190,14 @@ steps:
     - { do: typeMath, name: m2, value: "(4,3)", expect: {} }
     - { do: submit, name: ansP, expect: {} }
     - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "1 1" }] } }
+    - { do: typeMath, name: m1, value: "2", expect: {} }
+    - { do: typeMath, name: m2, value: "3", expect: {} }
+    - { do: submit, name: ansP, expect: {} }
+    - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.5 0" }] } }
+    - { do: typeMath, name: m1, value: "(2,1)", expect: {} }
+    - { do: typeMath, name: m2, value: "(3,4)", expect: {} }
+    - { do: submit, name: ansP, expect: {} }
+    - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.75 0" }] } }
 ```
 
 ```yaml case
@@ -3171,12 +3219,18 @@ expectedFailures:
         reason: "numSignErrorsMatched is refused on an award (#2990), and an award has no creditAchieved (#3761)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<award name=\"aw2\" credit=\"0.5\" numSignErrorsMatched=\"1'
             - "after step 1 (typeMath): shows"
             - "after step 2 (submit): shows"
             - "after step 3 (typeMath): shows"
             - "after step 4 (submit): shows"
             - "after step 6 (submit): shows"
+            - "after the load: unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
+            - "after step 2 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
+            - "after step 3 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
+            - "after step 4 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
+            - "after step 5 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
+            - "after step 6 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
 ```
 
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
@@ -3281,6 +3335,14 @@ steps:
     - { do: typeMath, name: u, value: "(42.03, (32.01x+c)^3)", expect: {} }
     - { do: submit, name: o, expect: {} }
     - { do: submit, name: u, expect: { shows: "[answer] [answer] 0.5 1" } }
+    - { do: typeMath, name: o, value: "(42, (32.04x+c)^3)", expect: {} }
+    - { do: typeMath, name: u, value: "(42, (32.04x+c)^3)", expect: {} }
+    - { do: submit, name: o, expect: {} }
+    - { do: submit, name: u, expect: { shows: "[answer] [answer] 0.5 0.5" } }
+    - { do: typeMath, name: o, value: "(42.3, (32.01x+c)^3)", expect: {} }
+    - { do: typeMath, name: u, value: "(42.3, (32.01x+c)^3)", expect: {} }
+    - { do: submit, name: o, expect: {} }
+    - { do: submit, name: u, expect: { shows: "[answer] [answer] 0.5 0.5" } }
 ```
 
 ```yaml case
@@ -3324,6 +3386,14 @@ steps:
     - { do: typeMath, name: mi2, value: (32.01x+c)^3, expect: {} }
     - { do: submit, name: o, expect: {} }
     - { do: submit, name: u, expect: { showsOf: [{ name: cr, shows: "0.5 1" }] } }
+    - { do: typeMath, name: mi1, value: "42", expect: {} }
+    - { do: typeMath, name: mi2, value: (32.04x+c)^3, expect: {} }
+    - { do: submit, name: o, expect: {} }
+    - { do: submit, name: u, expect: { showsOf: [{ name: cr, shows: "0.5 0.5" }] } }
+    - { do: typeMath, name: mi1, value: "42.3", expect: {} }
+    - { do: typeMath, name: mi2, value: (32.01x+c)^3, expect: {} }
+    - { do: submit, name: o, expect: {} }
+    - { do: submit, name: u, expect: { showsOf: [{ name: cr, shows: "0.5 0.5" }] } }
 ```
 
 ```yaml case
@@ -3826,23 +3896,6 @@ steps:
     - { do: submit, name: ansPU, expect: {} }
     - { do: submit, name: ansS, expect: {} }
     - { do: submit, name: ansU, expect: { showsOf: [{ name: cr, shows: "0.667 0.333 0.667 0 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> referenced or written in a <when> is refused, so the answers are errors"
-        fails:
-            - "after the load: cr shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ansP\"><award><when matchPartial><list '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPEP\"><award><when matchPartial '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPU\"><award><when matchPartial><list '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansS\"><award><when><list type=\"text\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"ansU\"><award><when><list type=\"text\" '
-            - "after step 4 (submit): Error: the cells bridge has no renderer action _error."
-            - 'unexpected error cells-unsupported at "<when matchPartial><list type=\"text\">$x $y $z</list> = <list type=\"text\">x y z</list></when>"'
-            - 'unexpected error cells-unsupported at "<when matchPartial matchByExactPositions><list type=\"text\">$x $y $z</list> = <list type=\"text\">x y z</list></when>"'
-            - 'unexpected error cells-unsupported at "<when matchPartial><list type=\"text\" unordered>$x $y $z</list> = <list type=\"text\">x y z</list></when>"'
-            - 'unexpected error cells-unsupported at "<when><list type=\"text\">$x $y $z</list> = <list type=\"text\">x y z</list></when>"'
-            - 'unexpected error cells-unsupported at "<when><list type=\"text\" unordered>$x $y $z</list> = <list type=\"text\">x y z</list></when>"'
 ```
 
 ```yaml case
@@ -3906,39 +3959,46 @@ doenetML: |
     <answer name="ansP"><award matchPartial><when>$m1 = (1,2) and $m2 = <math unordered>(3,4)</math></when></award></answer>
     <answer name="ansB"><award matchPartial><when>$m1 = (1,2) and <boolean unorderedCompare>$m2 = (3,4)</boolean></when></award></answer>
     <answer name="ansS"><award><when>$m1 = (1,2) and $m2 = <math unordered>(3,4)</math></when></award></answer>
-    <p name="cr">$ansP.creditAchieved $ansB.creditAchieved $ansS.creditAchieved</p>
-expect: { showsOf: [{ name: cr, shows: "0 0 0" }] }
+    <answer name="ansBS"><award><when>$m1 = (1,2) and <boolean unorderedCompare>$m2 = (3,4)</boolean></when></award></answer>
+    <p name="cr">$ansP.creditAchieved $ansB.creditAchieved $ansS.creditAchieved $ansBS.creditAchieved</p>
+expect: { showsOf: [{ name: cr, shows: "0 0 0 0" }] }
 steps:
     - { do: typeMath, name: m1, value: "(1,2)", expect: {} }
     - { do: typeMath, name: m2, value: "(3,4)", expect: {} }
     - { do: submit, name: ansP, expect: {} }
     - { do: submit, name: ansB, expect: {} }
-    - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "1 1 1" }] } }
+    - { do: submit, name: ansS, expect: {} }
+    - { do: submit, name: ansBS, expect: { showsOf: [{ name: cr, shows: "1 1 1 1" }] } }
     - { do: typeMath, name: m1, value: "2", expect: {} }
     - { do: typeMath, name: m2, value: "(3,4)", expect: {} }
     - { do: submit, name: ansP, expect: {} }
     - { do: submit, name: ansB, expect: {} }
-    - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.75 0.75 0" }] } }
+    - { do: submit, name: ansS, expect: {} }
+    - { do: submit, name: ansBS, expect: { showsOf: [{ name: cr, shows: "0.75 0.75 0 0" }] } }
     - { do: typeMath, name: m1, value: "2", expect: {} }
     - { do: typeMath, name: m2, value: "3", expect: {} }
     - { do: submit, name: ansP, expect: {} }
     - { do: submit, name: ansB, expect: {} }
-    - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.5 0.25 0" }] } }
+    - { do: submit, name: ansS, expect: {} }
+    - { do: submit, name: ansBS, expect: { showsOf: [{ name: cr, shows: "0.5 0.25 0 0" }] } }
     - { do: typeMath, name: m1, value: "(2,1)", expect: {} }
     - { do: typeMath, name: m2, value: "(3,4)", expect: {} }
     - { do: submit, name: ansP, expect: {} }
     - { do: submit, name: ansB, expect: {} }
-    - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.75 0.75 0" }] } }
+    - { do: submit, name: ansS, expect: {} }
+    - { do: submit, name: ansBS, expect: { showsOf: [{ name: cr, shows: "0.75 0.75 0 0" }] } }
     - { do: typeMath, name: m1, value: "(2,1)", expect: {} }
     - { do: typeMath, name: m2, value: "(4,3)", expect: {} }
     - { do: submit, name: ansP, expect: {} }
     - { do: submit, name: ansB, expect: {} }
-    - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.75 0.75 0" }] } }
+    - { do: submit, name: ansS, expect: {} }
+    - { do: submit, name: ansBS, expect: { showsOf: [{ name: cr, shows: "0.75 0.75 0 0" }] } }
     - { do: typeMath, name: m1, value: "(1,2)", expect: {} }
     - { do: typeMath, name: m2, value: "(4,3)", expect: {} }
     - { do: submit, name: ansP, expect: {} }
     - { do: submit, name: ansB, expect: {} }
-    - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "1 1 1" }] } }
+    - { do: submit, name: ansS, expect: {} }
+    - { do: submit, name: ansBS, expect: { showsOf: [{ name: cr, shows: "1 1 1 1" }] } }
 ```
 
 ```yaml case
@@ -4031,6 +4091,24 @@ steps:
     - { do: submit, name: a3, expect: {} }
     - { do: submit, name: b3, expect: { showsOf: [{ name: cr, shows: "0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5" }] } }
     - { do: typeMath, name: mi, value: "(3,4),(1,2)", expect: {} }
+    - { do: submit, name: a0, expect: {} }
+    - { do: submit, name: b0, expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: b1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: b2, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: b3, expect: { showsOf: [{ name: cr, shows: "0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5" }] } }
+    - { do: typeMath, name: mi, value: '\langle 1,2 \rangle,\langle 3,4 \rangle', expect: {} }
+    - { do: submit, name: a0, expect: {} }
+    - { do: submit, name: b0, expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: b1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: b2, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: b3, expect: { showsOf: [{ name: cr, shows: "1 1 1 1 1 1 1 1" }] } }
+    - { do: typeMath, name: mi, value: '\langle 1,2 \rangle', expect: {} }
     - { do: submit, name: a0, expect: {} }
     - { do: submit, name: b0, expect: {} }
     - { do: submit, name: a1, expect: {} }
@@ -4147,6 +4225,12 @@ steps:
   - { do: submit, name: o, expect: {} }
   - { do: submit, name: ul, expect: {} }
   - { do: submit, name: ol, expect: { shows: "(-4.1,7.4) (6.8,9.1) [graph: point, point] [answer] [answer] [answer] [answer] 1 1 1 1" } }
+  - { do: drag, name: A, to: [4.9, -1.1], expect: {} }
+  - { do: drag, name: B, to: [-2.3, -3.4], expect: {} }
+  - { do: submit, name: u, expect: {} }
+  - { do: submit, name: o, expect: {} }
+  - { do: submit, name: ul, expect: {} }
+  - { do: submit, name: ol, expect: { shows: "(-4.1,7.4) (6.8,9.1) [graph: point, point] [answer] [answer] [answer] [answer] 0 0 0 0" } }
 ```
 
 ```yaml case
@@ -4167,6 +4251,9 @@ steps:
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [graph: point, point] [answer] 0.5" } }
   - { do: drag, name: A, to: [6.9, 9], expect: {} }
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [graph: point, point] [answer] 1" } }
+  - { do: drag, name: A, to: [4.9, -1.1], expect: {} }
+  - { do: drag, name: B, to: [-2.3, -3.4], expect: {} }
+  - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [graph: point, point] [answer] 0" } }
 ```
 
 ```yaml case
@@ -4195,6 +4282,9 @@ steps:
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.6666666666666666 } ] } }
   - { do: typeMath, name: n, value: "2", expect: {} }
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [2] [graph: point, point] [answer] 1" } }
+  - { do: typeMath, name: n, value: "3", expect: {} }
+  - { do: drag, name: "r[3].P", to: [-4, 7.6], expect: {} }
+  - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.6666666666666666 } ] } }
 expectedFailures:
     cells:
         ref: "#3668"
@@ -4241,6 +4331,48 @@ expectedFailures:
             - "after step 6 (submit): shows"
             - "after step 9 (submit): $a.creditAchieved is"
             - "after step 11 (submit): shows"
+    cells:
+        ref: "#3668"
+        reason: "a <list> inside a <when> is cells-unsupported"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
+            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: a list of maths made of the points of a repeat in a repeat
+doenetML: |
+  <point name="goal1">(-4.1, 7.4)</point><point name="goal2">(6.8, 9.1)</point>
+  <p><mathInput prefill="0" name="n" /> <mathInput prefill="0" name="m" /></p>
+  <graph>
+    <setup><sequence name="seq1" fixed="false" from="1" to="$n" /></setup>
+    <repeat name="r" for="$seq1" valueName="i">
+      <point x="$i" y="1" name="P"/>
+      <setup><sequence name="seq2" fixed="false" from="1" to="$m" /></setup>
+      <repeat name="r2" for="$seq2" valueName="j"><point x="$j" y="2" name="Q"/></repeat>
+    </repeat>
+  </graph>
+  <p><answer name="a"><award matchPartial unorderedCompare referencesAreResponses="$r"><when><list type="math">$r</list> = <list type="math">$goal1 $goal2</list></when></award></answer></p>
+  <p>$a.creditAchieved</p>
+expect: { shows: "(-4.1,7.4) (6.8,9.1) [0] [0] [graph:] [answer] 0" }
+steps:
+  - { do: typeMath, name: n, value: "1", expect: {} }
+  - { do: drag, name: "r[1].P", to: [-4.1, 7.4], expect: {} }
+  - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [1] [0] [graph: point] [answer] 0.5" } }
+  - { do: typeMath, name: m, value: "1", expect: {} }
+  - { do: drag, name: "r[1].r2[1].Q", to: [6.8, 9.1], expect: {} }
+  - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [1] [1] [graph: point, point] [answer] 1" } }
+  - { do: typeMath, name: n, value: "2", expect: {} }
+  - { do: drag, name: "r[2].P", to: [6.8, 9.1], expect: {} }
+  - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.5 } ] } }
+  - { do: typeMath, name: m, value: "0", expect: {} }
+  - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [2] [0] [graph: point, point] [answer] 1" } }
+  - { do: drag, name: "r[1].P", to: [1, 1], expect: {} }
+  - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.5 } ] } }
+  - { do: drag, name: "r[2].P", to: [2, 1], expect: {} }
+  - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0 } ] } }
+expectedFailures:
     cells:
         ref: "#3668"
         reason: "a <list> inside a <when> is cells-unsupported"
@@ -4352,6 +4484,61 @@ steps:
     - { do: submit, name: i, expect: { shows: "[(2,1)] [answer] 0" } }
     - { do: typeMath, name: resp, value: "(3,2)", expect: {} }
     - { do: submit, name: i, expect: { shows: "[(3,2)] [answer] 0.5" } }
+```
+
+```yaml case
+name: an entry left blank in a tuple, set, vector or interval matches nothing, and the others earn their part
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="p1"/><mathInput name="p2"/><mathInput name="q"/>
+    <setup><math name="iv" createIntervals>($p1, $p2]</math></setup>
+    <answer name="t"><award matchPartial><when>$q = (1, 2)</when></award></answer>
+    <answer name="b"><award matchPartial><when>($p1, $p2) = (1, 2)</when></award></answer>
+    <answer name="s"><award matchPartial><when>{$p1, $p2} = {1, 2}</when></award></answer>
+    <answer name="v"><award matchPartial><when>⟨$p1, $p2⟩ = ⟨1, 2⟩</when></award></answer>
+    <answer name="i"><award matchPartial><when>$iv = (1, 2]</when></award></answer>
+    <p name="c">$t.creditAchieved $b.creditAchieved $s.creditAchieved $v.creditAchieved $i.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0 0 0 0 0" }] }
+steps:
+    - { do: typeMath, name: p1, value: "1", expect: {} }
+    - { do: typeMath, name: q, value: "(1,)", expect: {} }
+    - { do: submit, name: t, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: s, expect: {} }
+    - { do: submit, name: v, expect: {} }
+    - { do: submit, name: i, expect: { showsOf: [{ name: c, shows: "0.5 0.5 0.5 0.5 0.5" }] } }
+```
+
+```yaml case
+name: an entry left blank in a matrix matches nothing, and the others earn their part
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="p1"/><mathInput name="p2"/>
+    <setup><matrix name="mx"><row><math>$p1</math><math>$p2</math></row></matrix>
+      <matrix name="m12"><row><math>1</math><math>2</math></row></matrix></setup>
+    <answer name="m"><award matchPartial><when>$mx = $m12</when></award></answer>
+    <p name="c">$m.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0" }] }
+steps:
+    - { do: typeMath, name: p1, value: "1", expect: {} }
+    - { do: submit, name: m, expect: { showsOf: [{ name: c, shows: "0.5" }] } }
+    - { do: typeMath, name: p2, value: "2", expect: {} }
+    - { do: submit, name: m, expect: { showsOf: [{ name: c, shows: "1" }] } }
+```
+
+```yaml case
+name: an entry left blank in a list of inputs matches nothing, and the others earn their part
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="p1"/><mathInput name="p2"/>
+    <answer name="l"><award matchPartial><when><list type="math">$p1 $p2</list> = <list type="math">1 2</list></when></award></answer>
+    <p name="c">$l.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0" }] }
+steps:
+    - { do: typeMath, name: p1, value: "1", expect: {} }
+    - { do: submit, name: l, expect: { showsOf: [{ name: c, shows: "0.5" }] } }
+    - { do: typeMath, name: p2, value: "2", expect: {} }
+    - { do: submit, name: l, expect: { showsOf: [{ name: c, shows: "1" }] } }
 ```
 
 ### answer.reading-settings: `splitSymbols` and `parseScientificNotation` say how an answer reads its text
@@ -4575,10 +4762,7 @@ expectedFailures:
         reason: "an award's splitSymbols is refused, and parseScientificNotation isn't read on an answer (#2986) or an award"
         fails:
             - "after the load: shows"
-            - 'no error at "parseScientificNotation=\"$sci\"'
             - 'no error at "splitSymbols=\"$split\"'
-            - 'unexpected error cells-unsupported-attribute at "<answer parseScientificNotation=\"$sci\" name=\"p\">'
-            - 'unexpected error cells-unsupported-attribute at "<award parseScientificNotation=\"$sci\">'
             - 'unexpected error cells-unsupported at "<answer name=\"d\"><award splitSymbols=\"$split\">'
             - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
@@ -4647,15 +4831,6 @@ steps:
     - { do: typeMath, name: b, value: "4E3", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3749"
-        reason: "an award's splitSymbols is refused and its parseScientificNotation isn't read"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\" '
-            - 'unexpected error cells-unsupported-attribute at "<award parseScientificNotation>4E3</award>'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ### answer.credit-formula: an award's `credit` may be computed from the responses
@@ -4971,7 +5146,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3689"
-        reason: "the booleans written in the <when> are left out of the comparison, a cells-bad-math at the answer; isResponse is refused too (#2982)"
+        reason: "the booleans written in the <when> are left out of the comparison, a cells-bad-math at the answer"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-bad-math at "<answer name=\"a\"><award><when><boolean'
@@ -5102,6 +5277,23 @@ steps:
 ```
 
 ```yaml case
+name: isResponse written with no value on a collect makes what it collects responses
+doenetML: |
+    <mathInput name="mi" prefill="x"/><textInput name="ti" prefill="t"/><group name="g"><math>$mi</math></group>
+    <answer name="a2"><award><when><collect from="$g" componentType="math" isResponse/> = x and <text isResponse>$ti</text> = t</when></award></answer>
+    <p name="p">$a2.numSubmittedResponses $a2.creditAchieved</p>
+expect: {}
+steps:
+    - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "2 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#3668"
+        reason: "a collect inside a when is refused, as one in an answer is"
+        fails:
+            - "after step 1 (submit): p shows \"1 1\", expected \"2 1\""
+```
+
+```yaml case
 name: isResponse on a repeat in an award designates each iteration
 doenetML: |
     <mathInput name="mi"/>
@@ -5116,11 +5308,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a repeat inside a <when> is refused, so the answer is an error box (isResponse: #2982; numSubmittedResponses: #2991)"
+        reason: "a repeat inside a <when> is refused, so the answer is an error box (numSubmittedResponses: #2991)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award><when>(<repeatForSequence'
-            - "after step 2 (submit): Error:"
+            - "after the load: unexpected error doenet-w0104 at \"$v\""
+            - "after step 1 (typeMath): unexpected error doenet-w0104 at \"$v\""
+            - "after step 2 (submit): shows"
+            - "after step 2 (submit): unexpected error doenet-w0104 at \"$v\""
 ```
 
 ```yaml case
@@ -5144,13 +5338,6 @@ expectedFailures:
             - "after the load: $r[1].p.isResponse is"
             - "after the load: $r[2].p.isResponse is"
             - 'after the load: no warning at "isResponse'
-    cells:
-        ref: "#2982"
-        reason: "a <p> has no isResponse property: a derived prop (ADR 0127) is declared per type, and isResponse would be one of every type, true where an award designates the component"
-        fails:
-            - "after the load: $r[1].p.isResponse is"
-            - "after the load: $r[2].p.isResponse is"
-            - "after the load: $r2[1].p.isResponse is"
 ```
 
 ```yaml case
@@ -5392,6 +5579,16 @@ steps:
 ```
 
 ```yaml case
+name: a field of an input a repeat in the answer makes is a math response, made into a math
+doenetML: |
+    <answer name="a"><repeat name="r" for="1 2" valueName="v"><mathInput name="mi"/></repeat><considerAsResponses>$r[1].mi $r[2].mi</considerAsResponses><award><when>$r[1].mi = 1 and $r[2].mi = 2</when></award></answer>
+    <p name="p">$a.currentResponses.r[1].mi | <math extend="$a.currentResponses.r[2].mi"/></p>
+expect: { showsOf: [{ name: p, shows: "＿ | ＿" }] }
+steps:
+    - { do: typeMath, name: "r[2].mi", value: "7", expect: { showsOf: [{ name: p, shows: "＿ | 7" }] } }
+```
+
+```yaml case
 name: an input in a case not shown is a missing response until it is shown
 doenetML: |
     <booleanInput name="b"/>
@@ -5416,6 +5613,34 @@ expectedFailures:
 ```
 
 ```yaml case
+name: the references a repeat in a considerAsResponses makes are responses of their own
+doenetML: |
+    <mathInput name="mi" list prefill="1,2"/>
+    <answer name="a"><considerAsResponses><repeat for="1 2" valueName="v">$mi[$v]</repeat></considerAsResponses><award><when>true</when></award></answer>
+    <p name="n">$a.numResponses</p>
+expect: { showsOf: [{ name: n, shows: "2" }] }
+```
+
+```yaml case
+name: a list input in a case not shown is an empty list response, current and submitted
+doenetML: |
+    <booleanInput name="b"/><conditionalContent><case condition="$b"><mathInput name="ml" list/><choiceInput name="cl" selectMultiple><choice>p</choice><choice>q</choice></choiceInput></case></conditionalContent>
+    <answer name="a"><mathInput name="m"/><considerAsResponses>$ml $cl</considerAsResponses><award><when>$m = 1</when></award></answer>
+    <p name="p">[$a.currentResponses.ml] [$a.submittedResponses.cl]</p>
+expect: {}
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "[] []" }] } }
+expectedFailures:
+    cells:
+        ref: "#3681"
+        reason: "a response field of an input in a case names nothing, an e0101 naming the path twice"
+        fails:
+            - "after step 1 (submit): p shows"
+            - 'unexpected error doenet-e0101 at "$a.currentResponses.ml"'
+            - 'unexpected error doenet-e0101 at "$a.submittedResponses.cl"'
+```
+
+```yaml case
 name: a label, a matrix and an angle are recorded as their kinds of value, through a reload
 doenetML: |
     <label name="L">hello</label> <matrix name="M"><row>1 2</row></matrix> <angle name="A">pi/3</angle>
@@ -5435,11 +5660,6 @@ expectedFailures:
         fails:
             - "after step 1 (submit): shows"
             - "after step 2 (reload): shows"
-    cells:
-        ref: "#3680"
-        reason: "a blank text response shows empty, not a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5484,15 +5704,6 @@ expectedFailures:
         reason: "a subset of the reals written as a response stops the load"
         fails:
             - "does not load: Error: subset.toMathExpression is not a function"
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a subset of the reals is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
-            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s1'
-            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s2'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -5527,11 +5738,10 @@ steps:
       expect: { shows: "[p] [p] [answer] [answer] a b [answer] p | p | p | p | p | p" }
 expectedFailures:
     cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a choice input is refused"
+        ref: "#3706"
+        reason: "an entry of a list field isn't read"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><considerAsResponses>$c1 $'
             - 'unexpected error cells-unknown-prop at "$b.currentResponses.c2[1]'
             - 'unexpected error cells-unknown-prop at "$c.currentResponses.c2[1]'
             - "after step 2 (choose): shows"
@@ -5550,13 +5760,6 @@ expect:
     diagnostics:
         - { level: error, marks: "$a.currentResponses.c1[1]", code: doenet-e0101 }
         - { level: error, marks: "$c.currentResponses.c1[1]", code: doenet-e0101 }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a choice input is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><considerAsResponses>$c1 <'
 ```
 
 ### answer.for-answer: an input written elsewhere with `forAnswer` is one of the answer's responses
@@ -5849,7 +6052,6 @@ expectedFailures:
         reason: "a text response's field is typed as a math, so the text made from it is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-value-does-not-fit at "<text extend=\"$a.submittedResponses.ti\"/>"'
             - "after step 3 (setBoolean): shows"
             - "after step 4 (submit): shows"
             - "after step 6 (setBoolean): shows"
@@ -5959,6 +6161,75 @@ expect: { shows: "[answer] false 0" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] true 0" } }
+```
+
+```yaml case
+principle: SAVING-1.1
+name: a response changed while its case is withheld ends justSubmitted; one unchanged keeps it, through a reload, with an else too
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <mathInput name="x" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$b"><answer name="ans"><mathInput name="w" bindValueTo="$x"/><award>9</award></answer><p>$ans.justSubmitted $ans.creditAchieved</p></case></conditionalContent>
+expect: { shows: "[true] [1] [answer] false 0" }
+steps:
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 0" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: reload, expect: { shows: "[false] [9]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 1" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5]" } }
+    - { do: reload, expect: { shows: "[false] [5]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - do: load
+      doenetML: |
+          <booleanInput name="b" prefill="true"/>
+          <mathInput name="x" prefill="1"/>
+          <conditionalContent name="cc"><case condition="$b"><answer name="ans"><mathInput name="w" bindValueTo="$x"/><award>9</award></answer><p>$ans.justSubmitted $ans.creditAchieved</p></case><else>no</else></conditionalContent>
+      expect: { shows: "[true] [1] [answer] false 0" }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 0" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: reload, expect: { shows: "[false] [9] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 1" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5] no" } }
+    - { do: reload, expect: { shows: "[false] [5] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+```
+
+```yaml case
+name: justSubmitted stays true when a list whose entry the award reads grows, and turns false when that entry changes
+doenetML: |
+    <mathInput name="n" prefill="2"/><mathInput name="f" prefill="1"/><setup><sequence name="s" from="$f" length="$n"/></setup>
+    <answer name="a"><mathInput name="mi"/><award><math>$s[1]+1</math></award></answer><p name="p">$a.creditAchieved $a.justSubmitted</p>
+expect: { showsOf: [{ name: p, shows: "0 false" }] }
+steps:
+    - { do: typeMath, name: mi, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 true" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "1 true" }] } }
+    - { do: typeMath, name: f, value: "5", expect: { showsOf: [{ name: p, shows: "1 false" }] } }
+expectedFailures:
+    cells:
+        ref: "#3737, #3949"
+        reason: "justSubmitted turns false when the list grows; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
+        fails:
+            - "after step 3 (typeMath): p shows"
+            - 'after the load: unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 2 (submit): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
 ```
 
 ### answer.own-response: an award reading its own answer's response is an error at load
@@ -6209,6 +6480,32 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an award in an answer's extend in a case not shown is an error at load; a label copy and hide are allowed; a copy of a text answer writing a math input records it
+doenetML: |
+    <booleanInput name="b"/>
+    <answer name="ans"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>
+    <conditionalContent><case condition="$b"><answer extend="$ans"><award><when>true</when></award></answer></case></conditionalContent>
+    <label name="l">Once more</label>
+    <answer name="e3" extend="$ans" hide/><answer name="e4" extend="$ans"><label copy="$l"/></answer>
+    <answer name="ans3" type="text">hello</answer><answer name="ans4" copy="$ans3"><mathInput name="mi2"/></answer>
+    <p name="p">$ans4.submittedResponses $ans4.numResponses</p>
+expect:
+    diagnostics:
+        - { level: error, marks: <answer extend="$ans"><award><when>true</when></award></answer>, code: doenet-e0084 }
+steps:
+    - { do: typeMath, name: ans4.mi2, value: z, expect: { diagnostics: [{ level: error, marks: <answer extend="$ans"><award><when>true</when></award></answer> }] } }
+    - { do: submit, name: ans4, expect: { showsOf: [{ name: p, shows: "z 1" }], diagnostics: [{ level: error, marks: <answer extend="$ans"><award><when>true</when></award></answer> }] } }
+expectedFailures:
+    cells:
+        ref: "#3015, #4590"
+        reason: "a copy of an answer writing an input of its own is cells-banned (#3015), and hide on an extend is e0083 (#4590)"
+        fails:
+            - 'after the load: unexpected error doenet-e0083 at "<answer name=\"e3\" extend=\"$ans\" hide/>"'
+            - 'after the load: unexpected error cells-banned at "<answer name=\"ans4\" copy=\"$ans3\">'
+            - "after step 1 (typeMath): Error: \"ans4.mi2\" does not resolve"
+```
+
+```yaml case
 name: a copyWithState is an answer of its own, with its own credit
 doenetML: |
     <answer name="ans"><mathInput name="mi" prefill="x"/><award><when>$mi = x</when></award></answer>
@@ -6322,17 +6619,6 @@ steps:
     - { do: click, name: uv2, expect: { shows: "[0.2] [answer] [answer] [] [0.5] 0.2, 0.3, 0.5" } }
     - { do: typeMath, name: y, value: "1", expect: {} }
     - { do: submit, name: ans2, expect: { references: [{ ref: $ans2.creditAchieved, value: 0.3 }] } }
-expectedFailures:
-    cells:
-        ref: "#3758"
-        reason: "a write to an award's credit changes nothing, with a warning, and a choice's credit written through a bound input is lost at a reload"
-        fails:
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$aw2.credit\" newValue='
-            - "after step 3 (click): shows"
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue='
-            - "after step 9 (click): shows"
-            - "after step 11 (submit): $ans2.creditAchieved is"
-            - "after a save and reload"
 ```
 
 ```yaml case
@@ -6359,15 +6645,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "a write to an award's credit changes nothing, with a warning; the text 0.25 written to a choice's credit makes it 1, lost at a reload; no error at a type that disagrees"
+        reason: "the text 0.25 written to a choice's credit makes it 1, lost at a reload; a type that disagrees boxes the <updateValue> rather than being an error at its attribute"
         fails:
-            - 'no error at "type=\"boolean\"'
-            - 'no error at "type=\"text\"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv0\" target=\"$aw.credit\" newValue='
-            - "after step 1 (click): shows"
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue='
             - "after step 3 (click): shows"
-            - "after a save and reload"
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+            - "after step 2 (click): shows"
 ```
 
 ```yaml case
@@ -7004,15 +7287,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (choose): shows"
-    cells:
-        ref: "#3762"
-        reason: "the response is the place of the first choice chosen (#3691)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (choose): shows"
-            - "after step 4 (submit): shows"
 ```
 
 ### answer.credit-by-attempt: `creditByAttempt` lowers the credit after incorrect submissions
@@ -7159,8 +7433,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'no warning at "credit=\"abc\"'
-            - 'unexpected error cells-bad-attribute-value at "<answer name=\"ans\" disableWrongChoices>'
-            - 'after step 1 (choose): Error: "ans"'
+            - 'after the load: unexpected error cells-bad-number at "credit=\"abc\""'
+            - 'after step 1 (choose): unexpected error cells-bad-number at "credit=\"abc\""'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): unexpected error cells-bad-number at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it
@@ -7469,6 +7745,31 @@ steps:
               mi2: { correctness: partial }
 ```
 
+```yaml case
+name: an input an award reads through its immediateValue is one it reads
+doenetML: |
+    <answer name="ans" numAwardsCredited="2" colorInputsSeparately>
+      <mathInput name="mi1"/><mathInput name="mi2"/>
+      <award credit="0.5"><when><math>$mi1</math>=x</when></award><award credit="0.5"><when>$mi2.immediateValue=y</when></award>
+    </answer>
+expect: {}
+steps:
+    - { do: typeMath, name: mi1, value: z, expect: {} }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - { do: submit, name: ans, expect: { renders: { ans: { checkWork: { state: partial, percent: 50 } }, mi1: { correctness: incorrect }, mi2: { correctness: correct } } } }
+expectedFailures:
+    js:
+        ref: "#4453"
+        reason: "the input read through immediateValue is colored by the answer's credit, partial"
+        fails:
+            - "after step 3 (submit): renders mi2: correctness"
+    cells:
+        ref: "#4453"
+        reason: "the input read through immediateValue is colored by the answer's credit, partial"
+        fails:
+            - "after step 3 (submit): renders mi2: correctness"
+```
+
 ### answer.resubmit: a check-work button submits what is entered, even when it is the last submission
 
 **Statement.** While `justSubmitted` is true, nothing has changed since the submission and there is
@@ -7653,10 +7954,10 @@ expectedFailures:
         reason: "a write with no attribute changes nothing, with w0223, and one through the attribute isn't rounded"
         fails:
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
             - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
             - "after step 3 (reload): shows"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
 ```
 
 ### answer.host-attempts: the host's `maxNumAttempts` flag only lowers the limit
@@ -7872,8 +8173,8 @@ expectedFailures:
         reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing (#3678); under the host's cap, a write to one written as a number isn't saved, so a reload loses it (#3786)"
         fails:
             - "after step 3 (click): shows"
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
-            - "after a save and reload: <document> (the document's child 1)'s child 3 is"
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
+            - "after a save and reload: <document>"
 ```
 
 ### answer.disable-after-correct: `disableAfterCorrect` stops submission after full credit
@@ -8492,12 +8793,6 @@ expect:
         - { ref: $a1.label, value: "Enter x:" }
         - { ref: $a2.label, value: 'Enter \(y\):' }
         - { ref: $enter_z.label, value: enter z }
-expectedFailures:
-    cells:
-        ref: "#3677, #2984"
-        reason: "a label that holds math reads NaN, and a label from labelIsName is not a property"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -8529,14 +8824,6 @@ expect:
         - { ref: $in2.label, value: second }
         - { ref: $in3.label, value: third }
         - { ref: $in4.label, value: fourth }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an answer with a math input and no award is unsupported: an error box, and its input has no label"
-        fails:
-            - "after the load: shows"
-            - "after the load: $in2.label is"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
 ```
 
 ```yaml case
@@ -8698,82 +8985,187 @@ steps:
 ```yaml case
 name: a list item's check work submits the answers in it, and only those
 doenetML: |
-    <ol>
-        <li>1: <answer name="a1">1</answer></li>
-        <li name="li" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li>
-    </ol>
-    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $li.numSubmissions</p>
-expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+    <document name="d">
+        <ol>
+            <li>1: <answer name="a1">1</answer>, 2: <answer name="a2">2</answer></li>
+            <li name="li" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li>
+        </ol>
+        <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved $li.numSubmissions</p>
+    </document>
+expect:
+    shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 0 0 0 0 0"
+    references:
+        - { ref: $d.creditAchieved, value: 0 }
 steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
     - { do: typeMath, name: a3, value: "3", expect: {} }
     - { do: typeMath, name: a4, value: "4", expect: {} }
     - do: submit
+      name: a1
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 0 0 0"
+          references:
+              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+    - do: submit
       name: li
-      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 0.6666666666666666 }
+    - do: submit
+      name: a2
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 1 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 1 }
 ```
 
 ```yaml case
 name: an ordered list's check work submits the answers in it, and only those
 doenetML: |
-    <ol><li>1: <answer name="a1">1</answer></li></ol>
-    <ol name="ol" sectionWideCheckWork><li>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li></ol>
-    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $ol.numSubmissions</p>
-expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+    <document name="d">
+        <ol><li>1: <answer name="a1">1</answer>, 2: <answer name="a2">2</answer></li></ol>
+        <ol name="ol" sectionWideCheckWork><li>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li></ol>
+        <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved $ol.numSubmissions</p>
+    </document>
+expect:
+    shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 0 0 0 0 0"
+    references:
+        - { ref: $d.creditAchieved, value: 0 }
 steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
     - { do: typeMath, name: a3, value: "3", expect: {} }
     - { do: typeMath, name: a4, value: "4", expect: {} }
     - do: submit
+      name: a1
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 0 0 0"
+          references:
+              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+    - do: submit
       name: ol
-      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 0.6666666666666666 }
+    - do: submit
+      name: a2
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 1 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 1 }
 ```
 
 ```yaml case
 name: an unordered list's check work submits the answers in it, and only those
 doenetML: |
-    <ul><li>1: <answer name="a1">1</answer></li></ul>
-    <ul name="ul" sectionWideCheckWork><li>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li></ul>
-    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $ul.numSubmissions</p>
-expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+    <document name="d">
+        <ul><li>1: <answer name="a1">1</answer>, 2: <answer name="a2">2</answer></li></ul>
+        <ul name="ul" sectionWideCheckWork><li>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li></ul>
+        <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved $ul.numSubmissions</p>
+    </document>
+expect:
+    shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 0 0 0 0 0"
+    references:
+        - { ref: $d.creditAchieved, value: 0 }
 steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
     - { do: typeMath, name: a3, value: "3", expect: {} }
     - { do: typeMath, name: a4, value: "4", expect: {} }
     - do: submit
+      name: a1
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 0 0 0"
+          references:
+              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+    - do: submit
       name: ul
-      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 0.6666666666666666 }
+    - do: submit
+      name: a2
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 1 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 1 }
 ```
 
 ```yaml case
 name: a span's check work submits the answers in it, and only those
 doenetML: |
-    <p><span>1: <answer name="a1">1</answer></span> <span name="sp" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></span></p>
-    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $sp.numSubmissions</p>
-expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+    <document name="d">
+        <p><span>1: <answer name="a1">1</answer>, 2: <answer name="a2">2</answer></span> <span name="sp" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></span></p>
+        <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved $sp.numSubmissions</p>
+    </document>
+expect:
+    shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 0 0 0 0 0"
+    references:
+        - { ref: $d.creditAchieved, value: 0 }
 steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
     - { do: typeMath, name: a3, value: "3", expect: {} }
     - { do: typeMath, name: a4, value: "4", expect: {} }
     - do: submit
+      name: a1
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 0 0 0"
+          references:
+              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+    - do: submit
       name: sp
-      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 0.6666666666666666 }
+    - do: submit
+      name: a2
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 1 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 1 }
 ```
 
 ```yaml case
 name: a div's check work submits the answers in it, and only those
 doenetML: |
-    <div>1: <answer name="a1">1</answer></div>
-    <div name="dv" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></div>
-    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $dv.numSubmissions</p>
-expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+    <document name="d">
+        <div>1: <answer name="a1">1</answer>, 2: <answer name="a2">2</answer></div>
+        <div name="dv" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></div>
+        <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved $dv.numSubmissions</p>
+    </document>
+expect:
+    shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 0 0 0 0 0"
+    references:
+        - { ref: $d.creditAchieved, value: 0 }
 steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
     - { do: typeMath, name: a3, value: "3", expect: {} }
     - { do: typeMath, name: a4, value: "4", expect: {} }
     - do: submit
+      name: a1
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 0 0 0"
+          references:
+              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+    - do: submit
       name: dv
-      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 0.6666666666666666 }
+    - do: submit
+      name: a2
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 1 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 1 }
 ```
 
 ```yaml case
@@ -8934,7 +9326,7 @@ expectedFailures:
         fails:
             - "after step 1 (click): shows"
             - "after step 2 (click): shows"
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv2\" target=\"$noAttr.maxNumAttempts\"'
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$noAttr.maxNumAttempts\\\" newValue=\\\"2.5\\\" type=\\\"number\\\"/>\""
 ```
 
 ```yaml case
@@ -8944,8 +9336,8 @@ doenetML: |
     <section name="s" sectionWideCheckWork><answer name="a1">1</answer><answer name="a2">2</answer></section>
     <section name="capped" sectionWideCheckWork maxNumAttempts="1"><answer name="b">1</answer></section>
     <section name="plain"><answer name="c">1</answer></section>
-    <p>$s.maxNumAttempts $s.numAttemptsLeft $a1.numAttemptsLeft | $capped.maxNumAttempts $b.numAttemptsLeft | $plain.maxNumAttempts $plain.numAttemptsLeft $c.numAttemptsLeft | $s.numSubmissions $a1.disabled $a2.disabled</p>
-expect: { shows: "[answer] [answer] [answer] [answer] 2 2 2 | 1 1 | ∞ ∞ 2 | 0 false false" }
+    <p>$s.maxNumAttempts $s.numAttemptsLeft $a1.numAttemptsLeft | $capped.maxNumAttempts $capped.numAttemptsLeft $b.numAttemptsLeft | $plain.maxNumAttempts $plain.numAttemptsLeft $c.numAttemptsLeft | $s.numSubmissions $a1.disabled $a2.disabled</p>
+expect: { shows: "[answer] [answer] [answer] [answer] 2 2 2 | 1 1 1 | ∞ ∞ 2 | 0 false false" }
 steps:
     - { do: typeMath, name: a1, value: "3", expect: {} }
     - { do: submit, name: s, expect: {} }
@@ -8954,7 +9346,7 @@ steps:
     - { do: typeMath, name: a1, value: "5", expect: {} }
     - do: submit
       name: s
-      expect: { shows: "[answer] [answer] [answer] [answer] 2 0 0 | 1 1 | ∞ ∞ 2 | 2 true true" }
+      expect: { shows: "[answer] [answer] [answer] [answer] 2 0 0 | 1 1 1 | ∞ ∞ 2 | 2 true true" }
 ```
 
 ```yaml case
@@ -8962,6 +9354,7 @@ name: documentWideCheckWork is read as sectionWideCheckWork, with a warning
 doenetML: <document name="d" documentWideCheckWork><answer name="a1">1</answer><answer name="a2">2</answer><p>$d.sectionWideCheckWork $d.numSubmissions $a1.creditAchieved $a2.creditAchieved</p></document>
 expect:
     shows: "[answer] [answer] true 0 0 0"
+    renders: { d: { checkWork: { state: unsubmitted } } }
     diagnostics:
         - { level: warning, marks: documentWideCheckWork, code: doenet-w0108 }
 steps:
@@ -9030,10 +9423,6 @@ expectedFailures:
             - "after step 3 (submit): renders mi1: correctness"
             - "after step 3 (submit): renders mi2: correctness"
             - "after step 4 (typeMath): renders mi1: correctness"
-            - "after the load: renders ans1: it draws a check-work button (unsubmitted), expected none"
-            - "after the load: renders ans2: it draws a check-work button (unsubmitted), expected none"
-            - "after step 3 (submit): renders ans1: it draws a check-work button (correct), expected none"
-            - "after step 3 (submit): renders ans2: it draws a check-work button (incorrect), expected none"
 ```
 
 ```yaml case
@@ -9280,8 +9669,8 @@ doenetML: |
     </document>
 expect: { shows: "1: [answer], 2: [answer] 1 1" }
 steps:
-    - { do: typeMath, name: a1, value: "1", expect: {} }
-    - { do: typeMath, name: a2, value: "999", expect: {} }
+    - { do: typeMath, name: a1, value: "1", expect: { shows: "1: [answer], 2: [answer] 1 1" } }
+    - { do: typeMath, name: a2, value: "999", expect: { shows: "1: [answer], 2: [answer] 1 1" } }
     - { do: submit, name: d, expect: { shows: "1: [answer], 2: [answer] 1 1" } }
 ```
 

@@ -90,6 +90,13 @@ steps:
           references:
               - { ref: $g.xMin, value: -4 }
               - { ref: $g.xMax, value: 6 }
+expectedFailures:
+    cells:
+        ref: "#3949"
+        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
+        fails:
+            - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
 ```
 
 ```yaml case
@@ -112,13 +119,6 @@ expectedFailures:
             - "after the load: renders g: xMin"
             - "after the load: $g.xMin is"
             - 'after the load: no error at "xMin=\"abc\""'
-    cells:
-        ref: "#3075"
-        reason: "an error at the whole graph, which isn't drawn, and every bound is blank"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders g: it is not drawn"
-            - "after the load: $g.xMin is"
 ```
 
 ```yaml case
@@ -156,12 +156,11 @@ expectedFailures:
             - "after step 1 (typeMath): $g.xMin is"
             - 'after step 1 (typeMath): no info at "xMin=\"$n\""'
     cells:
-        ref: "#3072"
-        reason: "the bound is NaN, with no info"
+        ref: "#3949"
+        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
-            - "after step 1 (typeMath): renders g: xMin"
-            - "after step 1 (typeMath): $g.xMin is"
-            - 'after step 1 (typeMath): no info at "xMin=\"$n\""'
+            - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after step 2 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
 ```
 
 ### graph.crossed-bounds: bounds that cross are kept as written, with a warning at the graph
@@ -265,6 +264,9 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after step 1 (typeMath): no info at "<graph name=\"g\" xMin=\"$n\"/>"'
+            - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after step 2 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
 ```
 
 ## Navigation
@@ -1103,22 +1105,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn, and $g.xLabel and $g.yLabel are unknown properties"
+        reason: "the typed edit never reaches the core: the core takes it (a typed and entered edit writes $g.yLabel), but the bridge refuses the input's action, so $g.xLabel and $g.yLabel stay as they are"
         fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$g.xLabel"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.yLabel"'
             - "after step 1 (typeText): renders g: xLabel"
             - "after step 1 (typeText): $g.xLabel is"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$g.xLabel"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$g.yLabel"'
             - "after step 2 (typeText): renders g: yLabel"
             - "after step 2 (typeText): $g.yLabel is"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$g.xLabel"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$g.yLabel"'
             - "after step 3 (reload): renders g: xLabel"
-            - "after step 3 (reload): renders g: yLabel"
-            - 'after step 3 (reload): unexpected error cells-unknown-prop at "$g.xLabel"'
-            - 'after step 3 (reload): unexpected error cells-unknown-prop at "$g.yLabel"'
 ```
 
 ```yaml case
@@ -1150,17 +1143,6 @@ steps:
       expect:
           renders:
               g: { xLabel: s, yLabel: t }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: $g.xLabel and $g.yLabel are unknown properties, and each updateValue changes nothing, with a warning"
-        fails:
-            - "renders g: xLabel"
-            - "renders g: yLabel"
-            - "$g.xLabel is"
-            - "$g.yLabel is"
-            - "unexpected error cells-unknown-prop"
-            - "unexpected warning doenet-w0223"
 ```
 
 ```yaml case
@@ -1391,7 +1373,7 @@ expectedFailures:
         reason: "the grid is split at spaces only: no grid, with a warning"
         fails:
             - "after the load: renders g: grid"
-            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g\" grid=\"1,2\"/>"'
+            - 'after the load: unexpected error cells-bad-keyword at "grid=\"1,2\""'
 ```
 
 ```yaml case
@@ -1419,6 +1401,14 @@ steps:
       expect:
           renders:
               g2: { grid: medium }
+expectedFailures:
+    cells:
+        ref: "#3949"
+        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the grid can't be used"
+        fails:
+            - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```
 
 ```yaml case
@@ -1466,17 +1456,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g1\" grid=\"foo\"/>"'
             - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"1\"/>"'
             - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g3\" grid=\"0 1\"/>"'
-    cells:
-        ref: "#3072"
-        reason: "a warning at the whole graph, and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "grid=\"foo\""'
-            - 'after the load: no error at "grid=\"1\""'
-            - 'after the load: no error at "grid=\"0 1\""'
-            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g1\" grid=\"foo\"/>"'
-            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"1\"/>"'
-            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g3\" grid=\"0 1\"/>"'
 ```
 
 ```yaml case
@@ -1511,10 +1490,11 @@ expectedFailures:
             - 'after step 1 (typeText): no info at "grid=\"$t\""'
             - 'after step 1 (typeText): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$t\"/>"'
     cells:
-        ref: "#3072"
-        reason: "no info"
+        ref: "#3949"
+        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the grid can't be used"
         fails:
-            - 'after step 1 (typeText): no info at "grid=\"$t\""'
+            - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```
 
 ```yaml case
@@ -1524,13 +1504,6 @@ expect:
     shows: "[graph] ⟦⟧"
     diagnostics:
         - { level: error, marks: "$g.grid" }
-expectedFailures:
-    cells:
-        ref: "#4078"
-        reason: "$g.grid is the grid's text, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$g.grid"'
 ```
 
 ```yaml case
@@ -1599,11 +1572,15 @@ expectedFailures:
         ref: "#4069"
         reason: "a grid with a comma is not read"
         fails:
-            - "after the load: renders k: grid"
-            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
-            - 'after step 1 (setBoolean): unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
-            - 'after step 2 (typeText): unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
-            - 'after step 3 (typeText): unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
+            - 'after the load: renders k: grid'
+            - 'after the load: unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
+            - 'after step 1 (setBoolean): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
+            - 'after step 2 (typeText): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
+            - 'after step 3 (typeText): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
+            - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 1 (setBoolean): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 3 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```
 
 ```yaml case
@@ -1626,7 +1603,7 @@ expectedFailures:
         ref: "#3072"
         reason: "no info"
         fails:
-            - 'after the load: no info at "grid=\"$t\""'
+            - 'after step 1 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```
 
 ## Size
@@ -1745,25 +1722,6 @@ steps:
               g2: { width: 850px }
           references:
               - { ref: $g2.size, value: full }
-expectedFailures:
-    cells:
-        ref: "#4077"
-        reason: "a reference in width or size is an error, and the graph isn't drawn"
-        fails:
-            - "after the load: renders g1: it is not drawn"
-            - "after the load: renders g2: it is not drawn"
-            - "after the load: $g1.size is"
-            - "after the load: $g2.size is"
-            - 'after the load: unexpected error doenet-e0090 at "width=\"$w\""'
-            - 'after the load: unexpected error doenet-e0090 at "size=\"$s\""'
-            - "after step 1 (typeMath): renders g1: it is not drawn"
-            - "after step 1 (typeMath): $g1.size is"
-            - 'after step 1 (typeMath): unexpected error doenet-e0090 at "width=\"$w\""'
-            - 'after step 1 (typeMath): unexpected error doenet-e0090 at "size=\"$s\""'
-            - "after step 2 (typeText): renders g2: it is not drawn"
-            - "after step 2 (typeText): $g2.size is"
-            - 'after step 2 (typeText): unexpected error doenet-e0090 at "width=\"$w\""'
-            - 'after step 2 (typeText): unexpected error doenet-e0090 at "size=\"$s\""'
 ```
 
 ```yaml case
@@ -1844,16 +1802,6 @@ expectedFailures:
             - 'after the load: no error at "size=\"bogus\""'
             - 'after the load: no error at "aspectRatio=\"x\""'
             - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g1\" size=\"bogus\"/>"'
-    cells:
-        ref: "#3072"
-        reason: "a warning at the whole graph for size; aspectRatio is NaN, silently; no error box"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders g2: aspectRatio"
-            - "after the load: $g2.aspectRatio is"
-            - 'after the load: no error at "size=\"bogus\""'
-            - 'after the load: no error at "aspectRatio=\"x\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g1\" size=\"bogus\"/>"'
 ```
 
 ```yaml case
@@ -1876,13 +1824,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "width=\"bad\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"bad\""'
-    cells:
-        ref: "#3072"
-        reason: "a warning at the whole graph, and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "width=\"bad\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" width=\"bad\"/>"'
 ```
 
 ```yaml case
@@ -2108,6 +2049,13 @@ doenetML: <mathInput name="n" prefill="10"/><graph name="g" identicalAxisScales 
 expect: { renders: { g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 1 } } }
 steps:
     - { do: typeMath, name: n, value: "30", expect: { renders: { g: { xMin: -10, xMax: 30, yMin: -10, yMax: 10, aspectRatio: 2 } } } }
+expectedFailures:
+    cells:
+        ref: "#3949"
+        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
+        fails:
+            - 'after the load: unexpected info cells-bound-default at "xMax=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-bound-default at "xMax=\"$n\""'
 ```
 
 ### graph.layout: `displayMode` and `horizontalAlign` place a graph on the page
@@ -2135,7 +2083,7 @@ name: a displayMode or a horizontalAlign it can't read is an error at the attrib
 principle: DIAGNOSTICS-2.8
 doenetML: <graph name="g" displayMode="sideways" horizontalAlign="middle"/>
 expect:
-    shows: "[graph] ⟦⟧"
+    shows: "[graph] ⟦⟧⟦⟧"
     renders:
         g: { displayMode: block, horizontalAlign: center }
     references:
@@ -2153,14 +2101,6 @@ expectedFailures:
             - 'after the load: no error at "displayMode=\"sideways\""'
             - 'after the load: no error at "horizontalAlign=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" displayMode=\"sideways\" horizontalAlign=\"middle\"/>"'
-    cells:
-        ref: "#3072"
-        reason: "a warning at the whole graph for each, and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "displayMode=\"sideways\""'
-            - 'after the load: no error at "horizontalAlign=\"middle\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" displayMode=\"sideways\" horizontalAlign=\"middle\"/>"'
 ```
 
 ```yaml case
@@ -2257,7 +2197,7 @@ doenetML: |
         <xLabel>x</xLabel><yLabel>y</yLabel>
     </graph>
 expect:
-    shows: "[graph] ⟦⟧"
+    shows: "[graph] ⟦⟧⟦⟧"
     references:
         - { ref: $g.xLabelPosition, value: right }
         - { ref: $g.yLabelAlignment, value: left }
@@ -2273,14 +2213,6 @@ expectedFailures:
             - 'after the load: no error at "xLabelPosition=\"top\""'
             - 'after the load: no error at "yLabelAlignment=\"center\""'
             - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" xLabelPosition=\"top\" yLabelAlignment=\"center\">'
-    cells:
-        ref: "#3072"
-        reason: "a warning at the whole graph, and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "xLabelPosition=\"top\""'
-            - 'after the load: no error at "yLabelAlignment=\"center\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" xLabelPosition=\"top\" yLabelAlignment=\"center\">'
 ```
 
 ## What a graph holds
@@ -2348,14 +2280,20 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $ti.anchor is"
             - "after the load: $mi.anchor is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
             - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"upperRight\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerLeft\""'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"upperRight\""'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerLeft\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"upperRight\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerLeft\""'
 ```
 
 ```yaml case
@@ -2380,9 +2318,9 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $uv.anchor is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(1,1)\""'
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "anchor=\"(1,1)\""'
 ```
 
 ```yaml case
@@ -2398,7 +2336,6 @@ expectedFailures:
         reason: "no warning, and the paragraph and the section are drawn in the graph"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<graph><point>(1,2)</point>hello'
 ```
 
 ```yaml case
@@ -2870,42 +2807,23 @@ expectedFailures:
         ref: "#3579, #3488"
         reason: "a text's anchor and draggable have no value; a positionFromAnchor from an input isn't read, and a text whose anchor is an input's math is drawn movable while fixLocation holds it"
         fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after the load: unexpected error cells-unknown-prop at "$u.draggable"'
             - "after the load: renders t: positionFromAnchor is"
-            - 'after step 1 (drag): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 1 (drag): unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.draggable"'
-            - "after step 3 (drag): ba shows"
-            - 'after step 3 (drag): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 3 (drag): unexpected error cells-unknown-prop at "$u.draggable"'
-            - "after step 4 (typeMath): renders u: anchor is"
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$u.draggable"'
             - "after step 5 (setBoolean): renders u: movable is"
-            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
             - "after step 6 (setBoolean): renders t: movable is"
-            - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
-            - "after step 8 (setBoolean): renders t: movable is"
-            - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'after step 9 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 9 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
-            - "after step 10 (setBoolean): renders t: movable is"
-            - 'after step 10 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 10 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
             - "after step 11 (drag): renders t: anchor is"
-            - 'after step 11 (drag): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 11 (drag): unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'after step 12 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 12 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
-            - "after step 13 (drag): renders t: anchor is"
-            - 'after step 13 (drag): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 13 (drag): unexpected error cells-unknown-prop at "$u.draggable"'
 ```
 
@@ -2996,27 +2914,11 @@ expectedFailures:
         ref: "#3579, #3488, #4237"
         reason: "a text's anchor and positionFromAnchor have no value, a positionFromAnchor from an input isn't read, and a text whose anchor is an input's math is drawn movable while fixLocation holds it"
         fails:
-            - "after the load: renders u: movable"
-            - 'after the load: unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after step 6 (typeText): renders u: positionFromAnchor"
-            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - "after step 7 (typeMath): renders u: anchor"
-            - 'after step 7 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - "after step 8 (setBoolean): renders u: movable"
-            - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
-            - "after step 9 (typeMath): renders u: anchor"
-            - 'after step 9 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after step 10 (typeText): renders u: positionFromAnchor"
-            - 'after step 10 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 11 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after the load: renders t: positionFromAnchor is"
-            - "after the load: renders t: movable is"
             - "after step 3 (typeText): renders t: positionFromAnchor is"
+            - "after step 2 (typeMath): renders u: anchor"
 ```
 
 ```yaml case
@@ -3065,8 +2967,6 @@ expectedFailures:
         ref: "#4237"
         reason: "a drag moves the text with draggable=false and the number with fixLocation, and fixed and fixLocation aren't sent"
         fails:
-            - "after the load: renders b: movable"
-            - "after the load: renders c: movable"
             - "after step 1 (drag): renders a: anchor"
             - "after step 3 (drag): renders c: anchor"
 ```
@@ -3114,12 +3014,477 @@ steps:
       expect:
           renders:
               f: { anchor: [3, 4] }
+```
+
+```yaml case
+name: an m, an me and an md take their anchor, position and draggable from inputs, and a drag writes the anchor back
+principle: [ATTRIBUTES-1.2, INTERACTION-1.1]
+doenetML: |
+    <graph>
+        <m name="m" anchor="$am" positionFromAnchor="$pos" draggable="$dr">x</m>
+        <me name="e" anchor="$ae" positionFromAnchor="$pos" draggable="$dr">y</me>
+        <md name="d" anchor="$ad" positionFromAnchor="$pos" draggable="$dr"><mrow>z=1</mrow></md>
+        <me name="e0">u</me>
+        <md name="d0"><mrow>v</mrow></md>
+    </graph>
+    <mathInput name="am" prefill="(1,3)"/><mathInput name="ae" prefill="(2,3)"/><mathInput name="ad" prefill="(3,3)"/>
+    <textInput name="pos" prefill="top"/><booleanInput name="dr" prefill="true"/>
+expect:
+    renders:
+        m: { anchor: [1, 3], positionFromAnchor: top, movable: true }
+        e: { anchor: [2, 3], positionFromAnchor: top, movable: true }
+        d: { anchor: [3, 3], positionFromAnchor: top, movable: true }
+        e0: { anchor: [0, 0], positionFromAnchor: center }
+        d0: { anchor: [0, 0], positionFromAnchor: center }
+steps:
+    - do: drag
+      name: m
+      to: [-2, 3]
+      expect:
+          showsOf: [{ name: am, shows: "[(-2, 3)]" }]
+          renders:
+              m: { anchor: [-2, 3] }
+    - do: drag
+      name: e
+      to: [-3, 4]
+      expect:
+          showsOf: [{ name: ae, shows: "[(-3, 4)]" }]
+          renders:
+              e: { anchor: [-3, 4] }
+    - do: drag
+      name: d
+      to: [-4, 5]
+      expect:
+          showsOf: [{ name: ad, shows: "[(-4, 5)]" }]
+          renders:
+              d: { anchor: [-4, 5] }
+    - do: typeMath
+      name: am
+      value: "(6,7)"
+      expect:
+          renders:
+              m: { anchor: [6, 7] }
+    - do: typeMath
+      name: ae
+      value: "(7,8)"
+      expect:
+          renders:
+              e: { anchor: [7, 8] }
+    - do: typeMath
+      name: ad
+      value: "(8,9)"
+      expect:
+          renders:
+              d: { anchor: [8, 9] }
+    - do: typeText
+      name: pos
+      value: lowerleft
+      expect:
+          renders:
+              m: { positionFromAnchor: lowerleft }
+              e: { positionFromAnchor: lowerleft }
+              d: { positionFromAnchor: lowerleft }
+    - do: setBoolean
+      name: dr
+      value: false
+      expect:
+          renders:
+              m: { movable: false }
+              e: { movable: false }
+              d: { movable: false }
+    - do: drag
+      name: m
+      to: [0, 0]
+      expect:
+          renders:
+              m: { anchor: [6, 7] }
+    - do: drag
+      name: e
+      to: [0, 0]
+      expect:
+          renders:
+              e: { anchor: [7, 8] }
+    - do: drag
+      name: d
+      to: [0, 0]
+      expect:
+          renders:
+              d: { anchor: [8, 9] }
+    - do: setBoolean
+      name: dr
+      value: true
+      expect:
+          renders:
+              m: { movable: true }
+              e: { movable: true }
+              d: { movable: true }
 expectedFailures:
     cells:
-        ref: "#4237"
-        reason: "fixed isn't sent, so the fixed me is drawn as movable"
+        ref: "#4414, #4237"
+        reason: "an m, an me and an md take no positionFromAnchor from an input; a drag of an me or an md writes only its x; draggable from an input doesn't hold one"
         fails:
-            - "after the load: renders f: movable"
+            - "after the load: renders m: positionFromAnchor"
+            - "after the load: renders e: positionFromAnchor"
+            - "after the load: renders d: positionFromAnchor"
+            - "after step 7 (typeText): renders m: positionFromAnchor"
+            - "after step 7 (typeText): renders e: positionFromAnchor"
+            - "after step 7 (typeText): renders d: positionFromAnchor"
+            - "after step 8 (setBoolean): renders m: movable"
+            - "after step 8 (setBoolean): renders e: movable"
+            - "after step 8 (setBoolean): renders d: movable"
+            - "after step 9 (drag): renders m: anchor"
+            - "after step 10 (drag): renders e: anchor"
+            - "after step 11 (drag): renders d: anchor"
+```
+
+```yaml case
+name: an m, an me and an md held by fixLocation or fixed follow the inputs they are written from, and refuse ones bound to them
+principle: [INHERITANCE-1.1, INHERITANCE-1.2]
+doenetML: |
+    <graph>
+        <m name="m" anchor="$a" positionFromAnchor="$pos" fixLocation="$fl" fixed="$f">x</m>
+        <m name="m2" fixLocation="$fl" fixed="$f">y</m>
+        <me name="e" fixLocation="$fl" fixed="$f">z</me>
+        <md name="d" fixLocation="$fl" fixed="$f"><mrow>w</mrow></md>
+    </graph>
+    <mathInput name="a" prefill="(1,2)"/><textInput name="pos" prefill="top"/>
+    <booleanInput name="fl"/><booleanInput name="f"/>
+    <mathInput name="bm" bindValueTo="$m2.anchor"/><textInput name="pm" bindValueTo="$m2.positionFromAnchor"/>
+    <mathInput name="be" bindValueTo="$e.anchor"/><textInput name="pe" bindValueTo="$e.positionFromAnchor"/>
+    <mathInput name="bd" bindValueTo="$d.anchor"/><textInput name="pd" bindValueTo="$d.positionFromAnchor"/>
+expect:
+    renders:
+        m: { anchor: [1, 2], positionFromAnchor: top, movable: true }
+        m2: { anchor: [0, 0], positionFromAnchor: center, movable: true }
+    showsOf: [{ name: bm, shows: "[(0, 0)]" }, { name: pm, shows: "[center]" }]
+steps:
+    - { do: typeMath, name: bm, value: "(8,9)", expect: { renders: { m2: { anchor: [8, 9] } } } }
+    - { do: typeText, name: pm, value: lowerright, expect: { renders: { m2: { positionFromAnchor: lowerright } } } }
+    - { do: typeMath, name: be, value: "(7,8)", expect: { renders: { e: { anchor: [7, 8] } } } }
+    - { do: typeText, name: pe, value: left, expect: { renders: { e: { positionFromAnchor: left } } } }
+    - { do: typeMath, name: bd, value: "(6,7)", expect: { renders: { d: { anchor: [6, 7] } } } }
+    - { do: typeText, name: pd, value: right, expect: { renders: { d: { positionFromAnchor: right } } } }
+    - do: setBoolean
+      name: fl
+      value: true
+      expect:
+          renders:
+              m: { movable: false }
+              m2: { movable: false }
+              e: { movable: false }
+              d: { movable: false }
+    - { do: typeMath, name: bm, value: "(-8,-7)", expect: { renders: { m2: { anchor: [8, 9] } } } }
+    - { do: typeText, name: pm, value: top, expect: { renders: { m2: { positionFromAnchor: lowerright } } } }
+    - { do: typeMath, name: be, value: "(-8,-7)", expect: { renders: { e: { anchor: [7, 8] } } } }
+    - { do: typeText, name: pe, value: top, expect: { renders: { e: { positionFromAnchor: left } } } }
+    - { do: typeMath, name: bd, value: "(-8,-7)", expect: { renders: { d: { anchor: [6, 7] } } } }
+    - { do: typeText, name: pd, value: top, expect: { renders: { d: { positionFromAnchor: right } } } }
+    - { do: typeMath, name: a, value: "(3,4)", expect: { renders: { m: { anchor: [3, 4] } } } }
+    - { do: typeText, name: pos, value: left, expect: { renders: { m: { positionFromAnchor: left } } } }
+    - do: setBoolean
+      name: fl
+      value: false
+      expect:
+          renders:
+              m2: { movable: true }
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              m: { movable: false }
+              m2: { movable: false }
+              e: { movable: false }
+              d: { movable: false }
+    - { do: typeMath, name: bm, value: "(-8,-7)", expect: { renders: { m2: { anchor: [8, 9] } } } }
+    - { do: typeText, name: pm, value: top, expect: { renders: { m2: { positionFromAnchor: lowerright } } } }
+    - { do: typeMath, name: be, value: "(-8,-7)", expect: { renders: { e: { anchor: [7, 8] } } } }
+    - { do: typeMath, name: bd, value: "(-8,-7)", expect: { renders: { d: { anchor: [6, 7] } } } }
+    - { do: typeMath, name: a, value: "(1,2)", expect: { renders: { m: { anchor: [1, 2] } } } }
+    - { do: typeText, name: pos, value: top, expect: { renders: { m: { positionFromAnchor: top } } } }
+expectedFailures:
+    cells:
+        ref: "#4414, #4237"
+        reason: "an m, an me and an md take no positionFromAnchor from an input and have no anchor or positionFromAnchor property (an error at each reference, and the bound inputs are empty); fixed and fixLocation don't hold them"
+        fails:
+            - "after the load: bm shows"
+            - "after the load: renders m: positionFromAnchor"
+            - 'after the load: unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 1 (typeMath): renders m2: anchor"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 2 (typeText): renders m2: positionFromAnchor"
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 3 (typeMath): renders e: anchor"
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 4 (typeText): renders e: positionFromAnchor"
+            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 5 (typeMath): renders d: anchor"
+            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 6 (typeText): renders d: positionFromAnchor"
+            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 8 (typeMath): renders m2: anchor"
+            - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 9 (typeText): renders m2: positionFromAnchor"
+            - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 10 (typeMath): renders e: anchor"
+            - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 11 (typeText): renders e: positionFromAnchor"
+            - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 12 (typeMath): renders d: anchor"
+            - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 13 (typeText): renders d: positionFromAnchor"
+            - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 15 (typeText): renders m: positionFromAnchor"
+            - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 18 (typeMath): renders m2: anchor"
+            - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 19 (typeText): renders m2: positionFromAnchor"
+            - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 20 (typeMath): renders e: anchor"
+            - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 21 (typeMath): renders d: anchor"
+            - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - "after step 23 (typeText): renders m: positionFromAnchor"
+            - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+```
+
+```yaml case
+name: an m's, an me's and an md's draggable, fixLocation and fixed are read, and written by inputs bound to them
+principle: [INHERITANCE-1.1, PROPERTIES-2.1]
+doenetML: |
+    <graph>
+        <m name="m" anchor="(1,2)">x</m>
+        <me name="e" anchor="(3,4)">y</me>
+        <md name="d" anchor="(5,6)"><mrow>z</mrow></md>
+    </graph>
+    <p name="p">$m.draggable $m.fixLocation $m.fixed $e.draggable $e.fixLocation $e.fixed $d.draggable $d.fixLocation $d.fixed</p>
+    <booleanInput name="bmd" bindValueTo="$m.draggable"/><booleanInput name="bmfl" bindValueTo="$m.fixLocation"/><booleanInput name="bmf" bindValueTo="$m.fixed"/>
+    <booleanInput name="bed" bindValueTo="$e.draggable"/><booleanInput name="befl" bindValueTo="$e.fixLocation"/><booleanInput name="bef" bindValueTo="$e.fixed"/>
+    <booleanInput name="bdd" bindValueTo="$d.draggable"/><booleanInput name="bdfl" bindValueTo="$d.fixLocation"/><booleanInput name="bdf" bindValueTo="$d.fixed"/>
+expect:
+    showsOf: [{ name: p, shows: "true false false true false false true false false" }]
+    renders:
+        m: { anchor: [1, 2], movable: true }
+        e: { anchor: [3, 4], movable: true }
+        d: { anchor: [5, 6], movable: true }
+steps:
+    - { do: setBoolean, name: bmd, value: false, expect: { showsOf: [{ name: p, shows: "false false false true false false true false false" }], renders: { m: { movable: false } } } }
+    - { do: drag, name: m, to: [9, 9], expect: { renders: { m: { anchor: [1, 2] } } } }
+    - { do: setBoolean, name: bmd, value: true, expect: { showsOf: [{ name: p, shows: "true false false true false false true false false" }], renders: { m: { movable: true } } } }
+    - { do: drag, name: m, to: [-1, -2], expect: { renders: { m: { anchor: [-1, -2] } } } }
+    - { do: setBoolean, name: bmfl, value: true, expect: { showsOf: [{ name: p, shows: "true true false true false false true false false" }], renders: { m: { movable: false } } } }
+    - { do: drag, name: m, to: [9, 9], expect: { renders: { m: { anchor: [-1, -2] } } } }
+    - { do: setBoolean, name: bmfl, value: false, expect: { showsOf: [{ name: p, shows: "true false false true false false true false false" }], renders: { m: { movable: true } } } }
+    - { do: setBoolean, name: bmf, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false false true false false" }], renders: { m: { movable: false } } } }
+    - { do: drag, name: m, to: [9, 9], expect: { renders: { m: { anchor: [-1, -2] } } } }
+    - { do: drag, name: e, to: [4, 3], expect: { renders: { e: { anchor: [4, 3] } } } }
+    - { do: setBoolean, name: bed, value: false, expect: { showsOf: [{ name: p, shows: "true false true false false false true false false" }], renders: { e: { movable: false } } } }
+    - { do: drag, name: e, to: [9, 9], expect: { renders: { e: { anchor: [4, 3] } } } }
+    - { do: setBoolean, name: bed, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false false true false false" }], renders: { e: { movable: true } } } }
+    - { do: drag, name: e, to: [-3, -4], expect: { renders: { e: { anchor: [-3, -4] } } } }
+    - { do: setBoolean, name: befl, value: true, expect: { showsOf: [{ name: p, shows: "true false true true true false true false false" }], renders: { e: { movable: false } } } }
+    - { do: drag, name: e, to: [9, 9], expect: { renders: { e: { anchor: [-3, -4] } } } }
+    - { do: setBoolean, name: befl, value: false, expect: { showsOf: [{ name: p, shows: "true false true true false false true false false" }], renders: { e: { movable: true } } } }
+    - { do: setBoolean, name: bef, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true false false" }], renders: { e: { movable: false } } } }
+    - { do: drag, name: e, to: [9, 9], expect: { renders: { e: { anchor: [-3, -4] } } } }
+    - { do: drag, name: d, to: [6, 5], expect: { renders: { d: { anchor: [6, 5] } } } }
+    - { do: setBoolean, name: bdd, value: false, expect: { showsOf: [{ name: p, shows: "true false true true false true false false false" }], renders: { d: { movable: false } } } }
+    - { do: drag, name: d, to: [9, 9], expect: { renders: { d: { anchor: [6, 5] } } } }
+    - { do: setBoolean, name: bdd, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true false false" }], renders: { d: { movable: true } } } }
+    - { do: drag, name: d, to: [-5, -6], expect: { renders: { d: { anchor: [-5, -6] } } } }
+    - { do: setBoolean, name: bdfl, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true true false" }], renders: { d: { movable: false } } } }
+    - { do: drag, name: d, to: [9, 9], expect: { renders: { d: { anchor: [-5, -6] } } } }
+    - { do: setBoolean, name: bdfl, value: false, expect: { showsOf: [{ name: p, shows: "true false true true false true true false false" }], renders: { d: { movable: true } } } }
+    - { do: setBoolean, name: bdf, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true false true" }], renders: { d: { movable: false } } } }
+    - { do: drag, name: d, to: [9, 9], expect: { renders: { d: { anchor: [-5, -6] } } } }
+expectedFailures:
+    cells:
+        ref: "#4414, #4237"
+        reason: "an m, an me and an md have no draggable property (an error at each reference), and a bound input's draggable, fixLocation or fixed doesn't stop a drag"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): p shows"
+            - "after step 1 (setBoolean): renders m: movable"
+            - "after step 2 (drag): renders m: anchor"
+            - "after step 3 (setBoolean): p shows"
+            - "after step 5 (setBoolean): p shows"
+            - "after step 6 (drag): renders m: anchor"
+            - "after step 7 (setBoolean): p shows"
+            - "after step 8 (setBoolean): p shows"
+            - "after step 9 (drag): renders m: anchor"
+            - "after step 11 (setBoolean): p shows"
+            - "after step 11 (setBoolean): renders e: movable"
+            - "after step 12 (drag): renders e: anchor"
+            - "after step 13 (setBoolean): p shows"
+            - "after step 15 (setBoolean): p shows"
+            - "after step 16 (drag): renders e: anchor"
+            - "after step 17 (setBoolean): p shows"
+            - "after step 18 (setBoolean): p shows"
+            - "after step 19 (drag): renders e: anchor"
+            - "after step 21 (setBoolean): p shows"
+            - "after step 21 (setBoolean): renders d: movable"
+            - "after step 22 (drag): renders d: anchor"
+            - "after step 23 (setBoolean): p shows"
+            - "after step 25 (setBoolean): p shows"
+            - "after step 26 (drag): renders d: anchor"
+            - "after step 27 (setBoolean): p shows"
+            - "after step 28 (setBoolean): p shows"
+            - "after step 29 (drag): renders d: anchor"
+            - 'unexpected error cells-unknown-prop at "$m.draggable"'
+            - 'unexpected error cells-unknown-prop at "$e.draggable"'
+            - 'unexpected error cells-unknown-prop at "$d.draggable"'
+```
+
+```yaml case
+name: an m extended into another graph shares its anchor and its style, and a text of its latex has its own
+principle: [REFERENCES-1.5, INHERITANCE-1.5]
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red"/></setup>
+    <graph><m styleNumber="2" name="m1">x^2</m><m styleNumber="3" anchor="(3,4)" name="m2">x^3</m></graph>
+    <graph><m extend="$m1" name="m1a"/><m extend="$m2" name="m2a"/></graph>
+    <graph><text extend="$m1.latex" name="m1b"/><text extend="$m2.latex" name="m2b"/></graph>
+    <p><m extend="$m1" name="m1c"/> <m extend="$m2" name="m2c"/></p>
+    <p><text extend="$m1.latex" name="m1d"/> <text extend="$m2.latex" name="m2d"/></p>
+expect:
+    shows: "[graph: m, m] [graph: m, m] [graph: text, text] x^2 x^3 x^2 x^3"
+    renders:
+        m1: { anchor: [0, 0] }
+        m2: { anchor: [3, 4] }
+        m1a: { anchor: [0, 0] }
+        m2a: { anchor: [3, 4] }
+        m1b: { anchor: [0, 0], text: x^2 }
+        m2b: { anchor: [0, 0], text: x^3 }
+    references:
+        - { ref: $m1.styleNumber, value: 2 }
+        - { ref: $m2.styleNumber, value: 3 }
+        - { ref: $m1a.styleNumber, value: 2 }
+        - { ref: $m2a.styleNumber, value: 3 }
+        - { ref: $m1c.styleNumber, value: 2 }
+        - { ref: $m2c.styleNumber, value: 3 }
+        - { ref: $m1b.styleNumber, value: 0 }
+        - { ref: $m2b.styleNumber, value: 0 }
+        - { ref: $m1d.styleNumber, value: 0 }
+        - { ref: $m2d.styleNumber, value: 0 }
+steps:
+    - do: drag
+      name: m1
+      to: [-2, 3]
+      expect:
+          renders:
+              m1: { anchor: [-2, 3] }
+              m1a: { anchor: [-2, 3] }
+              m2: { anchor: [3, 4] }
+              m2a: { anchor: [3, 4] }
+              m1b: { anchor: [0, 0] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m2
+      to: [4, -5]
+      expect:
+          renders:
+              m1: { anchor: [-2, 3] }
+              m1a: { anchor: [-2, 3] }
+              m2: { anchor: [4, -5] }
+              m2a: { anchor: [4, -5] }
+              m1b: { anchor: [0, 0] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m1a
+      to: [7, 1]
+      expect:
+          renders:
+              m1: { anchor: [7, 1] }
+              m1a: { anchor: [7, 1] }
+              m2: { anchor: [4, -5] }
+              m2a: { anchor: [4, -5] }
+              m1b: { anchor: [0, 0] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m2a
+      to: [-8, 2]
+      expect:
+          renders:
+              m1: { anchor: [7, 1] }
+              m1a: { anchor: [7, 1] }
+              m2: { anchor: [-8, 2] }
+              m2a: { anchor: [-8, 2] }
+              m1b: { anchor: [0, 0] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m1b
+      to: [-6, 3]
+      expect:
+          renders:
+              m1: { anchor: [7, 1] }
+              m1a: { anchor: [7, 1] }
+              m2: { anchor: [-8, 2] }
+              m2a: { anchor: [-8, 2] }
+              m1b: { anchor: [-6, 3] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m2b
+      to: [-5, -4]
+      expect:
+          renders:
+              m1: { anchor: [7, 1] }
+              m1a: { anchor: [7, 1] }
+              m2: { anchor: [-8, 2] }
+              m2a: { anchor: [-8, 2] }
+              m1b: { anchor: [-6, 3] }
+              m2b: { anchor: [-5, -4] }
 ```
 
 ```yaml case
@@ -3192,25 +3557,35 @@ expectedFailures:
             - "after the load: renders ti: it is"
             - "after the load: renders mi: it is"
             - "after the load: renders bi: it is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
             - "after step 1 (drag): renders ti: it is"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
             - "after step 2 (drag): renders mi: it is"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
             - "after step 3 (drag): renders bi: it is"
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
             - "after step 4 (typeText): renders ti: it is"
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
 ```
 
 ```yaml case
@@ -3309,17 +3684,21 @@ expectedFailures:
             - "after the load: renders uv: it is"
             - "after the load: renders ca: it is"
             - "after the load: renders ts: it is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
             - "after step 1 (drag): renders uv: it is"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
             - "after step 2 (drag): renders ca: it is"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
             - "after step 3 (drag): renders ts: it is"
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(1,1)\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"top\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(2,1)\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,1)\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"top\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(2,1)\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,1)\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"top\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(2,1)\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,1)\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"top\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(2,1)\""'
 ```
 
 ```yaml case
@@ -3387,9 +3766,107 @@ expectedFailures:
             - "$item2.disabled is"
             - "after step 1 (drag): a1 shows"
             - "after step 2 (drag): a2 shows"
-            - 'unexpected error cells-unsupported-attribute at "<updateValue name=\"item1\"'
             - 'unexpected error cells-unknown-prop at "$item2.anchor"'
             - 'unexpected error cells-unknown-prop at "$item2.draggable"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 5 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 5 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 5 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 6 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 6 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 6 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 9 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 9 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 9 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 10 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 10 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 10 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 13 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 13 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 13 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 14 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 14 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 14 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 15 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 15 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 15 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 16 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 16 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 16 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 17 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 17 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 17 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 18 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 18 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 18 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 19 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 19 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 19 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 20 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 20 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 20 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 21 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 21 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 21 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 22 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 22 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 22 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 23 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 23 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 23 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 24 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 24 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 24 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 25 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 25 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 25 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 26 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 26 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 26 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 27 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 27 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 27 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 28 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 28 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 28 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 29 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 29 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 29 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 30 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 30 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 30 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 31 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 31 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 31 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
+            - 'after step 32 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a1\""'
+            - 'after step 32 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos1\""'
+            - 'after step 32 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d1\""'
 ```
 
 ```yaml case
@@ -3604,16 +4081,114 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153, #4252"
-        reason: "a text input takes no anchor, positionFromAnchor, draggable or disabled, and has none of them as a property"
+        ref: "#2985, #4153"
+        reason: "a text input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
         fails:
             - "renders ti"
             - "renders u"
             - "after step 1 (drag): a shows"
             - "after step 2 (drag): ba shows"
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
             - 'unexpected error cells-unknown-prop at "$u.anchor"'
             - 'unexpected error cells-unknown-prop at "$u.draggable"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 5 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 5 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 5 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 6 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 6 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 6 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 9 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 9 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 9 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 10 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 10 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 10 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 13 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 13 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 13 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 14 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 14 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 14 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 15 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 15 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 15 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 16 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 16 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 16 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 17 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 17 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 17 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 18 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 18 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 18 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 19 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 19 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 19 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 20 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 20 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 20 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 21 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 21 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 21 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 22 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 22 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 22 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 23 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 23 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 23 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 24 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 24 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 24 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 25 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 25 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 25 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 26 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 26 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 26 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 27 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 27 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 27 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 28 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 28 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 28 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 29 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 29 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 29 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 30 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 30 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 30 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 31 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 31 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 31 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 32 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 32 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 32 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
 ```
 
 ```yaml case
@@ -3828,16 +4403,114 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153, #4252"
-        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them, nor disabled, as a property"
+        ref: "#2985, #4153"
+        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
         fails:
             - "renders ti"
             - "renders u"
             - "after step 1 (drag): a shows"
             - "after step 2 (drag): ba shows"
-            - 'unexpected error cells-unsupported-attribute at "<booleanInput name=\"ti\"'
             - 'unexpected error cells-unknown-prop at "$u.anchor"'
             - 'unexpected error cells-unknown-prop at "$u.draggable"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 5 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 5 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 5 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 6 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 6 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 6 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 9 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 9 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 9 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 10 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 10 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 10 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 13 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 13 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 13 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 14 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 14 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 14 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 15 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 15 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 15 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 16 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 16 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 16 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 17 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 17 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 17 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 18 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 18 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 18 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 19 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 19 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 19 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 20 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 20 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 20 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 21 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 21 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 21 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 22 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 22 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 22 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 23 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 23 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 23 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 24 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 24 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 24 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 25 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 25 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 25 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 26 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 26 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 26 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 27 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 27 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 27 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 28 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 28 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 28 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 29 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 29 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 29 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 30 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 30 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 30 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 31 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 31 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 31 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 32 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 32 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 32 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
 ```
 
 ```yaml case
@@ -3914,8 +4587,6 @@ expectedFailures:
             - "renders t2: it is"
             - "$c2.disabled is"
             - "$t2.disabled is"
-            - 'unexpected error cells-unsupported-attribute at "<callAction name=\"c1\"'
-            - 'unexpected error cells-unsupported-attribute at "<triggerSet name=\"t1\"'
             - 'unexpected error cells-unknown-prop at "$c2.anchor'
             - 'unexpected error cells-unknown-prop at "$c2.draggable'
             - 'unexpected error cells-unknown-prop at "$t2.anchor'
@@ -3923,6 +4594,120 @@ expectedFailures:
             - "p1 shows"
             - "pc2 shows"
             - "pt2 shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 4 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 4 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 4 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 7 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 7 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 7 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 8 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 8 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 8 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 9 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 9 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 9 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 10 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 10 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 10 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 13 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 13 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 13 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 14 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 14 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 14 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 15 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 15 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 15 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 16 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 16 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 16 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 17 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 17 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 17 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 18 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 18 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 18 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 19 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 19 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 19 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 20 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 20 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 20 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 21 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 21 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 21 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 22 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 22 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 22 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 23 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 23 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 23 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 24 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 24 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 24 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 25 (drag): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 25 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 25 (drag): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 26 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 26 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 26 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 27 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 27 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 27 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 28 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 28 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 28 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 29 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 29 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 29 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 30 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 30 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 30 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 31 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 31 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 31 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 32 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 32 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 32 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 33 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 33 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 33 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 34 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 34 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 34 (typeMath): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 35 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 35 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 35 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 36 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 36 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 36 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
+            - 'after step 37 (setBoolean): unexpected error cells-unsupported-attribute at "anchor=\"$a\""'
+            - 'after step 37 (setBoolean): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 37 (setBoolean): unexpected error cells-unsupported-attribute at "draggable=\"$d\""'
 ```
 
 ```yaml case
@@ -3949,18 +4734,223 @@ steps:
       expect:
           renders:
               k: { anchor: [0, 0] }
+```
+
+```yaml case
+name: an anchor, a position and the settings that hold an image, from inputs, and an anchor and draggable changed by inputs bound to them
+principle: [ATTRIBUTES-1.2, INTERACTION-1.1]
+doenetML: |
+    <graph>
+        <image name="t" anchor="$a" positionFromAnchor="$pos" draggable="$d" fixed="$f" fixLocation="$fl" source="x.png" decorative/>
+        <image name="u" source="x.png" decorative/>
+    </graph>
+    <mathInput name="a" prefill="(1,3)"/><textInput name="pos" prefill="top"/>
+    <booleanInput name="d" prefill="true"/><booleanInput name="f"/><booleanInput name="fl"/>
+    <mathInput name="ba" bindValueTo="$u.anchor"/><booleanInput name="bd" bindValueTo="$u.draggable"/>
+expect:
+    renders:
+        t: { anchor: [1, 3], positionFromAnchor: top, movable: true }
+        u: { anchor: [0, 0], movable: true }
+steps:
+    - do: drag
+      name: t
+      to: [-2, 3]
+      expect:
+          showsOf: [{ name: a, shows: "[(-2, 3)]" }]
+          renders:
+              t: { anchor: [-2, 3] }
+    - do: typeMath
+      name: a
+      value: "(6,7)"
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: drag
+      name: u
+      to: [4, 5]
+      expect:
+          showsOf: [{ name: ba, shows: "[(4, 5)]" }]
+          renders:
+              u: { anchor: [4, 5] }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [8, 9] }
+    - do: setBoolean
+      name: bd
+      value: false
+      expect:
+          renders:
+              u: { movable: false }
+    - do: setBoolean
+      name: d
+      value: false
+      expect:
+          renders:
+              t: { movable: false }
+    - do: setBoolean
+      name: d
+      value: true
+      expect:
+          renders:
+              t: { movable: true }
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              t: { movable: false }
+    - do: setBoolean
+      name: f
+      value: false
+      expect:
+          renders:
+              t: { movable: true }
+    - do: setBoolean
+      name: fl
+      value: true
+      expect:
+          renders:
+              t: { movable: false }
+    - do: drag
+      name: t
+      to: [0, 0]
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: setBoolean
+      name: fl
+      value: false
+      expect:
+          renders:
+              t: { movable: true }
+    - do: drag
+      name: t
+      to: [0, 0]
+      expect:
+          renders:
+              t: { anchor: [0, 0] }
 expectedFailures:
     cells:
         ref: "#4253"
-        reason: "an image takes no anchor or positionFromAnchor"
+        reason: "an image takes no anchor, positionFromAnchor or draggable, and has none to read"
         fails:
-            - "after the load: renders im: it is"
-            - "after the load: renders k: it is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"im\"'
-            - "after step 1 (drag): renders im: it is"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
-            - "after step 2 (drag): renders k: it is"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
+            - "after the load: renders t: positionFromAnchor"
+            - "after step 5 (setBoolean): renders u: movable"
+            - "after step 6 (setBoolean): renders t: movable"
+```
+
+```yaml case
+name: an image held by fixLocation or fixed follows the input its anchor is written from, and refuses one bound to it
+principle: [INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
+doenetML: |
+    <graph>
+        <image name="t" anchor="$a" positionFromAnchor="$pos" fixLocation="$fl" fixed="$f" source="x.png" decorative/>
+        <image name="u" anchor="(5,5)" positionFromAnchor="left" fixLocation="$fl" fixed="$f" source="x.png" decorative/>
+    </graph>
+    <mathInput name="a" prefill="(1,3)"/><textInput name="pos" prefill="top"/>
+    <booleanInput name="fl" prefill="true"/><booleanInput name="f"/>
+    <mathInput name="ba" bindValueTo="$u.anchor"/><textInput name="bpos" bindValueTo="$u.positionFromAnchor"/><booleanInput name="bdis" bindValueTo="$u.disabled"/>
+expect:
+    renders:
+        t: { anchor: [1, 3], positionFromAnchor: top, movable: false }
+        u: { anchor: [5, 5], positionFromAnchor: left, movable: false }
+steps:
+    - do: typeMath
+      name: a
+      value: "(6,7)"
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [5, 5] }
+    - do: typeText
+      name: pos
+      value: right
+      expect:
+          renders:
+              t: { positionFromAnchor: right }
+    - do: typeText
+      name: bpos
+      value: right
+      expect:
+          renders:
+              u: { positionFromAnchor: left }
+    - do: setBoolean
+      name: fl
+      value: false
+      expect:
+          renders:
+              u: { movable: true }
+    - do: typeText
+      name: bpos
+      value: top
+      expect:
+          renders:
+              u: { positionFromAnchor: top }
+    - do: typeMath
+      name: ba
+      value: "(2,2)"
+      expect:
+          renders:
+              u: { anchor: [2, 2] }
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              u: { movable: false }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [2, 2] }
+    - do: typeText
+      name: bpos
+      value: right
+      expect:
+          renders:
+              u: { positionFromAnchor: top }
+    - do: setBoolean
+      name: bdis
+      value: true
+      expect:
+          references: [{ ref: $u.disabled, value: false }]
+    - do: typeMath
+      name: a
+      value: "(0,1)"
+      expect:
+          renders:
+              t: { anchor: [0, 1] }
+expectedFailures:
+    cells:
+        ref: "#4253"
+        reason: "an image takes no anchor, positionFromAnchor, fixLocation or fixed, and has none to read"
+        fails:
+            - "after the load: renders t: positionFromAnchor"
+            - "after the load: unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 3 (typeText): renders t: positionFromAnchor"
+            - "after step 3 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 4 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 5 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 6 (typeText): renders u: positionFromAnchor"
+            - "after step 6 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 7 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 8 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 9 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 10 (typeText): renders u: positionFromAnchor"
+            - "after step 10 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 11 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 12 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
 ```
 
 ```yaml case
@@ -4068,10 +5058,4 @@ expect:
     shows: "a [graph: point] b"
     diagnostics:
         - { level: warning, marks: '<p name="p">a <graph><point>(1,2)</point></graph> b</p>' }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<p name=\"p\">a <graph><point>(1,2)</point></graph> b</p>"'
 ```

@@ -36,6 +36,8 @@ spec! {
                     <option><number name="v">1</number></option>
                   </select>
                   <number name="c">$s[3].v</number>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0023"]
         expect { "c.value" = 1 }
     }
 
@@ -52,7 +54,7 @@ spec! {
 
     case "a numToSelect a student can change is refused" {
         doenet r#"<select name="s" numToSelect="$n"><option><number>1</number></option></select><numberInput name="n"/>"#;
-        diagnostics["cells-choice-not-constant"]
+        diagnostics["doenet-e0070"]
     }
 
     case "a numToSelect that differs between iterations is refused" {
@@ -125,7 +127,7 @@ spec! {
 
     case "pieces of no type load" {
         doenet r#"<select name="s" type="nothing">x</select>"#;
-        diagnostics["doenet-w0145"]
+        diagnostics["doenet-e0099"]
     }
 
     case "hide hides its picks" {
@@ -154,5 +156,70 @@ spec! {
         request { "s[1].m.expr" = "1" }
         act("s[1].a", "submitAnswer")
         expect { "d.creditAchieved" = 1 }
+    }
+
+    // In a select of one option every pick is that option, so a select in
+    // it is the same in each pick: an index after its name picks from the
+    // pick's own draws, also two selects deep (#3894).
+    case "an index after the name of a select in a pick picks from it" {
+        doenet r#"<select name="o" numToSelect="2" withReplacement>
+                    <option><select name="s" numToSelect="2" type="text">a e i o u</select></option>
+                  </select>
+                  <select name="o3" numToSelect="2" withReplacement>
+                    <option><select name="p" numToSelect="2" withReplacement>
+                      <option><select type="text" name="s" numToSelect="2">a e i o u</select></option>
+                    </select></option>
+                  </select>
+                  <text name="x">$o[2].s[1]</text><text name="y">$o[2].s[2]</text><text name="z">$o3[2].p[1].s[2]</text>
+"#;
+        expect { "x.value" = "o", "y.value" = "u", "z.value" = "u" }
+    }
+
+    // A tag made from a pick of a select of one option holds that pick's
+    // content, reached through its own name (#3894).
+    case "a group made from a pick holds its content" {
+        doenet r#"<select name="o" numToSelect="2" withReplacement>
+                    <option><text name="q">a</text><number name="n">7</number></option>
+                  </select>
+                  <group extend="$o[2]" name="g"/>
+                  <text name="x">$g.q</text><number name="y">$g.n</number>"#;
+        expect { "x.value" = "a", "y.value" = 7 }
+    }
+
+    // A select in a copy of a pick takes that pick's draws (CHOICES-1.1),
+    // so it reads the same through the copy's name (#3894).
+    case "a select in a group made from a pick has the pick's draws" {
+        doenet r#"<select name="o" numToSelect="2" withReplacement>
+                    <option><select name="s" numToSelect="2" type="text">a e i o u</select></option>
+                  </select>
+                  <group extend="$o[2]" name="g"/>
+                  <text name="a">$o[2].s[1]</text><text name="b">$g.s[1]</text>
+                  <text name="c">$o[2].s[2]</text><text name="d">$g.s[2]</text>"#;
+        expect { "a.value" = "o", "b.value" = "o", "c.value" = "u", "d.value" = "u" }
+    }
+
+    // A whole pick of a select in a pick names a select, which is no
+    // value: refused at load, as `$p[1]` is.
+    case "a whole pick holding a select, reached through a pick, is refused" {
+        doenet r#"<select name="o" numToSelect="2" withReplacement>
+                    <option><select name="p" numToSelect="2" withReplacement>
+                      <option><select type="text" name="s" numToSelect="2">a e</select></option>
+                    </select></option>
+                  </select>
+                  <p name="q">$o[2].p[1]</p>"#;
+        diagnostics["cells-banned"]
+    }
+
+    // A copy of a pick of a select of several options holds whichever
+    // option that pick is, with its draws, its names reached through the
+    // copy's (#3894).
+    case "a copy of a pick of several options is that pick" {
+        doenet r#"<select name="o" numToSelect="3" withReplacement>
+                    <option><p>|<text name="q">a</text>-<text name="r">b</text>|</p></option>
+                    <option><p>|<setup><select name="s" type="text" numToSelect="2">e i o u</select></setup><text extend="$s[1]" name="q"/>-<text extend="$s[2]" name="r"/>|</p></option>
+                  </select>
+                  <p extend="$o[2]" name="e"/>
+                  <text name="x">$o[2].r</text><text name="y">$e.r</text><text name="z">$e.q</text>"#;
+        expect { "x.value" = "b", "y.value" = "b", "z.value" = "a" }
     }
 }

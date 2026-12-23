@@ -56,7 +56,8 @@ component! {
         /// to an entry lands on the operand it shows.
         "shuffle" => Order::Drawn,
     }
-    flags: [copyable],
+    // `numValues`, an older count name, names nothing (LISTS-2.3).
+    flags: [copyable, no_num_values, takes_no_whole_write],
     default_prop: values,
     props {
         numComponents: list_len { rendered },
@@ -140,7 +141,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
     let drawn = order == Order::Drawn;
     // Its operands components, objects or content, with no value (LISTS-2.5):
     // they themselves, drawn in its order.
-    if let Some(refs) = component_operands(ctx, &how.children)? {
+    if let Some(refs) = component_operands(ctx, &how.children, drawn)? {
         let n = refs.len();
         let mut wiring = wire_components(ctx, &how, drawn, &refs)?;
         wiring.set_planned(Planned {
@@ -161,10 +162,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
 
 /// The operands of a `<sort>` or `<shuffle>` whose children are all
 /// components, objects or content, each an element written in it (LISTS-2.5): a
-/// reference to each; none where any child is text or a value.
+/// reference to each; none where any child is text or a value. A
+/// `<shuffle>`'s (`drawn`) may be groups of several, each kept whole.
 fn component_operands(
     ctx: &mut PlanCtx<'_, '_>,
     children: &[ListPiece],
+    drawn: bool,
 ) -> Result<Option<Vec<RefId>>> {
     use crate::components::types::TypeKind;
     let mut written = Vec::with_capacity(children.len());
@@ -190,6 +193,16 @@ fn component_operands(
                 && ty.resolve_prop("displacement").is_none()
                 && ty.list_entry().is_none()
         });
+        // A conditional (a `<feedback>`) is content too, drawn whole with
+        // what it shows (#3767).
+        let component = component
+            || (drawn
+                && ty.is_some_and(|ty| ty.choice_prop().is_some() && ty != ComponentType::Group));
+        // A group of several is one component, kept whole (LISTS-2.5).
+        if drawn && ty == Some(ComponentType::Group) && ctx.names_group_of_several(*p) {
+            refs.push(*p);
+            continue;
+        }
         if !component || ctx.entry_kind(&ListEntry::Ref(*p)).is_some() {
             return Ok(None);
         }
@@ -360,21 +373,18 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
             wiring.set_entries(order.iter().map(|&o| Wire::own(o)).collect());
             return Ok(wiring);
         }
-        // A sort's entry is chosen by an order the operand it shows
-        // decides, so a write through it would move it: each branch is
-        // shown, and a request on an entry dropped. A shuffle's order is
-        // drawn, and a write lands on the operand.
+        // Each entry is the operand its position's order picks, and a
+        // write through it lands on that operand (LISTS-1.2, ADR 0053
+        // decision 8, amended): a shuffle's order is drawn, so the entry
+        // keeps it; a sort sorts again, so the value written may move to
+        // another entry, as on the current core.
         let width = cells[0].len();
         let mut chosen = Vec::with_capacity(n * width);
         for &o in &order {
             for j in 0..width {
                 let mut args = vec![o];
                 for c in &cells {
-                    args.push(if drawn {
-                        c[j]
-                    } else {
-                        wiring.hidden(Source::computed(OpSpec::Shown, vec![c[j]]))
-                    });
+                    args.push(c[j]);
                 }
                 chosen
                     .push(Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into());
@@ -682,6 +692,16 @@ pub(crate) fn operand_ports(
                 }
             }
             ListEntry::Ref(_) => match (mode, kind) {
+                // A number among maths: the number as math, which a write
+                // through the entry writes back as the number it evaluates
+                // to (LISTS-1.2, #3859).
+                (Mode::Math, ValueKind::Number) => {
+                    let p = operands(ctx, wiring, vec![e], super::PieceKind::Number, false)?[0];
+                    wiring.hidden(Source::computed(
+                        OpSpec::Sym(SymKind::NumberAsMath { writes: true }),
+                        vec![p],
+                    ))
+                }
                 (Mode::Math, _) => {
                     let id = ctx.entry_math(&e).expect("a reference is math");
                     wiring.hidden(Source::sym_expr(id, Post::None))

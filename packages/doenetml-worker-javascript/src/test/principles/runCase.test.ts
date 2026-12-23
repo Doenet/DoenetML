@@ -314,16 +314,10 @@ for (const core of ["js", "cells"] as CoreName[]) {
                         { do: "load", expect: marker("#000000") },
                     ],
                 });
-                if (core === "js") {
-                    expect(await failures(c("green"), core)).toBe("");
-                    expect(await failures(c("purple"), core)).toBe(
-                        'after step 3 (setStyleOverrides): renders P: style.markerColor is "green", expected "purple"',
-                    );
-                } else {
-                    expect(await failures(c("green"), core)).toBe(
-                        "does not load: Error: the cells core takes no reader's style overrides, so a case can't load with them",
-                    );
-                }
+                expect(await failures(c("green"), core)).toBe("");
+                expect(await failures(c("purple"), core)).toBe(
+                    'after step 3 (setStyleOverrides): renders P: style.markerColor is "green", expected "purple"',
+                );
             });
 
             it("a reader's style overrides: a step on a case loaded with none", async () => {
@@ -340,11 +334,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
                         },
                     ],
                 };
-                expect(await failures(c, core)).toBe(
-                    core === "js"
-                        ? ""
-                        : "after step 1 (setStyleOverrides): Error: the cells core takes no reader's style overrides, so a case can't change them",
-                );
+                expect(await failures(c, core)).toBe("");
             });
 
             it("a reader's style overrides: the core says whether it takes them, and they aren't in what it saves", async () => {
@@ -355,16 +345,12 @@ for (const core of ["js", "cells"] as CoreName[]) {
                         styles: { 1: { markerColor: "purple" } },
                     },
                 });
-                expect(Boolean(made.capabilities.styleOverrides)).toBe(
-                    core === "js",
-                );
-                expect(made.setStyleOverrides === undefined).toBe(
-                    core === "cells",
-                );
+                expect(Boolean(made.capabilities.styleOverrides)).toBe(true);
+                expect(made.setStyleOverrides).toBeDefined();
                 const saved = await made.serializeState();
                 expect(JSON.stringify(saved)).not.toContain("purple");
                 await made.terminate();
-                if (core === "js") {
+                {
                     const reloaded = await createCore(
                         factory,
                         core,
@@ -373,24 +359,27 @@ for (const core of ["js", "cells"] as CoreName[]) {
                     );
                     const P = await reloaded.resolvePath("P");
                     if (P.status !== "resolved") throw Error("no P");
-                    expect(
-                        await reloaded.readProperties(
-                            P.component.componentIdx,
-                            ["styleDescription"],
-                        ),
-                    ).toEqual({ styleDescription: "green" });
+                    // The cells core has no styleDescription property.
+                    if (core === "js") {
+                        expect(
+                            await reloaded.readProperties(
+                                P.component.componentIdx,
+                                ["styleDescription"],
+                            ),
+                        ).toEqual({ styleDescription: "green" });
+                    }
                     await reloaded.terminate();
                     await expect(
                         reloaded.setStyleOverrides!(null),
                     ).rejects.toThrow(/terminated/);
-                } else {
-                    const { setStyleOverrides: _, ...rest } = made;
-                    await expect(
-                        setStyleOverrides(rest, core, null),
-                    ).rejects.toThrow(
-                        "the cells core takes no reader's style overrides",
-                    );
                 }
+                // A core without them is refused at the step.
+                const { setStyleOverrides: _, ...rest } = made;
+                await expect(
+                    setStyleOverrides(rest, core, null),
+                ).rejects.toThrow(
+                    `the ${core} core takes no reader's style overrides`,
+                );
             });
 
             it("a dragged point: where it renders", async () => {
@@ -2414,6 +2403,19 @@ describe("a click step's action", () => {
                 "angle",
             ),
         ).toThrow("no click for a <angle>");
+    });
+
+    it("sends nothing for a click on an error box, on both cores", () => {
+        for (const core of ["js", "cells"] as CoreName[]) {
+            expect(
+                stepActions(
+                    core,
+                    { do: "click", name: "x", expect: {} },
+                    7,
+                    "_error",
+                ),
+            ).toEqual([]);
+        }
     });
 });
 

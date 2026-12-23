@@ -82,15 +82,6 @@ doenetML: |
     <p>$s.numItems $t.numItems</p>
 variants: [1, 2]
 expect: { shows: "«s» «f» «t» 4 4" }
-expectedFailures:
-    cells:
-        ref: "#3892"
-        reason: "a sequence whose from reads another selection can't be counted: an error box"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-choice-domain at "<selectFromSequence name=\"t\"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-choice-domain at "<selectFromSequence name=\"t\"'
 ```
 
 ```yaml case
@@ -133,12 +124,6 @@ expect: { shows: "1, 1, 1 3" }
 name: a numToSelect of 0 draws nothing
 doenetML: <p>x<selectFromSequence name="s" numToSelect="0"/>y</p><p>$s.numItems</p>
 expect: { shows: "xy 0" }
-expectedFailures:
-    cells:
-        ref: "#3891"
-        reason: "the document doesn't load: the stack overflows"
-        fails:
-            - "does not load: Error: Maximum call stack size exceeded"
 ```
 
 ```yaml case
@@ -271,12 +256,6 @@ doenetML: |
     <p><selectFromSequence name="a" from="-4" to="2" step="2" exclude="0" numToSelect="2" excludeCombinations="($ec) ($e1 2) ($e2 $e3)"/> <boolean>($a[1] = -4 and $a[2] = 2) or ($a[1] = -2 and $a[2] = -4) or ($a[1] = 2 and $a[2] = -2)</boolean></p>
 variants: [1, 2, 3, 4]
 expect: { shows: "«a» true" }
-expectedFailures:
-    cells:
-        ref: "#3892"
-        reason: "combinations read from references are ignored: variant 1 draws -4, -2"
-        fails:
-            - "after the load (variant 1): shows"
 ```
 
 ```yaml case
@@ -580,17 +559,14 @@ expectedFailures:
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 4 (reload): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
     cells:
-        ref: "#3892, #3178"
-        reason: "fixed false is ignored, so the writes snap back; no warning at a binding that can never write"
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
         fails:
             - 'after the load: no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 4 (reload): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (reload): shows"
 ```
 
 ```yaml case
@@ -622,14 +598,6 @@ steps:
       name: mb
       value: "3"
       expect: { shows: "[true] 9 [9]" }
-expectedFailures:
-    cells:
-        ref: "#3892"
-        reason: "fixed false is ignored, so the write snaps back"
-        fails:
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (setBoolean): shows"
-            - "after step 5 (typeMath): shows"
 ```
 
 ### selectFromSequence.display: the display settings act on the values drawn
@@ -645,10 +613,4 @@ doenetML: |
     <p><selectFromSequence name="a" from="1.123456" to="1.123456" displayDigits="3"/> <number>$a</number> <list>$a</list></p>
     <p><selectFromSequence name="d" from="1.1" to="1.1" displayDecimals="3" padZeros/> <number>$d</number></p>
 expect: { shows: "1.12 1.12 1.12 1.100 1.100" }
-expectedFailures:
-    cells:
-        ref: "#3892"
-        reason: "displayDecimals and padZeros don't pass to a number of the value"
-        fails:
-            - "after the load: shows"
 ```

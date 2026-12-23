@@ -22,6 +22,7 @@
  *   npm run benchmark -w @doenet/memory-benchmark
  *   node src/measure.mjs [--counts 1,4] [--sizes 25,250]
  *                        [--doenetml path/to/doc.doenetml] [--only regex]
+ *                        [--shared-core]
  */
 import fs from "node:fs";
 import http from "node:http";
@@ -88,6 +89,7 @@ function parseArgs() {
         sizes: [25, 250],
         doenetML: DEFAULT_DOENETML,
         only: null,
+        sharedCore: false,
     };
     for (let i = 0; i < args.length; i++) {
         if (args[i] === "--counts") {
@@ -96,6 +98,9 @@ function parseArgs() {
             opts.sizes = args[++i].split(",").filter(Boolean).map(Number);
         } else if (args[i] === "--doenetml") {
             opts.doenetML = fs.readFileSync(args[++i], "utf8");
+        } else if (args[i] === "--shared-core") {
+            // Also run `shared-core-N`: the iframes' cores on one worker.
+            opts.sharedCore = true;
         } else if (args[i] === "--only") {
             // Regex over scenario names; non-matching scenarios are skipped.
             opts.only = new RegExp(args[++i]);
@@ -326,9 +331,24 @@ async function runScenario({ name, url, expectInitialized }, idx) {
         }
         await page.waitForTimeout(POST_GC_MS);
 
+        // What each worker is: MathJax starts a speech worker (from a blob
+        // URL, with the speech rule engine's `SRE` global) per document it
+        // typesets, one per iframe; its cost per worker is in the README.
+        const workerKinds = {};
+        for (const w of page.workers()) {
+            const speech = await w
+                .evaluate(() => typeof self.SRE !== "undefined")
+                .catch(() => false);
+            const kind = speech
+                ? "speech"
+                : new URL(w.url()).pathname.split("/").pop() || w.url();
+            workerKinds[kind] = (workerKinds[kind] ?? 0) + 1;
+        }
         const result = {
             name,
             workers: page.workers().length,
+            speechWorkers: workerKinds.speech ?? 0,
+            workerKinds,
             frames: page.frames().length,
             mainRealmJsHeapMB: await page.evaluate(() =>
                 performance.memory
@@ -380,6 +400,11 @@ const scenarios = [
         url: `${base}/cells-iframes.html?n=${n}`,
         expectInitialized: n,
     })),
+    ...(opts.sharedCore ? opts.counts : []).map((n) => ({
+        name: `shared-core-${n}`,
+        url: `${base}/cells-iframes.html?n=${n}&sharedCore=parent`,
+        expectInitialized: n,
+    })),
     ...opts.sizes.map((size) => ({
         name: `repeat-${size}`,
         url: `${base}/cells-iframes.html?n=1&doc=repeat-${size}`,
@@ -407,14 +432,16 @@ console.log(JSON.stringify(results, null, 2));
 
 // Human-readable summary with per-viewer marginal costs.
 const byName = Object.fromEntries(results.map((r) => [r.name, r]));
-console.error("\nscenario     totalPSS(MB)  jsHeap(MB)  workers  frames");
+console.error(
+    "\nscenario     totalPSS(MB)  jsHeap(MB)  workers  speech  frames",
+);
 for (const r of results) {
     console.error(
         `${r.name.padEnd(12)} ${String(r.totalPssMB ?? "-").padStart(10)}  ${String(
             r.mainRealmJsHeapMB ?? "-",
         ).padStart(10)}  ${String(r.workers ?? "-").padStart(7)}  ${String(
-            r.frames ?? "-",
-        ).padStart(6)}`,
+            r.speechWorkers ?? "-",
+        ).padStart(6)}  ${String(r.frames ?? "-").padStart(6)}`,
     );
 }
 const [lo, hi] = opts.counts;

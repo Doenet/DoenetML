@@ -96,30 +96,11 @@
         },
         "lock-155ef1d918": {
             "origin": "cypress/tagSpecific/image.cy.js:598",
-            "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 3002,
-                    "note": "image authorName and licenseCodes unsupported"
-                },
-                {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-1ac4f79547": {
             "origin": "tags/vector.md:296",
-            "known": [
-                {
-                    "diff": "dom:graph",
-                    "issue": 3345
-                }
-            ]
+            "known": []
         },
         "lock-1c43fb3aa4": {
             "origin": "tags/answer.md:4578",
@@ -167,21 +148,8 @@
             "origin": "cypress/tagSpecific/image.cy.js:832",
             "known": [
                 {
-                    "diff": "dom:(page)",
-                    "issue": 3010,
-                    "note": "image source written with a reference"
-                },
-                {
-                    "diff": "dom:graph",
-                    "issue": 3345
-                },
-                {
                     "diff": "dom:image",
                     "issue": 2920
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
                 }
             ]
         },
@@ -247,24 +215,11 @@
             "origin": "docs/reference/image.mdx:355",
             "known": [
                 {
-                    "diff": "dom:(page)",
-                    "issue": 3002,
-                    "note": "image draggable unsupported"
-                },
-                {
                     "diff": "dom:componentSize",
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:number",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
                     "issue": 3960
                 }
             ]
@@ -305,36 +260,6 @@
         "lock-587ada930e": {
             "origin": "docs/reference/callAction.mdx:492",
             "known": []
-        },
-        "lock-5a4e2fa472": {
-            "origin": "cypress/tagSpecific/legend.cy.js:1036",
-            "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 3010,
-                    "note": "graph width written with a reference"
-                },
-                {
-                    "diff": "dom:curve",
-                    "issue": 2922
-                },
-                {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:graph",
-                    "issue": 3345
-                },
-                {
-                    "diff": "dom:legend",
-                    "issue": 2921
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
         },
         "lock-5aaba79f75": {
             "origin": "principles/answers.md:465",
@@ -446,41 +371,11 @@
         },
         "lock-7eb798992f": {
             "origin": "docs/reference/ion.mdx:179",
-            "known": [
-                {
-                    "diff": "dom:ion",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:latex",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:math",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:text",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-8d180df6e5": {
             "origin": "docs/reference/problem.mdx:115",
             "known": []
-        },
-        "lock-9160cd0e78": {
-            "origin": "docs/reference/product.mdx:81",
-            "known": [
-                {
-                    "diff": "dom:math",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
         },
         "lock-97ceee16ee": {
             "origin": "cypress/baseComponent/renderCommas.cy.js:297",
@@ -489,10 +384,6 @@
                     "diff": "dom:(page)",
                     "issue": 4019,
                     "note": "a text value inside math; choice, label, title and text given 3 cells; feedback children not case or else"
-                },
-                {
-                    "diff": "dom:cell",
-                    "issue": 3960
                 },
                 {
                     "diff": "dom:document",
@@ -525,10 +416,6 @@
             "known": [
                 {
                     "diff": "dom:aside",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:lorem",
                     "issue": 3960
                 },
                 {
@@ -571,28 +458,6 @@
         "lock-b84aeeabbc": {
             "origin": "tags/answer.md:7743",
             "known": []
-        },
-        "lock-ba7f4cd260": {
-            "origin": "docs/reference/column_matrix.mdx:70",
-            "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 4019,
-                    "note": "column functionSymbols unsupported; a matrix has no prop columns"
-                },
-                {
-                    "diff": "dom:matrix",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
         },
         "lock-ca714701f7": {
             "origin": "docs/reference/tally.mdx:160",
@@ -660,7 +525,28 @@
         },
         "lock-eeb4a11fe0": {
             "origin": "cypress/EditorViewer/editorViewer.cy.js:238",
-            "known": []
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": null,
+                    "note": "spec-correct: docs/principles/diagnostics.md DIAGNOSTICS-2.8 (an invalid length is made as if not written, so the sequence has its default 10 values; spec wins over DoenetViewer, maintainer's rule; CORE-REQUESTS row 81)"
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": null,
+                    "note": "spec-correct: docs/principles/diagnostics.md DIAGNOSTICS-2.8 (an invalid length is made as if not written, so the sequence has its default 10 values; spec wins over DoenetViewer, maintainer's rule; CORE-REQUESTS row 81)"
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": null,
+                    "note": "spec-correct: docs/principles/diagnostics.md DIAGNOSTICS-2.8 (an invalid length is made as if not written, so the sequence has its default 10 values; spec wins over DoenetViewer, maintainer's rule; CORE-REQUESTS row 81)"
+                },
+                {
+                    "diff": "pixels",
+                    "issue": null,
+                    "note": "spec-correct: docs/principles/diagnostics.md DIAGNOSTICS-2.8 (an invalid length is made as if not written, so the sequence has its default 10 values; spec wins over DoenetViewer, maintainer's rule; CORE-REQUESTS row 81)"
+                }
+            ]
         },
         "lock-f1597c66a7": {
             "origin": "docs/reference/equilibriumLine.mdx:63",

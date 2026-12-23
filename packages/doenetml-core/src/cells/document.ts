@@ -172,7 +172,14 @@ const CLICKED = new Map(
  * them, never open them. */
 const SOLUTIONS = new Set(["solution", "givenAnswer"]);
 /** Divisions a reader opens and closes, even in a read-only document. */
-const NAVIGATED_DIVISIONS = new Set(["section", "aside", "proof", "hint"]);
+const NAVIGATED_DIVISIONS = new Set([
+    "section",
+    "aside",
+    "proof",
+    "hint",
+    "solution",
+    "givenAnswer",
+]);
 
 /** A call refused before it reached the core, with why. */
 function refused(message: string): CallResult {
@@ -205,6 +212,8 @@ export class CellsDocument implements DoenetDocument {
     _force: ForceFlags = {};
     _attempt: Attempt = {};
     _locale: LocaleData | undefined;
+    /** The reader's style overrides, as JSON (`setStyleOverrides`). */
+    _styleOverrides: string | undefined;
     _variantIndex = DEFAULT_VARIANT;
     _externals: Record<string, string> = {};
     /** The core's generation the document was loaded under. */
@@ -426,6 +435,27 @@ export class CellsDocument implements DoenetDocument {
         return this._reload(bridge.core.save_state());
     }
 
+    setStyleOverrides(overrides: unknown | null): CallResult {
+        if (this._fatal) return this._fatal;
+        this._styleOverrides =
+            overrides == null ? undefined : JSON.stringify(overrides);
+        // Before a load, the load draws with them.
+        if (!this._bridge) {
+            return {
+                ok: true,
+                requests: [],
+                stateChanged: false,
+                refusedChanges: [],
+                diagnostics: [],
+            };
+        }
+        const bridge = this._loaded();
+        const failed = this._run(() =>
+            bridge.core.set_style_overrides(this._styleOverrides),
+        );
+        return failed ?? this._result();
+    }
+
     setVariant(variantIndex: number): CallResult {
         if (this._fatal) return this._fatal;
         this._loaded();
@@ -489,7 +519,13 @@ export class CellsDocument implements DoenetDocument {
                     acts.push({
                         component: change.component,
                         action,
-                        args: () => (k === 0 ? [write.arg()] : []),
+                        args: () =>
+                            k !== 0
+                                ? []
+                                : action === "updateImmediateValue" &&
+                                    write.latex
+                                  ? [write.arg(), write.latex()]
+                                  : [write.arg()],
                     }),
                 );
                 continue;
@@ -647,10 +683,13 @@ export class CellsDocument implements DoenetDocument {
         const mode = this._display().solutionDisplayMode;
         if (mode === "buttonRequirePermission") {
             // The host decides, and answers with `grantSolutionView`.
-            const result = this._verb((bridge) => {
-                this._solution(bridge, componentIdx);
-                return false;
-            });
+            const result = this._verb(
+                (bridge) => {
+                    this._solution(bridge, componentIdx);
+                    return false;
+                },
+                { navigation: true },
+            );
             if (result.ok) {
                 result.requests = [
                     { type: "solutionView", component: componentIdx },
@@ -667,15 +706,21 @@ export class CellsDocument implements DoenetDocument {
     }
 
     grantSolutionView(componentIdx: ComponentIdx): CallResult {
-        return this._verb((bridge) => {
-            const c = this._solution(bridge, componentIdx);
-            const [open] = bridge.core.prop_cells(c, "open") as Uint32Array;
-            this._tick(
-                bridge,
-                bridge.core.request(Uint32Array.of(open), Float64Array.of(1)),
-            );
-            return true;
-        });
+        return this._verb(
+            (bridge) => {
+                const c = this._solution(bridge, componentIdx);
+                const [open] = bridge.core.prop_cells(c, "open") as Uint32Array;
+                this._tick(
+                    bridge,
+                    bridge.core.request(
+                        Uint32Array.of(open),
+                        Float64Array.of(1),
+                    ),
+                );
+                return true;
+            },
+            { navigation: true },
+        );
     }
 
     setTime(now: number): CallResult {
@@ -1059,10 +1104,17 @@ export class CellsDocument implements DoenetDocument {
 
     /** A verb: `act` runs it, and returns whether it changed the state, or
      * why it is refused. A read-only document takes none. */
-    _verb(act: (bridge: CellsBridge) => boolean | string): CallResult {
+    _verb(
+        act: (bridge: CellsBridge) => boolean | string,
+        { navigation = false } = {},
+    ): CallResult {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
-        if (this._readOnly()) return refused("The document is read only.");
+        // A reader's navigation (opening a solution) a read-only document
+        // still takes (CORE-REQUESTS row 78, #4367).
+        if (this._readOnly() && !navigation) {
+            return refused("The document is read only.");
+        }
         let outcome: boolean | string = false;
         const failed = this._run(() => {
             bridge.table.sync();
@@ -1093,7 +1145,7 @@ export class CellsDocument implements DoenetDocument {
     ):
         | { pairs: [number, number][]; points: boolean }
         | { act: { action: string; args: () => number[] } }
-        | { actions: string[]; arg: () => number }
+        | { actions: string[]; arg: () => number; latex?: () => number }
         | { reason: RefusalReason } {
         const c = bridge._componentById.get(component);
         if (c === undefined || c === NONE) {
@@ -1138,9 +1190,12 @@ export class CellsDocument implements DoenetDocument {
         // core's move actions drop such a drag (ADR 0120, #3369). A disabled
         // input takes no reader's change (INHERITANCE-1.4, ADR 0122),
         // however its cells are shared.
+        // A reader's navigation in a read-only document, drawn disabled
+        // throughout, still goes through (CORE-REQUESTS row 78).
+        const navigation = this._readOnly() && this._navigation(type, prop);
         if (
             !core.is_writable_prop(c, target) ||
-            core.comp_disabled(c) ||
+            (core.comp_disabled(c) && !navigation) ||
             core.is_drag_refused(c, prop, item !== undefined, alone)
         ) {
             return { reason: "notWritable" };
@@ -1183,10 +1238,15 @@ export class CellsDocument implements DoenetDocument {
             // Encoded when its action runs: a tick drops a typed text no
             // cell holds (ADR 0121), and other actions may run first.
             const arg = () => encodeValue(bridge, c, edit, value) ?? NaN;
+            // LaTeX typed is sent with the edit, as the field holds it, for
+            // the core to draw and keep as typed (#3627, row 92).
+            const latex = typed
+                ? () => core.typed_text(latexOf(value)!)
+                : undefined;
             return edit === undefined ||
                 encodeValue(bridge, c, edit, value) === undefined
                 ? { reason: "invalidValue" }
-                : { actions, arg };
+                : { actions, arg, ...(latex ? { latex } : {}) };
         }
         // Opening a solution asks the host first (`revealSolution`).
         if (SOLUTIONS.has(type) && prop === "open" && value !== false) {
@@ -1255,7 +1315,7 @@ export class CellsDocument implements DoenetDocument {
     /** Whether `prop` of a `type` is a reader's navigation, which a
      * read-only document still takes (CORE-REQUESTS row 78, the
      * JavaScript core's `overrideReadOnly`): a paginator's page, a
-     * division's or a hint's open state. */
+     * division's, a hint's or a solution's open state. */
     _navigation(type: string, prop: string): boolean {
         return (
             (type === "paginator" && prop === "currentPage") ||
@@ -1414,10 +1474,12 @@ export class CellsDocument implements DoenetDocument {
         };
         const answerNumber = this._answerNumbers.get(table.node(c));
         const name = table.name(c);
+        const componentType = table.componentType(c);
         const maxNumAttempts = value("maxNumAttempts");
         const numAttemptsLeft = value("numAttemptsLeft");
         return {
             component: id,
+            ...(componentType !== "answer" ? { componentType } : {}),
             ...(answerNumber !== undefined ? { answerNumber } : {}),
             ...(name ? { name } : {}),
             rootName: bridge.rootName(c),
@@ -1464,8 +1526,25 @@ export class CellsDocument implements DoenetDocument {
             this._reportedAnswers.size === 0 || this._rebuiltSinceReport;
         this._rebuiltSinceReport = false;
         const near = all ? null : this._answersNear(bridge);
-        for (const c of bridge.answers()) {
-            if (near && !near.has(c) && !submitted.has(c)) continue;
+        const answers = bridge.answers();
+        const answerSet = new Set(answers);
+        // An answer as it changes; a block scored as one (a `<matching>`)
+        // when it is submitted, as the current core records it.
+        const blocks = bridge
+            .scored()
+            .filter(
+                (c) =>
+                    !answerSet.has(c) &&
+                    submitted.has(bridge._idByComponent.get(c) ?? -1),
+            );
+        for (const c of [...answers, ...blocks]) {
+            if (
+                near &&
+                !near.has(c) &&
+                !submitted.has(c) &&
+                !blocks.includes(c)
+            )
+                continue;
             const answer = this._answer(bridge, c);
             if (!answer) continue;
             const json = JSON.stringify(answer);
@@ -1547,6 +1626,9 @@ export class CellsDocument implements DoenetDocument {
         this._generation = this._core.generation();
         bridge.words = words.bridge;
         this._applyFlags(bridge);
+        if (this._styleOverrides !== undefined) {
+            bridge.core.set_style_overrides(this._styleOverrides);
+        }
         // The flat DAST is the core's own (ADR 0120, step 5): it withholds
         // what the display flags hide, so a change of them reloads.
         if (this._render) this._enableView(bridge);

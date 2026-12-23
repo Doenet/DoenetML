@@ -35,6 +35,9 @@ pub(crate) struct CompiledRef<'a> {
 #[derive(Debug)]
 pub(crate) struct Plans {
     pub(crate) templates: Vec<Template>,
+    /// The style table of each scope (ADR 0084), which a style's text
+    /// props read where a reference to one is built (ADR 0126).
+    pub(crate) styles: Arc<crate::style::StyleTables>,
     /// The echoes elements write, by DAST node and echo row, as the hidden
     /// ports holding them; and each read row's default (ADR 0124, 0127):
     /// see [`crate::compile::ir::planned::Planned::echoes`].
@@ -54,10 +57,10 @@ pub(crate) struct Plans {
     pub(crate) leaf_shapes: HashMap<RefId, LeafShape>,
     /// The references inside math whose text is read as LaTeX
     /// (VALUES-2.7), as the reader found them.
-    pub(crate) latex_texts: std::collections::HashSet<RefId>,
+    pub(crate) latex_texts: crate::fx::HashSet<RefId>,
     /// The references an evaluation inlined into math text reads (ADR
     /// 0088), as the reader found them.
-    pub(crate) inlined_refs: std::collections::HashSet<RefId>,
+    pub(crate) inlined_refs: crate::fx::HashSet<RefId>,
     pub(crate) choices: Vec<ChoiceDef>,
     /// The source's version hash.
     pub(crate) version: u64,

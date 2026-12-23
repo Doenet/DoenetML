@@ -145,7 +145,7 @@ fn summary_statistics(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// LaTeX of what a math value's cell holds, a number or an expression
 /// written by the value's number-display settings, as a math writes its
 /// own (`math_latex`); text and blanks as `held_latex` writes them.
-fn displayed_held_latex(r: &mut Reader<'_>, c: CompIdx, cell: CellIdx) -> String {
+pub(crate) fn displayed_held_latex(r: &mut Reader<'_>, c: CompIdx, cell: CellIdx) -> String {
     let v = r.cell(cell);
     match r.doc.value_types.get(cell.index()) {
         Some(ValueType::Math) if !v.is_nan() => {
@@ -161,8 +161,18 @@ fn displayed_held_latex(r: &mut Reader<'_>, c: CompIdx, cell: CellIdx) -> String
 fn math_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     props([
         ("latex", r.math_latex(c).into()),
-        ("renderMode", "inline".into()),
+        ("renderMode", render_mode(r, c).into()),
     ])
+}
+
+/// How a math, or an operator over math, is typeset: `display` where it,
+/// or what it copies, writes that, else `inline` (a mode that is neither
+/// is an error at the attribute, read as unwritten).
+fn render_mode(r: &Reader<'_>, c: CompIdx) -> &'static str {
+    match r.doc.attr_through(c, "renderMode") {
+        Some(mode) if mode.trim().eq_ignore_ascii_case("display") => "display",
+        _ => "inline",
+    }
 }
 
 /// An operator: its value as math notation, the expression an operator
@@ -175,7 +185,10 @@ fn operator_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     } else {
         expr_or_number_latex(r, c, "expr", "value")
     };
-    props([("latex", latex.into()), ("renderMode", "inline".into())])
+    props([
+        ("latex", latex.into()),
+        ("renderMode", render_mode(r, c).into()),
+    ])
 }
 
 /// A math display's `latexTemplate` and `embeddedInputs`, when it has

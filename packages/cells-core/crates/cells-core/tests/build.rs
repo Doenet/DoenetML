@@ -234,9 +234,14 @@ fn error_cases() {
             .unwrap_or_else(|| panic!("{src}: no error"))
     };
     assert_eq!(names_nothing(r#"<point x="$nope"/>"#), "doenet-w0104");
-    assert_eq!(
-        code(r#"<point name="a"/><point name="a"/>"#),
-        "cells-duplicate-name"
+    // Two siblings with one name load; only a reference that can't tell
+    // them apart is an error (NAMES-1.2).
+    assert!(
+        load(r#"<point name="a"/><point name="a"/>"#)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error)
     );
     // Math in an attribute lowers (ADR 0005); a constant folds to an essential.
     assert_eq!(

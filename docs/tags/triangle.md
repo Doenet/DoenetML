@@ -121,11 +121,6 @@ expectedFailures:
         reason: "ignored with no diagnostic"
         fails:
             - 'after the load: no warning at "vertices=\"(0,0) (1,0) (0,1) (5,5)\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "vertices=\"(0,0) (1,0) (0,1) (5,5)\""'
 ```
 
 ## Properties
@@ -159,12 +154,6 @@ steps:
           references:
               - { ref: $t.area, value: 12 }
               - { ref: $t.perimeter, value: 18 }
-expectedFailures:
-    cells:
-        ref: "#4059"
-        reason: "numSides is unknown"
-        fails:
-            - "after the load: $t.numSides is"
 ```
 
 ```yaml case

@@ -18,6 +18,9 @@ component! {
     default_prop: awarded,
     props {
         credit: attr(1.0),
+        // Its credit as given or written, before it is held from 0 to 1:
+        // named, so a write saves and reloads (#3758).
+        writtenCredit: by_planner { private },
         fractionSatisfied: by_planner,
         creditAchieved: computed(OpSpec::Mul, [credit, fractionSatisfied]),
         awarded: by_planner,
@@ -35,7 +38,7 @@ component! {
         matchPartial: echo("false"),
         symbolicEquality: echo("false"),
         expandOnCompare: echo("false"),
-        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+        simplifyOnCompare: echo_choice(crate::components::values::math::SIMPLIFY),
         unorderedCompare: echo("false"),
         matchByExactPositions: echo("false"),
         allowedErrorInNumbers: echo("0"),

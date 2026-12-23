@@ -71,26 +71,12 @@ expect: { shows: 1 + 2 3 }
 name: a pick in a math is read as part of its expression
 doenetML: <math>1 + <select><option><math>2</math></option></select></math>
 expect: { shows: 1 + 2 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <select> inside a math is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>1 + <select><option><math>2</math'
 ```
 
 ```yaml case
 name: a repeat in brackets in a math is its items
 doenetML: <math>(<repeat for="1 2 3" valueName="v">$v</repeat>)</math>
 expect: { shows: "(1, 2, 3)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <repeat> inside a math is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>(<repeat for=\"1 2 3\"'
 ```
 
 ```yaml case
@@ -99,11 +85,11 @@ doenetML: <list type="number"><repeat for="1 2" valueName="v"><number>$v</number
 expect: { shows: "1, 2, 5" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a <repeat> in a typed <list> is cells-no-default-prop: an error box"
+        ref: "#4176"
+        reason: "a <repeat> beside other items of a typed <list> is refused: its count is known only when built"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"number\"><repeat for=\"1'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"number\"><repeat for=\"1'
 ```
 
 ```yaml case
@@ -130,12 +116,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#2957"
-        reason: "the warning is at the whole tag"
-        fails:
-            - 'after the load: no warning at "asList"'
-            - 'after the load: unexpected warning doenet-w0108 at "<group asList><math>x</math><math>t</math></group>"'
 ```
 
 ```yaml case
@@ -307,14 +287,14 @@ expectedFailures:
             - "after step 5 (typeMath): shows"
             - "after step 6 (typeMath): shows"
             - "after step 7 (typeMath): shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
-            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
-            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
-            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
-            - 'after step 7 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - "after the load: unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
+            - "after step 1 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
+            - "after step 2 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
+            - "after step 3 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
+            - "after step 4 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
+            - "after step 5 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
+            - "after step 6 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
+            - "after step 7 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
 ```
 
 ```yaml case
@@ -362,14 +342,14 @@ expectedFailures:
             - "after step 5 (typeMath): shows"
             - "after step 6 (typeMath): shows"
             - "after step 7 (typeMath): shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
-            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
-            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
-            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
-            - 'after step 7 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - "after the load: unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
+            - "after step 1 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
+            - "after step 2 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
+            - "after step 3 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
+            - "after step 4 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
+            - "after step 5 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
+            - "after step 6 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
+            - "after step 7 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
 ```
 
 ```yaml case
@@ -460,6 +440,27 @@ expect: { shows: "(1, 2) (3.1, 4)" }
 ```
 
 ```yaml case
+name: a supplied value replaces a default's value however it is written, with a warning only for the default's own unused content
+doenetML: <module name="m"><moduleAttributes><point name="B" x="1" y="2"/><point name="C" coords="(1,2)"/><point name="D" x="1">(5,6)</point><point name="E" xs="1 2" displayDigits="1">(5,6)</point><vector name="F" displacement="(1,2)"/><vector name="G" xs="1 2"/><vector name="H" x="1" y="2"/></moduleAttributes><p>$B $C $D $E $F $G $H</p></module><module copy="$m" B="(3,4)" C="(3,4)" D="(3,4)" E="(3.14,4)" F="(3,4)" G="(3,4)" H="(3,4)"/>
+expect:
+    shows: "(1, 2) (1, 2) (1, 6) (1, 2) (1, 2) (1, 2) (1, 2) (3, 4) (3, 4) (3, 4) (3, 4) (3, 4) (3, 4) (3, 4)"
+    diagnostics:
+        - { level: warning, marks: "<point name=\"E\" xs=\"1 2\" displayDigits=\"1\">(5,6)</point>", code: doenet-w0202 }
+expectedFailures:
+    cells:
+        ref: "#4459"
+        reason: "a vector default written with `displacement` keeps it"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a supplied value replaces a default whose content is a reference or a tag
+doenetML: <point name="A">(5,6)</point><module name="m"><moduleAttributes><point name="P">$A</point><point name="Q"><math>(1,2)</math></point><vector name="W">$A</vector></moduleAttributes><p>$P $Q $W</p></module><module copy="$m" P="(3,4)" Q="(3,4)" W="(3,4)"/>
+expect: { shows: "(5, 6) (5, 6) (1, 2) (5, 6) (3, 4) (3, 4) (3, 4)" }
+```
+
+```yaml case
 name: a declared boolean written with no value is true
 doenetML: <module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b/>
 expect: { shows: false true }
@@ -536,6 +537,57 @@ expect:
           code: doenet-i0023
 ```
 
+```yaml case
+name: an answer reads an entry of a list given to a module's copy, alone and inside a math
+principle: ANSWERS-2.1
+doenetML: |
+    <setup><module name="mod"><moduleAttributes><list type="number" name="values"/></moduleAttributes></module></setup>
+    <module copy="$mod" name="mc" values="1 2"/><mathInput name="mi"/>
+    <answer name="d"><award><when>$mc.values[1] = $mi</when></award></answer>
+    <answer name="e"><award><when><math>$mc.values[2]+1</math> = 3 and $mi = 1</when></award></answer>
+    <p name="p">$d.creditAchieved $e.creditAchieved</p><p name="q">$d.numSubmittedResponses $e.numSubmittedResponses</p><p name="m">$d.submittedResponses.mi $e.submittedResponses.mi</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }, { name: q, shows: "0 0" }] }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: {} }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "1 1" }, { name: q, shows: "2 2" }, { name: m, shows: "1 1" }] } }
+    - { do: typeMath, name: mi, value: "2", expect: {} }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "0 0" }, { name: q, shows: "2 2" }, { name: m, shows: "2 2" }] } }
+expectedFailures:
+    cells:
+        ref: "#4338"
+        reason: "an entry an award reads beside an input isn't counted as a response"
+        fails:
+            - "after step 3 (submit): q shows"
+            - "after step 6 (submit): q shows"
+```
+
+```yaml case
+name: an entry of a list given to a module's copy is a number response, alone and inside a math
+principle: [TYPES-2.2, ANSWERS-2.1]
+doenetML: |
+    <setup><module name="mod"><moduleAttributes><list type="number" name="values"/></moduleAttributes></module></setup><module copy="$mod" name="mc" values="1 2"/>
+    <answer name="d"><award><when>$mc.values[1] = 1</when></award></answer><answer name="e"><award><when><math>$mc.values[2]+1</math> = 3</when></award></answer>
+    <p name="p">$d.submittedResponse|$e.submittedResponse</p><p name="c">$d.creditAchieved $e.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0 0" }] }
+steps:
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "1|2" }, { name: c, shows: "1 1" }] } }
+expectedFailures:
+    js:
+        ref: "#2646"
+        reason: "the type of a response reached through an index is taken as undecided, so a reference to it is an error"
+        fails:
+            - 'after the load: unexpected error doenet-e0091 at "$d.submittedResponse"'
+            - 'after the load: unexpected error doenet-e0091 at "$e.submittedResponse"'
+            - 'after step 1 (submit): unexpected error doenet-e0091 at "$d.submittedResponse"'
+            - 'after step 1 (submit): unexpected error doenet-e0091 at "$e.submittedResponse"'
+            - "after step 2 (submit): p shows"
+            - 'after step 2 (submit): unexpected error doenet-e0091 at "$d.submittedResponse"'
+            - 'after step 2 (submit): unexpected error doenet-e0091 at "$e.submittedResponse"'
+```
+
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown
 
 **Rule.** What is written in a `<setup>` is made, and a reference reaches it as it reaches
@@ -561,6 +613,28 @@ tag around it.
 name: setup content can be referenced
 doenetML: <setup><number name="n">5</number></setup><p>$n</p>
 expect: { shows: "5" }
+```
+
+```yaml case
+name: a setup beside an award in an answer adds no award
+doenetML: <answer name="a"><setup><number name="n">1</number></setup><award>$n</award></answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - { do: typeMath, name: a, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0" } }
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1" } }
+```
+
+```yaml case
+name: content on both sides of a setup in an answer is one award
+doenetML: <answer name="a">x <setup><math name="m">y</math></setup> + $m</answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0" } }
+    - { do: typeMath, name: a, value: x+y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1" } }
 ```
 
 ```yaml case

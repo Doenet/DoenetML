@@ -230,13 +230,6 @@ expect:
     diagnostics:
         - level: info
           marks: '<select name="sel" numToSelect="$n"><option><math>u</math></option><option><math>v</math></option><option><math>w</math></option><option><math>x</math></option><option><math>y</math></option><option><math>z</math></option></select>'
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "the cells core gives no unique-variants info"
-        fails:
-            - 'after the load (variant 1): no info at "<select name=\"sel\"'
-            - 'after the load (variant 2): no info at "<select name=\"sel\"'
 ```
 
 ```yaml case
@@ -307,13 +300,6 @@ expect:
     shows: "[5] ⟦⟧"
     diagnostics:
         - { level: error, marks: 'numToSelect="$k"' }
-expectedFailures:
-    cells:
-        ref: "#3896"
-        reason: "the error is at the whole <select>, not at numToSelect"
-        fails:
-            - 'after the load: no error at "numToSelect=\"$k\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<select name=\"s\"'
 ```
 
 ### select.pick-paths: a pick, and what is in it, is reached by a path through the select
@@ -338,17 +324,6 @@ doenetML: |
     <p extend="$o[2]" name="e"/>
     <p>$o[2].q $e.r</p>
 expect: { shows: "|«q1»-«r1»||«q2»-«r2»||«q3»-«r3»| |«q2»-«r2»| «q2» «r2»" }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "an extend of a pick of several (<p extend=\"$o[2]\"/>) is cells-uncopyable-type, so $e.r is an unknown prop"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<p extend=\"$o[2]\" name=\"e\"/>"'
-            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$e.r"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<p extend=\"$o[2]\" name=\"e\"/>"'
-            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$e.r"'
 ```
 
 ```yaml case
@@ -403,18 +378,6 @@ expectedFailures:
             - 'after the load (variant 1): unexpected warning doenet-w0100 at "$g.s[2]"'
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): unexpected warning doenet-w0100 at "$g.s[2]"'
-    cells:
-        ref: "#3894"
-        reason: "an extend of a pick is cells-uncopyable-type, and an index after a name in a pick ($o[2].s[1]) is cells-banned"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
-            - 'after the load (variant 1): unexpected error cells-banned at "$o[2].s[1]"'
-            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$g.s[2]"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
-            - 'after the load (variant 2): unexpected error cells-banned at "$o[2].s[1]"'
-            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$g.s[2]"'
 ```
 
 ```yaml case
@@ -427,17 +390,6 @@ doenetML: |
     </select>
     <p>|<group extend="$o[2]" name="g"/>|$o[2].s[1]|$g.s[2]|</p>
 expect: { shows: "«a», «b», «c», «d» |«c», «d»|«c»|«d»|" }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "an extend of a pick is cells-uncopyable-type, so a name through it ($g.s[2]) is unknown"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
-            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$g.s[2]"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
-            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$g.s[2]"'
 ```
 
 ```yaml case
@@ -451,17 +403,6 @@ doenetML: |
     </select>
     <p>|<group extend="$o[2].p[1]"/>|$o[2].p[1].s[2]|</p>
 expect: { shows: "«a», «b», «c», «d», «e», «f», «g», «h» |«e», «f»|«f»|" }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "an index after a name in a pick ($o[2].p[1]) is cells-banned, as an extend's path and as a reference"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-banned at "<group extend=\"$o[2].p[1]\"/>"'
-            - 'after the load (variant 1): unexpected error cells-banned at "$o[2].p[1].s[2]"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-banned at "<group extend=\"$o[2].p[1]\"/>"'
-            - 'after the load (variant 2): unexpected error cells-banned at "$o[2].p[1].s[2]"'
 ```
 
 ```yaml case
@@ -692,13 +633,6 @@ doenetML: |
     <math hide name="y1">a</math>
     <p extend="$sel[2]"/>
 expect: { shows: "1: 3 x a 1: 3 x a 1: 3 x a" }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: 'an extend of a pick of a select of several is refused (cells-uncopyable-type)'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$sel[2]\"/>"'
 ```
 
 ```yaml case
@@ -807,20 +741,10 @@ expect:
 expectedFailures:
     js:
         ref: "#3072"
-        reason: 'warning w0145 at type="nothing", not an error, and no error box'
+        reason: "the error box stands in place of the selected values, and the comparison is false"
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
-            - 'no error at "type=\"nothing\""'
-            - 'unexpected warning doenet-w0145 at "type=\"nothing\""'
-    cells:
-        ref: "#3072"
-        reason: 'warning w0145 at type="nothing", not an error, and no error box'
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'no error at "type=\"nothing\""'
-            - 'unexpected warning doenet-w0145 at "type=\"nothing\""'
 ```
 
 ### select.option-copy: an option may be written with `copy` of an option elsewhere
@@ -922,11 +846,6 @@ expectedFailures:
             - 'after the load (variant 4): no info at "<select name=\"s\">'
             - 'after the load (variant 5): no info at "<select name=\"s\">'
             - 'after the load (variant 6): no info at "<select name=\"s\">'
-    cells:
-        ref: "#3222"
-        reason: "no unique-variants info"
-        fails:
-            - 'no info at "<select name=\"s\">'
 ```
 
 ```yaml case
@@ -1094,15 +1013,5 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): no info at "<select><option selectWeight=\"0\"><math>u</math>'
             - 'after the load (variant 2): no info at "<select><option selectWeight=\"0\"><math>u</math>'
-            - 'after the load (variant 3): no info at "<select><option selectWeight=\"0\"><math>u</math>'
-    cells:
-        ref: "#3222"
-        reason: "the cells core gives no unique-variants info"
-        fails:
-            - 'after the load (variant 1): no info at "<select><option selectWeight=\"0\"><math>x</math>'
-            - 'after the load (variant 1): no info at "<select><option selectWeight=\"0\"><math>u</math>'
-            - 'after the load (variant 2): no info at "<select><option selectWeight=\"0\"><math>x</math>'
-            - 'after the load (variant 2): no info at "<select><option selectWeight=\"0\"><math>u</math>'
-            - 'after the load (variant 3): no info at "<select><option selectWeight=\"0\"><math>x</math>'
             - 'after the load (variant 3): no info at "<select><option selectWeight=\"0\"><math>u</math>'
 ```

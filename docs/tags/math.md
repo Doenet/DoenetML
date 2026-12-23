@@ -72,19 +72,6 @@ doenetML: |
     <p><math>$g</math>|<math>2$g</math>|<math>$g^2</math>|<math>($g, 1)</math>|<math>sin($g)</math>|<math>$w</math>|<math>2$s^2</math></p>
     <p><math><group><math>x</math><math>y</math></group></math>|<math>2<group><math>x</math><math>y</math></group>^2</math></p>
 expect: { shows: 'x y|2 x y|x y^{2}|(x y, 1)|\sin(x y)|a b c|2 (x + 1) y^{2} x y|2 x y^{2}' }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error at each math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$g</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>2$g</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$g^2</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>($g, 1)</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>sin($g)</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$w</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>2$s^2</math>"'
 ```
 
 ```yaml case
@@ -138,11 +125,6 @@ expectedFailures:
         reason: "displayWithCommas is not a name yet: e0004"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
-    cells:
-        ref: "#3015"
-        reason: "an extend of a group in a math is a blank or nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -162,13 +144,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#3015, #2957"
-        reason: "an extend of a group in a math is a blank or nothing, and the warning is at the whole tag"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "asList"'
-            - 'after the load: unexpected warning doenet-w0108 at "<group extend=\"$g\" asList/>"'
 ```
 
 ```yaml case
@@ -178,17 +153,6 @@ doenetML: <group name="g"><math>x</math> <mathInput name="i" prefill="y"/></grou
 expect: { showsOf: [{ name: p, shows: "x y|2 x y^{2}" }] }
 steps:
     - { do: typeMath, name: i, value: "z", expect: { showsOf: [{ name: p, shows: "x z|2 x z^{2}" }] } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error at each math"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$g</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>2$g^2</math>"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$g</math>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>2$g^2</math>"'
 ```
 
 ### math.notation: text notation
@@ -371,12 +335,6 @@ expect:
 name: splitSymbols applies to LaTeX content
 doenetML: <p><math format="latex" simplify>xyx</math>|<math format="latex" simplify splitSymbols="false">xyx</math>|<math format="latex" splitSymbols="false">xy+uv</math></p>
 expect: { shows: 'x^{2} y|\operatorname{xyx}|\operatorname{xy} + \operatorname{uv}' }
-expectedFailures:
-    cells:
-        ref: "#3481"
-        reason: "LaTeX is split whatever splitSymbols says: x^{2} y"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -394,12 +352,6 @@ doenetML: |
     <p><math format="latex" splitSymbols="false">xy_uv</math>|<math format="latex" splitSymbols="false">2x_x2</math>|<math format="latex" splitSymbols="false">3^x2</math>|<math format="latex" splitSymbols="false">x^23</math>|<math format="latex" splitSymbols="false">x2_2x</math>|<math format="latex" splitSymbols="false">xy x2y 2x</math></p>
 expect:
     shows: '\operatorname{xyz}|\operatorname{xyz}|\operatorname{xy}_{\operatorname{uv}}|2 x_{\operatorname{x2}} x y_{u} v|2 x_{x} 2|2 x_{\operatorname{x2}}|3^{x} 2|x^{2} 3|\operatorname{x2}_{2} x|x y \operatorname{x2y} 2 x \operatorname{xy}_{\operatorname{uv}}|2 x_{\operatorname{x2}}|3^{\operatorname{x2}}|x^{2} 3|\operatorname{x2}_{2} x|\operatorname{xy} \operatorname{x2y} 2 x'
-expectedFailures:
-    cells:
-        ref: "#3481"
-        reason: "LaTeX is split into letters and digits, whatever splitSymbols says"
-        fails:
-            - "after the load: shows"
 ```
 
 ### math.function-symbols: which letters are functions
@@ -479,12 +431,6 @@ name: in LaTeX, and with a plus sign, E is a letter unless parseScientificNotati
 doenetML: |
     <p><math>2E+3</math>|<math parseScientificNotation>2E+3</math>|<math format="latex">2E3</math>|<math format="latex">2E+3</math>|<math format="latex" parseScientificNotation>2E3</math>|<math format="latex" parseScientificNotation>2E+3</math></p>
 expect: { shows: '2 E + 3|2000|2 \operatorname{E3}|2 E + 3|2000|2000' }
-expectedFailures:
-    cells:
-        ref: "#4319"
-        reason: "2E3 in LaTeX is split into E 3"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -514,6 +460,19 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\" simplify parseScientificNotation>'
+```
+
+```yaml case
+name: in an attribute too, e is a letter, so an anchor of 1e3 is 1 times e3
+principle: ATTRIBUTES-1.1
+doenetML: <graph><math name="m" anchor="(1e3,2)">x</math></graph><p name="p">$m.anchor</p>
+expect: { showsOf: [{ name: p, shows: '(\operatorname{e3}, 2)' }] }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math's anchor holds numbers, so a coordinate that is a letter is NaN"
+        fails:
+            - "after the load: p shows"
 ```
 
 ## Simplifying
@@ -762,12 +721,6 @@ expect:
 name: the entries of a plain tuple are simplified as a full simplify and normalizeOrder say
 doenetML: <p><math simplify>(1+1, x+x)</math>|<math simplify="normalizeOrder">(1+1, x+x)</math></p>
 expect: { shows: "(2, 2 x)|(1 + 1, x + x)" }
-expectedFailures:
-    cells:
-        ref: "#4326"
-        reason: "a full simplify leaves x + x, and normalizeOrder adds 1 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ### math.expand: `expand` multiplies out
@@ -894,6 +847,39 @@ name: roots written in LaTeX, a number and a sign taken out
 doenetML: |
     <p><math format="latex">\sqrt[3]{-24x^6}</math>|<math format="latex" simplify>\sqrt[3]{-24x^6}</math>|<math format="latex" simplify assumptions="x ∈ R">\sqrt[6]{128x^6}</math></p>
 expect: { shows: '\sqrt[3]{-24 x^{6}}|-2 \sqrt[3]{3 x^{6}}|2 |x| \sqrt[6]{2}' }
+```
+
+```yaml case
+name: an assumption is read with the math's own splitSymbols, so one about xy is about the one symbol
+principle: ATTRIBUTES-1.1
+doenetML: <p><math simplify splitSymbols="false" assumptions="xy > 0">sqrt(xy^2)</math>|<math simplify splitSymbols="false">sqrt(xy^2)</math></p>
+expect: { shows: "\\operatorname{xy}|\\sqrt{\\operatorname{xy}^{2}}" }
+expectedFailures:
+    js:
+        ref: "#4428"
+        reason: "the assumption is not used"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4428"
+        reason: "the assumption is not used"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: the assumptions property is the relation read, about the one symbol xy with splitSymbols false and about the product of x and y without
+principle: ATTRIBUTES-1.1
+doenetML: <setup><math name="a" splitSymbols="false" assumptions="xy > 0">xy</math><math name="b" assumptions="xy > 0">xy</math></setup><p>$a.assumptions|$b.assumptions</p>
+expect: { shows: "\\operatorname{xy} > 0|x y > 0" }
+expectedFailures:
+    cells:
+        ref: "#4554"
+        reason: "a math has no assumptions property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.assumptions"'
+            - 'after the load: unexpected error cells-unknown-prop at "$b.assumptions"'
 ```
 
 ## How it is shown
@@ -1238,15 +1224,6 @@ doenetML: <mathInput name="a" prefill="/x"/><mathInput name="b" prefill="()/x"/>
 expect:
     showsOf:
         - { name: p, shows: '\frac{＿}{x}|\frac{＿}{x}|x^{＿}|＿' }
-expectedFailures:
-    cells:
-        ref: "#3557"
-        reason: "a warning cells-bad-math at each input, a missing operand"
-        fails:
-            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"a\" prefill=\"/x\"/>"'
-            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"b\" prefill=\"()/x\"/>"'
-            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"c\" prefill=\"x^\"/>"'
-            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"d\" prefill=\"()\"/>"'
 ```
 
 ### math.render-mode: `renderMode` typesets a math inline or as a display
@@ -1391,6 +1368,14 @@ doenetML: <math name="m" displayDigits="5" padZeros>62.1</math><p name="p"><numb
 expect: { showsOf: [{ name: p, shows: "62.100|62.100|62.100|62.100" }] }
 ```
 
+```yaml case
+name: a sum's isNumber says whether it came to a number
+doenetML: |
+    <setup><number name="a">2</number><number name="b">3</number><math name="x">x</math><matrix name="M"><row>1 2</row></matrix></setup>
+    <p name="p"><sum name="s">$a $b</sum>|<sum name="t">$a $x</sum>|<sum name="u">$M[1][2] $b</sum></p><p name="q">$s.isNumber|$t.isNumber|$u.isNumber</p>
+expect: { showsOf: [{ name: p, shows: "5|2+x|5" }, { name: q, shows: "true|false|true" }] }
+```
+
 ### math.entries: a tuple's entries and a matrix's rows
 
 **Statement.** A math holding a tuple or a vector has entries: `$m.numDimensions` counts them,
@@ -1501,20 +1486,6 @@ expect:
         - { ref: "$lx[1]", value: x+1 }
         - { ref: $lm.numItems, value: 1 }
         - { ref: "$mi.list[2]", value: 5 }
-expectedFailures:
-    cells:
-        ref: "#2987, #2996"
-        reason: "a math and a math input have no list property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.list"'
-            - 'after the load: unexpected error cells-unknown-prop at "$x.list"'
-            - "after the load: $l.numItems is"
-            - "after the load: $l[3] is"
-            - "after the load: $m.list[2] is"
-            - "after the load: $v.list[2] is"
-            - "after the load: $lx[1] is"
-            - "after the load: $mi.list[2] is"
 ```
 
 ```yaml case
@@ -1538,11 +1509,8 @@ expectedFailures:
         ref: "#3585"
         reason: "no numListItems property: an error, not a warning"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "$m.numListItems"'
             - 'after the load: no warning at "$mi.numListItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.numListItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.numListItems"'
 ```
 
 ### math.unordered: `unordered` compares a tuple's entries in any order
@@ -1588,15 +1556,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] ( 2, 3 ) true" }
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "unordered written as a reference is refused, doenet-e0090"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0090 at "unordered=\"$b\""'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b\""'
 ```
 
 ```yaml case
@@ -1640,23 +1599,6 @@ steps:
       value: true
       expect:
           references: [{ ref: $m1.unordered, value: false }, { ref: $m2.unordered, value: true }]
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "unordered written as a reference is refused"
-        fails:
-            - "after the load: $m1.unordered is"
-            - "after the load: $m2.unordered is"
-            - 'after the load: unexpected error doenet-e0090 at "unordered=\"$b1\""'
-            - 'after the load: unexpected error doenet-e0090 at "unordered=\"$b2\""'
-            - "after step 1 (setBoolean): $m1.unordered is"
-            - "after step 1 (setBoolean): $m2.unordered is"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b1\""'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b2\""'
-            - "after step 2 (setBoolean): $m1.unordered is"
-            - "after step 2 (setBoolean): $m2.unordered is"
-            - 'after step 2 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b1\""'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b2\""'
 ```
 
 ## In a graph
@@ -1687,16 +1629,18 @@ expect:
 ```yaml case
 name: an anchor whose value isn't a point is an info, and the last point is kept
 doenetML: |
-    <graph><math name="m" anchor="$ai">x^2</math><text name="t" anchor="$ai">a</text><label name="l" anchor="$ai">b</label><image name="im" anchor="$ai" source="x.png" decorative/></graph>
+    <graph><math name="m" anchor="$ai">x^2</math><text name="t" anchor="$ai">a</text><label name="l" anchor="$ai">b</label><image name="im" anchor="$ai" source="x.png" decorative/><m name="tm" anchor="$ai">y^2</m></graph>
     <mathInput name="ai" prefill="x"/>
 expect:
-    shows: "[graph: math, text, label, image] [x]"
+    shows: "[graph: math, text, label, image, m] [x]"
     references:
         - { ref: $m.anchor, value: "(0,0)" }
         - { ref: $t.anchor, value: "(0,0)" }
         - { ref: $l.anchor, value: "(0,0)" }
         - { ref: $im.anchor, value: "(0,0)" }
+        - { ref: $tm.anchor, value: "(0,0)" }
     diagnostics:
+        - { level: info, marks: anchor="$ai" }
         - { level: info, marks: anchor="$ai" }
         - { level: info, marks: anchor="$ai" }
         - { level: info, marks: anchor="$ai" }
@@ -1711,6 +1655,7 @@ steps:
               - { ref: $t.anchor, value: "(1,2)" }
               - { ref: $l.anchor, value: "(1,2)" }
               - { ref: $im.anchor, value: "(1,2)" }
+              - { ref: $tm.anchor, value: "(1,2)" }
     - do: typeMath
       name: ai
       value: "q"
@@ -1720,7 +1665,9 @@ steps:
               - { ref: $t.anchor, value: "(1,2)" }
               - { ref: $l.anchor, value: "(1,2)" }
               - { ref: $im.anchor, value: "(1,2)" }
+              - { ref: $tm.anchor, value: "(1,2)" }
           diagnostics:
+              - { level: info, marks: anchor="$ai" }
               - { level: info, marks: anchor="$ai" }
               - { level: info, marks: anchor="$ai" }
               - { level: info, marks: anchor="$ai" }
@@ -1734,33 +1681,31 @@ expectedFailures:
             - "after the load: $t.anchor is"
             - "after the load: $l.anchor is"
             - "after the load: $im.anchor is"
+            - "after the load: $tm.anchor is"
             - 'after the load: no info at "anchor=\"$ai\""'
             - "after step 2 (typeMath): $m.anchor is"
             - "after step 2 (typeMath): $t.anchor is"
             - "after step 2 (typeMath): $l.anchor is"
             - "after step 2 (typeMath): $im.anchor is"
+            - "after step 2 (typeMath): $tm.anchor is"
             - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
     cells:
-        ref: "#3488, #3293, #4253"
-        reason: "an error at each tag, and none is drawn at its anchor"
+        ref: "#3488, #3293, #4253, #4414"
+        reason: "an anchor that isn't a point has no value (a math's is NaN), with no info; a text's, a label's and an m's anchor from an input has no value; an image refuses anchor, with an error box"
         fails:
-            - "after the load: shows"
             - "after the load: $m.anchor is"
             - "after the load: $t.anchor is"
             - "after the load: $l.anchor is"
             - "after the load: $im.anchor is"
+            - "after the load: $tm.anchor is"
             - 'after the load: no info at "anchor=\"$ai\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"im\"'
-            - "after step 1 (typeMath): $t.anchor is"
-            - "after step 1 (typeMath): $l.anchor is"
-            - "after step 1 (typeMath): $im.anchor is"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
+            - "after step 1 (typeMath): $tm.anchor is"
             - "after step 2 (typeMath): $m.anchor is"
             - "after step 2 (typeMath): $t.anchor is"
             - "after step 2 (typeMath): $l.anchor is"
             - "after step 2 (typeMath): $im.anchor is"
+            - "after step 2 (typeMath): $tm.anchor is"
             - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
 ```
 
 ```yaml case

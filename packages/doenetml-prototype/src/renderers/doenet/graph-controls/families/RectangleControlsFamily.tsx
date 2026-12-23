@@ -16,7 +16,7 @@ import {
     formatCoordinateForControls,
     parseSingleMathNumber,
 } from "../mathFormatParse";
-import { accessibleLabelText, renderLabelWithLatex } from "../labelWithLatex";
+import { cardLabels } from "../labelWithLatex";
 
 type RectangleSectionConfig =
     | {
@@ -195,17 +195,10 @@ export default React.memo(function RectangleControlsFamily({
                 { number: rectangle.rectangleNumber },
                 `Rectangle ${rectangle.rectangleNumber}`,
             );
-            const labelForAria = accessibleLabelText({
-                label: rectangle.label,
-                labelHasLatex: rectangle.labelHasLatex,
-                fallback: fallbackLabel,
-            });
-            const labelForDisplay = rectangle.label.trim()
-                ? renderLabelWithLatex({
-                      label: rectangle.label,
-                      labelHasLatex: rectangle.labelHasLatex,
-                  })
-                : fallbackLabel;
+            const { labelForAria, labelForDisplay } = cardLabels(
+                rectangle,
+                fallbackLabel,
+            );
 
             const dimensionMax = Math.max(
                 defaultDimensionMax,

@@ -3,7 +3,11 @@ import util from "util";
 import { toXml as xastToXml } from "xast-util-to-xml";
 import { FlatDastRoot } from "@doenet/doenetml-worker";
 import { renderFlatDastToPretext } from "../src/utils/pretext/render-to-pretext";
-import { RunThroughCore, STARTUP_BUDGET_MS } from "./utils/run-through-core";
+import {
+    RunThroughCore,
+    STARTUP_BUDGET_MS,
+    TEST_CORE,
+} from "./utils/run-through-core";
 import { failsOnCells } from "./knownFailures";
 
 const origLog = console.log;
@@ -16,6 +20,23 @@ let coreRunner: RunThroughCore;
 function renderToPretextString(flatDast: FlatDastRoot) {
     return xastToXml(renderFlatDastToPretext(flatDast), {
         closeEmptyElements: true,
+    });
+}
+
+/**
+ * `xml` with its `doenet-id-N`s renumbered 1, 2, … in order of first
+ * appearance. The N is the core's flat DAST id, which is not stable across
+ * cores (`doenetml-prototype/docs/cypress-specs.md`), so a test that names
+ * ids compares them this way: every id is still there, distinct, and the
+ * same id wherever it is referenced.
+ */
+function idsInOrder(xml: unknown) {
+    const renumbered = new Map<string, number>();
+    return String(xml).replace(/doenet-id-(\d+)/g, (_, n: string) => {
+        if (!renumbered.has(n)) {
+            renumbered.set(n, renumbered.size + 1);
+        }
+        return `doenet-id-${renumbered.get(n)}`;
     });
 }
 
@@ -184,6 +205,14 @@ describe("Pretext export", async () => {
         source = `<p>Explain: <textInput expanded height="3in" /></p>`;
         expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
             `<p workspace="3in">`,
+        );
+    });
+
+    it("a height in em gets the default room to write", async () => {
+        // A multiple of the font size is no printable length (essentialConcepts.mdx).
+        source = `<p>Explain: <textInput expanded height="6em" /></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<p workspace="1.25in">`,
         );
     });
 
@@ -364,19 +393,14 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"<p>Explain: </p>"`);
     });
 
-    failsOnCells(
-        "#2952",
-        "the export is the same, but the cells core numbers its elements differently, so the doenet ids the test names differ",
-    )(
-        "only the section holding an expanded input becomes a handout",
-        async () => {
-            source = `<section><title>A</title><p>Why? <textInput expanded /></p></section><section><title>B</title><p>Plain</p></section>`;
-            const exported =
-                await coreRunner.processToFlatDastAsFragment(source);
-            expect(exported).toContain(`<handout xml:id="doenet-id-1">`);
-            expect(exported).toContain(`<section xml:id="doenet-id-6">`);
-        },
-    );
+    it("only the section holding an expanded input becomes a handout", async () => {
+        source = `<section><title>A</title><p>Why? <textInput expanded /></p></section><section><title>B</title><p>Plain</p></section>`;
+        const exported = idsInOrder(
+            await coreRunner.processToFlatDastAsFragment(source),
+        );
+        expect(exported).toContain(`<handout xml:id="doenet-id-1">`);
+        expect(exported).toContain(`<section xml:id="doenet-id-2">`);
+    });
 
     it("a section with no title of its own is not given one when it becomes a handout", async () => {
         // PreTeXt heads an untitled `<handout>` with its default title for the division,
@@ -472,23 +496,18 @@ describe("Pretext export", async () => {
             `);
     });
 
-    failsOnCells(
-        "#2952",
-        "the export is the same, but the cells core numbers its elements differently, so the doenet ids the test names differ",
-    )(
-        "a document in pages becomes a worksheet of them, its listed problems exercises",
-        async () => {
-            // PreTeXt honors a `<page>` only as a child of a printout, so the `<problems>`
-            // holding the pages is dissolved to bring them up to the worksheet. Its problems
-            // print as worksheet exercises, which PreTeXt heads with their number alone, as
-            // the items of the list they were.
-            source = `<page><p>Intro</p></page>
+    it("a document in pages becomes a worksheet of them, its listed problems exercises", async () => {
+        // PreTeXt honors a `<page>` only as a child of a printout, so the `<problems>`
+        // holding the pages is dissolved to bring them up to the worksheet. Its problems
+        // print as worksheet exercises, which PreTeXt heads with their number alone, as
+        // the items of the list they were.
+        source = `<page><p>Intro</p></page>
 <problems>
   <page><problem><p>A</p></problem></page>
   <page><problem><p>B</p></problem></page>
 </problems>`;
-            expect(await coreRunner.processToFlatDast(source))
-                .toMatchInlineSnapshot(`
+        expect(idsInOrder(await coreRunner.processToFlatDast(source)))
+            .toMatchInlineSnapshot(`
               "<?xml version="1.0" encoding="UTF-8"?>
               <pretext>
               <article>
@@ -497,16 +516,15 @@ describe("Pretext export", async () => {
               <p>Intro</p>
               </page>
               <page>
-              <exercise xml:id="doenet-id-5"><p>A</p></exercise>
+              <exercise xml:id="doenet-id-1"><p>A</p></exercise>
               </page><page>
-              <exercise xml:id="doenet-id-9"><p>B</p></exercise>
+              <exercise xml:id="doenet-id-2"><p>B</p></exercise>
               </page>
               </worksheet>
               </article>
               </pretext>"
             `);
-        },
-    );
+    });
 
     it("writing space on a page is served by the worksheet, not a handout of its own", async () => {
         source = `<page><problem><p>Q <textInput expanded height="2in" /></p></problem></page>`;
@@ -846,19 +864,16 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells("#2952", "the document is an error box on the cells core")(
-        "a hidden solution or given answer is left out",
-        async () => {
-            // Not an empty `<solution/>`, which PreTeXt would still print with its title.
-            source = `<problem><statement><p>What is 1+1?</p></statement><givenAnswer hide><p>2</p></givenAnswer><solution hide><p>It is 2.</p></solution></problem>`;
-            let exported = await coreRunner.processToFlatDastAsFragment(source);
-            expect(exported).toContain(
-                `<statement><p>What is 1+1?</p></statement>`,
-            );
-            expect(exported).not.toContain("<solution");
-            expect(exported).not.toContain("<answer");
-        },
-    );
+    it("a hidden solution or given answer is left out", async () => {
+        // Not an empty `<solution/>`, which PreTeXt would still print with its title.
+        source = `<problem><statement><p>What is 1+1?</p></statement><givenAnswer hide><p>2</p></givenAnswer><solution hide><p>It is 2.</p></solution></problem>`;
+        let exported = await coreRunner.processToFlatDastAsFragment(source);
+        expect(exported).toContain(
+            `<statement><p>What is 1+1?</p></statement>`,
+        );
+        expect(exported).not.toContain("<solution");
+        expect(exported).not.toContain("<answer");
+    });
 
     it("the parts of a statement are not taken into a paragraph", async () => {
         // A `<statement>` or `<solution>` inside a `<p>` is no longer read as a part of
@@ -1005,10 +1020,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "an input inside math is exported as text, not as a fillin or its value",
-    )("renders mathInput nested inside answer", async () => {
+    it("renders mathInput nested inside answer", async () => {
         source = `<answer><mathInput /><mathInput /></answer>`;
         expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
             `<m><fillin characters="8"></fillin></m>`,
@@ -1187,27 +1199,19 @@ describe("Pretext export", async () => {
         expect(exported.match(/Your name:/g)).toHaveLength(1);
     });
 
-    failsOnCells("#2952", "the document is an error box on the cells core")(
-        "mathInput renders its label",
-        async () => {
-            source = `<answer><mathInput><label>My Label</label></mathInput></answer>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`My Label <m><fillin characters="8"></fillin></m>`);
-        },
-    );
+    it("mathInput renders its label", async () => {
+        source = `<answer><mathInput><label>My Label</label></mathInput></answer>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `My Label <m><fillin characters="8"></fillin></m>`,
+        );
+    });
 
-    failsOnCells("#2952", "the document is an error box on the cells core")(
-        "mathInput renders a label containing math",
-        async () => {
-            source = `<answer><mathInput><label>x <m>y^2</m><m>z</m></label></mathInput></answer>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `x <m>y^2</m><m>z</m> <m><fillin characters="8"></fillin></m>`,
-            );
-        },
-    );
+    it("mathInput renders a label containing math", async () => {
+        source = `<answer><mathInput><label>x <m>y^2</m><m>z</m></label></mathInput></answer>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `x <m>y^2</m><m>z</m> <m><fillin characters="8"></fillin></m>`,
+        );
+    });
 
     // <sideBySide> and <blockQuote> get rendered in lower case
     it("<sideBySide> and <blockQuote> are rendered in lower case", async () => {
@@ -1264,32 +1268,33 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"<m>\\text{Na}</m>"`);
     });
 
-    failsOnCells("#2952", "the document is an error box on the cells core")(
-        "inline select-multiple choiceInput renders multiple selected choices",
-        async () => {
-            source = `<text hide name="selectedChoices">Apple, Pear</text><choiceInput inline selectMultiple bindValueTo="$selectedChoices"><choice>Apple</choice><choice>Banana</choice><choice>Pear</choice></choiceInput>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(`"Apple, Pear"`);
-        },
-    );
+    it("inline select-multiple choiceInput renders multiple selected choices", async () => {
+        source = `<text hide name="selectedChoices">Apple, Pear</text><choiceInput inline selectMultiple bindValueTo="$selectedChoices"><choice>Apple</choice><choice>Banana</choice><choice>Pear</choice></choiceInput>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(`"Apple, Pear"`);
+    });
 
-    failsOnCells("#2952", "a list from setup numbers prints differently")(
-        "asList renders setup number values as comma-separated text",
-        async () => {
-            source = `<setup>
+    // The `<asList>` tag is gone on the cells core, which reads it as
+    // `<group displayWithCommas>` (LISTS-1.1); the JavaScript core has only
+    // the tag. Each is written as its core reads it, to the same export.
+    it("asList renders setup number values as comma-separated text", async () => {
+        const list =
+            TEST_CORE === "cells"
+                ? `<group displayWithCommas>$a $b $c</group>`
+                : `<asList>$a $b $c</asList>`;
+        source = `<setup>
   <number name="a">2</number>
   <number name="b">3</number>
   <number name="c">5</number>
 </setup>
-<p>The first three primes are: <asList>$a $b $c</asList>.</p>`;
-            expect(await coreRunner.processToFlatDastAsFragment(source))
-                .toMatchInlineSnapshot(`
+<p>The first three primes are: ${list}.</p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source))
+            .toMatchInlineSnapshot(`
           "
           <p>The first three primes are: 2, 3, 5.</p>"
         `);
-        },
-    );
+    });
 
     it("spreadsheet renders at tabular", async () => {
         source = `<spreadsheet minNumRows="5" minNumColumns="5" hiddenRows="1 2" hiddenColumns="2">
@@ -1605,22 +1610,19 @@ describe("Pretext export", async () => {
         `);
     });
 
-    failsOnCells("#2952", "a graph exports nothing")(
-        "renders a graph with a point",
-        async () => {
-            source = `<graph><point name="P" x="1" y="2" /></graph>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<image><prefigure label="prefigure-doenet-id-1" xmlns="https://prefigure.org"><diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all"></axes><point at="point_0" p="(1,2)" style="circle" size="5" fill="#1f5dff" stroke="#1f5dff" fill-opacity="0.7" stroke-opacity="0.7" thickness="4"></point></coordinates><annotations></annotations></diagram></prefigure></image>"`,
-            );
-        },
-    );
-
     failsOnCells(
         "#2952",
-        "the export is the same, but the cells core numbers its elements differently, so the doenet ids the test names differ",
-    )("renders a cascade", async () => {
+        "a graph exports nothing: its PreFigure XML is the JavaScript core's prefigureXML, which the cells core has no counterpart for (deferred, #2925)",
+    )("renders a graph with a point", async () => {
+        source = `<graph><point name="P" x="1" y="2" /></graph>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<image><prefigure label="prefigure-doenet-id-1" xmlns="https://prefigure.org"><diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all"></axes><point at="point_0" p="(1,2)" style="circle" size="5" fill="#1f5dff" stroke="#1f5dff" fill-opacity="0.7" stroke-opacity="0.7" thickness="4"></point></coordinates><annotations></annotations></diagram></prefigure></image>"`,
+        );
+    });
+
+    it("renders a cascade", async () => {
         source = `<cascade boxAll>
                     <section>
                         <p>hi</p>
@@ -1630,12 +1632,12 @@ describe("Pretext export", async () => {
                         <p>there</p>
                     </section>
                   </cascade>`;
-        expect(await coreRunner.processToFlatDastAsFragment(source))
+        expect(idsInOrder(await coreRunner.processToFlatDastAsFragment(source)))
             .toMatchInlineSnapshot(`
-              "<section xml:id="doenet-id-2">
+              "<section xml:id="doenet-id-1">
                                       <p>hi</p>
-                                      <problem xml:id="doenet-id-4"><p><m><fillin characters="8"></fillin></m></p></problem>
-                                  </section><section xml:id="doenet-id-9">
+                                      <problem xml:id="doenet-id-2"><p><m><fillin characters="8"></fillin></m></p></problem>
+                                  </section><section xml:id="doenet-id-3">
                                       <p>there</p>
                                   </section>"
             `);
@@ -1724,10 +1726,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "a matrixInput exports as one fillin, not its matrix",
-    )("<matrixInput> renders as math fillin", async () => {
+    it("<matrixInput> renders as math fillin", async () => {
         source = `<matrixInput><label>Enter a matrix</label></matrixInput>`;
         expect(
             await coreRunner.processToFlatDastAsFragment(source),
@@ -1838,10 +1837,7 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"&#x3C;m>x+y&#x3C;/m>"`);
     });
 
-    failsOnCells(
-        "#2952",
-        "a derivative throws in the export (\"Cannot read properties of undefined (reading 'includes')\")",
-    )("<derivative> renders as m", async () => {
+    it("<derivative> renders as m", async () => {
         source = `<function name="f" variable="x">x^2</function><derivative>$f</derivative>`;
         expect(
             await coreRunner.processToFlatDastAsFragment(source),
@@ -1903,10 +1899,7 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"<m>\\text{Ca} \\text{F}_{2}</m>"`);
     });
 
-    failsOnCells(
-        "#2952",
-        "a function throws in the export (\"Cannot read properties of undefined (reading 'includes')\")",
-    )("<function> renders as m", async () => {
+    it("<function> renders as m", async () => {
         source = `<function variable="x">x^2</function>`;
         expect(
             await coreRunner.processToFlatDastAsFragment(source),

@@ -88,8 +88,12 @@ component! {
     // A point constrained to it is moved onto the segment from its tail
     // to its head (ADR 0080).
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, applyStyleToLabel }
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     constrain_target { ports: [tailX, tailY, headX, headY], shape: Segment }
+    // One end dragged alone holds the other where it is, as the current
+    // core's `moveVector` does, so the displacement follows (#3369); a
+    // write through a reference to one end keeps the displacement.
+    drag { anchors { tail: [head], head: [tail] } }
     attributes {
         tail: Point,
         head: Point,
@@ -203,21 +207,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 format!(
                     "Every coordinate the content of this `<vector>` would give is given by {attributes}, so its content isn't used. Remove the content or {attributes}."
                 ),
-                Some(attributes),
+                Some(covered.iter().map(|s| s.to_string()).collect::<Vec<_>>()),
             ))
         } else {
             None
         };
         if let Some((reason, message, attributes)) = unused {
-            let mut args = vec![
+            let args = [
                 ("componentType", "vector".to_string()),
                 ("reason", reason.to_string()),
             ];
-            if let Some(attributes) = attributes {
-                args.push(("attributes", attributes));
-                args.push(("attributesCount", content_dims.to_string()));
-            }
-            ctx.warn_with("doenet-w0202", &message, &args);
+            // The attributes go as a list, which the caller joins and
+            // counts (`attributesCount`) in its own language.
+            let lists = attributes.map(|a| ("attributes", a)).into_iter().collect();
+            ctx.warn_listing(None, "doenet-w0202", &message, &args, lists);
         }
     }
     let last_given = coordinate_attrs
@@ -265,9 +268,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => None,
     };
     let mut wiring = ElemWiring::of(ComponentType::Vector);
+    let own_draggable = ctx.draggable(attrs.draggable.clone())?;
     let draggable_flags = |wiring: &mut ElemWiring| {
         let [draggable, head_draggable] = super::drag::flags(
-            attrs.draggable.clone(),
+            own_draggable.clone(),
             attr::draggable,
             attrs.headDraggable.clone(),
             attr::headDraggable,
@@ -363,9 +367,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-const OVERPRESCRIBED: (&str, &str) = (
+const OVERPRESCRIBED: (&str, &str, &str) = (
     "doenet-w0007",
     "Vector is prescribed by head, tail, and displacement.  Ignoring specified head.",
+    "head",
 );
 
 /// How a mismatch's message names the displacement: as its attribute, as
@@ -399,6 +404,7 @@ fn warn_mismatch(
         Named::Coordinates => (list(written), written.len()),
     };
     let (mut add, mut remove) = ("none".to_string(), "none".to_string());
+    let mut add_list: Vec<String> = Vec::new();
     if let Named::Coordinates = first {
         if first_count < second_count && second_count <= MAX_POINT_DIMS {
             let missing: Vec<&str> = ["`x`", "`y`", "`z`"][first_count..second_count]
@@ -407,6 +413,7 @@ fn warn_mismatch(
                 .filter(|n| !written.contains(n))
                 .collect();
             add = list(&missing);
+            add_list = missing.iter().map(|s| s.to_string()).collect();
         } else if second_count < 2 {
             remove = first_name.clone();
         }
@@ -436,19 +443,24 @@ fn warn_mismatch(
         Named::Content => "content".to_string(),
         _ => first_name,
     };
-    ctx.warn_with(
-        "doenet-w0008",
-        &message,
-        &[
-            ("first", first_arg),
-            ("firstNames", first_names.to_string()),
-            ("firstCount", first_count.to_string()),
-            ("second", second.to_string()),
-            ("secondCount", second_count.to_string()),
-            ("add", add),
-            ("remove", remove),
-        ],
-    );
+    // What to add goes as a list, which the caller joins in its own
+    // language; `none` selects no fix of that kind. `first` stays a
+    // text: its count is of coordinates, not of names.
+    let mut args = vec![
+        ("first", first_arg),
+        ("firstNames", first_names.to_string()),
+        ("firstCount", first_count.to_string()),
+        ("second", second.to_string()),
+        ("secondCount", second_count.to_string()),
+        ("remove", remove),
+    ];
+    let mut lists = Vec::new();
+    if add_list.is_empty() {
+        args.push(("add", add));
+    } else {
+        lists.push(("add", add_list));
+    }
+    ctx.warn_listing(None, "doenet-w0008", &message, &args, lists);
 }
 
 /// Plans a vector of `n` coordinates, one or three (#2989), as `plan_pair`
@@ -492,7 +504,12 @@ fn plan_dims(
     let (points, offset) = match (displacement, tail, head) {
         (Some(o), Some(s), end) => {
             if end.is_some() {
-                let _ = ctx.warn(OVERPRESCRIBED.0, OVERPRESCRIBED.1);
+                let (code, message, attr) = OVERPRESCRIBED;
+                let _ = if ctx.written_attr_nodes(attr).is_some() {
+                    ctx.warn_at_attribute(attr, code, message, &[])
+                } else {
+                    ctx.warn(code, message)
+                };
             }
             (pair(&mut wiring, s, PairBy::Offset), o)
         }

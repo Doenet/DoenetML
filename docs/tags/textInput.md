@@ -287,13 +287,6 @@ expectedFailures:
             - 'after the load: no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
             - 'after step 1 (editText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
             - 'after step 2 (typeText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
-            - 'after step 1 (editText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
-            - 'after step 2 (typeText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -420,17 +413,6 @@ steps:
               - { ref: $ti.value, value: yo }
               - { ref: $ti.text, value: yo }
               - { ref: $ti.prefill, value: hi }
-expectedFailures:
-    cells:
-        ref: "#3611"
-        reason: "a text input has no text or prefill property"
-        fails:
-            - "after the load: $ti.text is"
-            - "after the load: $ti.prefill is"
-            - "after the load: $e.text is"
-            - "after the load: $e.prefill is"
-            - "after step 1 (typeText): $ti.text is"
-            - "after step 1 (typeText): $ti.prefill is"
 ```
 
 ```yaml case
@@ -499,19 +481,6 @@ steps:
           shows: "[]"
           references:
               - { ref: $ti.numCharacters, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "a text input has no characters property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $ti.characters[3] is"
-            - "after the load: $ti.characters[4] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$ti.characters"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.characters"'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.characters"'
 ```
 
 ### textInput.words: `numWords` and `words` are the words spaces separate
@@ -556,17 +525,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (typeText): shows"
             - "after step 2 (typeText): shows"
-    cells:
-        ref: "#2988"
-        reason: "a text input has no words property"
-        fails:
-            - "after the load: $ti.words[1] is"
-            - "after the load: $ti.words[2] is"
-            - "after the load: $ti.words[3] is"
-            - "after step 1 (typeText): $ti.words[1] is"
-            - "after step 1 (typeText): $ti.words[2] is"
-            - "after step 2 (typeText): $ti.words[3] is"
-            - "after step 2 (typeText): $ti.words[4] is"
 ```
 
 ### textInput.list: `numListItems` and `list` are the items commas outside brackets separate
@@ -636,28 +594,11 @@ expectedFailures:
             - "after step 3 (typeText): shows"
     cells:
         ref: "#2988"
-        reason: "a text input has no list property"
+        reason: "a typed list splicing a structure's items (LISTS-2.5 decision 9): $t.list in a <list> is read as one item"
         fails:
-            - "after the load: shows"
-            - "after the load: $ti.list[1] is"
-            - "after the load: $ti.list[2] is"
-            - "after the load: $ti.list[3] is"
             - "after the load: $l.numItems is"
-            - 'after the load: unexpected error cells-unknown-prop at "$ti.list"'
-            - "after step 1 (typeText): shows"
-            - "after step 1 (typeText): $ti.list[1] is"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
-            - "after step 2 (typeText): shows"
-            - "after step 2 (typeText): $ti.list[1] is"
-            - "after step 2 (typeText): $ti.list[2] is"
             - "after step 2 (typeText): $l.numItems is"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
-            - "after step 3 (typeText): shows"
-            - "after step 3 (typeText): $ti.list[1] is"
-            - "after step 3 (typeText): $ti.list[2] is"
-            - "after step 3 (typeText): $ti.list[3] is"
             - "after step 3 (typeText): $l.numItems is"
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
 ```
 
 ## Presentation
@@ -699,12 +640,6 @@ steps:
           shows: "[First line.\nSecond line.] [] [First line.\nSecond line.] [First line.\nSecond line.] true false true false"
           references:
               - { ref: $ti, value: "First line.\nSecond line." }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "an extend that writes an attribute holds a value of its own: what is typed in its source doesn't reach it"
-        fails:
-            - "after step 1 (typeText): shows"
 ```
 
 ```yaml case
@@ -853,12 +788,6 @@ expectedFailures:
             - "after the load: renders t: height"
             - 'after the load: unexpected warning doenet-w0220 at "width=\"10em\""'
             - 'after the load: unexpected warning doenet-w0220 at "height=\"3em\""'
-    cells:
-        ref: "#2995"
-        reason: "a size in em is not sent: the renderer draws pixels or a percentage"
-        fails:
-            - "after the load: renders t: width is not sent"
-            - "after the load: renders t: height is not sent"
 ```
 
 ```yaml case
@@ -912,17 +841,6 @@ expect:
         a: { expanded: true }
     diagnostics:
         - { level: warning, marks: height="50%" }
-expectedFailures:
-    js:
-        ref: "#1789"
-        reason: "a percentage height is sent with no diagnostic"
-        fails:
-            - 'after the load: no warning at "height=\"50%\""'
-    cells:
-        ref: "#2995"
-        reason: "a percentage height is sent with no warning"
-        fails:
-            - 'after the load: no warning at "height=\"50%\""'
 ```
 
 ```yaml case
@@ -937,12 +855,7 @@ expect:
 expectedFailures:
     js:
         ref: "#1791"
-        reason: "a percentage width on a one-line input is sent with no diagnostic"
-        fails:
-            - 'after the load: no warning at "width=\"50%\""'
-    cells:
-        ref: "#2995"
-        reason: "a percentage width on a one-line input is sent with no warning"
+        reason: "warned of only where expanded=\"false\" is written: one not written can come from an <answer>"
         fails:
             - 'after the load: no warning at "width=\"50%\""'
 ```
@@ -968,13 +881,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $t.width is"
             - "after the load: $t.height is"
-    cells:
-        ref: "#2995"
-        reason: "a size written with a reference is doenet-e0090: sizes are read at load"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders u: it is"
-            - 'after the load: unexpected error doenet-e0090 at "width=\"$t.width\""'
 ```
 
 ### textInput.label-position: `labelPosition` places the label before or after the box, before it by default
@@ -1050,13 +956,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "labelPosition=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<textInput name=\"tb\"'
-    cells:
-        ref: "#3075"
-        reason: "a warning at the whole tag, not an error at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "labelPosition=\"middle\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<textInput name=\"tb\"'
 ```
 
 ```yaml case

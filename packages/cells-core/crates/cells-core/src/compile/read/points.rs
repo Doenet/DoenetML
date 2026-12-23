@@ -18,8 +18,10 @@ impl<'a> SourceReader<'a> {
         scope: ElemId,
         node: NodeId,
         a: AttrId,
+        planar: bool,
     ) -> Result<Vec<GivenPoint>> {
         let d = self.dast;
+        let mut dropped = false;
         let (toks, src) = self.math_tokens(ar, t, scope, d.attr_children(a))?;
         let mut out = Vec::new();
         let mut i = 0;
@@ -64,8 +66,17 @@ impl<'a> SourceReader<'a> {
                             reason: "unbalanced brackets".into(),
                         });
                     };
+                    // In the plane, a third coordinate is dropped, with
+                    // one warning at the attribute (#2989, #4072).
+                    let entries = match entries.len() {
+                        3 if planar => {
+                            dropped = true;
+                            &entries[..2]
+                        }
+                        _ => &entries[..],
+                    };
                     out.push(GivenPoint::Tuple(
-                        self.point_from_entries(ar, &entries, src)?,
+                        self.point_from_entries(ar, entries, src)?,
                     ));
                 }
                 Token::Comma => i += 1,
@@ -91,12 +102,58 @@ impl<'a> SourceReader<'a> {
                     {
                         return Ok(points);
                     }
+                    // A number (`vertices="(1,2) 3"`), signed or not, is no
+                    // point: an error at the attribute, and the point blank;
+                    // the element is made with the others (#4070).
+                    let len = match (other, toks.get(i + 1)) {
+                        (Token::Num(_), _) => 1,
+                        (Token::Op('-' | '+'), Some(Token::Num(_))) => 2,
+                        _ => 0,
+                    };
+                    let alone = len > 0
+                        && matches!(
+                            toks.get(i + len),
+                            None | Some(
+                                Token::Comma
+                                    | Token::LParen
+                                    | Token::Cell(_)
+                                    | Token::Ident(_)
+                                    | Token::Num(_)
+                            )
+                        );
+                    if alone {
+                        let error = Error::BadMath {
+                            text: src.text(d),
+                            reason: "a number is no point".into(),
+                        }
+                        .at_attr(d.attr_name(a));
+                        ar.error_at(node, &error);
+                        let w = Warned::raised();
+                        out.push(GivenPoint::Tuple([
+                            Source::undefined(w),
+                            Source::undefined(w),
+                        ]));
+                        i += len;
+                        continue;
+                    }
                     return Err(Error::BadMath {
                         text: src.text(d),
                         reason: format!("unexpected {other:?} in a point list"),
                     });
                 }
             }
+        }
+        if dropped {
+            let _ = ar.warn_at_attribute(
+                node,
+                d.attr_name(a),
+                "cells-dropped-coordinate",
+                &format!(
+                    "a point of `{}` has a third coordinate, which is dropped: it is in the plane",
+                    d.attr_name(a)
+                ),
+                Default::default(),
+            );
         }
         Ok(out)
     }

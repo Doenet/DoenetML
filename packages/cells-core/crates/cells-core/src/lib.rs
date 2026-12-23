@@ -117,6 +117,7 @@ pub(crate) mod diagnostics;
 mod document;
 mod error;
 pub mod fmath;
+pub mod fx;
 pub(crate) mod limits;
 mod profile;
 pub mod program;
@@ -154,7 +155,7 @@ pub use compile::compare::{
 pub use compile::lint::lint;
 pub use compile::variants::ChosenVariant;
 pub use compile::{Compiled, diagnose, lint};
-pub use diagnostics::{Diagnostic, Kind as DiagnosticKind};
+pub use diagnostics::{Arg as DiagnosticArg, Diagnostic, Kind as DiagnosticKind};
 pub use document::{
     ActionView, BoxPlace, Built, CellIdx, Child, CompIdx, ComponentTable, Document, ErrorBox,
     LeadChild, LoadOptions, LoadTimings, NONE, RebuildBox, Revealed, RootPath, TEXT_BIT,

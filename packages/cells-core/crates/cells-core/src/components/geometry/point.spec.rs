@@ -70,6 +70,67 @@ spec! {
         expect { "P.x" = -2, "P.y" = 7 }
     }
 
+    // #3380: a repeat of objects written in the constraint, its count
+    // written: each iteration's object a target. One whose count follows a
+    // value is an error at the constraint, the point made without it: no
+    // object may be left out unseen.
+    case "constrained to the lines of a repeat" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="2" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>"#;
+        expect { "P.y" = 2 }
+        request { "P.x" = 1, "P.y" = 1.2 }
+        expect { "P.y" = 1 }
+    }
+
+    case "a repeat in a constraint whose count follows a value is refused" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>
+                  <mathInput name="n" prefill="2"/>"#;
+        diagnostics["cells-unsupported"]
+        expect { "P.y" = 2.9 }
+    }
+
+    // A coordinate that is a math list's entry is the number that entry
+    // is, not its handle (#3818); a drag writes the entry.
+    case "a coordinate read from a math list's entry is its number" {
+        doenet r#"<list name="l">1 4 5</list><graph><point name="P">($l[2], $l[3])</point><point name="Q" x="$l[2]" y="2"/></graph>"#;
+        expect { "P.x" = 4, "P.y" = 5, "Q.x" = 4 }
+        request { "P.x" = 6, "P.y" = 5 }
+        expect { "P.x" = 6, "Q.x" = 6 }
+    }
+
+    // A drag through a sum of two changeable values leaves that
+    // coordinate as it is, the other landing (ADR 0026, amended).
+    case "a drag through a sum of two changeable values leaves that coordinate" {
+        doenet r#"<number name="a">1</number><number name="b">2</number><number name="c">3</number><graph><point name="P">($a+$b,$c)</point></graph>"#;
+        request { "P.x" = 7, "P.y" = 8 }
+        dropped(1)
+        expect { "a.value" = 1, "b.value" = 2, "c.value" = 8 }
+    }
+
+    // A constraint in a case applies while its case is shown (ADR 0135).
+    case "a constraint in a case applies while its case is shown" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<conditionalContent><case condition="$b"><constrainToGrid/></case></conditionalContent></point></graph>
+                  <booleanInput name="b"/>"#;
+        expect { "P.x" = 1.2, "P.y" = 2.9 }
+        request { "b.value" = 1 }
+        expect { "P.x" = 1, "P.y" = 3 }
+        request { "b.value" = 0 }
+        expect { "P.x" = 1.2, "P.y" = 2.9 }
+    }
+
+    // A constraint's objects in a case: those of the case shown, and
+    // those written beside the choice (ADR 0135).
+    case "a constraint's objects in a case are those of the case shown" {
+        doenet r#"<graph><line name="l" through="(0,0) (1,0)"/><line name="k" through="(0,0) (0,1)"/>
+                  <point name="Q">(1.2,2.9)<constrainTo><conditionalContent><case condition="$b">$l</case><else>$k</else></conditionalContent></constrainTo></point>
+                  <point name="R">(1.2,2.9)<constrainTo>$k <conditionalContent><case condition="$b">$l</case></conditionalContent></constrainTo></point></graph>
+                  <booleanInput name="b"/>"#;
+        expect { "Q.x" = 0, "Q.y" = 2.9, "R.x" = 0, "R.y" = 2.9 }
+        request { "b.value" = 1 }
+        expect { "Q.x" = 1.2, "Q.y" = 0, "R.x" = 0, "R.y" = 2.9 }
+        request { "R.x" = 2, "R.y" = 0.5 }
+        expect { "R.x" = 2, "R.y" = 0 }
+    }
+
     // A target that stands for points (a repeat of them) constrains the
     // point to the nearest of its points.
     case "constrained to the points of a repeat, the nearest of them" {
@@ -367,5 +428,65 @@ spec! {
         expect { "A.coords" = (-1, -2, 3) }
         request { "C.x" = 3, "C.y" = 4 }
         expect { "C.coords" = (3, 4, 7) }
+    }
+
+    // `layer` reads back as the current core makes it: a graphical
+    // object's an integer, 0 by default and where it is no number, rounded,
+    // a reference's followed; a legend's 1 by default; a value's a number.
+    // Planned only where read (ADR 0127).
+    case "a graphical object's layer reads back" {
+        doenet r#"<graph>
+                    <point name="A" layer="2.6"/><point name="B"/>
+                    <line name="l" layer="abc" through="(1,2) (3,4)"/>
+                    <circle name="c" layer="$n.value"/><point name="P" copy="$A"/>
+                    <legend name="lg"><label>a</label></legend><math name="m" layer="2.6">x</math>
+                  </graph>
+                  <mathInput name="n" prefill="1.5"/>
+                  <number name="a">$A.layer</number><number name="b">$B.layer</number>
+                  <number name="lv">$l.layer</number><number name="cv">$c.layer</number>
+                  <number name="p">$P.layer</number><number name="lgv">$lg.layer</number>
+                  <number name="mv">$m.layer</number>"#;
+        expect { "a.value" = 3, "b.value" = 0, "lv.value" = 0, "cv.value" = 2, "p.value" = 3,
+                 "lgv.value" = 1, "mv.value" = 2.6 }
+        request { "n.value" = -2.5 }
+        expect { "cv.value" = -2 }
+    }
+
+    // LISTS-1.7 (CORE-REQUESTS row 12): a coordinate given a list, one
+    // reference naming several values, is the blank, with a warning at
+    // the reference; one item of it is a value (a number: a math list's
+    // entry is read as the number it is, #3818).
+    case "a coordinate given a list is the blank, with a warning" {
+        doenet r#"<list name="l">1 2</list>
+                  <graph decorative><point name="P" x="$l" y="3"/><point name="Q" x="$l[2]" y="3"/></graph>
+                  <math name="px">$P.x</math><math name="qx">$Q.x</math>"#;
+        expect { "px.expr" = "＿", "P.y" = 3, "Q.x" = 2 }
+        diagnostics["doenet-w0203"]
+    }
+
+    // A text as a point's content is the math it writes, as `<math>$t</math>`
+    // reads it (LISTS-2.8): no stop of the core.
+    case "a point of a text reads the tuple it writes" {
+        doenet r#"<text name="t">(1,2)</text><point name="P">$t</point>
+                  <text name="u">3</text><point name="Q">($u, 2)</point>"#;
+        expect { "P.x" = 1, "P.y" = 2, "Q.x" = 3, "Q.y" = 2 }
+    }
+
+    // CORE-REQUESTS row 152: a point's coordinates from one text are the
+    // math it writes, parsed as it runs, as from one math (#3444); a
+    // point extended from a text-valued prop is refused (TYPES-2.1).
+    case "a point's coordinates from a text are the math it writes" {
+        doenet r#"<textInput name="ti" prefill="(5,6)"/><point name="P" coords="$ti"/><point name="Q">$ti</point>
+                  <choiceInput name="c" preselectChoice="2"><label>c</label><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput>
+                  <point name="R" coords="$c.selectedValue"/>"#;
+        expect { "P.x" = 5, "P.y" = 6, "Q.x" = 5, "Q.y" = 6, "R.x" = 3, "R.y" = 4 }
+        request { "ti.value" = "(7,8)" }
+        expect { "P.x" = 7, "P.y" = 8, "Q.y" = 8 }
+    }
+
+    case "a point extended from a text-valued prop is refused" {
+        doenet r#"<choiceInput name="c"><label>c</label><choice><math>(1,2)</math></choice><choice>cat</choice></choiceInput>
+                  <point extend="$c.selectedValue"/>"#;
+        diagnostics["doenet-e0065"]
     }
 }

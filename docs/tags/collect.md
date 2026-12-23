@@ -39,11 +39,14 @@ as `[graph: ` the kinds it draws `]`, and an input its value in brackets. A coll
 **Statement.** `<collect from="$x" componentType="t"/>` gathers every component of the tag `t`, or of
 a tag built on it (a `<triangle>` is a `<polygon>`), inside `x` at any depth, in document order. It
 finds what the tags inside `x` make as well as what is written there: an extend, the iterations of
-a repeat, and the entries of another collect. It doesn't gather what is inside a `<setup>` in `x`,
-which isn't shown. A component of any tag can be collected: values, graphical objects, inputs,
-buttons and content such as a `<p>`, which is shown as its source is, with what is hidden in it
-hidden. The type is the one a list's items have (LISTS-2.5): an `<interval>` is a type of its own,
-not a math, so `componentType="math"` doesn't gather it.
+a repeat, and the entries of another collect. When `x` is itself a list or a list operator, the
+collect gathers its entries of the type (a list operator's results, VALUES-1.5), never the list or
+the operator itself: `<collect from="$cum" componentType="cumulativeSum"/>` gathers nothing. It
+doesn't gather what is inside a `<setup>` in `x`, which isn't shown. A component of any tag can be
+collected: values, graphical objects, inputs, buttons and content such as a `<p>`, which is shown as
+its source is, with what is hidden in it hidden. The type is the one a list's items have
+(LISTS-2.5): an `<interval>` is a type of its own, not a math, so `componentType="math"` doesn't
+gather it.
 
 ```yaml case
 name: points from two graphs, an extend among them, in document order
@@ -133,19 +136,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $c2[3].hidden is"
             - "after the load: $c2[4].hidden is"
-    cells:
-        ref: "#3846"
-        reason: "componentType p is refused: only some tags can be collected"
-        fails:
-            - "after the load: shows"
-            - "after the load: $c1[3].hidden is"
-            - "after the load: $c1[4].hidden is"
-            - "after the load: $c2[3].hidden is"
-            - "after the load: $c2[4].hidden is"
-            - "after the load: $c2[3].text is"
-            - "after the load: $c2[4].text is"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
 ```
 
 ```yaml case
@@ -228,20 +218,6 @@ steps:
           shows: "[graph: point, point] [graph: point, point, point] [graph: point, point, point, point, point] (2, 0), (4, 8), (2, 0), (4, 2), (8, 4) 2, 4, 2, 4, 8 2.8"
           references:
               - { ref: $m, value: 2.8 }
-expectedFailures:
-    cells:
-        ref: "#3847"
-        reason: "a repeat over a collect is refused, so the entries' coordinates and their mean aren't read"
-        fails:
-            - "after the load: shows"
-            - "after the load: $m is"
-            - "after step 1 (drag): shows"
-            - "after step 1 (drag): $m is"
-            - "after step 2 (drag): shows"
-            - "after step 2 (drag): $m is"
-            - 'after the load: unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</repeat></mean>"'
-            - 'after step 1 (drag): unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</repeat></mean>"'
-            - 'after step 2 (drag): unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</repeat></mean>"'
 ```
 
 ```yaml case
@@ -398,14 +374,8 @@ expectedFailures:
     reason: "the collect gathers the number in a case not shown, <sum>$c</sum> has no value, and the index past the end gives no info"
     fails:
       - "after the load: shows"
-      - 'after the load: unexpected error cells-no-default-prop at "<sum>$c</sum>"'
-      - "after step 1 (typeMath): shows"
-      - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
       - "after step 2 (typeMath): shows"
       - 'after step 2 (typeMath): no info at "$c[3]"'
-      - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
-      - "after step 3 (typeMath): shows"
-      - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
 ```
 
 
@@ -492,11 +462,9 @@ expect:
 expectedFailures:
   cells:
     ref: "#3849"
-    reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry has no styleNumber"
+    reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry reads its source's styleNumber, not the collect's"
     fails:
       - "after the load: shows"
-      - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
-      - 'after the load: unexpected error cells-unknown-prop at "$c[4].styleNumber"'
 ```
 
 ### collect.max-number: `maxNumber` keeps the first that many
@@ -640,20 +608,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $c2[3].hidden is"
             - "after the load: $c2[4].hidden is"
-    cells:
-        ref: "#3846"
-        reason: "componentType p is refused: only some tags can be collected"
-        fails:
-            - "after the load: shows"
-            - "after the load: $c1[1].hidden is"
-            - "after the load: $c1[3].hidden is"
-            - "after the load: $c1[4].hidden is"
-            - "after the load: $c2[3].hidden is"
-            - "after the load: $c2[4].hidden is"
-            - "after the load: $c2[3].text is"
-            - "after the load: $c2[4].text is"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
 ```
 
 ```yaml case
@@ -715,8 +669,8 @@ steps:
               - { level: info, marks: <collect from="$c.g" componentType="point"/>, code: doenet-w0072 }
 expectedFailures:
     cells:
-        ref: "#3838"
-        reason: "a name in a case with no <else> is an error at the <conditionalContent>, so nothing is collected"
+        ref: "#3840"
+        reason: "a <graph> in a branch is refused, so nothing is collected"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "<collect from=\"$c.g\"'
@@ -901,12 +855,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "componentType=\"abc\""'
             - 'after the load: unexpected warning doenet-w0073 at "componentType=\"abc\""'
-    cells:
-        ref: "#3075"
-        reason: "the error is marked at the whole collect, not at the attribute"
-        fails:
-            - 'after the load: no error at "componentType=\"abc\""'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$g\" componentType=\"abc\"/>"'
 ```
 
 ### collect.from-nothing: a `from` naming nothing is the reference's error, and the collect gathers nothing

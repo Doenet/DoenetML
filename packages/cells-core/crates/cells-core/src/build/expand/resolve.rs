@@ -27,7 +27,39 @@ impl<'c> Builder<'c> {
                 .map_err(|e| arity_error_for(e, component_type, pi))?,
             Arg::Ref(p, Sel::Coord(j)) => {
                 // A point's coordinates, or a tuple's entries.
-                let targets = self.resolve_ref(p, scope, Some(2))?;
+                // One math whose tuple is known only as the document runs
+                // (a math input, an entry an input chooses): its entry
+                // `j + 1` as a number, the blank past its entries (#3444),
+                // the math resolved once for every coordinate. A text is
+                // the math it writes, parsed in the tick, as a `<point>`
+                // reads it (CORE-REQUESTS row 152).
+                let (one, targets) = match self.coord_maths.get(&(p, scope)).copied() {
+                    Some(expr) => (Some(expr), Vec::new()),
+                    None => {
+                        let targets = self.resolve_ref(p, scope, Some(2))?;
+                        let one = match *targets.as_slice() {
+                            [slot] if self.value_type(slot) == ValueType::Text => {
+                                Some(self.op_slot(OpSpec::Sym(SymKind::TextAsMath), &[slot], scope))
+                            }
+                            [slot] => self.math_target(slot),
+                            _ => None,
+                        };
+                        (one, targets)
+                    }
+                };
+                if let Some(expr) = one {
+                    self.coord_maths.insert((p, scope), expr);
+                    let k = self.const_slot(f64::from(j) + 1.0);
+                    let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, k], scope);
+                    self.typed_slots.push((s, ValueType::Math));
+                    // A coordinate is a number.
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[s], scope));
+                }
+                // The one coordinate of a point of one dimension (`$Q.xs`,
+                // #2989) is its first.
+                if let ([one], 0) = (targets.as_slice(), j) {
+                    return Ok(*one);
+                }
                 if targets.len() < 2 || targets.len() <= j as usize {
                     return Err(Error::ArityMismatch {
                         component_type: component_type.tag().into(),
@@ -37,6 +69,17 @@ impl<'c> Builder<'c> {
                     });
                 }
                 targets[j as usize]
+            }
+            Arg::Ref(p, Sel::Dims) => {
+                let targets = self.resolve_ref(p, scope, Some(2))?;
+                // One math whose tuple is known only as the document runs:
+                // its count, as the template graph has it.
+                if let &[slot] = targets.as_slice()
+                    && let Some(expr) = self.math_target(slot)
+                {
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Count), &[expr], scope));
+                }
+                self.const_slot(targets.len() as f64)
             }
             Arg::Ref(p, Sel::Item(i, j)) => {
                 let items = self.resolve_items(p, scope)?;
@@ -119,6 +162,49 @@ impl<'c> Builder<'c> {
                 }
             }
             Step::Iface(cid, u) => self.resolve_iface(*cid, u, cur).0,
+            // The pick when it is this option's, else nothing (#3894).
+            Step::InOption(b) => match cur {
+                Resolved::Iter(c, s) => {
+                    let inst = &self.choice_insts[self.comp_choice[&c]];
+                    let def = &self.compiled.plans.choices[inst.cid.index()];
+                    let this = inst
+                        .scopes
+                        .iter()
+                        .position(|&x| x == s)
+                        .is_some_and(|j| def.branches[inst.branch_of[j]] == *b);
+                    if this { cur } else { Resolved::Missing }
+                }
+                _ => Resolved::Missing,
+            },
+            // A name in a gathered item: in its original, the element of
+            // that name planning found for the original's element.
+            Step::Named(map) => {
+                let Resolved::Comp(mut o) = cur else {
+                    return Ok(Resolved::Missing);
+                };
+                while o != CompIdx::NONE && self.comp_instance[o.index()].is_none() {
+                    o = self.components.referent(o).unwrap_or(CompIdx::NONE);
+                }
+                if o == CompIdx::NONE {
+                    return Ok(Resolved::Missing);
+                }
+                let inst = self.instances[self.comp_instance[o.index()].index()];
+                let Some(&(_, _, child)) = map
+                    .iter()
+                    .find(|&&(t, e, _)| t == inst.template && e == inst.elem)
+                else {
+                    return Ok(Resolved::Missing);
+                };
+                let s = self.components.scope[o.index()];
+                match self.scope_comps[s.index()][child.index()] {
+                    c if c == CompIdx::NONE
+                        || self.components.component_type[c.index()].plays(Role::Refused) =>
+                    {
+                        Resolved::Missing
+                    }
+                    c => Resolved::Comp(c),
+                }
+            }
             Step::Iter(ip) | Step::Item(_, ip) => {
                 let c = match cur {
                     Resolved::Missing => return Ok(Resolved::Missing),
@@ -188,11 +274,16 @@ impl<'c> Builder<'c> {
         let mut k = 0i64;
         for term in &ip.terms {
             match term {
-                IndexTerm::Cell(cell) => {
+                IndexTerm::Cell(cell, neg) => {
                     let s = self.resolve_one(*cell, scope)?;
-                    index = Some(match index {
-                        None => s,
-                        Some(a) => self.op_slot(OpSpec::Add, &[a, s], scope),
+                    index = Some(match (index, neg) {
+                        (None, false) => s,
+                        (None, true) => {
+                            let zero = self.const_slot(0.0);
+                            self.op_slot(OpSpec::Sub, &[zero, s], scope)
+                        }
+                        (Some(a), false) => self.op_slot(OpSpec::Add, &[a, s], scope),
+                        (Some(a), true) => self.op_slot(OpSpec::Sub, &[a, s], scope),
                     });
                 }
                 IndexTerm::Const(c) => k += c,
@@ -231,7 +322,7 @@ impl<'c> Builder<'c> {
                     }
                     self.scopes[s].2 as i64
                 }
-                IndexTerm::Cell(_) => unreachable!("a cell index is resolved as `Chosen`"),
+                IndexTerm::Cell(..) => unreachable!("a cell index is resolved as `Chosen`"),
             };
         }
         total
@@ -285,6 +376,34 @@ impl<'c> Builder<'c> {
             }
             other => self.single_component(other, plan)?,
         };
+        // A wrapper of one (a group, a pick, a case) read as a value is
+        // its component (ACTIONS-1.6, LISTS-2.4).
+        let mut comp = comp;
+        while prop.is_none() && self.components.component_type[comp.index()].stands_for_its_one() {
+            match self.child_comps(comp)[..] {
+                [one] => comp = one,
+                _ => break,
+            }
+        }
+        // A group of one collection read as a value is that collection
+        // (`<list><repeat>…</repeat></list>`, #3822).
+        let comp = match self.child_comps(comp)[..] {
+            [one]
+                if prop.is_none()
+                    && self.components.component_type[comp.index()]
+                        .value_sel()
+                        .is_none()
+                    && self.components.component_type[one.index()]
+                        .default_prop()
+                        .is_none()
+                    && self.components.component_type[one.index()]
+                        .value_sel()
+                        .is_some() =>
+            {
+                one
+            }
+            _ => comp,
+        };
         let component_type = self.components.component_type[comp.index()];
         // An error box has no props: what reads one reads the missing
         // value, as the template graph check takes it (`targets_of` there).
@@ -303,12 +422,25 @@ impl<'c> Builder<'c> {
                 );
                 Some(p.sel)
             }
-            None => {
-                if component_type.default_prop().is_none() {
-                    return Err(Error::NoDefaultProp(self.slots().comp_label(comp)));
+            // A collection read as a value is the list of its items' values
+            // (`ComponentType::value_sel`).
+            None => match component_type.value_sel() {
+                // A collection whose items each hold a math or a number.
+                Some(sel)
+                    if component_type.default_prop().is_some()
+                        || self.child_comps(comp).iter().all(|&k| {
+                            let k = match self.components.referent[k.index()] {
+                                r if r != CompIdx::NONE => r,
+                                _ => k,
+                            };
+                            let kt = self.components.component_type[k.index()];
+                            kt.math_list_ports().is_some() || kt.value_typed_by_element()
+                        }) =>
+                {
+                    Some(sel)
                 }
-                component_type.default_sel()
-            }
+                _ => return Err(Error::NoDefaultProp(self.slots().comp_label(comp))),
+            },
         };
         let slots = sel
             .and_then(|sel| self.sel_slots(comp, sel))
@@ -440,7 +572,10 @@ impl<'c> Builder<'c> {
                 if let Some(&port) = self.compiled.plans.echoes.get(&(node, op)) {
                     return Ok(vec![self.slot(c, port.index())]);
                 }
-                at = Some(self.components.referent[c.index()]).filter(|r| *r != CompIdx::NONE);
+                at = match self.components.referent[c.index()] {
+                    CompIdx::NONE => self.written_extend_referent(c),
+                    r => Some(r),
+                };
             }
             let Some(&v) = self.compiled.plans.echo_defaults.get(&op) else {
                 return Ok(vec![self.missing_slot()]);
@@ -456,6 +591,41 @@ impl<'c> Builder<'c> {
             }
             return Ok(vec![slot]);
         }
+        // A style's text prop (ADR 0126, decision 2): what reaches no
+        // element has no style to read.
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && let Some(crate::components::derived::Up::Style(style)) =
+                crate::components::derived::up_of(op)
+        {
+            let Resolved::Comp(c) = target else {
+                return Ok(vec![self.missing_slot()]);
+            };
+            let slot = self.style_slot(c, style, scope);
+            self.derived.insert(slot, ValueType::Text);
+            self.typed_slots.push((slot, ValueType::Text));
+            return Ok(vec![slot]);
+        }
+        // A derived prop read up the tree: `hidden`, or the `disabled` of
+        // a type with no flag (ADR 0133).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && let Some(up) = crate::components::derived::up_of(op)
+            && let Resolved::Comp(c) = target
+        {
+            let slot = self.up_slot(c, up, scope);
+            self.derived.insert(slot, ValueType::Number);
+            return Ok(vec![slot]);
+        }
+        // What reaches no element has no ancestors to read: no `disabled`
+        // from one.
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && crate::components::derived::up_of(op)
+                == Some(crate::components::derived::Up::Disabled)
+        {
+            return Ok(vec![self.const_slot(0.0)]);
+        }
         // A derived prop: its operator over the props it reads, made here
         // (ADR 0127).
         if let Some(RefProp { of, sel }) = prop
@@ -470,6 +640,18 @@ impl<'c> Builder<'c> {
                     None => return Ok(vec![self.missing_slot()]),
                 }
             }
+            // A matrix's rows or columns with two indices: the entry of the
+            // matrix itself they name.
+            let entries = self.compiled.plans.refs[plan.index()].entries.clone();
+            if let Some(cols) = crate::components::derived::matrix_line(op)
+                && let [a, b] = &entries[..]
+            {
+                let mut slots = vec![inputs[0]];
+                for entry in if cols { [b, a] } else { [a, b] } {
+                    slots = self.entry_of(&slots, entry, scope)?;
+                }
+                return Ok(slots);
+            }
             let spec = crate::components::derived::DERIVED[op as usize].spec;
             let slot = self.op_slot(spec, &inputs, scope);
             let held = match crate::components::derived::holds(op) {
@@ -480,6 +662,29 @@ impl<'c> Builder<'c> {
             self.derived.insert(slot, held);
             if held != ValueType::Number {
                 self.typed_slots.push((slot, held));
+            }
+            // A text's piece by its index (`$t.words[2]`, #2988), as the
+            // template graph takes it (`Walker::derived_targets`).
+            if let Some(by) = crate::components::derived::pieces_split(op)
+                && let [entry] = &entries[..]
+            {
+                let index = if entry.index.is_dynamic() {
+                    self.dynamic_index(&entry.index, scope)?
+                } else {
+                    let k = self.index_value(&entry.index, scope);
+                    self.const_slot(k as f64)
+                };
+                let how = self.const_slot(by.code());
+                let s = self.op_slot(OpSpec::Sym(SymKind::SplitPiece), &[slot, index, how], scope);
+                self.typed_slots.push((s, ValueType::Text));
+                return Ok(vec![s]);
+            }
+            if crate::components::derived::indexed_in_handle(op) {
+                let mut slots = vec![slot];
+                for entry in &entries {
+                    slots = self.entry_of(&slots, entry, scope)?;
+                }
+                return Ok(slots);
             }
             return Ok(vec![slot]);
         }
@@ -622,6 +827,153 @@ pub(in crate::build) fn in_range(len: usize, k: i64) -> Option<usize> {
 }
 
 impl Builder<'_> {
+    /// `up` of component `c` (ADR 0133), as the template graph reads it
+    /// (`up_node`): for `hidden`, whether its `hide` or an ancestor's
+    /// holds; for `disabled`, its nearest ancestor's flag, else 0. A
+    /// port that holds a constant is read as one, so a port the build
+    /// elided (ADR 0123) or a case the build makes is no input.
+    fn up_slot(
+        &mut self,
+        c: CompIdx,
+        up: crate::components::derived::Up,
+        scope: ScopeId,
+    ) -> SlotId {
+        use crate::aggregate::AggregateTree;
+        use crate::components::derived::Up;
+        let parent = |b: &Self, x: CompIdx| {
+            Some(b.components.parent[x.index()]).filter(|p| *p != CompIdx::NONE)
+        };
+        let mut here = Some(c);
+        if up == Up::Disabled {
+            here = parent(self, c);
+        }
+        let mut inputs = Vec::new();
+        while let Some(x) = here {
+            let ty = self.components.component_type[x.index()];
+            match up {
+                Up::Style(_) => unreachable!("a style prop is no walk up the tree"),
+                Up::Hidden => {
+                    if let Some(pi) = ty.prop_index("hide") {
+                        match self.const_of(x, pi) {
+                            Some(v) if v.is_nan() || v == 0.0 => {}
+                            Some(_) => return self.const_slot(1.0),
+                            None => inputs.push(self.slot(x, pi)),
+                        }
+                    }
+                }
+                Up::Disabled => {
+                    if let Some(pi) = ty.disabled_prop() {
+                        return match self.const_of(x, pi) {
+                            Some(v) => {
+                                self.const_slot(f64::from(u8::from(v != 0.0 && !v.is_nan())))
+                            }
+                            None => {
+                                let flag = self.slot(x, pi);
+                                self.op_slot(OpSpec::Truthy, &[flag], scope)
+                            }
+                        };
+                    }
+                }
+            }
+            here = parent(self, x);
+        }
+        let mut acc: Option<SlotId> = None;
+        for input in inputs {
+            let holds = self.op_slot(OpSpec::Truthy, &[input], scope);
+            acc = Some(match acc {
+                Some(a) => self.op_slot(OpSpec::Max, &[a, holds], scope),
+                None => holds,
+            });
+        }
+        acc.unwrap_or_else(|| self.const_slot(0.0))
+    }
+
+    /// `style` of component `c` (ADR 0126, decision 2): a `StyleText`
+    /// over its `styleNumber`, and whether it is filled and its sides
+    /// where its words tell them, picking among the words of every style
+    /// the table of its scope gives, with the style attributes it, or the
+    /// nearest of its referents, writes over them. The template graph
+    /// reads the same ports (`port_targets` there).
+    fn style_slot(
+        &mut self,
+        c: CompIdx,
+        style: crate::style::describe::StyleProp,
+        scope: ScopeId,
+    ) -> SlotId {
+        use crate::aggregate::AggregateTree;
+        use crate::style::describe::{StyleTexts, overrides, reads};
+        let ty = self.components.component_type[c.index()];
+        let (filled, sides) = reads(ty, style);
+        let mut inputs = Vec::with_capacity(3);
+        for (name, wanted) in [
+            ("styleNumber", true),
+            ("filled", filled),
+            ("numSides", sides),
+        ] {
+            if !wanted {
+                continue;
+            }
+            let pi = match name {
+                "styleNumber" => ty.style_prop(),
+                _ => ty.prop_index(name),
+            };
+            // A style number planned as a constant is elided where
+            // nothing else reads it (ADR 0126, decision 3): its value.
+            let input = match pi {
+                Some(pi) if name == "styleNumber" => match self.const_of(c, pi) {
+                    Some(v) => self.const_slot(v),
+                    None => self.slot(c, pi),
+                },
+                Some(pi) => self.slot(c, pi),
+                None => self.const_slot(0.0),
+            };
+            inputs.push(input);
+        }
+        // The table of its nearest ancestor that is a scope, else the
+        // root's (`Document::style_scope`).
+        let tables = self.compiled.plans.styles.clone();
+        let mut at = Some(self.components.parent[c.index()]).filter(|p| *p != CompIdx::NONE);
+        let mut table = crate::dast::Dast::ROOT;
+        while let Some(p) = at {
+            let node = self.components.dast_node[p.index()];
+            if node != NodeId::NONE && tables.scope(node).is_some() {
+                table = node;
+                break;
+            }
+            at = Some(self.components.parent[p.index()]).filter(|q| *q != CompIdx::NONE);
+        }
+        let dast = self.compiled.dast;
+        let over = overrides(|name| {
+            let mut k = Some(c);
+            for _ in 0..64 {
+                let r = k?;
+                let node = self.components.dast_node[r.index()];
+                if node != NodeId::NONE
+                    && let Some(a) = dast.attr_peek(node, name)
+                {
+                    let mut text = String::new();
+                    for &ch in dast.attr_children(a) {
+                        match dast.kind(ch) {
+                            crate::dast::NodeKind::Text => text.push_str(dast.str(ch)),
+                            _ => return None,
+                        }
+                    }
+                    return Some(text);
+                }
+                k = Some(self.components.referent[r.index()]).filter(|x| *x != CompIdx::NONE);
+            }
+            None
+        });
+        let list = self.style_texts.len() as u32;
+        self.style_texts
+            .push(StyleTexts::of(&tables, table, over, style, ty));
+        self.op_slot(
+            OpSpec::Sym(crate::program::SymKind::StyleText { list }),
+            &inputs,
+            scope,
+        )
+    }
+
     /// The items of list of components `c` (LISTS-2.5), in order: its
     /// children, a copied list of components among them its items in
     /// its place (LISTS-2.5).

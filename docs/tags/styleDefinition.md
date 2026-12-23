@@ -81,13 +81,6 @@ expect:
     references:
         - { ref: $P.backgroundColor, value: yellow }
         - { ref: $Q.backgroundColor, value: pink }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "backgroundColor isn't a property: the references read null"
-        fails:
-            - "after the load: $P.backgroundColor is"
-            - "after the load: $Q.backgroundColor is"
 ```
 
 ### styleDefinition.new-style: a style number no style has yet starts from the default style
@@ -123,12 +116,6 @@ expect:
         P: { style: { markerColor: "#1f5dff", markerSize: 8, labelColor: black, labelColorDarkMode: white } }
     references:
         - { ref: $t.textColor, value: black }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor isn't a property: the reference reads null"
-        fails:
-            - "after the load: $t.textColor is"
 ```
 
 ### styleDefinition.order: definitions of one style apply in the document's order
@@ -186,16 +173,6 @@ expect:
     diagnostics:
         - { level: error, marks: styleNumber="0" }
         - { level: error, marks: styleNumber="-1" }
-expectedFailures:
-    cells:
-        ref: "#4198"
-        reason: "no error, and both definitions restyle style 1"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders P: style.labelColor"
-            - 'after the load: no error at "styleNumber=\"0\""'
-            - 'after the load: no error at "styleNumber=\"-1\""'
 ```
 
 ```yaml case
@@ -211,14 +188,6 @@ expect:
         Q: { style: { markerColor: "#D4042D" } }
     diagnostics:
         - { level: error, marks: styleNumber="$n" }
-expectedFailures:
-    cells:
-        ref: "#4204"
-        reason: "no error, and the definition restyles style 1"
-        fails:
-            - 'after the load: shows "2\n\n[graph: point, point]", expected "2 ⟦⟧ [graph: point, point]"'
-            - "after the load: renders P: style.markerColor"
-            - 'after the load: no error at "styleNumber=\"$n\""'
 ```
 
 ### styleDefinition.colors: a color is any color CSS draws, read without case
@@ -309,15 +278,6 @@ expectedFailures:
             - 'after the load: no error at "markerStyle=\"blob\""'
             - 'after the load: no error at "markerSize=\"big\""'
             - 'after the load: no error at "lineStyle=\"wavy\""'
-    cells:
-        ref: "#3072"
-        reason: "silent: the marker shape blob and a size of null are drawn"
-        fails:
-            - "after the load: renders P: style.markerStyle"
-            - "after the load: renders P: style.markerSize"
-            - 'after the load: no error at "markerStyle=\"blob\""'
-            - 'after the load: no error at "markerSize=\"big\""'
-            - 'after the load: no error at "lineStyle=\"wavy\""'
 ```
 
 ```yaml case
@@ -358,20 +318,6 @@ expectedFailures:
             - 'after the load: no error at "fillOpacity=\"2\""'
             - 'after the load: no error at "lineWidth=\"-1\""'
             - 'after the load: no error at "markerSize=\"-3\""'
-    cells:
-        ref: "#3072"
-        reason: "silent: the values are drawn as written"
-        fails:
-            - "after the load: renders P: style.markerOpacity"
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders c: style.lineOpacity"
-            - "after the load: renders c: style.fillOpacity"
-            - "after the load: renders c: style.lineWidth"
-            - 'after the load: no error at "lineOpacity=\"1.5\""'
-            - 'after the load: no error at "markerOpacity=\"-0.2\""'
-            - 'after the load: no error at "fillOpacity=\"2\""'
-            - 'after the load: no error at "lineWidth=\"-1\""'
-            - 'after the load: no error at "markerSize=\"-3\""'
 ```
 
 ```yaml case
@@ -386,7 +332,7 @@ expect:
     diagnostics:
         - { level: error, marks: markerColor="notacolor" }
         - { level: error, marks: lineColor="#12345" }
-        - { level: error, marks: fillColor="rgb(1, 2)" }
+        - { level: error, marks: 'fillColor="rgb(1, 2)"' }
 expectedFailures:
     js:
         ref: "#3072"
@@ -397,17 +343,7 @@ expectedFailures:
             - "after the load: renders c: style.fillColor"
             - 'after the load: no error at "markerColor=\"notacolor\""'
             - 'after the load: no error at "lineColor=\"#12345\""'
-            - 'after the load: no error at "fillColor=\"rgb(1"'
-    cells:
-        ref: "#3072"
-        reason: "silent: the text is drawn as the color"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders c: style.lineColor"
-            - "after the load: renders c: style.fillColor"
-            - 'after the load: no error at "markerColor=\"notacolor\""'
-            - 'after the load: no error at "lineColor=\"#12345\""'
-            - 'after the load: no error at "fillColor=\"rgb(1"'
+            - 'after the load: no error at "fillColor=\"rgb(1, 2)\""'
 ```
 
 ```yaml case

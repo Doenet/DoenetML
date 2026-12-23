@@ -103,12 +103,6 @@ steps:
       expect: { shows: "[dog] dog|dog|2|dog|2|false true false" }
     - do: reload
       expect: { shows: "[dog] dog|dog|2|dog|2|false true false" }
-expectedFailures:
-    cells:
-        ref: "#3722"
-        reason: "with nothing chosen, $ci and selectedValue are an empty text, not a blank, and selectedValues and selectedIndices a blank (#3691); inline is not a property (#2995), nor are shuffleOrder and preserveLastChoice (#3690)"
-        fails:
-            - "after the load: shows"
 ```
 
 ### choiceInput.select-multiple: with `selectMultiple` the reader chooses several
@@ -169,6 +163,52 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a shuffled choice input with selectMultiple lists the choices chosen in the order shown
+variants: [1, 2, 3]
+doenetML: |
+    <choiceInput name="ci" shuffleOrder selectMultiple><choice name="c1">cat</choice><choice name="c2">dog</choice><choice name="c3">monkey</choice><choice name="c4">mouse</choice></choiceInput>
+    <p name="p">$ci.selectedIndices|$c1.selected $c2.selected $c3.selected $c4.selected|<boolean>$ci.selectedValues = $ci.choiceTexts</boolean></p>
+    <p name="q"><boolean>$ci.selectedIndices[1] &lt; $ci.selectedIndices[2]</boolean> <boolean><indexOf type="text" target="$ci.selectedValues">$ci.choiceTexts</indexOf> = $ci.selectedIndices</boolean></p>
+expect: { showsOf: [{ name: p, shows: "|false false false false|false" }] }
+steps:
+    - do: choose
+      name: ci
+      text: [cat, dog, monkey, mouse]
+      expect: { showsOf: [{ name: p, shows: "1, 2, 3, 4|true true true true|true" }] }
+    - do: choose
+      name: ci
+      text: [cat, mouse]
+      expect: { showsOf: [{ name: p, shows: "«x», «y»|true false false true|false" }, { name: q, shows: "true true" }] }
+    - do: reload
+      expect: { showsOf: [{ name: p, shows: "«x», «y»|true false false true|false" }, { name: q, shows: "true true" }] }
+expectedFailures:
+    cells:
+        ref: "#3691, #4279, #3984"
+        reason: "only the first choice chosen is shown; a text list in a math is refused (#4279), and an indexOf whose target is a list is an arity error (#3984)"
+        fails:
+            - "after the load (variant 1): p shows"
+            - 'unexpected error cells-unsupported at "<boolean>$ci.selectedValues = $ci.choiceTexts</boolean>'
+            - 'unexpected error cells-arity-mismatch at "<indexOf type=\"text\" target=\"$ci.selectedValues\">'
+            - "after step 1 (choose) (variant 1): p shows"
+            - "after step 2 (choose) (variant 1): p shows"
+            - "after step 2 (choose) (variant 1): q shows"
+            - "after step 3 (reload) (variant 1): p shows"
+            - "after step 3 (reload) (variant 1): q shows"
+            - "after the load (variant 2): p shows"
+            - "after step 1 (choose) (variant 2): p shows"
+            - "after step 2 (choose) (variant 2): p shows"
+            - "after step 2 (choose) (variant 2): q shows"
+            - "after step 3 (reload) (variant 2): p shows"
+            - "after step 3 (reload) (variant 2): q shows"
+            - "after the load (variant 3): p shows"
+            - "after step 1 (choose) (variant 3): p shows"
+            - "after step 2 (choose) (variant 3): p shows"
+            - "after step 2 (choose) (variant 3): q shows"
+            - "after step 3 (reload) (variant 3): p shows"
+            - "after step 3 (reload) (variant 3): q shows"
+```
+
+```yaml case
 name: a dropdown that takes several lists them in the order picked
 doenetML: |
     <choiceInput name="ci" selectMultiple inline>
@@ -187,13 +227,6 @@ steps:
       expect: { shows: "[monkey, cat] monkey, cat|3, 1" }
     - do: reload
       expect: { shows: "[monkey, cat] monkey, cat|3, 1" }
-expectedFailures:
-    cells:
-        ref: "#3691"
-        reason: "selectedValues and selectedIndices show only the first choice chosen"
-        fails:
-            - "after step 1 (choose): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ### choiceInput.inline: `inline` draws a dropdown, which chooses the same way
@@ -228,14 +261,6 @@ steps:
       name: cb
       text: cat
       expect: { shows: "[cat] [cat] [cat] cat|cat|true false true" }
-expectedFailures:
-    cells:
-        ref: "#3692"
-        reason: "the extend draws no choices, so nothing can be chosen in it; inline is not a property (#2995); nothing chosen is an empty text (#3722)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
-            - 'after step 2 (choose): Error: no choice of "cb" shows "cat": it shows []'
 ```
 
 ```yaml case
@@ -253,7 +278,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2995"
-        reason: "inline is not supported on a choice input or an answer, and is not a property: no error at the inline extend"
+        reason: "a bare extend copies its source's inline, so one of a choice input inline by its answer's inline is inline too: $cx.inline is true"
         fails:
             - "after the load: shows"
 ```
@@ -301,15 +326,30 @@ steps:
       name: s
       text: mouse
       expect: { shows: "[none of the above] [mouse] none of the above|4|mouse|3" }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a <shuffle> or a <sort> among the choices is an error, and there is no choice input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\">'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"s\">'
-            - 'after step 1 (choose): Error: "ci" is a <_error>: a choose step chooses'
+```
+
+```yaml case
+name: in a shuffle or a sort among the choices, selectedIndex is the place shown and each choice's selected follows it
+variants: [1, 2, 3]
+doenetML: |
+    <choiceInput name="sh"><shuffle><choice name="e1">cat</choice><choice name="e2">dog</choice><choice name="e3">monkey</choice></shuffle><choice name="e4">none of the above</choice></choiceInput>
+    <choiceInput name="so"><sort sortByProp="text"><choice name="f1">mouse</choice><choice name="f2">dog</choice><choice name="f3">cat</choice></sort></choiceInput>
+    <p name="p">$e1.selected $e2.selected $e3.selected $e4.selected|$so.selectedIndex $f1.selected $f2.selected $f3.selected</p>
+    <p name="q"><boolean><indexOf type="text" target="$sh">$sh.choiceTexts</indexOf> = $sh.selectedIndex</boolean></p>
+expect: { showsOf: [{ name: p, shows: "false false false false|＿ false false false" }] }
+steps:
+    - do: choose
+      name: sh
+      text: monkey
+      expect: { showsOf: [{ name: p, shows: "false false true false|＿ false false false" }, { name: q, shows: "true" }] }
+    - do: choose
+      name: so
+      text: dog
+      expect: { showsOf: [{ name: p, shows: "false false true false|2 false true false" }] }
+    - do: choose
+      name: so
+      text: mouse
+      expect: { showsOf: [{ name: p, shows: "false false true false|3 true false false" }] }
 ```
 
 ```yaml case
@@ -379,23 +419,31 @@ steps:
       name: cx
       text: e
       expect: { shows: "[e] [e] e|«order»|«order»" }
-expectedFailures:
-    cells:
-        ref: "#3690"
-        reason: "the choices are drawn in written order but chosen by the shuffled one; choiceTexts, shuffleOrder and preserveLastChoice are not properties (#2995); the extend draws no choices (#3692)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after step 1 (choose) (variant 1): shows"
-            - "after step 2 (reload) (variant 1): shows"
-            - 'after step 3 (choose) (variant 1): Error: no choice of "cx" shows "e": it shows []'
-            - "after the load (variant 2): shows"
-            - "after step 1 (choose) (variant 2): shows"
-            - "after step 2 (reload) (variant 2): shows"
-            - 'after step 3 (choose) (variant 2): Error: no choice of "cx" shows "e": it shows []'
-            - "after the load (variant 3): shows"
-            - "after step 1 (choose) (variant 3): shows"
-            - "after step 2 (reload) (variant 3): shows"
-            - 'after step 3 (choose) (variant 3): Error: no choice of "cx" shows "e": it shows []'
+```
+
+```yaml case
+name: a shuffled choice input's selectedIndex is the place shown, each choice's selected follows it, and its extends agree
+variants: [1, 2, 3]
+doenetML: |
+    <choiceInput name="ci" inline shuffleOrder>
+      <choice name="c1">cat</choice><choice name="c2">dog</choice><choice name="c3">monkey</choice><choice name="c4">mouse</choice>
+    </choiceInput>
+    <choiceInput name="cx" extend="$ci" inline="false"/>
+    <choiceInput name="cy" extend="$cx"/>
+    <p name="p">$ci.selectedIndex $cx.selectedIndex $cy.selectedIndex $c1.selected $c2.selected $c3.selected $c4.selected $cy.inline $cy.shuffleOrder</p>
+    <p name="q"><boolean><indexOf type="text" target="$ci">$ci.choiceTexts</indexOf> = $ci.selectedIndex</boolean></p>
+expect: { showsOf: [{ name: p, shows: "＿ ＿ ＿ false false false false false true" }] }
+steps:
+    - do: choose
+      name: ci
+      text: dog
+      expect: { showsOf: [{ name: p, shows: "«i» «i» «i» false true false false false true" }, { name: q, shows: "true" }] }
+    - do: choose
+      name: cy
+      text: mouse
+      expect: { showsOf: [{ name: p, shows: "«j» «j» «j» false false false true false true" }, { name: q, shows: "true" }] }
+    - do: reload
+      expect: { showsOf: [{ name: p, shows: "«j» «j» «j» false false false true false true" }, { name: q, shows: "true" }] }
 ```
 
 ```yaml case
@@ -534,13 +582,10 @@ expectedFailures:
             - 'after the load (variant 3): no warning at "preSelect"'
     cells:
         ref: "#2995"
-        reason: "preselectChoice is an unsupported attribute, and so is preSelect (#3693); choiceTexts is not a property"
+        reason: "which preSelect is ignored follows the order drawn at the load, and diagnostics are the compile stage's: no warning"
         fails:
-            - "after the load (variant 1): shows"
             - 'after the load (variant 1): no warning at "preSelect"'
-            - "after the load (variant 2): shows"
             - 'after the load (variant 2): no warning at "preSelect"'
-            - "after the load (variant 3): shows"
             - 'after the load (variant 3): no warning at "preSelect"'
 ```
 
@@ -590,11 +635,9 @@ expectedFailures:
             - 'no info at "preselectChoice=\"$n\"'
     cells:
         ref: "#2995"
-        reason: "preselectChoice is an unsupported attribute: an error box, and no info"
+        reason: "diagnostics are the compile stage's, and what a value that can change names is known only at the load: no info"
         fails:
-            - "after the load: shows"
             - 'no info at "preselectChoice=\"$n\"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"e\" preselectChoice=\"$n\"><choice>cat</choice><choice>dog</choice></choiceInput>"'
 ```
 
 ```yaml case
@@ -644,11 +687,6 @@ expectedFailures:
         reason: "only the first preSelect choice starts chosen"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3693"
-        reason: "preSelect is an unsupported attribute: nothing starts chosen"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Disabled choices
@@ -690,18 +728,6 @@ expectedFailures:
         reason: "choosing the disabled choice clears the selection"
         fails:
             - "after step 2 (choose): shows"
-    cells:
-        ref: "#3693"
-        reason: "disabled is an unsupported attribute on a choice, and not a property: the choice is chosen"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
-            - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
-            - "after step 2 (choose): shows"
-            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
-            - "after step 3 (choose): shows"
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
 ```
 
 ## Binding and writing
@@ -750,12 +776,6 @@ steps:
       expect: { shows: "[Monkey] [  monKey   ] Monkey" }
     - do: reload
       expect: { shows: "[Monkey] [  monKey   ] Monkey" }
-expectedFailures:
-    cells:
-        ref: "#3722"
-        reason: "with nothing chosen, $ci is an empty text, not a blank"
-        fails:
-            - "after step 3 (typeText): shows"
 ```
 
 ```yaml case
@@ -786,14 +806,50 @@ steps:
       name: ti
       value: dog,  DOG
       expect: { shows: "[dog] [dog,  DOG]" }
+```
+
+```yaml case
+name: bound and shuffled, the choices a text names are chosen, and written, in the order shown
+# The first variant is the one the visibility check (#3307) loads: in it neither input's drawn order is the written one or its reverse, which that check cannot tell from a leak.
+variants: [3, 7, 9]
+doenetML: |
+    <p name="o">$ci.choiceTexts</p>
+    <choiceInput name="ci" bindValueTo="$ti" shuffleOrder selectMultiple><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>
+    <textInput name="ti" prefill="monkey"/>
+    <choiceInput name="cs" bindValueTo="$ts" shuffleOrder><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>
+    <textInput name="ts" prefill="monkey"/>
+    <choiceInput name="cx" extend="$cs" inline/>
+    <p name="q"><boolean>$ci.selectedIndices[1] &lt; $ci.selectedIndices[2]</boolean> <boolean><indexOf type="text" target="$cs">$cs.choiceTexts</indexOf> = $cs.selectedIndex</boolean> <boolean>$cx.selectedIndex = $cs.selectedIndex</boolean></p>
+expect: { showsOf: [{ name: o, shows: "«a», «b», «c»" }, { name: ti, shows: "[monkey]" }] }
+steps:
+    - do: choose
+      name: ci
+      text: [cat, dog, monkey]
+      expect: { showsOf: [{ name: o, shows: "«a», «b», «c»" }, { name: ti, shows: "[«a», «b», «c»]" }] }
+    - do: typeText
+      name: ti
+      value: dog, cat
+      expect: { showsOf: [{ name: q, shows: "true true true" }] }
+    - do: typeText
+      name: ts
+      value: dog
+      expect: { showsOf: [{ name: cs, shows: "[dog]" }, { name: q, shows: "true true true" }] }
+    - do: choose
+      name: cx
+      text: cat
+      expect: { showsOf: [{ name: ts, shows: "[cat]" }, { name: q, shows: "true true true" }] }
 expectedFailures:
     cells:
         ref: "#2995"
-        reason: "bindValueTo with selectMultiple is refused: an error in the choice input's place"
+        reason: "bindValueTo with selectMultiple is unsupported: the first input is an error, and there is nothing to choose in"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" selectMultiple>'
-            - 'after step 1 (choose): Error: "ci" is a <_error>'
+            - "after the load (variant 3): o shows"
+            - 'unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" shuffleOrder selectMultiple>'
+            - 'after step 1 (choose) (variant 3): Error: "ci" is a <_error>: a choose step chooses in a choice input'
+            - "after the load (variant 7): o shows"
+            - 'after step 1 (choose) (variant 7): Error: "ci" is a <_error>: a choose step chooses in a choice input'
+            - "after the load (variant 9): o shows"
+            - 'after step 1 (choose) (variant 9): Error: "ci" is a <_error>: a choose step chooses in a choice input'
 ```
 
 ```yaml case
@@ -890,13 +946,6 @@ expectedFailures:
     js:
         ref: "#3178"
         reason: "no warning at the binding: choosing snaps back silently"
-        fails:
-            - 'after the load: no warning at "bindValueTo=\"$t\""'
-            - 'after step 1 (choose): no warning at "bindValueTo=\"$t\""'
-            - 'after step 2 (choose): no warning at "bindValueTo=\"$t\""'
-    cells:
-        ref: "#2995"
-        reason: "bindValueTo is an unsupported attribute: the input is bound to nothing, and takes the choice"
         fails:
             - 'after the load: no warning at "bindValueTo=\"$t\""'
             - 'after step 1 (choose): no warning at "bindValueTo=\"$t\""'
@@ -1008,13 +1057,10 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
     cells:
         ref: "#3770"
-        reason: "the click chooses nothing, with no info; with nothing chosen $ci is an empty text (#3722)"
+        reason: "the click's info stays among the diagnostics through the steps after it: the bridge keeps every tick's warnings (the bridge's side)"
         fails:
-            - "after the load: shows"
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-            - "after step 2 (typeText): shows"
-            - "after step 3 (click): shows"
+            - 'after step 2 (typeText): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
 ```
 
 ```yaml case
@@ -1057,7 +1103,6 @@ expectedFailures:
         ref: "#3695"
         reason: "a write to an entry of selectedValues or selectedIndices changes nothing; an empty selectedValues shows a blank (#3691)"
         fails:
-            - "after the load: shows"
             - "after step 1 (typeText): shows"
             - "after step 2 (typeText): shows"
             - "after step 3 (typeText): shows"
@@ -1119,13 +1164,6 @@ steps:
       name: ci
       text: [c, a]
       expect: { shows: "[a, c] 3|a, b, c|a, c|true false" }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "numChoices, choiceTexts and inline are not properties; values shows only the first chosen (#3691)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
 ```
 
 ### choiceInput.label-position: `labelPosition` places the label of a dropdown, and is a warning on a list of buttons
@@ -1219,13 +1257,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "labelPosition=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<choiceInput name=\"ci\"'
-    cells:
-        ref: "#3075"
-        reason: "a warning at the whole tag, not an error at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "labelPosition=\"middle\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<choiceInput name=\"ci\"'
 ```
 
 ```yaml case
@@ -1270,6 +1301,66 @@ expectedFailures:
 
 ## The choices
 
+### choiceInput.choice-reference: a bare `$c` of a choice is whether it was submitted, so among a choice input's children it adds no choice, with a warning
+
+**Statement.** A bare reference to a `<choice>`, `$c`, is whether the choice was submitted, `true` or
+`false`, not the choice (REFERENCES-1.3; ANSWERS-2.2 makes a choice only by `copy`). So `$c`
+written among a choice input's children adds no choice: the input has the choices written in it
+and those made by `copy`. It is a warning at `$c` saying to write `<choice copy="$c"/>` (#2097).
+
+```yaml case
+name: a bare reference to a choice is whether it was submitted, and among a choice input's children adds no choice, with a warning
+doenetML: |
+    <choice name="c1" credit="1">cat</choice> <choice name="c2">dog</choice>
+    <answer name="a"><choiceInput name="ci">$c1 $c2<choice name="c3">cow</choice><choice copy="$c1" name="c4"/></choiceInput></answer>
+    <p name="p">$ci.choiceTexts|$c3 $c4 $c1|$a.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "cow, cat|false false false|0" }]
+    diagnostics:
+        - { level: warning, marks: $c1 }
+        - { level: warning, marks: $c2 }
+steps:
+    - do: choose
+      name: ci
+      text: cat
+      expect:
+          showsOf: [{ name: p, shows: "cow, cat|false false false|0" }]
+          diagnostics:
+              - { level: warning, marks: $c1 }
+              - { level: warning, marks: $c2 }
+    - do: submit
+      name: a
+      expect:
+          showsOf: [{ name: p, shows: "cow, cat|false true false|1" }]
+          diagnostics:
+              - { level: warning, marks: $c1 }
+              - { level: warning, marks: $c2 }
+    - do: choose
+      name: ci
+      text: cow
+      expect:
+          diagnostics:
+              - { level: warning, marks: $c1 }
+              - { level: warning, marks: $c2 }
+    - do: submit
+      name: a
+      expect:
+          showsOf: [{ name: p, shows: "cow, cat|true false false|0" }]
+          diagnostics:
+              - { level: warning, marks: $c1 }
+              - { level: warning, marks: $c2 }
+expectedFailures:
+    cells:
+        ref: "#4574"
+        reason: "the reference among the choices is an error, and the answer isn't made; a bare $c is its text (#3979)"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "$c1"'
+            - 'after the load: no warning at "$c2"'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><choiceInput name=\"ci\">$c1 $c2'
+            - 'after step 1 (choose): Error: "ci" does not resolve: notFound'
+```
+
 ### choiceInput.choice-content: a choice shows its content, and its text is the content's text
 
 **Statement.** A `<choice>` shows what is written in it, as inline content: text, maths, references
@@ -1304,15 +1395,12 @@ steps:
               - { ref: $ci.selectedValue, value: y }
 expectedFailures:
     cells:
-        ref: "#3693"
-        reason: "math is not a property of a choice; the math in a choice's text is written in plain notation (#3582)"
+        ref: "#3582"
+        reason: "the math in a choice's text is written in plain notation (x^2); a choice holding an <m> has no math (#3723)"
         fails:
             - "after the load: shows"
-            - "after the load: $c2.math is"
             - "after the load: $c3.math is"
-            - 'after the load: unexpected error cells-unknown-prop at "$c1.math"'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$c1.math"'
 ```
 
 ```yaml case
@@ -1353,7 +1441,6 @@ expectedFailures:
         ref: "#3723"
         reason: "a choice holding an <m> has no value, and its text is the LaTeX; a math in a choice's text is written in plain notation (#3582)"
         fails:
-            - "after the load: shows"
             - "after step 1 (choose): shows"
             - "after step 2 (choose): shows"
 ```

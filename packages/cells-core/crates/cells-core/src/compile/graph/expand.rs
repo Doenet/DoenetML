@@ -67,6 +67,28 @@ impl<'c> Stamp<'c> {
             self.set(s, Def::Alias(target));
             self.label(s, target, &label);
         }
+        // A flag written on the copy that holds it always is its own, as
+        // the build keeps it (#4557).
+        let component_type = self.c.plans.templates[t.index()].row(e).component_type;
+        for k in 0..crate::components::HOLD_PROPS.len() {
+            let Some(pi) = component_type.hold_prop(k).filter(|&pi| pi < n) else {
+                continue;
+            };
+            let plan = self.c.plans.templates[t.index()].plan(e);
+            if matches!(plan.props.get(pi), Some(Source::Leaf(Leaf::Const(v))) if *v == 1.0) {
+                let s = self.g.port(t, e, pi);
+                self.set(s, Def::Const(Some(1.0)));
+            }
+        }
+        // And a choice input's `inline` written on it (#3692).
+        let plan = self.c.plans.templates[t.index()].plan(e);
+        if let Some((pi, v)) =
+            crate::components::own_copy_inline(component_type, |pi| plan.props.get(pi).cloned())
+            && pi < n
+        {
+            let s = self.g.port(t, e, pi);
+            self.set(s, Def::Const(Some(v)));
+        }
     }
 
     /// Place `$ref` child `id` of template `t`: the missing value is a
@@ -85,6 +107,12 @@ impl<'c> Stamp<'c> {
         let (at, prop, label) = self.resolve(p, t);
         let through_iteration = matches!(at, At::Iter(_));
         let entries = !self.c.plans.refs[p.index()].entries.is_empty();
+        // An entry two cells wide is a point (an entry of a sort of
+        // points, #4313).
+        let point_entry = self.c.plans.refs[p.index()]
+            .entries
+            .last()
+            .is_some_and(|x| x.width == 2);
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
@@ -105,7 +133,50 @@ impl<'c> Stamp<'c> {
                         || matches!(at, At::Comp(c)
                             if self.value_list_width(c, prop.sel) == Some(1))) =>
             {
-                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                let comp = match &at {
+                    At::Comp(c) => Some(*c),
+                    _ => None,
+                };
+                let live = comp.and_then(|c| self.shape(c).live_of(prop.sel));
+                let (mut targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                // A counted list of none is one missing entry, as the build
+                // places it.
+                if targets.is_empty()
+                    && matches!(live, Some(crate::components::Live::Counted { .. }))
+                {
+                    let missing = self.missing();
+                    targets.push(Some(missing));
+                }
+                let live = match live {
+                    Some(crate::components::Live::Prop(i)) => comp.map(|c| self.slot(c, i)),
+                    // How many of its entries hold a value, as the build
+                    // counts them.
+                    Some(crate::components::Live::Counted { unsubmitted }) => {
+                        let mut count = None;
+                        for &target in &targets {
+                            let target = self.or_missing(target);
+                            let held = self.op(t, OpSpec::IsFinite, vec![target]);
+                            count = Some(match count {
+                                None => held,
+                                Some(n) => self.op(t, OpSpec::Add, vec![n, held]),
+                            });
+                        }
+                        // A blank until the first submission, as the build
+                        // counts it.
+                        match (count, unsubmitted) {
+                            (Some(n), Some(pi)) if let Some(c) = comp => {
+                                let one = self.constant(1.0);
+                                let subs = self.slot(c, pi);
+                                // None yet, the count missing before any.
+                                let some = self.op(t, OpSpec::Le, vec![one, subs]);
+                                let none = self.op(t, OpSpec::Not, vec![some]);
+                                Some(self.op(t, OpSpec::Add, vec![n, none]))
+                            }
+                            (count, _) => count,
+                        }
+                    }
+                    None => None,
+                };
                 let held = targets
                     .first()
                     .copied()
@@ -116,6 +187,11 @@ impl<'c> Stamp<'c> {
                     (_, Some(PortType::Text)) => Role::TextValues.ty(),
                     (_, Some(PortType::Math)) => Role::MathValues.ty(),
                     _ => Role::NumberValues.ty(),
+                };
+                let ty = if live.is_some() {
+                    crate::build::capped_list_type(ty)
+                } else {
+                    ty
                 };
                 let shape = crate::components::ListShape::new(ty, None);
                 let n = ty.prop_defs().len() + shape.list_props(targets.len());
@@ -133,9 +209,27 @@ impl<'c> Stamp<'c> {
                         self.label(s, target, &label);
                     }
                 }
-                for pi in shape.hide_slots(n) {
-                    let s = self.slot(Comp::Made(m), pi);
-                    self.set(s, Def::Const(Some(0.0)));
+                match live {
+                    // Capped: as long as the referent's live length, each
+                    // entry's row hidden past it, as the build places it.
+                    Some(live) => {
+                        if let Some(pi) = ty.live_len() {
+                            let s = self.slot(Comp::Made(m), pi);
+                            self.set(s, Def::Alias(live));
+                        }
+                        for (k, pi) in shape.hide_slots(n).enumerate() {
+                            let at = self.constant((k + 1) as f64);
+                            let past = self.op(t, OpSpec::Lt, vec![live, at]);
+                            let s = self.slot(Comp::Made(m), pi);
+                            self.set(s, Def::Alias(past));
+                        }
+                    }
+                    None => {
+                        for pi in shape.hide_slots(n) {
+                            let s = self.slot(Comp::Made(m), pi);
+                            self.set(s, Def::Const(Some(0.0)));
+                        }
+                    }
                 }
                 let rows = self.rows_of(Comp::Made(m), t, &[]);
                 if !rows.is_empty() {
@@ -172,6 +266,12 @@ impl<'c> Stamp<'c> {
                     && (prop.of.lists_points()
                         || matches!(at, At::Comp(c) if self.shape(c).lists_points())) =>
             {
+                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
+                self.place_value(m, Role::ListPoint.ty());
+                self.made_point(m, &targets, &label);
+            }
+            // An entry of a sort of points shows as that point (#4313).
+            (at, Some(prop)) if point_entry => {
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
                 self.place_value(m, Role::ListPoint.ty());
                 self.made_point(m, &targets, &label);
@@ -223,11 +323,14 @@ impl<'c> Stamp<'c> {
                     }),
                     None => target.map(|n| self.value_type(n)),
                 };
+                // A number its type declares a math shows as a math of
+                // it, as the build makes it (CORE-REQUESTS row 117).
+                let as_math = held == Some(PortType::Num) && prop.of.declares_math(prop.sel);
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
                     None if boolean => Role::BooleanValue.ty(),
                     None if held == Some(PortType::Text) => Role::TextValue.ty(),
-                    None if held == Some(PortType::Math) => Role::MathValue.ty(),
+                    None if held == Some(PortType::Math) || as_math => Role::MathValue.ty(),
                     None => Role::Value.ty(),
                 };
                 self.place_value(m, component_type);
@@ -236,7 +339,17 @@ impl<'c> Stamp<'c> {
                     component_type.scalar_prop().expect("a value"),
                 );
                 let target = self.or_missing(target);
-                self.set(s, Def::Alias(target));
+                if as_math && component_type == Role::MathValue.ty() {
+                    self.set(
+                        s,
+                        Def::op(
+                            GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath { writes: false })),
+                            vec![target],
+                        ),
+                    );
+                } else {
+                    self.set(s, Def::Alias(target));
+                }
                 self.label(s, target, &label);
                 if let Some(digits) = credit_digits
                     && let Some(pi) = component_type.prop_index("displayDigits")
@@ -279,7 +392,7 @@ impl<'c> Stamp<'c> {
                     return;
                 }
                 // A type a bare reference reads as a value is no copy of it.
-                if !rt.copyable() && (through_iteration || reads_as.is_none()) {
+                if !rt.copyable() && !rt.gathers() && (through_iteration || reads_as.is_none()) {
                     self.fail(Error::UncopyableType(rt.tag().into()));
                     return;
                 }
@@ -320,6 +433,12 @@ impl<'c> Stamp<'c> {
                         let rows = self.rows_of(Comp::Made(m), t, &[]);
                         if !rows.is_empty() {
                             self.g.made[m as usize].children = rows;
+                        }
+                        // A copy of a collect holds copies of what it
+                        // gathers, as the build makes them (CORE-REQUESTS
+                        // row 97): what reads it reads them.
+                        if rt.gathers() {
+                            self.g.made[m as usize].gathers_of = Some(referent);
                         }
                     }
                 }
@@ -453,6 +572,9 @@ impl<'c> Stamp<'c> {
             found.truncate(ty.gathered(&tpl.plan(e).props, found.len()));
         }
         let copies: Vec<Comp> = found.iter().map(|&f| self.copy_of(f, t)).collect();
+        for (&copy, &f) in copies.iter().zip(&found) {
+            self.copy_origin.insert(copy, f);
+        }
         self.elem_children.insert((t, e), copies.clone());
         // The count slots of the repeats whose iterations hold what it
         // gathered, innermost first, each once.
@@ -616,7 +738,21 @@ impl<'c> Stamp<'c> {
             }
         }
         held.sort();
-        let own = |s: &Self, comp: (TemplateId, ElemId), target: GraphNode| match s.comp_of(target)
+        // Whose a target is: that of the end of its aliases, as the build
+        // resolves a reference straight to the port it names (#4557: a
+        // `fixed` extend's alias through a reference node to its source's
+        // state kept the alias, so the hold held the source).
+        let end = |s: &Self, mut target: GraphNode| {
+            for _ in 0..s.g.defs.len() {
+                match s.g.defs[target.index()] {
+                    Def::Alias(next) if next != target => target = next,
+                    _ => break,
+                }
+            }
+            target
+        };
+        let own = |s: &Self, comp: (TemplateId, ElemId), target: GraphNode| match s
+            .comp_of(end(s, target))
         {
             None => true,
             Some((Comp::Made(_), _)) => false,
@@ -753,10 +889,14 @@ impl Stamp<'_> {
         );
         let full_sequence =
             matches!(sel, PropSel::At(PropAt::Sequence(i)) if shape.sequence_is_full(i));
-        if (index_type && !full_sequence) || shape.ty.scored().is_some() {
+        // A list with a live length of its own shows as a capped list of
+        // its entries, live as long as it is (ADR 0041 decision 2).
+        let live = shape.live_of(sel).is_some();
+        if shape.ty.scored().is_some() && !live {
             return None;
         }
-        if !shape.hide_slots(self.n_public(c)).is_empty() {
+        if !live && (index_type && !full_sequence || !shape.hide_slots(self.n_public(c)).is_empty())
+        {
             return None;
         }
         match sel {

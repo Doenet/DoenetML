@@ -32,8 +32,8 @@ pub(crate) struct Defined {
     /// the graph's components: what a refused load-time choice names
     /// (ADR 0037).
     pub(crate) written_by: FxMap<GraphNode, u32>,
-    /// Per symbolic template, whether it is a `<matrix>`'s, whose inverse
-    /// writes its entries (ADR 0060).
+    /// Per symbolic template, whether its inverse writes its leaves: a
+    /// `<matrix>`'s (ADR 0060), a `<math>`'s (CORE-REQUESTS row 77).
     matrix_templates: Vec<bool>,
 }
 
@@ -59,7 +59,7 @@ impl<'a> CellDef<'a> {
     /// constant flag holds it.
     fn request_targets(&self) -> impl Iterator<Item = GraphNode> + 'a {
         let mask = match self.def {
-            Def::Op(op, _) => match **op {
+            Def::Op(op) => match **op {
                 GraphOp::Spec(spec) => spec.writes(),
                 GraphOp::Template(_) => self.template_writes,
             },
@@ -111,7 +111,7 @@ pub(crate) fn define(
     for (s, d) in g.defs.iter().enumerate() {
         match d {
             Def::Alias(_) => {}
-            Def::Unset => unreachable!("node {s} was never defined"),
+            Def::Unset => unreachable!("node {s} was never defined: {:?}", g.nodes[s]),
             _ => def[cell_of[s].index()] = GraphNode::from_index(s),
         }
     }
@@ -148,11 +148,7 @@ pub(crate) fn define(
         essential: Vec::new(),
         live: Vec::new(),
         written_by: FxMap::default(),
-        matrix_templates: g
-            .templates
-            .iter()
-            .map(|op| matches!(op.post, crate::program::Post::Matrix { .. }))
-            .collect(),
+        matrix_templates: g.templates.iter().map(|op| op.writes_through()).collect(),
     };
     d.orient(g);
     d.prefill_rule(g, c)?;
@@ -190,7 +186,7 @@ impl Defined {
             flags: self.flags.get(&cell).map_or(&[], Vec::as_slice),
             held_always: self.held_always[cell.index()],
             template_writes: match def {
-                Def::Op(op, _)
+                Def::Op(op)
                     if matches!(**op, GraphOp::Template(k)
                         if self.matrix_templates.get(k as usize) == Some(&true)) =>
                 {
@@ -305,6 +301,7 @@ impl Defined {
                 if sticky
                     || ty.is_root_prop(np, pi)
                     || (comp.rendered && ty.is_rendered_prop(np, pi))
+                    || (comp.as_value && ty.is_value_prop(pi))
                 {
                     stack.push(self.cell_of(comp.base.offset(pi)));
                 }
@@ -447,22 +444,53 @@ impl Defined {
     ) -> bool {
         let leads_from = |s: GraphNode| leads[self.cell_of(s).index()];
         let turn = match at.get(g) {
-            (node, Def::Op(op, inputs))
+            (node, Def::Op(op))
                 if matches!(**op, GraphOp::Spec(_))
-                    && inputs.len() == 2
+                    && op.inputs().len() == 2
                     && author[node.index()]
-                    && !leads_from(inputs[0])
-                    && leads_from(inputs[1]) =>
+                    && !leads_from(op.inputs()[0])
+                    && leads_from(op.inputs()[1]) =>
             {
                 let GraphOp::Spec(spec) = **op else {
                     unreachable!("matched above")
                 };
-                spec.swapped().map(|turned| (turned, inputs[0], inputs[1]))
+                spec.swapped()
+                    .map(|turned| (turned, op.inputs()[0], op.inputs()[1]))
             }
             _ => None,
         };
         if let Some((turned, a, b)) = turn {
             *at.get_mut(g) = Def::op(GraphOp::Spec(turned), vec![b, a]);
+        }
+        // A sum or a difference both of whose inputs lead to state doesn't
+        // run backward (INTERACTION-1.1, #4120): no input is the one a
+        // request writes, so none is; a drag or an action through it is
+        // dropped, as the refuse analysis tells at load.
+        let both = match at.get(g) {
+            (node, Def::Op(op))
+                if author[node.index()]
+                    && op.inputs().len() == 2
+                    && leads_from(op.inputs()[0])
+                    && leads_from(op.inputs()[1]) =>
+            {
+                match **op {
+                    GraphOp::Spec(OpSpec::Add) => {
+                        Some((OpSpec::AddBoth, op.inputs()[0], op.inputs()[1]))
+                    }
+                    GraphOp::Spec(OpSpec::Sub) => {
+                        Some((OpSpec::SubBoth, op.inputs()[0], op.inputs()[1]))
+                    }
+                    // `b - a`: the difference of the same two, the other way.
+                    GraphOp::Spec(OpSpec::RSub) => {
+                        Some((OpSpec::SubBoth, op.inputs()[1], op.inputs()[0]))
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        if let Some((spec, a, b)) = both {
+            *at.get_mut(g) = Def::op(GraphOp::Spec(spec), vec![a, b]);
         }
         let (node, def) = at.get(g);
         let def = self.def_of(node, def);

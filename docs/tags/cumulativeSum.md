@@ -27,12 +27,6 @@ expect:
     references:
         - { ref: "$c[2]", value: 3 }
         - { ref: $c.numItems, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "numItems of a cumulativeSum is a blank"
-        fails:
-            - "after the load: $c.numItems is"
 ```
 
 ```yaml case

@@ -20,14 +20,23 @@ impl Seal<'_> {
             {
                 continue;
             }
-            for step in &r.steps {
+            for (k, step) in r.steps.iter().enumerate() {
                 if let Step::Iface(cid, id) = step {
+                    let text = self.names.path_text(id);
                     let def = &mut self.choice_seals[cid.index()];
                     if let std::collections::hash_map::Entry::Vacant(v) =
                         def.used_at.entry(id.clone())
                     {
                         v.insert(IfaceIdx::from_index(def.used.len()));
-                        def.used.push(self.names.path_text(id));
+                        def.used.push(text.clone());
+                    }
+                    // A prop of it (`$cc.ans.justSubmitted`) reads the
+                    // stand-in's port, not the whole (#3840).
+                    let a_prop = k + 1 == r.steps.len() && r.prop.is_some();
+                    if !a_prop
+                        && !matches!(r.steps.get(k + 1), Some(Step::Item(Collection::Picks, _)))
+                    {
+                        def.read_whole.insert(text);
                     }
                 }
             }
@@ -49,7 +58,7 @@ impl Seal<'_> {
             // it is active (CHOICES-1.5), but the choice itself holds no
             // one component an extend of it could be.
             let empty_branch = def.reactive && def.conditions.last().is_some_and(|c| c.is_some());
-            let mut iface = HashMap::new();
+            let mut iface = HashMap::default();
             if !def.branches.is_empty() {
                 let b0 = def.branches[0];
                 let first = self.view(b0);
@@ -161,7 +170,8 @@ impl Seal<'_> {
             for name in &self.choice_seals[cid].used {
                 match iface.get(name) {
                     Some((component_type, _))
-                        if !component_type.copyable() || component_type.symbolic() =>
+                        if (!component_type.copyable() || component_type.symbolic())
+                            && self.choice_seals[cid].read_whole.contains(name) =>
                     {
                         failure = Some(Error::Unsupported(format!(
                             "a <{}> in a branch interface ('{name}')",
@@ -271,6 +281,18 @@ impl Seal<'_> {
         {
             return ty;
         }
+        // What planning decided a bare reference to it reads as (a
+        // letters `<selectFromSequence>` that picks one: a text), as
+        // the type it joins others at (CORE-REQUESTS row 71). What a
+        // reader works (an answer, whose bare reference reads as its
+        // response, #4016) stands as itself, so its props are read
+        // through the interface (#3840).
+        if let Some(ty) = self.view(t).plan(x).reads_as
+            && row.component_type.copyable()
+            && !row.component_type.reader_works()
+        {
+            return ty;
+        }
         row.component_type
     }
 
@@ -367,7 +389,7 @@ impl Seal<'_> {
     }
 
     /// The nodes of the elements boxed already.
-    fn boxed_holders(&self) -> std::collections::HashSet<NodeId> {
+    fn boxed_holders(&self) -> crate::fx::HashSet<NodeId> {
         (0..self.templates.len())
             .flat_map(|t| {
                 let view = self.view(TemplateId::from_index(t));

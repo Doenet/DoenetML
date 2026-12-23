@@ -212,6 +212,18 @@ mod col {
         tags: ["column"],
         flags: [container],
         renders: Never,
+        props {
+            // Its `width` as the current core writes a size ("35%",
+            // "40px"), blank when not written (`spreadsheet.rows-and-columns`).
+            width: by_planner { text, derived },
+            // Where it lands, and its own alignment and borders, read back
+            // as written (ADR 0124): a setting's word, blank when not
+            // written or no word of its (an error at the cells that read it).
+            colNum: echo(""),
+            hAlign: by_planner { text, derived },
+            topBorder: by_planner { text, derived },
+            endBorder: by_planner { text, derived },
+        }
         presentation { colNum, width, halign, topBorder, endBorder }
         planner: Plan(plan),
     }
@@ -220,7 +232,7 @@ mod col {
     /// number or letters) is an error at it, and the column lands one past
     /// the one before it (`tabular.column-placement`, DIAGNOSTICS-2.8).
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
-        use crate::components::containers::table_layout::{ColNum, col_num};
+        use crate::components::containers::table_layout::{self, ColNum, col_num};
         let written = ctx.written_attr_text("colNum");
         if col_num(written.as_deref()) == ColNum::Bad {
             let text = written.unwrap_or_default();
@@ -232,7 +244,32 @@ mod col {
                 ),
             });
         }
-        Ok(ElemWiring::of(ctx.component_type()))
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        // Not read: not made (ADR 0127).
+        let width = if !ctx.reads_prop("width") {
+            Wire::absent()
+        } else {
+            table_layout::written_size(ctx, "width")?
+                .unwrap_or_else(|| Wire::from(Source::Leaf(Leaf::GivenText(None))))
+        };
+        let mut own = |name: &str| {
+            if !ctx.reads_prop(name) {
+                return Wire::absent();
+            }
+            let word = table_layout::setting_words(name)
+                .zip(ctx.written_attr_text(name))
+                .and_then(|(values, text)| table_layout::vocabulary(&text, values))
+                .unwrap_or("");
+            Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word)))))
+        };
+        let (h_align, top_border, end_border) = (own("hAlign"), own("topBorder"), own("endBorder"));
+        wiring.set_planned(Planned {
+            width,
+            hAlign: h_align,
+            topBorder: top_border,
+            endBorder: end_border,
+        });
+        Ok(wiring)
     }
 }
 
@@ -276,20 +313,47 @@ pub(crate) mod wrapper {
 }
 
 /// The definition of the axis labels.
-mod axis_label {
+pub(crate) mod axis_label {
+    use crate::compile::api::*;
     use crate::components::define::*;
 
     component! {
         /// `<xLabel>` and `<yLabel>`: a graph's axis labels, which the
-        /// prototype's graph does not draw.
+        /// graph's view draws. `value` is its children's text joined in
+        /// the tick, as a `<title>`'s is: what a reference to it shows,
+        /// and its graph's `xLabel` or `yLabel` (#3000).
         tags: ["xLabel", "yLabel"],
-        flags: [container],
+        // A bare reference reads its value, as a `<title>`'s does.
+        flags: [container, copyable],
         renders: Never,
+        reads_as: Text,
+        default_prop: value,
         props {
+            value: by_planner { text },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
         }
-        planner: Props,
+        // Its text, as the current core's (`$yl.text`).
+        alternate_names {
+            text: value,
+        }
+        planner: Plan(plan),
+    }
+
+    /// The position of `value`, which its graph's `xLabel` or `yLabel`
+    /// reads.
+    pub(crate) const VALUE: Port = Props::PORTS.value;
+
+    /// Its value: its children's text joined, blank text when one has no
+    /// value to join (as a `<title>`'s).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let value = match ctx.children_joined(&mut wiring)? {
+            Some(source) => Wire::from(source),
+            None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
+        };
+        wiring.set_planned(Planned { value });
+        Ok(wiring)
     }
 }
 
@@ -306,6 +370,16 @@ pub(crate) const COL: ComponentDef = col::DEFINITION;
 /// reference in it is refused where it would do nothing.
 pub(crate) fn literal_layout(component_type: ComponentType, attr: &str) -> bool {
     use ComponentType as C;
+    // A cell's `prefill` is its text when it holds nothing, a text
+    // attribute as the current core's, references and all.
+    if component_type == C::Cell && attr.eq_ignore_ascii_case("prefill") {
+        return false;
+    }
+    // A row's `header` follows a reference: its cells' `inHeader` and the
+    // view read it live (CORE-REQUESTS row 135).
+    if component_type == C::Row && attr.eq_ignore_ascii_case("header") {
+        return false;
+    }
     matches!(
         component_type,
         C::SideBySide | C::SbsGroup | C::Tabular | C::Row | C::Col | C::Cell

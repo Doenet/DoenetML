@@ -416,6 +416,16 @@ fn a_spreadsheets_fixed_row_fixes_its_cells() {
         props(element(&root, &v, &doc, "s"))["cellsFixed"],
         serde_json::json!([[true, true], [false, false]])
     );
+    // A fixed spreadsheet fixes all its cells.
+    let doc = load(
+        r#"<spreadsheet name="t" minNumRows="2" minNumColumns="2" fixed><row><cell>given</cell></row></spreadsheet>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "t"))["cellsFixed"],
+        serde_json::json!([[true, true], [true, true]])
+    );
 }
 
 /// A label outside a graph is a click target when an action waits on a
@@ -437,13 +447,21 @@ fn a_label_an_action_waits_on_is_a_click_target() {
 /// An image sends where it came from as written, as the current core
 /// sends it to its renderer (#2920): text, null when not written; the
 /// license codes it names, lower-cased; the license version, `4.0` unless
-/// written.
+/// written; each license's name and URL, side by side, of its codes or
+/// else of `licenseName` and `licenseUrl`. None of them is refused.
 #[test]
 fn an_image_sends_its_author_and_license() {
     let doc = load(
-        r#"<image name="a" source="a.png" authorName="Ann" authorUrl="https://a.example" imageName="Sun" originalUrl="https://o.example" licenseCodes="CC-BY-SA bogus mit" licenseVersion="3.0"/><image name="b" source="b.png"/>"#,
+        r#"<image name="a" source="a.png" authorName="Ann" authorUrl="https://a.example" imageName="Sun" originalUrl="https://o.example" licenseCodes="CC-BY-SA bogus mit" licenseVersion="3.0"/><image name="b" source="b.png"/><image name="c" source="c.png" licenseName="Custom License" licenseUrl="https://c.example"/>"#,
     )
     .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute"),
+        "{:?}",
+        doc.diagnostics()
+    );
     let (v, root) = view(&doc, DisplayFlags::default());
     let a = props(element(&root, &v, &doc, "a"));
     assert_eq!(a["authorName"], "Ann");
@@ -452,10 +470,26 @@ fn an_image_sends_its_author_and_license() {
     assert_eq!(a["originalUrl"], "https://o.example");
     assert_eq!(a["licenseCodes"], serde_json::json!(["cc-by-sa", "mit"]));
     assert_eq!(a["licenseVersion"], "3.0");
+    assert_eq!(
+        a["licenseNames"],
+        serde_json::json!(["Creative Commons Attribution-ShareAlike", "MIT License"])
+    );
+    assert_eq!(
+        a["licenseUrls"],
+        serde_json::json!([
+            "https://creativecommons.org/licenses/by-sa/3.0/",
+            "https://opensource.org/license/mit"
+        ])
+    );
     let b = props(element(&root, &v, &doc, "b"));
     assert_eq!(b["authorName"], Value::Null);
     assert_eq!(b["licenseCodes"], Value::Null);
     assert_eq!(b["licenseVersion"], "4.0");
+    assert_eq!(b["licenseNames"], serde_json::json!([]));
+    assert_eq!(b["licenseUrls"], serde_json::json!([]));
+    let c = props(element(&root, &v, &doc, "c"));
+    assert_eq!(c["licenseNames"], serde_json::json!(["Custom License"]));
+    assert_eq!(c["licenseUrls"], serde_json::json!(["https://c.example"]));
 }
 
 /// A fraction input's boxes are described by the part each is, with no
@@ -601,11 +635,12 @@ fn a_list_in_a_graph_or_a_tables_rows_has_no_span() {
     assert!(!names.iter().any(|n| n == "span"), "{names:?}");
 }
 
-/// A problem its cascade holds back shows none of its children, so in a
-/// `<problems>` it is a list item led by nothing, drawn without the
-/// grid that hangs a number beside a lead, as the current core draws it.
+/// A problem its cascade holds back shows none of its children but its
+/// cascade message, so in a `<problems>` it is a list item led by that
+/// message, or by nothing (drawn without the grid that hangs a number
+/// beside a lead) when it has none, as the current core draws it.
 #[test]
-fn a_held_step_in_problems_is_led_by_nothing() {
+fn a_held_step_in_problems_is_led_by_its_message_or_nothing() {
     let doc = load(
         r#"<problems><cascade><problem name="p1"><p><answer>1</answer></p></problem><problem name="p2"><p>Second</p></problem></cascade></problems>"#,
     )
@@ -618,6 +653,16 @@ fn a_held_step_in_problems_is_led_by_nothing() {
     assert_eq!(p2["useListItemGridLayout"], false);
     assert_eq!(p2["firstVisibleChildAdjustedForListItem"], false);
     assert_eq!(p2["firstChildListItemAlignment"], "none");
+
+    // One that shows its cascade message is led by it.
+    let doc = load(
+        r#"<problems><cascade><problem name="p1"><answer>1</answer></problem><problem name="p2"><cascadeMessage name="m">Finish first</cascadeMessage><p>Later</p></problem></cascade></problems>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p2 = props(element(&root, &v, &doc, "p2"));
+    assert_eq!(p2["useListItemGridLayout"], true);
+    assert_eq!(p2["firstVisibleChildAdjustedForListItem"], true);
 }
 
 #[test]
@@ -800,6 +845,115 @@ fn values_and_math_are_sent_as_drawn() {
         };
         assert!(children.is_empty(), "{name} draws no children");
     }
+}
+
+/// A math copying a numeric math input with no number draws NaN, as the
+/// current core does (CORE-REQUESTS row 163); one copying an empty
+/// input, or an empty cell's math, draws a blank.
+#[test]
+fn a_numeric_inputs_copy_draws_nan_and_a_blank_math_a_blank() {
+    let doc = load(
+        r#"<mathInput name="mi1"><number/></mathInput><math name="m1">$mi1</math>
+<mathInput name="mi2"/><math name="m2">$mi2</math>
+<tabular><row><cell name="d"></cell></row></tabular><math name="m3">$d.math</math>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let latex = |name: &str| props(element(&root, &view, &doc, name))["latex"].clone();
+    assert_eq!(latex("m1"), "NaN");
+    assert_eq!(latex("m2"), "＿");
+    assert_eq!(latex("m3"), "＿");
+}
+
+/// A choice input written in an `<m>` is its selected choices in the
+/// m's LaTeX, or a blank to fill while none is, as the current core
+/// writes one: not its choices (CORE-REQUESTS row 162).
+#[test]
+fn a_choice_input_in_an_m_is_its_selection_or_a_blank() {
+    let mut doc = load(
+        r#"<p><m name="m">y = <choiceInput inline name="ci"><choice>2</choice><choice>-2</choice></choiceInput> x + 1</m></p>"#,
+    )
+    .unwrap();
+    let latex = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        props(element(&root, &view, doc, "m"))["latex"].clone()
+    };
+    assert_eq!(latex(&doc), "y = \\underline{\\hspace{2em}} x + 1");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    assert_eq!(latex(&doc), "y = -2 x + 1");
+}
+
+/// A math input's `rawRendererValue` is its `prefillLatex` as written
+/// until a value is entered, as its box shows it: `<m>` of it writes
+/// that LaTeX, not the value's (CORE-REQUESTS row 162).
+#[test]
+fn a_prefill_latex_is_the_raw_renderer_value_until_a_value_is_entered() {
+    let mut doc = load(
+        r#"<p><mathInput name="mi" prefillLatex="\binom{n}{ }"><shortDescription>d</shortDescription></mathInput></p>
+<p><text name="t">$mi.rawRendererValue</text></p>"#,
+    )
+    .unwrap();
+    let t = doc.resolve_path("t").unwrap();
+    assert_eq!(doc.rendered_text(t), "\\binom{n}{ }");
+    let mi = doc.resolve_path("mi").unwrap();
+    let x = doc.parse_math("x").unwrap();
+    doc.act(mi, "updateImmediateValue", &[x]);
+    doc.act(mi, "updateValue", &[]);
+    assert_eq!(doc.rendered_text(t), "x");
+}
+
+/// A choice that holds no one math has a blank `math`, which a
+/// reference draws as a blank, not NaN, as the current core does (#2995).
+#[test]
+fn a_choice_with_no_math_has_a_blank_math() {
+    let doc = load(
+        r#"<choiceInput name="ci"><shortDescription>d</shortDescription><choice name="c1">cat <math>x^2</math></choice><choice name="c2"><math>y</math></choice></choiceInput>
+<p><math name="m1">$c1.math</math> <math name="m2">$c2.math</math></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let latex = |name: &str| props(element(&root, &view, &doc, name))["latex"].clone();
+    assert_eq!(latex("m1"), "＿");
+    assert_eq!(latex("m2"), "y");
+}
+
+/// A `<choice disabled>` is drawn disabled: its input's
+/// `choicesDisabled` says so, in the order shown (#3693).
+#[test]
+fn a_disabled_choice_is_sent_disabled() {
+    let doc = load(
+        r#"<choiceInput name="ci"><shortDescription>d</shortDescription><choice>cat</choice><choice disabled>dog</choice></choiceInput>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &view, &doc, "ci"))["choicesDisabled"],
+        serde_json::json!([false, true])
+    );
+}
+
+/// While an edit is typed and not entered, a math input's box shows it,
+/// as the current core's does (#3627): as typed, where the LaTeX typed is
+/// sent with it (unrounded, even where it can't be read), else as read.
+/// Entered, the box shows the value.
+#[test]
+fn a_math_inputs_box_shows_the_edit_being_typed() {
+    let mut doc = load(r#"<mathInput name="mi" prefill="x+1"/>"#).unwrap();
+    let text = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        props(element(&root, &view, doc, "mi"))["text"].clone()
+    };
+    let mi = doc.resolve_path("mi").unwrap();
+    let edit = doc.parse_math("x+12").unwrap();
+    doc.act(mi, "updateImmediateValue", &[edit]);
+    assert_eq!(text(&doc), "x + 12");
+    let edit = doc.parse_math("345.15389319x").unwrap();
+    let typed = doc.typed_text("345.15389319x");
+    doc.act(mi, "updateImmediateValue", &[edit, typed]);
+    assert_eq!(text(&doc), "345.15389319x");
+    doc.act(mi, "updateValue", &[]);
+    assert_eq!(text(&doc), "345.1538932 x");
 }
 
 /// Graphs (step 5, PR 5): a point sends its coordinates in a graph and
@@ -1537,6 +1691,76 @@ fn a_math_input_is_sent_back_the_latex_being_typed() {
     assert_eq!(p["text"], "1/2");
 }
 
+/// Where a math input shows a preview, LaTeX typed that does not parse is
+/// sent with why (`errorMessageRawRenderer`); null once it parses, and not
+/// sent without a preview (CORE-REQUESTS row 37).
+#[test]
+fn a_math_input_with_a_preview_is_sent_why_the_latex_typed_does_not_parse() {
+    let mut doc = load(r#"<mathInput name="mi" showPreview/><mathInput name="no"/>"#).unwrap();
+    let (mut v, _) = view(&doc, DisplayFlags::default());
+    let error = |v: &mut View, doc: &Document, name: &str| {
+        let root = v.flat_dast(doc);
+        props(element(&root, v, doc, name))
+            .get("errorMessageRawRenderer")
+            .cloned()
+    };
+    for name in ["mi", "no"] {
+        let c = doc.resolve_path(name).unwrap();
+        let why = doc.parse_math_latex_for(c, "x@").unwrap_err();
+        v.type_latex(c, Some(("x@".into(), f64::NAN, f64::NAN)));
+        v.type_latex_error(c, Some(why));
+    }
+    let got = error(&mut v, &doc, "mi").unwrap();
+    assert!(
+        got.as_str().unwrap().contains("Invalid symbol '@'"),
+        "{got}"
+    );
+    assert_eq!(error(&mut v, &doc, "no"), None);
+    let mi = doc.resolve_path("mi").unwrap();
+    let x = doc.parse_math_latex_for(mi, "x").unwrap();
+    v.type_latex(mi, Some(("x".into(), x, f64::NAN)));
+    assert_eq!(error(&mut v, &doc, "mi"), Some(Value::Null));
+}
+
+/// The bridge sends the blank for LaTeX that does not parse, as the
+/// current core's immediate value is then the blank: the error is shown
+/// all the same, and a `prefillLatex` that does not parse is read for its
+/// error as typed LaTeX is, in the current core's words (CORE-REQUESTS
+/// row 37).
+#[test]
+fn a_math_inputs_blank_typed_or_prefilled_shows_why_it_does_not_parse() {
+    let mut doc = load(
+        r#"<mathInput name="mi" showPreview/><mathInput name="pre" showPreview prefillLatex="s@g"/>"#,
+    )
+    .unwrap();
+    let (mut v, _) = view(&doc, DisplayFlags::default());
+    let error = |v: &mut View, doc: &Document, name: &str| {
+        let root = v.flat_dast(doc);
+        props(element(&root, v, doc, name))["errorMessageRawRenderer"].clone()
+    };
+    assert_eq!(
+        error(&mut v, &doc, "pre"),
+        Value::from("Invalid symbol '@' (at 1)")
+    );
+    let root = v.flat_dast(&doc);
+    let pre = props(element(&root, &v, &doc, "pre"));
+    assert_eq!(pre["immediateValueLatex"], "\u{ff3f}", "{pre:?}");
+    assert_eq!(pre["rawRendererValue"], "s@g", "{pre:?}");
+    let mi = doc.resolve_path("mi").unwrap();
+    assert_eq!(
+        doc.math_latex_error_for(mi, "@").as_deref(),
+        Some("Invalid symbol '@' (at 0)")
+    );
+    assert_eq!(doc.math_latex_error_for(mi, "x"), None);
+    let blank = doc.parse_math_latex_for(mi, "").unwrap();
+    v.type_latex(mi, Some(("@".into(), blank, f64::NAN)));
+    v.type_latex_error(mi, doc.math_latex_error_for(mi, "@"));
+    assert_eq!(
+        error(&mut v, &doc, "mi"),
+        Value::from("Invalid symbol '@' (at 0)")
+    );
+}
+
 /// A math and a text `<substitute>` in one document load, each keyed apart
 /// (two types of one tag), and each shows its own result.
 #[test]
@@ -1945,6 +2169,17 @@ fn a_cell_with_no_children_sends_the_text_it_is_prefilled_with() {
     );
     assert!(!props(element(&root, &v, &doc, "e")).contains_key("text"));
     assert!(!props(element(&root, &v, &doc, "c")).contains_key("text"));
+
+    // A prefill of references: the text they show, as the current core's.
+    let doc = load(
+        r#"<text name="t1">hi</text><tabular><row><cell name="p" prefill="$t1 there" /><cell name="q" prefill="$t1" /></row></tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "p"));
+    let q = props(element(&root, &v, &doc, "q"));
+    assert_eq!(p["text"], Value::from("hi there"));
+    assert_eq!(q["text"], Value::from("hi"));
 }
 
 #[test]
@@ -1963,11 +2198,11 @@ fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     let s = props(element(&root, &v, &doc, "s"));
-    // Drawn as a table, as before.
+    // Drawn as a grid, as the current core's spreadsheet is.
     let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "s") else {
         panic!("not an element");
     };
-    assert_eq!(name, "tabular");
+    assert_eq!(name, "spreadsheet");
     assert_eq!(
         s["cells"],
         serde_json::json!([["p", "", "", ""], ["", "x", "y", ""], ["", "1", "", "2"],])
@@ -2024,6 +2259,71 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
         serde_json::json!({ "size": 200.0, "isAbsolute": true })
     );
     assert_eq!(t["fixedRowsTop"], serde_json::json!(0));
+}
+
+/// A cell's `fixed` and a row's `header` written as a reference follow it:
+/// as the boolean turns true, the cell is fixed and the row a header in
+/// what the spreadsheet sends (CORE-REQUESTS row 135).
+#[test]
+fn a_spreadsheets_cell_flags_follow_a_reference() {
+    let mut doc = load(
+        r#"<booleanInput name="bi"/>
+<spreadsheet name="s" minNumRows="2" minNumColumns="2"><row header="$bi"><cell fixed="$bi">maybe</cell><cell>open</cell></row></spreadsheet>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    let none = serde_json::json!([[false, false], [false, false]]);
+    assert_eq!(s["cellsFixed"], none);
+    assert_eq!(s["cellsInHeader"], none);
+    let b = doc.resolve_path("bi").unwrap();
+    let cell = doc.prop_cells(b, "value").unwrap()[0];
+    doc.request(&[Request { cell, value: 1.0 }]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s["cellsFixed"],
+        serde_json::json!([[true, false], [false, false]])
+    );
+    assert_eq!(
+        s["cellsInHeader"],
+        serde_json::json!([[true, true], [false, false]])
+    );
+}
+
+/// A spreadsheet's extend that writes nothing of its own shares its
+/// source's grid (ADR 0134): it draws the same cells, typed text included,
+/// and the same fixed ones.
+#[test]
+fn a_spreadsheets_extend_draws_its_sources_cells() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+  <row><cell fixed>a</cell><cell>b</cell></row>
+</spreadsheet>
+<spreadsheet name="t" extend="$s" />"#,
+    )
+    .unwrap();
+    let s = doc.resolve_path("s").unwrap();
+    let z = doc.typed_text("z");
+    doc.act(s, "onChange", &[1.0, 1.0, z]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(t["cells"], serde_json::json!([["a", "b"], ["", "z"]]));
+    // What is typed into the extend is typed into the source.
+    let t_idx = doc.resolve_path("t").unwrap();
+    let y = doc.typed_text("y");
+    doc.act(t_idx, "onChange", &[1.0, 0.0, y]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s_props = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s_props["cells"],
+        serde_json::json!([["a", "b"], ["y", "z"]])
+    );
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(
+        t["cellsFixed"],
+        serde_json::json!([[true, false], [false, false]])
+    );
 }
 
 /// A cascade's message is drawn as a paragraph, as the current core's
@@ -2564,6 +2864,132 @@ fn a_math_inputs_min_width_is_sent() {
     assert_eq!(props(element(&root, &view, &doc, "b"))["minWidth"], 50.0);
 }
 
+/// A math input's `showPreview` is its own written flag, else its
+/// parent's, an answer's, else false (CORE-REQUESTS row 36).
+#[test]
+fn a_math_inputs_show_preview_is_its_own_else_its_answers() {
+    let doc = load(
+        r#"<p><mathInput name="a" showPreview/><mathInput name="b"/></p>
+           <answer showPreview><mathInput name="c"/>x</answer>
+           <answer showPreview><mathInput name="d" showPreview="false"/>x</answer>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let preview = |name: &str| props(element(&root, &view, &doc, name))["showPreview"].clone();
+    assert_eq!(preview("a"), true);
+    assert_eq!(preview("b"), false);
+    assert_eq!(preview("c"), true);
+    assert_eq!(preview("d"), false);
+}
+
+/// The names a math input's editor shows as functions: the defaults with
+/// `removedFunctionNames` taken out and `additionalFunctionNames` added,
+/// `resetFunctionNames` alone when written, and not sent where none is
+/// written (CORE-REQUESTS row 38).
+#[test]
+fn a_math_inputs_function_names_are_sent() {
+    let doc = load(
+        r#"<p><mathInput name="a" additionalFunctionNames="erf g" removedFunctionNames="sin"/>
+           <mathInput name="b" resetFunctionNames="erf sin erf"/><mathInput name="c"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let names = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("effectiveFunctionNames")
+            .cloned()
+    };
+    let a = names("a").unwrap();
+    let a: Vec<&str> = a
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert!(a.contains(&"erf") && a.contains(&"cos") && !a.contains(&"sin") && !a.contains(&"g"));
+    assert_eq!(names("b"), Some(serde_json::json!(["erf", "sin"])));
+    assert_eq!(names("c"), None);
+}
+
+/// A choice its `hide` hides is sent hidden among its input's choices, in
+/// the order they are shown (CORE-REQUESTS row 15).
+#[test]
+fn a_hidden_choice_is_sent_hidden() {
+    let doc = load(
+        r#"<choiceInput name="ci"><choice>a</choice><choice hide>b</choice><choice hide="false">c</choice></choiceInput>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &view, &doc, "ci"))["choicesHidden"],
+        serde_json::json!([false, true, false])
+    );
+}
+
+/// A copy of a label that holds markup (`$ti.label`) is drawn as a label
+/// with the label's children, its markup kept (CORE-REQUESTS row 118).
+#[test]
+fn a_copy_of_a_label_keeps_its_markup() {
+    let doc = load(
+        r#"<textInput name="ti"><label>T <delete>A</delete></label></textInput><p name="pCopy">$ti.label</p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "pCopy") else {
+        panic!("pCopy is drawn");
+    };
+    let FlatDastContent::Element(copy) = &children[0] else {
+        panic!("pCopy holds an element");
+    };
+    let FlatDastElement::Element { name, children, .. } = &root.elements[&copy.id] else {
+        panic!("the copy is drawn");
+    };
+    assert_eq!(name, "label");
+    assert!(children.iter().any(|k| matches!(k, FlatDastContent::Element(e)
+        if matches!(&root.elements[&e.id], FlatDastElement::Element { name, .. } if name == "delete"))));
+}
+
+/// A bare `$ci.selectedValue` before a choice is sent as the blank; an
+/// extend of it is linked to the entry and stays empty (REFERENCES-1.1's
+/// exception, CORE-REQUESTS row 141).
+#[test]
+fn a_bare_selected_value_before_a_choice_is_the_blank() {
+    let doc = load(
+        r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="p">C $ci.selectedValue D</p><p name="q"><text extend="$ci.selectedValue"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let text_in = |name: &str| {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+            panic!("{name} is drawn");
+        };
+        let id = children
+            .iter()
+            .find_map(|k| match k {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .unwrap();
+        props(&root.elements[&id])["value"].clone()
+    };
+    assert_eq!(text_in("p"), "＿");
+    assert_eq!(text_in("q"), "");
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]
@@ -3017,4 +3443,865 @@ fn a_matrix_row_or_column_in_text_is_its_entries() {
         panic!("the matrix");
     };
     assert_eq!(name, "math");
+}
+
+/// A card's or a premise's slot text reads an `<m>` in it as the math it
+/// writes, not its LaTeX, as the current core's `<m>` text (CORE-REQUESTS
+/// row 133).
+#[test]
+fn a_slot_text_reads_an_m_as_its_math() {
+    let doc = load(
+        r#"<cardSort name="s" shuffleOrder="false"><card><m>x^2+2x+1</m></card><card>is <m>(x+1)^2</m></card></cardSort>
+        <matching name="m" shuffleOrder="false"><match><premise><m>x^2</m></premise><response>a</response></match></matching>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s["premiseSlotTexts"],
+        serde_json::json!(["x² + 2 x + 1", "is (x + 1)²"])
+    );
+    let m = props(element(&root, &v, &doc, "m"));
+    assert_eq!(m["premiseSlotTexts"], serde_json::json!(["x²"]));
+}
+
+/// A matching item's text has its white space collapsed to single spaces
+/// and trimmed, as the current core's `clean` (`B: a dog`).
+#[test]
+fn a_matching_items_text_collapses_its_white_space() {
+    let doc = load(
+        r#"<matching name="m" shuffleOrder="false"><match><premise>  big
+   cat </premise><response>  a   dog  </response></match></matching>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["premiseSlotTexts"], serde_json::json!(["big cat"]));
+    assert_eq!(p["responseSlotTexts"], serde_json::json!(["a dog"]));
+}
+
+/// A matching with `showItemFeedback` sends the places shown of the
+/// premises to check again just after a submission, as the core computes
+/// them (#3349); none before one.
+#[test]
+fn a_matching_sends_its_item_feedback() {
+    let mut doc = load(
+        r#"<matching name="m" shuffleOrder="false" showItemFeedback><match><premise>A</premise><response>1</response></match><match><premise>B</premise><response>2</response></match></matching>"#,
+    )
+    .unwrap();
+    let m = doc.resolve_path("m").unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["itemFeedback"], serde_json::json!([]));
+    assert_eq!(p["numItemFeedback"], 0);
+    // A matched to 2 (wrong), B to 2 (right), then submitted.
+    doc.act(m, "setMatch", &[1.0, 2.0]);
+    doc.act(m, "setMatch", &[2.0, 2.0]);
+    doc.act(m, "submitAnswer", &[]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["itemFeedback"], serde_json::json!([1]));
+    assert_eq!(p["numItemFeedback"], 1);
+}
+
+/// A reference to a component an action waits on a click of is a click
+/// target too, and a click on it is a click on what it refers to
+/// (CORE-REQUESTS 40), whatever type it is.
+#[test]
+fn a_reference_to_a_clicked_component_is_a_click_target() {
+    let mut doc = load(
+        r#"<setup><text name="t">copied</text><number name="n">3</number></setup><p name="p">$t $n</p><number name="k">0</number><updateValue target="$k" newValue="$k+1" triggerWhenObjectsClicked="$t" hide /><updateValue target="$k" newValue="$k+10" triggerWhenObjectsClicked="$n" hide />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let copies: Vec<(String, bool, cells_core::CompIdx)> =
+        match &root.elements[&element_id(&root, &v, &doc, "p")] {
+            FlatDastElement::Element { children, .. } => children
+                .iter()
+                .filter_map(|c| match c {
+                    FlatDastContent::Element(e) => Some(e.id),
+                    FlatDastContent::Text(_) => None,
+                })
+                .map(|id| match &root.elements[&id] {
+                    FlatDastElement::Element { name, data, .. } => (
+                        name.clone(),
+                        data.props["clickTarget"] == true,
+                        v.component_of(id).unwrap(),
+                    ),
+                    FlatDastElement::Error { .. } => panic!("an error box"),
+                })
+                .collect(),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        };
+    let names: Vec<(&str, bool)> = copies.iter().map(|(n, t, _)| (n.as_str(), *t)).collect();
+    assert_eq!(names, [("text", true), ("number", true)]);
+    doc.act(copies[0].2, "textClicked", &[]);
+    doc.act(copies[1].2, "numberClicked", &[]);
+    assert_eq!(doc.value("k", "value"), Some(11.0));
+}
+
+/// A graph sends whether it is decorative, false unless written
+/// (CORE-REQUESTS 45), and a graph's or an image's short description
+/// written across lines is sent trimmed, as the current core sends it
+/// (CORE-REQUESTS 46).
+#[test]
+fn a_graph_says_if_it_is_decorative_and_a_description_is_trimmed() {
+    let doc = load(
+        "<graph name=\"g\"><shortDescription>\n   a  graph\n  </shortDescription><point>(1,2)</point></graph><graph name=\"d\" decorative><point>(1,2)</point></graph><image name=\"i\" source=\"a.png\"><shortDescription>\n  an image \n</shortDescription></image>",
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let g = props(element(&root, &v, &doc, "g"));
+    assert_eq!(g["shortDescription"], "a  graph");
+    assert_eq!(g["decorative"], false);
+    assert_eq!(props(element(&root, &v, &doc, "d"))["decorative"], true);
+    assert_eq!(
+        props(element(&root, &v, &doc, "i"))["shortDescription"],
+        "an image"
+    );
+}
+
+/// An extend is a component of its own: a click on it is no click on its
+/// source (REFERENCES-2.3), and it is no click target for an action that
+/// waits on its source.
+#[test]
+fn a_click_on_an_extend_is_its_own() {
+    let mut doc = load(
+        r#"<graph><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph><number name="n">0</number><updateValue target="$n" newValue="$n+1" type="number" triggerWhenObjectsClicked="$P"/>"#,
+    )
+    .unwrap();
+    let (p, q) = (
+        doc.resolve_path("P").unwrap(),
+        doc.resolve_path("Q").unwrap(),
+    );
+    assert!(doc.click_target(p) && !doc.click_target(q));
+    doc.act(q, "pointClicked", &[]);
+    assert_eq!(doc.value("n", "value"), Some(0.0));
+    doc.act(p, "pointClicked", &[]);
+    assert_eq!(doc.value("n", "value"), Some(1.0));
+}
+
+/// A point's coordinates in its own label (`$p.coords`) are sent as math,
+/// as the current core's label typesets them, not as text.
+#[test]
+fn a_point_in_a_label_is_sent_as_its_coordinates_latex() {
+    let doc = load(
+        r#"<graph><point name="p"><constrainToGrid xOffset="0.5" yOffset="0.5"/><label>$p.coords</label></point></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "p"));
+    assert_eq!(
+        p["labelForGraph"],
+        Value::String("\\(\\left( 0.5, 0.5 \\right)\\)".into())
+    );
+    assert_eq!(p["labelHasLatex"], Value::Bool(true));
+}
+
+/// A `<label forObject>` in a legend labels the object's entry there, not
+/// the object: it isn't drawn beside the object too, as the current core's
+/// legend alone reads `forObject`.
+#[test]
+fn a_legend_label_for_an_object_is_not_its_own_label() {
+    let doc = load(
+        r#"<graph><point name="P">(1,2)</point><legend name="lg"><label forObject="$P">a point</label></legend></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "P"));
+    assert_eq!(p.get("labelForGraph"), None, "{p:?}");
+    let legend = serde_json::to_string(&props(element(&root, &v, &doc, "lg"))).unwrap();
+    assert!(legend.contains("a point"), "{legend}");
+}
+
+/// The elements a paragraph draws its references as: each one's name and
+/// its LaTeX.
+fn drawn_as(doc: &Document, name: &str) -> Vec<(String, String)> {
+    let (v, root) = view(doc, DisplayFlags::default());
+    let FlatDastElement::Element { children, .. } = element(&root, &v, doc, name) else {
+        panic!("an error box");
+    };
+    children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(e.id),
+            FlatDastContent::Text(_) => None,
+        })
+        .map(|id| match &root.elements[&id] {
+            FlatDastElement::Element { name, data, .. } => (
+                name.clone(),
+                data.props
+                    .get("latex")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+            ),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        })
+        .collect()
+}
+
+/// A value the current core makes a math of where a reference names it is
+/// drawn as a math, though the cells core holds a number: a circle's
+/// radius and diameter, a segment's length, a list operator's entry (its
+/// `listEntryComponentType`), the entry keeping the list's digits. A
+/// point's coordinate, a number there too, stays one, and so does a
+/// number list's entry (CORE-REQUESTS row 117).
+#[test]
+fn a_value_the_current_core_makes_a_math_of_is_drawn_as_a_math() {
+    let doc = load(
+        r#"<graph><circle name="c" radius="3/2"/><lineSegment name="s" slope="1" length="4"/>
+             <point name="P">(1,2)</point></graph>
+           <numberList name="growth">1.05 1.03 1.08 0.97</numberList>
+           <cumulativeProduct name="total" displayDigits="4">$growth</cumulativeProduct>
+           <p name="maths">$c.radius $c.diameter $s.length $total[4]</p>
+           <p name="numbers">$P.x $growth[2]</p>"#,
+    )
+    .unwrap();
+    let maths = drawn_as(&doc, "maths");
+    assert_eq!(
+        maths.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+        ["math", "math", "math", "math"]
+    );
+    assert_eq!(maths[0].1, "1.5");
+    assert_eq!(maths[3].1, "1.133");
+    let numbers = drawn_as(&doc, "numbers");
+    assert_eq!(
+        numbers.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+        ["number", "number"]
+    );
+}
+
+/// A label written in a caption, a title or code text labels nothing: it is
+/// drawn where it is written, as DoenetViewer draws it.
+#[test]
+fn a_label_in_a_caption_title_or_code_text_is_drawn_in_place() {
+    for (tag, wrap) in [
+        ("caption", "<figure>{}<p>z</p></figure>"),
+        ("title", "<section>{}</section>"),
+        ("c", "<p>{}</p>"),
+        ("tag", "<p>{}</p>"),
+        ("attr", "<p>{}</p>"),
+    ] {
+        let src = wrap.replace(
+            "{}",
+            &format!(r#"<{tag} name="x"><label name="l">Lab</label> more</{tag}>"#),
+        );
+        let doc = load(&src).unwrap();
+        let (view, root) = view(&doc, DisplayFlags::default());
+        let label = element_id(&root, &view, &doc, "l");
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "x") else {
+            panic!("{tag}: an error box");
+        };
+        assert!(
+            matches!(children.first(), Some(FlatDastContent::Element(e)) if e.id == label),
+            "{tag}: its label is drawn first, in place: {children:?}"
+        );
+    }
+}
+
+/// A function drawn in text is its formula, typeset inline
+/// (function.text, CORE-REQUESTS row 123), not a math with no LaTeX,
+/// which the prototype typeset as the word `undefined`. Its formula is
+/// read here where something reads it (`$f.formula`); one nothing else
+/// reads is live too (row 130, below).
+#[test]
+fn a_function_in_text_is_drawn_as_its_formula() {
+    let doc = load(
+        r#"<p><function name="f">x^2+1</function></p><p>$f.formula</p>
+           <graph><function name="g">2x</function></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let f = props(element(&root, &v, &doc, "f"));
+    assert_eq!(f["latex"], Value::from("x^{2} + 1"));
+    assert_eq!(f["renderMode"], Value::from("inline"));
+    // In a graph it is its curve, as before.
+    let g = props(element(&root, &v, &doc, "g"));
+    assert!(g.contains_key("numericalVertices") && !g.contains_key("latex"));
+}
+
+/// A derivative drawn in text is its formula too (CORE-REQUESTS row 143):
+/// `2 x` for x², where it was sent with no props, an empty math.
+#[test]
+fn a_derivative_in_text_is_drawn_as_its_formula() {
+    let doc = load(
+        r#"<function name="f" variable="x">x^2</function><p><derivative name="d">$f</derivative></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let d = props(element(&root, &v, &doc, "d"));
+    assert_eq!(d["latex"], Value::from("2 x"));
+    assert_eq!(d["renderMode"], Value::from("inline"));
+}
+
+/// An element the author named in a matrix input's label keeps its name as
+/// its html id, as one in another input's label does (#3348), though the
+/// names of a matrix input's children are its rows'.
+#[test]
+fn a_named_element_in_a_matrix_inputs_label_keeps_its_name() {
+    let doc = load(
+        r#"<p><booleanInput name="bi"><label>Keep <insert name="i1">B</insert></label></booleanInput></p>
+<p><matrixInput name="mxi"><label>Matrix <insert name="i2">E</insert></label></matrixInput></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for name in ["i1", "i2"] {
+        let FlatDastElement::Element { data, .. } = element(&root, &view, &doc, name) else {
+            panic!("{name}: an error box");
+        };
+        assert_eq!(data.html_id.as_deref(), Some(name));
+    }
+}
+
+/// An image in a graph is drawn at its anchor, which a drag moves, as
+/// wide in the graph's units as its width written in pixels, else that
+/// percent of the graph's width, else its size's, as the current core's
+/// `widthForGraph` (CORE-REQUESTS row 72).
+#[test]
+fn an_image_in_a_graph_has_an_anchor_and_a_width_for_the_graph() {
+    let doc = load(
+        r#"<graph xMin="-10" xMax="30"><image name="s" source="a.png" anchor="(-5,-4)" size="small"/><image name="p" source="a.png" width="40%"/><image name="x" source="a.png" width="3"/><image name="m" source="a.png"/></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let width =
+        |name: &str| props(element(&root, &v, &doc, name))["widthForGraph"]["size"].as_f64();
+    assert_eq!(width("s"), Some(12.0));
+    assert_eq!(width("p"), Some(16.0));
+    assert_eq!(width("x"), Some(3.0));
+    assert_eq!(width("m"), Some(20.0));
+    assert_eq!(
+        props(element(&root, &v, &doc, "s"))["numericalAnchor"],
+        serde_json::json!([-5.0, -4.0])
+    );
+}
+
+/// A legend sends its corner, lower-cased, and whether it is boxed; with
+/// `displayClosedSwatches` a closed shape's entry is a rectangle swatch
+/// in its style, filled as it is, paired apart from the lines, as the
+/// current core's `Legend.js` (CORE-REQUESTS row 21).
+#[test]
+fn a_legend_sends_its_position_and_box_and_a_closed_shapes_rectangle_swatch() {
+    let doc = load(
+        r#"<graph><line through="(0,0) (1,1)"/><circle styleNumber="2" filled/>
+             <legend name="lg" position="lowerLeft" boxed displayClosedSwatches>
+               <label>line</label><label>circle</label></legend></graph>
+           <graph><line through="(0,0) (1,1)"/><circle styleNumber="2" filled/>
+             <legend name="plain"><label>line</label><label>circle</label></legend></graph>
+           <p name="t">$lg.position $lg.boxed $plain.position $plain.boxed</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let t = doc.resolve_path("t").unwrap();
+    assert_eq!(doc.rendered_text(t), "lowerleft true upperright false");
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let lg = props(element(&root, &v, &doc, "lg"));
+    assert_eq!(lg["position"], "lowerleft");
+    assert_eq!(lg["boxed"], true);
+    let swatches: Vec<&str> = lg["legendElements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["swatchType"].as_str().unwrap())
+        .collect();
+    assert_eq!(swatches, ["line", "rectangle"]);
+    assert_eq!(lg["legendElements"][1]["filled"], true);
+    let plain = props(element(&root, &v, &doc, "plain"));
+    assert_eq!(plain["position"], "upperright");
+    assert_eq!(plain["boxed"], false);
+    let swatches: Vec<&str> = plain["legendElements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["swatchType"].as_str().unwrap())
+        .collect();
+    assert_eq!(swatches, ["line", "line"]);
+}
+
+/// The LaTeX typed into a math input is saved with its edit: after a
+/// reload its field shows it as typed, not the value's own LaTeX, while
+/// the value is still that edit; once the value changes otherwise, the
+/// value's LaTeX (CORE-REQUESTS row 92).
+#[test]
+fn a_math_inputs_typed_latex_comes_back_after_a_reload() {
+    let src =
+        r#"<mathInput name="mi" prefill="x"/><updateValue name="uv" target="$mi" newValue="y"/>"#;
+    let mut doc = load(src).unwrap();
+    let mi = doc.resolve_path("mi").unwrap();
+    let typed = r"\frac{x2x^{2}}{3}";
+    let h = doc.parse_math_latex_for(mi, typed).unwrap();
+    let id = doc.typed_text(typed);
+    doc.act(mi, "updateImmediateValue", &[h, id]);
+    doc.act(mi, "updateValue", &[]);
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    let (v, root) = view(&fresh, DisplayFlags::default());
+    let p = props(element(&root, &v, &fresh, "mi"));
+    assert_eq!(p["rawRendererValue"], typed);
+    assert_ne!(p["latex"], typed);
+    // The value changed from elsewhere: its own LaTeX.
+    let uv = fresh.resolve_path("uv").unwrap();
+    fresh.act(uv, "updateValue", &[]);
+    let (v, root) = view(&fresh, DisplayFlags::default());
+    let p = props(element(&root, &v, &fresh, "mi"));
+    assert_eq!(p["rawRendererValue"], p["latex"]);
+    assert_eq!(p["text"], "y");
+}
+
+/// CORE-REQUESTS row 22: `maskLabel` on a graphical object and on a
+/// label drawn alone, a stand-alone label's `anchor` read by reference,
+/// and a curve's `<bezierControls alwaysVisible>`, each loading quietly
+/// and sent as the current core sends it.
+#[test]
+fn a_masked_label_an_anchored_label_and_always_visible_controls_are_sent() {
+    let doc = load(
+        r#"<graph decorative>
+             <point name="P" maskLabel>(1,2)<label>A</label></point>
+             <line name="L" maskLabel through="(0,0) (1,1)"><label>L</label></line>
+             <point name="Q">(3,4)<label>B</label></point>
+             <label name="l" maskLabel anchor="(1,2)">hi</label>
+             <curve name="c" through="(0,0) (1,1) (2,0)"><bezierControls alwaysVisible/></curve>
+             <curve name="d" through="(0,0) (1,1) (2,0)"/>
+           </graph>
+           <p name="t">$l.anchor</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let t = doc.resolve_path("t").unwrap();
+    assert_eq!(doc.rendered_text(t), "(1, 2)");
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for name in ["P", "L", "l"] {
+        assert_eq!(
+            props(element(&root, &v, &doc, name))["maskLabel"],
+            true,
+            "{name}"
+        );
+    }
+    assert!(
+        props(element(&root, &v, &doc, "Q"))
+            .get("maskLabel")
+            .is_none()
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "l"))["numericalAnchor"],
+        serde_json::json!([1.0, 2.0])
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "c"))["bezierControlsAlwaysVisible"],
+        true
+    );
+    assert!(
+        props(element(&root, &v, &doc, "d"))
+            .get("bezierControlsAlwaysVisible")
+            .is_none()
+    );
+}
+
+/// A reference that is a math over a number (a segment's length, CORE-
+/// REQUESTS row 117) is rounded inside an `<m>` and a label's LaTeX as it is
+/// drawn on its own, and as a number referred to there is.
+#[test]
+fn a_math_over_a_number_in_notation_is_rounded_as_drawn() {
+    let doc = load(
+        r#"<graph><legend name="lg"><label><m>A = $sideA.length</m></label></legend><lineSegment name="sideA" endpoints="(1,2) (3,4)" /></graph>
+<p><m name="m1">A = $sideA.length</m></p><p name="p1">$sideA.length</p><p><m name="m2">$n</m></p><number name="n">2.8284271247461903</number>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "m1"))["latex"], "A = 2.83");
+    assert_eq!(props(element(&root, &v, &doc, "m2"))["latex"], "2.83");
+    let p1 = element(&root, &v, &doc, "p1");
+    let shown = serde_json::to_string(&root.elements).unwrap();
+    assert!(shown.contains(r#""latex":"2.83""#), "{p1:?}");
+    let lg = props(element(&root, &v, &doc, "lg"));
+    assert_eq!(
+        lg["legendElements"][0]["label"]["value"], r"\(A = 2.83\)",
+        "{lg:?}"
+    );
+}
+
+/// A graph's short description that names a point is sent again when the
+/// point moves: the view reads what its text shows (CORE-REQUESTS row 69).
+#[test]
+fn a_short_description_naming_a_point_follows_it() {
+    let mut doc = load(
+        r#"<graph name="g"><shortDescription>A graph of the point $p</shortDescription><point name="p"/></graph>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let g = doc.resolve_path("g").unwrap();
+    let id = v.id_of(g).unwrap();
+    assert_eq!(
+        props(&root.elements[&id])["shortDescription"],
+        "A graph of the point (0, 0)"
+    );
+    let p = doc.resolve_path("p").unwrap();
+    let x = doc.prop_cells(p, "x").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: x,
+        value: 3.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    let changed = &diff.elements[&id];
+    let said = match (&changed.changed_state, &changed.new_flat_dast_element) {
+        (Some(state), _) => state["shortDescription"].clone(),
+        (None, Some(whole)) => props(whole)["shortDescription"].clone(),
+        _ => panic!("the graph changes"),
+    };
+    assert_eq!(said, Value::from("A graph of the point (3, 0)"));
+}
+
+/// A function's curve is broken where it jumps across a pole, as
+/// JSXGraph's adaptive plot breaks it (CORE-REQUESTS row 29): `1/x` is
+/// sent with one gap, a null vertex, between its two branches; a steep
+/// line is sent whole.
+#[test]
+fn a_function_curve_is_broken_at_a_pole() {
+    let doc = load(
+        r#"<graph><function name="f">1/x</function><function name="g">1000x</function></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let gaps = |name: &str| -> Vec<usize> {
+        let p = props(element(&root, &v, &doc, name));
+        let vs = p["numericalVertices"].as_array().unwrap().clone();
+        vs.iter()
+            .enumerate()
+            .filter(|(_, v)| v[0].is_null())
+            .map(|(i, _)| i)
+            .collect()
+    };
+    assert_eq!(gaps("f"), vec![100]);
+    assert!(gaps("g").is_empty());
+}
+
+/// A function in text that nothing else reads is drawn as its formula
+/// (function.text, CORE-REQUESTS 130): its formula is an output there,
+/// though a function is rendered only in a graph; its samples are not.
+#[test]
+fn a_function_in_text_nothing_reads_sends_its_formula() {
+    let doc = load(r#"<p><function name="f">x</function></p><p><piecewiseFunction name="g"><function domain="(-inf,0)">-x</function><function domain="[0,inf)">x^2</function></piecewiseFunction></p>"#)
+        .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let f = props(element(&root, &view, &doc, "f"));
+    assert_eq!(f.get("latex"), Some(&serde_json::json!("x")));
+    assert_eq!(f.get("renderMode"), Some(&serde_json::json!("inline")));
+    let g = props(element(&root, &view, &doc, "g"));
+    assert_ne!(g.get("latex"), Some(&serde_json::json!("＿")), "{g:?}");
+}
+
+/// A number that is no number shows `NaN` in math notation, as the
+/// current core writes it; a math with no value is blank.
+#[test]
+fn a_nan_shows_as_nan_in_math_and_notation() {
+    let doc = load(
+        r#"<function name="g" symbolic="false">x^2</function><p><m name="m1">g(a) = $$g(a)</m></p>
+<p><math name="e"/></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "m1"))["latex"], "g(a) = NaN");
+    assert_eq!(props(element(&root, &v, &doc, "e"))["latex"], "\u{ff3f}");
+}
+
+/// A reference to a `<description>` written in an input describes the
+/// input, as `<description extend="$d"/>` would (#4134,
+/// description.setup): a math, text or choice input names it as its
+/// description element, and reads none of it as its value.
+#[test]
+fn a_reference_to_a_description_in_an_input_describes_it() {
+    let doc = load(
+        r#"<setup><description name="d"><p>A long description</p></description></setup>
+<mathInput name="mi"><shortDescription>sd</shortDescription>$d</mathInput>
+<textInput name="ti"><shortDescription>sd</shortDescription>$d</textInput>
+<choiceInput name="ci"><shortDescription>sd</shortDescription>$d<choice>a</choice><choice>b</choice></choiceInput>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for n in ["mi", "ti", "ci"] {
+        let p = props(element(&root, &view, &doc, n));
+        assert!(p.contains_key("descriptionElementId"), "{n}: {p:?}");
+        assert_eq!(p.get("shortDescription"), Some(&Value::from("sd")), "{n}");
+    }
+}
+
+/// An `<md>`'s rows are its `<mrow>`s and a repeat's, each a row of its
+/// own (CORE-REQUESTS 156), as the current core draws them, not the
+/// repeat's rows joined as a list.
+#[test]
+fn an_md_draws_a_repeats_mrows_as_rows() {
+    let doc = load(
+        r#"<md name="m"><mrow>a</mrow><repeat for="0.5 0.7" valueName="x" indexName="i"><mrow>x_{<number>$i - 1</number>} &amp; = $x</mrow></repeat></md>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let m = props(element(&root, &v, &doc, "m"));
+    assert_eq!(
+        m["latex"],
+        Value::from("\\notag a\\\\\\notag x_{0} & = 0.5\\\\\\notag x_{1} & = 0.7")
+    );
+}
+
+/// An evaluate of a symbolic function at a blank puts the blank in (`＿^{2}
+/// + 1`, CORE-REQUESTS 160), as the current core does.
+#[test]
+fn an_evaluate_at_a_blank_puts_the_blank_in() {
+    let doc = load(
+        r#"<function name="f">x^2+1</function><mathInput name="mi"/><p><evaluate name="ev" function="$f" input="$mi"/></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let ev = props(element(&root, &v, &doc, "ev"));
+    assert_eq!(ev["latex"], Value::from("＿^{2} + 1"));
+}
+
+/// A math, or an operator over math, is typeset as its `renderMode` says,
+/// `display` or `inline`, as the current core's; a copy as what it copies.
+#[test]
+fn a_maths_and_an_operators_render_mode_is_shown() {
+    let doc = load(
+        r#"<p><math name="md" renderMode="display">x+1</math><math name="mi">x</math>
+           <abs name="ad" renderMode="display">x</abs><sum name="si"><math>x</math><math>y</math></sum>
+           <round name="rd" renderMode="Display">x</round><math name="mc" extend="$md"/></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| props(element(&root, &view, &doc, name))["renderMode"].clone();
+    assert_eq!(prop("md"), "display");
+    assert_eq!(prop("mi"), "inline");
+    assert_eq!(prop("ad"), "display");
+    assert_eq!(prop("si"), "inline");
+    assert_eq!(prop("rd"), "display");
+    assert_eq!(prop("mc"), "display");
+}
+
+/// A name after a point-valued prop selects of that point (#3163): a
+/// line's point's `coords` and `xs[1]`, a vector's head's `xs`; and a
+/// slider of numbers draws its numbers as ticks, not as children.
+#[test]
+fn a_name_after_a_point_valued_prop_selects_of_the_point() {
+    let doc = load(
+        r#"<graph><line name="l" through="(1,2) (3,4)"/><vector name="v" head="(3,4)" tail="(1,1)"/></graph>
+<p name="p">$l.points[1].coords $l.points[1].xs[1] $l.points[2].y</p><p name="q">$v.head.xs $v.head.y</p>
+<slider name="s"><number>1</number><number>5</number></slider>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(1, 2) 1 4"
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("q").unwrap()), "3, 4 4");
+    let (_v, root) = view(&doc, DisplayFlags::default());
+    let names = shown(&root);
+    let at = names.iter().position(|n| n == "slider").unwrap();
+    assert_ne!(
+        names.get(at + 1).map(String::as_str),
+        Some("number"),
+        "{names:?}"
+    );
+}
+
+/// A section's credit shows the digits it asks where a reference reads
+/// it, as an answer's does (`displayDigitsForCreditAchieved`, #3760).
+#[test]
+fn a_sections_credit_shows_its_digits() {
+    let mut doc = load(
+        r#"<booleanInput name="b1"/><section name="s" displayDigitsForCreditAchieved="2"><answer name="a"><award><when>$b1</when></award></answer><answer>y</answer><answer>z</answer></section>
+        <p name="t">$s.creditAchieved $s.percentCreditAchieved</p>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    let b = doc.resolve_path("b1").unwrap();
+    let cell = doc.prop_cells(b, "value").unwrap()[0];
+    doc.request(&[Request { cell, value: 1.0 }]);
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = element(&root, &v, &doc, "t");
+    let FlatDastElement::Element { children, .. } = t else {
+        panic!("an error box")
+    };
+    let texts: Vec<_> = children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(props(&root.elements[&e.id])["text"].clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts, [Value::from("0.33"), Value::from("33")]);
+}
+
+/// An index after a conditional with an `<else>`, or after a select that
+/// picks one, reads into what it shows when every branch shows one
+/// component of types that join (#3163); a select of several still picks
+/// an item.
+#[test]
+fn an_index_after_a_choice_of_one_reads_into_what_it_shows() {
+    let text = |src: &str| {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| !d.code.starts_with("cells-")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        text(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><point>(3,4)</point></else></conditionalContent><p name="p">$cc[2]</p>"#
+        ),
+        "4"
+    );
+    let picked = text(
+        r#"<select name="s"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select><p name="p">$s[2]</p>"#,
+    );
+    assert!(picked == "2" || picked == "4", "{picked}");
+    assert_eq!(
+        text(
+            r#"<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><p name="p">$s[2]</p>"#
+        ),
+        "(1, 2)"
+    );
+}
+
+/// A second index reads inside the entry a math holds, a tuple of tuples
+/// indexed twice (#3163).
+#[test]
+fn a_math_holding_a_tuple_of_tuples_is_indexed_twice() {
+    let doc = load(r#"<math name="m">((1,2),(3,4))</math><p name="p">$m[2][1] $m[1][2] $m[2]</p>"#)
+        .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "3 2 (3, 4)"
+    );
+}
+
+/// A name inside a list is reached through the list's extend, which
+/// holds no components of its own (#3163).
+#[test]
+fn a_name_in_a_list_is_reached_through_its_extend() {
+    let doc = load(
+        r#"<list name="l"><math name="h">x</math> 2</list><list name="e" extend="$l"/><p name="p">$e.h</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "x");
+}
+
+/// What the renderers read of a graphical object's label and drag is
+/// accepted and sent: an endpoint's label style and mask, a parabola's,
+/// and whether a polygon's coordinates show while it is dragged.
+#[test]
+fn label_and_drag_settings_are_sent_on_more_graphical_types() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription>
+           <endpoint name="e" applyStyleToLabel maskLabel showCoordsWhenDragging="false" labelIsName>(1,2)</endpoint>
+           <parabola name="q" applyStyleToLabel maskLabel showCoordsWhenDragging="false" labelIsName/>
+           <polygon name="g" vertices="(0,0) (1,0) (0,1)" showCoordsWhenDragging="false"/>
+           <polygon name="h" vertices="(0,0) (1,0) (0,1)"/></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for n in ["e", "q"] {
+        let p = props(element(&root, &v, &doc, n));
+        assert_eq!(p["applyStyleToLabel"], Value::Bool(true), "{n}");
+        assert_eq!(p["maskLabel"], Value::Bool(true), "{n}");
+        assert_eq!(p["showCoordsWhenDragging"], Value::Bool(false), "{n}");
+    }
+    assert_eq!(
+        props(element(&root, &v, &doc, "g"))["showCoordsWhenDragging"],
+        Value::Bool(false)
+    );
+    assert!(
+        props(element(&root, &v, &doc, "h"))
+            .get("showCoordsWhenDragging")
+            .is_none()
+    );
+}
+
+/// A math's `list` among a list's pieces contributes its entries, one
+/// item each, when the math holds them (#3163).
+#[test]
+fn a_maths_list_among_pieces_is_its_entries() {
+    let doc = load(
+        r#"<list name="g"><math>(1,2)</math><math>(3,4)</math></list><list name="p" type="number">$g[1].list $g[2].list</list>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "1, 2, 3, 4"
+    );
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(shown(&root).iter().filter(|n| *n == "number").count(), 4);
+}
+
+/// A `<sequence>` whose length a value gives is, where a value is read, the
+/// list of its values, as a repeat is (#4176, #3822).
+#[test]
+fn a_sequence_whose_length_a_value_gives_is_its_values() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="3"/><p name="p"><sum><sequence length="$n"/></sum> <mean><sequence length="$n"/></mean></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "6 2");
+}
+
+/// A min, a max, a median, a variance and a standard deviation of numbers
+/// are numbers, a sum of none 0, the others of none blank (#4176).
+#[test]
+fn reductions_of_a_sequences_values_are_numbers() {
+    let text = |n: &str| {
+        let doc = load(&format!(
+            r#"<mathInput name="n" prefill="{n}"/><p name="p"><sum><sequence length="$n"/></sum>|<max><sequence length="$n"/></max>|<median><sequence length="$n"/></median>|<variance><sequence length="$n"/></variance>|<standardDeviation><sequence length="$n"/></standardDeviation></p>"#
+        ))
+        .unwrap();
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(text("2"), "3|2|1.5|0.5|0.707");
+    assert_eq!(text("0"), "0|＿|＿|＿|＿");
 }

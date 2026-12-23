@@ -3,47 +3,7 @@
 //! over it, as the JavaScript core's `styleNumber` and `selectedStyle`.
 
 use super::*;
-use crate::style::{Key, Scope, Style, StyleTables, parse_value};
-
-/// The style keys a component may set on itself (`STYLE_OVERRIDE_CATEGORIES`
-/// in `style.ts`): its marker, line and fill keys that are neither a
-/// color nor an opacity a contrast check reads. A type takes those of its
-/// categories as presentation attributes.
-const OVERRIDES: [Key; 8] = [
-    Key::MarkerStyle,
-    Key::MarkerSize,
-    Key::MarkerFilled,
-    Key::LineStyle,
-    Key::LineWidth,
-    Key::FillOpacity,
-    Key::FillPatternOpacity,
-    Key::FillStyle,
-];
-
-/// The values a keyword override takes, lowercased; another is ignored.
-fn valid(key: Key, value: &str) -> bool {
-    match key {
-        Key::MarkerStyle => matches!(
-            value,
-            "circle"
-                | "square"
-                | "triangle"
-                | "triangleup"
-                | "triangledown"
-                | "triangleleft"
-                | "triangleright"
-                | "diamond"
-                | "cross"
-                | "plus"
-        ),
-        Key::LineStyle => matches!(value, "solid" | "dashed" | "dotted"),
-        Key::FillStyle => matches!(
-            value,
-            "solid" | "horizontal" | "vertical" | "diagonal" | "backdiagonal" | "dots" | "diamonds"
-        ),
-        _ => true,
-    }
-}
+use crate::style::{OVERRIDES, Scope, Style, StyleTables, checked_value};
 
 /// Styles, as a reader resolves them.
 impl Document {
@@ -81,11 +41,11 @@ impl Document {
                 if let Some(v) = self.own_style_number(r, &mut reads) {
                     // Style 0 draws no graphics: a 0 written on what draws
                     // in a style's colors, or around it, is read as if it
-                    // weren't written (INHERITANCE-1.5).
-                    if v == 0.0 && graphical {
-                        break;
+                    // weren't written (INHERITANCE-1.5): its referent's,
+                    // then its container's, decides.
+                    if v != 0.0 || !graphical {
+                        return (v, reads);
                     }
-                    return (v, reads);
                 }
                 k = self.components.referent(r);
             }
@@ -94,14 +54,20 @@ impl Document {
         (if graphical { 1.0 } else { 0.0 }, reads)
     }
 
-    /// `styleNumber` as `k` writes it, rounded as an integer attribute is.
+    /// `styleNumber` as `k` has it: its cell where it has one that holds a
+    /// value (ADR 0126: one a reference gives, or that a reference reads,
+    /// is the whole walk's), else what it writes, a literal, rounded as an
+    /// integer attribute is. A constant nothing reads holds no value
+    /// (ADR 0123).
     fn own_style_number(&self, k: CompIdx, reads: &mut Vec<CellIdx>) -> Option<f64> {
         if let Some(pi) = self.component_type(k).prop_index("styleNumber")
             && let Some(&cell) = self.comp_cells(k).get(pi)
         {
             reads.push(cell);
             let v = self.cells[cell.index()];
-            return (!v.is_nan()).then_some(v.round());
+            if !v.is_nan() {
+                return Some(v.round());
+            }
         }
         let text = self.attr_text(k, "styleNumber")?;
         text.trim()
@@ -111,10 +77,40 @@ impl Document {
             .map(f64::round)
     }
 
+    /// The style tables: the load's, with the reader's overrides over
+    /// them where there are any.
+    fn style_tables(&self) -> &StyleTables {
+        self.reader_styles.as_deref().unwrap_or(&self.loaded.styles)
+    }
+
+    /// Give the reader's style overrides (`styleOverrides`,
+    /// INHERITANCE-1.13): `json` as the host gives them, `{ palette?,
+    /// styles? }`, the last layer of every scope's table; none, `null` or
+    /// nothing to override clears them. Error for JSON that doesn't parse.
+    pub fn set_style_overrides(&mut self, json: Option<&str>) -> Result<(), String> {
+        let parsed = match json {
+            Some(text) => {
+                let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+                crate::style::ReaderOverrides::of(&v)
+            }
+            None => None,
+        };
+        self.reader_styles = parsed.map(|r| std::sync::Arc::new(r.over(&self.loaded.styles)));
+        // A style's words, read through a reference, follow the reader's
+        // styles too (ADR 0126, decision 2).
+        if !self.built.program.style_texts.is_empty() {
+            let tables = self.style_tables().clone();
+            let built = &mut self.built;
+            built.program.restyle(&tables, &mut built.sym);
+            self.recompute();
+        }
+        Ok(())
+    }
+
     /// The scope whose table styles `c`: that of its nearest ancestor that
     /// is one.
     fn style_scope(&self, c: CompIdx) -> Scope {
-        let tables: &StyleTables = &self.loaded.styles;
+        let tables: &StyleTables = self.style_tables();
         let mut at = self.parent(c);
         while let Some(p) = at {
             let node = self.components.dast_node[p.index()];
@@ -140,7 +136,7 @@ impl Document {
         while let Some(r) = k {
             let n = self.components.dast_node[r.index()];
             if n != crate::dast::NodeId::NONE
-                && let Some(h) = self.loaded.styles.heading_colors(n)
+                && let Some(h) = self.style_tables().heading_colors(n)
             {
                 return Some(h.to_string());
             }
@@ -161,12 +157,12 @@ impl Document {
             let mut k = Some(c);
             while let Some(r) = k {
                 if let Some(text) = self.attr_text(r, key.name()) {
-                    let val = parse_value(key, &text, false);
-                    let ok = match &val {
-                        crate::style::Val::Str(s) => valid(key, s),
-                        _ => true,
-                    };
-                    if ok {
+                    // A value it can't take is an error at load, and the
+                    // style keeps its own (DIAGNOSTICS-2.8); one written
+                    // empty is read as not written.
+                    if !text.trim().is_empty()
+                        && let Ok(val) = checked_value(key, &text, false)
+                    {
                         over.set(key, val, None);
                     }
                     break;

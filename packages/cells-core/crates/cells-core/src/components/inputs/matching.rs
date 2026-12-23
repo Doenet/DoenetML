@@ -41,13 +41,17 @@ component! {
     /// submitted. `creditAchievedIfSubmit` is the credit the matches earn;
     /// `credit` what the last submit took of it (0 when hand graded).
     tags: ["matching"],
-    flags: [container, worked],
+    flags: [container, worked, hides_authored_order],
+    needs: Label,
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
     child_types { response: MatchResponse }
     submit: Copies(creditAchievedIfSubmit, credit),
     sequence: [premiseOrder, matchState, currentResponses, submittedResponses]
         written [matchState, submittedResponses],
     props {
+        // The digits its credit shows where it is referenced (ADR 0124,
+        // `credit_digits`).
+        displayDigitsForCreditAchieved: echo("3"),
         numPremises: by_planner,
         numResponses: by_planner { read_by_action },
         // Rendered: a renderer names a response by its place shown, which
@@ -75,12 +79,22 @@ component! {
         disabled: by_planner { rendered, read_by_action, boolean },
         handGraded: by_planner { boolean, read_by_action },
         responded: by_planner { boolean },
+        // Whether it shows its correctness and colors it
+        // (answer.show-correctness, answer.color-correctness): its own,
+        // else its container's (INHERITANCE-1.5).
+        showCorrectness: by_planner { boolean, rendered },
+        colorCorrectness: by_planner { boolean, rendered },
+        colorCorrectnessWritten: by_planner { private, boolean },
     }
     alternate_names {
         // The current core's name for `credit`.
         creditAchieved: credit,
     }
+    // What its Check Work button says, as written.
+    presentation { submitLabel }
     attributes {
+        // The digits its credit shows where a reference reads it.
+        displayDigitsForCreditAchieved: Text,
         matchPartial: Bool(true),
         shuffleOrder: Bool(true),
         allowMultipleMatches: Bool(false),
@@ -91,6 +105,8 @@ component! {
         maxNumAttempts: Value,
         disabled: Flag(false),
         handGraded: Flag(false),
+        showCorrectness: OptFlag,
+        colorCorrectness: OptFlag,
     }
     actions { submitAnswer: submit, setMatch: set_match, clearMatches: clear_matches }
     params {
@@ -105,6 +121,7 @@ component! {
 
 /// `<premise>`: an item a student matches, its content shown.
 pub(crate) mod premise {
+    use crate::compile::api::*;
     use crate::components::define::*;
 
     component! {
@@ -116,10 +133,27 @@ pub(crate) mod premise {
         flags: [container],
         props {
             hide: display,
+            // Its content's text joined, as its slot names it.
+            text: by_planner { text, derived },
         }
         attributes {
             matches: Entries,
         }
+        planner: Plan(plan),
+    }
+
+    /// Its text, its content's joined, where the document reads it (ADR 0127).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned { text });
+        Ok(wiring)
     }
 }
 
@@ -153,7 +187,11 @@ pub(crate) mod group {
         child_types { response: MatchResponse }
         props {
             hide: display,
+            // Attributes read back as the current core shows them (ADR 0124).
+            rendered: echo("true"),
+            asList: echo("true"),
         }
+        presentation { rendered, asList }
     }
 }
 
@@ -374,7 +412,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .iter()
             .map(|&p| {
                 wiring.hidden(Source::computed(
-                    OpSpec::Sym(SymKind::NumberAsMath),
+                    OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
                     vec![p],
                 ))
             })
@@ -425,16 +463,25 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let id = ctx.intern(t);
         Source::Leaf(Leaf::GivenText(Some(id))).into()
     };
+    let check = if attrs.showItemFeedback && !hand_graded {
+        wrong_matches(&mut wiring, &mask_ports, &correct, &premise_active)
+    } else {
+        Vec::new()
+    };
+    let correctness = ctx.correctness(
+        (attrs.showCorrectness, attrs.colorCorrectness),
+        (at.showCorrectness, at.colorCorrectnessWritten),
+    );
     let (item_feedback, num_item_feedback) = item_feedback(
-        ctx,
         &mut wiring,
         ItemFeedbackOf {
+            shows: correctness.show.clone(),
             show: attrs.showItemFeedback && !hand_graded,
-            masks: &mask_ports,
-            correct: &correct,
-            active: &premise_active,
+            check,
             order: draws.is_some().then_some(premise_order.as_slice()),
             empty,
+            num_submissions: at.numSubmissions,
+            just_submitted: at.justSubmitted,
         },
     );
     let bool_wire = |b: bool| Wire::constant(if b { 1.0 } else { 0.0 });
@@ -465,63 +512,73 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         disabled: Source::computed(OpSpec::Max, vec![disabled_attr, out_of_attempts]).into(),
         handGraded: bool_wire(hand_graded),
         responded: Wire::own(at.responseHasBeenSubmitted),
+        showCorrectness: correctness.show.into(),
+        colorCorrectness: correctness.color.into(),
+        colorCorrectnessWritten: correctness.color_written.into(),
     });
     Ok(wiring)
 }
 
-/// What a matching's item feedback is made of.
-struct ItemFeedbackOf<'a> {
+/// What a matching's (or a card sort's) item feedback is made of.
+pub(super) struct ItemFeedbackOf<'a> {
     /// `showItemFeedback`, and not hand graded.
-    show: bool,
-    /// Each premise's matches, a mask, in the order written.
-    masks: &'a [Port],
-    /// Each premise's correct matches, a mask.
-    correct: &'a [u64],
-    /// Whether each premise takes part.
-    active: &'a [Port],
+    pub(super) show: bool,
+    /// Whether it shows correctness (its `showCorrectness`).
+    pub(super) shows: Source,
+    /// Whether each premise (card), in the order written, is to be
+    /// checked, once submitted.
+    pub(super) check: Vec<Port>,
     /// The premise shown at each place, when the order is drawn.
-    order: Option<&'a [Port]>,
+    pub(super) order: Option<&'a [Port]>,
     /// A constant 0.
-    empty: Port,
+    pub(super) empty: Port,
+    /// The component's `numSubmissions` and `justSubmitted`.
+    pub(super) num_submissions: Port,
+    pub(super) just_submitted: Port,
 }
 
-/// A matching's item feedback (#3349), as the current core's: the places
-/// shown of the premises matched to other than their correct responses,
-/// a list, and how many. Empty unless `showItemFeedback`, correctness
-/// shown, not hand graded, submitted, and nothing changed since
-/// (`justSubmitted`). The matches are then the submitted ones. A
-/// premise matched to nothing is never marked, which would tell a
-/// distractor.
-fn item_feedback(
-    ctx: &mut PlanCtx<'_, '_>,
+/// Whether each premise of a matching is to be checked: matched to other
+/// than its correct responses, and matched to something (a premise
+/// matched to nothing is never marked, which would tell a distractor),
+/// and taking part.
+fn wrong_matches(
     wiring: &mut ElemWiring,
-    of: ItemFeedbackOf<'_>,
-) -> (Wire, Wire) {
-    let empty_list =
-        || -> Wire { Source::computed(OpSpec::Sym(SymKind::MaskList), vec![of.empty]).into() };
-    let n = of.masks.len();
-    if !of.show || n == 0 {
-        return (empty_list(), Wire::constant(0.0));
-    }
-    let shows = ctx.shows_correctness();
-    if matches!(shows, Source::Leaf(Leaf::Const(v)) if v == 0.0) {
-        return (empty_list(), Wire::constant(0.0));
-    }
-    let at = Props::PORTS;
-    // Whether each premise, in the order written, is to be checked.
-    let check: Vec<Port> = (0..n)
+    masks: &[Port],
+    correct: &[u64],
+    active: &[Port],
+) -> Vec<Port> {
+    (0..masks.len())
         .map(|k| {
-            let mask = of.masks[k];
-            let right = wiring.hidden(Source::computed_k(OpSpec::Eq, mask, of.correct[k] as f64));
+            let mask = masks[k];
+            let right = wiring.hidden(Source::computed_k(OpSpec::Eq, mask, correct[k] as f64));
             let wrong = wiring.hidden(Source::computed(OpSpec::Not, vec![right]));
             let matched = wiring.hidden(Source::op(
                 OpSpec::Lt,
                 vec![Arg::Const(0.0), Arg::Own(mask)],
             ));
             let both = wiring.hidden(Source::computed(OpSpec::Mul, vec![wrong, matched]));
-            wiring.hidden(Source::computed(OpSpec::Mul, vec![both, of.active[k]]))
+            wiring.hidden(Source::computed(OpSpec::Mul, vec![both, active[k]]))
         })
-        .collect();
+        .collect()
+}
+
+/// A matching's item feedback (#3349), as the current core's: the places
+/// shown of the premises to check (`check`), a list, and how many. Empty
+/// unless `showItemFeedback`, correctness shown, not hand graded,
+/// submitted, and nothing changed since (`justSubmitted`). The matches
+/// are then the submitted ones.
+pub(super) fn item_feedback(wiring: &mut ElemWiring, of: ItemFeedbackOf<'_>) -> (Wire, Wire) {
+    let empty_list =
+        || -> Wire { Source::computed(OpSpec::Sym(SymKind::MaskList), vec![of.empty]).into() };
+    let n = of.check.len();
+    if !of.show || n == 0 {
+        return (empty_list(), Wire::constant(0.0));
+    }
+    let shows = of.shows;
+    if matches!(shows, Source::Leaf(Leaf::Const(v)) if v == 0.0) {
+        return (empty_list(), Wire::constant(0.0));
+    }
+    let check = of.check;
     // Whether the premise shown at each place is: bit `s` of a mask for
     // place `s + 1`.
     let mut mask = None;
@@ -555,11 +612,11 @@ fn item_feedback(
     let shows = wiring.hidden(shows);
     let submitted = wiring.hidden(Source::op(
         OpSpec::Lt,
-        vec![Arg::Const(0.0), Arg::Own(at.numSubmissions)],
+        vec![Arg::Const(0.0), Arg::Own(of.num_submissions)],
     ));
     let just = wiring.hidden(Source::computed(
         OpSpec::Mul,
-        vec![submitted, at.justSubmitted],
+        vec![submitted, of.just_submitted],
     ));
     let gate = wiring.hidden(Source::computed(OpSpec::Mul, vec![shows, just]));
     let gated = wiring.hidden(Source::computed(OpSpec::Mul, vec![mask, gate]));

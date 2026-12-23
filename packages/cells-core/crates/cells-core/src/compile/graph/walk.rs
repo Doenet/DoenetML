@@ -4,6 +4,7 @@
 //! walk is labelled, one coordinate per level of nesting of its target.
 
 use super::*;
+use crate::components::derived::Up;
 
 /// Where a walk stands.
 #[derive(Debug, Clone)]
@@ -43,6 +44,15 @@ impl<'c> Stamp<'c> {
         let outer = std::mem::take(&mut self.walk_need);
         for (si, step) in plan.steps.iter().enumerate() {
             let to_iface = matches!(plan.steps.get(si + 1), Some(Step::Iface(..)));
+            self.next_elem = matches!(plan.steps.get(si + 1), Some(Step::Elem(_)));
+            self.next_option = match plan.steps.get(si + 1) {
+                Some(Step::InOption(b)) => Some(*b),
+                _ => None,
+            };
+            self.next_pick = matches!(
+                plan.steps.get(si + 1),
+                Some(Step::Item(Collection::Picks, _))
+            );
             cur = self.step(cur, step, t, src_depth, to_iface, &mut label, true);
             // A walk of an index cell walked another plan.
             self.walking = p;
@@ -109,6 +119,33 @@ impl<'c> Stamp<'c> {
         }
         match step {
             Step::Nothing => At::Missing,
+            // The pick as one option's: entered by the pick step.
+            Step::InOption(_) => cur,
+            // A name in a gathered item: in its original, the element of
+            // that name planning found for the original's element.
+            Step::Named(map) => {
+                let At::Comp(mut o) = cur else {
+                    return At::Missing;
+                };
+                while let Some(&f) = self.copy_origin.get(&o) {
+                    o = f;
+                }
+                let Comp::Elem(ot, oe) = o else {
+                    return At::Missing;
+                };
+                match map.iter().find(|&&(t, e, _)| t == ot && e == oe) {
+                    Some(&(_, _, child)) => {
+                        let tpl = &self.c.plans.templates[ot.index()];
+                        if tpl.is_dead(child) || tpl.row(child).component_type.plays(Role::Refused)
+                        {
+                            At::Missing
+                        } else {
+                            At::Comp(Comp::Elem(ot, child))
+                        }
+                    }
+                    None => At::Missing,
+                }
+            }
             Step::Elem(e) => {
                 let in_template = match cur {
                     At::Iter(s) => s,
@@ -128,6 +165,18 @@ impl<'c> Stamp<'c> {
                 At::Comp(_) => {
                     let def = &self.c.plans.choices[cid.index()];
                     let u = def.used_at[id].index();
+                    // A select a pick is taken of, in a select of one
+                    // option: that option's element, as the build reads it.
+                    if self.next_pick
+                        && let [b] = def.branches[..]
+                        && let Some((_, elems)) = def.iface.get(&def.used[u])
+                        && let [x] = elems[..]
+                    {
+                        if push {
+                            label.push(Coord::Reset);
+                        }
+                        return At::Comp(Comp::Elem(b, x));
+                    }
                     At::Comp(Comp::Made(self.iface[&(*cid, u)]))
                 }
                 _ => At::Missing,
@@ -246,7 +295,7 @@ impl<'c> Stamp<'c> {
     /// of `t` reading each cell with its label, as a build sums them
     /// (`Expander::dynamic_index`).
     fn dynamic_index(&mut self, ip: &IndexPlan, t: TemplateId) -> (Option<GraphNode>, Label) {
-        if let [IndexTerm::Cell(cell)] = ip.terms[..] {
+        if let [IndexTerm::Cell(cell, false)] = ip.terms[..] {
             return self.resolve_one(cell, t);
         }
         // The sum so far, and the label its reader reads it with: a cell's
@@ -255,13 +304,19 @@ impl<'c> Stamp<'c> {
         let mut k = 0i64;
         for term in &ip.terms {
             match term {
-                IndexTerm::Cell(cell) => {
+                IndexTerm::Cell(cell, neg) => {
                     let (node, label) = self.resolve_one(*cell, t);
                     let node = self.or_missing(node);
-                    index = Some(match index {
+                    // A cell subtracted first is subtracted from 0.
+                    let first = match (index.take(), neg) {
+                        (None, true) => Some((self.constant(0.0), Label::new())),
+                        (first, _) => first,
+                    };
+                    let op = if *neg { OpSpec::Sub } else { OpSpec::Add };
+                    index = Some(match first {
                         None => (node, label),
                         Some((a, a_label)) => {
-                            let s = self.op(t, OpSpec::Add, vec![a, node]);
+                            let s = self.op(t, op, vec![a, node]);
                             self.label(s, a, &a_label);
                             self.label(s, node, &label);
                             (s, Label::new())
@@ -298,7 +353,7 @@ impl<'c> Stamp<'c> {
                     }
                     self.position(s)
                 }
-                IndexTerm::Cell(_) => unreachable!("a cell index is a choose"),
+                IndexTerm::Cell(..) => unreachable!("a cell index is a choose"),
             };
         }
         total
@@ -319,6 +374,18 @@ impl<'c> Stamp<'c> {
         let Body::Choice(cid) = self.c.plans.templates[t.index()].row(e).body else {
             return At::Missing;
         };
+        // The pick as one option's (a copy of a pick of a select of
+        // several, #3894): that option's template.
+        if let Some(b) = self.next_option {
+            return At::Iter(b);
+        }
+        // An element of a pick of a select of one option: that option's,
+        // in whichever pick (a cloned pick's content, #3894).
+        if self.next_elem
+            && let [b] = self.c.plans.choices[cid.index()].branches[..]
+        {
+            return At::Iter(b);
+        }
         if let Some(&w) = self.picks.get(&cid) {
             return At::Comp(Comp::Made(w));
         }
@@ -423,6 +490,72 @@ impl<'c> Stamp<'c> {
             let node = self.echo_node(at, op, 0);
             return (vec![Some(node)], label);
         }
+        // A style's text prop (ADR 0126, decision 2): one op over its
+        // `styleNumber`, and whether it is filled and its sides where its
+        // words tell them; the build reads the same ports
+        // (`Builder::style_slot`).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && let Some(Up::Style(style)) = crate::components::derived::up_of(op)
+        {
+            let At::Comp(c @ Comp::Elem(..)) = at else {
+                return (vec![Some(self.missing())], label);
+            };
+            let ty = self.component_type(c);
+            let (filled, sides) = crate::style::describe::reads(ty, style);
+            let mut inputs = Vec::with_capacity(3);
+            for (name, wanted) in [
+                ("styleNumber", true),
+                ("filled", filled),
+                ("numSides", sides),
+            ] {
+                if !wanted {
+                    continue;
+                }
+                let pi = match name {
+                    "styleNumber" => ty.style_prop(),
+                    _ => ty.prop_index(name),
+                };
+                let input = match pi {
+                    Some(pi) => self.slot(c, pi),
+                    None => self.constant(0.0),
+                };
+                inputs.push(input);
+            }
+            let spec = crate::components::derived::DERIVED[op as usize].spec;
+            let node = self.op(t, spec, inputs);
+            return (vec![Some(node)], label);
+        }
+        // A derived prop read up the tree: `hidden`, or the `disabled` of
+        // a type with no flag (ADR 0133).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && let Some(up) = crate::components::derived::up_of(op)
+            && let At::Comp(Comp::Elem(at_t, at_e)) = at
+        {
+            let node = self.up_node(t, at_t, at_e, up);
+            return (vec![Some(node)], label);
+        }
+        // A choice's stand-in for what it picks (a case's content) sits in
+        // the choice, as the build's picked component does: its
+        // `disabled` is read from the choice up (INHERITANCE-1.4).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && crate::components::derived::up_of(op) == Some(Up::Disabled)
+            && let At::Comp(Comp::Made(m)) = at
+            && let Some(Comp::Elem(ot, oe)) = self.made_owner(m)
+        {
+            let node = self.up_node_from(t, Some((ot, oe)), Up::Disabled);
+            return (vec![Some(node)], label);
+        }
+        // What reaches no element has no ancestors to read: no `disabled`
+        // from one.
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && crate::components::derived::up_of(op) == Some(Up::Disabled)
+        {
+            return (vec![Some(self.constant(0.0))], label);
+        }
         // A derived prop: its operator over the props it reads, made here
         // (ADR 0127).
         if let Some(RefProp { of, sel }) = prop
@@ -437,8 +570,47 @@ impl<'c> Stamp<'c> {
                     None => return (vec![None], label),
                 }
             }
+            // A matrix's rows or columns with two indices: the entry of the
+            // matrix itself they name.
+            let entries = self.c.plans.refs[p.index()].entries.clone();
+            if let Some(cols) = crate::components::derived::matrix_line(op)
+                && let [a, b] = &entries[..]
+            {
+                let (mut nodes, mut label) = (vec![Some(inputs[0])], label);
+                for entry in if cols { [b, a] } else { [a, b] } {
+                    (nodes, label) = self.entry_of(&nodes, entry, label, t);
+                    self.walking = p;
+                }
+                return (nodes, label);
+            }
             let spec = crate::components::derived::DERIVED[op as usize].spec;
             let node = self.op(t, spec, inputs);
+            // A text's piece by its index (`$t.words[2]`, #2988), as a
+            // build takes it.
+            if let Some(by) = crate::components::derived::pieces_split(op)
+                && let [entry] = &entries[..]
+            {
+                let (index, index_label) = if entry.index.is_dynamic() {
+                    let (index, index_label) = self.dynamic_index(&entry.index, t);
+                    (self.or_missing(index), index_label)
+                } else {
+                    let k = self.index_value(&entry.index, t);
+                    (self.constant(k as f64), Label::new())
+                };
+                let how = self.constant(by.code());
+                let s = self.op(t, OpSpec::Sym(SymKind::SplitPiece), vec![node, index, how]);
+                self.label(s, node, &label);
+                self.label(s, index, &index_label);
+                return (vec![Some(s)], Label::new());
+            }
+            if crate::components::derived::indexed_in_handle(op) {
+                let (mut nodes, mut label) = (vec![Some(node)], label);
+                for entry in &entries {
+                    (nodes, label) = self.entry_of(&nodes, entry, label, t);
+                    self.walking = p;
+                }
+                return (nodes, label);
+            }
             return (vec![Some(node)], label);
         }
         let entries = &self.c.plans.refs[p.index()].entries;
@@ -451,6 +623,65 @@ impl<'c> Stamp<'c> {
             self.walking = p;
         }
         (nodes, label)
+    }
+
+    /// The element `e` of template `t` sits in: its parent in the
+    /// template, else the repeat or choice the template belongs to.
+    fn enclosing(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
+        let template = &self.c.plans.templates[t.index()];
+        let scope = template.row(e).name_scope;
+        if scope != ROOT_SCOPE && scope != e {
+            Some((t, scope))
+        } else {
+            template.outlined.parent
+        }
+    }
+
+    /// `up` of element `e` of template `at`, read in template `t` (ADR
+    /// 0133): for `hidden`, whether its `hide` or an ancestor's holds; for
+    /// `disabled`, its nearest ancestor's flag, else 0. The build reads
+    /// the same ports (`Expand::up_slot`).
+    fn up_node(&mut self, t: TemplateId, at: TemplateId, e: ElemId, up: Up) -> GraphNode {
+        let here = match up {
+            Up::Disabled => self.enclosing(at, e),
+            _ => Some((at, e)),
+        };
+        self.up_node_from(t, here, up)
+    }
+
+    /// `up` read from element `here` up, `here` included (`up_node`).
+    fn up_node_from(
+        &mut self,
+        t: TemplateId,
+        mut here: Option<(TemplateId, ElemId)>,
+        up: Up,
+    ) -> GraphNode {
+        let mut acc: Option<GraphNode> = None;
+        while let Some((tx, ex)) = here {
+            let ty = self.component_type(Comp::Elem(tx, ex));
+            match up {
+                Up::Hidden => {
+                    if let Some(pi) = ty.prop_index("hide") {
+                        let hide = self.slot(Comp::Elem(tx, ex), pi);
+                        let holds = self.op(t, OpSpec::Truthy, vec![hide]);
+                        acc = Some(match acc {
+                            Some(a) => self.op(t, OpSpec::Max, vec![a, holds]),
+                            None => holds,
+                        });
+                    }
+                }
+                Up::Style(_) => unreachable!("a style prop is no walk up the tree"),
+                Up::Disabled => {
+                    if ty.disabled_prop().is_some() {
+                        let pi = ty.disabled_prop().expect("a disabled prop");
+                        let flag = self.slot(Comp::Elem(tx, ex), pi);
+                        return self.op(t, OpSpec::Truthy, vec![flag]);
+                    }
+                }
+            }
+            here = self.enclosing(tx, ex);
+        }
+        acc.unwrap_or_else(|| self.constant(0.0))
     }
 
     /// Echo row `op` of what `at` stands at: the hidden port holding what
@@ -605,6 +836,28 @@ impl<'c> Stamp<'c> {
                 None => return none(label),
             },
         };
+        // A wrapper of one (a group, a pick, a case) read as a value is
+        // its component (ACTIONS-1.6, LISTS-2.4).
+        let mut c = c;
+        while prop.is_none() && self.component_type(c).stands_for_its_one() {
+            match self.children(c)[..] {
+                [one] => c = one,
+                _ => break,
+            }
+        }
+        // A group of one collection read as a value is that collection
+        // (`<list><repeat>…</repeat></list>`, #3822).
+        let c = match self.children(c)[..] {
+            [one]
+                if prop.is_none()
+                    && self.component_type(c).value_sel().is_none()
+                    && self.component_type(one).default_prop().is_none()
+                    && self.component_type(one).value_sel().is_some() =>
+            {
+                one
+            }
+            _ => c,
+        };
         let ty = self.component_type(c);
         // An error box (an element boxed on a later compile) has no props:
         // what reads one reads the missing value, and what fails about it
@@ -619,13 +872,27 @@ impl<'c> Stamp<'c> {
             // settled, extended as a `<math>`) finds the prop by name, or
             // has none, rather than reading another type's port.
             Some(p) => p.sel_on(ty),
-            None => {
-                if ty.default_prop().is_none() {
+            // A collection read as a value is the list of its items' values
+            // (`ComponentType::value_sel`).
+            None => match ty.value_sel() {
+                // A collection whose items each hold a math or a number: a
+                // repeat's, one component an iteration.
+                Some(sel)
+                    if ty.default_prop().is_some()
+                        || (self.children(c).iter().all(|&k| {
+                            let kt = self.component_type(k);
+                            kt.math_list_ports().is_some() || kt.value_typed_by_element()
+                        }) && (!matches!(c, Comp::Elem(t, e)
+                            if matches!(self.c.plans.templates[t.index()].row(e).body, Body::Repeat { .. }))
+                            || self.children(c).len() == 1)) =>
+                {
+                    Some(sel)
+                }
+                _ => {
                     self.fail(Error::NoDefaultProp(self.comp_label(c)));
                     return none(label);
                 }
-                ty.default_sel()
-            }
+            },
         };
         match sel.and_then(|sel| self.sel_slots(c, sel)) {
             Some(nodes) => (nodes, label),

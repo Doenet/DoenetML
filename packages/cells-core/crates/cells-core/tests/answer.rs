@@ -467,6 +467,137 @@ fn a_copied_award_with_a_when_credits_from_its_own_answer() {
     assert_eq!(credits(&doc), [1.0, 0.0, 0.5]);
 }
 
+/// An answer holding a copy of an award types as the written-out award
+/// would: a copied `<text>` makes a text input, a copied `<boolean>` a
+/// boolean one, and a copy of a lone `<when>` with content of its own
+/// compares that content (COPIES-1.1, #3705).
+#[test]
+fn an_answer_holding_a_copied_award_gets_its_input() {
+    let mut doc = load(
+        r#"<setup><award name="text"><text>hi</text></award><award name="boolean"><boolean>true</boolean></award><award name="when"><when>$mi = 2</when></award></setup><mathInput name="mi"/>
+        <answer name="t"><award copy="$text"/></answer>
+        <answer name="b"><award copy="$boolean"/></answer>
+        <answer name="w"><award copy="$when"><text>hi</text></award></answer>"#,
+    )
+    .unwrap();
+    let kinds: Vec<_> = ["t", "b", "w"]
+        .iter()
+        .map(|a| doc.component_type(inputs(&doc, a)[0]).tag())
+        .collect();
+    assert_eq!(kinds, ["textInput", "booleanInput", "textInput"]);
+    for a in ["t", "w"] {
+        let input = inputs(&doc, a)[0];
+        let id = doc.typed_text("hi");
+        doc.act(input, "updateImmediateValue", &[id]);
+        doc.act(input, "updateValue", &[]);
+    }
+    let b = inputs(&doc, "b")[0];
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    doc.request(&[cells_core::Request {
+        cell: value,
+        value: 1.0,
+    }]);
+    for a in ["t", "b", "w"] {
+        let x = doc.resolve_path(a).unwrap();
+        doc.submit(x);
+        assert_eq!(doc.value(a, "creditAchieved"), Some(1.0), "{a}");
+    }
+}
+
+/// An input `referencesAreResponses` names that no reference in the
+/// `<when>` names is no response: the answer records none, so its empty
+/// value takes no credit away, and the when reads its input live
+/// (ANSWERS-2.1, #3705).
+#[test]
+fn an_input_named_as_a_response_that_no_when_reads_is_none() {
+    let mut doc = load(
+        r#"<mathInput name="mi"/><mathInput name="mi2"/>
+        <answer name="b"><award referencesAreResponses="$mi2"><when>$mi = 2</when></award></answer>"#,
+    )
+    .unwrap();
+    common::type_into(&mut doc, "mi", "2");
+    let b = doc.resolve_path("b").unwrap();
+    doc.submit(b);
+    assert_eq!(doc.value("b", "creditAchieved"), Some(1.0));
+}
+
+/// An answer holding an input and no award draws its input and earns
+/// nothing, whatever the input's type (#2928, CORE-REQUESTS 131).
+#[test]
+fn an_answer_holding_an_input_and_nothing_to_check_earns_nothing() {
+    let mut doc = load(
+        r#"<answer name="m" showPreview><mathInput name="mi"/></answer>
+        <answer name="t"><textInput name="ti"/></answer>
+        <answer name="b"><booleanInput name="bi"/></answer>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    common::type_into(&mut doc, "mi", "2");
+    for a in ["m", "t", "b"] {
+        assert_eq!(inputs(&doc, a).len(), 1, "{a}");
+        let x = doc.resolve_path(a).unwrap();
+        doc.submit(x);
+        assert_eq!(doc.value(a, "creditAchieved"), Some(0.0), "{a}");
+    }
+}
+
+/// A bare reference to a collect, read as a value, is the list of its
+/// items' values: in a `<math>`, and compared in an answer's `<when>`
+/// (ADR 0041 decision 5, CORE-REQUESTS 126).
+#[test]
+fn a_collect_read_as_a_value_is_the_list_of_its_items() {
+    let mut doc = load(
+        r#"<repeatForSequence from="1" to="2" name="r"><mathInput name="v"/></repeatForSequence>
+        <collect from="$r" componentType="mathInput" name="c"/>
+        <p name="q"><math>1</math><math>x+2</math></p>
+        <collect from="$q" componentType="math" name="c2"/>
+        <p><math name="m">$c</math><math name="m2">$c2</math></p>
+        <answer name="ans"><award><when>$c = <list>1 2</list></when></award></answer>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "m2"), "1, x + 2");
+    for (k, v) in [(1, "1"), (2, "2")] {
+        let input = doc.resolve_path(&format!("r[{k}].v")).unwrap();
+        let h = doc.parse_math_for(input, v).unwrap();
+        let cell = doc.prop_cells(input, "expr").unwrap()[0];
+        doc.request(&[cells_core::Request { cell, value: h }]);
+    }
+    assert_eq!(common::text(&doc, "m"), "1, 2");
+    let ans = doc.resolve_path("ans").unwrap();
+    doc.submit(ans);
+    assert_eq!(doc.value("ans", "creditAchieved"), Some(1.0));
+}
+
+/// A collect of inputs whose values are no math (texts, booleans, choice
+/// indices) is no list of maths: read as a value it is refused, as a
+/// component with no value is, and its cells are never read as
+/// expressions (lists.md, a collected input).
+#[test]
+fn a_collect_of_inputs_that_hold_no_math_reads_no_math() {
+    let doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<group name="g"><mathInput name="a" prefill="x"/><textInput name="b" prefill="hello"/><booleanInput name="c"/><choiceInput name="d"><choice>p</choice></choiceInput></group>
+        <collect name="ct" from="$g" componentType="textInput"/>
+        <collect name="cb" from="$g" componentType="booleanInput"/>
+        <collect name="cc" from="$g" componentType="choiceInput"/>
+        <collect name="cm" from="$g" componentType="mathInput"/>
+        <p><math name="mt">$ct</math><math name="mb">$cb</math><math name="mc">$cc</math><math name="mm">$cm</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "mm"), "x");
+    let refused = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-no-default-prop")
+        .count();
+    assert_eq!(refused, 3, "{:?}", doc.diagnostics());
+}
+
 /// An entry of a list that `<considerAsResponses>` names is a response,
 /// whether its index is written or read from a number, and one past the
 /// list's end is a missing one (#3680).
@@ -584,4 +715,327 @@ fn a_response_is_typed_as_what_it_records() {
         "{:?}",
         doc.diagnostics()
     );
+}
+
+/// The response of an answer whose one input is a choice input that
+/// selects several is the chosen choices' texts, joined by commas: blank
+/// before the first submission, the current ones as chosen (#3762).
+#[test]
+fn a_select_multiple_answers_response_is_the_chosen_texts() {
+    let mut doc = load(
+        r#"<answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></choiceInput></answer>
+        <p name="p">$a.currentResponse|$a.submittedResponse|$a.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "|＿|0");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "cat, monkey|cat, monkey|0");
+    doc.act(ci, "updateSelectedIndices", &[1.0, 2.0]);
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "cat, dog|cat, dog|1");
+}
+
+/// An answer in a group an `extend` shows again is the same answer, and
+/// shows its input again, sharing it; a `copyWithState` copy grades an
+/// input of its own (CORE-REQUESTS row 75, #4073).
+#[test]
+fn an_answer_in_an_extended_group_shows_the_input_it_shares() {
+    let mut doc = load(
+        r#"<group name="g"><p>Enter <number name="n">3</number>. <answer name="ans">$n</answer></p></group>
+        <group extend="$g" name="g2"/><group copyWithState="$g" name="g3"/>
+        <p name="p">$g.ans.creditAchieved $g2.ans.creditAchieved $g3.ans.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let input = |doc: &Document, path: &str| {
+        let a = doc.resolve_path(path).unwrap();
+        let [mi] = doc.answer_inputs(a)[..] else {
+            panic!("{path}: one input");
+        };
+        assert!(doc.children(a).count() > 0, "{path} shows its input");
+        doc.comp_cells(mi)[prop::math_input::EXPR]
+    };
+    let (g, g2, g3) = (
+        input(&doc, "g.ans"),
+        input(&doc, "g2.ans"),
+        input(&doc, "g3.ans"),
+    );
+    assert_eq!(g, g2, "the extend shares the input");
+    assert_ne!(g, g3, "the copy has its own");
+    let h = doc.parse_math("3").unwrap();
+    doc.request(&[cells_core::Request { cell: g, value: h }]);
+    let a2 = doc.resolve_path("g2.ans").unwrap();
+    doc.submit(a2);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1 1 0");
+}
+
+/// A `<list>` of maths marked `isResponse` in a `<when>` is one response,
+/// its list of values, not a response per reference in it, and the
+/// answer grades it entry by entry (#3668, ANSWERS-1.8).
+#[test]
+fn a_list_marked_is_response_is_one_response() {
+    let mut doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<mathInput name="mi1"/><mathInput name="mi2"/>
+        <answer matchPartial name="a"><award><when><list isResponse>$mi1 $mi2</list> = <list>x+y z</list></when></award></answer>
+        <p name="p">$a.creditAchieved $a.numSubmittedResponses $a.submittedResponse</p>"#,
+    )
+    .unwrap();
+    common::type_into(&mut doc, "mi1", "z");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "0.5 1 z, ＿");
+    common::type_into(&mut doc, "mi1", "x+y");
+    common::type_into(&mut doc, "mi2", "z");
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "1 1 x + y, z");
+}
+
+/// The bare record of an answer's several responses (`$a.submittedResponses`)
+/// shows their values joined, the submitted ones nothing before the first
+/// submission, as the current core shows its list; the one response of
+/// several stays an error (ANSWERS-1.2, CORE-REQUESTS row 100).
+#[test]
+fn the_bare_record_of_several_responses_lists_them() {
+    let mut doc = load(
+        r#"<graph><point name="P">(-1,-1)</point></graph>
+        <answer name="a"><award><when>$P.x > 0 and $P.y > 0</when></award></answer>
+        <p name="p">$a.submittedResponses|$a.currentResponses</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "|-1, -1");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "-1, -1|-1, -1");
+}
+
+/// An answer or award whose content is a list of texts compares the text
+/// typed, split at commas, entry by entry, with a fraction per entry under
+/// `matchPartial`; two lists of texts in a `<when>` compare the same way,
+/// each text one entry (answer.text-list, #3668).
+#[test]
+fn lists_of_texts_compare_entry_by_entry() {
+    let mut doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<answer name="a" matchPartial><list type="text">hello there</list></answer>
+        <answer name="b"><award matchPartial><list type="text">  hello there </list></award></answer>
+        <textInput name="ti1"/><textInput name="ti2"/>
+        <answer name="c"><award matchPartial><when><list type="text">$ti1 $ti2</list> = <list type="text">hello there</list></when></award></answer>
+        <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let type_text = |doc: &mut Document, input: cells_core::CompIdx, s: &str| {
+        let id = doc.typed_text(s);
+        doc.act(input, "updateImmediateValue", &[id]);
+        doc.act(input, "updateValue", &[]);
+    };
+    let own = |doc: &Document, a: &str| doc.answer_inputs(doc.resolve_path(a).unwrap())[0];
+    let (ia, ib) = (own(&doc, "a"), own(&doc, "b"));
+    let (t1, t2) = (
+        doc.resolve_path("ti1").unwrap(),
+        doc.resolve_path("ti2").unwrap(),
+    );
+    type_text(&mut doc, ia, " hello  , there ");
+    type_text(&mut doc, ib, "hello,then");
+    type_text(&mut doc, t1, "hello");
+    type_text(&mut doc, t2, "then");
+    for a in ["a", "b", "c"] {
+        let x = doc.resolve_path(a).unwrap();
+        doc.submit(x);
+    }
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1 0.5 0.5");
+}
+
+/// A credit written by an action, an award's and a choice's, is saved
+/// and restored by a reload (#3758): each is held as a named prop.
+#[test]
+fn a_written_credit_is_saved() {
+    let src = r#"<answer name="ans"><mathInput name="x"/><award name="aw"><when>true</when></award></answer>
+        <updateValue name="uv" target="$aw.credit" newValue="0.3"/>
+        <choiceInput name="ci"><label>c</label><choice name="c">a</choice></choiceInput>
+        <updateValue name="uc" target="$c.credit" newValue="0.5"/>"#;
+    let mut doc = cells_core::testing::test_utils::load(src).unwrap();
+    for name in ["uv", "uc"] {
+        let c = doc.resolve_path(name).unwrap();
+        doc.act(c, "updateValue", &[]);
+    }
+    assert_eq!(doc.value("aw", "credit"), Some(0.3));
+    assert_eq!(doc.value("c", "credit"), Some(0.5));
+    let state = doc.save_state();
+    let mut again = cells_core::testing::test_utils::load(src).unwrap();
+    again.restore_state(&state).unwrap();
+    assert_eq!(again.value("aw", "credit"), Some(0.3));
+    assert_eq!(again.value("c", "credit"), Some(0.5));
+}
+
+/// A point can't be made from a text response, decided at load
+/// (TYPES-2.2): `$a.currentResponses.ti` is re-planned once the answer's
+/// responses are made, as the text it is.
+#[test]
+fn a_point_of_a_text_response_is_refused() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer><point extend="$a.currentResponses.ti"/><text name="t" extend="$a.currentResponses.ti"/>"#,
+    )
+    .unwrap();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(
+        codes.iter().filter(|c| **c == "doenet-e0065").count(),
+        1,
+        "{codes:?}"
+    );
+    assert!(!codes.iter().any(|c| c.starts_with("cells")), "{codes:?}");
+}
+
+/// An answer holding a list math input and a choice input that selects
+/// several loads (#3746: the core once stopped at load, an index out of
+/// bounds in the build), and so does one whose when reads the math input.
+#[test]
+fn an_answer_of_a_list_input_and_a_select_multiple_input_loads() {
+    for src in [
+        r#"<answer name="a"><mathInput name="mi" list/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput><award><when>true</when></award></answer><p>[$a.submittedResponses.mi]</p>"#,
+        r#"<answer name="a"><mathInput name="mi"/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput><award><when>$mi = x</when></award></answer><p>$a.submittedResponses.mi | $a.submittedResponses.ci</p>"#,
+    ] {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells")),
+            "{:?}",
+            doc.diagnostics()
+        );
+    }
+}
+
+/// A comparison in an award's `credit` is the boolean it is, 1 or 0, as
+/// the current core reads it (values.md, "credit takes a boolean").
+#[test]
+fn a_comparison_in_credit_is_its_boolean() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="mi"/><award credit="$mi > 2"><when>$mi > 0</when></award></answer>"#,
+    )
+    .unwrap();
+    let mi = doc.resolve_path("mi").unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    for (typed, credit) in [("3", 1.0), ("1", 0.0)] {
+        let h = doc.parse_math(typed).unwrap();
+        doc.request(&[cells_core::Request {
+            cell: doc.comp_cells(mi)[prop::math_input::EXPR],
+            value: h,
+        }]);
+        doc.submit(a);
+        assert_eq!(doc.value("a", "creditAchieved"), Some(credit), "{typed}");
+    }
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// A component written in a `<considerAsResponses>` is a response of its
+/// value, as a reference to it is (#3680): a subset of the reals, written
+/// or extended, recorded at submit by its name.
+#[test]
+fn a_component_written_in_consider_as_responses_is_a_response() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<subsetOfReals name="sor">(0,1)</subsetOfReals><answer name="ans"><considerAsResponses><subsetOfReals name="s1">[2,3)</subsetOfReals><subsetOfReals name="s2" extend="$sor" /> $sor</considerAsResponses><award><when>true</when></award></answer>
+        <p name="p">$ans.submittedResponses.s1 | $ans.submittedResponses.s2 | $ans.submittedResponses.sor</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells") || d.code == "doenet-e0101"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let a = doc.resolve_path("ans").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "[2, 3) | (0, 1) | (0, 1)"
+    );
+}
+
+/// An extend of an answer whose award records a value it reads
+/// (`referencesAreResponses`, ADR 0098) is the same answer: its submitted
+/// response is the referent's (REFERENCES-1.9).
+#[test]
+fn an_extend_of_an_answer_recording_a_value_shows_its_response() {
+    let mut doc = load(
+        r#"<point name="P">(1,2)</point><setup><answer name="s"><award referencesAreResponses="$P"><when>$P = (1,2)</when></award></answer></setup><answer name="e" extend="$s"/><p name="p">$e.submittedResponse $e.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let e = doc.resolve_path("e").unwrap();
+    doc.submit(e);
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(1, 2) 1"
+    );
+}
+
+/// The references a `<repeat>` in a `<considerAsResponses>` makes are
+/// responses of their own, one per iteration, beside the answer's other
+/// responses (#3680).
+#[test]
+fn the_references_a_repeat_in_consider_as_responses_makes_are_responses() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<mathInput name="mi" list prefill="1,2"/><text name="t">a b</text>
+        <answer name="a"><considerAsResponses><repeat for="1 2" valueName="v">$mi[$v]</repeat></considerAsResponses><award><when>true</when></award></answer>
+        <answer name="b"><considerAsResponses>$mi[1] <repeat for="$t" valueName="v" type="text">$v</repeat></considerAsResponses><award><when>true</when></award></answer>
+        <p name="p">$a.numResponses $a.numSubmittedResponses $b.numResponses $b.numSubmittedResponses</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "2 0 2 0");
+    for name in ["a", "b"] {
+        let x = doc.resolve_path(name).unwrap();
+        doc.act(x, "submitAnswer", &[]);
+    }
+    assert_eq!(doc.rendered_text(p), "2 2 2 2");
+}
+
+/// A `<conditionalContent>` named by, or written in, a
+/// `<considerAsResponses>`, its cases one math each, is a math response of
+/// the case shown; cases of several types are an error at the conditional
+/// (`doenet-e0082`, CHOICES-1.5), not at the answer (#3680).
+#[test]
+fn a_conditional_in_consider_as_responses_is_a_response_of_the_case_shown() {
+    for src in [
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>x</math></case><else><math>y</math></else></conditionalContent><answer name="a"><considerAsResponses>$cc</considerAsResponses><award><when>$cc = x</when></award></answer><p name="p"><text extend="$a.currentResponse"/></p>"#,
+        r#"<booleanInput name="b"/><answer name="a"><considerAsResponses><conditionalContent><case condition="$b"><math>x</math></case><else><math>y</math></else></conditionalContent></considerAsResponses><award><when>true</when></award></answer><p name="p"><text extend="$a.currentResponse"/></p>"#,
+    ] {
+        let mut doc = cells_core::testing::test_utils::load(src).unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells") || d.code.starts_with("doenet-e")),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "y", "{src}");
+        let cell = doc.cell("b", "value").unwrap();
+        doc.request(&[cells_core::Request { cell, value: 1.0 }]);
+        assert_eq!(doc.rendered_text(p), "x", "{src}");
+    }
+    let doc = cells_core::testing::test_utils::load(
+        r#"<booleanInput name="b"/><answer name="a"><considerAsResponses><conditionalContent><case condition="$b"><math>x</math></case><else><text>y</text></else></conditionalContent></considerAsResponses><award><when>true</when></award></answer>"#,
+    )
+    .unwrap();
+    let codes: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells") || d.code.starts_with("doenet-e"))
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(codes, ["doenet-e0082"]);
 }

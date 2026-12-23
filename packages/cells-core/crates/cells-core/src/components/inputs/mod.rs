@@ -13,6 +13,7 @@ pub mod text_input;
 pub(crate) mod trigger_set;
 pub mod update_value;
 // parsons group
+pub(crate) mod card_sort;
 pub(crate) mod matching;
 pub(crate) mod parsons;
 pub(crate) mod pretzel;
@@ -141,6 +142,8 @@ pub mod boolean_input {
         alternate_names {
             immediateValueChanged: valueChanged,
         }
+        // Drawn as a button that stays pressed (booleanInput.toggle-button).
+        presentation { asToggleButton }
         attributes {
             prefill: Value,
             bindValueTo: Ref,
@@ -174,6 +177,28 @@ pub mod boolean_input {
                 ));
             }
         };
+        // A toggle button draws its label in the button: where it sits is
+        // ignored, a warning (booleanInput.label-position, #4212).
+        let toggle = ctx
+            .written_attr_text("asToggleButton")
+            .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
+        if toggle && ctx.written_attr_text("labelPosition").is_some() {
+            // a toggle button's label is in it (#4212): the attribute does
+            // nothing, as the current core says
+            ctx.warn_at_attribute(
+                "labelPosition",
+                "doenet-w0217",
+                "The `labelPosition` attribute is ignored: a `<booleanInput>` reads it only when `asToggleButton` is `false`, and here `asToggleButton` is `true`.",
+                &[
+                    ("attribute", "labelPosition".into()),
+                    ("componentType", "booleanInput".into()),
+                    ("mode", "asToggleButton".into()),
+                    ("values", "`false`".into()),
+                    ("value", "true".into()),
+                    ("written", "true".into()),
+                ],
+            );
+        }
         let mut wiring = ElemWiring::of(crate::components::ComponentType::BooleanInput);
         wiring.set_planned(Planned {
             value,
@@ -203,8 +228,19 @@ pub mod choice {
         roles: [Choice],
         default_prop: submitted,
         props {
+            // Shown or not, a display setting (ADR 0071): a hidden choice
+            // is not drawn among its input's (CORE-REQUESTS row 15).
+            hide: display,
             credit: attr(0.0) { read_by_action },
+            // Its credit as given or written, before it is held from 0 to
+            // 1: named, so a write saves and reloads (#3758).
+            writtenCredit: by_planner { private },
             text: by_planner { text, rendered },
+            // Its one child's value as math, where that is a math or a
+            // number (`<choice><math>x</math></choice>`), else a blank math, as
+            // the current core reads it. Planned only where the document
+            // names it (ADR 0127).
+            math: by_planner { derived },
             // Whether it is chosen: of a `selectMultiple` input, whether
             // its `selectedRank` is set; else whether its input's one
             // choice is it.
@@ -226,10 +262,12 @@ pub mod choice {
             feedbackText: by_planner { text },
             feedbacks: by_planner { text },
             numFeedbacks: by_planner,
-            // Whether it was submitted for less than full credit in an
-            // answer with `disableWrongChoices` (answer.disable-wrong-choices,
-            // #3760): essential state its `disableIfWrong` sets, from that
-            // submission on. Its own, not the flag every table ends with.
+            // Whether it can't be chosen: written `disabled`
+            // (choiceInput.choice-disabled, #3693), or submitted for less
+            // than full credit in an answer with `disableWrongChoices`
+            // (answer.disable-wrong-choices, #3760): essential state its
+            // `disableIfWrong` sets, from that submission on. Its own, not
+            // the flag every table ends with.
             disabled: by_planner { written_by_action, read_by_action, boolean },
             // Of a choice of a `selectMultiple` input in an answer, its
             // `selectedRank` as the answer last submitted it, which the
@@ -242,6 +280,9 @@ pub mod choice {
             // Whether its choice input starts with it chosen (#2995), read
             // by the input.
             preSelect: Bool(false),
+            // Whether it starts disabled: it can't be chosen
+            // (choiceInput.choice-disabled, #3693).
+            disabled: Bool(false),
             feedbackText: Text,
             feedbackCodes: Text,
         }
@@ -302,8 +343,39 @@ pub mod choice {
         );
         let mut rank = Wire::constant(0.0);
         let selected = match (chosen, ctx.place_among(Role::Choice)) {
-            (Some(Some(_)), Some(_)) if multiple => {
-                rank = Wire::param(param::SELECTED_RANK, 0.0);
+            (Some(Some(_)), Some(k)) if multiple => {
+                let bound = ctx
+                    .parent_record()
+                    .is_some_and(super::choice_input::binds_multiple)
+                    .then(|| {
+                        ctx.ancestor_prop(|ty| ty == ComponentType::ChoiceInput, "boundChosen")
+                    })
+                    .flatten()
+                    .flatten();
+                rank = match bound {
+                    // Of an input bound to a text, its bit of the choices
+                    // the text names (choiceInput.bind): chosen, all at
+                    // rank 1, in the order shown.
+                    Some(chosen) => {
+                        let chosen = wiring.hidden(chosen);
+                        let shifted = wiring.hidden(Source::computed_k(
+                            OpSpec::Div,
+                            chosen,
+                            2f64.powi(k as i32 - 1),
+                        ));
+                        let whole = wiring.hidden(Source::computed(OpSpec::Floor, vec![shifted]));
+                        Source::computed_k(OpSpec::Mod, whole, 2.0).into()
+                    }
+                    // A `preSelect` choice starts chosen
+                    // (choiceInput.preselect, #3693), ranked by its place
+                    // among those written so.
+                    None => {
+                        let start = ctx
+                            .parent_record()
+                            .map_or(0.0, |r| super::choice_input::preselect_rank(r, k));
+                        Wire::param(param::SELECTED_RANK, start)
+                    }
+                };
                 Wire::from(Source::op(
                     OpSpec::Lt,
                     vec![Arg::Const(0.0), Arg::Own(Props::PORTS.selectedRank)],
@@ -336,12 +408,12 @@ pub mod choice {
             _ => Wire::from(Source::constant(0.0)),
         };
         // Held from 0 to 1, as the current core caps a choice's credit.
-        let given = wiring.hidden(attrs.credit.unwrap_or(Source::given(0.0)));
+        let written = attrs.credit.unwrap_or(Source::given(0.0));
         let lo = wiring.hidden(Source::constant(0.0));
         let hi = wiring.hidden(Source::constant(1.0));
         let credit = Source::computed(
             OpSpec::Vec(crate::program::VecOp::Clamp),
-            vec![given, lo, hi],
+            vec![Props::PORTS.writtenCredit, lo, hi],
         );
         // Its feedback, read when compiled: literal text (a reference
         // gives none, with a warning).
@@ -386,13 +458,23 @@ pub mod choice {
                 )),
             )
         };
+        let math = match ctx.reads_prop("math") {
+            // Else a blank math, not a missing number: a reference to it
+            // shows `＿`, as the current core's does.
+            true => ctx
+                .only_child_math()?
+                .map_or_else(|| Source::Leaf(Leaf::given_math(None)).into(), Wire::from),
+            false => Wire::absent(),
+        };
         wiring.set_planned(Planned {
             credit: credit.into(),
+            writtenCredit: written.into(),
             text,
+            math,
             selected,
             submitted,
             selectedRank: rank,
-            disabled: Wire::param(param::DISABLED, 0.0),
+            disabled: Wire::param(param::DISABLED, if attrs.disabled { 1.0 } else { 0.0 }),
             submittedRank: if multiple {
                 Wire::param(param::SUBMITTED_RANK, 0.0)
             } else {
@@ -431,9 +513,15 @@ pub(crate) mod slider {
         props {
             // Shown or not, a display setting (ADR 0071).
             hide: display,
-            from: attr(0.0) { rendered },
-            to: attr(10.0) { rendered },
-            step: attr(1.0) { rendered },
+            // As written; one that is blank or not a number (a `$ref` to
+            // an empty input) is read as not written (docs/tags/slider.md,
+            // CORE-REQUESTS row 113).
+            writtenFrom: attr(0.0) { attribute: from, private },
+            writtenTo: attr(10.0) { attribute: to, private },
+            writtenStep: attr(1.0) { attribute: step, private },
+            from: computed(OpSpec::NanTo, [writtenFrom, (0.0)]) { rendered },
+            to: computed(OpSpec::NanTo, [writtenTo, (10.0)]) { rendered },
+            step: computed(OpSpec::NanTo, [writtenStep, (1.0)]) { rendered },
             // Without an initialValue nothing is stored, and the slider shows
             // `from` (index 0), as in the current core.
             preliminaryValue: attr(NO_VALUE) { attribute: initialValue, bind: bindValueTo },

@@ -226,11 +226,6 @@ expectedFailures:
         reason: "no error"
         fails:
             - 'after the load: no error at "initialValue=\"x\""'
-    cells:
-        ref: "#3075"
-        reason: "an error at the whole slider, which is not made"
-        fails:
-            - "after the load: renders s: it is"
 ```
 
 ```yaml case
@@ -592,11 +587,8 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "step=\"$st\""'
     cells:
         ref: "#4270"
-        reason: "no value, or the first one, with no info"
+        reason: "no info: that the attribute is blank is known only as it runs"
         fails:
-            - "after the load: renders s: value"
-            - "after the load: renders t: value"
-            - "after the load: renders u: value"
             - 'after the load: no info at "from=\"$f\""'
             - 'after the load: no info at "to=\"$b\""'
             - 'after the load: no info at "step=\"$st\""'
@@ -791,25 +783,6 @@ steps:
       expect:
           renders: { s: { value: hello world, valueShown: hello world } }
           showsOf: [{ name: p, shows: hello world }]
-expectedFailures:
-    cells:
-        ref: "#2997"
-        reason: "a slider takes no type, and has no items"
-        fails:
-            - "after the load: q shows"
-            - "after the load: renders s: value"
-            - "after the load: renders t: it is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"s\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
-            - "after step 1 (slide): p shows"
-            - "after step 1 (slide): renders s: value"
-            - "after step 1 (slide): renders s: valueShown"
-            - 'after step 1 (slide): unexpected error cells-unsupported-attribute at "<slider name=\"s\"'
-            - 'after step 1 (slide): unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
-            - 'after step 1 (slide): unexpected error cells-unknown-prop at "$s.items"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
-            - 'after step 1 (slide): unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
 ```
 
 ```yaml case
@@ -822,16 +795,6 @@ expect:
         - { level: warning, marks: from="1" }
         - { level: warning, marks: to="2" }
         - { level: warning, marks: step="3" }
-expectedFailures:
-    cells:
-        ref: "#2997"
-        reason: "a slider takes no type, so it reads from, to and step"
-        fails:
-            - "after the load: renders s: value"
-            - 'after the load: no warning at "from=\"1\""'
-            - 'after the load: no warning at "to=\"2\""'
-            - 'after the load: no warning at "step=\"3\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"s\"'
 ```
 
 ```yaml case
@@ -867,11 +830,6 @@ expectedFailures:
         reason: "no error"
         fails:
             - 'after the load: no error at "initialValue=\"z\""'
-    cells:
-        ref: "#2997, #3075"
-        reason: "a slider takes no type, so any text is an error, at the whole slider, which is not made"
-        fails:
-            - "after the load: renders t: it is"
 ```
 
 ```yaml case
@@ -883,14 +841,6 @@ doenetML: |
     <p name="p"><list extend="$sn.items" name="nl"/> $nl.numItems <list extend="$st.items" name="tl"/> $tl.numItems</p>
 expect:
     showsOf: [{ name: p, shows: "3, 5 2 a b, c 2" }]
-expectedFailures:
-    cells:
-        ref: "#2997"
-        reason: "a slider has no items, and takes no type"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"st\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$st.items"'
 ```
 
 ## What is drawn

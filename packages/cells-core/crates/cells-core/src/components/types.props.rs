@@ -61,6 +61,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("addControls", Is(C::Text)),
     ("allowImplicitIdentities", Is(C::Boolean)),
     ("allowPermutations", Is(C::Boolean)),
+    ("allowDilation", Is(C::Boolean)),
     ("allowReflection", Is(C::Boolean)),
     ("allowRotation", Is(C::Boolean)),
     ("allowTranslation", Is(C::Boolean)),
@@ -73,6 +74,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("asToggleButton", Is(C::Boolean)),
     ("authorName", Is(C::Text)),
     ("authorUrl", Is(C::Text)),
+    ("bezierControlsAlwaysVisible", Is(C::Boolean)),
     ("caseInsensitiveMatch", Is(C::Boolean)),
     ("chooseReflexAngle", Is(C::Text)),
     ("colNum", Is(C::Text)),
@@ -112,6 +114,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("inline", Is(C::Boolean)),
     ("isLatex", Is(C::Boolean)),
     ("labelIsName", Is(C::Boolean)),
+    ("styleNumber", Is(C::Integer)),
     ("layout", Is(C::Text)),
     ("legend", Is(C::Boolean)),
     ("legendPosition", Is(C::Text)),
@@ -140,6 +143,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("positionFromAnchor", Is(C::Text)),
     ("preserveCase", Is(C::Boolean)),
     ("preserveLastChoice", Is(C::Boolean)),
+    ("preserveSimilarity", Is(C::Boolean)),
     ("readOnly", Is(C::Boolean)),
     ("renderAsMath", Is(C::Boolean)),
     ("rendered", Is(C::Boolean)),
@@ -185,6 +189,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("numComponents", Is(C::Integer)),
     ("numVertices", Is(C::Integer)),
     ("numPoints", Is(C::Integer)),
+    ("numVectors", Is(C::Integer)),
     ("numDimensions", Is(C::Integer)),
     ("numRows", Is(C::Integer)),
     ("numColumns", Is(C::Integer)),
@@ -194,12 +199,20 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("count", Is(C::Integer)),
     // A repeat's or a list's count, as the current core names it.
     ("numItems", Is(C::Integer)),
+    // A math input's entries (#2996).
+    ("list", ListOf(C::Math)),
+    ("matrix", Is(C::Math)),
     // How many characters a text has.
     ("numCharacters", Is(C::Integer)),
     // The most entries a list keeps.
     ("maxNumber", Is(C::Number)),
     // A section's own place among its siblings.
     ("ownNumber", Is(C::Integer)),
+    // Whether a section's heading bar shows its credit, not its progress.
+    ("completedColorRequiresCredit", Is(C::Boolean)),
+    // A figure's caption's text; a footnote's marker.
+    ("caption", Is(C::Text)),
+    ("footnoteTag", Is(C::Text)),
     ("number", Is(C::Integer)),
     ("matrixSize", ListOf(C::Integer)),
     // A value's text, an expression.
@@ -209,6 +222,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     // The flags that hold it, which every type has (ADR 0087).
     ("fixed", Is(C::Boolean)),
     ("fixLocation", Is(C::Boolean)),
+    // Its style number, which every type has (ADR 0126).
+    ("styleNumber", Is(C::Integer)),
     // Whether a drag may move it (ADR 0070).
     ("draggable", Is(C::Boolean)),
     ("verticesDraggable", Is(C::Boolean)),
@@ -281,6 +296,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("aggregateScores", Is(C::Boolean)),
     ("asList", Is(C::Boolean)),
     ("open", Is(C::Boolean)),
+    ("boxed", Is(C::Boolean)),
     // A random draw's parameters.
     ("mean", Is(C::Number)),
     ("variance", Is(C::Number)),
@@ -307,6 +323,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("delegateCheckWorkToAncestor", Is(C::Boolean)),
     ("delegateCheckWorkToInput", Is(C::Boolean)),
     ("creditAchievedForCheckWork", Is(C::Number)),
+    ("locale", Is(C::Text)),
     // Whether an answer, or the answers in a container, show correctness
     // and color their inputs (answer.show-correctness,
     // answer.color-correctness), and the `colorCorrectness` written.
@@ -335,6 +352,24 @@ fn common(name: &str) -> Option<PropType> {
 }
 
 impl ComponentType {
+    /// Whether the prop `name` is a whole number (an integer, such as a
+    /// count, `numItems`): shown as one, by none of its owner's display
+    /// settings (#4562).
+    pub fn prop_is_integer(self, name: &str) -> bool {
+        self.prop_type(name) == Some(Is(ComponentType::Integer))
+    }
+
+    /// Whether an entry of the prop `name`, a list of tuples held as one
+    /// value, names its first coordinates `x`, `y` and `z` too, as the
+    /// current core's `indexAliases` do: `$eig.eigenvectors[1].x` is
+    /// `$eig.eigenvectors[1][1]` (CORE-REQUESTS row 161).
+    pub fn entries_name_coords(self, name: &str) -> bool {
+        matches!(
+            (self, self.canonical_prop(name)),
+            (C::EigenDecomposition, "eigenvectors")
+        )
+    }
+
     /// The type of the prop `name` (any spelling a reference accepts): the
     /// type's own declaration, its list's, then [`COMMON`]'s. `None` for a
     /// name the type has no declaration of.
@@ -369,6 +404,23 @@ impl ComponentType {
                 };
             }
         }
+        // An attribute echoed where a reference reads it (ADR 0124, 0127)
+        // holds what its row reads it as, whatever the props of that name
+        // elsewhere hold (a matrix input's `prefill` is math, a boolean
+        // input's a flag).
+        if let Some(echo) = crate::components::derived::echo_named(self, name) {
+            return Some(Is(if echo.boolean() {
+                C::Boolean
+            } else if echo.text() {
+                C::Text
+            } else {
+                C::Number
+            }));
+        }
+        // A derived prop (ADR 0127) holds what its operator makes.
+        if let Some(t) = crate::components::derived::derived_type(self, name) {
+            return Some(t);
+        }
         common(name)
     }
 
@@ -377,8 +429,12 @@ impl ComponentType {
     pub const fn declared_props(self) -> &'static [(&'static str, PropType)] {
         use ComponentType::*;
         match self {
-            Document
-            | P
+            Document => &[("title", Is(Text))],
+            Tabular => &[("width", Is(Text)), ("height", Is(Text))],
+            Col => &[("width", Is(Text))],
+            // An `<m>`'s LaTeX read as math (#3163).
+            InlineMath => &[("math", Is(Math))],
+            P
             | Error
             | Hint
             | Setup
@@ -392,13 +448,10 @@ impl ComponentType {
             | VariantControl
             | List
             | ListItem
-            | InlineMath
             | DisplayMath
             | NumberedDisplayMath
             | SideBySide
             | Stack
-            | Tabular
-            | Spreadsheet
             | Row
             | Legend
             | Em
@@ -445,13 +498,10 @@ impl ComponentType {
             | Pretext
             | Article
             | Book
-            | AxisLabel
-            | Col
             | Page
             | CascadeMessage
             | Group
             | Select
-            | RepeatFor
             | RepeatForTypedSequence
             | Point
             | Endpoint
@@ -524,7 +574,30 @@ impl ComponentType {
                 ("currentResponses", ListOf(Math)),
                 ("submittedResponses", ListOf(Math)),
             ],
-            Premise | MatchResponse | Match => &[],
+            CardSort => &[
+                ("numPremises", Is(Integer)),
+                ("responseOrder", Is(Math)),
+                ("activeCards", Is(Integer)),
+                ("numResponses", Is(Integer)),
+                ("showNumPiles", Is(Boolean)),
+                ("numKeyPiles", Is(Integer)),
+                ("numPilesMade", Is(Integer)),
+                ("showItemFeedback", Is(Boolean)),
+                ("itemFeedback", Is(Math)),
+                ("numItemFeedback", Is(Integer)),
+                ("premisesLabel", Is(Text)),
+                ("responsesLabel", Is(Text)),
+                ("creditAchievedIfSubmit", Is(Number)),
+                ("numIncorrectSubmissions", Is(Integer)),
+                ("responseHasBeenSubmitted", Is(Boolean)),
+                ("handGraded", Is(Boolean)),
+                ("responded", Is(Boolean)),
+                ("premiseOrder", ListOf(Integer)),
+                ("matchState", ListOf(Integer)),
+                ("currentResponses", ListOf(Integer)),
+                ("submittedResponses", ListOf(Integer)),
+            ],
+            Premise | MatchResponse | Match | Card | Pile => &[],
             PretzelArranger => &[("mode", Is(Text))],
             PretzelProblem => &[("isDistractor", Is(Boolean)), ("response", Is(Text))],
             PretzelResponse => &[("value", Is(Text))],
@@ -540,6 +613,14 @@ impl ComponentType {
                 ("width", Is(Number)),
                 ("youtube", Is(Text)),
                 ("source", Is(Text)),
+                // What its player reports (#3002).
+                ("stateCode", Is(Integer)),
+                ("state", Is(Text)),
+                ("time", Is(Number)),
+                ("duration", Is(Number)),
+                ("secondsWatched", Is(Number)),
+                ("fractionWatched", Is(Number)),
+                ("segments", ListOf(Number)),
             ],
 
             Graph => &[
@@ -547,7 +628,9 @@ impl ComponentType {
                 ("xLabelPosition", Is(Text)),
                 ("yLabelPosition", Is(Text)),
                 ("yLabelAlignment", Is(Text)),
-                ("grid", Is(Text)),
+                // Its axis labels' text (#3000).
+                ("xLabel", Is(Text)),
+                ("yLabel", Is(Text)),
                 ("aspectRatio", Is(Number)),
                 ("size", Is(Text)),
                 ("width", Is(Number)),
@@ -580,6 +663,8 @@ impl ComponentType {
             ],
             Aside => &[
                 ("label", Code),
+                ("sectionNumber", Is(Text)),
+                ("title", Is(Text)),
                 ("collapsible", Is(Boolean)),
                 ("openState", Is(Boolean)),
                 ("notCollapsible", Is(Boolean)),
@@ -590,6 +675,7 @@ impl ComponentType {
                 ("notCollapsible", Is(Boolean)),
                 // Always the missing value: a proof takes no number.
                 ("sectionNumber", Is(Text)),
+                ("title", Is(Text)),
             ],
             Cascade => &[
                 ("numCompleted", Is(Integer)),
@@ -617,8 +703,27 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
+            AxisLabel => &[("value", Is(Text))],
             // Its content read as math, and whether its row is a header.
-            Cell => &[("math", Is(Math)), ("inHeader", Is(Boolean))],
+            Cell => &[
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+                ("inHeader", Is(Boolean)),
+            ],
+            // Its grid's size, as written and as placed, and its layout
+            // (ADR 0134).
+            Spreadsheet => &[
+                ("minNumRows", Is(Integer)),
+                ("minNumColumns", Is(Integer)),
+                ("width", Is(Text)),
+                ("height", Is(Text)),
+                ("rowHeaders", Is(Boolean)),
+                ("columnHeaders", Is(Boolean)),
+                ("fixedRowsTop", Is(Integer)),
+                ("fixedColumnsLeft", Is(Integer)),
+                ("hiddenRows", Is(Math)),
+                ("hiddenColumns", Is(Math)),
+            ],
             // Where a link goes and what it shows.
             Ref => &[
                 ("url", Is(Text)),
@@ -697,7 +802,8 @@ impl ComponentType {
                 ("math", Is(Math)),
                 ("number", Is(Number)),
             ],
-            Boolean | When => &[("value", Is(Boolean))],
+            Boolean => &[("value", Is(Boolean))],
+            When => &[("value", Is(Boolean)), ("fractionSatisfied", Is(Number))],
             Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
             // A part of a math and its top operator (ADR 0104).
             ExtractMath => &[
@@ -727,11 +833,10 @@ impl ComponentType {
                 ("numMatches", Is(Integer)),
             ],
             ConvertSetToList => &[("value", Is(Math))],
-            Split => &[("original", Is(Text)), ("by", Is(Number))],
+            Split | TextPieces => &[("original", Is(Text)), ("by", Is(Number))],
             Series => &[
                 ("values", ListOf(Number)),
                 ("numbers", ListOf(Number)),
-                ("styleNumber", Is(Integer)),
                 ("minimum", Is(Number)),
                 ("quartile1", Is(Number)),
                 ("median", Is(Number)),
@@ -797,6 +902,8 @@ impl ComponentType {
             ],
             MathValue => &[("value", Is(Math))],
             OverValueMathList | OverValueNumberList | OverValuePointList => &[("value", Is(Math))],
+            OverValueTextList => &[("written", Is(Text))],
+            OverValueBooleanList => &[("written", Is(Text)), ("trueWord", Is(Text))],
 
             // The inputs.
             NumberInput => &[("value", Is(Number))],
@@ -829,6 +936,14 @@ impl ComponentType {
                 ("width", Is(Text)),
                 ("height", Is(Text)),
             ],
+            TextSlider => &[
+                ("preliminaryValue", Is(Text)),
+                ("index", Is(Integer)),
+                ("value", Is(Text)),
+                ("items", ListOf(Text)),
+                ("width", Is(Text)),
+                ("height", Is(Text)),
+            ],
             // Whether a student changed it (ADR 0094).
             BooleanInput => &[("value", Is(Boolean)), ("valueChanged", Is(Boolean))],
             TextInput => &[
@@ -851,6 +966,7 @@ impl ComponentType {
                 ("vector", Is(Math)),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
+                ("rawRendererValue", Is(Text)),
             ],
             MatrixInputCell | FractionInputPart => &[("value", Is(Math))],
             FractionInput => &[
@@ -861,7 +977,19 @@ impl ComponentType {
                 ("minComponentWidth", Is(Integer)),
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
-            MatrixInputRow => &[],
+            MatrixInputRow | SpreadsheetGrid => &[],
+            // Its places' texts, as the grid's formulas read them (#2970).
+            SpreadsheetRow => &[("packedTexts", Is(Text))],
+            // A place of a spreadsheet's grid, read as a cell (ADR 0134).
+            SpreadsheetPlace => &[
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+                ("evaluated", Is(Text)),
+                ("evaluatedNumber", Is(Number)),
+                ("pointX", Is(Number)),
+                ("pointY", Is(Number)),
+                ("point", Is(Point)),
+            ],
             BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
             ChoiceInput => &[
                 ("choiceOrder", ListOf(Integer)),
@@ -875,12 +1003,14 @@ impl ComponentType {
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
                 ("choiceTexts", ListOf(Text)),
+                ("choiceMaths", ListOf(Math)),
                 ("numChoices", Is(Integer)),
                 // Its submitted choice's feedbacks (#2993).
                 ("feedbacks", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
             ],
             Choice => &[
+                ("math", Is(Math)),
                 ("selected", Is(Boolean)),
                 ("selectedRank", Is(Integer)),
                 ("submittedRank", Is(Integer)),
@@ -953,10 +1083,12 @@ impl ComponentType {
             TriggerSet | CallAction => &[],
 
             // Shapes.
+            // A math, as the current core makes each (CORE-REQUESTS row
+            // 117).
             Circle => &[
-                ("radius", Is(Number)),
-                ("diameter", Is(Number)),
-                ("circumference", Is(Number)),
+                ("radius", Is(Math)),
+                ("diameter", Is(Math)),
+                ("circumference", Is(Math)),
                 ("centerX", Is(Number)),
                 ("centerY", Is(Number)),
                 ("numThroughPoints", Is(Integer)),
@@ -972,6 +1104,9 @@ impl ComponentType {
                 ("endpoints", ListOf(Point)),
             ],
             LineSegment => &[
+                // A math, as the current core makes it (CORE-REQUESTS row
+                // 117; lineSegment.md's length of a symbolic endpoint).
+                ("length", Is(Math)),
                 ("mx", Is(Number)),
                 ("my", Is(Number)),
                 ("basedOnSlopeOrMidpoint", Is(Boolean)),
@@ -1035,6 +1170,8 @@ impl ComponentType {
                 ("vertexY", Is(Number)),
                 ("vertex", Is(Point)),
                 ("equation", Is(Math)),
+                ("parMin", Is(Number)),
+                ("parMax", Is(Number)),
             ],
             Curve | EquilibriumCurve => &[
                 // 0, 1 or 2 for a function's graph, a parametric curve or a
@@ -1105,7 +1242,8 @@ impl ComponentType {
                 ("hideWritten", Is(Boolean)),
                 ("hidden", Is(Boolean)),
             ],
-            Collect => &[],
+            Collect => &[("values", Is(Math))],
+            RepeatFor => &[("values", Is(Math))],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
@@ -1118,6 +1256,7 @@ impl ComponentType {
                 ("lengthFromTo", Is(Integer)),
                 ("lengthFloor", Is(Integer)),
                 ("lengthNonNeg", Is(Integer)),
+                ("values", Is(Math)),
             ],
             FunctionIterates => &[
                 ("numIterates", Is(Integer)),
@@ -1138,7 +1277,10 @@ impl ComponentType {
                 ("numItemsWithInitial", Is(Integer)),
                 ("finalIterate", Is(Math)),
             ],
-            StructuralSequence | StructuralLetterSequence => &[
+            StructuralSequence
+            | StructuralLetterSequence
+            | StructuralMathSequence
+            | RepeatForStructuralSequence => &[
                 // Numbers, letters or maths, by its `type` (ADR 0074).
                 ("from", ByElement),
                 ("step", ByElement),
@@ -1153,6 +1295,8 @@ impl ComponentType {
                 ("exclude9", ByElement),
                 ("exclude10", ByElement),
                 ("lowercase", Is(Boolean)),
+                // The list of its iterations' values, as a repeat's (#4176).
+                ("values", Is(Math)),
             ],
             SelectFromSequence => &[("value", ByElement)],
             // The order its items are shown in (ADR 0053).
@@ -1164,7 +1308,10 @@ impl ComponentType {
             // Whether it compares in any order (LISTS-2.3).
             NumberList | TextList | BooleanList => &[],
             MathList => &[],
-            Sequence | PointList
+            CappedNumberList | CappedTextList | CappedBooleanList | CappedMathList | IndexOfList => {
+                &[]
+            }
+            Sequence | PointList | VectorList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
             | UntypedList => &[],
@@ -1216,6 +1363,9 @@ impl ComponentType {
             // The parameters of the distribution it draws from, those it
             // has (ADR 0079).
             SelectRandomNumbers | SampleRandomNumbers => &[
+                ("from", Is(Number)),
+                ("to", Is(Number)),
+                ("step", Is(Number)),
                 ("logMean", Is(Number)),
                 ("logStandardDeviation", Is(Number)),
                 ("logVariance", Is(Number)),
@@ -1299,6 +1449,26 @@ impl ComponentType {
                 ("exclude8", Is(Number)),
                 ("exclude9", Is(Number)),
                 ("exclude10", Is(Number)),
+                ("exclude11", Is(Number)),
+                ("exclude12", Is(Number)),
+                ("exclude13", Is(Number)),
+                ("exclude14", Is(Number)),
+                ("exclude15", Is(Number)),
+                ("exclude16", Is(Number)),
+                ("exclude17", Is(Number)),
+                ("exclude18", Is(Number)),
+                ("exclude19", Is(Number)),
+                ("exclude20", Is(Number)),
+                ("exclude21", Is(Number)),
+                ("exclude22", Is(Number)),
+                ("exclude23", Is(Number)),
+                ("exclude24", Is(Number)),
+                ("exclude25", Is(Number)),
+                ("exclude26", Is(Number)),
+                ("exclude27", Is(Number)),
+                ("exclude28", Is(Number)),
+                ("exclude29", Is(Number)),
+                ("exclude30", Is(Number)),
                 ("indexStored", Is(Number)),
                 ("zeroBased", Is(Number)),
                 ("quotient", Is(Number)),
@@ -1308,8 +1478,8 @@ impl ComponentType {
                 ("letters", Is(Boolean)),
                 ("lowercase", Is(Boolean)),
                 ("hasTarget", Is(Boolean)),
-                ("mode", Code),
                 ("direction", Code),
+                ("currentAnimationDirection", Is(Text)),
             ],
             // regions-geometry group
             AttractToConstraint | ConstraintUnion => &[],
@@ -1495,6 +1665,9 @@ impl PropType {
         use super::is_a;
         use crate::compile::api::ValueKind as K;
         match self {
+            // What the core makes of an element the author named
+            // otherwise (`mathValue`) is of the kind of what it presents.
+            Is(t) if let super::TypeDecl::Presents(other) = t.type_decl() => Is(other).value_kind(),
             Is(t) if is_a(t, C::Text) => Some(K::Text),
             Is(t) if is_a(t, C::Boolean) => Some(K::Boolean),
             Is(t) if is_a(t, C::Point) || is_a(t, C::Vector) => Some(K::Point),

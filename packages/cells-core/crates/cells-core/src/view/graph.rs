@@ -60,19 +60,34 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .map(|p| p.trim().to_lowercase())
         .filter(|p| !p.is_empty())
         .unwrap_or_else(|| "center".into());
-    props([
+    let mut out = props([
         (
             "numericalAnchor",
             json!([r.num(c, "anchorX"), r.num(c, "anchorY")]),
         ),
         ("positionFromAnchor", position.into()),
         ("draggable", flag_or(r.doc, c, "draggable", true).into()),
-    ])
+    ]);
+    // What holds it where it is, which its renderer reads as not movable
+    // (INHERITANCE-1.1, ADR 0087): `fixed` and `fixLocation` when set.
+    for name in ["fixed", "fixLocation"] {
+        if holds(r, c, name) {
+            out.insert(name.into(), true.into());
+        }
+    }
+    out
 }
 
 /// LaTeX of a point's coordinates, rounded and written by its
 /// number-display settings; a missing coordinate is the blank.
 pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
+    // A point of no coordinates (an extend of a math holding no pair) is
+    // the blank, as the current core shows it (CORE-REQUESTS row 93).
+    if let Some(n) = prop_cell(r.doc, c, "numDimensions")
+        && r.cell(n).is_nan()
+    {
+        return BLANK.into();
+    }
     // Its coordinates, as many as it has (#2989): a point's `coords`, else
     // its `x` and `y`.
     let cells = match r.doc.prop_cells(c, "coords") {
@@ -218,7 +233,11 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     }
     let doc = r.doc;
     let mut out = props([("x", math_object(x)), ("y", math_object(y))]);
-    if doc.attr_through(c, "labelPosition").is_some() {
+    // Written literally, or as a reference, which a tick may change
+    // (#3010): no constant cell.
+    let from_reference =
+        prop_cell(doc, c, "labelPosition").is_some_and(|cell| cell.index() >= doc.n_const);
+    if doc.attr_through(c, "labelPosition").is_some() || from_reference {
         out.insert("labelPosition".into(), point_label_position(r, c).into());
     }
     // Sent when a drag may not move it (ADR 0070).
@@ -234,6 +253,10 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out.insert("selectedStyle".into(), Value::Object(style));
     if flag(doc, c, "applyStyleToLabel") {
         out.insert("applyStyleToLabel".into(), true.into());
+    }
+    // An opaque background behind its label (CORE-REQUESTS row 22).
+    if flag(doc, c, "maskLabel") {
+        out.insert("maskLabel".into(), true.into());
     }
     // Whether its coordinates show while it is dragged, true unless
     // written false.
@@ -410,9 +433,20 @@ pub(crate) fn run(r: &mut Reader<'_>, c: CompIdx, name: &str, n: usize) -> Vec<f
 }
 
 /// A function's or a derivative's curve: in a graph, a polyline through
-/// its samples; none when it has no curve. In text it has no view yet.
+/// its samples; none when it has no curve. In text a function or a
+/// derivative is drawn as its formula (function.text, CORE-REQUESTS rows
+/// 123, 143); the other curves have no view there yet.
 pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if !r.in_graph {
+        if matches!(
+            r.doc.component_type(c).tag(),
+            "function" | "piecewiseFunction" | "derivative"
+        ) {
+            return props([
+                ("latex", r.value_latex(c).into()),
+                ("renderMode", "inline".into()),
+            ]);
+        }
         return Props::new();
     }
     if !r.bool(c, "curve") {
@@ -421,12 +455,42 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let n = SAMPLES;
     let xmin = r.num(c, "xmin");
     let step = (r.num(c, "xmax") - xmin) / (n as f64 - 1.0);
-    let vertices: Vec<Value> = run(r, c, "samples", n)
-        .into_iter()
-        .enumerate()
-        .map(|(i, y)| json!([xmin + step * i as f64, y]))
-        .collect();
+    let ys = run(r, c, "samples", n);
+    let doc = r.doc;
+    let height = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+        .find(|&p| doc.component_type(p).tag() == "graph")
+        .map_or(20.0, |g| r.num(g, "ymax") - r.num(g, "ymin"));
+    let breaks = pole_breaks(&ys, height);
+    let mut vertices: Vec<Value> = Vec::with_capacity(n + breaks.len());
+    for (i, &y) in ys.iter().enumerate() {
+        vertices.push(json!([xmin + step * i as f64, y]));
+        if breaks.contains(&i) {
+            vertices.push(json!([f64::NAN, f64::NAN]));
+        }
+    }
     props([("numericalVertices", vertices.into())])
+}
+
+/// Where a curve's samples `ys` jump across a pole (CORE-REQUESTS row
+/// 29): after sample `i` when the step to the next is taller than the
+/// graph (`height`) and goes against the steps on both sides, as `1/x`
+/// does at 0. The curve is broken there, as JSXGraph's adaptive plot
+/// breaks it, not drawn as a line across the graph. A steep curve that
+/// keeps its direction is never broken.
+fn pole_breaks(ys: &[f64], height: f64) -> Vec<usize> {
+    if !(height.is_finite() && height > 0.0) {
+        return Vec::new();
+    }
+    let d: Vec<f64> = ys.windows(2).map(|w| w[1] - w[0]).collect();
+    let against = |a: f64, b: f64| !b.is_finite() || a.signum() != b.signum();
+    (0..d.len())
+        .filter(|&i| {
+            d[i].is_finite()
+                && d[i].abs() > height
+                && (i == 0 || against(d[i], d[i - 1]))
+                && (i + 1 == d.len() || against(d[i], d[i + 1]))
+        })
+        .collect()
 }
 
 /// A Bézier control's direction, by the code the core holds it as (ADR
@@ -479,12 +543,20 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             CONTROL_DIRECTIONS.get(i).copied().unwrap_or("none").into()
         })
         .collect();
-    props([
+    let mut out = props([
         ("numericalVertices", vertices.into()),
         ("numericalThroughPoints", pairs(r, &through).into()),
         ("numericalControlPoints", controls.into()),
         ("vectorControlDirections", directions.into()),
-    ])
+    ]);
+    // Its controls drawn whether or not it is selected, where its
+    // `<bezierControls>` writes `alwaysVisible` (CORE-REQUESTS row 22).
+    if prop_cell(doc, c, "bezierControlsAlwaysVisible").is_some()
+        && r.bool(c, "bezierControlsAlwaysVisible")
+    {
+        out.insert("bezierControlsAlwaysVisible".into(), true.into());
+    }
+    out
 }
 
 fn curve_name(doc: &Document, c: CompIdx, in_graph: bool) -> Option<&'static str> {
@@ -578,11 +650,11 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if !r.in_graph {
         // Its displacement, as many coordinates as it has; the blank when
         // its pieces disagree (#2989).
-        let missing = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n));
-        let entries: Vec<String> = r
-            .doc
-            .prop_cells(c, "displacement")
-            .unwrap_or_default()
+        let cells = r.doc.prop_cells(c, "displacement").unwrap_or_default();
+        // Or a list of vectors' entry that is no coordinates (row 70).
+        let missing = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n))
+            || (!cells.is_empty() && cells.iter().all(|&cell| r.missing_cell(cell)));
+        let entries: Vec<String> = cells
             .into_iter()
             .map(|cell| math_number(r.cell(cell)))
             .collect();
@@ -654,10 +726,17 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ("yMax", r.num(c, "ymax").into()),
                     ]);
                     graph_display(r, c, &mut out);
-                    // Its accessible name, as DoenetViewer's graph has.
+                    // Its accessible name, as DoenetViewer's graph has, and
+                    // whether it is hidden from screen readers instead
+                    // (`decorative`, false unless written), which the
+                    // current core always sends (CORE-REQUESTS 45).
+                    out.insert("shortDescription".into(), short_description(r, c).into());
                     out.insert(
-                        "shortDescription".into(),
-                        short_description(r.doc, c).into(),
+                        "decorative".into(),
+                        r.doc
+                            .attr_through(c, "decorative")
+                            .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+                            .into(),
                     );
                     // Leading a list item, beside its number, it has no top
                     // margin, as DoenetViewer's (`renderInlineForListItem`).
@@ -736,7 +815,23 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         // Its labels, in order, beside the graph's curves in order.
         (
             "legend",
-            bare_with(|r, c| props([("legendElements", legend_elements(r, c).into())])),
+            bare_with(|r, c| {
+                // Its corner, lower-cased as the current core sends it, and
+                // whether it is boxed (CORE-REQUESTS row 21).
+                let position = r
+                    .doc
+                    .attr_text(c, "position")
+                    .map(|p| p.trim().to_lowercase())
+                    .filter(|p| {
+                        ["upperright", "upperleft", "lowerright", "lowerleft"].contains(&p.as_str())
+                    })
+                    .unwrap_or_else(|| "upperright".into());
+                props([
+                    ("legendElements", legend_elements(r, c).into()),
+                    ("position", position.into()),
+                    ("boxed", flag_or(r.doc, c, "boxed", false).into()),
+                ])
+            }),
         ),
         ("function", curve()),
         ("derivative", curve()),
@@ -843,6 +938,8 @@ fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         "displayYAxisTicks",
         "displayXAxisTickLabels",
         "displayYAxisTickLabels",
+        // Whether it describes nothing (#3000).
+        "decorative",
     ] {
         out.insert(name.into(), r.bool(c, name).into());
     }
@@ -867,6 +964,19 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             .filter(|&k| doc.written_tag(k) == Some(tag))
             .last()
         else {
+            // With no label child, the graph's own `xLabel` (`yLabel`),
+            // which an `<updateValue>` may write (#3000).
+            let name = format!("{axis}Label");
+            if prop_cell(doc, c, &name).is_some() && !r.missing(c, &name) {
+                let text = r.text(c, &name);
+                if !text.is_empty() {
+                    out.insert(
+                        format!("{axis}LabelHasLatex"),
+                        label_has_latex(&text).into(),
+                    );
+                    out.insert(name, text.into());
+                }
+            }
             continue;
         };
         // A hidden label is drawn as none (#2982).
@@ -893,8 +1003,10 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
 /// shown in its graph, in document order, whose style number no entry of its
 /// kind has taken yet: a point a marker swatch, anything else a line
 /// swatch, each with the colors and widths of the object's style.
-/// (`forObject` and `displayClosedSwatches` are not yet attributes of the
-/// cells core, so a label names no object and no swatch is a rectangle.)
+/// A label naming its object (`forObject`) is for that object, before the
+/// others are paired. With `displayClosedSwatches`, a closed shape (a
+/// circle, a polygon, an angle) has a rectangle swatch, its style numbers
+/// taken apart from the lines' (CORE-REQUESTS row 21).
 fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
     let doc = r.doc;
     let Some(graph) = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
@@ -945,24 +1057,71 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
             "point" | "equilibriumPoint" | "endpoint"
         )
     };
-    let mut taken: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
+    let closed_swatches = flag_or(doc, c, "displayClosedSwatches", false);
+    // Its kind of swatch: 0 a line, 1 a marker, 2 a rectangle.
+    let kind = |k: CompIdx| -> usize {
+        if is_point(k) {
+            1
+        } else if closed_swatches
+            && matches!(
+                doc.component_type(k).tag(),
+                "circle" | "polygon" | "triangle" | "rectangle" | "regularPolygon" | "angle"
+            )
+        {
+            2
+        } else {
+            0
+        }
+    };
+    let mut taken: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
     let mut elements = Vec::new();
     let mut labels = Vec::new();
     labels_under(doc, c, &mut labels);
-    for l in labels {
-        let value = label_value(r, l);
-        let found = objects.iter().position(|&(k, _)| {
-            let (n, reads) = doc.style_number(k);
-            for cell in reads {
-                r.cell(cell);
-            }
-            !taken[usize::from(is_point(k))].contains(&n)
-        });
-        let Some(i) = found else { continue };
+    // A label naming its object (`forObject`) is for that object as the
+    // graph draws it, itself or a copy of it shown there (#3292): those
+    // are paired first, and their styles taken.
+    let for_object = crate::components::containers::label::FOR_OBJECT;
+    let mut paired: Vec<Option<(CompIdx, bool)>> = vec![None; labels.len()];
+    for (j, &l) in labels.iter().enumerate() {
+        let Some(target) = doc.components.linked(l, for_object).next() else {
+            continue;
+        };
+        let names = |k: CompIdx| {
+            std::iter::successors(Some(k), |&x| doc.components.referent(x)).any(|x| x == target)
+        };
+        let Some(i) = objects.iter().position(|&(k, _)| names(k)) else {
+            continue;
+        };
         let (k, hidden) = objects.remove(i);
-        let (n, _) = doc.style_number(k);
-        let point = is_point(k);
-        taken[usize::from(point)].push(n);
+        let (n, reads) = doc.style_number(k);
+        for cell in reads {
+            r.cell(cell);
+        }
+        taken[kind(k)].push(n);
+        paired[j] = Some((k, hidden));
+    }
+    for (j, l) in labels.into_iter().enumerate() {
+        let value = label_value(r, l);
+        let (k, hidden) = match paired[j] {
+            Some(pair) => pair,
+            // One naming an object not drawn here is for none.
+            None if doc.components.linked(l, for_object).next().is_some() => continue,
+            None => {
+                let found = objects.iter().position(|&(k, _)| {
+                    let (n, reads) = doc.style_number(k);
+                    for cell in reads {
+                        r.cell(cell);
+                    }
+                    !taken[kind(k)].contains(&n)
+                });
+                let Some(i) = found else { continue };
+                let (k, hidden) = objects.remove(i);
+                let (n, _) = doc.style_number(k);
+                taken[kind(k)].push(n);
+                (k, hidden)
+            }
+        };
+        let swatch = kind(k);
         if hidden {
             continue;
         }
@@ -972,7 +1131,7 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
                 .filter_map(|&key| Some((key.to_string(), style.get(key)?.clone())))
                 .collect()
         };
-        let mut element = if point {
+        let mut element = if swatch == 1 {
             let mut e = pick(&[
                 "markerStyle",
                 "markerColor",
@@ -981,6 +1140,20 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
                 "lineOpacity",
             ]);
             e.insert("swatchType".into(), "marker".into());
+            e
+        } else if swatch == 2 {
+            let mut e = pick(&[
+                "lineStyle",
+                "lineColor",
+                "lineColorDarkMode",
+                "lineWidth",
+                "lineOpacity",
+                "fillColor",
+                "fillColorDarkMode",
+                "fillOpacity",
+            ]);
+            e.insert("swatchType".into(), "rectangle".into());
+            e.insert("filled".into(), flag_or(doc, k, "filled", false).into());
             e
         } else {
             let mut e = pick(&[
@@ -1048,6 +1221,14 @@ pub(crate) fn graph_label_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     }
     if flag(r.doc, c, "applyStyleToLabel") {
         out.insert("applyStyleToLabel".into(), true.into());
+    }
+    if flag(r.doc, c, "maskLabel") {
+        out.insert("maskLabel".into(), true.into());
+    }
+    // Whether its points' coordinates show while it is dragged, true
+    // unless written false, as a point's (a polygon's, a curve's).
+    if !flag_or(r.doc, c, "showCoordsWhenDragging", true) {
+        out.insert("showCoordsWhenDragging".into(), false.into());
     }
     if !text.is_empty() {
         out.insert(

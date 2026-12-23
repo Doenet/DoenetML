@@ -23,6 +23,9 @@ pub(crate) const OMITTED: u8 = 16;
 /// DoenetViewer draws a list or a composite (`<span id="nl"><span
 /// id="nl:1">…</span>, …</span>`): the user's decision on #4042.
 pub(crate) const WRAPPED: u8 = 32;
+/// Colors its words with its style where one is written on it or around
+/// it (#4227): a value drawn in text whose contract sends no style.
+pub(crate) const TEXT_STYLED: u8 = 64;
 
 /// The kinds of type `ty`, as bits.
 pub(crate) fn kinds(ty: ComponentType) -> u8 {
@@ -56,8 +59,17 @@ fn of_tag(tag: &str) -> u8 {
     if WRAPPED_TAGS.contains(&tag) {
         k |= WRAPPED;
     }
+    if TEXT_STYLED_TAGS.contains(&tag) {
+        k |= TEXT_STYLED;
+    }
     k
 }
+
+/// The types drawn in a style's text colors (#4227) beside those whose
+/// contract sends them (a text, a math, a number, a label): a function
+/// drawn as text, which the math renderer draws. A container's or a
+/// boolean's renderer reads no style.
+const TEXT_STYLED_TAGS: &[&str] = &["function"];
 
 /// The lists and composites drawn in a span of their own: all that stand
 /// as their children but a label, a case, a postponed container, a sticky
@@ -71,6 +83,7 @@ const WRAPPED_TAGS: &[&str] = &[
     "select",
     "conditionalContent",
     "pointList",
+    "vectorList",
     "numberList",
     "textList",
     "booleanList",
@@ -97,6 +110,7 @@ const WRAPPED_TAGS: &[&str] = &[
     "tally",
     "binCounts",
     "split",
+    "_textPieces",
 ];
 
 const TRANSPARENT_TAGS: &[&str] = &[
@@ -107,6 +121,7 @@ const TRANSPARENT_TAGS: &[&str] = &[
     // A component's label, drawn as a group's children (ADR 0075).
     "label",
     "pointList",
+    "vectorList",
     "stickyGroup",
     "conditionalContent",
     "select",
@@ -147,6 +162,7 @@ const TRANSPARENT_TAGS: &[&str] = &[
     "cellBlock",
     // A text's pieces, each a text.
     "split",
+    "_textPieces",
     // A module is a group, looked through as one (ADR 0117).
     "module",
 ];
@@ -158,6 +174,7 @@ const LIST_LIKE_TAGS: &[&str] = &[
     "select",
     "asList",
     "pointList",
+    "vectorList",
     "numberList",
     "textList",
     "booleanList",
@@ -184,6 +201,7 @@ const LIST_LIKE_TAGS: &[&str] = &[
     "tally",
     "binCounts",
     "split",
+    "_textPieces",
 ];
 
 const BLOCK_TAGS: &[&str] = &[

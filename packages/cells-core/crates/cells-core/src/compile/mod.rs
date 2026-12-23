@@ -35,7 +35,7 @@
 //! - [`api`]: what a component's planner may use, and nothing else;
 //! - [`compare`]: whether an edited document may keep its saved state.
 
-use std::collections::{HashMap, HashSet};
+use crate::fx::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
 use crate::components::{
@@ -74,6 +74,7 @@ pub(crate) mod variants;
 pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
 pub use stages::lint;
+pub(crate) use stages::plan::constant_math;
 pub(crate) use stages::seal::keys;
 
 /// A failed compile, check or first build: the error, and the node of the
@@ -173,7 +174,8 @@ pub(crate) fn compile(
     // planned (ADR 0084).
     let (styles, style_diagnostics) = crate::style::settle(&dast);
     list.extend(style_diagnostics);
-    let (plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
+    let styles = Arc::new(styles);
+    let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;
         plans.fold = fold;
         let _s = crate::trace::span("check");
@@ -205,6 +207,7 @@ pub(crate) fn compile(
         }
         Ok((found.warnings, found.written_maths))
     })?;
+    plans.styles = styles.clone();
     let (warnings, written_maths) = warnings;
     // The check's warnings are the document's: no build finds one the
     // check did not (ADR 0014). With them, the lint findings,
@@ -233,7 +236,7 @@ pub(crate) fn compile(
             plans,
             diagnostics: Arc::new(list),
             site_diagnostics: Arc::new(sites),
-            styles: Arc::new(styles),
+            styles,
         }),
     })
 }
@@ -342,7 +345,7 @@ fn plan_and_check<T>(
     host: HostSettings,
     mut check: impl FnMut(&Dast, &mut Plans) -> std::result::Result<T, Failure>,
 ) -> Result<(Plans, T)> {
-    let mut boxed: HashSet<NodeId> = HashSet::new();
+    let mut boxed: HashSet<NodeId> = HashSet::default();
     // Box what each of `failures` names, or fail with the first that
     // names nothing.
     let restart =
@@ -372,7 +375,10 @@ fn plan_and_check<T>(
                     errors.push(Diagnostic::error(Some(*mark), &f.error));
                     continue;
                 }
-                errors.push(Diagnostic::error(node, &f.error));
+                // A reader of a box reports nothing (DIAGNOSTICS-2.4).
+                if !matches!(f.error, Error::BoxedReferent(_)) || node.is_none() {
+                    errors.push(Diagnostic::error(node, &f.error));
+                }
                 if node.is_none() {
                     unboxed.get_or_insert(f.error);
                 }
@@ -416,37 +422,7 @@ fn plan_and_check<T>(
     }
 }
 
-/// A word-at-a-time hasher for the compile's small keys (the rotate and
-/// multiply of rustc's `FxHasher`): sharing's and the template graph's.
-#[derive(Default)]
-pub(crate) struct Fx(u64);
-
-impl std::hash::Hasher for Fx {
-    fn write(&mut self, bytes: &[u8]) {
-        for chunk in bytes.chunks(8) {
-            let mut w = [0u8; 8];
-            w[..chunk.len()].copy_from_slice(chunk);
-            self.write_u64(u64::from_le_bytes(w));
-        }
-    }
-    fn write_u8(&mut self, n: u8) {
-        self.write_u64(n as u64);
-    }
-    fn write_u32(&mut self, n: u32) {
-        self.write_u64(n as u64);
-    }
-    fn write_usize(&mut self, n: usize) {
-        self.write_u64(n as u64);
-    }
-    fn write_u64(&mut self, n: u64) {
-        self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
-    }
-    fn finish(&self) -> u64 {
-        self.0
-    }
-}
-
-pub(crate) type FxMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<Fx>>;
+pub(crate) use crate::fx::FxMap;
 
 impl Compiler {
     /// Compile `dast`, with the nodes in `boxed` as `_error` elements, and
@@ -549,6 +525,7 @@ impl Compiler {
             templates, choices, ..
         } = settled;
         let mut plans = Plans {
+            styles: Arc::default(),
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
             templates: (templates.into_iter().zip(tables).zip(sealed))
@@ -562,7 +539,7 @@ impl Compiler {
             refs,
             arena,
             sym_text,
-            sym_trees: HashMap::new(),
+            sym_trees: HashMap::default(),
             leaf_shapes,
             latex_texts,
             inlined_refs,
@@ -634,6 +611,30 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+/// How many entries the literal tuple `text` writes (`(4, 5, 6)`: 3),
+/// counting commas outside inner brackets; None for text that is no tuple
+/// in parentheses.
+pub(crate) fn tuple_dims(text: &str) -> Option<usize> {
+    let inner = text.trim().strip_prefix('(')?.strip_suffix(')')?;
+    if inner.trim().is_empty() {
+        return None;
+    }
+    let mut depth = 0i32;
+    let mut n = 1;
+    for c in inner.chars() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            ',' if depth == 0 => n += 1,
+            _ => {}
+        }
+        if depth < 0 {
+            return None;
+        }
+    }
+    (depth == 0).then_some(n)
+}
+
 /// Whether a reference in the document being compiled names a derived
 /// prop of `name` (ADR 0127); outside a compile, every name is read.
 pub(crate) fn name_read(name: &str) -> bool {
@@ -642,6 +643,12 @@ pub(crate) fn name_read(name: &str) -> bool {
 
 /// Whether derived prop `def` goes unread in the document being compiled
 /// (ADR 0127).
+/// Whether the document reads a prop by `name` anywhere (`$x.name`), as
+/// [`unread_derived`] decides; true where nothing tracks the names read.
+pub(crate) fn reads_name(name: &str) -> bool {
+    READ_NAMES.with(|r| r.borrow().as_ref().is_none_or(|read| read.contains(&name)))
+}
+
 pub(crate) fn unread_derived(def: &crate::components::PropDef) -> bool {
     def.derived
         && READ_NAMES.with(|r| {
@@ -679,6 +686,48 @@ fn derived_names() -> &'static [&'static str] {
 fn read_names(dast: &Dast) -> Vec<&'static str> {
     let all = derived_names();
     let mut read = Vec::new();
+    // A collection's list of its items' values (`values`, #3822) is read
+    // where a bare reference names it whole, or where it is written inside
+    // an element that reads values, as a `<sum>` does.
+    // A `<sequence>` is one too where its count follows a value (a
+    // structural sequence, #4176), which its tag doesn't tell.
+    let is_collection = |n: crate::dast::NodeId| {
+        dast.kind(n) == crate::dast::NodeKind::Element
+            && (dast.str(n) == "sequence"
+                || ComponentType::from_tag(dast.str(n))
+                    .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some()))
+    };
+    let mut collections: Vec<&str> = Vec::new();
+    let mut values_read = false;
+    for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+        if dast.kind(n) != crate::dast::NodeKind::Element {
+            continue;
+        }
+        let reads_values = ComponentType::from_tag(dast.str(n))
+            .is_some_and(|ty| !ty.container() && !ty.plays(crate::components::Role::Root));
+        values_read |= reads_values && dast.children(n).iter().any(|&c| is_collection(c));
+        if is_collection(n)
+            && let Some(a) = dast.attr_peek(n, "name")
+        {
+            for &k in dast.attr_children(a) {
+                if dast.kind(k) == crate::dast::NodeKind::Text {
+                    collections.push(dast.str(k).trim());
+                }
+            }
+        }
+    }
+    for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+        if !values_read
+            && dast.kind(n) == crate::dast::NodeKind::Macro
+            && let [part] = dast.macro_path(n)
+            && collections.contains(&dast.strings.get(*part))
+        {
+            values_read = true;
+        }
+    }
+    if values_read && let Some(&name) = all.iter().find(|&&a| a == "values") {
+        read.push(name);
+    }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
         if dast.kind(n) != crate::dast::NodeKind::Macro {
             continue;
@@ -688,9 +737,33 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
             // A reference to an answer's credit shows the digits its
             // `displayDigitsForCreditAchieved` asks, which the build reads
             // through the echo (#3760): reading one reads the other.
-            let implied = matches!(part, "credit" | "creditAchieved")
-                .then_some("displayDigitsForCreditAchieved");
-            for part in std::iter::once(part).chain(implied) {
+            // A style's description that tells whether its shape is filled
+            // reads `filled`, and a regular polygon's with its noun its
+            // sides (ADR 0126, decision 2).
+            let implied: &[&str] = match part {
+                "credit" | "creditAchieved" => &["displayDigitsForCreditAchieved"],
+                "styleDescriptionWithNoun" => &["filled", "numSides"],
+                "styleDescription" | "fillStyleDescription" => &["filled"],
+                // A choice input's choices' maths are each choice's math.
+                "choiceMaths" => &["math"],
+                // A figure's caption is its `<caption>`'s text.
+                "caption" => &["text"],
+                // A spreadsheet's evaluated cell reads its grid's texts,
+                // joined by row and by place (#2970).
+                p if p.len() > 9 && p[..9].eq_ignore_ascii_case("evaluated") => &[
+                    "evaluated",
+                    "evaluatedNumber",
+                    "packedTexts",
+                    "sheetTexts",
+                    "sheetRow",
+                ],
+                // A spreadsheet's cell read as a point (#2970).
+                p if p.len() > 8 && p[..8].eq_ignore_ascii_case("pointsIn") => {
+                    &["pointX", "pointY"]
+                }
+                _ => &[],
+            };
+            for &part in std::iter::once(&part).chain(implied) {
                 if let Some(&name) = all.iter().find(|&&a| a == part)
                     && !read.contains(&name)
                 {
@@ -700,6 +773,31 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
         }
         if read.len() == all.len() {
             break;
+        }
+    }
+    // A sort by a prop compares each component's prop of that name (a
+    // sort of paragraphs by their `text`, LISTS-2.5).
+    for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+        if dast.kind(n) != crate::dast::NodeKind::Element {
+            continue;
+        }
+        for a in dast.attrs(n) {
+            if !dast.attr_name(a).eq_ignore_ascii_case("sortByProp") {
+                continue;
+            }
+            let spelled: String = dast
+                .attr_children(a)
+                .iter()
+                .filter(|&&k| dast.kind(k) == crate::dast::NodeKind::Text)
+                .map(|&k| dast.str(k))
+                .collect();
+            if let Some(&name) = all
+                .iter()
+                .find(|&&d| d.eq_ignore_ascii_case(spelled.trim()))
+                && !read.contains(&name)
+            {
+                read.push(name);
+            }
         }
     }
     read

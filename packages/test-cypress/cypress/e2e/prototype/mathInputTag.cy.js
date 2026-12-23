@@ -32,36 +32,8 @@
  * - The fraction input's correctness styling and its parts' labels: family
  *   2 (answers and check work).
  */
-import {
-    mathTextContainsExpected,
-    mathTextMatchesExpected,
-} from "../../../src/util/mathDisplay";
-
-function loadPrototype(doenetML) {
-    cy.window().then((win) => {
-        win.postMessage({ doenetML, usePrototype: true }, "*");
-    });
-}
-
-function shouldHaveMathText(selector, expected) {
-    cy.get(selector).should(($el) => {
-        const actual = $el.text();
-        expect(
-            mathTextMatchesExpected(actual, expected),
-            `Expected ${selector} to match math '${expected}', got '${actual}'`,
-        ).to.equal(true);
-    });
-}
-
-function shouldContainMathText(selector, expected) {
-    cy.get(selector).should(($el) => {
-        const actual = $el.text();
-        expect(
-            mathTextContainsExpected(actual, expected),
-            `Expected ${selector} to contain math '${expected}', got '${actual}'`,
-        ).to.equal(true);
-    });
-}
+import { loadPrototype } from "./prototype";
+import { shouldContainMathText, shouldHaveMathText } from "./mathText";
 
 describe("Prototype mathInput tag Tests", { tags: ["@group1"] }, function () {
     beforeEach(() => {
@@ -87,6 +59,24 @@ describe("Prototype mathInput tag Tests", { tags: ["@group1"] }, function () {
         // The root sign is drawn, so only its argument shows as text.
         shouldContainMathText("#a2", "4");
         shouldHaveMathText("#a3", "2");
+    });
+
+    it("an entry keeps a word of letters and digits one symbol, as typed (x2x^2/3)", () => {
+        // As DoenetViewer reads it (docs/tags/mathInput.md): the field
+        // enters the LaTeX typed, and `x2x` is one symbol, not x·2·x.
+        loadPrototype(`
+    <p>a: <mathInput name="a" /></p>
+    <p name="t">$a.text</p>
+    `);
+
+        cy.get("#a textarea").type("x2x^2{rightArrow}/3{enter}", {
+            force: true,
+        });
+
+        cy.get("#t").should(($t) =>
+            expect($t.text().replace(/\s+/g, "")).to.equal("x2x²/3"),
+        );
+        cy.get("#a .mq-editable-field").should("contain.text", "x2x");
     });
 
     it("a blur commits, and the field follows the value back (ignoreUpdate bug 1)", () => {

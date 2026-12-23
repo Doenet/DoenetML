@@ -12,7 +12,7 @@ pub enum Error {
     #[error("invalid binary DAST: {0}")]
     WireFormat(String),
     /// The source uses a tag (or `<division type>`) this core has no component for.
-    #[error("unsupported tag <{0}>")]
+    #[error("Invalid component type: `<{0}>`.")]
     UnsupportedTag(String),
     /// A retired tag: a typed list's, which `<list>` replaced (LISTS-1.8),
     /// or `<asList>`, which `<group displayWithCommas>` replaced (LISTS-1.1).
@@ -144,6 +144,19 @@ pub enum Error {
         /// The prop it lacks.
         prop: String,
     },
+    /// `$name.prop` on a collection (a repeat's iterations, a collect's
+    /// components) naming a prop of its items, not its own: a property
+    /// after a collection is the collection's own (LISTS-2.3), so it names
+    /// nothing, and the message suggests an item or the count.
+    #[error(
+        "'{name}' is a collection, which has no prop '{prop}': a property after a collection is the collection's own. Name an item, as `${name}[1].{prop}`, or the count, `${name}.numItems`."
+    )]
+    CollectionHasNoProp {
+        /// The collection the reference names.
+        name: String,
+        /// The prop it lacks.
+        prop: String,
+    },
     /// A reference path goes past `$name.prop` (or past what an index allows).
     #[error("reference path '${0}' is too deep; only $name and $name.prop are supported")]
     PathTooDeep(String),
@@ -174,6 +187,15 @@ pub enum Error {
     #[error("the items of <repeat for> are of more than one type: {kinds}")]
     RepeatForTypes {
         /// The types its items have, as named for an author.
+        kinds: String,
+    },
+    /// The cases of a `<conditionalContent>` an answer records a response
+    /// of hold components of several types (CHOICES-1.5, TYPES-2.2).
+    #[error(
+        "the cases of this <conditionalContent> hold {kinds}, so the response an answer records of it would change its type with the case shown"
+    )]
+    ResponseTypesInCases {
+        /// The types its cases hold, as named for an author.
         kinds: String,
     },
     /// A bare `$name` is read as a value, but its type has no default prop.
@@ -284,6 +306,48 @@ pub enum Error {
         /// The keywords it takes.
         allowed: String,
     },
+    /// An attribute that takes a literal number holds text that is no
+    /// number: the element is made as if it were not written
+    /// (DIAGNOSTICS-2.8).
+    #[error("Invalid value `{text}` for attribute `{attr}`, ignoring it")]
+    BadNumber {
+        /// The attribute, as written.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+    },
+    /// A function's variable written as what is no symbol (`variables="2"`):
+    /// the variable is as if not written (DIAGNOSTICS-2.8).
+    #[error("Invalid value of a variable: `{text}` (in `{attr}`)")]
+    BadVariable {
+        /// The attribute, as written.
+        attr: String,
+        /// The entry, as written.
+        text: String,
+    },
+    /// A `domain` written as what is not the intervals it takes: the
+    /// function is made as if it were not written (DIAGNOSTICS-2.8).
+    #[error("{message}")]
+    BadDomain {
+        /// The attribute, as written.
+        attr: String,
+        /// What is wrong, and what the function is made with.
+        message: String,
+    },
+    /// A style attribute holds a value it can't take (a marker shape
+    /// that is none, an opacity past 1, text that is no color): the
+    /// style keeps its own value (DIAGNOSTICS-2.8).
+    #[error(
+        "{attr}=\"{text}\" can't be read: {attr} takes {takes}, so the style's own {attr} is used"
+    )]
+    BadStyleValue {
+        /// The attribute, as written.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+        /// What it takes.
+        takes: String,
+    },
     /// A size that can't be read or is negative (`width="abc"`): the
     /// element is made as if it were not written (textInput.size,
     /// DIAGNOSTICS-2.8).
@@ -297,11 +361,11 @@ pub enum Error {
         text: String,
     },
     /// Values depend on each other in a loop, at load or in a later build.
-    #[error("dependency cycle involving component '{0}'")]
+    #[error("Circular dependency involving component '{0}'.")]
     Cycle(String),
     /// [`Error::Cycle`], marked at each reference written on the loop and
     /// boxing each component on it (NAMES-1.7, DIAGNOSTICS-2.4, 2.5).
-    #[error("dependency cycle involving component '{label}'")]
+    #[error("Circular dependency involving component '{label}'.")]
     CycleAt {
         /// The component the cycle is named by.
         label: String,
@@ -317,13 +381,20 @@ pub enum Error {
     DynamicIndex(String),
     /// A reference's index is not a number. One that is a number but names
     /// no entry reads the missing value instead (ADR 0041).
-    #[error("bad index in '${0}'")]
+    #[error("'${0}' names nothing: an index is a number, or a reference to one")]
     BadIndex(String),
     /// A reference indexes a component that is neither a repeat nor a collect.
     #[error(
         "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
     )]
     NotIndexable(String),
+    /// An index on a component whose entries are reached through a prop
+    /// (`$s[1]` of a spreadsheet, whose cells are `$s.cells`): it names
+    /// nothing, a warning (NAMES-1.3, `doenet-w0182`).
+    #[error(
+        "'${0}' indexes a <{1}>, whose entries are reached through '{2}': write '${3}.{2}[…]'; it names nothing"
+    )]
+    IndexThroughProp(String, String, String, String),
     /// A literal index that names none of the entries its referent is
     /// written with: the reference can never give anything (DIAGNOSTICS-2.7; a
     /// well-formedness check, ADR 0105 §3).
@@ -427,6 +498,12 @@ pub enum Error {
     /// 0076 §4): the chain.
     #[error("a type that depends on itself: {0}")]
     TypeCycle(String),
+    /// A cell of a spreadsheet by its address, read before the
+    /// spreadsheet's grid is made (a container copy, `<cell
+    /// extend="$s.cells[2][1]"/>`): tried again once the grids are made,
+    /// and refused as unsupported if still not known.
+    #[error("{0}")]
+    NoGridYet(String),
     /// A field of an answer's responses naming none of them
     /// (`doenet-e0101`, ANSWERS-1.2).
     #[error("'${0}' names no response of the answer: name an input it records")]
@@ -458,6 +535,30 @@ pub enum Error {
     /// A `<list type>` naming no type of list (`doenet-e0099`).
     #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
     ListTypeUnknown(String),
+    /// An action whose target can never take a change, as the DoenetML
+    /// alone shows: fixed, or computed with no way back (#4120,
+    /// ACTIONS-1.2): an error at load, boxing the action.
+    #[error(
+        "this <{0}> can never act: its target can never take a change (it is fixed, or computed with no way back, as a sum of two values or a <sort>'s values are)"
+    )]
+    ActionNeverActs(String),
+    /// An action the DoenetML shows can never act, for the reason given
+    /// (#4120, ACTIONS-1.3, ACTIONS-1.6): an error at load, boxing it.
+    #[error("{0}")]
+    ActionCannotAct(String),
+    /// An `<updateValue type>` that disagrees with its target's type
+    /// (`doenet-e0096`): the target's is used.
+    #[error(
+        "This `<updateValue>` has `type=\"{written}\"`, but its `target` is a `<{target_tag}>`, so `newValue` is read as a `{ty}`. The `type` is ignored: remove it."
+    )]
+    UpdateValueTypeDisagrees {
+        /// The `type` as written, trimmed.
+        written: String,
+        /// The tag the target is written with.
+        target_tag: String,
+        /// The target's type, which `newValue` is read as.
+        ty: String,
+    },
     /// A select's options name a variant in a number of options other than
     /// it picks (`doenet-e0032`, ADR 0085).
     #[error(
@@ -528,19 +629,34 @@ pub enum Error {
         /// The container copy's element in that template.
         elem: u32,
     },
-    /// A load-time choice reads a value a student can change (ADR 0037).
+    /// A load-time choice reads a value a student can change (ADR 0037):
+    /// with what it reaches, `doenet-e0070` at the attribute (CHOICES-2.3),
+    /// as the current core words it.
+    #[error("{}", choice_not_constant(.0))]
+    ChoiceNotConstant(Box<ChoiceNotConstant>),
+    /// A `<selectFromSequence>` whose literal sequence holds fewer values
+    /// than it selects (`doenet-e0036`, as the current core words it,
+    /// CORE-REQUESTS row 98).
+    #[error("Cannot select {need} values from a sequence of length {length}.")]
+    SelectTooFewValues {
+        /// How many it selects.
+        need: f64,
+        /// How many values the sequence holds.
+        length: f64,
+    },
+    /// A parameter of a load-time choice whose range the load can't
+    /// analyse (`$a^2`): `doenet-e0074` at the attribute, quoting `part`,
+    /// what it can't analyse (CHOICES-2.6, #3163).
     #[error(
-        "<{tag} {attr}=\"{text}\">: a load-time choice may read only values no student can change, and {reason}"
+        "`{attr}` of `<{tag}>` reads `{part}`, which DoenetML can't analyse to show that the selection can always be made. A parameter can be a literal; a reference to one value another random selection selects, a repeat's index or value, a module attribute, or a `<number>`, `<integer>` or `<math>` of these; and these combined with `+`, `-`, `*`, `/`, `min`, `max`, `abs`, `floor`, `ceil` and `round`."
     )]
-    ChoiceNotConstant {
+    ChoiceNotAnalysable {
         /// The choice's tag.
         tag: String,
-        /// The attribute that makes the choice.
+        /// The parameter's attribute.
         attr: String,
-        /// The attribute's text.
-        text: String,
-        /// What it reads that a student can change.
-        reason: String,
+        /// What it can't analyse, as written.
+        part: String,
     },
     /// A load-time choice that some draw or some scope could not make
     /// (ADR 0014, ADR 0037).
@@ -644,5 +760,51 @@ pub type Result<T> = std::result::Result<T, Error>;
 impl From<serde_json::Error> for Error {
     fn from(e: serde_json::Error) -> Error {
         Error::Json(Arc::new(e))
+    }
+}
+
+/// What [`Error::ChoiceNotConstant`] says, boxed to keep [`Error`] small.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChoiceNotConstant {
+    /// The choice's tag.
+    pub tag: String,
+    /// The attribute that makes the choice.
+    pub attr: String,
+    /// The attribute's text.
+    pub text: String,
+    /// What it reads that a student can change.
+    pub reason: String,
+    /// The reference in the attribute that reaches it, as written.
+    pub reference: String,
+    /// The tag of what it reaches that changes, when known.
+    pub changeable: Option<String>,
+    /// Whether that is a sampler, which draws again.
+    pub sampler: bool,
+}
+
+/// The message of [`Error::ChoiceNotConstant`]: as `doenet-e0070` words it
+/// when what changes is known, else with the reason.
+fn choice_not_constant(c: &ChoiceNotConstant) -> String {
+    let ChoiceNotConstant {
+        tag,
+        attr,
+        text,
+        reason,
+        reference,
+        changeable,
+        sampler,
+    } = c;
+    let sampler = *sampler;
+    const FROM: &str = "What a random selection chooses from must come from what the author wrote: literals, other random selections (not samplers), content that can't change, and a repeat's `indexName`.";
+    match changeable.as_deref() {
+        Some(c) if sampler => format!(
+            "`{attr}` of `<{tag}>` reads `{reference}`, which reaches a `<{c}>`, a sampler, which draws again when what it reads changes or when it is resampled. {FROM}"
+        ),
+        Some(c) => format!(
+            "`{attr}` of `<{tag}>` reads `{reference}`, which reaches a `<{c}>` that a reader can change. {FROM}"
+        ),
+        None => format!(
+            "<{tag} {attr}=\"{text}\">: a load-time choice may read only values no student can change, and {reason}"
+        ),
     }
 }

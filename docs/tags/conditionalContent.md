@@ -65,6 +65,18 @@ expectedFailures:
             - 'after the load: no warning at "condition=\"false\""'
 ```
 
+```yaml case
+name: a condition that is one reference, ignored beside cases, is a warning at the condition
+doenetML: <boolean name="c">true</boolean><conditionalContent condition="$c"><case condition="true">x</case></conditionalContent>
+expect: { shows: "true x", diagnostics: [{ level: warning, marks: condition="$c" }] }
+expectedFailures:
+    cells:
+        ref: "#3834"
+        reason: "the condition is ignored with no warning"
+        fails:
+            - 'after the load: no warning at "condition=\"$c\""'
+```
+
 ### conditionalContent.case-condition-satisfied: `conditionSatisfied` is whether a case's condition is true
 
 **Statement.** `$c.conditionSatisfied` of a `<case>` named `c` is whether its condition is true now,
@@ -148,21 +160,21 @@ expectedFailures:
         reason: "copy is not read on a <case>: the copied case is an error box; a bare reference to a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
             - 'after the load: unexpected error cells-banned at "$cc1"'
             - 'after the load: unexpected error cells-banned at "$cc2"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "$cc1"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "$cc2"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc1"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc2"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "$cc1"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "$cc2"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "copy=\"$positiveCase\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$positiveCase\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$positiveCase\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$positiveCase\""'
 ```
 
 ### conditionalContent.else-copy: an else copied into another conditional is its else
@@ -205,21 +217,21 @@ expectedFailures:
         reason: "copy is not read on an <else>: the copied else is an error box; a bare reference to a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
             - 'after the load: unexpected error cells-banned at "$cc1"'
             - 'after the load: unexpected error cells-banned at "$cc2"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "$cc1"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "$cc2"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc1"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc2"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "$cc1"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "$cc2"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "copy=\"$bye\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$bye\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$bye\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$bye\""'
 ```
 
 ### conditionalContent.else-no-condition: an `<else>` has no `condition` and no `conditionSatisfied`
@@ -281,6 +293,40 @@ expectedFailures:
             - 'after the load: no error at "$e.conditionSatisfied"'
 ```
 
+## In math
+
+### conditionalContent.in-math: in a math, the case shown is math text read where the conditional is written
+
+**Statement.** A `<conditionalContent>` written in a `<math>`, whose cases are text and references,
+is read as the text of the case shown, written where the conditional is: the math follows the
+case as the conditions change (PLACEMENT-1.1, CHOICES-1.3).
+
+```yaml case
+name: a conditional in a math is the text of the case shown
+doenetML: |
+    <booleanInput name="b"/>
+    <p><math name="m">2<conditionalContent><case condition="$b">x</case><else>y</else></conditionalContent></math></p>
+    <number name="n">2</number>
+    <p><math name="k"><conditionalContent><case condition="$n > 1">$n</case><else>0</else></conditionalContent>+1</math> <number>$k</number></p>
+expect: { shows: "[false] 2 y 2 2 + 1 3" }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] 2 x 2 2 + 1 3" } }
+```
+
+```yaml case
+name: a conditional in a math spliced into an expression keeps the current core's precedence
+doenetML: |
+    <booleanInput name="b"/>
+    <p><math name="m">2<conditionalContent><case condition="$b">x</case><else>y+1</else></conditionalContent></math></p>
+expect: { shows: "[false] 2 y + 1" }
+expectedFailures:
+    cells:
+        ref: "#4504"
+        reason: "the case shown is read as a value written there: 2(y+1), not the spliced 2y+1"
+        fails:
+            - "after the load: shows"
+```
+
 ## Extends
 
 ### conditionalContent.extend: an extend shows the case its source shows, linked to it
@@ -325,36 +371,6 @@ steps:
       name: n
       value: "x"
       expect: { shows: "[x] a: mouse a1: mouse mouse b: mouse b1: mouse mouse c: mouse mouse" }
-expectedFailures:
-    cells:
-        ref: "#3881"
-        reason: "an extend of a <conditionalContent> is refused, and names reached through it are unknown"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc2.t"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc3.t"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.t"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc3.t"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.t"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc3.t"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc2.t"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc3.t"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after step 4 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$cc2.t"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$cc3.t"'
 ```
 
 ```yaml case
@@ -491,39 +507,6 @@ steps:
           diagnostics:
               - { level: error, marks: $cc2.c, code: doenet-e0093 }
               - { level: error, marks: $cc3.c, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3881"
-        reason: "an extend of a <conditionalContent> is refused, and names reached through it are unknown"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
-            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc2.a"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc2.b"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc3.a"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc3.b"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.b"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc3.a"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc3.b"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.b"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc3.a"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc3.b"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc2.b"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc3.a"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc3.b"'
 ```
 
 ```yaml case
@@ -560,16 +543,6 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no error at "$cc2.d"'
             - 'after step 1 (typeMath): unexpected warning doenet-w0191 at "$cc2.d"'
-    cells:
-        ref: "#3881"
-        reason: "an extend of a <conditionalContent> is refused, and names reached through it are unknown"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc2.a"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
 ```
 
 ```yaml case
@@ -590,23 +563,6 @@ steps:
       name: n
       value: "0"
       expect: { shows: "[0] [＿] [＿]" }
-expectedFailures:
-    cells:
-        ref: "#3881"
-        reason: "an extend of a <conditionalContent> is refused, and names reached through it are unknown"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc2.a"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc2.b"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.b"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.b"'
 ```
 
 ```yaml case
@@ -650,31 +606,6 @@ steps:
           {
               shows: "dog cat mouse [10] mouse bush 6 c z tree shrub bush mouse bush 6 c z mouse bush 6 c z mouse bush 6 c z",
           }
-expectedFailures:
-    cells:
-        ref: "#3881"
-        reason: "an extend of a <conditionalContent> is refused, and names reached through it are unknown"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc2.animal"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc2.plant"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc2.p"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.animal"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.plant"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.p"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.animal"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.plant"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.p"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc2.animal"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc2.plant"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc2.p"'
 ```
 
 ```yaml case
@@ -707,27 +638,4 @@ steps:
           references:
               - { ref: $pa.text, value: "a: The elephant trumpets." }
               - { ref: $pPieces.text, value: "pieces: The elephant trumpets." }
-expectedFailures:
-    cells:
-        ref: "#3881, #3837"
-        reason: "an extend of a <conditionalContent> is refused, and a <p> has no text property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $pa.text is"
-            - "after the load: $pPieces.text is"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $pa.text is"
-            - "after step 1 (typeMath): $pPieces.text is"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $pa.text is"
-            - "after step 2 (typeMath): $pPieces.text is"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc'
-            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc'
-            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
-            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
-            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
 ```

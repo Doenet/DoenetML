@@ -1,33 +1,12 @@
 {
-    "reference/mathInput.mdx#139439f0db": {
-        "ref": "#2996",
-        "reason": "prefillLatex is an unsupported attribute, and rawRendererValue an unknown prop, on <mathInput>",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at \"$userInput.rawRendererValue"
-        ]
-    },
     "reference/mathInput.mdx#22c4fb2fcd": {
-        "ref": "#2996, #3557",
-        "reason": "format is unsupported on <mathInput>, so the LaTeX prefill is an error; a blank in a prefill is a warning",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-bad-math at \"<mathInput name=\\\"fraction1\\\"",
-            "unexpected warning cells-bad-math at \"<mathInput name=\\\"fraction2\\\"",
-            "after step 1 (typeMath): Error"
-        ]
+        "ref": "#3630",
+        "reason": "the box shows the value in text notation (＿/＿, 1/2), where the JS core shows its LaTeX",
+        "fails": ["after the load: shows", "after step 2 (typeMath): shows"]
     },
     "reference/mathInput.mdx#3fe5105af5": {
         "ref": "#3630, #3557",
         "reason": "the box shows the prefill in text notation; a blank in a prefill is a warning",
-        "fails": [
-            "after the load: shows",
-            "unexpected warning cells-bad-math at \"<mathInput name=\\\"userInput\\\" prefill=\\\"x^() sin()\\\""
-        ]
-    },
-    "reference/mathInput.mdx#43353da025": {
-        "ref": "#3598",
-        "reason": "a text prefill is split whatever splitSymbols says",
         "fails": ["after the load: shows"]
     },
     "reference/mathInput.mdx#4efac63c51": {
@@ -36,8 +15,7 @@
         "fails": [
             "after the load: shows",
             "unexpected error cells-unknown-prop at \"$mi1.prefill",
-            "unexpected error cells-unknown-prop at \"$mi1.functionSymbols",
-            "unexpected error cells-unknown-prop at \"$mi2.prefillLatex"
+            "unexpected error cells-unknown-prop at \"$mi1.functionSymbols"
         ]
     },
     "reference/mathInput.mdx#554437ac89": {
@@ -52,28 +30,11 @@
     },
     "reference/mathInput.mdx#638a603142": {
         "ref": "#3630",
-        "reason": "a blank's latex is \uff3f where the JS core shows nothing, and the box shows the value as text, not its LaTeX",
+        "reason": "a blank's latex is ＿ where the JS core shows nothing, and the box shows the value as text, not its LaTeX",
         "fails": [
             "after the load: shows",
             "after step 1 (editMath): shows",
             "after step 2 (typeMath): shows"
-        ]
-    },
-    "reference/mathInput.mdx#707c444488": {
-        "ref": "#3782, #3627",
-        "reason": "an edit typed into an empty input isn't its immediateValue (#3782); the box shows the value while an edit is typed (#3627)",
-        "fails": ["after step 1 (editMath): shows"]
-    },
-    "reference/mathInput.mdx#7ff7b18281": {
-        "ref": "#2996",
-        "reason": "hideNaN is an unsupported attribute on <mathInput>; a <number/> with no content is a blank (#3509)",
-        "fails": ["after the load: shows"]
-    },
-    "reference/mathInput.mdx#90902bac75": {
-        "ref": "#3557",
-        "reason": "a blank in a prefill is a warning",
-        "fails": [
-            "after the load: unexpected warning cells-bad-math at \"<mathInput name=\\\"userFraction\\\" prefill=\\\" / \\\""
         ]
     },
     "reference/mathInput.mdx#91e8519947": {
@@ -96,17 +57,13 @@
         "reason": "anchor is an unsupported attribute on <mathInput>",
         "fails": [
             "after the load: shows",
-            "unexpected error cells-unsupported-attribute at \"<mathInput name=\\\"expr\\\" anchor"
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"$userAnchor\\\"\""
         ]
     },
     "reference/mathInput.mdx#ca2ef5fbdc": {
         "ref": "#2996",
         "reason": "rawRendererValue is an unknown prop on <mathInput>",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at \"$mi1.rawRendererValue",
-            "after step 1 (editMath): shows"
-        ]
+        "fails": ["after step 1 (editMath): shows"]
     },
     "reference/mathInput.mdx#d830b32878": {
         "ref": "#3630",
@@ -117,11 +74,6 @@
         "ref": "#3610",
         "reason": "a <mathInput list> bound by its content keeps the list's count",
         "fails": ["after the load: shows", "after step 2 (typeMath): shows"]
-    },
-    "reference/mathInput.mdx#dbd75f9fe1": {
-        "ref": "#3192",
-        "reason": "a bare $ans.submittedResponses of an answer with two responses is an error",
-        "fails": ["unexpected error doenet-e0102 at \"$ans.submittedResponses"]
     },
     "reference/mathInput.mdx#e80cfe9a6e": {
         "ref": "#2996",

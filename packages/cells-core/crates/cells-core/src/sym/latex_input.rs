@@ -365,6 +365,14 @@ fn wrap_words_in(s: &str, split: bool, scientific: bool) -> String {
         };
         let word = &s[word_start..run_end];
         let command = word_start == run_start && run_start > 0 && b[run_start - 1] == b'\\';
+        // With `split`, a word right after `^` or `_`, spaces between
+        // allowed, is a script's first letter and what follows it (`x^a2`
+        // is `x^a 2`), as the current core leaves it.
+        let script = split
+            && word_start == run_start
+            && s[..run_start]
+                .trim_end_matches(char::is_whitespace)
+                .ends_with(['^', '_']);
         let exponent = scientific
             && word_start > run_start
             && word.starts_with('E')
@@ -376,7 +384,7 @@ fn wrap_words_in(s: &str, split: bool, scientific: bool) -> String {
             word.len() >= 2
         };
         out.push_str(&s[run_start..word_start]);
-        if wraps && !command && !exponent {
+        if wraps && !command && !exponent && !script {
             out.push_str("\\operatorname{");
             out.push_str(word);
             out.push('}');
@@ -410,6 +418,53 @@ mod tests {
         assert_eq!(wrap_words("3x2", true, false), "3\\operatorname{x2}");
         assert_eq!(wrap_words("1E5", true, true), "1E5");
         assert_eq!(wrap_words("1E5", true, false), "1\\operatorname{E5}");
+    }
+
+    /// What the current core's `wrapWordIncludingNumberWithVar` (split)
+    /// and `wrapWordWithVar` make of each, run on it (`utils/math.ts`,
+    /// 2026-12-23): a word with a digit after its first letter is one
+    /// symbol (`x2x`, CORE-REQUESTS row 65), except a script's (`x^a2`).
+    #[test]
+    fn words_wrap_as_the_current_core_wraps_them_case_by_case() {
+        for (latex, split, unsplit) in [
+            (
+                r"\frac{x2x^{2}}{3}",
+                r"\frac{\operatorname{x2x}^{2}}{3}",
+                r"\frac{\operatorname{x2x}^{2}}{3}",
+            ),
+            ("2x2x", r"2\operatorname{x2x}", r"2\operatorname{x2x}"),
+            ("x^a2", "x^a2", r"x^\operatorname{a2}"),
+            ("x^ a2", "x^ a2", r"x^ \operatorname{a2}"),
+            ("x_a1", "x_a1", r"x_\operatorname{a1}"),
+            ("x_{a1}", r"x_{\operatorname{a1}}", r"x_{\operatorname{a1}}"),
+            ("x^{a2}", r"x^{\operatorname{a2}}", r"x^{\operatorname{a2}}"),
+            ("x^2a2", r"x^2\operatorname{a2}", r"x^2\operatorname{a2}"),
+            (r"\alpha2", r"\alpha2", r"\alpha2"),
+            (
+                r"\operatorname{ab}c2",
+                r"\operatorname{ab}\operatorname{c2}",
+                r"\operatorname{ab}\operatorname{c2}",
+            ),
+            (
+                "a2^{b3}",
+                r"\operatorname{a2}^{\operatorname{b3}}",
+                r"\operatorname{a2}^{\operatorname{b3}}",
+            ),
+            (
+                "x2_y3",
+                r"\operatorname{x2}_y3",
+                r"\operatorname{x2}_\operatorname{y3}",
+            ),
+            (r"\ a2", r"\ \operatorname{a2}", r"\ \operatorname{a2}"),
+            ("(a2)", r"(\operatorname{a2})", r"(\operatorname{a2})"),
+        ] {
+            assert_eq!(wrap_words(latex, true, false), split, "{latex}");
+            assert_eq!(wrap_words(latex, false, false), unsplit, "{latex}");
+            // Wrapping what is wrapped changes nothing: an input's LaTeX,
+            // wrapped as it is read, is parsed by a parse that wraps too.
+            assert_eq!(wrap_words(split, true, false), split, "{split}");
+            assert_eq!(wrap_words(unsplit, false, false), unsplit, "{unsplit}");
+        }
     }
 
     #[test]

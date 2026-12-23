@@ -621,12 +621,18 @@ expectedFailures:
             - 'after the load: no error at "variance=\"-1\""'
             - 'after the load: no error at "numTrials=\"-1\""'
             - 'after the load: no error at "logVariance=\"-1\""'
-            - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"again\"'
-            - "after step 1 (click): Error: no click for a <_error>"
             - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"1.4\""'
             - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"2.5\""'
             - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"0.4\""'
             - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"1.5\""'
+            - "after step 1 (click): shows"
+            - "after step 1 (click): no error at \"variance=\\\"-1\\\"\""
+            - "after step 1 (click): no error at \"numTrials=\\\"-1\\\"\""
+            - "after step 1 (click): no error at \"logVariance=\\\"-1\\\"\""
+            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"1.4\\\"\""
+            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"2.5\\\"\""
+            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"0.4\\\"\""
+            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"1.5\\\"\""
 ```
 
 ## Reported moments
@@ -1034,8 +1040,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "step=\"x\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "exclude=\"1 x\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "exclude=\"x\"'
+            - "after the load: unexpected error cells-bad-attribute-value at \"exclude=\\\"1 x\\\"\""
+            - "after the load: unexpected error cells-bad-attribute-value at \"exclude=\\\"x\\\"\""
 ```
 
 ```yaml case
@@ -1457,10 +1463,9 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): no info at "$nums[2]"'
     cells:
-        ref: "#3222, #3906"
-        reason: "no info that variants may repeat, and none at an index past this variant's count"
+        ref: "#3906"
+        reason: "no info at an index past this variant's count"
         fails:
-            - 'after the load (variant 1): no info at "<select name=\"n\">'
             - 'after the load (variant 1): no info at "$nums[2]"'
 ```
 
@@ -1478,12 +1483,6 @@ expect:
         - level: info
           marks: <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
           code: doenet-i0025
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that variants may repeat"
-        fails:
-            - 'after the load (variant 2): no info at "<select name=\"n\">'
 ```
 
 ```yaml case
@@ -1546,22 +1545,6 @@ expectedFailures:
     js:
         ref: "#3932"
         reason: "no unique-variants info at a selectRandomNumbers of a discrete type whose numToSelect reads a reference"
-        fails:
-            - 'after the load (variant 1): no info at "<selectRandomNumbers name=\"d\"'
-            - 'after the load (variant 1): no info at "<selectRandomNumbers name=\"b\"'
-            - 'after the load (variant 1): no info at "<selectRandomNumbers name=\"p\"'
-            - 'after the load (variant 1): no info at "<selectRandomNumbers name=\"h\"'
-            - 'after the load (variant 2): no info at "<selectRandomNumbers name=\"d\"'
-            - 'after the load (variant 2): no info at "<selectRandomNumbers name=\"b\"'
-            - 'after the load (variant 2): no info at "<selectRandomNumbers name=\"p\"'
-            - 'after the load (variant 2): no info at "<selectRandomNumbers name=\"h\"'
-            - 'after the load (variant 3): no info at "<selectRandomNumbers name=\"d\"'
-            - 'after the load (variant 3): no info at "<selectRandomNumbers name=\"b\"'
-            - 'after the load (variant 3): no info at "<selectRandomNumbers name=\"p\"'
-            - 'after the load (variant 3): no info at "<selectRandomNumbers name=\"h\"'
-    cells:
-        ref: "#3222"
-        reason: "no info that variants may repeat"
         fails:
             - 'after the load (variant 1): no info at "<selectRandomNumbers name=\"d\"'
             - 'after the load (variant 1): no info at "<selectRandomNumbers name=\"b\"'

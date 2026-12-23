@@ -7,9 +7,25 @@ use crate::compile::read::Rebaser;
 use crate::compile::*;
 use crate::components::{AttrDecl, AttrKind, ChildrenDecl, ChildrenKind};
 
-/// The warning for an attribute's value outside the ones it takes: a
-/// literal its type does not read, the value it takes instead.
-pub(crate) const INVALID_VALUE: &str = "cells-invalid-attribute-value";
+/// What sort of literal an attribute's value failed to be.
+#[derive(Clone, Copy)]
+enum InvalidKind {
+    Number,
+    Size,
+    Keyword(&'static [&'static str]),
+}
+
+/// The keywords an attribute among `choices` takes, as a diagnostic lists
+/// them: a `k=v` choice is written `k`, and a `#` one is no keyword.
+pub(crate) fn choices_allowed(choices: &[&str]) -> String {
+    choices
+        .iter()
+        .filter(|c| !c.starts_with('#'))
+        .map(|c| c.split_once('=').map_or(*c, |(k, _)| k))
+        .filter(|k| !k.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
 
 /// One declared attribute's value as the compile parsed it.
 #[derive(Debug, Clone)]
@@ -218,6 +234,10 @@ pub(crate) struct Member {
     pub(crate) record: Record,
     /// Where it is written, for a diagnostic about it alone.
     pub(crate) node: NodeId,
+    /// A `<conditionalContent>` of members (ADR 0135, a choice of
+    /// constraints): each case's members, in the order of its cases, the
+    /// ones of the case shown applied. Empty for any other member.
+    pub(crate) cases: Vec<Vec<Member>>,
 }
 
 impl Record {
@@ -343,6 +363,32 @@ impl Record {
     pub(crate) fn length(&self, attr: Attr) -> Option<crate::components::Length> {
         match self.get(attr) {
             AttrValue::Length(l) => Some(*l),
+            _ => None,
+        }
+    }
+
+    /// A `ChoiceOrRef`: the choice written, or the reference.
+    pub(crate) fn choice_or_ref(
+        &self,
+        attr: Attr,
+    ) -> Option<crate::components::OrRef<&'static str>> {
+        use crate::components::OrRef;
+        match self.get(attr) {
+            AttrValue::Choice(c) => Some(OrRef::Literal(c)),
+            AttrValue::Ref(p) => Some(OrRef::Ref(*p)),
+            _ => None,
+        }
+    }
+
+    /// A `LengthOrRef`: the length written, or the reference.
+    pub(crate) fn length_or_ref(
+        &self,
+        attr: Attr,
+    ) -> Option<crate::components::OrRef<crate::components::Length>> {
+        use crate::components::OrRef;
+        match self.get(attr) {
+            AttrValue::Length(l) => Some(OrRef::Literal(*l)),
+            AttrValue::Ref(p) => Some(OrRef::Ref(*p)),
             _ => None,
         }
     }
@@ -477,7 +523,14 @@ impl Record {
         node: NodeId,
         kind: ChildrenKind,
     ) -> Option<Record> {
-        if !matches!(self.children.content, Content::Absent) {
+        // Content of no nodes is none written: `<text extend="$t.v"></text>`,
+        // or the structure a `$t.words` child stands as (#2988).
+        let written = match &self.children.content {
+            Content::Absent => false,
+            Content::Value(v) => !(v.nodes.is_empty() && matches!(v.value, ChildValue::Blank)),
+            _ => true,
+        };
+        if written {
             return Some(self);
         }
         self.children.content = match kind {
@@ -634,6 +687,36 @@ impl Reader<'_> {
         // A module's attribute naming it is its content instead (ADR 0117),
         // read where the module's attributes are: from its parent.
         let given = self.module_attr(ar, t, e);
+        // A module's attribute written in another case than the name it
+        // declares is applied, with a warning at it, for one release
+        // (NAMES-2.2, #4462).
+        if let Some((module, a)) = given {
+            let d = self.dast;
+            let written = d.attr_name(a).to_string();
+            let declared = d.strings.get(self.outlined(t).elems[e.index()].name).trim();
+            let at = self.outlined(t).elems[module.index()].node;
+            if written != declared
+                && !ar
+                    .warnings
+                    .iter()
+                    .any(|w| w.node == Some(at) && w.attribute.as_deref() == Some(written.as_str()))
+            {
+                let mut warning = crate::diagnostics::Diagnostic::warning(
+                    "doenet-w0197",
+                    Some(at),
+                    format!(
+                        "Attribute names are case-sensitive: write `{declared}`, not `{written}`, on a `<module>`. It is applied for now, but will be an error in a later release."
+                    ),
+                );
+                warning.attribute = Some(written.clone());
+                warning.args = crate::diagnostics::texts([
+                    ("attribute", written),
+                    ("suggestion", declared.to_string()),
+                    ("componentType", "module".to_string()),
+                ]);
+                ar.warnings.push(warning);
+            }
+        }
         // One written with no value (PLACEMENT-1.3): a boolean is true, as
         // any boolean attribute written bare is; anything else needs a
         // value, so it is an error at the module, and the component keeps
@@ -661,7 +744,18 @@ impl Reader<'_> {
         };
         if node == NodeId::NONE {
             let decls = planned_as.def().attributes;
+            // The hidden `<number>` of an expression index (CORE-REQUESTS
+            // row 134): the index is its content.
+            let index = self.settled().index_expr_nodes.get(&(t, e));
             let children = match given {
+                None if let Some(kids) = index => self.parse_children(
+                    ar,
+                    t,
+                    scope,
+                    kids,
+                    &planned_as.def().children,
+                    planned_as.tag(),
+                )?,
                 Some(a) => {
                     let kids = self.dast.attr_children(a);
                     self.parse_children(
@@ -789,7 +883,8 @@ impl Reader<'_> {
     /// reference to a component whose content is a number written,
     /// resolved where the element sits (ADR 0028's scope constant, as
     /// amended). A count read through a reference makes the element's
-    /// unique variants uncountable, an info (`doenet-i0023`). Anything
+    /// unique variants uncountable, an info the variants give
+    /// (`doenet-i0023`, CHOICES-2.10). Anything
     /// else is refused: a count computed from a value would be read
     /// before any value is computed.
     fn literal_count(
@@ -797,7 +892,6 @@ impl Reader<'_> {
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
-        node: NodeId,
         a: AttrId,
         name: &str,
     ) -> Result<f64> {
@@ -812,17 +906,7 @@ impl Reader<'_> {
         let m = self.single_macro(a).ok_or_else(refused)?;
         let target = self.literal_target(t, scope, m).ok_or_else(refused)?;
         let text = self.count_text(ar, t, target).ok_or_else(refused)?;
-        let v = text.trim().parse::<f64>().map_err(|_| refused())?;
-        if name == "numToSelect" {
-            let tag = self.dast.str(node).to_string();
-            ar.warn_with(
-                node,
-                "doenet-i0023",
-                &format!("cannot determine unique variants of <{tag}> as numToSelect isn't constant number"),
-                [("component", format!("<{tag}>"))].into_iter().collect(),
-            );
-        }
-        Ok(v)
+        text.trim().parse::<f64>().map_err(|_| refused())
     }
 
     /// The component the reference `m` names, read from `scope`: each
@@ -936,8 +1020,17 @@ impl Reader<'_> {
             }
             (text, items.trim().to_string())
         };
+        // Only a text with a comma can have one outside brackets: most
+        // have none, and are not written out.
+        let commas = |nodes: &[NodeId]| {
+            nodes
+                .iter()
+                .any(|&n| d.kind(n) == NodeKind::Text && d.str(n).contains(','))
+        };
         let tag = d.str(node);
-        if let Some(fix) = component_type.content_one_value() {
+        if let Some(fix) = component_type.content_one_value()
+            && commas(d.children(node))
+        {
             let (text, items) = written(d.children(node));
             if comma_outside_brackets(&text) {
                 return Err(Error::MathCommas(comma_message(tag, None, fix, &items)));
@@ -945,7 +1038,9 @@ impl Reader<'_> {
         }
         for a in d.attrs(node) {
             let name = d.attr_name(a);
-            if let Some(fix) = component_type.attr_one_value(name) {
+            if let Some(fix) = component_type.attr_one_value(name)
+                && commas(d.attr_children(a))
+            {
                 let (text, items) = written(d.attr_children(a));
                 if comma_outside_brackets(&text) {
                     return Err(Error::MathCommas(comma_message(
@@ -1050,6 +1145,14 @@ impl Reader<'_> {
                 }
                 continue;
             }
+            // A `<conditionalContent>` of members is one, its cases'
+            // applied while that case is shown (ADR 0135):
+            // `<point><conditionalContent><case condition="$b">
+            // <constrainToGrid/></case></conditionalContent></point>`.
+            if let Some((g, member)) = self.case_members(ar, t, scope, n, decl)? {
+                children.groups[g].push(member);
+                continue;
+            }
             // In a list, an element no group takes is an entry (a point
             // list's `<point>`, beside its constraints, #4255).
             if decl.kind == ChildrenKind::List
@@ -1063,8 +1166,9 @@ impl Reader<'_> {
             }
             // An element in a value position is content, read as a
             // reference to the element built for it (ADR 0113).
+            // An evaluation inlined there (`$$f(2)`, ADR 0088) is too.
             if matches!(decl.kind, ChildrenKind::Math | ChildrenKind::Value)
-                && self.value_elem(t, n).is_some()
+                && (self.value_elem(t, n).is_some() || tag == "evaluate")
                 && !decl
                     .groups
                     .iter()
@@ -1112,13 +1216,26 @@ impl Reader<'_> {
     /// are looked through too.
     fn grouped_members(&self, n: NodeId, decl: &ChildrenDecl) -> Option<Vec<NodeId>> {
         let d = self.dast;
-        let looked_through = ComponentType::from_tag(d.str(n)).is_some_and(|k| {
-            matches!(
-                k.structure_kind(),
-                Some(StructureKind::Transparent { choice: None })
-            )
-        });
-        if !looked_through || d.attrs(n).any(|a| d.attr_name(a) != "name") {
+        let tag = d.str(n);
+        // A `<shuffle>` or a `<sort>` among choices orders them, a group
+        // the choice input reads (#3694); a sort by its choices' text.
+        let orders_choices = matches!(tag, "shuffle" | "sort")
+            && decl
+                .groups
+                .iter()
+                .any(|g| g.types.iter().any(|k| k.plays(Role::Choice)));
+        let looked_through = orders_choices
+            || ComponentType::from_tag(tag).is_some_and(|k| {
+                matches!(
+                    k.structure_kind(),
+                    Some(StructureKind::Transparent { choice: None })
+                )
+            });
+        let allowed = |a| {
+            let name = d.attr_name(a);
+            name == "name" || (tag == "sort" && name.eq_ignore_ascii_case("sortByProp"))
+        };
+        if !looked_through || !d.attrs(n).all(allowed) {
             return None;
         }
         let mut out = Vec::new();
@@ -1147,6 +1264,43 @@ impl Reader<'_> {
             out.push(m);
         }
         (!out.is_empty()).then_some(out)
+    }
+
+    /// A `<conditionalContent>` whose cases hold members of one group of
+    /// `decl` and nothing else ([`SourceReader::case_member_nodes`]), as
+    /// one member of that group: its cases' members, parsed where the
+    /// choice is written (a case names nothing a member reads). None for
+    /// any other element.
+    fn case_members(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+        decl: &ChildrenDecl,
+    ) -> Result<Option<(usize, Member)>> {
+        let Some((g, cases)) = self.case_member_nodes(decl, n) else {
+            return Ok(None);
+        };
+        let component_type = ComponentType::from_tag(self.dast.str(n)).expect("a choice's tag");
+        let cases = cases
+            .into_iter()
+            .map(|members| {
+                members
+                    .into_iter()
+                    .map(|m| self.parse_member(ar, t, scope, m, decl, Some(g)))
+                    .collect::<Result<Vec<_>>>()
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Some((
+            g,
+            Member {
+                component_type,
+                record: Record::default(),
+                node: n,
+                cases,
+            },
+        )))
     }
 
     /// Element child `n` as a member of a group of `decl` (of group `g`
@@ -1188,6 +1342,7 @@ impl Reader<'_> {
             component_type,
             record,
             node: n,
+            cases: Vec::new(),
         })
     }
 
@@ -1243,6 +1398,14 @@ impl Reader<'_> {
                 // An element written in the value (`$$f(<math>3</math>)`,
                 // whose arguments are its `<evaluate>`'s `input`) is
                 // refused, as one inside math is, rather than dropped.
+                // One outlining made (a function reference's argument)
+                // is read as a reference to it (ADR 0113).
+                NodeKind::Element if let Some(x) = self.value_elem(t, n) => {
+                    if !piece.is_empty() {
+                        frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
+                    }
+                    frags.push(PieceFrag::Ref(self.plan_value_elem(ar, x, n)));
+                }
                 NodeKind::Element => {
                     return Err(Error::Unsupported(format!(
                         "a <{}> inside an attribute's value: name it and write its value as a reference",
@@ -1355,7 +1518,7 @@ impl Reader<'_> {
 
     /// Content nodes read as a value ([`ChildValue`]): a reference among
     /// them is planned here, where it was written.
-    fn parse_value_children(
+    pub(in crate::compile) fn parse_value_children(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
@@ -1438,15 +1601,22 @@ impl Reader<'_> {
         ar.type_mix(node, &message)
     }
 
-    /// Warn that attribute `name` of `node` holds `text`, a value it
-    /// does not take, and what is done instead.
-    fn invalid_value(&self, ar: &mut Arenas, node: NodeId, name: &str, text: &str, instead: &str) {
-        let tag = self.dast.str(node);
-        ar.warn(
-            node,
-            INVALID_VALUE,
-            &format!("Invalid {name} {} for <{tag}>: {instead}", text.trim()),
-        );
+    /// Attribute `a` of `node` holds `text`, a value it does not take: an
+    /// error at the attribute, boxing nothing, and the element is made as
+    /// if the attribute were not written (DIAGNOSTICS-2.8, #3072).
+    fn invalid_value(&self, ar: &mut Arenas, node: NodeId, a: AttrId, error: InvalidKind) {
+        let attr = self.dast.attr_name(a).to_string();
+        let text = self.attr_text(a).unwrap_or_default().trim().to_string();
+        let error = match error {
+            InvalidKind::Number => Error::BadNumber { attr, text },
+            InvalidKind::Size => Error::BadSize { attr, text },
+            InvalidKind::Keyword(choices) => Error::BadKeyword {
+                attr,
+                text,
+                allowed: choices_allowed(choices),
+            },
+        };
+        ar.error_at(node, &error);
     }
 
     /// Attribute `decl` of `node`, planned from `scope`.
@@ -1502,11 +1672,48 @@ impl Reader<'_> {
         Ok(match decl.kind {
             AttrKind::Scalar => {
                 let r = self.plan_scalar(ar, t, scope, d.attr_children(a));
-                AttrValue::Scalar(blank_on_bad_math(ar, r)?)
+                let mut v = blank_on_bad_math(ar, r)?;
+                // One an evaluation gives (`y="$$f(2)"`) is computed, not
+                // given: a drag doesn't write it (CORE-REQUESTS row 50).
+                if let Some(x) = v.literal()
+                    && d.attr_children(a).iter().any(|&n| {
+                        d.kind(n) == crate::dast::NodeKind::Element && d.str(n) == "evaluate"
+                    })
+                {
+                    v = Source::constant(x);
+                }
+                // One reference naming a list (`x="$l"`): a list is not one
+                // value, so it is the blank, with a warning at the
+                // reference, as in math text (LISTS-1.7, CORE-REQUESTS row
+                // 12).
+                if let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = v
+                    && let Some(m) = self.single_macro(a)
+                    && self.names_a_list_value(ar, t, p)
+                {
+                    let display = d.macro_display(m);
+                    v = ar.type_mix(m, &crate::compile::read::list_in_math(&display));
+                }
+                if self.several_in_one(ar, t, a, &v) {
+                    v = Source::constant(crate::program::MISSING);
+                }
+                AttrValue::Scalar(v)
             }
             AttrKind::Value => {
                 let r = self.plan_value(ar, t, scope, decl.name, d.attr_children(a), None);
-                AttrValue::Scalar(blank_on_bad_math(ar, r)?)
+                match r {
+                    // Literal text that is no number: an error at the
+                    // attribute, and the element is made as if it were not
+                    // written (DIAGNOSTICS-2.8, #3075).
+                    Err(Error::BadValue { text, .. })
+                        if !text.is_empty() && !self.reads_values(d.attr_children(a)) =>
+                    {
+                        let attr = d.attr_name(a).to_string();
+                        ar.error_at(node, &Error::BadNumber { attr, text });
+                        AttrValue::Absent
+                    }
+                    Ok(v) if self.several_in_one(ar, t, a, &v) => AttrValue::Absent,
+                    r => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
+                }
             }
             AttrKind::Point => AttrValue::Point(match self.plan_point_attr(ar, t, scope, a) {
                 Ok(p) => PointAttr::Point(p),
@@ -1520,8 +1727,8 @@ impl Reader<'_> {
                 }
                 Err(e) => return Err(e),
             }),
-            AttrKind::Points { .. } => {
-                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a)?)
+            AttrKind::Points { planar, .. } => {
+                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, planar)?)
             }
             AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
             AttrKind::Entries => {
@@ -1546,34 +1753,44 @@ impl Reader<'_> {
             AttrKind::Number { default } => {
                 let text = self.attr_text(a).unwrap_or_default();
                 AttrValue::Number(text.trim().parse::<f64>().unwrap_or_else(|_| {
-                    self.invalid_value(ar, node, decl.name, &text, &format!("using {default}"));
+                    self.invalid_value(ar, node, a, InvalidKind::Number);
                     default
                 }))
             }
-            AttrKind::Choice(choices) => {
+            // One reference, for the planner to read as the document runs;
+            // an expression is refused (ATTRIBUTES-1.2).
+            AttrKind::ChoiceOrRef(_) | AttrKind::LengthOrRef if self.attr_text(a).is_none() => {
+                let m = self.single_macro(a).ok_or_else(|| {
+                    Error::Unsupported(format!(
+                        "'{}' written as an expression: write it in a named <text> or <math> and reference it",
+                        decl.name
+                    ))
+                })?;
+                AttrValue::Ref(self.plan_ref(ar, t, scope, m)?)
+            }
+            AttrKind::Choice(choices) | AttrKind::ChoiceOrRef(choices) => {
                 let text = self.attr_text(a).unwrap_or_default();
                 let written = text.trim().to_ascii_lowercase();
-                AttrValue::Choice(match choices.iter().find(|&&c| c == written) {
-                    Some(c) => c,
+                match choices.iter().find(|&&c| c == written) {
+                    Some(c) => AttrValue::Choice(c),
                     None => {
-                        let default = choices[0];
-                        self.invalid_value(ar, node, decl.name, &text, &format!("using {default}"));
-                        default
+                        self.invalid_value(ar, node, a, InvalidKind::Keyword(choices));
+                        AttrValue::Absent
                     }
-                })
+                }
             }
-            AttrKind::Length => {
+            AttrKind::Length | AttrKind::LengthOrRef => {
                 let text = self.attr_text(a).unwrap_or_default();
                 match crate::components::Length::parse(&text) {
                     Some(l) => AttrValue::Length(l),
                     None => {
-                        self.invalid_value(ar, node, decl.name, &text, "ignoring it");
+                        self.invalid_value(ar, node, a, InvalidKind::Size);
                         AttrValue::Absent
                     }
                 }
             }
             AttrKind::Literal { .. } => {
-                AttrValue::Literal(self.literal_count(ar, t, scope, node, a, decl.name))
+                AttrValue::Literal(self.literal_count(ar, t, scope, a, decl.name))
             }
             AttrKind::LiteralFlag => AttrValue::LiteralFlag(
                 self.attr_text(a)
@@ -1582,7 +1799,17 @@ impl Reader<'_> {
             ),
             AttrKind::Content => {
                 let nodes = d.attr_children(a).to_vec();
-                AttrValue::Content(self.parse_value_children(ar, t, scope, nodes)?)
+                let v = self.parse_value_children(ar, t, scope, nodes)?;
+                // A group of several is no one value: a type mismatch, and
+                // the attribute as if not written (VALUES-1.4, #3015).
+                match v.value {
+                    ChildValue::Reference(p)
+                        if self.several_in_one(ar, t, a, &Source::reference(p)) =>
+                    {
+                        AttrValue::Absent
+                    }
+                    _ => AttrValue::Content(v),
+                }
             }
             AttrKind::Text => match self.attr_text(a) {
                 Some(text) => AttrValue::Text(text),
@@ -1689,8 +1916,8 @@ impl SourceReader<'_> {
         let balanced = crate::components::values::list::brackets_balance(text());
         let bracket = |c: char| -> i32 {
             match c {
-                '(' | '[' | '{' if balanced => 1,
-                ')' | ']' | '}' if balanced => -1,
+                '(' | '[' | '{' | '⟨' if balanced => 1,
+                ')' | ']' | '}' | '⟩' if balanced => -1,
                 _ => 0,
             }
         };
@@ -1943,6 +2170,7 @@ mod tests {
                 tag: String::new(),
             },
             node: NodeId::NONE,
+            cases: Vec::new(),
         };
         let record = |content: Content, members: Vec<Member>| Record {
             values: Vec::new(),

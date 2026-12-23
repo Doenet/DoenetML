@@ -8,6 +8,10 @@
 //! somewhere. An input *leads to state* when the writable walk from it
 //! reaches a value slot no constant flag holds.
 //!
+//! A sum or a difference both of whose inputs lead to state becomes
+//! `AddBoth` or `SubBoth`, whose inverse drops: it doesn't run backward
+//! (ADR 0026, amended).
+//!
 //! A component's own table keeps its operators as written. Operators are
 //! oriented from their inputs up, by a depth-first walk from the author's
 //! operators.
@@ -88,6 +92,31 @@ impl SlotCells {
             x.op_inputs.swap(start.index(), start.index() + 1);
             if let BuiltSource::Op(op, ..) = &mut x.sources[at.index()] {
                 **op = PlannedOp::Spec(turned);
+            }
+        }
+        // A sum or a difference both of whose inputs lead to state doesn't
+        // run backward (INTERACTION-1.1, ADR 0026 amended): its inverse
+        // drops, as the compile's orientation has it.
+        if let BuiltSource::Op(op, start, 2) = &x.sources[at.index()]
+            && let PlannedOp::Spec(spec) = **op
+            && let start = *start
+            && author[at.index()]
+            && leads_from(x.op_inputs[start.index()])
+            && leads_from(x.op_inputs[start.index() + 1])
+        {
+            let both = match spec {
+                OpSpec::Add => Some((OpSpec::AddBoth, false)),
+                OpSpec::Sub => Some((OpSpec::SubBoth, false)),
+                OpSpec::RSub => Some((OpSpec::SubBoth, true)),
+                _ => None,
+            };
+            if let Some((both, swap)) = both {
+                if swap {
+                    x.op_inputs.swap(start.index(), start.index() + 1);
+                }
+                if let BuiltSource::Op(op, ..) = &mut x.sources[at.index()] {
+                    **op = PlannedOp::Spec(both);
+                }
             }
         }
         let def = self.def_of(x, at, &x.sources[at.index()]);

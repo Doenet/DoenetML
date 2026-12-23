@@ -132,10 +132,10 @@ fn a_forward_lag_is_a_cycle_and_a_dynamic_index_is_rejected() {
     cells_core::testing::test_utils::load_cycle(
         r#"<repeatForSequence name="r" length="2" indexName="i"><number name="x">-$r[$i+1].y</number><number name="y">-$r[$i-1].x</number></repeatForSequence>"#,
     );
-    // A cell subtracted is no index the core plans (a sum is, row 8 of
-    // the viewer's core requests).
+    // A sign with nothing after it is no index the core plans (a sum
+    // and a difference are, row 8 of the viewer's core requests).
     let (code, m) = load_error(
-        r#"<numberInput name="k" value="1"/><point name="p" x="3" y="4"/><number>$p[2-$k]</number>"#,
+        r#"<numberInput name="k" value="1"/><point name="p" x="3" y="4"/><number>$p[$k-]</number>"#,
     );
     assert_eq!(code, "cells-dynamic-index", "{m}");
 }
@@ -533,4 +533,20 @@ fn a_repeat_over_a_collect_of_inputs_holds_their_texts_as_texts() {
     )
     .unwrap();
     assert_eq!(reference::check(&doc), None);
+}
+
+/// A repeat over a list of components iterates over its items, objects
+/// of one type, each prop its item's (LISTS-2.5, REPEATS-2.1).
+#[test]
+fn a_repeat_over_a_list_of_objects_iterates_over_them() {
+    let doc = load(
+        r#"<list name="l"><circle radius="2"/><circle radius="3" center="(1,1)"/></list><repeat name="r" for="$l" valueName="v"><p>$v.radius $v.center</p></repeat><p name="c">$r.numItems</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("r").unwrap()),
+        "2 (0, 0)3 (1, 1)"
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("c").unwrap()), "2");
 }

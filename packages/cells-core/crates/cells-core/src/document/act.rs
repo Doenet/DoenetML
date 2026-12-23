@@ -9,8 +9,9 @@
 //! acted in the tick, is pressed as a tick of its own, in document order,
 //! and so on from those, at most [`MAX_FOLLOW_UPS`] in all.
 
+use crate::fx::{HashMap, HashSet};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 use super::{Built, Child, CompIdx, Document};
@@ -166,6 +167,65 @@ impl ActionView<'_> {
         self.doc.component_type(comp)
     }
 
+    /// The component acting.
+    pub fn comp(&self) -> CompIdx {
+        self.comp
+    }
+
+    /// The component the component is a reference to or an extend of, if
+    /// any.
+    pub fn referent(&self) -> Option<CompIdx> {
+        self.doc.components.referent(self.comp)
+    }
+
+    /// The component `comp` is a reference to or an extend of, if any.
+    pub fn referent_of(&self, comp: CompIdx) -> Option<CompIdx> {
+        self.doc.components.referent(comp)
+    }
+
+    /// The current values of named sequence `i` of another component,
+    /// `comp`, as [`Self::sequence`]'s.
+    pub fn sequence_of(&self, comp: CompIdx, i: usize) -> Vec<f64> {
+        let cells = self.doc.comp_cells(comp);
+        self.doc
+            .component_type(comp)
+            .sequence_slots(cells.len(), i)
+            .map(|pi| self.doc.cells[cells[pi].index()])
+            .collect()
+    }
+
+    /// A request the tick refuses, on a cell the document has not: an
+    /// action whose write nothing can take, which changes nothing and says
+    /// so (ACTIONS-1.4).
+    pub fn refused(&self) -> Request {
+        Request {
+            cell: CellIdx::new(u32::MAX),
+            value: f64::NAN,
+        }
+    }
+
+    /// The text a text value `v` names, "" for none.
+    pub fn text_of_value(&self, v: f64) -> String {
+        self.doc.text_of(v).unwrap_or_default().to_string()
+    }
+
+    /// The component of type `ty` whose prop `of` is the cell the
+    /// component's prop `prop` aliases: what an `<updateValue>`'s target
+    /// names (#3770). Looked for at the action, among every component.
+    pub fn owner_of(
+        &self,
+        prop: usize,
+        ty: crate::components::ComponentType,
+        of: usize,
+    ) -> Option<CompIdx> {
+        let cell = self.doc.comp_cells(self.comp)[prop];
+        (0..self.doc.n_components() as u32)
+            .map(CompIdx::new)
+            .find(|&k| {
+                self.doc.component_type(k) == ty && self.doc.comp_cells(k).get(of) == Some(&cell)
+            })
+    }
+
     /// The current values of named sequence `i` of the component
     /// ([`crate::components::ComponentType::sequence_slots`]).
     pub fn sequence(&self, i: usize) -> Vec<f64> {
@@ -316,6 +376,12 @@ impl ActionView<'_> {
     pub fn attr_text(&self, name: &str) -> Option<String> {
         self.doc.attr_text(self.comp, name)
     }
+
+    /// Attribute `name` of component `comp` as written, else as the
+    /// nearest of its referents writes it ([`Document::attr_through`]).
+    pub fn attr_through_of(&self, comp: CompIdx, name: &str) -> Option<String> {
+        self.doc.attr_through(comp, name)
+    }
 }
 
 /// Actions: what a type lists, carried out as one tick.
@@ -373,12 +439,14 @@ impl Document {
         // nothing, which it says (ACTIONS-1.4, `doenet-w0223`). A read-only
         // document drops every write, which is no fault of the target.
         // One its target can never take was said at load (#3178): once.
+        // One not said at load is decided by a value, which may change,
+        // so it is an info (DIAGNOSTICS-2.2, #4101).
         let said_at_load = self
             .diagnostics()
             .iter()
             .any(|d| d.code == "doenet-w0223" && d.node == Some(node));
         if warns && !self.read_only && !out.dropped.is_empty() && !said_at_load {
-            out.warnings.push(crate::Diagnostic::warning(
+            out.warnings.push(crate::Diagnostic::info(
                 "doenet-w0223",
                 (node != NodeId::NONE).then_some(node),
                 "this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)".into(),
@@ -428,18 +496,20 @@ impl Document {
     /// a read-only document still takes (CORE-REQUESTS row 78): each on a
     /// paginator's `currentPage`, a hint's `open` or a division's
     /// `openState`.
-    fn is_navigation(&self, requests: &[Request]) -> bool {
-        !requests.is_empty()
-            && requests.iter().all(|r| {
-                (0..self.n_components() as u32).map(CompIdx::new).any(|c| {
-                    let flags = self.component_type(c).def().flags;
-                    (flags.navigation || flags.collapsible)
-                        && ["currentPage", "open", "openState"].iter().any(|prop| {
-                            self.prop_cells(c, prop)
-                                .is_some_and(|cells| cells.contains(&r.cell))
-                        })
+    pub(super) fn is_navigation(&self, requests: &[Request]) -> bool {
+        !requests.is_empty() && requests.iter().all(|r| self.is_navigation_cell(r.cell))
+    }
+
+    /// Whether `cell` is a reader's navigation ([`Self::is_navigation`]).
+    pub(super) fn is_navigation_cell(&self, cell: CellIdx) -> bool {
+        (0..self.n_components() as u32).map(CompIdx::new).any(|c| {
+            let flags = self.component_type(c).def().flags;
+            (flags.navigation || flags.collapsible)
+                && ["currentPage", "open", "openState"].iter().any(|prop| {
+                    self.prop_cells(c, prop)
+                        .is_some_and(|cells| cells.contains(&cell))
                 })
-            })
+        })
     }
 
     /// Drop each typed text (`Document::typed_text`) no tick wrote.
@@ -552,11 +622,6 @@ impl Document {
             let Some(c) = self.pressed.iter().copied().find(|&c| self.key(c) == key) else {
                 continue;
             };
-            // A read-only document's navigation presses nothing but more
-            // navigation: what a button does is work (CORE-REQUESTS row 78).
-            if self.read_only && self.pressed_in_turn(c, "trigger").is_some() {
-                continue;
-            }
             if let Some(children) = self.pressed_in_turn(c, "trigger") {
                 let before = self.conditions();
                 let tick = self.press_in_turn(c, children);
@@ -564,14 +629,19 @@ impl Document {
                 fold(&mut out, tick);
                 let acted = match self.find_key(key) {
                     Some(c) => self.keyed(&[(c, Event::Act)]),
-                    None => HashSet::new(),
+                    None => HashSet::default(),
                 };
                 queue.extend(self.follow_ups(&before, &acted));
                 continue;
             }
             let before = self.conditions();
             let (acted, math): Collected = Default::default();
-            let Some(requests) = self.run_action(c, "trigger", &[], 0, true, (&acted, &math))
+            // A read-only document, drawn disabled throughout, presses a
+            // button its navigation triggers only for more navigation: an
+            // action that opens a hint acts, and what changes work is not
+            // done (CORE-REQUESTS row 78, #4367).
+            let checked = !self.read_only;
+            let Some(requests) = self.run_action(c, "trigger", &[], 0, checked, (&acted, &math))
             else {
                 continue;
             };
@@ -622,12 +692,16 @@ impl Document {
     fn press_in_turn(&mut self, comp: CompIdx, children: Vec<Key>) -> TickOutcome {
         let own = self.key(comp);
         let mut out = TickOutcome::default();
-        if self.comp_disabled(comp) {
+        // A read-only document is drawn disabled throughout: each child's
+        // press is then dropped unless it is a reader's navigation
+        // (`tick_and_follow`, CORE-REQUESTS row 78).
+        let disabled = |c: CompIdx| !self.read_only && self.comp_disabled(c);
+        if disabled(comp) {
             return out;
         }
         let enabled: Vec<Key> = children
             .into_iter()
-            .filter(|&key| self.find_key(key).is_some_and(|c| !self.comp_disabled(c)))
+            .filter(|&key| self.find_key(key).is_some_and(|c| !disabled(c)))
             .collect();
         for key in enabled {
             let Some(c) = self.find_key(key) else {
@@ -771,9 +845,14 @@ impl Document {
     /// decision 4) is one on the list too: a click on an entry is a click
     /// on the list.
     fn keyed(&self, fired: &[(CompIdx, Event)]) -> HashSet<(Key, Event)> {
-        let mut out = HashSet::new();
+        let mut out = HashSet::default();
         for &(c, e) in fired {
             out.insert((self.key(c), e));
+            // An event on a reference is one on what it refers to (a
+            // click on `$t` shown in a span is a click on `t`).
+            for r in self.referents(c) {
+                out.insert((self.key(r), e));
+            }
             if let Some(list) = self.parent(c)
                 && self.component_type(list).entry_row().is_some()
             {
@@ -864,7 +943,9 @@ impl Document {
         {
             return None;
         }
+        let at = fired.borrow().len();
         fired.borrow_mut().push((comp, action.event));
+        let n_math = math.borrow().len();
         let view = ActionView {
             doc: self,
             comp,
@@ -872,7 +953,21 @@ impl Document {
             fired,
             math,
         };
-        Some((action.run)(&view, args))
+        let requests = (action.run)(&view, args);
+        // An input's act that changes nothing (a value entered again, the
+        // blur after an Enter) is no act: nothing waiting on it is
+        // pressed (CORE-REQUESTS row 145). A press is one whatever it
+        // writes.
+        if action.event == Event::Act
+            && requests.is_empty()
+            && math.borrow().len() == n_math
+            && !ty.is_button()
+            && !ty.takes_submissions()
+            && fired.borrow().len() == at + 1
+        {
+            fired.borrow_mut().truncate(at);
+        }
+        Some(requests)
     }
 
     /// `requests` and a request for each expression in `math`, stored in
@@ -1031,14 +1126,36 @@ impl Document {
             return false;
         }
         let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
+        let refers: Vec<CompIdx> = self.referents(comp).collect();
         self.components.links.iter().any(|&(c, attr, named)| {
-            named == comp
+            (named == comp || refers.contains(&named))
                 && pressed.contains(&c)
                 && matches!(
                     self.component_type(c).def().attributes[attr as usize].kind,
                     AttrKind::After(Event::Click)
                 )
         })
+    }
+}
+
+impl Document {
+    /// What `c` refers to, and what that refers to in turn, while each is
+    /// a reference written as a macro (`$t`), which a click on stands for
+    /// a click on what it shows. An element of its own, an extend
+    /// (`<point extend="$P"/>`), is a component a click on is its own
+    /// (REFERENCES-2.3), and the chain stops there.
+    fn referents(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
+        let mut at = Some(c);
+        std::iter::from_fn(move || {
+            let cur = at.take()?;
+            if self.written_tag(cur).is_some_and(|t| !t.is_empty()) {
+                return None;
+            }
+            let next = self.components.referent(cur)?;
+            at = Some(next);
+            Some(next)
+        })
+        .take(64)
     }
 }
 

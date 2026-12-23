@@ -1,21 +1,11 @@
 {
-    "reference/line.mdx#2f7f23ae5f": {
-        "ref": "#2999",
-        "reason": "coeffVar1 and coeffVar2 are unknown properties, and coeff0 has the other sign",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$line1.coeffVar1\"",
-            "after the load: unexpected error cells-unknown-prop at \"$line1.coeffVar2\""
-        ]
-    },
     "reference/line.mdx#4e41500c92": {
-        "ref": "#4162, #2982",
-        "reason": "draggable and hide are unsupported attributes on a line: error boxes, the line can be dragged, and it is still drawn when hidden",
+        "ref": "#4162",
+        "reason": "draggable is an unsupported attribute on a line: an error box, and the line can be dragged",
         "fails": [
             "after the load: renders lineA: movable",
-            "after the load: unexpected error cells-unsupported-attribute at \"<line \\n    name=\\\"lineA\\\" \\n    layer=\\\"1\\\" \\n    styleNumber=\\\"3\\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\\"$hideLineA\\\" \\n    draggable=\\\"false\\\">\\n      y = x\\n    </line>\": attribute 'draggable'",
             "after step 1 (setBoolean): shows",
-            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<line \\n    name=\\\"lineA\\\" \\n    layer=\\\"1\\\" \\n    styleNumber=\\\"3\\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\\"$hideLineA\\\" \\n    draggable=\\\"false\\\">\\n      y = x\\n    </line>\": attribute 'draggable'"
+            "unexpected error cells-unsupported-attribute at \"draggable=\\\"false\\\"\""
         ]
     },
     "reference/line.mdx#7b474498e0": {
@@ -32,14 +22,6 @@
         "fails": [
             "after the load: shows",
             "after the load: unexpected error cells-unknown-prop at \"$line1.latex\""
-        ]
-    },
-    "reference/line.mdx#dafb9ea610": {
-        "ref": "#2999",
-        "reason": "the intercepts are right, but a request on each point cannot land (its coordinate reads the line twice), and the core warns so",
-        "fails": [
-            "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<point styleNumber=\\\"2\\\">",
-            "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<point styleNumber=\\\"3\\\">"
         ]
     },
     "reference/line.mdx#de58bcdd50": {

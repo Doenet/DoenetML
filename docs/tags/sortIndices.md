@@ -21,9 +21,10 @@ What a sortIndices shares with every list is the principles':
 
 **Statement.** A sortIndices lists the position, counted from 1 in the order written, of each of
 its items, in the order a `<sort>` of the same items, with the same `type`, `sortByProp`,
-`sortByComponent` and `sortVectorsBy`, would put them (`sort.ascending`, `sort.objects`). Items
-that compare equal keep the order they were written in, so their positions are in ascending order.
-No items gives an empty list, which shows nothing; one item gives `1`. Its entries are numbers,
+`sortByComponent` and `sortVectorsBy`, would put them (`sort.ascending`, `sort.objects`), with the
+same diagnostic for a `sortByProp` the items don't have. Items that compare equal keep the order
+they were written in, so their positions are in ascending order. No items gives an empty list, which
+shows nothing; one item gives `1`. Its entries are numbers,
 which an index, an attribute or a math reads, so it orders one list by another:
 `$names[$si[1]]` is the name that goes with the smallest value.
 
@@ -35,12 +36,6 @@ expect:
     references:
         - { ref: "$si[1]", value: 2 }
         - { ref: $si.numItems, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "numItems of a sortIndices is a blank"
-        fails:
-            - "after the load: $si.numItems is"
 ```
 
 ```yaml case
@@ -109,7 +104,6 @@ expectedFailures:
         reason: "a repeat among the items is an error, cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sortIndices><repeatForSequence length=\"3\" valueName=\"v\"><number>4-$v</number></repeatForSequence></sortIndices>"'
 ```
 
 ```yaml case

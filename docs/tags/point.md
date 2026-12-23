@@ -114,13 +114,6 @@ doenetML: |
 expect:
     references:
         - { ref: $Q, value: "(1,5)" }
-expectedFailures:
-    cells:
-        ref: "#3326"
-        reason: "the point is right, but a request on it can't land (each coordinate reads the matrix twice), and the core warns so"
-        fails:
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<point name=\"Q\">$A$P</point>": a request on ''Q.x'' is refused'
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<point name=\"Q\">$A$P</point>": a request on ''Q.y'' is refused'
 ```
 
 ```yaml case
@@ -181,10 +174,9 @@ expectedFailures:
         ref: "#3371"
         reason: "an array from an input is an error at the point, not a blank coordinate with an info, and the drag throws"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "<point name=\"P\">$mi</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\">$mi</point>"'
-            - "after step 1 (drag): Error: no drag for a <_error>"
+            - "after step 1 (drag): shows"
+            - "after step 1 (drag): no info at \"<point name=\\\"P\\\">$mi</point>\" quoting [\"(5, 6)\"]"
 ```
 
 ```yaml case
@@ -262,11 +254,7 @@ expectedFailures:
         reason: "a vector held in a math gives no coordinates"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point>$m</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point>$n</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point coords=\"$m\"/>"'
             - 'after the load: unexpected error cells-bad-math at "<point>$m + (1,1)</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector>$m</vector>"'
 ```
 
 ```yaml case
@@ -360,6 +348,25 @@ expect:
     shows: "(1,2) (2,1)"
 ```
 
+```yaml case
+principle: [polygon.vertices, function.properties]
+name: xs written as a reference to a list of numbers, and a polygon's vertices and a function's domain shown by reference
+doenetML: |
+    <list name="nl" type="number">3 4</list>
+    <point name="Q" xs="$nl"/>
+    <setup><polygon name="pg" vertices="(0,0) (1,0) (0,1)"/><function name="f" domain="(0,1)">x^2</function></setup>
+    <p>$pg.vertices | $f.domain</p>
+expect: { shows: "3, 4 (3, 4) (0, 0), (1, 0), (0, 1) | (0, 1)" }
+expectedFailures:
+    cells:
+        ref: "#2989, #4468, #2998"
+        reason: "the point is refused as a point of one coordinate, the vertices shown by reference are 0, and a function has no domain property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"Q\" xs=\"$nl\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$f.domain"'
+```
+
 ### point.attribute-order: `x`, `y` and `z` come first, then `coords` or `xs`, then the content
 
 **Statement.** Each coordinate is taken from `x`, `y` or `z` first, then from `coords` or `xs`, then
@@ -429,14 +436,6 @@ expect:
     shows: "3"
     diagnostics:
         - { level: warning, marks: '<point name="P" x="3"><math>5</math></point>' }
-expectedFailures:
-    cells:
-        ref: "#2989, #3370"
-        reason: "a point has two coordinates: one is an error, cells-bad-math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<point name=\"P\" x=\"3\"><math>5</math></point>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\" x=\"3\"><math>5</math></point>"'
 ```
 
 ### point.properties: its coordinates are its properties, and an index selects one
@@ -1325,15 +1324,6 @@ steps:
       expect:
           renders:
               Q: { coords: [1.2, 0] }
-expectedFailures:
-    cells:
-        ref: "#3981"
-        reason: "an object in a case of a conditionalContent in the constraint removes its point"
-        fails:
-            - "after the load: renders Q: coords is [1.2,2.9], expected [0,2.9]"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo><conditionalContent><case condition=\"$b\">$l</'
-            - "after step 1 (setBoolean): renders Q: coords is [1.2,2.9], expected [1.2,0]"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<constrainTo><conditionalContent><case condition=\"$b\">$l</'
 ```
 
 ```yaml case
@@ -1389,16 +1379,6 @@ expectedFailures:
         reason: "the constraint is ignored"
         fails:
             - "after step 1 (setBoolean): renders P: coords"
-    cells:
-        ref: "#4239"
-        reason: "the point is an error, and isn't drawn"
-        fails:
-            - "after the load: renders P: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - "after step 1 (setBoolean): renders P: it is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<point name=\"P\"'
-            - "after step 2 (setBoolean): renders P: it is"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<point name=\"P\"'
 ```
 
 ```yaml case
@@ -1663,14 +1643,14 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
     cells:
         ref: "#3380"
-        reason: "a repeat written in the constraint is no object: an error at the constraint, and the point isn't constrained once the repeat has lines; no info while it has none"
+        reason: "a constraint reads a count of objects fixed when the document loads, so a repeat whose count follows a value is refused at the constraint, and the point is not constrained"
         fails:
             - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo><repeatForSequence'
-            - "after step 1 (typeMath): renders P: coords"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence'
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
+            - 'after step 1 (typeMath): renders P: coords is [1.2,2.9], expected [1.2,2]'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
             - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
 ```
 
 ```yaml case
@@ -1874,6 +1854,19 @@ expectedFailures:
         reason: "no info while no angle is a number: the core gives diagnostics at load only, not as values change"
         fails:
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
+```
+
+```yaml case
+name: a point held to a repeat's points equals the one it is on, compared with each in another repeat, as it is dragged
+principle: VALUES-1.1
+doenetML: |
+    <graph><repeatForSequence name="pts" from="1" to="4" valueName="k"><point>($k, 0)</point></repeatForSequence><point name="P">(1.1, 0.2)<constrainTo>$pts</constrainTo></point></graph>
+    <p name="p"><repeatForSequence from="1" to="4" valueName="j"><boolean>$P = <point>$pts[$j]</point></boolean></repeatForSequence></p>
+expect:
+    showsOf: [{ name: p, shows: "true, false, false, false" }]
+    renders: { P: { coords: [1, 0] } }
+steps:
+    - { do: drag, name: P, to: [3.2, 1], expect: { showsOf: [{ name: p, shows: "false, false, true, false" }], renders: { P: { coords: [3, 0] } } } }
 ```
 
 ```yaml case
@@ -2687,14 +2680,11 @@ expectedFailures:
             - "after the load: renders r[2].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[2].P" does not resolve'
     cells:
-        ref: "#3818, #3812"
-        reason: "$l[$i] of an untyped list reads entry i-1, and a point with a fixed coordinate refuses the drag: the list stays 1, 4, 5"
+        ref: "#3812"
+        reason: "the drag through the renderer's move leaves the list 1, 4, 5, though the core's point request writes it (the y part, fixed, refused)"
         fails:
-            - "after the load: renders r[2].P: coords"
             - "after step 1 (drag): shows"
-            - "after step 1 (drag): renders r[1].P: coords"
             - "after step 1 (drag): renders r[2].P: coords"
-            - "after step 1 (drag): renders r[3].P: coords"
 ```
 
 ### point.reference: a reference to a point is the point; a copy is a new point
@@ -2864,14 +2854,6 @@ steps:
       expect:
           renders:
               P: { labelPosition: lowerleft }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "a labelPosition given by a reference stays the default; preselectChoice is an unsupported attribute (#2995)"
-        fails:
-            - "after step 2 (choose): renders P: labelPosition"
-            - "after step 3 (choose): renders P: labelPosition"
-            - "after step 4 (choose): renders P: labelPosition"
 ```
 
 ## Drawing

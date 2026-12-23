@@ -12,10 +12,10 @@
 //!
 //! [`Built::root_names`]: crate::Built::root_names
 
-use std::collections::{HashMap, HashSet};
+use crate::fx::{HashMap, HashSet};
 use std::hash::{BuildHasher, Hasher};
 
-use crate::document::{Child, Document};
+use crate::document::{Child, CompIdx, Document};
 
 use super::View;
 use super::read::NO_ID;
@@ -146,7 +146,21 @@ impl View {
                 if withheld.get(i).copied().unwrap_or(true) {
                     return None;
                 }
-                let name = names.get(i).and_then(Option::as_deref);
+                // A component the walk names nothing that the author named,
+                // and whose name reaches it from the document, as `$name`
+                // would (one in a matrix input's label, whose children the
+                // walk takes for its rows', #3348): that name. Not one
+                // several components bear, as a repeat's instances do: the
+                // lenient `resolve_path` takes an unnamed repeat's first,
+                // which is reached only through the repeat (NAMES-1.2).
+                let own = || {
+                    let c = CompIdx::from_index(i);
+                    let own = doc.name(c)?;
+                    (doc.resolve_path(own) == Some(c)
+                        && doc.resolve_root_path(own) != crate::document::RootPath::NotUnique)
+                        .then_some(own)
+                };
+                let name = names.get(i).and_then(Option::as_deref).or_else(own);
                 let opaque = &mut self.opaque;
                 let key = keys.get(i).map_or("", String::as_str);
                 Some(html_id(

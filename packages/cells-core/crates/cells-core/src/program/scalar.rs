@@ -196,6 +196,25 @@ const A: usize = 0;
 
 /// Draw `a` drawn again `b` times: `a` for `b` 0 (or no whole number), else
 /// a value of `a`'s stream (`draw_stream`) at a place no sample reaches.
+/// A draw `a` drawn again for the value `b` ([`Op::Remix`]): `a` itself
+/// for a draw that is no number, else a value in [0, 1) the stream of `a`
+/// gives at a place `b`'s bits pick, past every place a sample or a
+/// resample (`reseed`) reads.
+fn remix(a: f64, b: f64) -> f64 {
+    if !a.is_finite() {
+        return a;
+    }
+    // Every NaN one place, and 0 and -0 one.
+    let bits = if b.is_nan() {
+        f64::NAN.to_bits()
+    } else {
+        (b + 0.0).to_bits()
+    };
+    let mut h = bits.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    h ^= h >> 29;
+    super::vector::draw_stream(a, (1usize << 31) | (h as usize & 0x3fff_ffff))
+}
+
 fn reseed(a: f64, b: f64) -> f64 {
     if !(b.is_finite() && b >= 1.0) || !a.is_finite() {
         return a;
@@ -217,6 +236,21 @@ scalar_ops! {
     Sub(a, b) {
         eval: a - b,
         exact |d| b.is_finite().then_some((A, d + b)),
+        range: a.corners(b, |x, y| x - y),
+    }
+    /// `a + b` where both inputs lead to state: a sum of two changeable
+    /// values doesn't run backward (INTERACTION-1.1, #4120), so a request
+    /// through it, a drag's or an action's, is dropped. Planned so when
+    /// the author's sum is oriented (`define::orient`).
+    AddBoth(a, b) {
+        eval: a + b,
+        drops,
+        range: a.corners(b, |x, y| x + y),
+    }
+    /// `a - b` where both inputs lead to state: as [`Op::AddBoth`].
+    SubBoth(a, b) {
+        eval: a - b,
+        drops,
         range: a.corners(b, |x, y| x - y),
     }
     /// `a * b`.
@@ -302,6 +336,15 @@ scalar_ops! {
         exact |d| (!d.is_nan()).then_some((A, d)),
         range: a.hull(b),
     }
+    /// `a` unless it is 0, then `b`: a style number of 0 on what draws in
+    /// a style's colors gives way to what is around it (INHERITANCE-1.5,
+    /// ADR 0126). A 0 ask has no inverse.
+    ZeroTo(a, b) {
+        missing: reads,
+        eval: if a == 0.0 { b } else { a },
+        exact |d| (d != 0.0).then_some((A, d)),
+        range: a.hull(b),
+    }
     /// `a` unless it is `＿`, then `b`: `valueOnBlank` (VALUES-2.5). A
     /// NaN from a computation stays. A blank ask has no inverse.
     BlankTo(a, b) {
@@ -358,6 +401,17 @@ scalar_ops! {
     Eq(a, b) {
         missing: reads,
         eval: bit(a == b
+            || (a.is_finite() && b.is_finite() && (a - b).abs() <= EQ_TOL * a.abs().max(b.abs()))),
+        drops,
+        range: Range::UNIT,
+    }
+    /// [`Op::Eq`], and also 1 when both are NaN: whether a math input's
+    /// edit was typed over its expression, a blank one NaN (CORE-REQUESTS
+    /// row 39).
+    Same(a, b) {
+        missing: reads,
+        eval: bit((a.is_nan() && b.is_nan())
+            || a == b
             || (a.is_finite() && b.is_finite() && (a - b).abs() <= EQ_TOL * a.abs().max(b.abs()))),
         drops,
         range: Range::UNIT,
@@ -427,6 +481,15 @@ scalar_ops! {
     /// gives far past any sample it draws. A request cannot change it.
     Reseed(a, b) {
         eval: reseed(a, b),
+        drops,
+    }
+    /// A sampler's draw `a` drawn again for what it reads, `b` (#3011): a
+    /// value in [0, 1) the stream of `a` gives at a place `b` picks
+    /// (`remix`), so a sampler whose parameter changes draws again, and
+    /// draws what it drew when the parameter is back. A request cannot
+    /// change it.
+    Remix(a, b) {
+        eval: remix(a, b),
         drops,
     }
     /// `a mod b` (`modulo`). A request cannot change it.

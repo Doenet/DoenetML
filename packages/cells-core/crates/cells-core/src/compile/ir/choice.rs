@@ -51,6 +51,13 @@ pub(crate) struct ChoiceDef {
     /// Each used name's position in `used`, by its path of name-table
     /// ids.
     pub(crate) used_at: HashMap<Box<[NameId]>, IfaceIdx>,
+    /// A select cloned into a copy of a pick (#3894): the reference to
+    /// the select it is a clone of, whose draws it takes, so the copy
+    /// shows the same picks (CHOICES-1.1). None for any other.
+    pub(crate) follows: Option<RefId>,
+    /// With `follows`: the one pick of the followed select this choice
+    /// picks as, from 1 (a copy of `$o[k]` of a select of several, #3894).
+    pub(crate) follow_pick: Option<u32>,
 }
 
 /// What sealing finds of a choice: its branch interface and the interface
@@ -60,6 +67,10 @@ pub(crate) struct ChoiceSeal {
     pub(crate) iface: HashMap<String, (ComponentType, Vec<ElemId>)>,
     pub(crate) used: Vec<String>,
     pub(crate) used_at: HashMap<Box<[NameId]>, IfaceIdx>,
+    /// The used names some reference reads as what they stand for, not
+    /// only as a path into a pick of a select they name (`$o[2].s[1]`,
+    /// #3894): those alone need a stand-in.
+    pub(crate) read_whole: crate::fx::HashSet<String>,
 }
 
 impl ChoiceSeal {

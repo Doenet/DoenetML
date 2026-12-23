@@ -72,8 +72,9 @@ is still of its type, so presence needn't be guaranteed for the type to be.
 DIAGNOSTICS-2.7, CHOICES-1.5.
 
 **Status.** Known violations: #3235 (the JavaScript core's flat document names a missing tag by its
-type, with `<T/>`'s value; a missing label reads `""`; a few missing tags made through a `<group>`
-or a repeat's iteration lack their info).
+type, with `<T/>`'s value; a missing label reads `""`; a few missing tags made through a `<group>`,
+a repeat's iteration or a name in a case not shown lack their info), #4473 (the JavaScript core: a `<text>` holding a
+coordinate of a missing point shows 0).
 
 **Cases.**
 
@@ -208,13 +209,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a <point> from a <mathInput> is refused"
+        reason: "a <point> from a <mathInput> whose value turns into no pair is drawn with NaN coordinates, with no info"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<point name=\"P\" extend=\"$mi\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<point name=\"P\" extend=\"$mi\"/>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<point name=\"P\" extend=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -233,7 +231,7 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4457"
         reason: "a <math> from a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
@@ -259,6 +257,121 @@ expect:
     shows: 1, 2 [3] a
     diagnostics:
         - { level: info, marks: '<math extend="$l[$i]" hide/>', code: doenet-i0054 }
+```
+
+```yaml case
+name: each kind of tag made from what a case holds is missing, with an info, while the case isn't shown, unlike the tag written empty
+doenetML: |
+    <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math name="m">1</math><number name="n">2</number><text name="t">a</text><boolean name="B">true</boolean><point name="P">(3,4)</point></case></conditionalContent></setup>
+    <p name="e">[<text/>][<number/>][<boolean/>][<point/>]</p>
+    <p name="p">$cc.m|$cc.n|$cc.t|$cc.B|$cc.P</p><p name="q"><math extend="$cc.m"/>|<number extend="$cc.n"/>|<text extend="$cc.t"/>|<math extend="$cc.n"/>|<text extend="$cc.n"/>|<number extend="$cc.n.value"/>|<math extend="$cc.P.x"/></p><p name="r"><boolean extend="$cc.B"/></p><p name="s"><point extend="$cc.P"/></p>
+expect: { showsOf: [{ name: e, shows: "[][NaN][false][(0, 0)]" }, { name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "＿|＿|＿|＿|＿|＿|＿" }, { name: r, shows: "false" }, { name: s, shows: "＿" }], diagnostics: [{ level: info, marks: '<math extend="$cc.m"/>' }, { level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<math extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.n"/>' }, { level: info, marks: '<number extend="$cc.n.value"/>' }, { level: info, marks: '<math extend="$cc.P.x"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<point extend="$cc.P"/>' }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1|2|a|true|(3, 4)" }, { name: q, shows: "1|2|a|2|2|2|3" }, { name: r, shows: "true" }, { name: s, shows: "(3, 4)" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "＿|＿|＿|＿|＿|＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$cc.m"/>' }, { level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<math extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.n"/>' }, { level: info, marks: '<number extend="$cc.n.value"/>' }, { level: info, marks: '<math extend="$cc.P.x"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<point extend="$cc.P"/>' }] } }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows a missing number as NaN, a missing text as nothing and a missing point as (0, 0), and a tag made from a name in a case not shown has no info"
+        fails:
+            - "after the load: q shows"
+            - "after the load: s shows"
+            - 'after the load: no info at "<math extend=\"$cc.m\"/>"'
+            - 'after the load: no info at "<number extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<text extend=\"$cc.t\"/>"'
+            - 'after the load: no info at "<math extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<text extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<number extend=\"$cc.n.value\"/>"'
+            - 'after the load: no info at "<math extend=\"$cc.P.x\"/>"'
+            - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
+            - 'after the load: no info at "<point extend=\"$cc.P\"/>"'
+            - "after step 2 (setBoolean): q shows"
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.m\"/>"'
+            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.t\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n.value\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.P.x\"/>"'
+            - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
+            - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
+    cells:
+        ref: "#3075, #4455, #4592"
+        reason: "a tag made from a name in a conditionalContent with no else has no info; a missing boolean is a blank, not false, and a missing point (＿, ＿)"
+        fails:
+            - "after the load: r shows"
+            - 'after the load: no info at "<math extend=\"$cc.m\"/>"'
+            - 'after the load: no info at "<number extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<text extend=\"$cc.t\"/>"'
+            - 'after the load: no info at "<math extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<text extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<number extend=\"$cc.n.value\"/>"'
+            - 'after the load: no info at "<math extend=\"$cc.P.x\"/>"'
+            - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
+            - 'after the load: no info at "<point extend=\"$cc.P\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.m\"/>"'
+            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.t\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n.value\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.P.x\"/>"'
+            - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
+            - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
+```
+
+```yaml case
+name: each kind of tag extending or copying what names nothing is one error, at the reference, whatever it adds
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <p name="p">[<math extend="$nothing">+1</math>][<text extend="$nothing">hi</text>][<mathInput extend="$nothing"/>][<number extend="$nothing"/>][<boolean extend="$nothing"/>][<point extend="$nothing"/>][<group extend="$nothing">hi</group>][<math copy="$nothing"/>]</p>
+expect: { diagnostics: [{ level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }] }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "the copy has a second error, at the tag"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$nothing\"/>"'
+```
+
+```yaml case
+name: a missing point's coordinate is a blank in a paragraph, a math and a text
+doenetML: |
+    <mathInput name="mi" prefill="x"/><graph name="g"><point name="P" extend="$mi"/><point name="R">(1,2)</point></graph><p name="p">$P|$P.x|<math>$P.x+1</math>|<text>$P.x</text></p>
+expect: { showsOf: [{ name: p, shows: "＿|＿|＿+1|＿" }], diagnostics: [{ level: info, marks: '<point name="P" extend="$mi"/>' }] }
+expectedFailures:
+    js:
+        ref: "#3235, #4473"
+        reason: "the flat document shows the missing point as (0, 0), and a text holding its coordinate shows 0"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#4480"
+        reason: "a point from a math input is refused"
+        fails:
+            - 'after the load: no info at "<point name=\"P\" extend=\"$mi\"/>"'
+            - 'after the load: p shows'
+```
+
+```yaml case
+name: a tag made from the choice of a choice input shows a blank before a choice, and the choice after
+principle: VALUES-2.3
+doenetML: |
+    <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="p">[<text extend="$ci.selectedValue"/>][$ci.selectedValue]</p>
+expect: { showsOf: [{ name: p, shows: "[＿][＿]" }] }
+steps:
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: p, shows: "[b][b]" }] } }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows the tag as an empty text"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#3722"
+        reason: "with nothing chosen, selectedValue is an empty text, not a blank"
+        fails:
+            - "after the load: p shows"
 ```
 
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added
@@ -660,16 +773,6 @@ doenetML: |
     <p><number>$n</number>|<number>2$s</number>|<number>$n+1</number>|<integer>$n+0.6</integer></p><p><number><group extend="$n"/></number>|<number>2<group extend="$n"/></number>|<integer><group extend="$n"/></integer></p>
     <p><number>2<group><number>3</number><number>4</number></group></number>|<integer><group><number>3</number><number>4</number></group></integer></p>
 expect: { shows: "12|10|13|13 12|24|12 24|12" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error, and an extend of one is nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$n</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>2$s</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$n+1</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<integer>$n+0.6</integer>"'
 ```
 
 ```yaml case
@@ -680,22 +783,6 @@ doenetML: |
     <p><text>a $t b</text>|<text>$g</text>|<text>a <group extend="$t"/> b</text>|<text>a <group><text>ab</text> <text>cd</text></group> b</text></p>
     <p><boolean>$n = 12</boolean>|<boolean>$g = xy</boolean>|<boolean>$b</boolean>|<boolean>not ($b)</boolean>|<boolean><group extend="$n"/> = 12</boolean>|<boolean><group><number>3</number><number>4</number></group> = 12</boolean></p>
 expect: { shows: "a ab cd b|xy|a ab cd b|a ab cd b true|true|false|true|true|true" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group, and a group written there or extended, is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<text>a $t b</text>'
-            - 'after the load: unexpected warning doenet-w0203 at "$g'
-            - 'after the load: unexpected error cells-unsupported at "<text>a <group extend=\"$t\"/> b</text>'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$n = 12</boolean>'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$g = xy</boolean>'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$b</boolean>'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>not ($b)</boolean>'
-            - 'after the load: unexpected error cells-unsupported at "<boolean><group extend=\"$n\"/> = 12</boolean>'
-            - 'after the load: unexpected error cells-unsupported at "<boolean><group><number>3</number><number>4</number></group>'
-            - 'after the load: unexpected error cells-unsupported at "<text>a <group><text>ab</text> <text>cd</text></group> b</text>"'
 ```
 
 ```yaml case
@@ -718,16 +805,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$n"'
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$g"'
-            - 'after the load: no warning at "$n"'
-            - 'after the load: unexpected error cells-no-default-prop at "<point name=\"P\" x=\"$g\" y=\"1\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<mathInput prefill=\"$g\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number displayDigits=\"$n\">1.23456789</number>"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
@@ -850,7 +927,6 @@ expectedFailures:
         reason: "a <shuffle> of a <group> is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle><group><mathInput/>'
 ```
 
 ```yaml case
@@ -1542,28 +1618,7 @@ expectedFailures:
         ref: "#4102, #2999"
         reason: "the equation has no value, and variables, the intercepts and the coefficients of the variables are unknown properties"
         fails:
-            - "after the load: $g3.l.equation is"
-            - "after the load: $g3.l.coeffVar1 is"
-            - "after the load: $g3.l.coeffVar2 is"
-            - "after the load: $g3.l.xIntercept is"
-            - "after the load: $g3.l.yIntercept is"
             - "after the load: $g3.l.variables is"
-            - "after the load: $g3.k.equation is"
-            - "after step 1 (drag): $g1.l.equation is"
-            - "after step 1 (drag): $g3.l.equation is"
-            - "after step 1 (drag): $g1.l.coeffVar1 is"
-            - "after step 1 (drag): $g1.l.coeffVar2 is"
-            - "after step 1 (drag): $g1.l.xIntercept is"
-            - "after step 1 (drag): $g3.l.yIntercept is"
-            - "after step 2 (drag): $g1.l.equation is"
-            - "after step 2 (drag): $g2.l.equation is"
-            - "after step 2 (drag): $g2.l.xIntercept is"
-            - "after step 3 (drag): $g2.l.equation is"
-            - "after step 3 (drag): $g3.l.equation is"
-            - "after step 3 (drag): $g3.l.yIntercept is"
-            - "after step 4 (drag): $g1.k.equation is"
-            - "after step 4 (drag): $g2.k.equation is"
-            - "after step 4 (drag): $g1.k.yIntercept is"
 ```
 
 ```yaml case
@@ -1933,37 +1988,6 @@ steps:
               g0.v5: { tail: [3, 7], head: [4, 9] }
               g0.v6: { tail: [8, -7], head: [9, -5] }
               g1.v6: { tail: [8, -7], head: [9, -5] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of one end of a vector not written with both ends keeps the displacement, not the other end"
-        fails:
-            - 'after step 1 (drag): renders g0.v0: head is'
-            - 'after step 1 (drag): renders g0.v3: head is'
-            - 'after step 1 (drag): renders g1.v0: head is'
-            - 'after step 8 (drag): renders g0.v0: head is'
-            - 'after step 8 (drag): renders g0.v3: head is'
-            - 'after step 8 (drag): renders g1.v3: head is'
-            - 'after step 9 (drag): renders g0.v0: head is'
-            - 'after step 9 (drag): renders g0.v3: head is'
-            - 'after step 9 (drag): renders g0.v4: head is'
-            - 'after step 9 (drag): renders g1.v4: head is'
-            - 'after step 10 (drag): renders g0.v0: head is'
-            - 'after step 10 (drag): renders g0.v3: head is'
-            - 'after step 11 (drag): renders g0.v0: head is'
-            - 'after step 11 (drag): renders g0.v3: head is'
-            - 'after step 12 (drag): renders g0.v0: head is'
-            - 'after step 12 (drag): renders g0.v3: head is'
-            - 'after step 12 (drag): renders g0.v5: head is'
-            - 'after step 12 (drag): renders g0.v6: tail is'
-            - 'after step 12 (drag): renders g1.v5: head is'
-            - 'after step 13 (drag): renders g0.v0: head is'
-            - 'after step 13 (drag): renders g0.v3: head is'
-            - 'after step 14 (drag): renders g0.v0: head is'
-            - 'after step 14 (drag): renders g0.v3: head is'
-            - 'after step 14 (drag): renders g0.v5: head is'
-            - 'after step 14 (drag): renders g0.v6: tail is'
-            - 'after step 14 (drag): renders g1.v6: tail is'
 ```
 
 ```yaml case
@@ -1998,7 +2022,19 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused, and a label isn't drawn in a paragraph"
         fails:
-            - 'after the load: no accessibility level 1 at "<mathInput"'
+            - "after the load: no accessibility level 1 at \"<mathInput\""
+```
+
+```yaml case
+name: display settings written on an extend, of a number or of a property and along a chain of extends, win over the ones taken, which follow an input
+doenetML: |
+    <mathInput name="k" prefill="4"/><setup><number name="n" displayDigits="$k">1.234567</number><point name="P" displayDigits="4">(1.23456,2)</point>
+    <math extend="$P.x" name="c"/><math extend="$c" name="e" displayDecimals="1"/></setup>
+    <p name="p">$n|<number extend="$n" displayDigits="5"/>|<number extend="$n"/>|<number extend="$n" displayDecimals="1"/></p>
+    <p name="q">$c|<math extend="$P.x" displayDigits="5"/>|<math extend="$P.x" displayDecimals="1"/>|<math extend="$c" displayDigits="5"/>|$e|<math extend="$c"/>|<math extend="$e"/></p>
+expect: { showsOf: [{ name: p, shows: "1.235|1.2346|1.235|1.2" }, { name: q, shows: "1.235|1.2346|1.2|1.2346|1.2|1.235|1.2" }] }
+steps:
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2|1.2346|1.2|1.2" }] } }
 ```
 
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
@@ -2212,7 +2248,7 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3163"
-        reason: "no caption is drawn"
+        reason: "the last caption, B, is the one drawn and `$f.caption`, but it is drawn after the content with its number (`Figure 1: B`), where the case expects it first and bare"
         fails:
             - "after the load: shows"
 ```
@@ -2478,15 +2514,6 @@ expect:
     references:
         - { ref: "$rc[2].s[2].P", value: "(7,0)" }
         - { ref: "$rc[1].s[1].P", value: "(-9,0)" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a repeat of points (what a reader drags) is refused: a rebuild would give them state of their own"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: $rc[2].s[2].P is [null], expected "(7,0)"'
-            - 'after the load: $rc[1].s[1].P is [null], expected "(-9,0)"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat extend=\"$r\" name=\"rc\"/>"'
 ```
 
 ```yaml case
@@ -2605,13 +2632,6 @@ expect: { shows: hi hi hi }
 name: a name in a list is reached through the list's extend
 doenetML: <list name="l"><math name="h">x</math> 2</list><list name="e" extend="$l"/><p>$e.h</p>
 expect: { shows: "x, 2 x, 2 x" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$e.h is an unknown property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$e.h"'
 ```
 
 ```yaml case
@@ -2716,6 +2736,176 @@ steps:
 
 ---
 
+```yaml case
+principle: NAMES-1.4
+name: names in an extend of a list of each type, and of an extend of it, are reached through its name, before it or after, and a change through one reaches the source
+doenetML: |
+    <mathInput name="mi" prefill="x"/>
+    <p>$e2.h $ne.n $te.t $be.b $ie.i $pe.A $ve.v $tue.tu $Pe.m.h</p>
+    <list name="l" type="math"><math name="h">$mi</math> 2</list>
+    <list name="e" extend="$l"/>
+    <list name="e2" extend="$e"/>
+    <setup>
+    <list name="nl" type="number"><number name="n">3</number> 4</list><list name="ne" extend="$nl"/>
+    <list name="tl" type="text"><text name="t">a</text> b</list><list name="te" extend="$tl"/>
+    <list name="bl" type="boolean"><boolean name="b">true</boolean> false</list><list name="be" extend="$bl"/>
+    <list name="il" type="interval"><interval name="i">(1,2)</interval> [3,4]</list><list name="ie" extend="$il"/>
+    <list name="pl" type="point"><point name="A">(1,2)</point></list><list name="pe" extend="$pl"/>
+    <list name="vl" type="vector"><vector name="v">(7,8)</vector></list><list name="ve" extend="$vl"/>
+    <list name="tul" type="math"><math name="tu">(5,6)</math></list><list name="tue" extend="$tul"/>
+    </setup>
+    <p name="P"><list name="m" type="math"><math name="h">$mi</math></list></p>
+    <p name="Pe" extend="$P"/>
+    <p>$e.h $e2.h $Pe.m.h</p>
+    <mathInput name="me" bindValueTo="$e2.h"/>
+expect:
+    shows: "[x] x 3 a true (1, 2) (1, 2) (7, 8) (5, 6) x x, 2 x, 2 x, 2 x x x x x [x]"
+steps:
+    - do: typeMath
+      name: mi
+      value: "y"
+      expect:
+          shows: "[y] y 3 a true (1, 2) (1, 2) (7, 8) (5, 6) y y, 2 y, 2 y, 2 y y y y y [y]"
+    - do: typeMath
+      name: me
+      value: "z"
+      expect:
+          shows: "[z] z 3 a true (1, 2) (1, 2) (7, 8) (5, 6) z z, 2 z, 2 z, 2 z z z z z [z]"
+expectedFailures:
+    cells:
+        ref: "#4437, #3445"
+        reason: "a name inside an extend of a list is an unknown property, and a list of vectors is unsupported"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unknown-prop at "$e2.h"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e2.h"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e2.h"'
+```
+
+```yaml case
+name: the names of a list that extends another are reached through an extend of a paragraph, a group, a conditional, a select or a module holding it, and a change through one reaches the source
+doenetML: |
+    <mathInput name="mi" prefill="x" />
+    <p>$Pe.Q.h $Pe2.Q.h</p>
+    <list type="math" name="m"><math name="h">$mi</math> 3</list>
+    <p name="P"><list name="Q" extend="$m" /></p>
+    <p name="Pe" extend="$P" />
+    <p name="Pe2" extend="$Pe" />
+    <p>$Pe.Q | $Pe2.Q</p>
+    <mathInput name="me" bindValueTo="$Pe2.Q.h" />
+    <p>$g2.Q.h $cc2.Q.h $s.Q.h $s2.Q.h $M2.Q.h</p>
+    <group name="g2" extend="$g" />
+    <group name="g"><list name="Q" extend="$m" /></group>
+    <conditionalContent name="cc"><case condition="true"><list name="Q" extend="$m" /></case></conditionalContent>
+    <conditionalContent name="cc2" extend="$cc" />
+    <select name="s"><option><list name="Q" extend="$m" /></option></select>
+    <select name="s2" extend="$s" />
+    <module name="M"><list name="Q" extend="$m" /></module>
+    <module name="M2" extend="$M" />
+expect: { shows: "[x]\nx x\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3 | x, 3\n[x]\nx x x x x\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3" }
+steps:
+    - { do: typeMath, name: me, value: "y", expect: { shows: "[y]\ny y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3 | y, 3\n[y]\ny y y y y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3" } }
+expectedFailures:
+    cells:
+        ref: "#4437, #3893"
+        reason: "a name inside an extend of a list is an unknown property (#4437), and an extend of a conditional or a select is refused (cells-banned, #3893)"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unknown-prop"
+            - "after the load: unexpected error cells-path-too-deep"
+            - "after the load: unexpected error cells-banned"
+            - "after step 1 (typeMath)"
+```
+
+```yaml case
+principle: NAMES-1.4
+name: names in a list are reached through an extend of a group holding it, an extend with maxNumber, an extend of an extend as its entries change, and extends in a repeat's iterations
+doenetML: |
+    <mathInput name="mi" prefill="x"/><mathInput name="k" prefill="2"/>
+    <group name="g"><list name="gl" type="math"><math name="h">$mi</math> 3</list></group>
+    <group name="g2" extend="$g"/>
+    <list name="l" type="math"><math name="h">$mi</math> 2</list>
+    <list name="m" extend="$l" maxNumber="1"/>
+    <list name="nl" type="number"><number name="n">1</number><sequence from="5" length="$k"/></list>
+    <list name="ne" extend="$nl"/>
+    <list name="ne2" extend="$ne"/>
+    <setup><list name="nums" type="number">1 2</list></setup>
+    <repeat name="rp" for="$nums" valueName="v">
+      <list name="rl" type="math"><math name="h">$v$mi</math> 5</list>
+      <list name="re" extend="$rl"/>
+      <p name="q">$re.h</p>
+    </repeat>
+    <p>$g2.gl.h | $g2.gl | $m.h | $m | $ne2.n | $ne2 | $rp[2].re.h</p>
+expect: { shows: "[x][2] x, 3 x, 3 x, 2 x 1, 5, 6 1, 5, 6 1, 5, 6 1 x, 5 1 x, 5 1 x2 x, 5 2 x, 5 2 x x | x, 3 | x | x | 1 | 1, 5, 6 | 2 x" }
+steps:
+    - { do: typeMath, name: k, value: "4", expect: { shows: "[x][4] x, 3 x, 3 x, 2 x 1, 5, 6, 7, 8 1, 5, 6, 7, 8 1, 5, 6, 7, 8 1 x, 5 1 x, 5 1 x2 x, 5 2 x, 5 2 x x | x, 3 | x | x | 1 | 1, 5, 6, 7, 8 | 2 x" } }
+    - { do: typeMath, name: mi, value: "y", expect: { shows: "[y][4] y, 3 y, 3 y, 2 y 1, 5, 6, 7, 8 1, 5, 6, 7, 8 1, 5, 6, 7, 8 1 y, 5 1 y, 5 1 y2 y, 5 2 y, 5 2 y y | y, 3 | y | y | 1 | 1, 5, 6, 7, 8 | 2 y" } }
+    - { do: typeMath, name: k, value: "0", expect: { shows: "[y][0] y, 3 y, 3 y, 2 y 1 1 1 1 y, 5 1 y, 5 1 y2 y, 5 2 y, 5 2 y y | y, 3 | y | y | 1 | 1 | 2 y" } }
+expectedFailures:
+    cells:
+        ref: "#4176, #4437"
+        reason: "the sequence whose length an input gives is refused among the list's items, and a name inside an extend of a list is an unknown property"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unknown-prop at "$ne2.n"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
+```
+
+```yaml case
+principle: NAMES-1.4
+name: a math written with extend or copy in a list is reached through the list's extend, and one in a list in a p through the p's extend
+doenetML: |
+    <mathInput name="mi" prefill="x"/>
+    <math name="m">$mi</math>
+    <p>$e.h $e.k $E.pl.h</p>
+    <list name="l" type="math"><math name="h" extend="$m"/><math name="k" copy="$m"/> 2</list>
+    <list name="e" extend="$l"/>
+    <p name="P"><list name="pl" type="math"><math name="h" extend="$m"/></list></p>
+    <p name="E" extend="$P"/>
+    <p>$e.h $e.k $E.pl.h</p>
+    <p>$e | $E.pl</p>
+expect: { shows: "[x] x x x x x, x, 2 x, x, 2 x x x x x x, x, 2 | x" }
+steps:
+    - { do: typeMath, name: mi, value: "y", expect: { shows: "[y] y y y y y, y, 2 y, y, 2 y y y y y y, y, 2 | y" } }
+```
+
+```yaml case
+principle: [NAMES-1.4, NAMES-1.3]
+name: names beneath a group, a repeat and a nested list in a list are reached through the list's extend
+doenetML: |
+    <mathInput name="mi" prefill="x"/>
+    <list name="l" type="math">
+      <group><math name="h">$mi</math></group>
+      <repeat name="r" for="1 2" valueName="v"><math name="k">$v$mi</math></repeat>
+      <list name="inner" type="math"><math name="j">2$mi</math> 3</list>
+    </list>
+    <list name="e" extend="$l"/>
+    <p>$e.h | $e.r[2].k | $e.inner.j | $e</p>
+expect: { shows: "[x] x, 1 x, 2 x, 2 x, 3 x, 1 x, 2 x, 2 x, 3 x | 2 x | 2 x | x, 1 x, 2 x, 2 x, 3" }
+steps:
+    - { do: typeMath, name: mi, value: "y", expect: { shows: "[y] y, 1 y, 2 y, 2 y, 3 y, 1 y, 2 y, 2 y, 3 y | 2 y | 2 y | y, 1 y, 2 y, 2 y, 3" } }
+expectedFailures:
+    cells:
+        ref: "#3822, #4437"
+        reason: "the repeat in the list is refused (cells-no-default-prop), and a name inside an extend of a list is an unknown property"
+        fails:
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">$mi</math></group>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">$mi</math></group>'
+```
+
 ## Making another tag
 
 ### REFERENCES-2.2: a different tag is allowed only between related types; any other pair is an error
@@ -2816,7 +3006,10 @@ TYPES-2.1, VALUES-1.4, LISTS-1.3, CHOICES-1.5.
 **Status.** Known violations: #2727 (a wrapper of one input is typed at load as the input, not its
 value), #2646 (a composite holding a reference whose type the DoenetML doesn't decide still gets
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
-judged).
+judged), #4480 (the cells core refuses a point or a vector from a math input), #4494 (and an
+integer), #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's
+categories shows a tag name), #4457 (the cells core refuses a tag made from a `<conditionalContent>`
+with no `<else>`).
 
 **Cases.**
 
@@ -2884,8 +3077,8 @@ doenetML: <group name="g"><math>1</math><math>x</math></group><p><list name="l" 
 expect: { shows: "1 x 1 x 1" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a <list> from a <group> is refused"
+        ref: "#4057"
+        reason: "parked: a group of several kept as one item conflicts with ADR 0041 decision 1 (a group's sequence is its children), put to the maintainer"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$g\"/>"'
@@ -2994,6 +3187,22 @@ expect:
     shows: 1, 2 ⟦e0064⟧
     diagnostics:
         - { level: error, marks: <math extend="$s"/>, code: doenet-e0064 }
+```
+
+```yaml case
+name: a feedback from an answer's feedbacks, which can be several, is an error
+doenetML: |
+    <answer name="ans"><mathInput name="mi"/><award feedbackText="good"><math>x</math></award></answer>
+    <feedback extend="$ans.feedbacks" name="f"/>
+expect:
+    diagnostics:
+        - { level: error, marks: '<feedback extend="$ans.feedbacks" name="f"/>' }
+expectedFailures:
+    js:
+        ref: "#4526"
+        reason: "no error: the feedback shows the first of the answer's feedbacks"
+        fails:
+            - 'no error at "<feedback extend=\"$ans.feedbacks\" name=\"f\"/>"'
 ```
 
 ```yaml case
@@ -3165,14 +3374,6 @@ steps:
       name: grp2.cc.uv
       expect:
           shows: "false"
-expectedFailures:
-    cells:
-        ref: "#4334"
-        reason: "the extend leaves out its conditionalContent: no button is drawn, and grp2.cc.uv names nothing"
-        fails:
-            - "after the load: shows"
-            - 'after step 1 (click): Error: "grp2.cc.uv" does not resolve'
-            - 'after the load: unexpected error cells-unsupported at "<group extend=\"$grp\" name=\"grp2\"/>'
 ```
 
 ---
@@ -3306,12 +3507,6 @@ name: simplify written on an extend of a math's value
 principle: REFERENCES-1.5
 doenetML: <setup><math name="m">x+x</math></setup><p><math extend="$m.value"/>|<math extend="$m.value" simplify/></p>
 expect: { shows: "x + x|2 x" }
-expectedFailures:
-    cells:
-        ref: "#4316"
-        reason: "the simplify written on it does nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ---

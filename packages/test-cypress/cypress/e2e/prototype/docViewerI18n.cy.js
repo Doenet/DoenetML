@@ -109,6 +109,26 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             .should("not.match", ISOLATE);
     });
 
+    it("renders the core's words in the document's language with no catalogs passed", () => {
+        // A host that names a language and passes no `localeResources`:
+        // the viewer loads the catalog, as `DoenetViewer` does, and hands it
+        // to the core, so the problem's heading is Spanish.
+        render({
+            doenetML: `<problem><p>a</p></problem>`,
+            documentLocale: "es",
+        });
+        cy.get(".doenet-document").should("contain.text", "Problema 1");
+
+        // And for an authored `<document lang>`, with no `documentLocale`.
+        render({
+            doenetML: `<document lang="es"><problem><p>b</p></problem></document>`,
+            documentLocale: null,
+        });
+        cy.get(".doenet-document")
+            .should("contain.text", "b")
+            .and("contain.text", "Problema 1");
+    });
+
     it("translates the check-work widget for the document's language", () => {
         // The whole widget follows the document, so a `documentLocale` with no
         // `uiLocale` moves it. The plural form is the target language's, not a
@@ -271,17 +291,12 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
         <p name="line">$l.styleDescriptionWithNoun</p>
         <p name="point">$pt.styleDescriptionWithNoun</p>`;
 
-        knownFailure(
-            "#2983",
-            "the cells core has no prop styleDescriptionWithNoun (CORE-REQUESTS row 10)",
-            "describes graphics in English by default",
-            () => {
-                render({ doenetML: styled });
+        it("describes graphics in English by default", () => {
+            render({ doenetML: styled });
 
-                cy.get("#line").should("have.text", "thick dashed red line");
-                cy.get("#point").should("have.text", "green square");
-            },
-        );
+            cy.get("#line").should("have.text", "thick dashed red line");
+            cy.get("#point").should("have.text", "green square");
+        });
 
         knownFailure(
             "#2983",
@@ -388,19 +403,14 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             },
         );
 
-        knownFailure(
-            "#2930",
-            "the cells core refuses a nested <document> (CORE-REQUESTS row 54)",
-            "says nothing where a nested document inherits",
-            () => {
-                // The wrapper already declares this subtree's language; repeating
-                // it on every nested section would add nothing.
-                render({ doenetML: nested() });
+        it("says nothing where a nested document inherits", () => {
+            // The wrapper already declares this subtree's language; repeating
+            // it on every nested section would add nothing.
+            render({ doenetML: nested() });
 
-                cy.get("#desc").should("have.text", "thick dashed red line");
-                cy.get("#inner").should("not.have.attr", "lang");
-            },
-        );
+            cy.get("#desc").should("have.text", "thick dashed red line");
+            cy.get("#inner").should("not.have.attr", "lang");
+        });
     });
 
     describe("diagnostics", () => {
@@ -414,10 +424,14 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
         </graph>
         <p name="ready">ready</p>`;
 
-        const ignoredInEnglish =
-            "slope and length are ignored when two endpoints are specified";
-        const ignoredInSpanish =
-            "slope y length se ignoran cuando se especifican los dos extremos";
+        // docs/tags/lineSegment.md, lineSegment.overspecified: a warning at
+        // each attribute two endpoints leave unused (#4071), where the JS
+        // core gave one info (doenet-i0001) at the whole tag.
+        const ignoredCode = "cells-ignored-attribute";
+        const slopeIgnoredInEnglish =
+            "slope is ignored: two endpoints place the segment";
+        const lengthIgnoredInEnglish =
+            "length is ignored: two endpoints place the segment";
 
         /**
          * Assert on a field of the diagnostics the viewer is holding.
@@ -439,28 +453,44 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             });
         }
 
+        /**
+         * The ignored-attribute warnings are there, one at slope and one at
+         * length, and neither reads in English.
+         */
+        function shouldHaveTranslatedIgnoredWarnings() {
+            cy.window().should((win) => {
+                const messages = (win.returnDiagnostics1?.() ?? [])
+                    .filter((d) => d.code === ignoredCode)
+                    .map((d) => stripBidiIsolates(String(d.message)));
+                expect(messages).to.have.length(2);
+                expect(messages).not.to.include(slopeIgnoredInEnglish);
+                expect(messages).not.to.include(lengthIgnoredInEnglish);
+            });
+        }
+
         it("reports diagnostics in English by default", () => {
             render({ doenetML: overprescribed });
 
             cy.get("#ready").should("have.text", "ready");
-            shouldHaveDiagnostic("message", ignoredInEnglish);
+            shouldHaveDiagnostic("message", slopeIgnoredInEnglish);
+            shouldHaveDiagnostic("message", lengthIgnoredInEnglish);
         });
 
         knownFailure(
             "#3997",
-            "returnDiagnostics1 gives English messages for a uiLocale",
+            "the cells core's ignored-attribute warning has no translation: it reads in English for a Spanish reader",
             "reports diagnostics in the reader's language",
             () => {
                 render({ doenetML: overprescribed, uiLocale: "es" });
 
                 cy.get("#ready").should("have.text", "ready");
-                shouldHaveDiagnostic("message", ignoredInSpanish);
+                shouldHaveTranslatedIgnoredWarnings();
             },
         );
 
         knownFailure(
             "#3997",
-            "returnDiagnostics1 gives English messages for a uiLocale",
+            "the cells core's ignored-attribute warning has no translation: it reads in English for a Spanish reader",
             "follows the reader's language, not the content's",
             () => {
                 // The mirror image of the style-description case above: a Spanish
@@ -472,7 +502,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
                 });
 
                 cy.get("#ready").should("have.text", "ready");
-                shouldHaveDiagnostic("message", ignoredInSpanish);
+                shouldHaveTranslatedIgnoredWarnings();
             },
         );
 
@@ -480,7 +510,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             render({ doenetML: overprescribed, uiLocale: "es" });
 
             cy.get("#ready").should("have.text", "ready");
-            shouldHaveDiagnostic("code", "doenet-i0001");
+            shouldHaveDiagnostic("code", ignoredCode);
         });
     });
 
@@ -514,7 +544,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2930",
-            "the prototype writes no lang or dir on div.doenet-viewer",
+            "the Arabic check-work label stays English (a catalog gap)",
             "renders a real right-to-left language, not only the pseudo-locale",
             () => {
                 // What the mechanics were built for. `en-XB` can only ever show
@@ -572,7 +602,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2930",
-            "the prototype writes no lang or dir on div.doenet-viewer",
+            "a math island computes rtl: the islands aren't pinned ltr",
             "keeps the notation left-to-right inside a right-to-left document",
             () => {
                 // The reason this is a `dir` attribute per island rather than one
@@ -616,35 +646,28 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             },
         );
 
-        knownFailure(
-            "#2928",
-            "the prototype's math input draws no preview",
-            "keeps the math input's preview left-to-right too",
-            () => {
-                // The preview draws the same notation as the field it previews,
-                // and its popover does not portal — so inside a right-to-left
-                // document this div is the sharp case among the islands: it is
-                // the scroll container for a long expression, and an RTL scroll
-                // container opens at the tail with `scrollLeft` running from the
-                // negatives up to zero, which inverts the renderer's Home/End
-                // handling.
-                render({
-                    doenetML: `
+        it("keeps the math input's preview left-to-right too", () => {
+            // The preview draws the same notation as the field it previews,
+            // and its popover does not portal — so inside a right-to-left
+            // document this div is the sharp case among the islands: it is
+            // the scroll container for a long expression, and an RTL scroll
+            // container opens at the tail with `scrollLeft` running from the
+            // negatives up to zero, which inverts the renderer's Home/End
+            // handling.
+            render({
+                doenetML: `
                 <p><mathInput name="mi" showPreview /></p>
                 <p name="ready">ready</p>`,
-                    documentLocale: RTL,
-                });
+                documentLocale: RTL,
+            });
 
-                cy.get("#ready").should("have.text", "ready");
-                cy.get("#mi textarea").type("x+1", { force: true });
-                cy.get("#mi [data-test='MathInput Preview']").should(
-                    "be.visible",
-                );
-                cy.get("#mi-preview").should(($el) => {
-                    expect(getComputedStyle($el[0]).direction).to.equal("ltr");
-                });
-            },
-        );
+            cy.get("#ready").should("have.text", "ready");
+            cy.get("#mi textarea").type("x+1", { force: true });
+            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+            cy.get("#mi-preview").should(($el) => {
+                expect(getComputedStyle($el[0]).direction).to.equal("ltr");
+            });
+        });
 
         it("hangs list-item numbers off the side the text starts from", () => {
             // The layout that has been reworked five times. Asserted as the
@@ -676,7 +699,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2930",
-            "the prototype writes no lang or dir on div.doenet-viewer",
+            "the cells core refuses a nested <document> (CORE-REQUESTS row 54)",
             "re-declares chrome inside a nested right-to-left document",
             () => {
                 // A nested `<document lang>` turns its own subtree around, so it

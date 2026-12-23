@@ -62,9 +62,9 @@ expect: { shows: "[5] [5]" }
 ```
 
 ```yaml case
-name: a copy of a copy keeps the earlier copy's attributes
-doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><number name="k">2</number></moduleAttributes><p>[$n $k]</p></module></setup><module name="c" copy="$m" n="3"/><module copy="$c" k="4"/>
-expect: { shows: "[3 2] [3 4]" }
+name: a copy of a copy keeps the earlier copy's attributes, or overrides them
+doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><number name="k">2</number></moduleAttributes><p>[$n $k]</p></module></setup><module name="c" copy="$m" n="3"/><module name="d" copy="$c" k="4"/><module copy="$d" n="5"/>
+expect: { shows: "[3 2] [3 4] [5 4]" }
 ```
 
 ```yaml case
@@ -135,6 +135,258 @@ expect: { shows: "{3} [3]" }
 name: a copy inside a module passes its own attribute on
 doenetML: <setup><module name="inner"><moduleAttributes><number name="x">0</number></moduleAttributes><p>[$x]</p></module><module name="outer"><moduleAttributes><number name="u">1</number></moduleAttributes><p>[$u]</p><module copy="$inner" x="$u+1"/></module></setup><module copy="$outer" u="5"/>
 expect: { shows: "[5] [6]" }
+```
+
+```yaml case
+principle: NAMES-1.2
+name: a module's attribute is read from outside it, by its name and through the module's
+doenetML: <module name="m"><moduleAttributes><text name="item">who?</text></moduleAttributes><p>Hello $item!</p></module><p>Hello $item!</p><p>Hello $m.item!</p><textInput name="ti" prefill="animal"/><module copy="$m" item="$ti"/>
+expect: { shows: "Hello who?! Hello who?! Hello who?! [animal] Hello animal!" }
+steps:
+    - do: typeText
+      name: ti
+      value: rock
+      expect: { shows: "Hello who?! Hello who?! Hello who?! [rock] Hello rock!" }
+```
+
+```yaml case
+principle: COPIES-1.7
+name: a point in a module and in a copy takes typing and drags on its own, the copy's writing to what it was given
+doenetML: <module name="m"><moduleAttributes><math name="x">3</math><math name="y">5</math></moduleAttributes><graph><point name="p" x="$x" y="$y"/></graph><mathInput name="x2">$p.x</mathInput></module><mathInput name="px" prefill="7"/><mathInput name="py" prefill="-7"/><module name="m2" copy="$m" x="$px" y="$py"/>
+expect:
+    shows: "[graph] [3] [7] [-7] [graph] [7]"
+    renders: { m.p: { coords: [3, 5] }, m2.p: { coords: [7, -7] } }
+steps:
+    - do: typeMath
+      name: m.x2
+      value: "-6"
+      expect:
+          shows: "[graph] [-6] [7] [-7] [graph] [7]"
+          renders: { m.p: { coords: [-6, 5] }, m2.p: { coords: [7, -7] } }
+    - do: typeMath
+      name: px
+      value: "1"
+      expect:
+          shows: "[graph] [-6] [1] [-7] [graph] [1]"
+          renders: { m.p: { coords: [-6, 5] }, m2.p: { coords: [1, -7] } }
+    - do: typeMath
+      name: py
+      value: "2"
+      expect:
+          shows: "[graph] [-6] [1] [2] [graph] [1]"
+          renders: { m.p: { coords: [-6, 5] }, m2.p: { coords: [1, 2] } }
+    - do: typeMath
+      name: m2.x2
+      value: "-3"
+      expect:
+          shows: "[graph] [-6] [-3] [2] [graph] [-3]"
+          renders: { m.p: { coords: [-6, 5] }, m2.p: { coords: [-3, 2] } }
+    - do: drag
+      name: m.p
+      to: [-8, 9]
+      expect:
+          shows: "[graph] [-8] [-3] [2] [graph] [-3]"
+          renders: { m.p: { coords: [-8, 9] }, m2.p: { coords: [-3, 2] } }
+    - do: drag
+      name: m2.p
+      to: [6, -10]
+      expect:
+          shows: "[graph] [-8] [6] [-10] [graph] [6]"
+          renders: { m.p: { coords: [-8, 9] }, m2.p: { coords: [6, -10] } }
+```
+
+```yaml case
+principle: ATTRIBUTES-1.2
+name: a graph's size and aspectRatio given by a copy follow their inputs
+doenetML: <module name="m"><moduleAttributes><text name="size">medium</text><number name="aspectRatio">1</number></moduleAttributes><graph name="g" size="$size" aspectRatio="$aspectRatio"/></module><textInput name="s" prefill="small"/><mathInput name="ar" prefill="1/2"/><module name="m2" copy="$m" size="$s" aspectRatio="$ar"/>
+expect:
+    renders: { m.g: { width: 425px, aspectRatio: 1 }, m2.g: { width: 255px, aspectRatio: 0.5 } }
+steps:
+    - do: typeText
+      name: s
+      value: large
+      expect:
+          renders: { m.g: { width: 425px, aspectRatio: 1 }, m2.g: { width: 595px, aspectRatio: 0.5 } }
+    - do: typeMath
+      name: ar
+      value: "3/2"
+      expect:
+          renders: { m.g: { width: 425px, aspectRatio: 1 }, m2.g: { width: 595px, aspectRatio: 1.5 } }
+```
+
+```yaml case
+principle: PLACEMENT-1.3
+name: a point given by a reference to a point follows it as it is dragged
+doenetML: <module name="m"><moduleAttributes><point name="P">(1,2)</point></moduleAttributes><p>$P</p></module><graph><point name="Q">(5,6)</point></graph><module copy="$m" P="$Q"/>
+expect: { shows: "(1, 2) [graph] (5, 6)" }
+steps:
+    - do: drag
+      name: Q
+      to: [7, 8]
+      expect: { shows: "(1, 2) [graph] (7, 8)" }
+```
+
+```yaml case
+name: declared displayDigits and displayDecimals are set one at a time
+doenetML: <setup><module name="m"><moduleAttributes><integer name="displayDigits">7</integer><integer name="displayDecimals">3</integer></moduleAttributes><p>[$displayDigits $displayDecimals]</p></module></setup><module name="c" copy="$m" displayDigits="4"/><module copy="$c" displayDecimals="1"/>
+expect: { shows: "[4 3] [4 1]" }
+```
+
+```yaml case
+principle: PLACEMENT-1.3
+name: a copy of a copy that writes a number empty keeps the earlier copy's value, with a warning
+doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><number name="k">2</number></moduleAttributes><p>[$n $k]</p></module></setup><module name="c" copy="$m" n="3"/><module copy="$c" n=""/>
+expect:
+    shows: "[3 2] [3 2]"
+    diagnostics:
+        - { level: warning, marks: n="" }
+expectedFailures:
+    js:
+        ref: "#2013"
+        reason: "the empty number is NaN, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "n=\"\""'
+    cells:
+        ref: "#4214"
+        reason: "an error at the whole tag, with a box, and the module's default, not the earlier copy's value"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "n=\"\""'
+            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$c\" n=\"\"/>"'
+```
+
+```yaml case
+principle: point.attraction
+name: each copy's answer has its own response and credit, its point attracted to the goal the copy gives
+doenetML: |
+    <setup><module name="mod"><moduleAttributes><math name="goalx">3</math><math name="goaly">4</math><math name="initialx">0</math><math name="initialy">0</math></moduleAttributes><graph><point name="G" x="$goalx" y="$goaly" hide/><point name="P" x="$initialx" y="$initialy"><attractTo>$G</attractTo></point></graph><answer name="ans"><award referencesAreResponses="$P"><when>$P = ($goalx, $goaly)</when></award></answer></module></setup>
+    <module copy="$mod" name="m1"/><p>$m1.ans.submittedResponse $m1.ans.creditAchieved</p>
+    <math name="xb">7</math><math name="yb">-5</math>
+    <module copy="$mod" name="m2" goalx="$xb" goaly="$yb" initialx="-3" initialy="3"/><p>$m2.ans.submittedResponse $m2.ans.creditAchieved</p>
+expect:
+    shows: "[graph] [answer] ＿ 0 7 -5 [graph] [answer] ＿ 0"
+    renders: { m1.P: { coords: [0, 0] }, m2.P: { coords: [-3, 3] } }
+steps:
+    - { do: submit, name: m1.ans, expect: {} }
+    - do: submit
+      name: m2.ans
+      expect: { shows: "[graph] [answer] (0, 0) 0 7 -5 [graph] [answer] (-3, 3) 0" }
+    - do: drag
+      name: m1.P
+      to: [3.2, 3.9]
+      expect: { renders: { m1.P: { coords: [3, 4] } } }
+    - do: drag
+      name: m2.P
+      to: [7.2, -4.9]
+      expect: { renders: { m2.P: { coords: [7, -5] } } }
+    - { do: submit, name: m1.ans, expect: {} }
+    - do: submit
+      name: m2.ans
+      expect: { shows: "[graph] [answer] (3, 4) 1 7 -5 [graph] [answer] (7, -5) 1" }
+expectedFailures:
+    cells:
+        ref: "#3679"
+        reason: "referencesAreResponses selects no response: nothing is submitted"
+        fails:
+            - "after step 2 (submit): shows"
+            - "after step 6 (submit): shows"
+```
+
+```yaml case
+principle: [COPIES-1.1, REFERENCES-1.4]
+name: a copy of a module and an extend of that copy drag together, apart from the module
+doenetML: <module name="m1"><point y="1" name="p"/></module><module name="m2" copy="$m1"/><module extend="$m2" name="m3"/>
+expect: { shows: "(0, 1) (0, 1) (0, 1)" }
+steps:
+    - do: drag
+      name: m1.p
+      to: [2, 3]
+      expect: { shows: "(2, 3) (0, 1) (0, 1)" }
+    - do: drag
+      name: m2.p
+      to: [4, 5]
+      expect: { shows: "(2, 3) (4, 5) (4, 5)" }
+    - do: drag
+      name: m3.p
+      to: [6, 7]
+      expect: { shows: "(2, 3) (6, 7) (6, 7)" }
+```
+
+```yaml case
+principle: REFERENCES-1.10
+name: a module with one child and no moduleAttributes is shown by an extend, a reference and a copy
+doenetML: <module name="m"><text name="t">hi</text></module><p><module extend="$m"/></p><p>$m</p><p><module copy="$m"/></p><p><module extend="$m" name="e"/></p><p><text extend="$e.t"/></p><p><module copy="$m" name="c"/> <module extend="$c" name="ec"/></p><p>$ec.t</p>
+expect: { shows: "hi hi hi hi hi hi hi hi hi" }
+```
+
+```yaml case
+principle: PLACEMENT-1.3
+name: attributes named constructor and toString are set by a copy, and an extend setting them is an error for each
+doenetML: <module name="m"><moduleAttributes><text name="constructor">c0</text><text name="toString">t0</text></moduleAttributes><p>$constructor $toString</p></module><module copy="$m" constructor="c1" toString="t1"/><module extend="$m" constructor="c1" toString="t1"/>
+expect:
+    shows: "c0 t0 c1 t1 ⟦⟧"
+    diagnostics:
+        - { level: error, marks: <module extend="$m" constructor="c1" toString="t1"/>, quotes: [constructor], code: doenet-e0060 }
+        - { level: error, marks: <module extend="$m" constructor="c1" toString="t1"/>, quotes: [toString], code: doenet-e0060 }
+```
+
+```yaml case
+principle: PLACEMENT-1.3
+name: an attribute named link is set by a copy, and an extend setting it is an error
+doenetML: <module name="m"><moduleAttributes><text name="link">default</text></moduleAttributes><p>$link</p></module><module copy="$m" link="custom"/><p><module extend="$m" link="custom"/></p>
+expect:
+    shows: "default custom ⟦⟧"
+    diagnostics:
+        - { level: error, marks: <module extend="$m" link="custom"/>, code: doenet-e0060 }
+```
+
+```yaml case
+principle: [COPIES-1.7, SAVING-2.3]
+name: a drag of a module copy's point in each iteration writes to that iteration's copy and to a shared number, through a reload
+doenetML: <module name="p"><moduleAttributes><point name="vertex">(0,0)</point></moduleAttributes><point name="vertex2" extend="$vertex"/></module><number name="y">3</number><mathInput name="n" prefill="1"/><graph><repeatForSequence length="$n" valueName="v" name="r"><setup><number copy="$v" name="v2"/></setup><module copy="$p" vertex="($v2,$y)" name="p2"/></repeatForSequence></graph>
+expect:
+    renders: { "r[1].p2.vertex2": { coords: [1, 3] } }
+steps:
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          renders: { "r[1].p2.vertex2": { coords: [1, 3] }, "r[2].p2.vertex2": { coords: [2, 3] } }
+    - do: drag
+      name: r[1].p2.vertex2
+      to: [5, 7]
+      expect:
+          renders: { "r[1].p2.vertex2": { coords: [5, 7] }, "r[2].p2.vertex2": { coords: [2, 7] } }
+    - do: drag
+      name: r[2].p2.vertex2
+      to: [9, -3]
+      expect:
+          shows: "(0, 0) -3 [2] [graph]"
+          renders: { "r[1].p2.vertex2": { coords: [5, -3] }, "r[2].p2.vertex2": { coords: [9, -3] } }
+    - do: reload
+      expect:
+          shows: "(0, 0) -3 [2] [graph]"
+          renders: { "r[1].p2.vertex2": { coords: [5, -3] }, "r[2].p2.vertex2": { coords: [9, -3] } }
+expectedFailures:
+    cells:
+        ref: "#3801"
+        reason: "a module copy in an iteration refuses its declared attribute, as one naming itself (an error e0055), so its vertex isn't the one given and a drag of it writes nothing back"
+        fails:
+            - "after the load: renders r[1].p2.vertex2: coords"
+            - 'after the load: unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
+            - "after step 1 (typeMath): renders r[1].p2.vertex2: coords"
+            - "after step 1 (typeMath): renders r[2].p2.vertex2: it is not drawn"
+            - 'after step 1 (typeMath): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
+            - "after step 2 (drag): renders r[2].p2.vertex2: it is not drawn"
+            - 'after step 2 (drag): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
+            - "after step 3 (drag): shows"
+            - "after step 3 (drag): renders r[1].p2.vertex2: coords"
+            - "after step 3 (drag): renders r[2].p2.vertex2: it is not drawn"
+            - 'after step 3 (drag): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
+            - "after step 4 (reload): shows"
+            - "after step 4 (reload): renders r[1].p2.vertex2: coords"
+            - 'after step 4 (reload): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
 ```
 
 ## Types
@@ -249,7 +501,7 @@ expectedFailures:
         reason: "the label attribute is refused, and the default is kept"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<module name=\"c\" copy=\"$m\" lab=\"New one\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "lab=\"New one\""'
 ```
 
 ## Undeclared attributes
@@ -273,10 +525,4 @@ expectedFailures:
         reason: "no error box"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#3075"
-        reason: "the error marks the whole tag"
-        fails:
-            - 'after the load: no error at "bogus=\"1\""'
-            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$m\" bogus=\"1\"/>"'
 ```

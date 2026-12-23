@@ -12,17 +12,20 @@ of it follows COPIES. This spec states what `maxNumber` does, and what the typed
 
 ## The typed list tags
 
-### list.typed-tags: `<numberList>`, `<mathList>` and `<textList>` are a `<list>` of their type
+### list.typed-tags: the typed list tags (`<numberList>`, `<mathList>`, …) are a `<list>` of their type
 
-**Statement.** `<numberList>`, `<mathList>` and `<textList>` are being phased out (#2678). Each is
-read as a `<list>` of its type (`type="number"`, `"math"` or `"text"`), with a deprecation warning
+**Statement.** The typed list tags `<numberList>`, `<mathList>`, `<textList>`, `<booleanList>`,
+`<pointList>`, `<vectorList>`, `<intervalList>` and `<tupleList>` are being phased out (#2678).
+Each is read as a `<list>` of its type (`type="number"`, `"math"`, `"text"`, `"boolean"`, `"point"`,
+`"vector"` or `"interval"`; a `<tupleList>` is a `<list type="math">`), with a deprecation warning
 at the tag. Everything a `<list>` of that type does, it does: its items may be references, values
 written in it, or the values an operator, a sampler or a repeat makes; its entries are read by
 index, a computed one included, in a formula; `displayDecimals` and the other display settings reach
 its entries, and an entry's own win (LISTS-1.5); a `<math>` with a comma among its items is an error
 there, and the list shows the rest (LISTS-1.7, LISTS-2.1); a `<conditionalContent>` among its items
-stands for the case it shows (CHOICES-1.8), but one whose case shows several components is one item
-that isn't of the list's type, an error at load at the `<conditionalContent>`: the item shows `＿`
+stands for the case it shows (CHOICES-1.8), but one whose case shows several components (or text the
+list would split), like a repeat whose iterations each make several, is one item that isn't of the
+list's type, an error at load at the `<conditionalContent>` or the repeat: the item shows `＿`
 and the box follows the list (LISTS-2.5, LISTS-2.11). Written instead around whole lists, a
 `<conditionalContent>` shows the list of the case it shows. `copy` and `copyWithState` copy a typed
 list as they copy a list. LISTS's Tier 3 keeps two differences until the converter (#2457):
@@ -89,9 +92,9 @@ expectedFailures:
         reason: "a repeat inside the list is an error, cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<numberList name=\"l\"><repeatForSequence length=\"$n\" valueName=\"v\"><number>$v^2</number></repeatForSequence></numberList>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<numberList name=\"l\"><repeatForSequence length=\"$n\" valueName=\"v\"><number>$v^2</number></repeatForSequence></numberList>"'
+            - "after the load: unexpected error cells-no-entry at \"$l[2]\""
+            - "after step 1 (typeMath): unexpected error cells-no-entry at \"$l[2]\""
 ```
 
 ```yaml case
@@ -134,6 +137,31 @@ expect:
 ```
 
 ```yaml case
+name: a typed list tag reads a group's components as its items, and a piece beside an interval as an interval
+doenetML: |
+    <p><intervalList>(1,2) <interval>[3,4)</interval></intervalList></p>
+    <p><intervalList>(1,2) <group>[3,4]</group></intervalList></p>
+    <p><numberList>5 <group>6 7</group> 8</numberList></p>
+    <p><booleanList>true <group>false true</group></booleanList></p>
+expect:
+    shows: "(1, 2), [3, 4)\n(1, 2), [3, 4]\n5, 6, 7, 8\ntrue, false, true"
+    diagnostics:
+        - { level: warning, marks: "<intervalList>(1,2) <interval>[3,4)</interval></intervalList>", code: doenet-w0267 }
+        - { level: warning, marks: "<intervalList>(1,2) <group>[3,4]</group></intervalList>", code: doenet-w0267 }
+        - { level: warning, marks: "<numberList>5 <group>6 7</group> 8</numberList>", code: doenet-w0267 }
+        - { level: warning, marks: "<booleanList>true <group>false true</group></booleanList>", code: doenet-w0267 }
+expectedFailures:
+    cells:
+        ref: "#4443"
+        reason: "a group among a list's pieces is an error at the list (cells-no-default-prop)"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-no-default-prop"
+            - "after the load: unexpected error cells-list-of-lists at \"<group>6 7</group>\""
+            - "after the load: unexpected error cells-list-of-lists at \"<group>false true</group>\""
+```
+
+```yaml case
 principle: COPIES-1.1
 # Three draws from 1000 in order: the same three again by chance is negligible.
 name: a copy draws a selection among the items again
@@ -166,6 +194,24 @@ expect:
     diagnostics:
         - { level: warning, marks: <mathList name="m">x y+1 $z</mathList> }
         - { level: warning, marks: <textList name="t">$a there</textList> }
+```
+
+```yaml case
+name: a booleanList, a pointList, a vectorList, an intervalList and a tupleList are lists of their types
+doenetML: |
+    <p><booleanList>true false</booleanList> | <list type="boolean">true false</list></p>
+    <p><pointList name="pl">(1,2) <point>(3,4)</point></pointList> $pl[2].x | <list type="point">(1,2) (3,4)</list></p>
+    <p><vectorList>(1,2) (3,4)</vectorList> | <list type="vector">(1,2) (3,4)</list></p>
+    <p><intervalList>[1,2) (3,4]</intervalList> | <list type="interval">[1,2) (3,4]</list></p>
+    <p><tupleList>(1,2) (3,4)</tupleList> | <list type="math">(1,2) (3,4)</list></p>
+expect:
+    shows: "true, false | true, false\n( 1, 2 ), ( 3, 4 ) 3 | ( 1, 2 ), ( 3, 4 )\n( 1, 2 ), ( 3, 4 ) | ( 1, 2 ), ( 3, 4 )\n[ 1, 2 ), ( 3, 4 ] | [ 1, 2 ), ( 3, 4 ]\n( 1, 2 ), ( 3, 4 ) | ( 1, 2 ), ( 3, 4 )"
+    diagnostics:
+        - { level: warning, marks: <booleanList>true false</booleanList>, code: doenet-w0267 }
+        - { level: warning, marks: "<pointList name=\"pl\">(1,2) <point>(3,4)</point></pointList>", code: doenet-w0267 }
+        - { level: warning, marks: "<vectorList>(1,2) (3,4)</vectorList>", code: doenet-w0267 }
+        - { level: warning, marks: "<intervalList>[1,2) (3,4]</intervalList>", code: doenet-w0267 }
+        - { level: warning, marks: "<tupleList>(1,2) (3,4)</tupleList>", code: doenet-w0267 }
 ```
 
 ```yaml case
@@ -300,13 +346,6 @@ expect:
     diagnostics:
         - level: warning
           marks: <numberList name="l"><repeatForSequence length="3" valueName="v"><number><conditionalContent><case condition="$v > 1">10</case><else>0</else></conditionalContent></number></repeatForSequence></numberList>
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat inside the list is an error, cells-no-default-prop: an error box; without the list, a conditional inside a number is refused too (#3796)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<numberList name=\"l\"><repeatForSequence length=\"3\" valueName=\"v\"><number><conditionalContent><case condition=\"$v > 1\">10</case><else>0</else></conditionalContent></number></repeatForSequence></numberList>"'
 ```
 
 ```yaml case
@@ -396,13 +435,6 @@ steps:
               - { level: warning, marks: <numberList name="m">2 3</numberList> }
               - { level: warning, marks: <numberList>5 <numberList>6 7</numberList></numberList> }
               - { level: warning, marks: <numberList>6 7</numberList> }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the entries typed in are saved, but lost on reload: the list shows 2 and 6 again"
-        fails:
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -445,13 +477,6 @@ steps:
             - { level: warning, marks: <numberList name="l"><number>1</number> 2 <numberList><numberList><number>3</number> 4</numberList></numberList></numberList> }
             - { level: warning, marks: <numberList><numberList><number>3</number> 4</numberList></numberList> }
             - { level: warning, marks: <numberList><number>3</number> 4</numberList> }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the value typed into a piece is saved, but lost on reload: the list shows 2 again"
-        fails:
-            - "after a save and reload: it saves"
-            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 3 is {"element":"number","props":{"clickTarget":false,"text":"2"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"-2"},"children":[]}'
 ```
 
 ```yaml case
@@ -494,13 +519,6 @@ steps:
             - { level: warning, marks: <mathList name="l"><math>a</math> b <mathList><mathList><math>c</math> d</mathList></mathList></mathList> }
             - { level: warning, marks: <mathList><mathList><math>c</math> d</mathList></mathList> }
             - { level: warning, marks: <mathList><math>c</math> d</mathList> }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the value typed into a piece is saved, but lost on reload: the list shows b again"
-        fails:
-            - "after a save and reload: it saves"
-            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 3 is {"element":"math","props":{"latex":"b","renderMode":"inline"},"children":[]}, was {"element":"math","props":{"latex":"q","renderMode":"inline"},"children":[]}'
 ```
 
 ```yaml case
@@ -543,13 +561,6 @@ steps:
             - { level: warning, marks: <textList name="l"><text>a</text> b <textList><textList><text>c</text> d</textList></textList></textList> }
             - { level: warning, marks: <textList><textList><text>c</text> d</textList></textList> }
             - { level: warning, marks: <textList><text>c</text> d</textList> }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the text typed into a piece is saved, but lost on reload: the list shows b again"
-        fails:
-            - "after a save and reload: it saves"
-            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 3 is {"element":"text","props":{"clickTarget":false,"value":"b"},"children":[]}, was {"element":"text","props":{"clickTarget":false,"value":"q"},"children":[]}'
 ```
 
 ```yaml case
@@ -589,12 +600,50 @@ name: a math whose value is a list is one entry, counted once for maxNumber
 doenetML: |
     <convertSetToList name="m">{1,2,3,4,5}</convertSetToList>
     <p><numberList maxNumber="3" name="nl">$m 6 7 8</numberList> $nl.numItems</p>
-    <p><mathList maxNumber="3" name="ml">$m x y z</mathList> $ml.numItems $ml[1]</p>
+    <p><mathList maxNumber="3" name="ml">$m x y z</mathList> $ml.numItems $ml[1] $ml[2]</p>
+    <p><list type="math">$m</list></p>
 expect:
-    shows: "1, 2, 3, 4, 5 NaN, 6, 7 3 1, 2, 3, 4, 5, x, y 3 1, 2, 3, 4, 5"
+    shows: "1, 2, 3, 4, 5 NaN, 6, 7 3 1, 2, 3, 4, 5, x, y 3 1, 2, 3, 4, 5 x 1, 2, 3, 4, 5"
     diagnostics:
         - { level: warning, marks: <numberList maxNumber="3" name="nl">$m 6 7 8</numberList> }
         - { level: warning, marks: <mathList maxNumber="3" name="ml">$m x y z</mathList> }
+```
+
+```yaml case
+principle: count.items
+name: a count of a typed list counts a nested list's entries, and a math whose value is a list once
+doenetML: |
+    <convertSetToList name="lm">{1, 2, 3}</convertSetToList>
+    <setup><mathList name="outer">a <mathList>b c</mathList> d</mathList><mathList name="alone">$lm</mathList><mathList name="with">$lm 4</mathList><numberList name="aloneN">$lm</numberList></setup>
+    <p><count>$outer</count> <count>$alone</count> <count>$with</count> <count>$aloneN</count></p>
+expect:
+    shows: "1, 2, 3 4 1 2 1"
+    diagnostics:
+        - { level: warning, marks: <mathList name="outer">a <mathList>b c</mathList> d</mathList> }
+        - { level: warning, marks: <mathList>b c</mathList> }
+        - { level: warning, marks: <mathList name="alone">$lm</mathList> }
+        - { level: warning, marks: <mathList name="with">$lm 4</mathList> }
+        - { level: warning, marks: <numberList name="aloneN">$lm</numberList> }
+expectedFailures:
+    cells:
+        ref: "#4441"
+        reason: "a count of a list holding only the math counts the math's values: 3"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: [LISTS-1.5, INHERITANCE-1.8]
+name: a mathList's displayDigits and a numberList's displayDecimals reach its pieces, a component written in it, and an entry read by index
+doenetML: |
+    <mathList name="ml" displayDigits="5">3.14159265 2.718281828 <math>1.41421356</math></mathList>
+    <numberList name="nl" displayDecimals="1">3.14159265 2.718281828 <number>1.41421356</number></numberList>
+    <p>$ml[1] $nl[3]</p>
+expect:
+    shows: "3.1416, 2.7183, 1.4142 3.1, 2.7, 1.4 3.1416 1.4"
+    diagnostics:
+        - { level: warning, marks: <mathList name="ml" displayDigits="5">3.14159265 2.718281828 <math>1.41421356</math></mathList> }
+        - { level: warning, marks: <numberList name="nl" displayDecimals="1">3.14159265 2.718281828 <number>1.41421356</number></numberList> }
 ```
 
 ## How many entries
@@ -607,7 +656,9 @@ written in a list is cut to its own `maxNumber` before it is joined. `maxNumber`
 value that can change, such as an input: the list follows it, keeping more entries or fewer, and so
 does an extend of it and what reads it (`numItems`). While that value isn't a number, as when the
 input is blank, the list keeps every entry, with an info at `maxNumber` (DIAGNOSTICS-2.8: the
-attribute is read as not written).
+attribute is read as not written). A `maxNumber` that isn't a whole number keeps the whole number of
+entries at or below it, and one below 1 keeps none. Whether a `maxNumber` written negative or
+fractional is also a warning is open.
 
 ```yaml case
 name: maxNumber keeps the first entries, and a list written in it is joined with those it keeps
@@ -615,6 +666,16 @@ doenetML: |
     <p><list maxNumber="2">1 2 3</list>|<list maxNumber="5"><list maxNumber="2">1 2 3</list> 4 <list maxNumber="1">5 6</list> 7 8</list>|<list maxNumber="9">1 2</list></p>
 expect:
     shows: "1, 2|1, 2, 4, 5, 7|1, 2"
+```
+
+```yaml case
+principle: LISTS-2.11
+name: a list nested two deep is cut to its own maxNumber before each join, in a list of booleans
+doenetML: |
+    <p><list name="b1" type="boolean" maxNumber="7"><boolean>true</boolean> <list name="b2" type="boolean" maxNumber="2">true false true false</list> <boolean>false</boolean> <list name="b3" type="boolean" maxNumber="4"><list name="b4" type="boolean" maxNumber="2"><boolean>false</boolean> <list name="b5" type="boolean">false true</list></list> <list name="b6" type="boolean">false true true</list></list></list></p>
+    <p>$b2 | $b3 | $b4 | $b5 | $b6</p>
+expect:
+    shows: "true, true, false, false, false, false, false true, false | false, false, false, true | false, false | false, true | false, true, true"
 ```
 
 ```yaml case
@@ -657,20 +718,15 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
             - "after step 4 (typeMath): shows"
             - 'after step 4 (typeMath): no info at "maxNumber=\"$n\""'
             - 'after step 4 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
 ```
 
 ```yaml case
@@ -697,13 +753,56 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4 5 6</list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4 5 6</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4 5 6</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a maxNumber from an input cuts a list of booleans, its extend and a reference to the extend, in a section and its extend, as it grows, shrinks and is blank
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <section name="s"><p><list name="l" type="boolean" maxNumber="$n">true true false true false false</list>|<list name="e" extend="$l"/>|$e</p></section>
+    <section extend="$s"/>
+expect:
+    shows: "[2] true, true|true, true|true, true true, true|true, true|true, true"
+steps:
+    - do: typeMath
+      name: n
+      value: ""
+      expect:
+          shows: "[] true, true, false, true, false, false|true, true, false, true, false, false|true, true, false, true, false, false true, true, false, true, false, false|true, true, false, true, false, false|true, true, false, true, false, false"
+          diagnostics:
+              - { level: info, marks: maxNumber="$n" }
+    - do: typeMath
+      name: n
+      value: "4"
+      expect: { shows: "[4] true, true, false, true|true, true, false, true|true, true, false, true true, true, false, true|true, true, false, true|true, true, false, true" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] true|true|true true|true|true" }
+expectedFailures:
+    js:
+        ref: "#4306"
+        reason: "with the input blank the list keeps every entry, but with no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "maxNumber=\"$n\""'
+    cells:
+        ref: "#4284"
+        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in the list's place and its extend's"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no info at "maxNumber=\"$n\""'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
 ```
 
 ```yaml case
@@ -738,44 +837,24 @@ expectedFailures:
             - 'after the load: unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after the load: unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after the load: unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$a\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$b\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$c\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$d\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$e\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$a\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$b\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$c\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$d\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$e\"/>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$a\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$b\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$c\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$d\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$e\"/>"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$a\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$b\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$c\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$d\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$e\"/>"'
 ```
 
 ```yaml case
@@ -801,5 +880,12 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "maxNumber=\"\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "maxNumber=\"\""'
+            - "after the load: unexpected error cells-bad-attribute-value at \"maxNumber=\\\"\\\"\""
+```
+
+```yaml case
+name: a maxNumber below 1 keeps no entries, and one that isn't whole keeps the whole number below it
+doenetML: |
+    <setup><list name="nl" type="number" maxNumber="-1">1 2 3</list><list name="nz" type="number" maxNumber="0.5">1 2 3</list><list name="nlf" type="number" maxNumber="2.5">1 2 3 4</list><list name="tlf" type="text" maxNumber="1.2">a b c</list></setup><p>[$nl] [$nz] $nl.numItems $nz.numItems; $nlf; $tlf; $nlf.numItems $tlf.numItems</p>
+expect: { shows: "[] [] 0 0; 1, 2; a; 2 1" }
 ```

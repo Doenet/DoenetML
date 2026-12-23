@@ -53,27 +53,31 @@ pub(crate) mod repeat_for_sequence {
         ///
         /// A NaN count means zero iterations.
         tags: ["repeatForSequence"],
-        flags: [rebuilt_on_copy],
+        flags: [rebuilt_on_copy, passes_disabled],
         structure: Repeat { count: count },
         item: Number(item),
         props {
-            from: attr(1.0),
-            to: attr(NO_VALUE),
-            step: attr(1.0),
-            maxNumber: attr(f64::INFINITY),
-            span: computed(OpSpec::Sub, [to, from]),
-            spanSteps: computed(OpSpec::Div, [span, step]),
-            spanStepsEps: computed(OpSpec::Add, [spanSteps, (1.0 + 1e-10)]),
-            lengthFromTo: computed(OpSpec::Floor, [spanStepsEps]),
-            length: attr_or(lengthFromTo),
-            lengthFloor: computed(OpSpec::Floor, [length]),
-            lengthNonNeg: computed(OpSpec::Max, [lengthFloor, (0.0)]),
+            // Its attributes and what they make, not properties (LISTS-2.3).
+            from: attr(1.0) { unnamed },
+            to: attr(NO_VALUE) { unnamed },
+            step: attr(1.0) { unnamed },
+            maxNumber: attr(f64::INFINITY) { unnamed },
+            span: computed(OpSpec::Sub, [to, from]) { unnamed },
+            spanSteps: computed(OpSpec::Div, [span, step]) { unnamed },
+            spanStepsEps: computed(OpSpec::Add, [spanSteps, (1.0 + 1e-10)]) { unnamed },
+            lengthFromTo: computed(OpSpec::Floor, [spanStepsEps]) { unnamed },
+            length: attr_or(lengthFromTo) { unnamed },
+            lengthFloor: computed(OpSpec::Floor, [length]) { unnamed },
+            lengthNonNeg: computed(OpSpec::Max, [lengthFloor, (0.0)]) { unnamed },
             count: computed(OpSpec::Min, [lengthNonNeg, maxNumber]),
             // How many iterations it makes, as the current core names it.
             numItems: computed(OpSpec::Copy, [count]),
             // Hides it and what it holds: a literal or a reference a
             // tick may change, planned as a display setting is (ADR 0071).
             hide: display,
+            // The list of its iterations' values: what a bare reference to
+            // it reads where a value is read (ADR 0041 decision 5, #3822).
+            values: aggregate(Values { first: None }, Iterations) { unnamed, derived },
         }
         presentation { asList }
         // `type="number"`, or one the attribute does not allow, is numbers,
@@ -118,5 +122,20 @@ pub mod case {
             active: by_planner { rendered },
         }
         owner: ConditionalContent,
+    }
+}
+
+/// The attribute that says how many values an element of type `ty` draws,
+/// when it is a sampler or a selection of numbers that draws one unless
+/// told otherwise: as the current core has it, one drawn is one value,
+/// which a math reads as that number, not as a list (LISTS-1.7).
+pub(crate) fn one_draw_count_attr(ty: crate::components::ComponentType) -> Option<&'static str> {
+    use crate::components::ComponentType as C;
+    match ty {
+        C::SampleRandomNumbers | C::SamplePrimeNumbers => Some("numSamples"),
+        C::SelectRandomNumbers | C::SelectPrimeNumbers | C::SelectFromSequence => {
+            Some("numToSelect")
+        }
+        _ => None,
     }
 }

@@ -7,6 +7,19 @@ use crate::spec;
 spec! {
     number;
 
+    // A number or an integer whose content is a conditional is the value
+    // of the case shown, missing while none holds (unit-circle, venn).
+    case "a conditional in a number is the case it shows" {
+        doenet r#"<mathInput name="y" prefill="1"/><number name="a">5</number><number name="b">7</number>
+                  <integer name="i"><conditionalContent><case condition="$y < 0">$a</case><else>$b + 1</else></conditionalContent></integer>
+                  <number name="n"><conditionalContent><case condition="$y > 2">1.5</case></conditionalContent></number>"#;
+        expect { "i.value" = 8, "n.value" = crate::program::MISSING }
+        request { "y.value" = -1 }
+        expect { "i.value" = 5 }
+        request { "y.value" = 3 }
+        expect { "i.value" = 8, "n.value" = 1.5 }
+    }
+
     case "a display setting written as math text is read as math (ATTRIBUTES-1.1)" {
         doenet r#"<number name="n" displayDigits="2+2">1.23456</number>"#;
         expect { "n.displayDigits" = 4 }
@@ -206,5 +219,38 @@ spec! {
         expect { "n.value" = 0, "i.value" = 2, "b.value" = 0, "z.value" = f64::NAN }
         request { "mi.expr" = "3.6" }
         expect { "n.value" = 3.6, "i.value" = 4 }
+    }
+
+    // A math held where a number is read is the number it evaluates to,
+    // never its handle read as a number: an untyped list's entries are
+    // maths, and a point's coordinate or a circle's radius may hold one.
+    case "a number of a coordinate or a radius that holds a list's math entry is its value" {
+        doenet r#"<list name="l">5 6</list>
+                  <point name="Q" x="$l[2]" y="3"/><number name="a">$Q.x</number>
+                  <circle name="C" radius="$l[1]"/><number name="r">$C.radius</number>
+                  <number name="d">$C.diameter</number>
+                  <mathInput name="n" bindValueTo="$a"><label>a</label></mathInput>"#;
+        expect { "a.value" = 6, "r.value" = 5, "d.value" = 10 }
+        request { "n.value" = 9 }
+        expect { "a.value" = 9, "Q.x" = 9 }
+        request { "C.radius" = 2 }
+        expect { "r.value" = 2, "d.value" = 4, "a.value" = 9 }
+    }
+
+    // A numeric attribute written as an untyped list's entry is the
+    // number that entry is, whichever planner reads it: never the entry's
+    // math handle read as a number (`$l[1]` was 0, `$l[2]` 1).
+    case "a numeric attribute that is a math list's entry is its number" {
+        doenet r#"<list name="l">2 3</list>
+                  <clampNumber name="c" upperValue="$l[1]">9</clampNumber>
+                  <wrapNumberPeriodic name="w" upperValue="$l[2]">7</wrapNumberPeriodic>
+                  <round name="r" numDecimals="$l[1]">2.71828</round>
+                  <sequence name="s" from="$l[1]" to="$l[2]"/>
+                  <graph><line name="ln" slope="$l[1]" through="(0,0)"/></graph>
+                  <number name="s1">$s[1]</number><number name="s2">$s[2]</number>"#;
+        expect {
+            "c.value" = 2, "w.value" = 1, "r.value" = 2.72, "s1.value" = 2, "s2.value" = 3,
+            "ln.slope" = 2,
+        }
     }
 }

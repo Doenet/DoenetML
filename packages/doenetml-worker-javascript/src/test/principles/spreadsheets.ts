@@ -5,34 +5,33 @@
  * the spreadsheet's element in its flat DAST (`HeadlessFlatDast`), as
  * `./graphics.ts` describes what a graph draws.
  *
- * The two cores draw a spreadsheet differently, and the description reads
- * what each draws.
+ * Both cores send a `spreadsheet` element, which a renderer draws as a
+ * Handsontable grid (the JavaScript core's renderer `spreadsheet.tsx`, the
+ * prototype's since the cells core gave a spreadsheet a grid, ADR 0134).
+ * The core sends the grid whole: `cells`, one list of texts per row, every
+ * row as long as the grid is wide; `rowHeaders` and `columnHeaders`
+ * (`true`: the rows numbered from 1, the columns lettered `A`, `B`, … `Z`,
+ * `AA`, …; a list: those labels, those past its end as with `true`;
+ * `false`: none); `hiddenRows` and `hiddenColumns`, counted from 1;
+ * `fixedRowsTop` and `fixedColumnsLeft`; `width` and `height`;
+ * `cellsFixed` and `cellsInHeader`, one flag per cell; and `disabled` and
+ * `fixed`, either of which makes the whole grid read-only. Its formula
+ * engine (HyperFormula, with the settings Handsontable's formulas plugin
+ * gives it) draws a cell whose text is a formula (`=A1+1`) as the
+ * formula's value, an error as its code (`#DIV/0!`), and any other cell as
+ * its text, a `'` before a `=` dropped. A hidden row or column is not
+ * drawn, and the others keep their labels (`1`, `3` with row 2 hidden).
  *
- * The JavaScript core sends a `spreadsheet` element, which its renderer
- * (`spreadsheet.tsx`) draws as a Handsontable grid. The core sends the grid
- * whole: `cells`, one list of texts per row, every row as long as the
- * grid is wide; `rowHeaders` and `columnHeaders` (`true`: the rows numbered
- * from 1, the columns lettered `A`, `B`, … `Z`, `AA`, …; a list: those
- * labels, those past its end as with `true`; `false`: none); `hiddenRows`
- * and `hiddenColumns`, counted from 1; `fixedRowsTop` and
- * `fixedColumnsLeft`; `width` and `height`; `cellsFixed` and
- * `cellsInHeader`, one flag per cell; and `disabled` and `fixed`, either of
- * which makes the whole grid read-only. Its formula engine (HyperFormula,
- * with the settings Handsontable's formulas plugin gives it) draws a cell
- * whose text is a formula (`=A1+1`) as the formula's value, an error as its
- * code (`#DIV/0!`), and any other cell as its text, a `'` before a `=`
- * dropped. A hidden row or column is not drawn, and the others keep their
- * labels (`1`, `3` with row 2 hidden).
- *
- * The cells core sends a `tabular` element for a spreadsheet, which the
- * prototype draws as an HTML table (`tabular.tsx`, `row.tsx`, `cell.tsx`):
- * its `row`s, each with its `cell`s, in the order sent, with no headers, no
- * hidden or fixed rows or columns, and nothing a reader can type into. A
- * cell draws its children, read as `shows` reads them; a header cell
- * (`header`) is drawn as one. What it sends between rows that isn't a row
- * (a cell, text) is drawn by the browser as a row of its own, as CSS draws
- * table cells outside a row: each cell a cell, and the content between two
- * cells one cell.
+ * The cells core sent a `tabular` element for a spreadsheet before it had
+ * a grid, which the prototype drew as an HTML table (`tabular.tsx`,
+ * `row.tsx`, `cell.tsx`): its `row`s, each with its `cell`s, in the order
+ * sent, with no headers, no hidden or fixed rows or columns, and nothing a
+ * reader can type into. A cell draws its children, read as `shows` reads
+ * them; a header cell (`header`) is drawn as one. What it sends between
+ * rows that isn't a row (a cell, text) is drawn by the browser as a row of
+ * its own, as CSS draws table cells outside a row: each cell a cell, and
+ * the content between two cells one cell. That reading stays for a core
+ * that still sends one.
  *
  * Neither core is asked to send the same props as the other: the
  * description says, in the same fields, what is drawn.

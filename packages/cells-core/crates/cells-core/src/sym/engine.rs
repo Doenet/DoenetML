@@ -195,13 +195,19 @@ impl Engine {
     /// dropped and its `\tag{n}` written after it as ` (n)`, the rows'
     /// texts joined by `\\` and a line break; each read as math and
     /// written as a math's text is, numbers' subscripts and superscripts in
-    /// Unicode. LaTeX that is no math is itself, as the current core hands
-    /// it back.
+    /// Unicode. A word holding a digit (`x2y`) is one symbol, as the
+    /// current core's `latexToMathFactory` reads it. LaTeX that is no math
+    /// is itself, as the current core hands it back.
     pub fn notation_text(&self, latex: &str, rows: bool) -> String {
         let display = super::Display::default();
         let text_of = |latex: &str| -> Option<String> {
             let mut p = me::LatexToAst::new(latex_options());
-            let e = p.convert(latex).ok().map(me::expr::flatten)?;
+            let wrapped = super::latex_input::wrap_words(latex, true, false);
+            let e = p
+                .convert(&wrapped)
+                .ok()
+                .map(|e| super::parse_opts::with_empty_sets_written(e, latex))
+                .map(me::expr::flatten)?;
             Some(display.text(&e))
         };
         let blanked = latex.replace(super::MATH_BLANK_LATEX, "\u{ff3f}");
@@ -232,14 +238,17 @@ impl Engine {
     }
 
     /// The expression `latex` is, read as LaTeX, stored once: a `<text
-    /// isLatex>`'s `math` (#2988). LaTeX that is no math is the blank
-    /// expression, as [`Engine::math_of_text`]'s text is.
+    /// isLatex>`'s `math` (#2988), a word holding a digit (`x2y`) one
+    /// symbol, as the current core's `latexToMathFactory` reads it. LaTeX
+    /// that is no math is the blank expression, as
+    /// [`Engine::math_of_text`]'s text is.
     pub fn math_of_latex(&mut self, latex: &str) -> Handle {
         let e = if latex.trim().is_empty() {
             Expr::Blank
         } else {
             let mut p = me::LatexToAst::new(latex_options());
-            p.convert(latex)
+            p.convert(&super::latex_input::wrap_words(latex, true, false))
+                .map(|e| super::parse_opts::with_empty_sets_written(e, latex))
                 .map(me::expr::flatten)
                 .unwrap_or(Expr::Blank)
         };
@@ -252,6 +261,7 @@ impl Engine {
         }
         self.parser
             .convert(&super::workarounds::regroup_powers(text))
+            .map(|e| super::parse_opts::with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }
 
@@ -519,6 +529,61 @@ impl Engine {
         }
     }
 
+    /// `h` read as [`Engine::matrix_size`] reads it, made a matrix: a
+    /// matrix itself, a tuple or vector `n` by 1, a transposed one 1 by
+    /// `n`, anything else 1 by 1 (#2996).
+    pub fn as_matrix(&mut self, h: Handle) -> Handle {
+        let m = match grid_of(&self.exprs[h.index()]) {
+            Grid::Matrix(_) => return h,
+            Grid::Column(xs) => me::Mat::new(xs.len() as u32, 1, xs.to_vec()),
+            Grid::Row(xs) => me::Mat::new(1, xs.len() as u32, xs.to_vec()),
+            Grid::One(e) => me::Mat::new(1, 1, vec![e.clone()]),
+        };
+        let e = m.map(Expr::Matrix).unwrap_or(Expr::Blank);
+        self.push(e)
+    }
+
+    /// The list of `h`'s rows, read as [`Engine::as_matrix`] reads it,
+    /// each a matrix of one row; with `cols`, of its columns, each a matrix
+    /// of one column: a matrix's `rows` and `columns` (CORE-REQUESTS row
+    /// 73).
+    pub fn matrix_lines(&mut self, h: Handle, cols: bool) -> Handle {
+        let m = self.as_matrix(h);
+        let lines = match &self.exprs[m.index()] {
+            Expr::Matrix(m) => {
+                let (r, c) = (m.rows(), m.cols());
+                let at = |i: u32, j: u32| m.entries()[(i * c + j) as usize].clone();
+                if cols {
+                    (0..c)
+                        .map(|j| me::Mat::new(r, 1, (0..r).map(|i| at(i, j)).collect()))
+                        .collect::<Vec<_>>()
+                } else {
+                    (0..r)
+                        .map(|i| me::Mat::new(1, c, (0..c).map(|j| at(i, j)).collect()))
+                        .collect()
+                }
+            }
+            _ => Vec::new(),
+        };
+        let e = Expr::Seq(
+            me::expr::SeqKind::List,
+            lines
+                .into_iter()
+                .map(|l| l.map(Expr::Matrix).unwrap_or(Expr::Blank))
+                .collect(),
+        );
+        self.push(e)
+    }
+
+    /// The list of `rows` and `cols`: a math input's `matrixSize` (#2996).
+    pub fn matrix_size_list(&mut self, rows: u32, cols: u32) -> Handle {
+        let e = Expr::Seq(
+            me::expr::SeqKind::List,
+            vec![number(f64::from(rows)), number(f64::from(cols))],
+        );
+        self.push(e)
+    }
+
     /// Entry (`row`, `col`), from 1, of `h` read as [`Engine::matrix_size`]
     /// reads it; none past its size.
     pub fn matrix_entry(&mut self, h: Handle, row: u32, col: u32) -> Option<Handle> {
@@ -628,6 +693,114 @@ impl Engine {
             Expr::Seq(me::expr::SeqKind::List, xs) if xs.len() > 1 => xs.iter().map(one).collect(),
             e => vec![one(e)],
         }
+    }
+
+    /// What each cell leaf of `template` is in `desired`, as (cell, is
+    /// math, expression): the part of `desired` where the template has the
+    /// leaf, when the template with each leaf so replaced is `desired`
+    /// syntactically, and each number leaf's part a number. None for a
+    /// template of another shape, a leaf at two places given two values,
+    /// a number leaf given what is no number, a template of no leaf, or
+    /// one that is a leaf alone (a reference standing for its referent,
+    /// which a box bound to it splits as its own: a `<fractionInput>`'s). What a `<math>`
+    /// holding maths or references is set to writes through to them, as
+    /// the current core's does (CORE-REQUESTS row 77): `x + y`, its `y` a
+    /// `<math>`, set to `x + 2` writes `2` to it.
+    pub fn template_binds(
+        &mut self,
+        template: Handle,
+        desired: Handle,
+    ) -> Option<Vec<(u32, bool, Handle)>> {
+        fn walk<'a>(t: &'a Expr, d: &'a Expr, out: &mut Vec<(String, &'a Expr)>) -> bool {
+            if let Expr::Sym(s) = t {
+                let name = s.name().to_string();
+                if leaf_of(&name).is_some() {
+                    out.push((name, d));
+                    return true;
+                }
+            }
+            if std::mem::discriminant(t) != std::mem::discriminant(d) {
+                return false;
+            }
+            let (tc, dc) = (t.children(), d.children());
+            tc.len() == dc.len() && tc.iter().zip(&dc).all(|(a, b)| walk(a, b, out))
+        }
+        let t = self.exprs[template.index()].clone();
+        if matches!(&t, Expr::Sym(s) if leaf_of(&s.name()).is_some()) {
+            return None;
+        }
+        // A value that names no expression (a number asked of a math
+        // cell) matches nothing.
+        let d = self.exprs.get(desired.index())?.clone();
+        let mut found = Vec::new();
+        if !walk(&t, &d, &mut found) {
+            return None;
+        }
+        let mut subs: HashMap<String, Expr> = HashMap::new();
+        for (name, e) in found {
+            match subs.get(&name) {
+                Some(prev) if prev != e => return None,
+                _ => {
+                    subs.insert(name, e.clone());
+                }
+            }
+        }
+        if subs.is_empty() {
+            return None;
+        }
+        let back = me::substitute(&t, &subs);
+        let back = self.push(back);
+        if !self.equals_syntax(back, desired) {
+            return None;
+        }
+        subs.into_iter()
+            .map(|(name, e)| {
+                let (cell, math) = leaf_of(&name)?;
+                let h = self.push(e);
+                (math || self.evaluate(h, None).is_finite()).then_some((cell, math, h))
+            })
+            .collect()
+    }
+
+    /// [`Self::template_binds`] entry by entry, when `template` and
+    /// `desired` are tuples (or lists) of as many entries: each entry's
+    /// binds, a leaf alone bound to its entry, and None for an entry that
+    /// runs no way back (a power) or matches no other way. None when they
+    /// are not such tuples (INTERACTION-2.4: a tuple writes the
+    /// coordinates that run backward).
+    #[allow(
+        clippy::type_complexity,
+        reason = "per entry, the binds template_binds gives"
+    )]
+    pub fn template_entry_binds(
+        &mut self,
+        template: Handle,
+        desired: Handle,
+    ) -> Option<Vec<Option<Vec<(u32, bool, Handle)>>>> {
+        let t = self.exprs[template.index()].clone();
+        let d = self.exprs.get(desired.index())?.clone();
+        let (Expr::Seq(tk, ts), Expr::Seq(dk, ds)) = (&t, &d) else {
+            return None;
+        };
+        if tk != dk || ts.len() != ds.len() {
+            return None;
+        }
+        Some(
+            ts.iter()
+                .zip(ds)
+                .map(|(te, de)| {
+                    let dh = self.push(de.clone());
+                    if let Expr::Sym(sym) = te
+                        && let Some((cell, math)) = leaf_of(&sym.name())
+                    {
+                        return (math || self.evaluate(dh, None).is_finite())
+                            .then(|| vec![(cell, math, dh)]);
+                    }
+                    let th = self.push(te.clone());
+                    self.template_binds(th, dh)
+                })
+                .collect(),
+        )
     }
 
     /// The entries of `h`, by row, when it is a `rows` by `cols` matrix.
@@ -839,15 +1012,21 @@ impl Engine {
     /// two, and the variance (a `population`'s, else a sample's) or its
     /// square root. The blank expression for none, or for `mod` of any
     /// other number. A sum, a product or a mean of entries that are all
-    /// numbers is that number (ADR 0095).
+    /// numbers is that number (ADR 0095), and so are the other reductions
+    /// of numbers; a sum of none is 0.
     pub fn reduce_entries(&mut self, h: Handle, op: Reduction, population: bool) -> Handle {
         let xs: Vec<Expr> = match Self::list_items(&self.exprs[h.index()]) {
             Some(xs) => xs.to_vec(),
             None => vec![self.exprs[h.index()].clone()],
         };
         let n = xs.len();
+        // A sum of none is 0; another reduction of none the blank.
         if n == 0 {
-            return self.push(Expr::Blank);
+            return if op == Reduction::Sum {
+                self.num(0.0)
+            } else {
+                self.push(Expr::Blank)
+            };
         }
         // A sum, a product or a mean of numbers is a number (ADR 0095),
         // as the current core computes one over numbers.
@@ -856,8 +1035,80 @@ impl Engine {
             Expr::Neg(x) => matches!(**x, Expr::Num(_)),
             _ => false,
         };
+        // So is a min, a max, a median, a variance or a standard deviation
+        // of numbers: the expression is `max(…)` only where an item has no
+        // numerical value (#4176).
+        if xs.iter().all(is_number)
+            && matches!(
+                op,
+                Reduction::Min
+                    | Reduction::Max
+                    | Reduction::Median
+                    | Reduction::Variance
+                    | Reduction::StandardDeviation
+            )
+        {
+            let mut vs: Vec<f64> = xs
+                .iter()
+                .map(|x| {
+                    let h = self.push(x.clone());
+                    self.evaluate(h, None)
+                })
+                .collect();
+            let m = n as f64;
+            let v = match op {
+                Reduction::Min => vs.iter().copied().fold(f64::INFINITY, f64::min),
+                Reduction::Max => vs.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+                Reduction::Median => {
+                    vs.sort_by(f64::total_cmp);
+                    if n % 2 == 1 {
+                        vs[n / 2]
+                    } else {
+                        (vs[n / 2 - 1] + vs[n / 2]) / 2.0
+                    }
+                }
+                _ => {
+                    let mean = vs.iter().sum::<f64>() / m;
+                    let ss: f64 = vs.iter().map(|v| (v - mean) * (v - mean)).sum();
+                    let var = ss / if population { m } else { m - 1.0 };
+                    if op == Reduction::StandardDeviation {
+                        var.sqrt()
+                    } else {
+                        var
+                    }
+                }
+            };
+            if !v.is_nan() {
+                return self.num(v);
+            }
+        }
         let numeric = matches!(op, Reduction::Sum | Reduction::Product | Reduction::Mean)
             && xs.iter().all(is_number);
+        // A min or a max of entries that each have a numerical value is
+        // the least or the greatest of them, as written (`2/3`): a max
+        // compares its items by value (max.md, min.md).
+        if matches!(op, Reduction::Min | Reduction::Max) {
+            let values: Vec<f64> = xs
+                .iter()
+                .map(|x| {
+                    let h = self.push(x.clone());
+                    self.evaluate(h, None)
+                })
+                .collect();
+            if values.iter().all(|v| !v.is_nan()) {
+                let mut best = 0;
+                for (i, &v) in values.iter().enumerate() {
+                    let better = match op {
+                        Reduction::Min => v < values[best],
+                        _ => v > values[best],
+                    };
+                    if better {
+                        best = i;
+                    }
+                }
+                return self.push(xs[best].clone());
+            }
+        }
         let call = |f: &str, xs: Vec<Expr>| Expr::Apply(Box::new(Expr::sym(f)), xs);
         let sum = |xs: Vec<Expr>| match <[Expr; 1]>::try_from(xs) {
             Ok([x]) => x,
@@ -1447,6 +1698,18 @@ impl Engine {
             return match var {
                 Some((_, x)) if !crate::program::is_missing(x) => self.ode_value(h, x),
                 _ => f64::NAN,
+            };
+        }
+        // A piecewise function's cases (ADR 0104): the formula of the row
+        // whose condition holds at `var`, NaN where none does, as a
+        // function outside its domain is.
+        if let Ok(row) = super::piecewise::chosen(&self.exprs[h.index()], var) {
+            return match row {
+                Some(formula) => {
+                    let formula = self.push(formula.clone());
+                    self.evaluate(formula, var)
+                }
+                None => f64::NAN,
             };
         }
         let e = &self.exprs[h.index()];

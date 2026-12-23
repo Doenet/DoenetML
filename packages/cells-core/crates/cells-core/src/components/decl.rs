@@ -217,7 +217,21 @@ pub enum VariantDecl {
     Sampler,
     /// Draws no variant count names (`<selectRandomNumbers>`,
     /// `<selectPrimeNumbers>`): the document's variants are not counted.
-    Uncounted,
+    /// Which of its parameters would stop a count all the same, said in an
+    /// info (CHOICES-2.10).
+    Uncounted(UncountedStops),
+}
+
+/// Which parameters of an uncounted selection stop the count of unique
+/// variants (CHOICES-2.10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UncountedStops {
+    /// A reference in `from`, `to`, `numToSelect` or `exclude`, and
+    /// `excludeCombinations` (`<selectPrimeNumbers>`).
+    Parameters,
+    /// A reference in `numToSelect`, with a discrete `type`, whose values
+    /// may repeat (`<selectRandomNumbers>`).
+    DiscreteNumToSelect,
 }
 
 /// A planner argument, of whatever type the planner takes
@@ -240,6 +254,9 @@ pub enum AttrKind {
     Points {
         /// The most points the list may hold.
         max: Option<usize>,
+        /// Points in the plane: one of three coordinates loses its third,
+        /// with a warning at the attribute (a rectangle's corners, #2989).
+        planar: bool,
     },
     /// A list of scalars, each a number or one reference, separated by
     /// spaces as DoenetML writes a list (`exclude="$a 7 $b"`): a source
@@ -263,7 +280,7 @@ pub enum AttrKind {
         default: bool,
     },
     /// A literal number, `default` when absent; text that is no number is
-    /// `default` too, with a warning (`cells-invalid-attribute-value`).
+    /// `default` too, with an error at the attribute (`cells-bad-number`).
     Number {
         /// The value when the attribute is absent or not a number.
         default: f64,
@@ -290,14 +307,21 @@ pub enum AttrKind {
     /// Literal text, none when it holds a reference.
     Text,
     /// Literal text among `choices`, trimmed and lower-cased; text that
-    /// is none of them is the first, with a warning
-    /// (`cells-invalid-attribute-value`). None when absent.
+    /// is none of them is none, as if the attribute were not written, with
+    /// an error at the attribute (`cells-bad-keyword`). None when absent.
     Choice(&'static [&'static str]),
     /// A literal length as the current core's `<componentSize>` reads it:
     /// a number and a unit, `100`, `100px`, `1in`, `50%` ([`Length`]).
-    /// Text that is no length is none, with a warning
-    /// (`cells-invalid-attribute-value`).
+    /// Text that is no length is none, with an error at the attribute
+    /// (`cells-bad-size`).
     Length,
+    /// A [`Choice`](AttrKind::Choice) as written, or one reference, read
+    /// as the document runs (a graph's `size`, ATTRIBUTES-1.2,
+    /// CORE-REQUESTS row 142): [`OrRef`].
+    ChoiceOrRef(&'static [&'static str]),
+    /// A [`Length`](AttrKind::Length) as written, or one reference (a
+    /// graph's `width`): [`OrRef`].
+    LengthOrRef,
     /// Math text, kept as the nodes it is written in for the planner to
     /// parse as it needs (a line's equation).
     Math,
@@ -315,6 +339,18 @@ pub enum AttrKind {
     /// presses the element (`triggerWith="$a $b"`, ADR 0042). The compile
     /// records them on the element's plan and the build resolves them.
     After(Event),
+}
+
+/// An attribute that is a literal or one reference
+/// ([`AttrKind::ChoiceOrRef`], [`AttrKind::LengthOrRef`]): the literal
+/// read as its kind reads it, or the reference, for the planner to read
+/// as the document runs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum OrRef<T> {
+    /// The literal, read as its kind reads it.
+    Literal(T),
+    /// The one reference written.
+    Ref(crate::compile::ir::RefId),
 }
 
 /// A length written as the current core's `<componentSize>` reads it
@@ -522,9 +558,31 @@ pub enum Role {
     TextValues,
     /// As [`Role::NumberValues`], of booleans.
     BooleanValues,
+    /// What a `$ref` child naming a capped list prop shows as: a value
+    /// list of its entries, its live length the referent's (ADR 0041
+    /// decision 2). Of numbers, maths, texts and booleans.
+    CappedNumberValues,
+    /// A list of texts written as a whole (#4107): what it holds a text a
+    /// write replaces, its items that text's.
+    WrittenTexts,
+    /// What a `$ref` child naming a text's `characters`, `words` or `list`
+    /// shows as (#2988): its pieces, one text each, as many as the text
+    /// holds, a count that rebuilds when it changes (ADR 0032).
+    TextPieces,
+    /// As [`Role::WrittenTexts`], of booleans.
+    WrittenBooleans,
+    /// As [`Role::CappedNumberValues`], of maths.
+    CappedMathValues,
+    /// As [`Role::CappedNumberValues`], of texts.
+    CappedTextValues,
+    /// As [`Role::CappedNumberValues`], of booleans.
+    CappedBooleanValues,
     /// What a `$ref` child naming a list of points whole shows as
     /// (`$pg.vertices`, #3447): a point list of them.
     PointValues,
+    /// What an `<indexOf>` whose `target` is a list settles as (#3984):
+    /// a number list, one position per target entry.
+    IndexPositions,
     /// One built branch of a reactive choice.
     Case,
     /// An answer's record of one input's submitted value.
@@ -605,7 +663,15 @@ impl Role {
         Role::MathValues,
         Role::TextValues,
         Role::BooleanValues,
+        Role::CappedNumberValues,
+        Role::WrittenTexts,
+        Role::TextPieces,
+        Role::WrittenBooleans,
+        Role::CappedMathValues,
+        Role::CappedTextValues,
+        Role::CappedBooleanValues,
         Role::PointValues,
+        Role::IndexPositions,
         Role::Case,
         Role::Response,
         Role::ImplicitInput,
@@ -874,8 +940,13 @@ pub(crate) enum ExtendValue {
         ) -> Vec<crate::compile::api::Source>,
     ),
     /// The value is a leaf of its expression, wired by the function (a
-    /// math).
-    Expr(fn(crate::compile::ir::expr::ExprId) -> Vec<crate::compile::api::Source>),
+    /// math), with what the element's own `simplify` and `expand` do to it.
+    Expr(
+        fn(
+            crate::compile::ir::expr::ExprId,
+            crate::program::Post,
+        ) -> Vec<crate::compile::api::Source>,
+    ),
     /// Its points are the value's list's, made when built (a point list).
     List,
     /// The value is given as the attribute of this name, and the type's
@@ -1398,6 +1469,15 @@ pub struct Flags {
     /// Planned only by what owns it (an `<award>` by its `<answer>`, a
     /// constraint in its point's record): one that stands free is refused.
     pub owned: bool,
+    /// Owned, and its `hide` is its owner's to read (a curve's control
+    /// vectors, `hiddenControls`), not a setting that hides nothing (a
+    /// point's constraint, ADR 0133).
+    pub owner_reads_hide: bool,
+    /// What it makes reads its `disabled`, as what is in a container
+    /// reads the container's (INHERITANCE-1.4): a repeat's iterations, a
+    /// conditional content's case, as the current core's replacements
+    /// read their composite's. It has `disabled` (ADR 0122).
+    pub passes_disabled: bool,
     /// Cannot be extended: an `extend` of one is refused. A choice's interface
     /// names are referenced instead.
     pub not_extendable: bool,
@@ -1422,6 +1502,14 @@ pub struct Flags {
     /// Has a `numComponents` prop that `numValues` does not name (a
     /// matrix's): every other type with one reads `numValues` as it.
     pub no_num_values: bool,
+    /// A list it computes takes no write as a whole (a `<sort>`'s, a
+    /// `<shuffle>`'s: ACTIONS-1.4), though an entry's write passes to the
+    /// operand it shows: an `<updateValue>` of it whole can never act.
+    pub takes_no_whole_write: bool,
+    /// An extend of it with no children that writes only how it is drawn
+    /// (`placeHolder`, `inline="false"`) is its source again, its own
+    /// `inline` kept: a `<choiceInput>`'s, sharing its choices (#3692).
+    pub drawn_extend_is_bare: bool,
     /// Lends its items the owned children it declares (ADR 0080, #4255):
     /// a point list's constraints, owned by a point, constrain each of its
     /// points. The outline leaves such a child to it, as to the owner.
@@ -1436,6 +1524,15 @@ pub struct Flags {
     /// is the repeat rebuilt from that DoenetML where the copy stands
     /// (COPIES-1.10), sharing nothing with its iterations.
     pub rebuilt_on_copy: bool,
+    /// A `<collect>` may gather it, a copy with copies of what it holds
+    /// (a `<p>`, CORE-REQUESTS 89): a container a copy of which is its
+    /// content, with no numbering, checking or state of its own.
+    pub gathered_whole: bool,
+    /// Drawn in text as its value (a `<function>` as its formula,
+    /// function.text, CORE-REQUESTS 130): outside a graph, where its type
+    /// is not rendered, its default prop is still an output, and nothing
+    /// else of it.
+    pub value_in_text: bool,
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,
@@ -1445,7 +1542,8 @@ pub struct Flags {
     /// A reader's navigation, which a read-only document still takes
     /// (CORE-REQUESTS row 78): a request on its `currentPage`, `open` or
     /// `openState`, and its `setPage`. A `<paginator>`, its controls and a
-    /// `<hint>`, a `<section>`; a collapsible division is one too.
+    /// `<hint>`, a `<section>`, a `<solution>` and a `<givenAnswer>`; a
+    /// collapsible division is one too.
     pub navigation: bool,
     /// Its text, written in the DoenetML, warns at an operator with
     /// nothing on one side (`8/`), which is likely a typo, and holds the
@@ -1454,6 +1552,15 @@ pub struct Flags {
     /// Its value can't hold a blank: a `<math>` written as its content
     /// that holds one warns at it (#3509): a `<number>`.
     pub warns_at_blank_content: bool,
+    /// Its value shows 14 digits where no display setting says otherwise,
+    /// so what it rounds to can be seen: a `<round>` (the current core's
+    /// `displayDigitsDefault: 14`).
+    pub shows_rounded_digits: bool,
+    /// An evaluation of it at an input (`$$f(2)`, `<evaluate>`) is a
+    /// number, never its formula with the input put in: a
+    /// `<piecewiseFunction>`, evaluated numerically as the current core's
+    /// (`symbolic` false).
+    pub evaluated_numerically: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).
@@ -1467,8 +1574,9 @@ pub struct Flags {
     pub source_content: bool,
     /// What it and its descendants are would tell the order the author
     /// wrote them in (a matching's items): the viewer gets opaque element
-    /// html ids for them, not names or places (ADR 0120, step 5). No type
-    /// sets it yet: `<matching>` will (the JavaScript core's `MatchingItem`).
+    /// html ids for them, not names or places (ADR 0120, step 5): a
+    /// `<matching>` (the JavaScript core's `MatchingItem`, CORE-REQUESTS
+    /// row 104).
     pub hides_authored_order: bool,
     /// Its entries are generated by the tag rather than written by an
     /// author, so a reference to one is `fixed` unless `false` is written
@@ -1546,6 +1654,13 @@ pub enum PropFrom {
     /// container's, else the referent's of a copy, else a value of its own,
     /// 0 to start; the element's hold reads it.
     Hold,
+    /// Its style number (`styleNumber`, ADR 0126), which every type has,
+    /// before the flags that hold it: planned by the compile for every
+    /// element after the planner runs, in INHERITANCE-1.5's order: what
+    /// it writes, a literal or a reference, then what its referent
+    /// writes, then the nearest container's, else its type's default, 1
+    /// for a graphical object and for what is inside one, else 0.
+    Style,
 }
 
 /// The flags every type has, last in its table, in this order
@@ -1601,9 +1716,17 @@ pub enum Collection {
     /// the element, counted as [`Collection::Equations`] are, in one
     /// count (ADR 0044): one whose `number` is false takes no number (#3001).
     Figures,
+    /// The footnotes of the document up to and including the element,
+    /// counted as [`Collection::Equations`] are (ADR 0044): each takes a
+    /// number, its marker.
+    Footnotes,
     /// The iterations of a repeat, in order: the item of each, element 0
     /// of its body, standing for its default prop's value.
     Iterations,
+    /// A spreadsheet's cells as placed when built (ADR 0134): its
+    /// `<cell>`s, through its rows, columns, blocks and the structure
+    /// around them, each at its row and column by the current core's rule.
+    PlacedCells,
     /// The rows of a `<tabular>`, through the structure around them, each
     /// with the cells of its own, through the structure around them.
     TableRows,
@@ -1612,6 +1735,14 @@ pub enum Collection {
 /// An operator over a collection's ports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AggOp {
+    /// How many rows the cells placed reach: one past the last row a
+    /// cell is placed in, 0 with none (ADR 0134).
+    PlacedRows,
+    /// How many columns the cells placed reach, and the columns placed.
+    PlacedColumns,
+    /// A grid place's text: the text of the cell placed there, else the
+    /// place's own `typed` (ADR 0134).
+    PlaceText,
     /// The weighted mean of the items' credit, each weight gated; 1 with
     /// no item (nothing scored, or nothing active).
     Credit,
@@ -1662,6 +1793,14 @@ pub enum AggOp {
         /// answers' buttons.
         suppress: u8,
     },
+    /// The items' texts, separated by a space
+    /// ([`SymKind::JoinWith`](crate::program::SymKind::JoinWith)): a
+    /// `<lorem>`'s words or sentences as they show in text, which a
+    /// `<choice>` of one is (CORE-REQUESTS row 79).
+    Texts,
+    /// The items' texts, separated by `0`: a spreadsheet's row of places'
+    /// texts, and its rows, as its formulas read them (#2970).
+    TextsWith(crate::program::texts::Sep),
     /// The list of the items' values ([`SymKind::ListOfMath`](crate::program::SymKind::ListOfMath)),
     /// after the element's own port at `first` when there is one: a
     /// `<functionIterates>`' `iterates`, and its `allIteratesWithInitial`
@@ -1762,6 +1901,10 @@ pub struct PropDef {
     /// saved state and the core itself read and write it by position (a
     /// typed input's `immediateEdit` and `immediateBase`, #3277).
     pub private: bool,
+    /// An attribute the core reads by name, not a property of the
+    /// element: a reference to it names nothing (LISTS-2.3), as a
+    /// collect's `maxNumber` or a repeat's `length` (#3852).
+    pub unnamed: bool,
     /// A value derived from the element's other props (a math's `text`),
     /// planned only in a document that reads a prop of its name: elsewhere
     /// it is the missing value, so no element pays for it (ADR 0127).

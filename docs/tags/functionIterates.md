@@ -123,8 +123,8 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: q shows"
     cells:
-        ref: "#3983, #4297"
-        reason: "the iterates are one NaN entry of the list, and the domain is ignored"
+        ref: "#4297"
+        reason: "the domain is ignored"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
@@ -363,18 +363,6 @@ expect:
         - { level: warning, marks: '<numberList name="m" displayDecimals="2" padZeros>$it.iterates</numberList>' }
         - { level: warning, marks: '<numberList name="n" displayDecimals="2" padZeros>5 $it.iterates</numberList>' }
         - { level: warning, marks: '<numberList name="q" displayDecimals="4" padZeros>$start $it.iterates</numberList>' }
-expectedFailures:
-    cells:
-        ref: "#3983"
-        reason: "the iterates are one NaN entry of the list"
-        fails:
-            - "after the load: pl shows"
-            - "after the load: pm shows"
-            - "after the load: pn shows"
-            - "after the load: pq shows"
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-bad-index at "$l[3]"'
-            - 'after the load: unexpected error cells-bad-index at "$n[3]"'
 ```
 
 ```yaml case
@@ -392,14 +380,6 @@ expect:
         - { name: p, shows: "4 1 8" }
     diagnostics:
         - { level: warning, marks: '<numberList name="l">$it.allIteratesWithInitial</numberList>' }
-expectedFailures:
-    cells:
-        ref: "#3983"
-        reason: "the iterates are one NaN entry of the list"
-        fails:
-            - "after the load: pl shows"
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-bad-index at "$l[4]"'
 ```
 
 ### functionIterates.as-a-number: an iterate read where a number is read is its value
@@ -459,13 +439,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "3 4 4 1" }
-expectedFailures:
-    cells:
-        ref: "#3983"
-        reason: "the iterates are one entry of the list"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-bad-index at "$l[2]"'
 ```
 
 ```yaml case
@@ -575,12 +548,8 @@ expectedFailures:
         reason: "a point from an iterate is an error, and isn't drawn"
         fails:
             - "after the load: shows"
-            - 'after the load: renders P: it is not drawn'
             - 'after the load: renders Q: it is not drawn'
-            - 'after the load: renders $r[3].R: it is not drawn'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\">$fi.finalIterate</point>"'
             - 'after the load: unexpected error doenet-e0065 at "<point name=\"Q\" extend=\"$fi[1]\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"R\">$t</point>"'
 ```
 
 ```yaml case
@@ -758,11 +727,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "numIterates=\"abc\""'
-    cells:
-        ref: "#4299, #3075"
-        reason: "an error at the whole tag, and one blank iterate"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -963,16 +927,11 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
     cells:
-        ref: "#3444, #4299"
-        reason: "a tuple from a math input is refused: an error at the whole tag, and one blank iterate"
+        ref: "#4299"
+        reason: "an initial value of another size gives iterates of blank pairs, not blanks, with no info"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<functionIterates name=\"fi\"'
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<functionIterates name=\"fi\"'
-            - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<functionIterates name=\"fi\"'
 ```
 
 ```yaml case

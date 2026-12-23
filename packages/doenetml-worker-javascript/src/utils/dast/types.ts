@@ -399,6 +399,15 @@ export type AttributeDefinition<T> = {
      * (`doenet-w0217`, DIAGNOSTICS-2.8, `attributesIgnoredInModeAtLoad.ts`).
      */
     appliesOnlyWhen?: { attribute: string; values: string[] };
+    /**
+     * A size attribute whose percentage is a share of something only in some
+     * modes of its component: when `attribute` (`expanded`) is one of
+     * `values` (lower case). A percentage written where the tag writes another
+     * mode as a literal does nothing: it is warned of at load and left out
+     * (`doenet-w0269`, DIAGNOSTICS-2.8, `componentSizesAtLoad.ts`). A mode not
+     * written decides nothing, as it can come from a parent.
+     */
+    percentageReadOnlyWhen?: { attribute: string; values: string[] };
     /** Create an attribute of type "component" with componentType `createComponentOfType` */
     createComponentOfType?: string;
     /** Create an attribute of type "primitive" with primitive type determined by `createPrimitiveOfType` */

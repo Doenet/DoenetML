@@ -2,9 +2,8 @@
 //! the shortest reference to it from the document, from the core's own
 //! name resolution, as the JavaScript core's `getRendererId` gives it;
 //! `_id_<n>` without one, kept across a rebuild; none for a withheld
-//! element, which does not count when a name is unique. (An opaque id for
-//! a component that hides its authored order is checked in `view/ids.rs`:
-//! no type hides it yet.)
+//! element, which does not count when a name is unique; an opaque id for
+//! a component inside one that hides its authored order (a `<matching>`).
 
 use std::collections::HashMap;
 
@@ -53,6 +52,34 @@ fn a_name_in_two_scopes_is_reached_through_each() {
     assert_eq!(html_id(&doc, &v, &root, "s.P").as_deref(), Some("s.P"));
     assert_eq!(html_id(&doc, &v, &root, "t.P").as_deref(), Some("t.P"));
     assert_eq!(html_id(&doc, &v, &root, "s").as_deref(), Some("s"));
+}
+
+/// Of two shortest paths, the one through the nearest named ancestor, as
+/// the current core names it: `prob1.ol`, not `exercises.ol` around it
+/// (CORE-REQUESTS row 114, #3960).
+#[test]
+fn a_name_is_reached_through_its_nearest_named_ancestor() {
+    let doc = load(
+        r#"<problem name="aProb"><ol name="ol"><li>a</li></ol></problem>
+<exercises name="exercises">
+  <problem name="prob1"><ol name="ol"><li>b</li></ol></problem>
+  <problem extend="$aProb" name="aProbb"/>
+</exercises>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        html_id(&doc, &v, &root, "prob1.ol").as_deref(),
+        Some("prob1.ol")
+    );
+    assert_eq!(
+        html_id(&doc, &v, &root, "aProb.ol").as_deref(),
+        Some("aProb.ol")
+    );
+    assert_eq!(
+        html_id(&doc, &v, &root, "aProbb.ol").as_deref(),
+        Some("aProbb.ol")
+    );
 }
 
 #[test]
@@ -169,4 +196,55 @@ fn an_instance_keeps_its_id_when_its_repeat_has_one_iteration() {
     .unwrap();
     let (_, root) = view(&doc, DisplayFlags::default());
     assert_eq!(html_ids_of(&root, "math"), ["r:1"]);
+}
+
+/// What a matching's items hold has an opaque id, not one counted in the
+/// order written (`m:2:1`), which would tell which premise and response
+/// were written together (CORE-REQUESTS row 104); the matching keeps its
+/// name.
+#[test]
+fn a_matchings_items_have_opaque_ids() {
+    let doc = load(
+        r#"<matching name="m">
+<match><premise><p>one</p></premise><response><p>uno</p></response></match>
+<match><premise><p>two</p></premise><response><p>dos</p></response></match>
+</matching>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(html_id(&doc, &v, &root, "m").as_deref(), Some("m"));
+    let ids = html_ids_of(&root, "p");
+    assert_eq!(ids.len(), 4, "{ids:?}");
+    assert!(
+        ids.iter()
+            .all(|id| id.starts_with("_oid_") && id.len() == 17),
+        "{ids:?}"
+    );
+}
+
+/// A copy `$g` of a graph goes to its source (CORE-REQUESTS row 85): its
+/// graph carries the `$g` written, and its point the original point.
+#[test]
+fn a_copy_carries_its_source_nodes() {
+    let doc = load(r#"<graph name="g"><point name="P">(1,2)</point></graph>$g"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let nodes = |name: &str| -> Vec<Option<u32>> {
+        let mut v: Vec<Option<u32>> = root
+            .elements
+            .values()
+            .filter_map(|e| match e {
+                FlatDastElement::Element { name: n, data, .. } if n == name => Some(data.node),
+                _ => None,
+            })
+            .collect();
+        v.sort();
+        v
+    };
+    let graphs = nodes("graph");
+    let points = nodes("point");
+    assert_eq!(graphs.len(), 2);
+    assert!(graphs.iter().all(Option::is_some), "{graphs:?}");
+    assert_ne!(graphs[0], graphs[1], "the copy's graph carries the `$g`");
+    assert_eq!(points.len(), 2);
+    assert!(points[0].is_some() && points[0] == points[1], "{points:?}");
 }

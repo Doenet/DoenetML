@@ -86,12 +86,13 @@ expect: { shows: "3 1 (1,3), (2,1), (3,5)" }
 ```yaml case
 name: a list of each type gives values of its type
 doenetML: |
-    <setup><list name="ml">x y</list><list name="tl" type="text">dog cat</list><list name="nl">1 2</list><list name="bl" type="boolean">true false</list></setup>
+    <setup><list name="ml">x y</list><list name="tl" type="text">dog cat</list><list name="nl">1 2</list><list name="tn" type="number">1 2 3</list><list name="bl" type="boolean">true false</list></setup>
     <p><repeat valueName="v" for="$ml"><math simplify>2$v</math></repeat></p>
     <p><repeat valueName="v" for="$nl"><number>$v + 1</number></repeat></p>
+    <p><repeat valueName="v" for="$tn"><number>$v + 1</number></repeat></p>
     <p><repeat valueName="v" for="$tl"><text>Hello $v!</text></repeat></p>
     <p><repeat valueName="v" for="$bl"><boolean>not $v</boolean></repeat></p>
-expect: { shows: "2x, 2y 2, 3 Hello dog!, Hello cat! false, true" }
+expect: { shows: "2x, 2y 2, 3 2, 3, 4 Hello dog!, Hello cat! false, true" }
 ```
 
 ```yaml case
@@ -187,13 +188,6 @@ doenetML: |
     <p><sum><repeat for="$r" valueName="ev">$ev.y</repeat></sum></p>
 expect:
     shows: "[graph] 1, 2, 3 12"
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat in a <sum> is cells-no-default-prop: the sum is an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat for=\"$r\" valueName=\"ev\">$ev.y</repeat></'
 ```
 
 ```yaml case
@@ -280,7 +274,7 @@ expectedFailures:
         reason: "type on a repeat is cells-unsupported-attribute: the maths are shown, with an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$ml\" type=\"number\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"number\""'
 ```
 
 ```yaml case
@@ -293,7 +287,7 @@ expectedFailures:
         reason: "type on a repeat is cells-unsupported-attribute, and the iterations show 0, 1"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$sm\" type=\"number\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"number\""'
 ```
 
 ```yaml case
@@ -316,8 +310,8 @@ expectedFailures:
         reason: 'for="2 $n" shows [2], [number] (the tag''s name as text), and for="$n" is cells-unsupported'
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0081 at "for=\"2 $n\""'
-            - 'after the load: unexpected error doenet-e0081 at "for=\"$n\""'
+            - "after the load: unexpected error doenet-e0081 at \"for=\\\"2 $n\\\"\""
+            - "after the load: unexpected error doenet-e0081 at \"for=\\\"$n\\\"\""
 ```
 
 ```yaml case
@@ -491,12 +485,6 @@ steps:
           expect: { shows: "1, 4 [1], [4]" },
       }
     - { do: reload, expect: { shows: "1, 4 [1], [4]" } }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the list entry the change wrote is lost at the reload"
-        fails:
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -523,13 +511,6 @@ steps:
               - { level: warning, marks: '<mathInput name="mi">$v</mathInput>' }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the binding to a generated value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$v</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
-    cells:
         ref: "#3178"
         reason: "no warning at the binding to a generated value: the input snaps back silently"
         fails:
@@ -656,13 +637,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$i</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding to a fixed value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$i</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
 ```
 
 ```yaml case
@@ -764,18 +738,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding to a fixed value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
-            - 'after the load: no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
 ```
 
 ```yaml case
@@ -837,11 +799,6 @@ expectedFailures:
         reason: "the path Qs[3].Q into a repeat built as a list doesn't resolve: the drag can't be sent"
         fails:
             - 'after step 1 (drag): Error: "Qs[3].Q" does not resolve'
-    cells:
-        ref: "#3462"
-        reason: "the entry the drag wrote is lost in the save and reload round trip"
-        fails:
-            - "after a save and reload"
 ```
 
 ```yaml case
@@ -874,40 +831,18 @@ separated by commas (LISTS-1.1).
 name: a repeat of points is shown as a list, and a repeat over it reads each
 doenetML: <repeatForSequence from="1" to="3" indexName="i" name="rp"><point>($i, 2$i)</point></repeatForSequence><p>$rp</p><p><repeat for="$rp" valueName="ev">$ev.y</repeat></p><p><sum><repeat for="$rp" valueName="ev">$ev.y</repeat></sum></p>
 expect: { shows: "(1,2), (2,4), (3,6) (1,2), (2,4), (3,6) 2, 4, 6 12" }
-expectedFailures:
-    cells:
-        ref: "#3015, #3822"
-        reason: "$rp is cells-uncopyable-type, and a repeat in a <sum> is cells-no-default-prop: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat for=\"$rp\" valueName=\"ev\">$ev.y</repeat></'
 ```
 
 ```yaml case
 name: a repeat of numbers is shown, summed and maxed as the list of them
 doenetML: <p><repeatForSequence name="r" from="1" to="4" valueName="i"><number>$i^2</number></repeatForSequence></p><p>$r</p><p><sum>$r</sum> <max>$r</max></p>
 expect: { shows: "1, 4, 9, 16 1, 4, 9, 16 30 16" }
-expectedFailures:
-    cells:
-        ref: "#3015, #3822"
-        reason: "$r is cells-uncopyable-type, and <sum>$r</sum>, <max>$r</max> are cells-no-default-prop: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sum>$r</sum>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<max>$r</max>"'
 ```
 
 ```yaml case
 name: a repeat written inside a sum is summed
 doenetML: <setup><list name="l" type="number">0 0 10 10</list><number name="mean">5</number></setup><p><sum><repeat for="$l" valueName="v"><number>($v-$mean)^2</number></repeat></sum></p>
 expect: { shows: "100" }
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat as the content of a <sum> is cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat'
 ```
 
 ```yaml case
@@ -922,7 +857,6 @@ expectedFailures:
         reason: "<sort>$r</sort> is cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>$r</sort>"'
 ```
 
 ### repeat.iteration-stands-for: an iteration holding one component stands for it
@@ -955,13 +889,6 @@ expect: { shows: "(1,0), (2,0), (3,0) 1, 2, 3" }
 name: a property after an iteration of one point is the point's
 doenetML: <repeatForSequence from="1" to="3" indexName="i" name="rp"><point>($i, 2$i)</point></repeatForSequence><p>$rp[3].y</p>
 expect: { shows: "(1,2), (2,4), (3,6) 6" }
-expectedFailures:
-    cells:
-        ref: "#3824"
-        reason: "$rp[3].y is an unknown reference: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$rp[3].y"'
 ```
 
 ```yaml case
@@ -973,13 +900,6 @@ doenetML: |
     <p>$r[2] $r[2].P $r[3].P.x $r[3].x</p>
 expect:
     shows: "[graph] (1, 3), (2, 4), (3, 5) (2, 4) (2, 4) 3 3"
-expectedFailures:
-    cells:
-        ref: "#3015, #3824"
-        reason: "$r is cells-uncopyable-type, and $r[3].x is an error (unknown reference '$r.x'): error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$r[3].x"'
 ```
 
 ```yaml case
@@ -1128,12 +1048,6 @@ expectedFailures:
         reason: "the path Ps[2].P into a repeat built as a list doesn't resolve: the drag can't be sent"
         fails:
             - 'after step 1 (drag): Error: "Ps[2].P" does not resolve'
-    cells:
-        ref: "#3462"
-        reason: "the entry the drag wrote is lost on reload: the list shows 1, 2, 3 and the point (2, 7)"
-        fails:
-            - "after step 2 (reload): shows"
-            - "after step 2 (reload): renders Ps[2].P: coords"
 ```
 
 ```yaml case
@@ -1194,17 +1108,6 @@ expectedFailures:
             - "after the load: renders r[1].P: it does not resolve"
             - "after the load: renders r[2].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[1].P" does not resolve'
-    cells:
-        ref: "#3818, #3462"
-        reason: "$ns[$i] of an untyped list reads entry i-1 (0, then 1), and the entry the drag wrote is lost on reload"
-        fails:
-            - "after the load: renders r[1].P: coords"
-            - "after the load: renders r[2].P: coords"
-            - "after step 1 (drag): renders r[1].P: coords"
-            - "after step 1 (drag): renders r[2].P: coords"
-            - "after step 2 (reload): shows"
-            - "after step 2 (reload): renders r[1].P: coords"
-            - "after step 2 (reload): renders r[2].P: coords"
 ```
 
 ```yaml case
@@ -1266,18 +1169,6 @@ expectedFailures:
             - "after the load: renders r[1].P: it does not resolve"
             - "after the load: renders r[2].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[2].P" does not resolve'
-    cells:
-        ref: "#3815"
-        reason: "$x[2] and $x[1] of the value read the wrong coordinates, so the drag writes (3, 7) into the second entry"
-        fails:
-            - "after the load: renders r[1].P: coords"
-            - "after the load: renders r[2].P: coords"
-            - "after step 1 (drag): shows"
-            - "after step 1 (drag): renders r[1].P: coords"
-            - "after step 1 (drag): renders r[2].P: coords"
-            - "after step 1 (drag): renders r[3].P: coords"
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -1350,13 +1241,10 @@ expectedFailures:
         ref: "#3815"
         reason: "an index into the number item reads (＿, 1), and a drag writes over the item, 3 becoming 8; the tuple item reads (2, 3)"
         fails:
-            - "after the load: renders r[1].P: coords"
             - "after the load: renders r[2].P: coords"
             - "after step 1 (drag): shows"
             - "after step 1 (drag): renders r[2].P: coords"
             - "after step 2 (drag): shows"
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -1370,12 +1258,6 @@ steps:
       expect: { shows: "1, 7, 3 11, 17, 13 [17]" }
     - do: reload
       expect: { shows: "1, 7, 3 11, 17, 13 [17]" }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the list entry written is lost at the reload: 1, 2, 3"
-        fails:
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -1391,13 +1273,6 @@ steps:
       name: mq
       value: "(5,6)"
       expect: { shows: "(5,6), (3,9) 6, 9 [9] (5,6), (3,9) [(5,6)]" }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the list entries written are lost at the save-and-reload round trip"
-        fails:
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -1514,8 +1389,6 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
-            - "after a save and reload: it saves"
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -1543,16 +1416,14 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
     cells:
-        ref: "#4120, #3462"
-        reason: "no error at load: the updateValue on the generated value is a button, with a warning (w0223); and the list entry written is lost at the save-and-reload round trip"
+        ref: "#4120"
+        reason: "no error at load: the updateValue on the generated value is a button, with a warning (w0223)"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"u2\"'
             - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
 ```
 
 ### repeat.literal-per-iteration: a literal in the template is each iteration's own
@@ -1776,11 +1647,9 @@ steps:
       expect: { shows: "[3] 2y, 3z [2y] [3z]" }
 expectedFailures:
     cells:
-        ref: "#3821"
-        reason: "no write reaches a math nested in another: both inputs snap back; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
             - "unexpected info doenet-i0054"
 ```
 
@@ -1861,8 +1730,9 @@ expectedFailures:
         reason: "a repeat inside a when is refused: the answer is an error box, and submitting it throws"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer'
-            - "after step 2 (submit): Error"
+            - "after the load: unexpected error doenet-w0104 at \"$v\""
+            - "after step 1 (typeMath): unexpected error doenet-w0104 at \"$v\""
+            - "after step 2 (submit): shows"
+            - "after step 2 (submit): unexpected error doenet-w0104 at \"$v\""
 ```

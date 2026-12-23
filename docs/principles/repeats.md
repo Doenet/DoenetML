@@ -41,7 +41,8 @@ inside, which is circular.
 **Related.** REPEATS-1.2, NAMES-1.4, NAMES-1.5, LISTS-1.1, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #3189 (a `valueName` and an `indexName` of one name are a warning at
-the repeat and an error at each `$v`).
+the repeat and an error at each `$v`), #4471 (the cells core: an `<evaluate>` in a repeat shows the
+function's formula).
 
 **Cases.**
 
@@ -79,11 +80,6 @@ expectedFailures:
             - 'after the load: no error at "indexName=\"v\""'
             - 'after the load: unexpected error doenet-e0105 at "$v"'
             - 'after the load: unexpected warning doenet-w0189 at "<repeatForSequence from=\"1\" to=\"2\"'
-    cells:
-        ref: "#3163"
-        reason: "one error at the attribute, but with a box in place of the repeat"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -157,13 +153,6 @@ doenetML: |
     <setup><list name="l" type="number">10 20 30</list></setup>
     <repeatForSequence from="5" to="7" valueName="v" indexName="i"><p><number>$v^2</number>|<math>$v x + $i</math>|<text>$v and $i</text>|<number>$l[$i]</number>|<number>$l[$i-1+1]</number>|<number displayDigits="$i">pi</number>|<boolean>$i = $v - 4</boolean></p></repeatForSequence>
 expect: { shows: "25|5x+1|5 and 1|10|10|3|true 36|6x+2|6 and 2|20|20|3.1|true 49|7x+3|7 and 3|30|30|3.14|true" }
-expectedFailures:
-    cells:
-        ref: "#3813"
-        reason: "an index computed from the index ($l[$i-1+1]) is refused with cells-dynamic-index: an error box in each iteration"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-dynamic-index at "<number>$l[$i-1+1]</number>"'
 ```
 
 ```yaml case
@@ -244,6 +233,15 @@ doenetML: |
     <p><m name="m1">x_3 = $r[3]</m></p>
     <p>$m1</p>
 expect: { shows: "1, 2, 3, 4, 5 x_3 = 3 x_3 = 3" }
+```
+
+```yaml case
+name: an index that is another list's entry at the iteration's index picks from a list, and two lists' entries at the index are read in one math
+principle: NAMES-1.3
+doenetML: |
+    <setup><list name="l" type="number">10 20 30</list><list name="m">a b c</list><list name="o" type="number">3 1 2</list></setup>
+    <p name="p"><repeatForSequence from="1" to="3" indexName="i"><number>$l[$o[$i]]</number></repeatForSequence></p><p name="q"><repeatForSequence from="1" to="3" indexName="i"><math>$m[$i] + $l[$i]</math></repeatForSequence></p>
+expect: { showsOf: [{ name: p, shows: "30, 10, 20" }, { name: q, shows: "a+10, b+20, c+30" }] }
 ```
 
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it
@@ -465,13 +463,6 @@ doenetML: |
     <list name="vals">1 2 3 4 5 6 7 8 9 10 11 12</list>
     <p><repeatForSequence from="1" to="12" valueName="i" name="cumSums"><number><conditionalContent><case condition="$i=1">$vals[1]</case><else>$cumSums[$i-1] + $vals[$i]</else></conditionalContent></number></repeatForSequence></p>
 expect: { shows: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78" }
-expectedFailures:
-    cells:
-        ref: "#3796"
-        reason: "a <conditionalContent> inside a number is cells-unsupported: an error box in each iteration"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<number><conditionalContent>'
 ```
 
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were
@@ -637,6 +628,18 @@ steps:
               - { ref: "$r[1].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.justSubmitted", value: true }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0]" }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          shows: "[2] [answer], [answer]"
+          references:
+              - { ref: "$r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$r[1].ans.justSubmitted", value: true }
 ```
 
 ```yaml case
@@ -775,7 +778,7 @@ expectedFailures:
         reason: "the first iteration is a blank: ＿, 6"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0081 at "for=\"1 $t\""'
+            - "after the load: unexpected error doenet-e0081 at \"for=\\\"1 $t\\\"\""
 ```
 
 ```yaml case
@@ -790,8 +793,8 @@ doenetML: '<group name="g"><text>a</text><text>b</text></group><repeat for="$g" 
 expect: { shows: "ab item: ab" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a group of several in for is iterated child by child"
+        ref: "#4057"
+        reason: "parked: a group of several kept as one item conflicts with ADR 0041 decision 1 (a group's sequence is its children), put to the maintainer"
         fails:
             - "after the load: shows"
 ```
@@ -1031,9 +1034,9 @@ expectedFailures:
         reason: "a group holding a conditionalContent in for is cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<repeat for=\"$g\"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<repeat for=\"$g\"'
+            - "after the load: unexpected error cells-unknown-prop at \"$d.P\""
+            - "after step 1 (setBoolean): unexpected error cells-unknown-prop at \"$d.P\""
 ```
 
 ```yaml case
@@ -1044,13 +1047,6 @@ expect:
     shows: "⟦e0093⟧ ⟦e0093⟧"
     diagnostics:
         - { level: error, marks: $d.P, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a shuffle of groups is cells-no-default-prop, and a for of a shuffle cells-unsupported: error boxes, none at $d.P"
-        fails:
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\">'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$sh\"'
 ```
 
 ```yaml case

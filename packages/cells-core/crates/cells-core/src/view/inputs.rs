@@ -106,25 +106,47 @@ fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let kind = r.doc.component_type(c).slider_kind();
+    let texts = kind == "text";
+    let value: serde_json::Value = if texts {
+        r.text(c, "value").into()
+    } else {
+        r.num(c, "value").into()
+    };
     let mut out = props([
         ("from", r.num(c, "from").into()),
         ("to", r.num(c, "to").into()),
         ("step", r.num(c, "step").into()),
-        ("value", r.num(c, "value").into()),
+        ("value", value.clone()),
     ]);
     presentation(r, c, &mut out);
     // The values written in it (slider.items), in order, and where it is
     // among them, from 0 (where among its steps, for a slider of `from`,
     // `to` and `step`, which has none).
     let items = super::matching::sequence(r, c, "items");
+    let doc = r.doc;
+    let items: serde_json::Value = if texts {
+        items
+            .iter()
+            .map(|&id| doc.text_of(id).unwrap_or("").to_string())
+            .collect::<Vec<_>>()
+            .into()
+    } else {
+        items.into()
+    };
     out.insert("numItems".into(), r.num(c, "numItems").into());
     out.insert("index".into(), r.num(c, "index").into());
-    out.insert("items".into(), items.into());
-    out.insert("type".into(), "number".into());
-    // Its value as written beside it, rounded by its display settings.
-    let display = r.display(c);
-    let value = r.num(c, "value");
-    out.insert("valueForDisplay".into(), display.round_number(value).into());
+    out.insert("items".into(), items);
+    out.insert("type".into(), kind.into());
+    // Its value as written beside it: a number rounded by its display
+    // settings.
+    let shown = if texts {
+        value
+    } else {
+        let display = r.display(c);
+        display.round_number(r.num(c, "value")).into()
+    };
+    out.insert("valueForDisplay".into(), shown);
     // How it is drawn (#3348): ticks and their labels, previous and next
     // buttons, and its value beside it, by the current core's defaults.
     for (name, fallback) in [
@@ -198,12 +220,28 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         }
         d
     };
+    let editing = prop_cell(r.doc, c, "immediateValue").filter(|&cell| {
+        let v = r.cell(cell);
+        !v.is_nan() && v.to_bits() != handle.to_bits()
+    });
     let (text, latex) = match (&typing, expr) {
         _ if prefill_latex.is_some() => {
             let l = prefill_latex.clone().unwrap_or_default();
             (l.clone(), l)
         }
         (Some(t), _) if !t.handle.is_nan() => r.doc.handle_text_latex(t.handle),
+        // An edit typed and not entered (`updateImmediateValue`, its
+        // `immediateValue` while it is typed over the current
+        // expression): the box shows it as typed, the LaTeX the bridge
+        // sent, unrounded and even where it can't be read, as the current
+        // core's does (#3627); else as read.
+        (None, _) if let Some(cell) = editing => match r.text(c, "typedLatex") {
+            typed if !typed.is_empty() => (typed.clone(), typed),
+            _ => (
+                r.doc.display_plain_text(cell, &display),
+                r.doc.display_latex(cell, &display),
+            ),
+        },
         (_, Some(cell)) if !handle.is_nan() => (
             r.doc.display_plain_text(cell, &display),
             r.doc.display_latex(cell, &display),
@@ -215,7 +253,24 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         _ if value.is_nan() => (String::new(), String::new()),
         _ => (js_number(value), js_number(value)),
     };
-    let raw = typing.map_or_else(|| latex.clone(), |t| t.latex);
+    // Why the LaTeX typed did not parse, shown in its preview
+    // (CORE-REQUESTS row 37).
+    let error = typing.as_ref().and_then(|t| t.error.clone());
+    // With nothing being typed, the LaTeX typed last, which the input
+    // saves, while its value is still the edit it was typed as: after a
+    // reload too, the field as the student typed it (CORE-REQUESTS row
+    // 92). Once its value changes otherwise, the value's own LaTeX.
+    let mut saved = || {
+        let edit = prop_cell(r.doc, c, "immediateEdit").map(|k| r.cell(k))?;
+        let typed = (!handle.is_nan() && edit.to_bits() == handle.to_bits())
+            .then(|| r.text(c, "typedLatex"))?;
+        (!typed.is_empty()).then_some(typed)
+    };
+    let raw = match typing {
+        Some(t) => t.latex,
+        None if prefill_latex.is_none() => saved().unwrap_or_else(|| latex.clone()),
+        None => latex.clone(),
+    };
     let mut out = props([
         ("text", text.into()),
         ("latex", latex.clone().into()),
@@ -230,6 +285,49 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             out.insert("minWidth".into(), w.into());
         }
     }
+    // Its own written flag, else its parent's (an answer's), as the
+    // current core's `showPreview` (CORE-REQUESTS row 36).
+    let preview = match r.doc.attr_through(c, "showPreview") {
+        Some(_) => super::graph::flag_or(r.doc, c, "showPreview", false),
+        None => r
+            .doc
+            .parent(c)
+            .is_some_and(|p| super::graph::flag_or(r.doc, p, "showPreview", false)),
+    };
+    out.insert("showPreview".into(), preview.into());
+    if preview {
+        // A `prefillLatex` shown as written is read for one too, as what
+        // is typed is.
+        let error = error.or_else(|| {
+            prefill_latex
+                .as_deref()
+                .and_then(|l| r.doc.math_latex_error_for(c, l))
+        });
+        // What it shows for an input that does not parse is the blank its
+        // value is, not the LaTeX written, as the current core's.
+        if error.is_some() && prefill_latex.is_some() {
+            out.insert("immediateValueLatex".into(), "\u{ff3f}".into());
+        }
+        out.insert(
+            "errorMessageRawRenderer".into(),
+            error.map_or(Value::Null, Value::from),
+        );
+    }
+    // The names its editor shows as functions, where one of the attributes
+    // that change them is written (CORE-REQUESTS row 38).
+    let attr = |name: &str| r.doc.attr_through(c, name);
+    let (additional, removed, reset) = (
+        attr("additionalFunctionNames"),
+        attr("removedFunctionNames"),
+        attr("resetFunctionNames"),
+    );
+    if let Some(names) = crate::components::inputs::math_input::effective_function_names(
+        additional.as_deref(),
+        removed.as_deref(),
+        reset.as_deref(),
+    ) {
+        out.insert("effectiveFunctionNames".into(), names.into());
+    }
     presentation(r, c, &mut out);
     input_credit(r, c, &mut out);
     out
@@ -242,12 +340,17 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let expanded = r.num(c, "expanded") == 1.0;
     out.insert("expanded".into(), expanded.into());
     // Each size as its renderer draws it (`sizeToCSS`): a number of
-    // pixels, or a percentage; one in em, which it can't draw, is not sent.
+    // pixels, a percentage, or a multiple of the font size, sent with its
+    // unit (`em`), which is no share of the space available.
     for name in ["width", "height"] {
         let text = r.text(c, name);
-        let size = crate::components::inputs::text_input::read_size(&text)
-            .filter(|&(_, unit)| unit != "em")
-            .map(|(v, unit)| serde_json::json!({ "size": v, "isAbsolute": unit == "px" }));
+        let size = crate::components::inputs::text_input::read_size(&text).map(|(v, unit)| {
+            if unit == "em" {
+                serde_json::json!({ "size": v, "isAbsolute": true, "unit": "em" })
+            } else {
+                serde_json::json!({ "size": v, "isAbsolute": unit == "px" })
+            }
+        });
         if let Some(size) = size {
             out.insert(name.into(), size);
         }
@@ -268,7 +371,7 @@ pub(crate) fn boolean_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let choices = children_of_type(r.doc, c, "choice");
+    let choices = children_of_type(r.doc, choice_source(r.doc, c), "choice");
     let n = choices.len();
     let mut out = Props::new();
     presentation(r, c, &mut out);
@@ -304,15 +407,19 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Its choices are sent as shown (`shown_items`, #3307), so the order
     // drawn is theirs; `selectedIndices` are places as shown.
     out.insert("choiceOrder".into(), (1..=n).collect::<Vec<usize>>().into());
-    out.insert("choicesDisabled".into(), vec![false; n].into());
-    out.insert("choicesHidden".into(), vec![false; n].into());
+    // A disabled choice is drawn disabled (choiceInput.choice-disabled).
+    let disabled: Vec<bool> = shown.iter().map(|&k| r.bool(k, "disabled")).collect();
+    out.insert("choicesDisabled".into(), disabled.into());
+    // A choice its `hide` hides is not drawn (CORE-REQUESTS row 15).
+    let hidden: Vec<bool> = shown.iter().map(|&k| hidden_by_hide(r, k)).collect();
+    out.insert("choicesHidden".into(), hidden.into());
     input_credit(r, c, &mut out);
     out
 }
 
 /// The places selected among `n` choices: the selected indices, as many
 /// as are live, or the one selected index.
-fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
+pub(crate) fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
     if r.num(c, "selectMultiple") == 1.0 {
         let cells = list_cells(r.doc, c).to_vec();
         if cells.len() < 3 * n {
@@ -410,7 +517,7 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     );
     out.insert(
         "shortDescription".into(),
-        input_short_description(r.doc, c).into(),
+        input_short_description(r, c).into(),
     );
     // A `<label for>` written apart from it names it (#2927): drawn where
     // it is written, its text is the input's accessible name.
@@ -576,7 +683,9 @@ pub(crate) fn record_all(r: &mut Reader<'_>, c: CompIdx) {
     }
 }
 
-/// The last `<label>` whose `forObject` names `c`.
+/// The last `<label>` whose `forObject` names `c`, outside a legend: one
+/// in a `<legend>` labels its entry there, not the object (as the current
+/// core's legend alone reads `forObject`).
 pub(crate) fn label_for_object(doc: &Document, c: CompIdx) -> Option<CompIdx> {
     let at = crate::components::containers::label::FOR_OBJECT;
     // The links are few: read them, not every component.
@@ -585,7 +694,20 @@ pub(crate) fn label_for_object(doc: &Document, c: CompIdx) -> Option<CompIdx> {
         .iter()
         .filter(|&&(k, a, t)| t == c && a == at && is_tag(doc, k, "label"))
         .map(|&(k, _, _)| k)
+        .filter(|&k| !in_legend(doc, k))
         .last()
+}
+
+/// Whether `c` is written in a `<legend>`.
+fn in_legend(doc: &Document, c: CompIdx) -> bool {
+    let mut p = doc.parent(c);
+    while let Some(at) = p {
+        if is_tag(doc, at, "legend") {
+            return true;
+        }
+        p = doc.parent(at);
+    }
+    false
 }
 
 fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
@@ -699,6 +821,10 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
                     format!("\\({}\\)", r.md_latex(k))
                 } else if is_tag(doc, k, "math") {
                     format!("\\({}\\)", r.math_latex(k))
+                } else if is_tag(doc, k, "point") {
+                    // Its coordinates as math (`$p.coords`), as the current
+                    // core's label typesets them.
+                    format!("\\({}\\)", super::graph::point_latex(r, k))
                 } else if is_tag(doc, k, "mathValue")
                     && let Some(cell) = prop_cell(doc, k, "value")
                     && doc.value_types.get(cell.index()) == Some(&crate::program::ValueType::Math)
@@ -770,11 +896,12 @@ fn name_as_label(doc: &Document, c: CompIdx) -> String {
 
 /// An input's short description: its own, or the answer's for the input
 /// an answer makes.
-fn input_short_description(doc: &Document, c: CompIdx) -> String {
+fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let doc = r.doc;
     // A `<shortDescription>` child, the last one, as the answer's below
     // (#2927), else its attribute.
     if let Some(&k) = children_of_type(doc, c, "shortDescription").last() {
-        return doc.rendered_text(k);
+        return super::rest::shown_text(r, k);
     }
     if let Some(own) = doc.attr_text(c, "shortDescription") {
         return own;
@@ -789,13 +916,30 @@ fn input_short_description(doc: &Document, c: CompIdx) -> String {
         && is_tag(doc, parent, "answer")
     {
         return match kept_child(doc, parent, "shortDescription") {
-            Some(k) => doc.rendered_text(k),
+            Some(k) => super::rest::shown_text(r, k),
             None => doc
                 .attr_text(parent, "shortDescription")
                 .unwrap_or_default(),
         };
     }
     String::new()
+}
+
+/// The choice input whose choices choice input `c` draws: its own, or,
+/// where it has none, those of the choice input it extends (#3692), as
+/// the current core draws an extend's copies of them.
+pub(crate) fn choice_source(doc: &Document, c: CompIdx) -> CompIdx {
+    let mut at = c;
+    for _ in 0..16 {
+        if !children_of_type(doc, at, "choice").is_empty() {
+            return at;
+        }
+        match doc.components.referent(at) {
+            Some(r) if is_tag(doc, r, "choiceInput") && r != at => at = r,
+            _ => return at,
+        }
+    }
+    at
 }
 
 /// The items of a widget whose display shuffles them, in the order shown:
@@ -807,10 +951,11 @@ pub(crate) fn shown_items(
     c: CompIdx,
     mut read: impl FnMut(crate::document::CellIdx) -> f64,
 ) -> Option<Vec<CompIdx>> {
-    let items = if is_tag(doc, c, "choiceInput") {
-        children_of_type(doc, c, "choice")
+    let (c, items) = if is_tag(doc, c, "choiceInput") {
+        let src = choice_source(doc, c);
+        (src, children_of_type(doc, src, "choice"))
     } else if is_tag(doc, c, "parsons") {
-        parsons_blocks(doc, c)
+        (c, parsons_blocks(doc, c))
     } else {
         return None;
     };

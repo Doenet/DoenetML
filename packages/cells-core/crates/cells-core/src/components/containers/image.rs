@@ -13,7 +13,9 @@ component! {
     /// `decorative` when it describes nothing, else it needs a
     /// `<shortDescription>`.
     tags: ["image"],
-    flags: [copyable],
+    // Its one value a reader moves is its anchor, which `fixLocation`
+    // holds (stream 14, #4253).
+    flags: [copyable, located],
     needs: Description,
     list_item: Top,
     props {
@@ -37,13 +39,25 @@ component! {
         asFileName: echo(""),
         mimeType: echo(""),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        // Where it is drawn in a graph, which a drag moves (`moveImage`,
+        // CORE-REQUESTS row 72).
+        ..anchor
+    }
+    combined_props {
+        anchor: [anchorX, anchorY],
+    }
+    // Where it came from, which the renderer reads as written to credit
+    // it (#2920).
+    presentation {
+        authorName, authorUrl, imageName, originalUrl, licenseCodes, licenseVersion, licenseName,
+        licenseUrl,
     }
     attributes {
         size: Choice(MEDIUM),
         width: Length,
         decorative: Flag(false),
         rotate: Scalar,
-        source: Text,
+        source: Content,
         aspectRatio: Scalar,
     }
     // A click or a focus: what waits on it acts (ADR 0092).
@@ -59,15 +73,34 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let l = layout(ctx, attrs.size, attrs.width, attr::size, MEDIUM);
-    let source = ctx.intern(attrs.source.as_deref().unwrap_or("").trim());
     let mut wiring = ElemWiring::of(ctx.component_type());
+    // Its source as written, trimmed, or what a reference in it reads
+    // (`source="$ti"`), as a `<text>`'s content is read.
+    let source = match attrs.source {
+        Some(v) if !matches!(v.value, ChildValue::Text { .. } | ChildValue::Blank) => {
+            crate::components::values::text::text_of_children(
+                ctx,
+                &mut wiring,
+                &v,
+                Some(GivenId::Attr(attr::source, 0)),
+            )?
+        }
+        v => {
+            let text = match v.map(|v| v.value) {
+                Some(ChildValue::Text { text, .. }) => text,
+                _ => String::new(),
+            };
+            let id = ctx.intern(text.trim());
+            Wire::given_text(GivenId::Attr(attr::source, 0), id)
+        }
+    };
     wiring.set_planned(Planned {
         size: l.size,
         width: l.width,
         decorative: Wire::scalar(attrs.decorative, GivenId::Attr(attr::decorative, 0)),
         rotate: Wire::attr(attr::rotate, attrs.rotate)
             .unwrap_or_else(|| Wire::given_by(attr::rotate, 0.0)),
-        source: Wire::given_text(GivenId::Attr(attr::source, 0), source),
+        source,
         aspectRatio: Wire::attr(attr::aspectRatio, attrs.aspectRatio).unwrap_or_else(Wire::absent),
     });
     Ok(wiring)

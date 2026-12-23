@@ -137,7 +137,6 @@ expectedFailures:
             - 'unexpected error cells-banned at "<select extend=\"$a2\"/>"'
             - 'unexpected error cells-banned at "<select extend=\"$b2\"/>"'
             - 'unexpected error cells-uncopyable-type at "<p extend=\"$p1\" name=\"p2\"/>"'
-            - 'unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
 ```
 
 ```yaml case
@@ -285,7 +284,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3915"
-        reason: "a sampleRandomNumbers has no means property: the reference is an error"
+        reason: "a sampler has no means property: an error at the reference"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$a.means"'
@@ -345,19 +344,6 @@ steps:
       expect: { shows: "[3] [0.01] |«c»| 3 true" }
     - do: reload
       expect: { shows: "[3] [0.01] |«c»| 3 true" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a numSamples from a reference is refused: an error box in place of the sampler"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
-            - "after step 3 (reload): shows"
-            - 'after step 3 (reload): unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
 ```
 
 ```yaml case
@@ -449,13 +435,6 @@ expect:
     shows: "[3] ⟦e0070⟧"
     diagnostics:
         - { level: error, marks: to="$n", code: doenet-e0070 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: 'the error marks the whole <selectFromSequence>, not to="$n"'
-        fails:
-            - 'after the load: no error at "to=\"$n\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -533,14 +512,6 @@ expect:
         - level: info
           marks: <selectFromSequence name="b" from="1" to="2" exclude="$a" hide/>
           code: doenet-i0034
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence name=\"b\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence name=\"b\"'
-            - 'after the load (variant 3): no info at "<selectFromSequence name=\"b\"'
 ```
 
 ```yaml case
@@ -569,13 +540,6 @@ expect:
     shows: "[graph] ⟦e0070⟧"
     diagnostics:
         - { level: error, marks: to="$P.x", code: doenet-e0070 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: 'the error marks the whole <selectFromSequence>, not to="$P.x"'
-        fails:
-            - 'after the load: no error at "to=\"$P.x\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -588,13 +552,6 @@ expect:
           marks: to="$r"
           quotes: [$r]
           code: doenet-e0070
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "the error is cells-choice-not-constant at the selection, not at the attribute that reads the sampler"
-        fails:
-            - 'after the load: no error at "to=\"$r\"" quoting ["$r"]'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectFromSequence from=\"1\" to=\"$r\"/>"'
 ```
 
 ```yaml case
@@ -634,21 +591,9 @@ expectedFailures:
         ref: "#3075"
         reason: "the error marks the whole <selectRandomNumbers>, not the parameter"
         fails:
-            - 'after the load: no error at "mean=\"$m\""'
-            - 'after the load: no error at "standardDeviation=\"$sd\""'
-            - 'after the load: no error at "means=\"0 $m\""'
             - 'after the load: no error at "standardDeviations=\"0 $m\""'
             - 'after the load: no error at "weights=\"1 $m\""'
-            - 'after the load: no error at "exclude=\"$m\""'
-            - 'after the load: no error at "numTrials=\"$m\""'
-            - 'after the load: no error at "logMean=\"$m\""'
             - 'after the load: no error at "logStandardDeviation=\"$sd\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"gaussian\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"poisson\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"normalMixture\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"discreteUniform\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"binomial\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"logNormal\"'
 ```
 
 ```yaml case
@@ -658,13 +603,6 @@ expect:
     shows: "[10] ⟦e0070⟧"
     diagnostics:
         - { level: error, marks: to="$m", code: doenet-e0070 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the error marks the whole <selectRandomNumbers>, not to=\"$m\""
-        fails:
-            - 'after the load: no error at "to=\"$m\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers to=\"$m\"/>"'
 ```
 
 ```yaml case
@@ -674,13 +612,6 @@ expect:
     shows: "[2] ⟦e0070⟧"
     diagnostics:
         - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the error marks the whole <selectRandomNumbers>, not numToSelect=\"$n\""
-        fails:
-            - 'after the load: no error at "numToSelect=\"$n\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers numToSelect=\"$n\"/>'
 ```
 
 ```yaml case
@@ -720,9 +651,7 @@ expectedFailures:
         fails:
             - 'after the load: no error at "length=\"$m\""'
             - 'after the load: no error at "numToSelect=\"$n\""'
-            - 'after the load: no error at "to=\"$m\""'
             - 'after the load: unexpected error cells-unsupported at "<selectFromSequence withReplacement length=\"$m\" numToSelect=\"$n\"/>"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectPrimeNumbers to=\"$m\" numToSelect=\"$n\"/>'
 ```
 
 ### CHOICES-2.2: whether a selection exists may depend on the reader
@@ -897,15 +826,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
           code: doenet-i0032
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 3): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 4): no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -984,14 +904,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$a" numToSelect="3"/>
           code: doenet-i0027
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 3): no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -1041,12 +953,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$i"/>
           code: doenet-i0027
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -1096,8 +1002,10 @@ expectedFailures:
         reason: "a sequence of a few hundred values or more stops the core"
         fails:
             - "after the load: shows"
+            - "after the load: unexpected error cells-bad-index at \"$h[1001]\""
             - "after the load: $f.numItems is [null], expected 9994"
-            - 'after the load: unexpected error cells-bad-index at "$h[1001]"'
+            - "after the load: $f[1] is [null], expected 1"
+            - "after the load: unexpected error cells-unsupported at \"<sequence name=\\\"f\\\" to=\\\"1000+0.3\\\" step=\\\"0.1\\\" hide/>\""
 ```
 
 ```yaml case
@@ -1120,12 +1028,6 @@ expect:
         - { ref: "$c[5]", value: 1.4 }
         - { ref: "$d[1]", value: 1 }
         - { ref: "$d[5]", value: 1.4 }
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: "the last value of from 0 to 0.3 by 0.1 is 0.3 plus round-off, not 0.3"
-        fails:
-            - "after the load: shows"
 ```
 
 ### CHOICES-2.6: a selection's parameters are in a form the load can check
@@ -1170,13 +1072,6 @@ expect:
           marks: to="$a^2+5"
           quotes: [$a^2]
           code: doenet-e0074
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the error marks the whole <selectFromSequence>, and doesn't quote $a^2"
-        fails:
-            - 'after the load: no error at "to=\"$a^2+5\""'
-            - 'after the load: unexpected error cells-choice-domain at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -1188,12 +1083,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$m" numToSelect="5" sort/>
           code: doenet-i0027
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -1207,14 +1096,6 @@ expect:
         - level: info
           marks: <selectFromSequence name="s" from="1" to="3" exclude="$e"/>
           code: doenet-i0034
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence name=\"s\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence name=\"s\"'
-            - 'after the load (variant 3): no info at "<selectFromSequence name=\"s\"'
 ```
 
 ```yaml case
@@ -1256,12 +1137,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$a" numToSelect="3" sort/>
           code: doenet-i0027
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -1479,15 +1354,6 @@ steps:
           shows: "[true] [The fox jumps.]"
           references:
               - { ref: $p.text, value: "[The fox jumps.]" }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "a <p> has no text property"
-        fails:
-            - "after the load: $p.text is"
-            - "after step 1 (setBoolean): $p.text is"
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"p\">[<conditionalContent condition=\"$b\">The $animal $verb.</conditionalContent>]</p>"'
-            - 'after step 1 (setBoolean): unexpected warning cells-unsupported at "<p name=\"p\">[<conditionalContent condition=\"$b\">The $animal $verb.</conditionalContent>]</p>"'
 ```
 
 ```yaml case
@@ -1519,20 +1385,6 @@ steps:
           shows: "[0] birdfish [birdfish]"
           references:
               - { ref: $p.text, value: birdfish }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "a <p>'s text through a conditional is not known before a build: a warning, and no text"
-        fails:
-            - "after the load: shows"
-            - "after the load: $p.text is"
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $p.text is"
-            - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $p.text is"
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"p\"><conditionalContent>\n  <case condition=\"$n >'
-            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"p\"><conditionalContent>\n  <case condition=\"$n >'
-            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"p\"><conditionalContent>\n  <case condition=\"$n >'
 ```
 
 ```yaml case
@@ -2060,8 +1912,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (setBoolean): shows"
-            - 'after the load: unexpected error cells-banned at "$x[2]"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "$x[2]"'
+            - "after the load: unexpected error cells-banned at \"<p>$x[2]</p>\""
+            - "after step 1 (setBoolean): unexpected error cells-banned at \"<p>$x[2]</p>\""
 ```
 
 ```yaml case
@@ -2299,15 +2151,6 @@ steps:
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
               - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <repeat> named in every branch is refused, an error at the <conditionalContent>"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-            - 'after the load: unexpected error cells-unsupported at "$cc.x.numItems"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "$cc.x.numItems"'
 ```
 
 ```yaml case
@@ -2486,12 +2329,6 @@ doenetML: |
   <p><list>$c1.x</list>|<list extend="$c1.x"/>|<list>$c2.y</list>|<list extend="$c2.y"/>|<list>$c3.z</list>|<list extend="$c3.z"/></p>
 expect:
   shows: "true 1, 2 1, 2 1, 2 1, 2|1, 2|1, 2|1, 2|1, 2|1, 2"
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "an extend of a list through a branch interface shows its positions (0, 1), not its items"
-    fails:
-      - 'after the load: shows'
 ```
 
 ```yaml case
@@ -2616,7 +2453,7 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0093 at the reference"
     fails:
       - "after the load: shows"
       - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
@@ -2776,7 +2613,8 @@ only says how bare text becomes options.
 
 **Related.** CHOICES-1.5, LISTS-1.3, LISTS-2.4, REFERENCES-2.2, VALUES-1.2.
 
-**Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank).
+**Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank), #4447 (the cells core
+refuses a `<conditionalContent>` among a `<choiceInput>`'s choices).
 
 **Cases.**
 
@@ -2789,15 +2627,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] (1, 2) 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an index after a <conditionalContent> is an error (cells-not-indexable)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -2829,13 +2658,6 @@ name: an index after a select that picks one reaches into its pick
 doenetML: <select name="s"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select><p>|$s[2]|</p>
 variants: [1, 2]
 expect: { shows: "(«a», «b») |«b»|" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an index after a one-pick select is a blank"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -2950,23 +2772,17 @@ expectedFailures:
         reason: "a bare reference to a <conditionalContent> is refused, and a <p> has no text property"
         fails:
             - "after the load: shows"
-            - "after the load: $pa.text is"
             - "after the load: $pa1.text is"
             - "after the load: $pb1.text is"
             - 'after the load: unexpected error cells-banned at "$cc"'
             - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $pa.text is"
             - "after step 1 (typeMath): $pa1.text is"
             - "after step 1 (typeMath): $pb1.text is"
             - 'after step 1 (typeMath): unexpected error cells-banned at "$cc"'
             - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $pa.text is"
             - "after step 2 (typeMath): $pa1.text is"
             - "after step 2 (typeMath): $pb1.text is"
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
-            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
-            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
 ```
 
 ```yaml case
@@ -3009,6 +2825,41 @@ expectedFailures:
       - "after the load: shows"
       - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
       - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$t\"/>"'
+```
+
+```yaml case
+name: a tag made from a conditionalContent one of whose branches holds two components is an error, though another branch is empty
+principle: REFERENCES-2.2
+doenetML: |
+    <setup><conditionalContent name="cc"><case condition="true"/><else><math>1</math><math>2</math></else></conditionalContent><conditionalContent name="cd"><case condition="true"><math>1</math><math>2</math></case><else/></conditionalContent></setup><p name="p"><math extend="$cc"/>|<math extend="$cd"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }], diagnostics: [{ level: error, marks: '<math extend="$cc"/>' }, { level: error, marks: '<math extend="$cd"/>' }] }
+```
+
+```yaml case
+name: a literal index past the picks of a select whose count is written is an error, bare or on a tag
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select></setup><p name="p">$s[3]|$s[3].x</p><p><math extend="$s[3]"/>|<math extend="$s[3].x"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }], diagnostics: [{ level: error, marks: "$s[3]" }, { level: error, marks: "$s[3]" }, { level: error, marks: "$s[3].x" }, { level: error, marks: "$s[3].x" }] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$s[3]"'
+            - 'after the load: no error at "$s[3].x"'
+            - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3]\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "$s[3]"'
+            - 'after the load: unexpected warning doenet-w0181 at "$s[3].x"'
+    cells:
+        ref: "#3075"
+        reason: "nothing is reported, and a blank"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$s[3]"'
+            - 'after the load: no error at "$s[3].x"'
 ```
 
 ---
@@ -3183,9 +3034,8 @@ to match the list. Counting more is always an improvement.
 **Related.** CHOICES-1.6, CHOICES-2.9, CHOICES-2.11.
 
 **Status.** Known violations: #2653 (variants named without `numVariants` are an error; a select
-whose options depend on another selection claims more variants than it has), #3222 (the info's
-wording and link), #3888 (one info in a document, at its first such selection only; an info for
-`sort` and for a selection in error), #3932 (no info for a computed `numToSelect` on a
+whose options depend on another selection claims more variants than it has), #3888 (one info in a document, at its first such selection
+only; an info for `sort` and for a selection in error), #3932 (no info for a computed `numToSelect` on a
 `<selectRandomNumbers>` of a discrete `type`).
 
 **Cases.**
@@ -3209,8 +3059,8 @@ expectedFailures:
             - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
             - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
     cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
+        ref: "#2653"
+        reason: "error e0033 (no options for a fourth variant name), so no info"
         fails:
             - 'after the load (variant 1): no info at "<select><option selectForVariants=\"'
             - 'after the load (variant 1): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
@@ -3249,14 +3099,6 @@ expectedFailures:
         reason: "one info in the document, at its first such selection only"
         fails:
             - 'after the load (variant 1): no info at "<selectFromSequence name=\"t\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence name=\"t\"'
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence name=\"s\"'
-            - 'after the load (variant 1): no info at "<selectFromSequence name=\"t\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence name=\"s\"'
             - 'after the load (variant 2): no info at "<selectFromSequence name=\"t\"'
 ```
 

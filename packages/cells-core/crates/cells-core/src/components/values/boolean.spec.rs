@@ -56,6 +56,21 @@ spec! {
         }
     }
 
+    // CORE-REQUESTS row 11.
+    case "a chain of comparisons holds when each link does" {
+        doenet r#"<number name="a">2</number>
+                  <boolean name="in">-1 <= $a <= 4</boolean>
+                  <boolean name="out">-1 < $a < 1</boolean>
+                  <boolean name="down">5 > $a >= 2</boolean>
+                  <boolean name="three">1 < $a < 3 < 4</boolean>
+                  <boolean name="eq">2 = $a = 2</boolean>
+                  <boolean name="lit">1 < 2 < 3</boolean>"#;
+        expect {
+            "in.value" = 1, "out.value" = 0, "down.value" = 1,
+            "three.value" = 1, "eq.value" = 1, "lit.value" = 1,
+        }
+    }
+
     case "conditions over numbers" {
         doenet r#"<numberInput name="n" value="2"><label>n</label></numberInput>
                   <booleanInput name="a"><label>a</label></booleanInput>
@@ -356,5 +371,15 @@ spec! {
         expect { "t.hide" = 1 }
         request { "s.value" = 1 }
         expect { "t.hide" = 0 }
+    }
+
+    // A line or an m, which has no value, is not true or false: false, with
+    // a warning, in a boolean or a list of them (VALUES-1.4, #3163).
+    case "a line or an m read as a boolean is false with a warning" {
+        doenet r#"<setup><line name="k" through="(0,0) (1,1)"/><m name="mm">x</m></setup>
+                  <boolean name="b">$k</boolean>
+                  <list name="l" type="boolean">$k $mm true</list>"#;
+        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "b.value" = 0, "l.numItems" = 3, "l.text" = "false, false, true" }
     }
 }

@@ -117,12 +117,6 @@ impl SourceReader<'_> {
                         }
                     }
                 }
-                NodeKind::Element if matches!(d.str(n), "conditionalContent" | "select") => {
-                    return Err(Error::Unsupported(format!(
-                        "a <{}> inside math: each branch would have to yield the same type",
-                        d.str(n)
-                    )));
-                }
                 NodeKind::Macro => {
                     macros.push(n);
                     toks.push(Token::Cell(RefId::NONE));
@@ -215,6 +209,32 @@ impl SourceReader<'_> {
                 pieces.push(inlined);
                 continue;
             }
+            // A group of several written here, an extend of one
+            // (`<group extend="$n"/>`), is its content (PLACEMENT-1.1).
+            if self.dast.kind(m) == NodeKind::Element
+                && self.dast.str(m) == "group"
+                && let Some(x) = self
+                    .outlined(t)
+                    .elems
+                    .iter()
+                    .position(|el| el.node == m)
+                    .map(ElemId::from_index)
+            {
+                let p = ar.push_ref(RefPlan {
+                    hops: 0,
+                    steps: vec![Step::Elem(x)],
+                    prop: None,
+                    entries: Vec::new(),
+                    display: RefDisplay::Spelled("<group>".into()),
+                    node: m,
+                });
+                if let Some((toks, read)) = self.group_content_tokens(ar, t, p) {
+                    ar.group_refs.extend(read.iter().copied());
+                    plans.extend(read);
+                    pieces.push(toks);
+                    continue;
+                }
+            }
             // An input stands for no value: an error at it, and the math
             // made as if it were not written (REFERENCES-1.11).
             if self.dast.kind(m) == NodeKind::Element
@@ -244,6 +264,15 @@ impl SourceReader<'_> {
                 }
                 _ => p,
             };
+            // A group of several is read as its content where it is read
+            // (PLACEMENT-1.1): `2$s` of `<number>3</number> + <number>4</number>`
+            // is `2 3 + 4`.
+            if let Some((toks, read)) = self.group_content_tokens(ar, t, p) {
+                ar.group_refs.extend(read.iter().copied());
+                plans.extend(read);
+                pieces.push(toks);
+                continue;
+            }
             // A text is the expression it writes, which the build parses in
             // the tick in symbolic math (`SymKind::TextAsMath`); the type
             // pass refuses one in math lowered to numbers, which would read
@@ -258,7 +287,7 @@ impl SourceReader<'_> {
             } else if one_value
                 && !ar.booleans_in_math
                 && self.dast.kind(m) == NodeKind::Macro
-                && self.names_a_list(ar, t, p)
+                && self.names_a_list_value(ar, t, p)
                 && !placeholder_bracketed(toks, k)
             {
                 let display = self.dast.macro_display(m);
@@ -267,6 +296,22 @@ impl SourceReader<'_> {
                 p
             };
             if let Some(bracket) = placeholder_bracket(toks, k) {
+                // A list written with nothing in it, all a pair of round,
+                // square or angle brackets holds: no tuple of no entries,
+                // the blank, with an info (doenet-i0064, LISTS-2.9).
+                if matches!(bracket, Bracketed::Alone(shape) if shape != crate::sym::Shape::Set)
+                    && self.names_empty_list(ar, t, p)
+                    && self.dast.kind(m) == NodeKind::Macro
+                {
+                    let display = self.dast.macro_display(m);
+                    ar.warn(
+                        m,
+                        "doenet-i0064",
+                        &format!(
+                            "`${display}` is an empty list: in brackets it gives no entries there"
+                        ),
+                    );
+                }
                 ar.list_brackets.insert(p, bracket);
             }
             plans.push(p);
@@ -283,6 +328,103 @@ impl SourceReader<'_> {
             }
         }
         Ok((out, plans))
+    }
+
+    /// The group reference `p`, planned from `t`, names, when it is a
+    /// group of several written with text and elements alone, whose
+    /// content is read where it is read (PLACEMENT-1.1).
+    pub(in crate::compile) fn group_of_several(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (gt, ge) = self.static_target(ar, t, p)?;
+        let el = &self.outlined(gt).elems[ge.index()];
+        // An extend of one holds its clones, read as the original's are.
+        if !el.component_type.plays(Role::Group) {
+            return None;
+        }
+        let elems = el
+            .children
+            .iter()
+            .filter(|c| matches!(c, Child::Elem(_)))
+            .count();
+        (elems >= 2 && !el.children.iter().any(|c| matches!(c, Child::Macro(_))))
+            .then_some((gt, ge))
+    }
+
+    /// What reference `p`, planned from `t`, names, when it is a group of
+    /// several written with text and elements alone, as math tokens: its
+    /// text tokenized, each element a cell read through the group, and the
+    /// plans of those cells in order (PLACEMENT-1.1). None for anything
+    /// else: a group of one stands in as its component, and one holding a
+    /// reference is not read so yet.
+    fn group_content_tokens(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(Vec<Token>, Vec<RefId>)> {
+        let (gt, ge) = self.group_of_several(ar, t, p)?;
+        let plan = ar.refs[p.index()].clone();
+        let el = self.outlined(gt).elems[ge.index()].clone();
+        let mut toks = Vec::new();
+        let mut read = Vec::new();
+        for c in &el.children {
+            match *c {
+                Child::Text(s) => {
+                    crate::compile::ir::expr::tokenize(self.dast.strings.get(s), &mut toks).ok()?;
+                }
+                Child::Elem(x) => {
+                    let row = &self.outlined(gt).elems[x.index()];
+                    if row.component_type.plays(Role::Group) || !matches!(row.body, Body::Plain) {
+                        return None;
+                    }
+                    let mut through = plan.clone();
+                    through.steps.push(Step::Elem(x));
+                    let q = ar.push_ref(through);
+                    read.push(q);
+                    toks.push(Token::Cell(q));
+                }
+                Child::Macro(_) => return None,
+            }
+        }
+        Some((toks, read))
+    }
+
+    /// For each entry of tuple text `nodes`, whether it holds an
+    /// evaluation (`$$f(2)`): a value the current core computes and a drag
+    /// can't write through, though inlined (ADR 0088) it may read as a
+    /// literal. Empty when the text is no tuple.
+    pub(in crate::compile) fn evaluated_entries(&self, nodes: &[NodeId]) -> Vec<bool> {
+        let d = self.dast;
+        let is_evaluation = |m: NodeId| d.kind(m) == NodeKind::Element && d.str(m) == "evaluate";
+        if !nodes.iter().any(|&n| is_evaluation(n)) {
+            return Vec::new();
+        }
+        let Ok((toks, macros)) = self.tokenize_math(nodes) else {
+            return Vec::new();
+        };
+        let Some(entries) = expr::tuple_entries(&toks) else {
+            return Vec::new();
+        };
+        let mut next = macros.into_iter();
+        entries
+            .iter()
+            .map(|entry| {
+                entry
+                    .iter()
+                    .filter(|tok| matches!(tok, Token::Cell(_)))
+                    .fold(false, |any, _| {
+                        next.next().is_some_and(is_evaluation) || any
+                    })
+            })
+            .collect()
     }
 
     /// Evaluation `ev` (an `<evaluate>`, as a function macro `$$f(a, b)`
@@ -455,6 +597,28 @@ impl SourceReader<'_> {
             .ok_or_else(|| refuse(format!("of {named} at no input")))?;
         let entries =
             self.evaluation_inputs(ar, t, scope, d.attr_children(a), vars.len(), depth, binds)?;
+        // One group of several given for several variables is no value
+        // of them: a type mismatch, the blank (LISTS-1.7).
+        if entries.len() != vars.len()
+            && let [m] = d
+                .attr_children(a)
+                .iter()
+                .copied()
+                .filter(|&n| !(d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty()))
+                .collect::<Vec<_>>()[..]
+            && d.kind(m) == NodeKind::Macro
+            && let Ok(g) = self.plan_ref(ar, t, scope, m)
+            && self.group_of_several(ar, t, g).is_some()
+        {
+            let display = d.macro_display(m);
+            let q = ar.mix_ref(
+                g,
+                &format!(
+                    "`${display}` is a group of several values, not one: {named} takes one value for each of its variables"
+                ),
+            );
+            return Ok((vec![Token::Cell(q)], vec![q]));
+        }
         if entries.len() != vars.len() {
             return Err(refuse(format!(
                 "of {named} at {} inputs, where it takes {}",
@@ -540,6 +704,15 @@ impl SourceReader<'_> {
         {
             return Ok(parts);
         }
+        // So is one list (`$$f($l)`): its entries, the first `n_vars`
+        // of them, one an argument (LISTS-1.7).
+        if let [one] = &out[..]
+            && n_vars > 1
+            && let [Token::Cell(p)] = one[..]
+            && let Some(entries) = self.list_entry_refs(ar, t, p, n_vars)
+        {
+            return Ok(entries.into_iter().map(|q| vec![Token::Cell(q)]).collect());
+        }
         Ok(out)
     }
 
@@ -565,10 +738,13 @@ impl SourceReader<'_> {
         let opts = mt.read.as_ref().and_then(|r| r.opts.clone());
         // Text holding an evaluation is its inlined tokens (ADR 0088),
         // spelled for the engine as the compile reads them.
+        // So is text holding a group of several, read as its content
+        // (PLACEMENT-1.1): more leaves than references.
         if mt
             .macros
             .iter()
             .any(|&m| self.dast.kind(m) == NodeKind::Element)
+            || plans.iter().any(|p| ar.group_refs.contains(p))
         {
             if opts.is_some() {
                 return Err(Error::Unsupported(
@@ -882,6 +1058,69 @@ impl SourceReader<'_> {
             }
             Error::BadMath { text, reason }
         })
+    }
+}
+
+impl SourceReader<'_> {
+    /// Whether reference `p`, planned from template `t`, names a `<list>`
+    /// written with nothing in it: no children, no `extend`.
+    /// References to entries 1 to `n` of the value list reference `p`,
+    /// planned from `t`, names whole: none where it names no such list.
+    fn list_entry_refs(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        n: usize,
+    ) -> Option<Vec<RefId>> {
+        let plan = ar.refs[p.index()].clone();
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.static_target(ar, t, p)?;
+        let ty = self.outlined(rt).elems[x.index()].component_type;
+        let sel @ PropSel::At(PropAt::List) = ty.default_sel()? else {
+            return None;
+        };
+        if ty.list_width() != 1 {
+            return None;
+        }
+        Some(
+            (1..=n)
+                .map(|k| {
+                    let mut q = plan.clone();
+                    q.prop = Some(RefProp::of(ty, sel));
+                    q.entries = vec![EntryIndex {
+                        index: IndexPlan::constant(k as i64),
+                        width: 1,
+                    }];
+                    ar.push_ref(q)
+                })
+                .collect(),
+        )
+    }
+
+    fn names_empty_list(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some((rt, x)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        let el = &self.outlined(rt).elems[x.index()];
+        el.node != NodeId::NONE
+            && (crate::components::values::list::is_list(el.component_type)
+                || matches!(
+                    el.component_type.type_decl(),
+                    crate::components::TypeDecl::ListOf(_)
+                ))
+            && el.extend.is_none()
+            && self
+                .dast
+                .children(el.node)
+                .iter()
+                .all(|&n| self.dast.kind(n) == NodeKind::Text && self.dast.str(n).trim().is_empty())
     }
 }
 

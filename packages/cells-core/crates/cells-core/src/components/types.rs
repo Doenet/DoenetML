@@ -348,6 +348,16 @@ fn fit_tags(have: ComponentType, want: ComponentType) -> Fit {
 }
 
 impl ComponentType {
+    /// The row an entry of this list type is made as, from `row`, the
+    /// one its entry's cell gives: a number entry of a list its type
+    /// declares a list of maths (a list operator's) is a math row, as the
+    /// current core makes it (`listEntryComponentType`, CORE-REQUESTS row
+    /// 117), its value the number as math.
+    pub fn row_as_math(self, row: ComponentType) -> bool {
+        row == crate::components::Role::Value.ty()
+            && matches!(self.type_decl(), TypeDecl::ListOf(ComponentType::Math))
+    }
+
     /// What the type is to an author (ADR 0076 §7), declared for every
     /// type.
     pub const fn type_decl(self) -> TypeDecl {
@@ -412,7 +422,7 @@ impl ComponentType {
             // a value (`doenet-e0062`), so none declares a conversion.
             NumberInput | Slider | ItemSlider => input("value", Number),
             BooleanInput => input("value", Boolean),
-            TextInput => input("value", Text),
+            TextInput | TextSlider => input("value", Text),
             // A choice input is the text of its choice (ADR 0077, amended):
             // the current core's `selectedValues`.
             ChoiceInput => input("selectedValue", Text),
@@ -456,6 +466,7 @@ impl ComponentType {
             | ConstrainToGraph | ConstrainToInterior | ConstrainToAngles | AttractToAngles
             | BezierControls | ControlVectors
             | FractionInputPart | MatrixInputRow | BoundMatrixInputRow | MatrixInputCell
+            | SpreadsheetGrid | SpreadsheetRow
             | SummaryStatistics => object(),
             // structure-pages group: a button the host presses on its clock.
             AnimateFromSequence => object(),
@@ -471,7 +482,7 @@ impl ComponentType {
             // A chart's group of data: its values.
             Series => ListOf(Number),
             // Its pieces, each a text, as a repeat's items are typed.
-            Split => ByElement,
+            Split | TextPieces => ByElement,
             // inputs-ode group
             // An ODE system holds its solutions (ADR 0118); a right-hand
             // side is a math.
@@ -486,12 +497,15 @@ impl ComponentType {
             | SampleRandomNumbers
             | SelectPrimeNumbers
             | SamplePrimeNumbers
-            | SampleMultivariateRandomNumber => ListOf(Number),
+            | SampleMultivariateRandomNumber
+            | CappedNumberList
+            | IndexOfList => ListOf(Number),
             MathList | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax
-            | Differences | MatrixRow | MatrixColumn => ListOf(Math),
-            TextList => ListOf(Text),
-            BooleanList => ListOf(Boolean),
+            | Differences | MatrixRow | MatrixColumn | CappedMathList => ListOf(Math),
+            TextList | CappedTextList => ListOf(Text),
+            BooleanList | CappedBooleanList => ListOf(Boolean),
             PointList | Intersection => ListOf(Point),
+            VectorList => ListOf(Vector),
             IntervalList => ListOf(Interval),
             // Indices and counts (ADR 0078).
             SortIndices | Tally | BinCounts => ListOf(Integer),
@@ -501,27 +515,38 @@ impl ComponentType {
             PointListEntry => Presents(Point),
             OverValueMathList => Presents(MathList),
             OverValueNumberList => Presents(NumberList),
+            OverValueTextList => Presents(TextList),
+            OverValueBooleanList => Presents(BooleanList),
             OverValuePointList => Presents(PointList),
             PolylineOverIterations => Presents(Polyline),
             PolygonOverIterations => Presents(Polygon),
             PointListOverIterations => Presents(PointList),
             BoundMatrixInput => Presents(MatrixInput),
-            StructuralSequence | StructuralLetterSequence => Presents(Sequence),
+            StructuralSequence | StructuralLetterSequence | StructuralMathSequence => {
+                Presents(Sequence)
+            }
             // The iterates of a function, a list of maths (LISTS-1.3).
             FunctionIterates => Presents(MathList),
 
             // Typed from what is written in it.
             Group | Select | ConditionalContent | Case | Collect | RepeatFor
-            | RepeatForSequence | RepeatForTypedSequence | Sequence | SelectFromSequence | Sort
+            | RepeatForSequence | RepeatForTypedSequence | RepeatForStructuralSequence | Sequence
+            | SelectFromSequence | Sort
             | Shuffle | Response => ByElement,
             // Settled as a typed list before anything reads its type.
             UntypedList => ByElement,
 
             // A label has its text to show (REFERENCES-2.2), as a short
             // description does (#2866), and a title read as a prop of what it
-            // titles (`$h.title`, REFERENCES-1.7).
-            Label | ShortDescription | Title => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+            // titles (`$h.title`, REFERENCES-1.7), and an axis label read as
+            // its graph's (`$g.xLabel`, #3000).
+            Label | ShortDescription | Title | AxisLabel => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "value",
+                ty: Text,
+            })),
+            // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0134).
+            SpreadsheetPlace => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+                prop: "text",
                 ty: Text,
             })),
             Document
@@ -595,7 +620,6 @@ impl ComponentType {
             | Pretext
             | Article
             | Book
-            | AxisLabel
             | Col
             | Page
             | Cascade
@@ -635,6 +659,11 @@ impl ComponentType {
             Matching => object(),
             Premise | MatchResponse => TypeDecl::Named(Typing::of(Content)),
             Match => ByElement,
+            // A card sort as a matching: its cards are content, and a
+            // `<pile>` holds them as a group does.
+            CardSort => object(),
+            Card => TypeDecl::Named(Typing::of(Content)),
+            Pile => ByElement,
 
             // chemistry group
             // An atom and an ion have their name to show (D69 decision 1):
@@ -816,6 +845,20 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     match fit(have, want) {
         Fit::Same => read(from.default_prop()),
         Fit::StandsIn { prop, then } if then.is_none_or(Conversion::is_built) => read(Some(prop)),
+        // A point or a vector of an input's math value (REFERENCES-2.2):
+        // the value, whose entries it reads as the document runs, as
+        // `extend="$mi.value"` does.
+        Fit::StandsIn {
+            prop,
+            then: Some(c),
+        } if c.from == AuthorType::Tag(ComponentType::Math)
+            && matches!(
+                c.to,
+                AuthorType::Tag(ComponentType::Point | ComponentType::Vector)
+            ) =>
+        {
+            read(Some(prop))
+        }
         Fit::Converts(c) => c
             .built_prop(from)
             .map_or(ExtendAs::NotBuilt, ExtendAs::Prop),

@@ -16,7 +16,9 @@ makes. A `<slider>` drawn outside a graph is described by its `shortDescription`
 A component a reader would meet with no name, no short description, no label and not `decorative`,
 is reported at load by an accessibility diagnostic (DIAGNOSTICS-1.3), which a case checks with
 `accessibility`. An answer's short description goes to the one input written in it as its label
-does (ANSWERS-1.7).
+does (ANSWERS-1.7). An input written in an `<m>`, an `<me>` or an `<md>` with no short description
+and no label is named by the equation it is in, `x = blank + 3`, and isn't reported
+(DIAGNOSTICS-1.3); a short description of its own names it instead.
 
 ## What it names
 
@@ -83,12 +85,6 @@ expect:
         ci: { shortDescription: Animal }
         mx: { shortDescription: The matrix }
         fi: { shortDescription: A fraction }
-expectedFailures:
-    cells:
-        ref: "#2927"
-        reason: "an input's own short description is sent empty"
-        fails:
-            - "after the load: renders mx: shortDescription"
 ```
 
 ```yaml case
@@ -268,7 +264,6 @@ expectedFailures:
         fails:
             - "after the load: renders i: shortDescription"
             - "after the load: $g.shortDescription is"
-            - 'after the load: no accessibility level 2 at "<shortDescription"'
 ```
 
 ```yaml case
@@ -670,12 +665,6 @@ expect:
     renders:
         mx: { boxesNamed: true, shortDescription: The matrix }
         fi: { boxesNamed: true, shortDescription: A fraction }
-expectedFailures:
-    cells:
-        ref: "#4219"
-        reason: "each box is sent an empty short description; and the input's own is sent empty (#2927)"
-        fails:
-            - "after the load: renders mx: shortDescription"
 ```
 
 ## Attributes
@@ -778,13 +767,6 @@ expect:
     references:
         - { ref: $g.decorative, value: true }
         - { ref: $h.decorative, value: false }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "decorative is refused on a graph: an error, and no decorative property"
-        fails:
-            - "after the load: renders g: decorative"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<graph name=\"g\" decorative/>"'
 ```
 
 ```yaml case
@@ -806,5 +788,5 @@ expectedFailures:
         reason: "decorative is refused on a chart: an error, and no decorative property"
         fails:
             - "after the load: renders c: decorative"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<chart name=\"c\" type=\"bar\" decorative><number>1</number></chart>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "decorative"'
 ```

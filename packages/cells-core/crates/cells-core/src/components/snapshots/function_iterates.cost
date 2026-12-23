@@ -1,7 +1,8 @@
-the initial value, then each value the function of the one before: cells 41 · essential 1 · constant 24 · instrs 16 · components 30
-iterates leave out the initial value: cells 30 · essential 0 · constant 18 · instrs 12 · components 17
-numIterates is floored and at least zero: cells 18 · essential 0 · constant 18 · instrs 0 · components 7
-a function of several variables iterates a tuple: cells 17 · essential 0 · constant 13 · instrs 4 · components 24
-its lists are the iterates' values, with the initial value first in one: cells 11 · essential 1 · constant 7 · instrs 3 · components 7
-the iterates of a function of several variables are tuples: cells 11 · essential 0 · constant 11 · instrs 0 · components 5
-an index picks an iterate, and a sum of them is a number: cells 36 · essential 1 · constant 18 · instrs 17 · components 13
+the initial value, then each value the function of the one before: cells 42 · essential 1 · constant 25 · instrs 16 · components 30
+iterates leave out the initial value: cells 31 · essential 0 · constant 19 · instrs 12 · components 17
+numIterates is floored and at least zero: cells 19 · essential 0 · constant 19 · instrs 0 · components 7
+a function of several variables iterates a tuple: cells 18 · essential 0 · constant 14 · instrs 4 · components 24
+its lists are the iterates' values, with the initial value first in one: cells 12 · essential 1 · constant 8 · instrs 3 · components 7
+the iterates of a function of several variables are tuples: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
+an index picks an iterate, and a sum of them is a number: cells 43 · essential 1 · constant 19 · instrs 23 · components 13
+a typed list of its iterates has one entry per iterate: cells 52 · essential 0 · constant 29 · instrs 23 · components 19

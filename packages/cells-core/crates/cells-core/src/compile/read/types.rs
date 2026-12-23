@@ -255,6 +255,23 @@ impl SourceReader<'_> {
                     ty = self.branches_type(&self.choice(*cid).branches);
                 }
                 Step::Item(..) => return Typed::Unknown,
+                // The pick as one option's: that option's template.
+                Step::InOption(b) => {
+                    t = *b;
+                    cur = None;
+                    ty = self.template_type(t);
+                }
+                // A name in a gathered item: its one type (planning refuses
+                // names of several), read as the first item's.
+                Step::Named(map) => {
+                    let Some(&(nt, _, ne)) = map.first() else {
+                        return Typed::Unknown;
+                    };
+                    t = nt;
+                    cur = Some(ne);
+                    ty = self.elem_author_type(t, ne);
+                    own = Some(self.elem(t, ne).component_type);
+                }
                 Step::Iface(cid, id) => {
                     // Typed over every component of the name (CHOICES-1.5).
                     let hits: Vec<(TemplateId, ElemId)> = self
@@ -382,6 +399,18 @@ impl SourceReader<'_> {
             }
             other => other,
         };
+        // An entry two cells wide is a point (an entry of a sort of
+        // points, #4313), and an entry after it a coordinate.
+        if let Some(k) = plan.entries.iter().position(|x| x.width == 2) {
+            let mut read = PropType::Is(Role::ListPoint.ty());
+            for _ in &plan.entries[k + 1..] {
+                match read.entry() {
+                    Some(entry) => read = entry,
+                    None => return Typed::Unknown,
+                }
+            }
+            return Typed::Is(read);
+        }
         let Some(mut read) = read else {
             return Typed::Unknown;
         };
@@ -406,7 +435,7 @@ mod tests {
     fn typed(src: &str) -> Vec<(String, Typed)> {
         let json = crate::testing::test_utils::dast_json(src);
         let dast = crate::dast::load(json.as_bytes()).unwrap();
-        let boxed = HashSet::new();
+        let boxed = HashSet::default();
         let (settled, tables, mut ar, mut boxes, mut work) =
             stages::outline::outline(&dast, Boxes::new(&boxed));
         boxes.enter(Stage::Parse);

@@ -24,6 +24,9 @@ component! {
         draggable: by_planner { rendered, boolean },
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
@@ -39,7 +42,7 @@ component! {
     }
     // Whether a click switches it: read by the renderer from the literal
     // attribute.
-    presentation { switchable, markerStyle, markerSize }
+    presentation { switchable, markerStyle, markerSize, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     sticky: Shape::Point,
     attributes {
         coords: Point,

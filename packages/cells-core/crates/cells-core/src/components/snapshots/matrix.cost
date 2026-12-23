@@ -1,16 +1,19 @@
-by rows: cells 16 · essential 0 · constant 16 · instrs 0 · components 10
-by columns: cells 16 · essential 0 · constant 16 · instrs 0 · components 11
-a size fills with the default entry and cuts: cells 16 · essential 0 · constant 16 · instrs 0 · components 10
+by rows: cells 22 · essential 0 · constant 22 · instrs 0 · components 10
+by columns: cells 22 · essential 0 · constant 22 · instrs 0 · components 11
+a size fills with the default entry and cuts: cells 22 · essential 0 · constant 22 · instrs 0 · components 10
 nothing given, and a size alone: cells 12 · essential 0 · constant 12 · instrs 0 · components 3
-an entry that reads a value, and children that are one entry: cells 17 · essential 0 · constant 17 · instrs 0 · components 8
-a copy of its value, by a child or extend, reads its size from the value: cells 22 · essential 0 · constant 22 · instrs 0 · components 13
-an entry by row then column: cells 18 · essential 0 · constant 18 · instrs 0 · components 9
-an entry by cells, the missing value past the end: cells 23 · essential 0 · constant 23 · instrs 0 · components 12
-an entry by inputs follows them, and an input bound to one writes it: cells 51 · essential 18 · constant 13 · instrs 20 · components 12
+an entry that reads a value, and children that are one entry: cells 19 · essential 0 · constant 19 · instrs 0 · components 8
+a copy of its value, by a child or extend, reads its size from the value: cells 28 · essential 0 · constant 28 · instrs 0 · components 13
+an entry by row then column: cells 22 · essential 0 · constant 22 · instrs 0 · components 9
+an entry by cells, the missing value past the end: cells 27 · essential 0 · constant 27 · instrs 0 · components 12
+an entry by inputs follows them, and an input bound to one writes it: cells 58 · essential 21 · constant 17 · instrs 20 · components 12
 a size that follows a value is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 of several maths, the last is used, with a warning: cells 14 · essential 0 · constant 14 · instrs 0 · components 4
-a math beside rows is ignored, with a warning: cells 14 · essential 0 · constant 14 · instrs 0 · components 7
+a math beside rows is ignored, with a warning: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 a row of cells: cells 17 · essential 0 · constant 17 · instrs 0 · components 8
-no coordinates, and a row is a vector: cells 27 · essential 0 · constant 27 · instrs 0 · components 13
-an entry in arithmetic is its number: cells 29 · essential 4 · constant 11 · instrs 14 · components 10
-a matrix times a point: cells 45 · essential 6 · constant 11 · instrs 28 · components 11
+no coordinates, and a row is a vector: cells 31 · essential 0 · constant 31 · instrs 0 · components 13
+an entry in arithmetic is its number: cells 33 · essential 4 · constant 15 · instrs 14 · components 10
+a matrix times a point: cells 49 · essential 2 · constant 41 · instrs 6 · components 11
+an entry through .matrix, and in an m: cells 47 · essential 0 · constant 47 · instrs 0 · components 23
+functions in a column: cells 51 · essential 0 · constant 51 · instrs 0 · components 22
+references as function symbols in a line: cells 45 · essential 0 · constant 45 · instrs 0 · components 19

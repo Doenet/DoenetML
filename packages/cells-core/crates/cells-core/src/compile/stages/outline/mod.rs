@@ -7,6 +7,7 @@ mod answer;
 mod blank_text;
 mod choice;
 mod copies;
+mod index_exprs;
 mod inner;
 mod lists;
 mod over_iterations;
@@ -42,14 +43,37 @@ struct Outlining<'a> {
     /// The container copies (`<graph extend="$g"/>`) the walk found, which
     /// get their clones once every name is in the table.
     container_copies: Vec<(TemplateId, ElemId)>,
+    /// The container copies of a spreadsheet's cell by its address
+    /// (`<cell extend="$s.cells[2][1]"/>`), expanded once the
+    /// spreadsheets' grids are made; and whether they are.
+    grid_copies: Vec<(TemplateId, ElemId)>,
+    /// `$ref` children naming a spreadsheet's whole range, row, column or
+    /// grid in a spreadsheet, made its cells once the grids are
+    /// (`make_grid_refs`).
+    grid_refs: Vec<(TemplateId, RefChildId)>,
+    grids_made: bool,
     /// By (template, element), the container copies expanding now and
     /// those done: one reached again while it expands is a cycle.
     expanding: HashSet<(TemplateId, ElemId)>,
+    /// The container copies expanding now, in the order they started:
+    /// those from one reached again on are the copies on its loop.
+    expanding_stack: Vec<(TemplateId, ElemId)>,
     expanded: HashSet<(TemplateId, ElemId)>,
     /// The copies of repeats (`<repeat copy="$r"/>`, a bare `$r`) whose
     /// bodies are rebuilt from their referents' DoenetML once every name
     /// is in the table (COPIES-1.10).
     repeat_copies: Vec<(TemplateId, ElemId)>,
+    /// Extends and copies of a reactive choice (`<feedback extend="$fb"/>`),
+    /// rebuilt from their referent's DoenetML once every name is in the
+    /// table (`rebuild_choice_extends`, #3767).
+    choice_extends: Vec<(TemplateId, ElemId)>,
+    /// While set, a choice outlined registers no branch names: a rebuilt
+    /// one's are its referent's, already registered (#3767).
+    no_branch_names: bool,
+    /// While set, the element a choice is rebuilt for (an extend or a
+    /// copy of a reactive choice, #3767): its own written condition and
+    /// children join its referent's.
+    choice_own: Option<NodeId>,
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
@@ -86,11 +110,13 @@ struct Outlining<'a> {
     /// The container copies a bare `$ref` child makes (`$p` of a `<p>`),
     /// which no `extend` attribute marks.
     ref_copies: HashSet<(TemplateId, ElemId)>,
-    /// By (template, copy), the container copies holding a clone of a
-    /// repeat whose items follow its table (ADR 0091): at most one each.
-    derived_clones: HashSet<(TemplateId, ElemId)>,
     /// The elements holding one of the parser's error nodes (ADR 0096).
     parse_holders: HashSet<NodeId>,
+    /// The choices written directly in an element whose content is math
+    /// text (`<math><conditionalContent>…`), by node, with that element's
+    /// node: a case of text there is a math of its own (CORE-REQUESTS
+    /// row 14).
+    math_choices: HashMap<NodeId, NodeId>,
     /// Whether the element whose children are being outlined, or the
     /// nearest one that does not stand as its children, keeps blank text
     /// (ADR 0096).
@@ -141,7 +167,26 @@ impl<'a> Outlining<'a> {
                     }
                 }
             }
+            // A label in a text is its content (CORE-REQUESTS row 122), and
+            // so is one in a list of texts, an entry of its text (#3163).
+            let list_of_texts = dast.str(n) == "list"
+                && dast.attr_peek(n, "type").is_some_and(|a| {
+                    matches!(dast.attr_children(a), [t] if dast.kind(*t) == NodeKind::Text
+                        && dast.str(*t).trim().eq_ignore_ascii_case("text"))
+                });
+            if list_of_texts
+                || ComponentType::from_tag(dast.str(n)).is_some_and(|ty| {
+                    ty.def().flags.joins_elements && ty.prop_index("label").is_none()
+                })
+            {
+                for &c in dast.children(n) {
+                    if dast.kind(c) == NodeKind::Element && dast.str(c) == "label" {
+                        settled.content_labels.insert(c);
+                    }
+                }
+            }
         }
+        settled.description_refs = description_refs(dast);
         Outlining {
             dast,
             settled,
@@ -150,9 +195,16 @@ impl<'a> Outlining<'a> {
             boxes,
             work: Outline::default(),
             container_copies: Vec::new(),
-            expanding: HashSet::new(),
-            expanded: HashSet::new(),
+            grid_copies: Vec::new(),
+            grid_refs: Vec::new(),
+            grids_made: false,
+            expanding: HashSet::default(),
+            expanding_stack: Vec::new(),
+            expanded: HashSet::default(),
             repeat_copies: Vec::new(),
+            choice_extends: Vec::new(),
+            no_branch_names: false,
+            choice_own: None,
             repeat_items: Vec::new(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
@@ -161,10 +213,10 @@ impl<'a> Outlining<'a> {
             over_values: Vec::new(),
             lists: Vec::new(),
             over_iterations: Vec::new(),
-            clone_stops: HashMap::new(),
-            ref_copies: HashSet::new(),
-            derived_clones: HashSet::new(),
+            clone_stops: HashMap::default(),
+            ref_copies: HashSet::default(),
             parse_holders: blank_text::parse_holders(dast),
+            math_choices: HashMap::default(),
             blank_receiver: true,
             scientific_answer: false,
         }
@@ -206,12 +258,17 @@ impl<'a> Outlining<'a> {
         };
         self.outlined_mut(TemplateId::new(0)).children = children;
         self.add_sites();
+        self.add_index_exprs();
         // What a reference reads of a child (`$s.title`) skips the ones
         // superseded: marked once the written tree stands, and again once
         // the clones and the answers' children are in place.
         self.mark_superseded();
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
+        self.rebuild_choice_extends();
         crate::trace::span("lists").run(|| self.settle_lists());
+        // Once lists are settled, an `<indexOf>` of a list target is a list
+        // too (#3984), before any reference reads its props.
+        self.settle_index_of_lists();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
@@ -228,6 +285,14 @@ impl<'a> Outlining<'a> {
             let _ = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m);
             self.ar.truncate_refs(n);
         }
+        crate::trace::span("sheet grids").run(|| self.add_sheet_grids());
+        self.grids_made = true;
+        for (t, e) in std::mem::take(&mut self.grid_copies) {
+            // A failure is boxed in place: only a cycle is returned, which
+            // is reported where it is read.
+            let _ = self.expand_container_copy(t, e);
+        }
+        self.make_grid_refs();
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
@@ -277,7 +342,7 @@ impl<'a> Outlining<'a> {
     /// they stand: a container copy's clones before its own children.
     fn mark_superseded(&mut self) {
         for tpl in &mut self.settled.templates {
-            let mut superseded = std::collections::HashSet::new();
+            let mut superseded = crate::fx::HashSet::default();
             for el in &tpl.elems {
                 if el.children.len() < 2 {
                     continue;
@@ -374,6 +439,16 @@ impl<'a> Outlining<'a> {
     }
 
     /// What outlining has settled so far, read-only: what the readers read.
+    /// Whether repeat `el` writes the same name as its `valueName` and its
+    /// `indexName`: the index is then not named (REPEATS-1.1).
+    fn index_name_is_value_name(&self, el: NodeId) -> bool {
+        let rd = self.rd();
+        matches!(
+            (rd.attr_name_str(el, "valueName"), rd.attr_name_str(el, "indexName")),
+            (Some(v), Some(i)) if v == i
+        )
+    }
+
     fn rd(&self) -> Reader<'_> {
         Reader::new(self.dast, &self.settled)
     }
@@ -475,17 +550,11 @@ impl<'a> Outlining<'a> {
             source: NodeId::NONE,
         });
         if let Some(id) = name_id {
-            // Two siblings with one name can never be told apart.
+            // Two siblings with one name are allowed: the name is ambiguous
+            // where both are visible, an error only at a reference that
+            // names it there, and each is reached from inside itself
+            // (NAMES-1.2).
             let doc = crate::compile::ir::names::elem_doc(dast, &tpl.elems, ElemId::from_index(e));
-            let siblings = if doc == 0 {
-                &mut names.siblings
-            } else {
-                &mut names.sealed_siblings
-            };
-            if !siblings.insert((t, name_scope, id)) {
-                let s = dast.strings.get(name).trim().to_string();
-                return Err(Error::DuplicateName(s));
-            }
             // Visible from every ancestor up to the template root (or `stop`),
             // and no further than the edge of the document that gave it
             // (NAMES-1.6): there it is sealed, reached only through the edge.
@@ -659,7 +728,24 @@ impl<'a> Outlining<'a> {
         self.blank_receiver = receiver;
         self.scientific_answer = scientific;
         match made {
-            Ok(e) => e,
+            Ok(e) => {
+                // The elements written in a function reference's arguments
+                // (`$$f(<math name="m">x</math>)`, its `<evaluate>`'s
+                // `input`) are made, never drawn: values its input reads,
+                // and names a reference reaches (NAMES-1.2).
+                if tag == "evaluate"
+                    && let Some(a) = self.dast.attr_peek(el, "input")
+                {
+                    let d = self.dast;
+                    for &c in d.attr_children(a) {
+                        if d.kind(c) == NodeKind::Element && !self.rd().is_not_content(c) {
+                            let x = self.add_elem(t, c, e);
+                            self.outlined_mut(t).elems[x.index()].value = true;
+                        }
+                    }
+                }
+                e
+            }
             // The element is boxed where it fails (ADR 0027): the one
             // made for it, when it got that far, else a new one.
             Err(error) if self.outlined(t).elems.len() > n => {
@@ -698,12 +784,22 @@ impl<'a> Outlining<'a> {
             },
             None => Error::UnsupportedTag(tag.to_string()),
         })?;
+        // A `<document>` inside another is a transparent container, the
+        // outer one the root (CORE-REQUESTS 54); refused when it writes a
+        // language other than the one around it.
+        let component_type = if component_type.plays(Role::Root) && parent.is_some() {
+            nested_document_lang(d, el)?;
+            Role::Group.ty()
+        } else {
+            component_type
+        };
         // `<group rendered="c">` is a conditional content with one case.
         let component_type = component_type.rewritten(|attr| d.attr(el, attr).is_some());
         // A sequence whose count follows a value is a structural one (ADR
         // 0041, decision 2), told from what its attributes hold: literal
-        // numbers, or, for a sequence of letters or math, any text with no
-        // reference, whose count the compile counts (ADR 0074). Its
+        // numbers or constant math, or, for a sequence of letters or math,
+        // any text with no reference, whose count the compile counts (ADR
+        // 0074). Its
         // `length` is a number whatever its type.
         let typed = match d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a)) {
             Some(t) => crate::components::values::typed_sequence::SeqKind::of(Some(&t)),
@@ -718,6 +814,13 @@ impl<'a> Outlining<'a> {
                             || text
                                 .split_whitespace()
                                 .all(|x| x.parse::<f64>().is_ok_and(f64::is_finite))
+                            // Constant math (`1000+0.3`, `2pi`), its value:
+                            // counted when compiled, so a count past the
+                            // limit is refused there, not cut short where
+                            // it runs (#4348).
+                            || (attr != "exclude"
+                                && crate::compile::constant_math(text.trim())
+                                    .is_some_and(f64::is_finite))
                     })
                 })
             })
@@ -729,6 +832,11 @@ impl<'a> Outlining<'a> {
                 .is_some_and(|a| self.rd().attr_text(a).is_some())
         {
             component_type.excluding()
+        } else if typed == crate::components::values::typed_sequence::SeqKind::Number
+            && d.attr_peek(el, "exclude").is_some()
+        {
+            // One that follows a value: counted where it runs (#3003).
+            component_type.excluding_by_value()
         } else {
             component_type
         };
@@ -736,9 +844,10 @@ impl<'a> Outlining<'a> {
         // type, told from its literal `type` (ADR 0032).
         let component_type =
             component_type.substituted(d.attr_peek(el, "type").map(|a| self.rd().attr_text(a)))?;
-        // A `<slider>` holding `<number>`s takes them as its values
-        // (slider.items).
-        let component_type = component_type.with_items(|tag| {
+        // A `<slider type="text">` takes the texts in it as its values, and
+        // one holding `<number>`s the numbers (slider.items).
+        let written_type = d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a));
+        let component_type = component_type.with_items(written_type.as_deref(), |tag| {
             d.children(el)
                 .iter()
                 .any(|&k| d.kind(k) == crate::dast::NodeKind::Element && d.str(k) == tag)
@@ -773,19 +882,32 @@ impl<'a> Outlining<'a> {
             )));
         }
         // The same name for an iteration's value and its index would make
-        // one of them unreachable (REPEATS-1.1).
-        if repeats {
-            let rd = self.rd();
-            if let (Some(v), Some(i)) = (
-                rd.attr_name_str(el, "valueName"),
-                rd.attr_name_str(el, "indexName"),
-            ) && v == i
-            {
-                return Err(Error::BadValue {
-                    attr: "indexName".into(),
-                    text: format!("{}: it is also the valueName", d.strings.get(v)),
-                });
-            }
+        // one of them unreachable (REPEATS-1.1): an error at `indexName`,
+        // and the repeat is made as if it were not written (DIAGNOSTICS-2.8,
+        // #3163).
+        if repeats && self.index_name_is_value_name(el) {
+            let name = d
+                .strings
+                .get(
+                    self.rd()
+                        .attr_name_str(el, "valueName")
+                        .unwrap_or(StrId::NONE),
+                )
+                .to_string();
+            let mut diagnostic = crate::Diagnostic {
+                kind: crate::DiagnosticKind::Error,
+                ..crate::Diagnostic::warning(
+                    "doenet-w0189",
+                    Some(el),
+                    format!(
+                        "`valueName` and `indexName` of `<{tag}>` are both `{name}`. Give them different names."
+                    ),
+                )
+            };
+            diagnostic.attribute = Some("indexName".into());
+            diagnostic.args =
+                crate::diagnostics::texts([("componentType", tag.to_string()), ("name", name)]);
+            self.ar.report(diagnostic);
         }
         let name = self.rd().attr_name_str(el, "name").unwrap_or(StrId::NONE);
         let e = self.push_elem(t, el, component_type, name, name_scope)?;
@@ -881,6 +1003,20 @@ impl<'a> Outlining<'a> {
                     let it = self.add_synthetic(sub, value_type, StrId::NONE);
                     self.outlined_mut(sub).children = vec![Child::Elem(it)];
                     self.add_item_body(sub, it);
+                    // Its presentational children (a matrix input's
+                    // `<label>`, CORE-REQUESTS row 20) are components of
+                    // its own, for the renderer to read (ADR 0024).
+                    let presentational: Vec<NodeId> = d
+                        .children(el)
+                        .iter()
+                        .copied()
+                        .filter(|&n| self.rd().is_presentation_child(n))
+                        .collect();
+                    if !presentational.is_empty() {
+                        let kids =
+                            self.add_children(t, Some(e), child_scope, &presentational, false);
+                        self.outlined_mut(t).elems[e.index()].children = kids;
+                    }
                 } else {
                     if let Some(vn) = self.rd().attr_name_str(el, "valueName") {
                         self.add_synthetic(sub, value_type, vn);
@@ -888,7 +1024,9 @@ impl<'a> Outlining<'a> {
                             self.repeat_items.push((t, e));
                         }
                     }
-                    if let Some(iname) = self.rd().attr_name_str(el, "indexName") {
+                    if let Some(iname) = self.rd().attr_name_str(el, "indexName")
+                        && !self.index_name_is_value_name(el)
+                    {
                         self.add_synthetic(sub, Role::Index.ty(), iname);
                     }
                     let keep = self.keeps_blank(el);
@@ -944,8 +1082,20 @@ impl<'a> Outlining<'a> {
                 }
             }
             // What a `<considerAsResponses>` names its answer reads (ADR
-            // 0098); it holds no component.
-            _ if component_type.plays(Role::ConsiderAsResponses) => {}
+            // 0098); a component written in it is one, a response of its
+            // value (#3680), shown nowhere.
+            _ if component_type.plays(Role::ConsiderAsResponses) => {
+                let elements: Vec<NodeId> = d
+                    .children(el)
+                    .iter()
+                    .copied()
+                    .filter(|&n| d.kind(n) == NodeKind::Element)
+                    .collect();
+                if !elements.is_empty() {
+                    let kids = self.add_children(t, Some(e), child_scope, &elements, false);
+                    self.outlined_mut(t).elems[e.index()].children = kids;
+                }
+            }
             // A list's element children are components of it, each read
             // as a reference to it is (ADR 0041), beside its presentational
             // ones; its text and `$ref`s are pieces its record holds.
@@ -998,7 +1148,12 @@ impl<'a> Outlining<'a> {
                             || self.rd().is_owned_input(n)
                             || (joins && d.kind(n) == NodeKind::Element)
                             || self.rd().is_value_element(component_type, n)
+                            || self.rd().is_value_choice(component_type, el, n)
                             || self.rd().is_spliced_element(component_type, n)
+                            || self
+                                .rd()
+                                .case_member_nodes(&component_type.def().children, n)
+                                .is_some()
                     })
                     .collect();
                 // The elements a member of one of its groups reads as a
@@ -1009,7 +1164,22 @@ impl<'a> Outlining<'a> {
                 if !presentational.is_empty() || !member_values.is_empty() {
                     let mut kids =
                         self.add_children(t, Some(e), child_scope, &presentational, false);
-                    let mut values = self.value_kids(t, component_type, &kids);
+                    let mut values = self.value_kids(t, component_type, el, &kids);
+                    // A choice of members (ADR 0135): never drawn.
+                    values.extend(
+                        kids.iter()
+                            .filter(|k| match **k {
+                                Child::Elem(x) => self
+                                    .rd()
+                                    .case_member_nodes(
+                                        &component_type.def().children,
+                                        self.outlined(t).elems[x.index()].node,
+                                    )
+                                    .is_some(),
+                                _ => false,
+                            })
+                            .cloned(),
+                    );
                     let members = self.add_children(t, Some(e), child_scope, &member_values, false);
                     values.extend(members.iter().cloned());
                     kids.extend(members);
@@ -1081,16 +1251,24 @@ impl<'a> Outlining<'a> {
     /// The elements among `kids`, children of an element of type `owner`,
     /// written where it reads a value (ADR 0113), and those a `<group>`
     /// among them holds, which is its content there (PLACEMENT-1.1).
-    fn value_kids(&self, t: TemplateId, owner: ComponentType, kids: &[Child]) -> Vec<Child> {
+    fn value_kids(
+        &self,
+        t: TemplateId,
+        owner: ComponentType,
+        owner_node: NodeId,
+        kids: &[Child],
+    ) -> Vec<Child> {
         let mut out = Vec::new();
         for k in kids {
             let Child::Elem(x) = *k else { continue };
             let el = &self.outlined(t).elems[x.index()];
-            if self.rd().is_value_element(owner, el.node) {
+            if self.rd().is_value_element(owner, el.node)
+                || self.rd().is_value_choice(owner, owner_node, el.node)
+            {
                 out.push(Child::Elem(x));
             } else if el.component_type.plays(Role::Group) {
                 let children = el.children.clone();
-                out.extend(self.value_kids(t, owner, &children));
+                out.extend(self.value_kids(t, owner, NodeId::NONE, &children));
             }
         }
         out
@@ -1132,16 +1310,54 @@ impl<'a> Outlining<'a> {
             }
             Some(Settle::CollectsByAttr(attr, _)) => {
                 // Written with a reference, it is the attribute's error.
-                let text = match d.attr(el, attr) {
-                    Some(a) => self
-                        .rd()
-                        .attr_text(a)
-                        .ok_or_else(|| Error::BadCollect.at_attr(d.attr_name(a)))?,
+                let (text, written) = match d.attr(el, attr) {
+                    Some(a) => (
+                        self.rd()
+                            .attr_text(a)
+                            .ok_or_else(|| Error::BadCollect.at_attr(d.attr_name(a)))?,
+                        d.attr_name(a).to_string(),
+                    ),
                     None => return Err(Error::BadCollect),
                 };
-                ComponentType::from_tag(text.trim())
-                    .filter(|k| k.copyable())
-                    .ok_or_else(|| Error::BadCollectType(text.trim().into()))?
+                // A tag in another case is a name, applied with a warning for
+                // one release (NAMES-1.1, #3163).
+                let tag = text.trim();
+                let (found, other_case) = match ComponentType::from_tag(tag) {
+                    Some(k) => (Some(k), None),
+                    None => match ComponentType::ALL
+                        .iter()
+                        .filter(|k| !k.def().flags.internal)
+                        .flat_map(|&k| k.def().tags.iter().map(move |&t| (t, k)))
+                        .find(|(t, _)| t.eq_ignore_ascii_case(tag))
+                    {
+                        Some((t, k)) => (Some(k), Some(t)),
+                        None => (None, None),
+                    },
+                };
+                // At the attribute (DIAGNOSTICS-2.4).
+                let component_type = found
+                    .filter(|k| k.copyable() || k.def().flags.gathered_whole)
+                    .ok_or_else(|| Error::BadCollectType(tag.into()).at_attr(&written))?;
+                if let Some(suggestion) = other_case {
+                    let collect = d.str(el).to_string();
+                    let mut warning = Diagnostic::warning(
+                        "doenet-w0197",
+                        Some(el),
+                        format!(
+                            "Names are case-sensitive: write `{written}=\"{suggestion}\"`, not `{written}=\"{tag}\"`, on a `<{collect}>`. It is applied for now, but will be an error in a later release."
+                        ),
+                    );
+                    warning.attribute = Some(written.clone());
+                    warning.args = crate::diagnostics::texts([
+                        ("kind", "value".to_string()),
+                        ("attribute", written.clone()),
+                        ("value", tag.to_string()),
+                        ("suggestion", suggestion.to_string()),
+                        ("componentType", collect),
+                    ]);
+                    self.ar.warnings.push(warning);
+                }
+                component_type
             }
             Some(Settle::ListByEntry(settle)) => {
                 self.lists.push((t, e, settle));
@@ -1157,7 +1373,7 @@ impl<'a> Outlining<'a> {
     /// `splitSymbols`, `functionSymbols` (ADR 0083) and
     /// `parseScientificNotation` (ADR 0104). One written with a
     /// reference is read by default here; its record refuses it.
-    fn math_read(&self, el: NodeId) -> MathRead {
+    pub(super) fn math_read(&self, el: NodeId) -> MathRead {
         let d = self.dast;
         let text = |name: &str| d.attr(el, name).and_then(|a| self.rd().attr_text(a));
         let opts = crate::sym::ParseOpts {
@@ -1263,6 +1479,42 @@ impl<'a> Outlining<'a> {
                         mark_read(d, n);
                         continue;
                     }
+                    if let Some(o) = owner
+                        && ComponentType::from_tag(tag)
+                            .is_some_and(|ty| ty.def().machinery == Some(Machinery::Choice))
+                        && let o_node = self.outlined(t).elems[o.index()].node
+                        && o_node != NodeId::NONE
+                        && ComponentType::from_tag(d.str(o_node)).is_some_and(|ty| {
+                            matches!(ty.def().settle, Some(Settle::FromMathText(_)))
+                        })
+                    {
+                        self.math_choices.insert(n, o_node);
+                    }
+                    // A `<shuffle>` or a `<sort>` among a choice input's
+                    // choices orders them: its choices are the input's
+                    // own, and the input reads the order from where they
+                    // are written (#3694).
+                    if matches!(tag, "shuffle" | "sort")
+                        && owner.is_some_and(|o| {
+                            self.outlined(t).elems[o.index()]
+                                .component_type
+                                .plays(Role::ImplicitChoiceInput)
+                        })
+                    {
+                        let names: Vec<String> =
+                            d.attrs(n).map(|a| d.attr_name(a).to_string()).collect();
+                        for name in names {
+                            d.attr(n, &name);
+                        }
+                        kids.extend(self.add_children(
+                            t,
+                            owner,
+                            name_scope,
+                            d.children(n),
+                            keep_blank,
+                        ));
+                        continue;
+                    }
                     kids.push(Child::Elem(self.add_elem(t, n, name_scope)));
                 }
                 // Among the children of a type that does not keep it,
@@ -1331,7 +1583,7 @@ impl<'a> Outlining<'a> {
         let mut at = parent;
         loop {
             if at == ROOT_SCOPE {
-                return false;
+                return self.in_member_choice(t);
             }
             let Some(el) = self.outlined(t).elems.get(at.index()) else {
                 return false;
@@ -1373,6 +1625,25 @@ impl<'a> Outlining<'a> {
                     .any(|g| g.types.contains(&ty));
             return owns || lends;
         }
+    }
+
+    /// Whether template `t` is a case of a choice of members (ADR 0135),
+    /// whose members its owner reads: `<point><conditionalContent><case
+    /// condition="$b"><constrainToGrid/></case></conditionalContent>
+    /// </point>`.
+    fn in_member_choice(&self, t: TemplateId) -> bool {
+        let Some((pt, pe)) = self.outlined(t).parent else {
+            return false;
+        };
+        let choice = &self.outlined(pt).elems[pe.index()];
+        let holder = choice.name_scope;
+        if holder == ROOT_SCOPE || choice.node == NodeId::NONE {
+            return false;
+        }
+        let owner = self.outlined(pt).elems[holder.index()].component_type;
+        self.rd()
+            .case_member_nodes(&owner.def().children, choice.node)
+            .is_some()
     }
 
     /// `doenet-w0107` for children `tags` that only their owner uses, left
@@ -1424,6 +1695,58 @@ impl<'a> Outlining<'a> {
     }
 }
 
+/// Check nested `<document>` `n`'s `lang`: none, or the language of the
+/// nearest `<document>` around it, which it then reads as its own. Another
+/// would be content in a language the core's words are not in (it has one
+/// set, the host's or the root's): refused rather than shown in the wrong
+/// language. Written around nothing (the host's language, unknown at
+/// compile), a language of its own is refused as well.
+fn nested_document_lang(d: &Dast, n: NodeId) -> Result<()> {
+    let lang_of = |k: NodeId| -> Option<String> {
+        let a = d.attr(k, "lang")?;
+        let text: String = d
+            .attr_children(a)
+            .iter()
+            .filter(|&&c| d.kind(c) == NodeKind::Text)
+            .map(|&c| d.str(c))
+            .collect();
+        let text = text.trim().to_ascii_lowercase();
+        (!text.is_empty()).then_some(text)
+    };
+    let Some(own) = lang_of(n) else {
+        return Ok(());
+    };
+    // The documents around `n`, outermost first, found from the root.
+    fn path_to(d: &Dast, at: NodeId, n: NodeId, docs: &mut Vec<NodeId>) -> bool {
+        if at == n {
+            return true;
+        }
+        let is_doc = at != Dast::ROOT && d.kind(at) == NodeKind::Element && d.str(at) == "document";
+        if is_doc {
+            docs.push(at);
+        }
+        for &k in d.children(at) {
+            if path_to(d, k, n, docs) {
+                return true;
+            }
+        }
+        if is_doc {
+            docs.pop();
+        }
+        false
+    }
+    let mut docs = Vec::new();
+    path_to(d, Dast::ROOT, n, &mut docs);
+    let around = docs.iter().rev().find_map(|&k| lang_of(k));
+    if around.as_deref() == Some(own.as_str()) {
+        return Ok(());
+    }
+    Err(Error::Unsupported(
+        "a nested document's lang must match its parent's; per-section languages are not supported yet"
+            .into(),
+    ))
+}
+
 /// Mark every attribute of element `n` and of the elements inside it read:
 /// an element left out is not made, so the unread-attribute check doesn't
 /// report what it writes.
@@ -1455,4 +1778,40 @@ fn is_ancestor(tpl: &Outlined, o: ElemId, mut scope: ElemId) -> bool {
         }
         scope = tpl.elems[scope.index()].name_scope;
     }
+}
+
+/// The references to a `<description>` (`$d`) in `dast`, told from the
+/// source: one name, no index or prop, every element of that name a
+/// `<description>` (#4134). Nothing is allocated for a source with no
+/// named `<description>`.
+fn description_refs(dast: &Dast) -> crate::fx::HashSet<NodeId> {
+    let literal_name = |n: NodeId| -> Option<&str> {
+        let a = dast.attr_peek(n, "name")?;
+        match dast.attr_children(a) {
+            [c] if dast.kind(*c) == NodeKind::Text => Some(dast.str(*c).trim()),
+            _ => None,
+        }
+    };
+    let elements = || NodeId::below(dast.len()).filter(|&n| dast.kind(n) == NodeKind::Element);
+    let mut names: crate::fx::HashSet<&str> = elements()
+        .filter(|&n| dast.str(n) == "description")
+        .filter_map(literal_name)
+        .collect();
+    if names.is_empty() {
+        return Default::default();
+    }
+    for n in elements() {
+        if dast.str(n) != "description"
+            && let Some(name) = literal_name(n)
+        {
+            names.remove(name);
+        }
+    }
+    NodeId::below(dast.len())
+        .filter(|&m| {
+            dast.kind(m) == NodeKind::Macro
+                && !dast.macro_has_index(m)
+                && matches!(dast.macro_path(m), &[name] if names.contains(dast.strings.get(name)))
+        })
+        .collect()
 }

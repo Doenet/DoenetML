@@ -35,7 +35,8 @@
 //! | `Wrap`                   | (x, lo, hi) → x wrapped into [lo, hi) | projection: the requested value wrapped, written to x                | x                 |
 //! | `Pair{by, dim}`          | (P, Q) → (A, B), by [`PairBy`]        | each coordinate apart: a point and an offset keep the offset unless  | P, Q              |
 //! |                          |                                       | the far point is asked; a midpoint and an offset move both ends; two |                   |
-//! |                          |                                       | points (`Mirror`, `Points`) are written as one point group           |                   |
+//! |                          |                                       | points (`Mirror`, `Points`) are written as one point group; corners  |                   |
+//! |                          |                                       | (`Corner`, `CornerMirror`) keep the end not asked                    |                   |
 //! | `Extent`                 | (a, b) → the distance from a to b     | both ends about their midpoint, the order kept, a negative size 0    | a, b              |
 //! | `Span`                   | (lo, hi) → hi − lo                    | both ends about their midpoint; refused for a size not finite and    | lo, hi            |
 //! |                          |                                       | positive                                                             |                   |
@@ -43,8 +44,8 @@
 //! | `PolygonMeasures{n}`     | n vertices → perimeter and area       | none: a polygon's measures are not set by a request                  | none              |
 //! | `Attract`                | (P, Q, t) → Q when P is within t of   | projection: the requested point written to P, attracted when read    | P                 |
 //! |                          | it, else P                            |                                                                      |                   |
-//! | `SegmentPolar`           | (P, m, L, t) → the two ends: P at t   | an end alone translates; the second end sets m and L from the ends,  | P, m, L           |
-//! |                          | along them, L·dir(m) apart            | P the point at t                                                     |                   |
+//! | `SegmentPolar`           | (P, m, L, t) → the two ends: P at t   | the ends asked, the other held, set m and L from the ends, P the     | P, m, L           |
+//! |                          | along them, L·dir(m) apart            | point at t                                                           |                   |
 //! | `SegmentMirror`          | (A, M, t) → A and the end that puts M | each end asked moves, the other held: A the first, M the point at t  | A, M              |
 //! |                          | at t along them                       |                                                                      |                   |
 //! | `SegmentMeasures`        | (P1, P2) → the slope and length       | slope: turn about the midpoint, the length kept; length: scale about | P1, P2            |
@@ -166,6 +167,15 @@ pub enum PairBy {
     /// `A = P`, `B = Q`: two given points (a rectangle's opposite
     /// corners), which a request moves as one point group.
     Points,
+    /// [`PairBy::Offset`] whose ends are corners (a rectangle's corner
+    /// and size): a request on one end alone keeps the other, the offset
+    /// following, as the current core's rectangle holds the opposite
+    /// corner (#3369); on both, the offset is kept.
+    Corner,
+    /// [`PairBy::Mirror`] whose ends are corners (a rectangle's corner
+    /// and center): a request on one end alone keeps the other, the
+    /// midpoint following (#3369).
+    CornerMirror,
 }
 
 /// Which of the two angles at a vertex a [`VecOp::AngleAt`] gives, as
@@ -352,10 +362,11 @@ pub enum VecOp {
     /// Inputs (px, py, m, L, t); outputs a segment's two ends, `P - t L
     /// dir(m)` and `P + (1 - t) L dir(m)`: `P` the point at `t` along it
     /// (an end, or a midpoint), `m` its slope and `L` its signed length
-    /// (`dir(m)` points right, up or down when vertical). A request on the
-    /// first end alone translates it; one on the second writes the slope
-    /// and signed length the asked ends have, and `P` where it sits on
-    /// them, as the current core's `<lineSegment slope length>` does.
+    /// (`dir(m)` points right, up or down when vertical). A request on
+    /// either end or both, an end not asked held where it is (#3369),
+    /// writes the slope and signed length the ends have, and `P` where it
+    /// sits on them, as the current core's `<lineSegment slope length>`
+    /// does.
     SegmentPolar,
     /// Inputs (ax, ay, mx, my, t); outputs a segment's two ends, `A` and
     /// `A + (M - A) / t`, so `M` is the point at `t` along it, as the
@@ -554,6 +565,15 @@ pub enum VecOp {
         /// How many excluded values follow `length`.
         n_exclude: u8,
     },
+    /// Inputs: a value computed, the value written over it (the missing
+    /// value while none is), two keys it was written at, and the two keys
+    /// now; output the value written while the keys are those it was
+    /// written at, else the value computed. A structural sequence's entry
+    /// with `fixed` written, keyed by its `from` and `step`, whose written
+    /// value is gone once its values move, as the current core's
+    /// replacements are (#3799); a select's draw, keyed by the draw (#3892).
+    /// Inverse: a value asked for is written, with the keys it lands at.
+    SequenceWritten,
     /// Inputs `edges` cut points then `values` values; outputs how many
     /// of the values fall in each of the `edges - 1` bins between them
     /// (`<binCounts>`, ADR 0078), as the current core's
@@ -597,8 +617,8 @@ pub fn sequence_parameters(
 ) -> Option<(f64, f64, f64)> {
     // The count of a run from `a` to `b` by `s`: a ratio floating point
     // leaves just short of a whole number is that number, as
-    // [`sequence_count`] counts it (CHOICES-1.3, #3799).
-    let count = |a: f64, b: f64, s: f64| ((b - a) / s + 1e-10).floor() + 1.0;
+    // [`sequence_count`] counts it (CHOICES-2.5, #3799).
+    let count = |a: f64, b: f64, s: f64| sequence_count(a, s, b);
     // A length is a whole number, rounded as an integer attribute is
     // (ATTRIBUTES-1.1, #3799).
     let length = length.map(|l| {
@@ -612,8 +632,20 @@ pub fn sequence_parameters(
         (None, None) => (1.0, step.unwrap_or(1.0), length.unwrap_or(10.0)),
         (None, Some(to)) => {
             let step = step.unwrap_or(1.0);
+            let counted = length.is_none();
             let length = length.unwrap_or_else(|| count(1.0, to, step));
-            (to - step * (length - 1.0), step, length)
+            let mut from = to - step * (length - 1.0);
+            // Counted back from `to` toward 1, the first value is not
+            // before 1, where floating point can leave it when the count
+            // was rounded up (CHOICES-2.5): the last is `to`
+            // ([`sequence_last`]).
+            if counted
+                && length >= 2.0
+                && ((step > 0.0 && from < 1.0) || (step < 0.0 && from > 1.0))
+            {
+                from = 1.0;
+            }
+            (from, step, length)
         }
         (Some(from), None) => (from, step.unwrap_or(1.0), length.unwrap_or(10.0)),
         (Some(from), Some(to)) => match (step, length) {
@@ -623,6 +655,56 @@ pub fn sequence_parameters(
             (Some(_), Some(_)) => return None,
         },
     })
+}
+
+/// The last value of a sequence of numbers when it isn't `from + step
+/// (length - 1)` as computed, as the current core's `lastValueOf` gives
+/// it: `to`, when the count was rounded up to a whole number or that
+/// computation goes past `to` (CHOICES-2.5: a count rounded up ends at
+/// `to` exactly, `from="0" to="0.3" step="0.1"` ends at 0.3, not
+/// 0.30000000000000004); None otherwise, and for a run of whole numbers
+/// from a `from` written, whose values are exact. `given` are the
+/// parameters as written, `(from, step, length)` what
+/// [`sequence_parameters`] made of them.
+pub fn sequence_last(
+    given: (Option<f64>, Option<f64>, Option<f64>, Option<f64>),
+    (from, step, length): (f64, f64, f64),
+) -> Option<f64> {
+    let (from_given, to, step_given, length_given) = given;
+    let to = to?;
+    if length.is_nan() || length < 2.0 {
+        return None;
+    }
+    // The count as computed, when the length is that count rounded.
+    let count = match (from_given, step_given, length_given) {
+        (_, _, Some(_)) => None,
+        (Some(f), Some(s), None) => Some((to - f) / s + 1.0),
+        (Some(f), None, None) => Some(to - f + 1.0),
+        (None, s, None) => Some((to - 1.0) / s.unwrap_or(1.0) + 1.0),
+    };
+    let rounded_up = count.is_some_and(|c| length > c.floor());
+    let computed = from + step * (length - 1.0);
+    let safe = |v: f64| v.fract() == 0.0 && v.abs() <= 9_007_199_254_740_991.0;
+    if from_given.is_some() && safe(from) && safe(step) && safe(computed) {
+        return None;
+    }
+    let past = (step > 0.0 && computed > to) || (step < 0.0 && computed < to);
+    (rounded_up || past).then_some(to)
+}
+
+/// Value `k` (from 0) of `from, from + step, ..., to`, `count` of them:
+/// `from + step k`, but the last [`sequence_last`]'s, `to` where the count
+/// was rounded up or the computation passes it, as a `<sequence>`'s.
+pub(crate) fn sequence_value_at(from: f64, step: f64, to: f64, count: f64, k: u64) -> f64 {
+    if k as f64 == count - 1.0
+        && let Some(last) = sequence_last(
+            (Some(from), Some(to), Some(step), None),
+            (from, step, count),
+        )
+    {
+        return last;
+    }
+    from + step * k as f64
 }
 
 /// The numbers `from, from + step, ...`, `length` of them, less those
@@ -635,13 +717,29 @@ pub fn sequence_values(
     length: f64,
     exclude: &[f64],
 ) -> impl Iterator<Item = f64> + '_ {
+    sequence_values_to(from, step, length, None, exclude)
+}
+
+/// [`sequence_values`], the last of them `last` when it is given
+/// ([`sequence_last`]).
+pub fn sequence_values_to(
+    from: f64,
+    step: f64,
+    length: f64,
+    last: Option<f64>,
+    exclude: &[f64],
+) -> impl Iterator<Item = f64> + '_ {
     let length = if length.is_finite() && length >= 0.0 && length.fract() == 0.0 {
         length as usize
     } else {
         0
     };
     (0..length)
-        .map(move |k| if k == 0 { from } else { from + step * k as f64 })
+        .map(move |k| match last {
+            Some(last) if k + 1 == length => last,
+            _ if k == 0 => from,
+            _ => from + step * k as f64,
+        })
         .filter(move |v| {
             !exclude
                 .iter()
@@ -961,6 +1059,13 @@ pub enum Reduction {
     MatchingCredit {
         /// Partial credit, one share per premise (`matchPartial`).
         partial: bool,
+    },
+    /// A `<cardSort>`'s grading, as the current core's
+    /// `calculateCardSortCredit`, over a pair per card in the order
+    /// written (its pile, its key group): see `program/card_sort.rs`.
+    CardSort {
+        /// What it gives.
+        out: super::card_sort::CardSortOut,
     },
 }
 
@@ -1410,6 +1515,7 @@ impl Reduction {
             Reduction::ParsonsCredit { needed } => parsons_credit(needed, inp),
             Reduction::PretzelCredit { circuit } => pretzel_credit(circuit, inp),
             Reduction::MatchingCredit { partial } => matching_credit(partial, inp),
+            Reduction::CardSort { out } => super::card_sort::card_sort(out, inp),
             Reduction::AwardCredited { k, j } => {
                 let (n, rest) = award_count(k, inp);
                 match award_rank(n, j, rest) {
@@ -1496,10 +1602,30 @@ pub(super) fn wrap_periodic(x: f64, lo: f64, hi: f64) -> f64 {
     lo + crate::program::scalar::modulo(x - lo, hi - lo)
 }
 
-/// How many values `from, from + step, ..., to` holds, as a pick counts
-/// them: a whole number, below 1 when the sequence is empty.
+/// How many values `from, from + step, ..., to` holds, as every sequence
+/// counts them (CHOICES-2.5, the current core's `sequenceLengthOf`): the
+/// count `(to - from) / step + 1` rounded down, except that one floating
+/// point leaves just below a whole number is that number, within
+/// `8 ε max(|from|, |to|) / |step|` (none when all three are whole
+/// numbers), after `1e-14` of it is added: `from="1000" to="1000.3"
+/// step="0.1"` has 4 values, `to="2.9999999999"` from 1 has 2. A whole
+/// number, below 1 when the sequence is empty.
 pub fn sequence_count(from: f64, step: f64, to: f64) -> f64 {
-    ((to - from) / step + 1e-10).floor() + 1.0
+    let safe = |v: f64| v.fract() == 0.0 && v.abs() <= 9_007_199_254_740_991.0;
+    let tolerance = if safe(from) && safe(to) && safe(step) {
+        0.0
+    } else {
+        let t = 8.0 * f64::EPSILON * from.abs().max(to.abs()) / step.abs();
+        if t.is_finite() { t } else { 0.0 }
+    };
+    let counted = ((to - from) / step + 1.0) * (1.0 + 1e-14);
+    let length = counted.floor();
+    let shortfall = length + 1.0 - counted;
+    if shortfall < 0.5 && shortfall <= tolerance {
+        length + 1.0
+    } else {
+        length
+    }
 }
 
 /// The fewest values `from, from + step, ..., to` holds for parameters in
@@ -1576,7 +1702,7 @@ fn sequence_pick(draw: f64, from: f64, step: f64, to: f64, excludes: &[f64]) -> 
         return f64::NAN;
     }
     if let Some(k) = forced_picks(draw, 1, count as u64) {
-        return from + step * k[0] as f64;
+        return sequence_value_at(from, step, to, count, k[0]);
     }
     let mut out: Vec<u64> = excludes
         .iter()
@@ -1596,7 +1722,7 @@ fn sequence_pick(draw: f64, from: f64, step: f64, to: f64, excludes: &[f64]) -> 
             k += 1;
         }
     }
-    from + step * k as f64
+    sequence_value_at(from, step, to, count, k)
 }
 
 /// The `i`-th number in `[0, 1)` of the stream a draw seeds: the draw
@@ -1936,7 +2062,12 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
             excluded.dedup();
             let pick = |draw: f64| {
                 let picks = pick_positions(draw, count as u64, &excluded, n, replace)?;
-                Some(picks.into_iter().map(|k| from + step * k as f64).collect())
+                Some(
+                    picks
+                        .into_iter()
+                        .map(|k| sequence_value_at(from, step, to, count, k))
+                        .collect(),
+                )
             };
             avoiding(valid, draw, avoid, combos, pick, order, out);
         }
@@ -2286,6 +2417,7 @@ impl VecOp {
             VecOp::SequenceParams { given } => given.count_ones() as usize,
             VecOp::SequenceCount { n_exclude } => 3 + n_exclude as usize,
             VecOp::SequenceEntry { n_exclude } => 4 + n_exclude as usize,
+            VecOp::SequenceWritten => 6,
             VecOp::BinCounts { edges, values, .. } => edges as usize + values as usize,
             VecOp::Constrain { n_in } => n_in as usize,
         }
@@ -2316,6 +2448,7 @@ impl VecOp {
             | VecOp::Moments { .. } => 0,
             VecOp::Choose { n } => first(n as usize + 1) & !1,
             VecOp::Clamp | VecOp::Wrap => 1,
+            VecOp::SequenceWritten => 0b1110,
             VecOp::Centroid { n } => first(2 * n as usize),
             VecOp::Pair { dim, .. } => first(2 * dim as usize),
             VecOp::RegularFrame { .. } => first(4),
@@ -2351,7 +2484,14 @@ impl VecOp {
                 let (j, b) = (k % d, k >= d);
                 let (p, q) = (1u64 << j, 1u64 << (d + j));
                 match (by, b) {
-                    (PairBy::Offset | PairBy::Mirror | PairBy::Points, false) => p,
+                    (
+                        PairBy::Offset
+                        | PairBy::Mirror
+                        | PairBy::Points
+                        | PairBy::Corner
+                        | PairBy::CornerMirror,
+                        false,
+                    ) => p,
                     (PairBy::Back, true) => p,
                     (PairBy::Points, true) => q,
                     _ => p | q,
@@ -2384,8 +2524,8 @@ impl VecOp {
                 _ => Range::Top,
             },
             // A value from `from` toward `to`: between them, given a step
-            // of one sign, past `to` by no more than the tolerance its
-            // count allows; with a step that may be 0, NaN.
+            // of one sign, the last never past `to` (`sequence_value_at`);
+            // with a step that may be 0, NaN.
             VecOp::SequencePick { n_exclude } => match inputs {
                 // NaN unless every sequence holds a value its excludes
                 // leave.
@@ -2395,11 +2535,11 @@ impl VecOp {
                     Range::Top
                 }
                 [_, from, step, to, ..] => match (*from, *step, *to) {
-                    (Range::Span(f, _), Range::Span(lo, hi), Range::Span(_, t)) if lo > 0.0 => {
-                        Range::span(f, t + hi * 1e-9)
+                    (Range::Span(f, _), Range::Span(lo, _), Range::Span(_, t)) if lo > 0.0 => {
+                        Range::span(f, t)
                     }
-                    (Range::Span(_, f), Range::Span(lo, hi), Range::Span(t, _)) if hi < 0.0 => {
-                        Range::span(t + lo * 1e-9, f)
+                    (Range::Span(_, f), Range::Span(_, hi), Range::Span(t, _)) if hi < 0.0 => {
+                        Range::span(t, f)
                     }
                     _ => Range::Top,
                 },
@@ -2483,7 +2623,7 @@ impl VecOp {
             VecOp::DomainRange => 2,
             VecOp::DomainHull { .. } => 4,
             VecOp::SequenceParams { .. } => 3,
-            VecOp::SequenceCount { .. } | VecOp::SequenceEntry { .. } => 1,
+            VecOp::SequenceCount { .. } | VecOp::SequenceEntry { .. } | VecOp::SequenceWritten => 1,
             VecOp::BinCounts { edges, .. } => (edges as usize).saturating_sub(1),
             VecOp::Constrain { .. } => 3,
         }
@@ -2507,6 +2647,7 @@ impl VecOp {
             | VecOp::SequenceParams { .. }
             | VecOp::SequenceCount { .. }
             | VecOp::SequenceEntry { .. }
+            | VecOp::SequenceWritten
             | VecOp::BinCounts { .. }
             | VecOp::Constrain { .. }
             | VecOp::Intersect { .. } => false,
@@ -2528,6 +2669,7 @@ impl VecOp {
                     | Reduction::ParsonsCredit { .. }
                     | Reduction::PretzelCredit { .. }
                     | Reduction::MatchingCredit { .. }
+                    | Reduction::CardSort { .. }
             ),
             _ => true,
         }
@@ -2641,6 +2783,11 @@ impl VecOp {
             }
             VecOp::Reduce { op, n } => out[0] = op.eval(&inp[..n as usize]),
             VecOp::Wrap => out[0] = wrap_periodic(inp[0], inp[1], inp[2]),
+            VecOp::SequenceWritten => {
+                let same = |a: f64, b: f64| a.to_bits() == b.to_bits();
+                let kept = !inp[1].is_nan() && same(inp[2], inp[4]) && same(inp[3], inp[5]);
+                out[0] = if kept { inp[1] } else { inp[0] };
+            }
             VecOp::Pair { by, dim } => {
                 let d = dim as usize;
                 for j in 0..d {
@@ -3016,16 +3163,12 @@ impl VecOp {
             }
             VecOp::SegmentPolar => {
                 let t = inp[4];
+                // One end asked alone holds the other where it is, as the
+                // current core's segment does (#3369).
                 let (e1, e2) = ([want(0), want(1)], [want(2), want(3)]);
-                let next = if desired[2].is_none() && desired[3].is_none() {
-                    // The first end alone: the segment translates.
-                    let [x1, y1, ..] = segment_polar(&inp[..5]);
-                    [inp[0] + e1[0] - x1, inp[1] + e1[1] - y1, inp[2], inp[3]]
-                } else {
-                    let (m, l) = slope_and_signed_length(e1, e2, inp[2]);
-                    let p = [e1[0] + t * (e2[0] - e1[0]), e1[1] + t * (e2[1] - e1[1])];
-                    [p[0], p[1], m, l]
-                };
+                let (m, l) = slope_and_signed_length(e1, e2, inp[2]);
+                let p = [e1[0] + t * (e2[0] - e1[0]), e1[1] + t * (e2[1] - e1[1])];
+                let next = [p[0], p[1], m, l];
                 if !next[0].is_finite() || !next[1].is_finite() || next[3].is_nan() {
                     return false;
                 }
@@ -3152,6 +3295,15 @@ impl VecOp {
                 }
                 _ => false,
             },
+            VecOp::SequenceWritten => match desired[0] {
+                Some(d) if !d.is_nan() => {
+                    out.write(inputs[1], d);
+                    out.write(inputs[2], inp[4]);
+                    out.write(inputs[3], inp[5]);
+                    true
+                }
+                _ => false,
+            },
             VecOp::Wrap => match desired[0].map(|d| wrap_periodic(d, inp[1], inp[2])) {
                 Some(x) if !x.is_nan() => {
                     out.write(inputs[0], x);
@@ -3185,6 +3337,9 @@ impl VecOp {
                         PairBy::Mirror => (a, if asked_b { (a + b) / 2.0 } else { q }),
                         PairBy::Center => ((a + b) / 2.0, b - a),
                         PairBy::Points => (a, b),
+                        // `want` of an end not asked is where it is.
+                        PairBy::Corner => (a, b - a),
+                        PairBy::CornerMirror => (a, (a + b) / 2.0),
                     };
                     next[j] = np;
                     next[d + j] = nq;
@@ -3194,7 +3349,8 @@ impl VecOp {
                     // against a constrained one keeps the other's place
                     // relative to it, as the current core's movePolygon
                     // does; a point and an offset move apart.
-                    let together = matches!(by, PairBy::Mirror | PairBy::Points);
+                    let together =
+                        matches!(by, PairBy::Mirror | PairBy::Points | PairBy::CornerMirror);
                     let [a, b, c, d4, ..] = next;
                     return write_points(inputs, inp, &[a, b, c, d4], together, out);
                 }
@@ -3379,9 +3535,9 @@ fn write_points(
 /// One coordinate of a [`VecOp::Pair`]'s two outputs from its inputs'.
 fn pair(by: PairBy, p: f64, q: f64) -> (f64, f64) {
     match by {
-        PairBy::Offset => (p, p + q),
+        PairBy::Offset | PairBy::Corner => (p, p + q),
         PairBy::Back => (p - q, p),
-        PairBy::Mirror => (p, 2.0 * q - p),
+        PairBy::Mirror | PairBy::CornerMirror => (p, 2.0 * q - p),
         PairBy::Center => (p - q / 2.0, p + q / 2.0),
         PairBy::Points => (p, q),
     }
@@ -4320,6 +4476,14 @@ mod writes {
                 by: PairBy::Points,
                 dim: 2,
             },
+            VecOp::Pair {
+                by: PairBy::Corner,
+                dim: 1,
+            },
+            VecOp::Pair {
+                by: PairBy::CornerMirror,
+                dim: 2,
+            },
             VecOp::Extent,
             VecOp::Span,
             VecOp::AngleAt {
@@ -4478,6 +4642,7 @@ mod writes {
             VecOp::SequenceParams { given: 0b0110 },
             VecOp::SequenceCount { n_exclude: 1 },
             VecOp::SequenceEntry { n_exclude: 1 },
+            VecOp::SequenceWritten,
             VecOp::BinCounts {
                 edges: 3,
                 values: 2,
@@ -4625,6 +4790,7 @@ mod writes {
             | VecOp::SequenceParams { .. }
             | VecOp::SequenceCount { .. }
             | VecOp::SequenceEntry { .. }
+            | VecOp::SequenceWritten
             | VecOp::BinCounts { .. } => (0..op.n_out()).map(|k| vec![k]).collect(),
             VecOp::Constrain { .. } => points(1).collect(),
         }
@@ -4632,7 +4798,9 @@ mod writes {
 
     /// A pick with nothing excluded is the draw a pick made before it was
     /// an instruction (ADR 0037): `from + step * k`, `k` the draw scaled by
-    /// the count, so every pick a seed gave is the one it gives.
+    /// the count, so every pick a seed gave is the one it gives; but the
+    /// last of a sequence whose computation passes `to` is `to`
+    /// (CHOICES-2.5: 0.3, not 0.30000000000000004).
     #[test]
     fn a_sequence_pick_is_the_draw_scaled_by_the_count() {
         let params = [
@@ -4654,7 +4822,12 @@ mod writes {
                 };
                 let draw = (h >> 11) as f64 / (1u64 << 53) as f64;
                 let k = ((h >> 11) as f64 / (1u64 << 53) as f64 * count as u32 as f64) as u32;
-                let before = from + step * k.min(count as u32 - 1) as f64;
+                let k = k.min(count as u32 - 1);
+                let before = if (from, step, to) == (0.0, 0.1, 0.3) && k == 3 {
+                    0.3
+                } else {
+                    from + step * k as f64
+                };
                 let mut out = [0.0];
                 VecOp::SequencePick { n_exclude: 0 }.eval(&[draw, from, step, to], &mut out);
                 assert_eq!(

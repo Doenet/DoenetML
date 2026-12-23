@@ -89,16 +89,12 @@ expectedFailures:
             - 'after the load: no warning at "vertices='
     cells:
         ref: "#4070, #3441, #2989, #4072"
-        reason: "an error at the whole tag for the number and for the third coordinate, neither polyline made, and the symbol NaN with a warning at the whole tag"
+        reason: "the symbol is NaN with a warning at the whole tag, and the third coordinate an error at the whole tag, the polyline not made"
         fails:
-            - "after the load: renders a: it is not drawn"
-            - "after the load: $a.numVertices is"
             - "after the load: $b.vertices[2] is"
             - "after the load: $d.numDimensions is"
             - "after the load: $d.vertices[1][3] is"
-            - 'after the load: no error at "vertices='
             - 'after the load: no warning at "vertices='
-            - 'after the load: unexpected error cells-bad-math at "<polyline name=\"a\"'
             - 'after the load: unexpected warning cells-point-not-numerical at "<polyline name=\"b\"'
             - 'after the load: unexpected error cells-bad-math at "<polyline name=\"d\"'
 ```
@@ -150,16 +146,6 @@ steps:
               g2.pg: { vertices: [[1, 2], [-1, 5], [-2, 7], [3, -5], [-4, -3]] }
               g3.pg: { vertices: [[1, 2], [-1, 5], [-2, 7], [3, -5], [-4, -3]] }
 expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "vertices gives one coordinate, not points"
-        fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
-            - "after the load: p3 shows"
-            - "after step 1 (typeMath): p1 shows"
-            - "after step 1 (typeMath): p2 shows"
-            - "after step 1 (typeMath): p3 shows"
     js:
         ref: "#4408"
         reason: "a vertex with a blank coordinate is sent with both coordinates null"
@@ -206,13 +192,6 @@ steps:
       expect:
           references:
               - { ref: $c.length, value: 11 }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "vertices gives one coordinate, not points"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $c.vertices[2] is"
 ```
 
 ```yaml case
@@ -321,16 +300,6 @@ expect:
     showsOf:
         - { name: pa, shows: "thick blue | thick blue polyline" }
         - { name: pb, shows: "red polyline" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the style descriptions are unknown properties: an error box for each"
-        fails:
-            - "after the load: pa shows"
-            - "after the load: pb shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescriptionWithNoun"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescriptionWithNoun"'
 ```
 
 ## Drawing
@@ -356,12 +325,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "filled is an unsupported attribute: an error at the whole tag, not at the attribute"
-        fails:
-            - 'after the load: no error at "filled"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<polyline name=\"c\" filled'
 ```
 
 ### polyline.label: a polyline's label, and no `label` attribute

@@ -1,0 +1,54 @@
+//! What a selection reads from elsewhere: its excludes and its
+//! combinations, from lists, texts and numbers (#3892).
+
+mod common;
+use common::*;
+
+/// A combination or an exclude read from a list's entries or a text is
+/// the numbers it holds (#3892): `($ec)` and `$ec` of `<list>1 2</list>`
+/// leave `2, 1` alone, and `exclude="$ec"` of `<list>1 3</list>` leaves 2.
+#[test]
+fn combinations_and_excludes_read_from_a_list_are_its_numbers() {
+    for seed in 0..8 {
+        let doc = cells_core::testing::test_utils::load_with_seed(
+            r#"<list name="ec">1 2</list><list name="ex">1 3</list><text name="t1">1</text>
+               <p name="a"><selectFromSequence from="1" to="2" numToSelect="2" excludeCombinations="($ec)"/></p>
+               <p name="b"><selectFromSequence from="1" to="2" numToSelect="2" excludeCombinations="$ec"/></p>
+               <p name="c"><selectFromSequence from="1" to="2" numToSelect="2" excludeCombinations="($t1 2)"/></p>
+               <p name="d"><selectFromSequence from="1" to="3" exclude="$ex"/></p>"#,
+            seed,
+        )
+        .unwrap();
+        let shows = |name| doc.rendered_text(doc.resolve_path(name).unwrap());
+        assert_eq!(shows("a"), "2, 1", "seed {seed}");
+        assert_eq!(shows("b"), "2, 1", "seed {seed}");
+        assert_eq!(shows("c"), "2, 1", "seed {seed}");
+        assert_eq!(shows("d"), "2", "seed {seed}");
+    }
+}
+
+/// A value drawn with `fixed` written takes a write while `fixed` is
+/// false, kept through a reload; one without holds it (INHERITANCE-2.3,
+/// #3892).
+#[test]
+fn a_value_drawn_with_fixed_written_takes_a_write_while_it_is_false() {
+    const SRC: &str = r#"<booleanInput name="f"/>
+<p><selectFromSequence name="a" from="5" to="5"/> <selectFromSequence name="b" from="6" to="6" fixed="$f"/> <selectFromSequence name="c" from="1" to="1" numToSelect="2" withReplacement fixed="false"/></p>
+<mathInput name="ma">$a</mathInput><mathInput name="mb">$b</mathInput><mathInput name="mc" bindValueTo="$c[2]"/>"#;
+    let write = |doc: &mut cells_core::Document, name: &str, v: f64| {
+        doc.request(&[req(doc, name, "value", v)]);
+    };
+    let mut doc = cells_core::testing::test_utils::load_unpruned(SRC).unwrap();
+    write(&mut doc, "ma", 9.0);
+    write(&mut doc, "mb", 8.0);
+    write(&mut doc, "mc", 7.0);
+    let shown = |doc: &cells_core::Document| [text(doc, "a"), text(doc, "b"), text(doc, "c")];
+    assert_eq!(shown(&doc), ["5", "8", "1, 7"]);
+    set(&mut doc, "f", "value", 1.0);
+    write(&mut doc, "mb", 3.0);
+    assert_eq!(text(&doc, "b"), "8");
+    let saved = doc.save_state();
+    let mut fresh = cells_core::testing::test_utils::load_unpruned(SRC).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(shown(&fresh), ["5", "8", "1, 7"]);
+}

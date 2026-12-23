@@ -42,7 +42,18 @@ component! {
         numTrials: by_planner,
         probability: by_planner,
         // Attributes read back as the current core shows them (ADR 0124).
+        // The range of a uniform distribution, as the current core reads
+        // it back: a description of the distribution as a whole (LISTS-2.3).
+        from: echo("0"),
+        to: echo("1"),
+        step: echo("1"),
         r#type: echo_choice(&["uniform", "discreteuniform=discreteUniform", "gaussian", "lognormal=logNormal", "normalmixture=normalMixture", "hypergeometric", "binomial", "poisson"]),
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     list {
         names: [numbers, values],
@@ -497,19 +508,39 @@ pub(super) fn plan_draws_avoiding(
     };
     let n_exclude = byte(excludes.len());
     let draw = (n > 0).then(|| wiring.draw(on));
+    // Which of them a sampler draws again for when they change (#3011):
+    // those not written as a constant.
+    let read: Vec<bool> = params
+        .iter()
+        .chain(&excludes)
+        .map(|s| !s.gives_document_constant())
+        .collect();
+    let excludes: Vec<Source> = excludes
+        .into_iter()
+        .map(|s| ctx.as_number(&mut wiring, s))
+        .collect();
     let inputs: Vec<Port> = params
         .into_iter()
         .chain(excludes)
         .map(|s| wiring.hidden(param(s)))
         .collect();
+    // A combination's entry, as an exclude, read from a text or a list's
+    // entry is the number it is (#3892).
     let avoided: Vec<Port> = combos
         .into_iter()
-        .map(|s| wiring.hidden(param(s)))
+        .map(|s| {
+            let s = ctx.as_number(&mut wiring, s);
+            wiring.hidden(param(s))
+        })
         .collect();
     // A count read from elsewhere: the live length of a capped list of
     // `n` (ADR 0129), how many it draws, each past it missing and its row
     // hidden.
-    let live = live.map(|source| wiring.hidden(source));
+    // A count read from a math (a math input's) is the number it holds.
+    let live = live.map(|source| {
+        let source = ctx.as_number(&mut wiring, source);
+        wiring.hidden(source)
+    });
     if let Some(live) = live {
         wiring.set_live(live);
     }
@@ -525,10 +556,16 @@ pub(super) fn plan_draws_avoiding(
         };
         // A sampler's draw drawn again as many times as it was resampled
         // (#3011).
-        let draw = match on.resample {
+        let mut draw = match on.resample {
             Some(count) => wiring.hidden(Source::computed(OpSpec::Reseed, vec![draw, count])),
             None => draw,
         };
+        // A sampler draws again when what it reads changes (#3011).
+        if on.resample.is_some() {
+            for (&input, _) in inputs.iter().zip(&read).filter(|(_, r)| **r) {
+                draw = wiring.hidden(Source::computed(OpSpec::Remix, vec![draw, input]));
+            }
+        }
         let mut args = vec![draw];
         args.extend(&inputs);
         let head = wiring.entry(0);

@@ -240,13 +240,20 @@ impl SourceReader<'_> {
                     || self.settled.answer_ref_kind.get(&(t, e)) == Some(&ValueKind::Text)
             }
         };
-        // A text answer compares without regard to case when asked (ADR
-        // 0067); a math answer's case-insensitive match is not modelled.
-        // as do the texts an answer of no `type` compares in its conditions
-        // (#3640).
-        let case_ok = text || self.dast.attr_peek(el, "type").is_none();
-        self.reject_compare_attrs(el, "answer", case_ok)?;
+        self.reject_compare_attrs(el, "answer")?;
         Ok(text)
+    }
+
+    /// The children of award `a`: its own, then, for a copy, those of the
+    /// award it is made from, as the written-out award has them (#3705).
+    fn award_children(&self, t: TemplateId, a: ElemId) -> Vec<ElemId> {
+        let mut kids = self.elem_children(t, a);
+        let mut at = a;
+        while let Some(&source) = self.settled.award_sources.get(&(t, at)) {
+            kids.extend(self.elem_children(t, source));
+            at = source;
+        }
+        kids
     }
 
     /// Whether answer `e` (at `el`), with no `type` and no input written in
@@ -267,9 +274,12 @@ impl SourceReader<'_> {
         }
         kids.iter().any(|&a| {
             row(a).component_type.plays(Role::Award)
-                && self.elem_children(t, a).into_iter().any(|k| {
+                && self.award_children(t, a).into_iter().any(|k| {
                     let kid = row(k);
-                    kid.node != NodeId::NONE && kid.component_type.plays(Role::TextValue)
+                    kid.node != NodeId::NONE
+                        && (kid.component_type.plays(Role::TextValue)
+                            || kid.component_type.list_entry()
+                                == Some(crate::components::EntryKind::Text))
                 })
         })
     }
@@ -303,7 +313,7 @@ impl SourceReader<'_> {
         // A typed component beside other content decides the type
         // (ANSWERS-1.3, #3666): `not <boolean>false</boolean>`.
         let lone_boolean = |k: ElemId, _node: NodeId| {
-            let kids = self.elem_children(t, k);
+            let kids = self.award_children(t, k);
             kids.len() == 1
                 && self.outlined(t).elems[kids[0].index()]
                     .component_type
@@ -341,15 +351,27 @@ impl SourceReader<'_> {
     /// multi-letter symbols whole; one written with a reference is
     /// refused.
     pub(in crate::compile) fn answer_math_read(&self, el: NodeId) -> Result<Option<MathRead>> {
+        self.math_read_over(&[el])
+    }
+
+    /// [`Self::answer_math_read`] over `els`, nearest first: each setting
+    /// as the first that writes it says (an award's content, the award's,
+    /// then its answer's).
+    pub(in crate::compile) fn math_read_over(&self, els: &[NodeId]) -> Result<Option<MathRead>> {
+        let writes = |name: &str| {
+            els.iter()
+                .copied()
+                .find(|&el| self.dast.attr_peek(el, name).is_some())
+        };
         // A literal flag, else refused (only a literal is modelled).
         let flag = |name: &str, on_when: fn(&str) -> bool| -> Result<bool> {
-            let Some(a) = self.dast.attr(el, name) else {
+            let Some(a) = writes(name).and_then(|el| self.dast.attr(el, name)) else {
                 return Ok(false);
             };
             match self.attr_text(a) {
                 Some(text) => Ok(on_when(text.trim())),
                 None => Err(Error::Unsupported(format!(
-                    "<answer {name}> written with a reference: only a literal is modelled"
+                    "{name} on an answer or an award written with a reference: only a literal is modelled"
                 ))),
             }
         };
@@ -357,9 +379,8 @@ impl SourceReader<'_> {
         // `parseScientificNotation` (#2986): `2E3` is 2000. One written
         // with a reference is left unread, an error at the answer, and its
         // math read without it.
-        let literal = self
-            .dast
-            .attr_peek(el, "parseScientificNotation")
+        let literal = writes("parseScientificNotation")
+            .and_then(|el| self.dast.attr_peek(el, "parseScientificNotation"))
             .is_some_and(|a| self.attr_text(a).is_some());
         let scientific = literal
             && flag("parseScientificNotation", |t| {
@@ -482,34 +503,26 @@ impl SourceReader<'_> {
             .map(|k| &self.outlined(t).elems[k.index()])
             .filter(|k| k.node != NodeId::NONE && !self.is_presentation_child(k.node))
             .collect();
+        // A `<text>`, or a list of texts (answer.text-list).
+        let texts = |ty: ComponentType| {
+            ty.plays(Role::TextValue) || ty.list_entry() == Some(crate::components::EntryKind::Text)
+        };
         match kids[..] {
-            [k] if k.component_type.plays(Role::TextValue) && self.content_nodes(el).is_empty() => {
-                Some(k.node)
-            }
+            [k] if texts(k.component_type) && self.content_nodes(el).is_empty() => Some(k.node),
             _ => None,
         }
     }
 
     /// Attributes of an answer or award that change how responses compare
-    /// and are not modelled: refused, never ignored. `caseInsensitiveMatch`
-    /// is modelled on a text answer (`case_ok`).
-    fn reject_compare_attrs(&self, el: NodeId, tag: &str, case_ok: bool) -> Result<()> {
+    /// and are not modelled: refused, never ignored.
+    fn reject_compare_attrs(&self, el: NodeId, tag: &str) -> Result<()> {
         const OUT_OF_SCOPE: &[&str] = &[
             "nSignErrorsMatched",
             // The math library's periodic-set comparison takes no minimum
             // number of matches (#3411).
             "nPeriodicSetMatchesRequired",
-            "caseInsensitiveMatch",
-            "splitSymbols",
         ];
         for &name in OUT_OF_SCOPE {
-            if case_ok && name == "caseInsensitiveMatch" {
-                continue;
-            }
-            // An answer's literal `splitSymbols` (ADR 0098).
-            if tag == "answer" && name == "splitSymbols" {
-                continue;
-            }
             if self.dast.attr(el, name).is_some() {
                 return Err(Error::Unsupported(format!("<{tag} {name}>")));
             }
@@ -557,13 +570,25 @@ impl SourceReader<'_> {
             if depth > 8 {
                 return Err(unsupported("of a chain of more than 8 awards"));
             }
-            if !self.elem_children(t, a).is_empty() || !self.content_nodes(el).is_empty() {
-                return Err(unsupported("with content of its own"));
-            }
-            self.reject_compare_attrs(el, "award", false)?;
+            let own_content =
+                !self.elem_children(t, a).is_empty() || !self.content_nodes(el).is_empty();
+            self.reject_compare_attrs(el, "award")?;
             let base = self.award_form_within(ar, t, r, depth + 1)?;
             let mut based_on = vec![base.el];
             based_on.extend(base.based_on);
+            if own_content {
+                // A copy of an award holding a `<when>` alone, with
+                // content of its own: the content is what it compares,
+                // not the copied condition (COPIES-1.1, #3705).
+                if base.when.is_none() || !base.nodes.is_empty() || base.boolean.is_some() {
+                    return Err(unsupported("with content of its own"));
+                }
+                let own = self.written_award_form(t, a, el)?;
+                if own.when.is_some() {
+                    return Err(unsupported("with content of its own"));
+                }
+                return Ok(AwardForm { based_on, ..own });
+            }
             return Ok(AwardForm {
                 e: a,
                 el,
@@ -571,7 +596,12 @@ impl SourceReader<'_> {
                 ..base
             });
         }
-        self.reject_compare_attrs(el, "award", false)?;
+        self.reject_compare_attrs(el, "award")?;
+        self.written_award_form(t, a, el)
+    }
+
+    /// The form of award `a` (at `el`) from what is written in it.
+    fn written_award_form(&self, t: TemplateId, a: ElemId, el: NodeId) -> Result<AwardForm> {
         let mut when: Option<(ElemId, NodeId)> = None;
         let mut superseded = Vec::new();
         // `<award><math>2 + $a</math></award>`: the math is the content;
@@ -772,7 +802,10 @@ impl SourceReader<'_> {
                 match term {
                     IndexTerm::Const(k) => write!(s, "{k};").ok()?,
                     IndexTerm::Iter(h) => write!(s, "i{h};").ok()?,
-                    IndexTerm::Cell(q) => {
+                    IndexTerm::Cell(q, neg) => {
+                        if *neg {
+                            write!(s, "-").ok()?;
+                        }
                         let q_plan = &ar.refs[q.index()];
                         match self.static_target(ar, t, *q) {
                             Some((qt, x)) => {
@@ -795,6 +828,8 @@ impl SourceReader<'_> {
                 Step::Iter(ix) => write!(s, "/[{}]", index(ix)?).ok()?,
                 Step::Item(c, ix) => write!(s, "/{c:?}[{}]", index(ix)?).ok()?,
                 Step::Iface(c, names) => write!(s, "/{c:?}{names:?}").ok()?,
+                Step::Named(map) => write!(s, "/n{map:?}").ok()?,
+                Step::InOption(b) => write!(s, "/o{}", b.index()).ok()?,
                 Step::Nothing => return None,
             }
         }
@@ -824,6 +859,33 @@ impl SourceReader<'_> {
         }
         let (at, x) = self.static_target(ar, t, p)?;
         Some((at, x, plan.prop))
+    }
+
+    /// Value reference `p`, planned from template `t`, as a response
+    /// reads it (#3680): at a `<conditionalContent>` each of whose cases
+    /// holds one element, all of one type, the element its chosen case
+    /// holds, through its interface (ADR 0076 §5), so the response is of
+    /// that type; else `p` itself.
+    pub(in crate::compile) fn through_cases_of_ones(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> RefId {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return p;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return p;
+        };
+        let rt = self.template_up(t, plan.hops);
+        let Some(cid) = self.reactive_choice_of_ones(rt, x) else {
+            return p;
+        };
+        let mut plan = plan.clone();
+        plan.steps.push(Step::Iface(cid, Box::new([])));
+        ar.push_ref(plan)
     }
 
     /// How many references a `<considerAsResponses>` (at `el`) holds.

@@ -4,7 +4,7 @@
 //! written; this places the box of every other error, decided from the
 //! source and the components the load made.
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 
 use serde::Serialize;
 
@@ -68,7 +68,7 @@ impl Document {
         let n = self.n_components();
         // Every component made from a node: one per iteration of a repeat
         // around it, each of which shows the error (DIAGNOSTICS-1.2).
-        let mut by_node: HashMap<NodeId, Vec<CompIdx>> = HashMap::new();
+        let mut by_node: HashMap<NodeId, Vec<CompIdx>> = HashMap::default();
         for c in CompIdx::below(n) {
             let node = self.components.dast_node[c.index()];
             if node != NodeId::NONE {
@@ -265,6 +265,10 @@ pub(crate) fn error_chains(
                 && d.node
                     .is_some_and(|n| dast.kind(n) == NodeKind::Element && dast.str(n) == "answer"))
         })
+        // A styleNumber of 0 on a graphical object is read as not written,
+        // and the object is drawn in style 1; a style definition of style 0
+        // or below changes no style (INHERITANCE-1.5): no box.
+        .filter(|(_, d)| !matches!(d.code, "doenet-e0108" | "doenet-e0107"))
         .filter_map(|(i, d)| {
             let node = d.node?;
             let mut chain = vec![node];

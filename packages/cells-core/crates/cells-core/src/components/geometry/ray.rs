@@ -33,6 +33,8 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
     }
     combined_props {
         endpoint: [endpointX, endpointY],
@@ -49,7 +51,7 @@ component! {
     }
     // A point constrained to it is moved onto it (ADR 0080).
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, applyStyleToLabel }
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel }
     constrain_target { ports: [endpointX, endpointY, throughX, throughY], shape: Ray }
     // One point dragged alone holds the other where it is, as the current
     // core's `moveRay` does, so a ray given by a direction turns about the
@@ -115,6 +117,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (
             "doenet-w0005",
             "Ray is prescribed by through, endpoint, and direction.  Ignoring specified through.",
+            "through",
         ),
     );
     wiring.set_planned(Planned {

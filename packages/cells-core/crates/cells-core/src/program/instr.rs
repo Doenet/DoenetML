@@ -18,6 +18,11 @@ const _: () = assert!(
 /// cells holding numbers or expression handles; every input is in
 /// [`Program::operands`](crate::program::Program::operands). Each one keeps the input values it last ran on and its
 /// outputs, and reruns only when an input changed.
+///
+/// A new kind gets a test tag of its own in `arity::tag` (the next free
+/// one, raising `N_TAGS`) and an entry in `arity::every`. When two branches
+/// each took the same tag, give one the next free tag at merge time:
+/// `every_operator_has_its_own_tag` names a tag taken twice.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SymKind {
     /// The template with each cell leaf replaced by its cell's value (a number,
@@ -247,6 +252,26 @@ pub enum SymKind {
     /// count. Its inverse writes input 0 with that entry replaced, its
     /// head kept.
     Entry,
+    /// Term `k` (input 0) of a math sequence from input 1 by input 2 (a
+    /// `<sequence type="math">` whose length follows a value): `from +
+    /// (k - 1) step`, expanded and simplified as a sequence counted when
+    /// compiled is; the missing value for a `k` that is no whole number
+    /// from 1. One-way.
+    SequenceTerm,
+    /// A math sequence's terms ([`SymKind::SequenceTerm`]) less those equal
+    /// to an exclude (a `<sequence type="math">` whose `exclude` reads a
+    /// value, #3799), as a sequence counted when compiled leaves them out.
+    /// With `count`, inputs `length`, `from`, `step` and `n_exclude`
+    /// values; output how many of the `length` terms are left, a number.
+    /// Without, input `k` first, then the same; output the `k`-th term
+    /// left, the missing value past them. A missing exclude leaves nothing
+    /// out. One-way.
+    SequenceTermsLeft {
+        /// How many excluded values follow `step`.
+        n_exclude: u8,
+        /// Whether it counts the terms left, else gives one.
+        count: bool,
+    },
     /// How many entries the value input 0 holds (`numDimensions`): a
     /// list's, tuple's or vector's, 1 for a scalar, a number (no handle)
     /// or the blank expression.
@@ -338,8 +363,14 @@ pub enum SymKind {
     /// The number in input 0 as an expression: what a choice's stand-in
     /// for a math reads from a case whose math is lowered, or a number
     /// (ADR 0076 §5), so a math leaf reading it has the number; the
-    /// missing value stays missing. One-way.
-    NumberAsMath,
+    /// missing value stays missing; a sort's number operand among maths
+    /// (#3859). Its inverse writes the number the expression written
+    /// evaluates to, and drops one that evaluates to none, when `writes`.
+    NumberAsMath {
+        /// Whether a request writes its number; a number read as math
+        /// elsewhere is one-way.
+        writes: bool,
+    },
     /// Inputs (expression, value): a math's value as a number, as math
     /// (`$m.number`, #3646): a real number, `a + b i` for a complex one,
     /// NaN where it has none; a math lowered to numbers its value.
@@ -378,6 +409,15 @@ pub enum SymKind {
         /// How many (written, value) pairs follow the default.
         n: u8,
     },
+    /// Input 0 a size written as a text, input 1 the default, both string
+    /// ids: input 0 in its normal form
+    /// ([`crate::program::text_ops::normal_size`]), else the default, as
+    /// a size written with a reference is read (textInput.size). A
+    /// percentage is read only where `percent`. Makes its string.
+    SizeText {
+        /// Whether a percentage is a share of something here.
+        percent: bool,
+    },
     /// The place, from 1, of the first of the `n` texts after input 0
     /// that is the text of input 0, letter case and the spaces around
     /// each ignored, else 0: the choice a choice input bound to a text
@@ -389,6 +429,27 @@ pub enum SymKind {
         /// How many texts follow input 0.
         n: u8,
     },
+    /// Which of the `n` texts after input 0 an item of the text of input
+    /// 0, split at its commas, names, letter case and the spaces around
+    /// each ignored: bit `i` of the number is set when the text `i + 1`
+    /// is named. The choices a `selectMultiple` choice input bound to a
+    /// text shows chosen (choiceInput.bind). Every input is a string id;
+    /// a missing one reads as the empty text, which names none. Reads the
+    /// strings and makes none. The inverse writes to input 0 the texts
+    /// whose bits are set, in order, joined by `, ` (it makes that
+    /// string); a number that is no set of the places is refused.
+    TextItemsNamed {
+        /// How many texts follow input 0.
+        n: u8,
+    },
+    /// What a spreadsheet's place shows once its formula is computed
+    /// (`spreadsheet.evaluated-cells`, #2970): of the grid's texts, input 0
+    /// (its rows joined by [`Sep::Record`](crate::program::texts::Sep::Record),
+    /// each its places' by [`Sep::Unit`](crate::program::texts::Sep::Unit)),
+    /// the place at row input 1 and column input 2, from 0: a formula's
+    /// result written as text, or its error code; any other text as it is.
+    /// Reads the strings and makes one.
+    SheetEvaluated,
     /// The place, from 1, of the first of the `n` expressions after input
     /// 0 that is input 0 as written (`EqualsSyntax`), else 0: the choice
     /// a choice input bound to a math shows chosen, each choice's text
@@ -515,10 +576,12 @@ pub enum SymKind {
         /// What each input holds, filled in when it is bound.
         kinds: u128,
     },
-    /// The list of its inputs, any number of them, each a math cell (a
-    /// missing one the blank): a list of the values of a repeat's
-    /// iterations ([`AggOp::Values`](crate::components::AggOp::Values)),
-    /// which may hold more than [`SymKind::ListOf`] reads. One-way.
+    /// The list of its inputs, any number of (expression, value) pairs:
+    /// each entry the expression, or, where it is NaN (a math lowered to
+    /// numbers), the value as a number; a missing one the blank. A list
+    /// of the values of a repeat's iterations or a collect's items
+    /// ([`AggOp::Values`](crate::components::AggOp::Values)), which may
+    /// hold more than [`SymKind::ListOf`] reads. One-way.
     ListOfMath,
     /// A capped list read whole as one value (ADR 0041 decision 5): input
     /// 0 its live length, then its `n` entries of `width` cells each (a
@@ -646,6 +709,62 @@ pub enum SymKind {
     /// Input 0 a math: a set's distinct entries as a list, in order, as
     /// a `<convertSetToList>`; anything else as it is.
     SetToList,
+    /// Input 0 a math: a list of more than one entry as the tuple of its
+    /// entries, anything else as it is: a repeat's or a collect's values
+    /// alone in parentheses, `(<repeat>…</repeat>)` (LISTS-2.9). One-way.
+    ListAsTuple,
+    /// Input 0 a math: a tuple's or a vector's entries as a list, a list
+    /// itself, anything else a list of it: a math input's `list` (#2996).
+    /// One-way.
+    EntriesList,
+    /// A list of texts a reader typed (input 0, split at commas outside
+    /// matching brackets, each entry trimmed), or the `typed` texts first
+    /// (a condition's list of texts, a comma in each kept), compared with
+    /// the `n` texts after, each entry as [`SymKind::TextEquals`] compares an answer's
+    /// texts: 1 when every entry matches in order (in any order when
+    /// `unordered`); else, with `partial`, the most entries matched (the
+    /// best common subsequence in order) over the longer count, else 0
+    /// (answer.text-list, #3668).
+    TextListEquals {
+        /// How many entries are given before them, each one text; 0 for
+        /// one text typed (input 0), split at commas.
+        typed: u8,
+        /// How many texts it is compared with.
+        n: u8,
+        /// Compare without regard to case.
+        case_insensitive: bool,
+        /// Some entries matching gives a fraction (`matchPartial`).
+        partial: bool,
+        /// Entries match in any order (`unorderedCompare`).
+        unordered: bool,
+        /// Entries match only where they stand (`matchByExactPositions`).
+        exact: bool,
+    },
+    /// Input 0 a math read as a matrix, as a matrix input reads a value
+    /// ([`Engine::matrix_size`](crate::sym::Engine::matrix_size)): a
+    /// matrix itself, a tuple or vector a column, a transposed one a row,
+    /// anything else 1 by 1: a math input's `matrix` (#2996). One-way.
+    AsMatrix,
+    /// Input 0 a math: the list of how many rows and columns it has, read
+    /// as [`SymKind::AsMatrix`] reads it: a math input's `matrixSize`
+    /// (#2996). One-way.
+    MatrixSizeList,
+    /// Input 0 a math read as [`SymKind::AsMatrix`] reads it: the list of
+    /// its rows, each a matrix of one row, or with `cols` of its columns,
+    /// each a matrix of one column: a matrix's `rows` and `columns`
+    /// (CORE-REQUESTS row 73). One-way.
+    MatrixLines {
+        /// Its columns, not its rows.
+        cols: bool,
+    },
+    /// A style's text prop (ADR 0126, decision 2): of
+    /// `Program::style_texts[list]`, the words input 0, a `styleNumber`,
+    /// picks; with a second input, whether the shape is filled, and a
+    /// third, a regular polygon's side count. One-way.
+    StyleText {
+        /// The words it picks among.
+        list: u32,
+    },
     /// Input 0 a math: the tuple of a numeric square matrix's eigenvalues
     /// and its eigenvectors, each a list ([`crate::sym::eigen`]), both
     /// empty for anything else: an `<eigenDecomposition>`.
@@ -878,7 +997,7 @@ pub enum Post {
         /// A population's variance, not a sample's.
         population: bool,
         /// Simplified after.
-        simplify: bool,
+        simplify: Simplify,
         /// Expanded after.
         expand: bool,
     },
@@ -887,6 +1006,18 @@ pub enum Post {
     /// comparison of two references the type pass found may be math
     /// (`$a = $b` in a condition; ADR 0041, decision 7).
     ComparePair(crate::sym::CompareOpts),
+    /// A one-input operator's post (`Abs` .. `SmallToZero`), then
+    /// simplified and expanded as a `<math>`'s `simplify` and `expand`
+    /// say (`<abs simplify>`, `simplify="numbers"`), as the current
+    /// core's operators, maths, normalize their value.
+    Then {
+        /// The operator's own post.
+        op: OneOp,
+        /// How far it is simplified after.
+        simplify: Simplify,
+        /// Expanded after.
+        expand: bool,
+    },
     /// Its tuples made vectors (`createVectors`), then its tuples and
     /// arrays of two made intervals (`createIntervals`; ADR 0041, decision
     /// 8), then simplified, then expanded, as the flags say: a `<math>`'s
@@ -919,8 +1050,9 @@ pub enum Post {
     /// ([`Engine::number_of_numbers`](crate::sym::Engine::number_of_numbers));
     /// elsewhere it is the simplify and expand.
     NumberOverNumbers {
-        /// Simplified after, when no number.
-        simplify: bool,
+        /// How far it is simplified after, when no number (a level, ADR
+        /// 0095).
+        simplify: Simplify,
         /// Expanded after, when no number.
         expand: bool,
     },
@@ -942,6 +1074,105 @@ pub enum Post {
 }
 
 impl Post {
+    /// Whether a template with this post writes its leaves when its value
+    /// is asked for: a `<matrix>`'s writes its entries (ADR 0060), a
+    /// `<math>` of maths and references unsimplified each, by where it
+    /// stands (CORE-REQUESTS row 77), unless it is `lone`: one reference
+    /// alone, or a lowered math's made while its value is missing. After
+    /// any other post the leaves' parts are not where they stand.
+    pub fn writes_through(self, lone: bool) -> bool {
+        match self {
+            Post::Matrix { .. } => true,
+            Post::None => !lone,
+            _ => false,
+        }
+    }
+}
+
+/// A one-input operator's own post, which [`Post::Then`] simplifies
+/// and expands after.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum OneOp {
+    /// [`Post::Abs`].
+    Abs,
+    /// [`Post::Sign`].
+    Sign,
+    /// [`Post::Floor`].
+    Floor,
+    /// [`Post::Ceil`].
+    Ceil,
+    /// [`Post::RoundDecimals`].
+    RoundDecimals(i32),
+    /// [`Post::RoundDigits`].
+    RoundDigits(i32),
+    /// [`Post::SmallToZero`], its bits as two halves, low first, so that
+    /// [`Post::Then`] keeps a [`SymKind`] its size.
+    SmallToZero([u32; 2]),
+}
+
+impl OneOp {
+    /// The post it stands for.
+    fn post(self) -> Post {
+        match self {
+            OneOp::Abs => Post::Abs,
+            OneOp::Sign => Post::Sign,
+            OneOp::Floor => Post::Floor,
+            OneOp::Ceil => Post::Ceil,
+            OneOp::RoundDecimals(n) => Post::RoundDecimals(n),
+            OneOp::RoundDigits(n) => Post::RoundDigits(n),
+            OneOp::SmallToZero([lo, hi]) => {
+                Post::SmallToZero(u64::from(lo) | (u64::from(hi) << 32))
+            }
+        }
+    }
+}
+
+impl Post {
+    /// An operator over math's simplify and expand after its own work:
+    /// a full simplify then the expand, or a level's [`Post::Level`].
+    pub fn normalized(simplify: Simplify, expand: bool) -> Post {
+        match (simplify, expand) {
+            (Simplify::Full, true) => Post::SimplifyExpand,
+            (simplify, expand) => Post::of_level(simplify, expand),
+        }
+    }
+
+    /// How far this, a `<math>`'s or an operator's post, simplifies, and
+    /// whether it expands: the inverse of [`Post::normalized`].
+    pub fn simplify_expand(self) -> (Simplify, bool) {
+        match self {
+            Post::Simplify => (Simplify::Full, false),
+            Post::Expand => (Simplify::None, true),
+            Post::SimplifyExpand => (Simplify::Full, true),
+            Post::Level { level, expand } => (Simplify::Level(level), expand),
+            _ => (Simplify::None, false),
+        }
+    }
+
+    /// A one-input operator's post simplified and expanded after, as
+    /// `simplify` and `expand` say; itself when neither does, or when it
+    /// is no such post.
+    pub fn then(self, simplify: Simplify, expand: bool) -> Post {
+        if simplify == Simplify::None && !expand {
+            return self;
+        }
+        let op = match self {
+            Post::Abs => OneOp::Abs,
+            Post::Sign => OneOp::Sign,
+            Post::Floor => OneOp::Floor,
+            Post::Ceil => OneOp::Ceil,
+            Post::RoundDecimals(n) => OneOp::RoundDecimals(n),
+            Post::RoundDigits(n) => OneOp::RoundDigits(n),
+            Post::SmallToZero(bits) => OneOp::SmallToZero([bits as u32, (bits >> 32) as u32]),
+            other => return other,
+        };
+        Post::Then {
+            op,
+            simplify,
+            expand,
+        }
+    }
+
     /// `h` with this applied, by `engine`.
     pub fn apply(self, engine: &mut crate::sym::Engine, h: Handle) -> Handle {
         match self {
@@ -962,6 +1193,14 @@ impl Post {
             Post::RoundDigits(n) => engine.round_digits(h, n),
             Post::SmallToZero(bits) => engine.small_to_zero(h, f64::from_bits(bits)),
             Post::ComparePair(opts) => engine.compare_pair(h, opts),
+            Post::Then {
+                op,
+                simplify,
+                expand,
+            } => {
+                let h = op.post().apply(engine, h);
+                Post::normalized(simplify, expand).apply(engine, h)
+            }
             Post::Shapes {
                 vectors,
                 intervals,
@@ -982,14 +1221,7 @@ impl Post {
                 engine.simplify_level(h, level)
             }
             Post::NumberOverNumbers { simplify, expand } => {
-                let mut h = h;
-                if simplify {
-                    h = engine.simplify(h);
-                }
-                if expand {
-                    h = engine.expand(h);
-                }
-                h
+                Post::normalized(simplify, expand).apply(engine, h)
             }
             Post::Matrix {
                 rows,
@@ -1006,14 +1238,8 @@ impl Post {
                 simplify,
                 expand,
             } => {
-                let mut h = engine.reduce_entries(h, op, population);
-                if simplify {
-                    h = engine.simplify(h);
-                }
-                if expand {
-                    h = engine.expand(h);
-                }
-                h
+                let h = engine.reduce_entries(h, op, population);
+                Post::normalized(simplify, expand).apply(engine, h)
             }
         }
     }
@@ -1075,8 +1301,8 @@ impl SymKind {
         }
     }
 
-    /// The input positions its inverse may write: `Evaluate`'s expression;
-    /// no other symbolic operator inverts.
+    /// The input positions its inverse may write: `Evaluate`'s expression,
+    /// and those of the operators below that invert.
     pub fn writes(self) -> u64 {
         match self {
             SymKind::Evaluate => 1,
@@ -1096,13 +1322,23 @@ impl SymKind {
             SymKind::TextPlace { .. } | SymKind::MathPlace { .. } | SymKind::NumberPlace { .. } => {
                 1
             }
+            // The texts named, joined, to what it reads.
+            SymKind::TextItemsNamed { .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
+            // A capped list read whole writes its live entries, never its
+            // live length (#3892).
+            SymKind::LiveList { width: 1, .. } => !1,
+            // A number read as math writes the number it evaluates to.
+            SymKind::NumberAsMath { writes: true } => 1,
             // A `<matrix>` of its entries writes each (ADR 0060).
             SymKind::Instantiate {
                 post: Post::Matrix { .. },
                 ..
             } => u64::MAX,
+            // A `<math>` of maths and references writes each, by where it
+            // stands in the expression (CORE-REQUESTS row 77).
+            SymKind::Instantiate { post, .. } if post.writes_through(false) => u64::MAX,
             _ => 0,
         }
     }
@@ -1116,6 +1352,7 @@ impl SymKind {
                 | SymKind::Letters
                 | SymKind::MathOperator
                 | SymKind::TextChoice { .. }
+                | SymKind::SizeText { .. }
                 | SymKind::TextOnBlank
                 | SymKind::Lorem
                 | SymKind::EmptyText
@@ -1125,6 +1362,8 @@ impl SymKind {
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::OdeLatex { .. }
+                | SymKind::StyleText { .. }
+                | SymKind::SheetEvaluated
         ) || matches!(self, SymKind::Chem { f } if f.makes_text())
     }
 
@@ -1155,8 +1394,12 @@ impl SymKind {
                 | SymKind::TallyDistinct { .. }
                 | SymKind::TextFind { .. }
                 | SymKind::TextEquals { .. }
+                | SymKind::TextListEquals { .. }
                 | SymKind::TextChoice { .. }
+                | SymKind::SizeText { .. }
                 | SymKind::TextPlace { .. }
+                | SymKind::TextItemsNamed { .. }
+                | SymKind::SheetEvaluated
                 | SymKind::TextOnBlank
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber
@@ -1218,15 +1461,18 @@ impl SymKind {
                 | SymKind::ListItem
                 | SymKind::ListAtMost { .. }
                 | SymKind::LineEquation
-                | SymKind::NumberAsMath
+                | SymKind::NumberAsMath { .. }
                 | SymKind::MathNumber
                 | SymKind::MaskList
                 | SymKind::Extrema { .. }
                 | SymKind::MergeExtrema
                 | SymKind::Grid
                 | SymKind::ListOfMath
+                | SymKind::ListAsTuple
                 | SymKind::ListJoin { .. }
                 | SymKind::LiveList { .. }
+                | SymKind::SequenceTerm
+                | SymKind::SequenceTermsLeft { count: false, .. }
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Tuple { .. }
@@ -1248,6 +1494,10 @@ impl SymKind {
                 | SymKind::SolveEquations
                 | SymKind::Substitute { .. }
                 | SymKind::SetToList
+                | SymKind::EntriesList
+                | SymKind::AsMatrix
+                | SymKind::MatrixSizeList
+                | SymKind::MatrixLines { .. }
                 | SymKind::Eigen
                 // Its first output, the matches.
                 | SymKind::MatchPattern { .. }
@@ -1323,7 +1573,7 @@ pub struct Operands {
     pub syms: Vec<SymEntry>,
     /// The distinct vector operators, by [`VecIdx`].
     pub vecs: Vec<VecOp>,
-    vec_ids: std::collections::HashMap<VecOp, VecIdx>,
+    vec_ids: crate::fx::HashMap<VecOp, VecIdx>,
     /// How many memo entries the symbolic instructions take in all.
     pub memo_len: usize,
 }
@@ -1369,6 +1619,7 @@ impl OpSpec {
                 SymKind::Instantiate { .. }
                 | SymKind::InstantiateBlank { .. }
                 | SymKind::SampleTape { .. }
+                | SymKind::StyleText { .. }
                 | SymKind::MathText { .. },
             ) => usize::MAX,
             OpSpec::Sym(
@@ -1378,7 +1629,7 @@ impl OpSpec {
                 | SymKind::Count
                 | SymKind::ListCount
                 | SymKind::ListAtMost { .. }
-                | SymKind::NumberAsMath
+                | SymKind::NumberAsMath { .. }
                 | SymKind::MaskList,
             ) => 1,
             OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
@@ -1415,8 +1666,14 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + *remembers as usize,
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
+            OpSpec::Sym(SymKind::TextListEquals { typed, n, .. }) => {
+                (if *typed == 0 { 1 } else { *typed as usize }) + *n as usize
+            }
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::TextItemsNamed { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::SheetEvaluated) => 3,
+            OpSpec::Sym(SymKind::SizeText { .. }) => 2,
             OpSpec::Sym(SymKind::MathPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::NumberPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
@@ -1442,11 +1699,23 @@ impl OpSpec {
             ) => *n as usize,
             OpSpec::Sym(SymKind::LiveList { n, width, .. }) => 1 + *n as usize * *width as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
+            OpSpec::Sym(SymKind::SequenceTerm) => 3,
+            OpSpec::Sym(SymKind::SequenceTermsLeft { n_exclude, count }) => {
+                3 + *n_exclude as usize + !*count as usize
+            }
             OpSpec::Sym(SymKind::Chem { f }) => f.arity(),
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations) => 5,
             OpSpec::Sym(SymKind::Substitute { .. } | SymKind::SubstituteText { .. }) => 3,
-            OpSpec::Sym(SymKind::SetToList | SymKind::Eigen) => 1,
+            OpSpec::Sym(
+                SymKind::SetToList
+                | SymKind::ListAsTuple
+                | SymKind::EntriesList
+                | SymKind::AsMatrix
+                | SymKind::MatrixSizeList
+                | SymKind::MatrixLines { .. }
+                | SymKind::Eigen,
+            ) => 1,
             OpSpec::Sym(SymKind::MatchPattern { .. }) => 4,
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
@@ -1470,6 +1739,12 @@ impl OpSpec {
             ) => true,
             // A math's written text last, where it has one (#3471).
             OpSpec::Sym(SymKind::MathText { .. }) => n == 8 || n == 9,
+            // A math, then, where it may be lowered to one, its number.
+            OpSpec::Sym(SymKind::EntriesList | SymKind::AsMatrix | SymKind::MatrixLines { .. }) => {
+                n == 1 || n == 2
+            }
+            // A style number, then whether it is filled and its sides.
+            OpSpec::Sym(SymKind::StyleText { .. }) => n >= 1 && n <= 3,
             // A domain and at least one piece, after the input or range.
             OpSpec::Sym(SymKind::EvalFunction) => {
                 n > 1 + DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
@@ -1676,6 +1951,7 @@ mod arity {
             OpSpec::Vec(VecOp::SequenceParams { given: 0b0110 }),
             OpSpec::Vec(VecOp::SequenceCount { n_exclude: 1 }),
             OpSpec::Vec(VecOp::SequenceEntry { n_exclude: 1 }),
+            OpSpec::Vec(VecOp::SequenceWritten),
             OpSpec::Vec(VecOp::BinCounts {
                 edges: 3,
                 values: 2,
@@ -1715,9 +1991,20 @@ mod arity {
                 case_insensitive: false,
                 exact: false,
             }),
+            OpSpec::Sym(SymKind::TextListEquals {
+                typed: 0,
+                n: 2,
+                case_insensitive: false,
+                partial: true,
+                unordered: false,
+                exact: false,
+            }),
             OpSpec::Sym(SymKind::TextNumber),
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextPlace { n: 2 }),
+            OpSpec::Sym(SymKind::TextItemsNamed { n: 2 }),
+            OpSpec::Sym(SymKind::SheetEvaluated),
+            OpSpec::Sym(SymKind::SizeText { percent: true }),
             OpSpec::Sym(SymKind::MathPlace { n: 2 }),
             OpSpec::Sym(SymKind::NumberPlace { n: 2 }),
             OpSpec::Sym(SymKind::TextOnBlank),
@@ -1727,7 +2014,7 @@ mod arity {
             OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::LineEquation),
-            OpSpec::Sym(SymKind::NumberAsMath),
+            OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
             OpSpec::Sym(SymKind::MathNumber),
             OpSpec::Sym(SymKind::MathIs { numeric: false }),
             OpSpec::Sym(SymKind::MaskList),
@@ -1736,6 +2023,15 @@ mod arity {
             OpSpec::Sym(SymKind::LettersLowercase),
             OpSpec::Sym(SymKind::Lorem),
             OpSpec::Sym(SymKind::EmptyText),
+            OpSpec::Sym(SymKind::SequenceTerm),
+            OpSpec::Sym(SymKind::SequenceTermsLeft {
+                n_exclude: 1,
+                count: true,
+            }),
+            OpSpec::Sym(SymKind::SequenceTermsLeft {
+                n_exclude: 2,
+                count: false,
+            }),
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
@@ -1760,6 +2056,12 @@ mod arity {
                 opts: crate::program::text_ops::ReplaceOpts::default(),
             }),
             OpSpec::Sym(SymKind::SetToList),
+            OpSpec::Sym(SymKind::ListAsTuple),
+            OpSpec::Sym(SymKind::EntriesList),
+            OpSpec::Sym(SymKind::AsMatrix),
+            OpSpec::Sym(SymKind::MatrixSizeList),
+            OpSpec::Sym(SymKind::MatrixLines { cols: false }),
+            OpSpec::Sym(SymKind::StyleText { list: 0 }),
             OpSpec::Sym(SymKind::Eigen),
             OpSpec::Sym(SymKind::MatchPattern {
                 opts: crate::sym::PatternOpts::default(),
@@ -1800,7 +2102,12 @@ mod arity {
         ops
     }
 
-    /// A number per vector and symbolic operator.
+    /// A number per vector and symbolic operator, each its own, from 0 to
+    /// `N_TAGS - 1`: what `every_operator_works_at_its_arity` checks
+    /// `every` covers. A new operator takes the next free tag and raises
+    /// `N_TAGS`. Two branches can each take the same tag; at merge time,
+    /// give one of them the next free tag (the test names a tag taken
+    /// twice, and the free ones).
     fn tag(op: &OpSpec) -> Option<usize> {
         Some(match op {
             OpSpec::Vec(v) => match v {
@@ -1839,6 +2146,7 @@ mod arity {
                 VecOp::SequenceParams { .. } => 51,
                 VecOp::SequenceCount { .. } => 52,
                 VecOp::SequenceEntry { .. } => 53,
+                VecOp::SequenceWritten => 141,
                 // After the symbolic operators 54 and 55.
                 VecOp::Moments { .. } => 57,
                 // After the symbolic operators to 66.
@@ -1855,7 +2163,7 @@ mod arity {
                 VecOp::RegularSizes => 87,
                 VecOp::RegularRadius { .. } => 88,
                 VecOp::BezierControl { .. } => 89,
-                VecOp::PolygonMeasures { .. } => 90,
+                VecOp::PolygonMeasures { .. } => 137,
             },
             OpSpec::Sym(k) => {
                 28 + match k {
@@ -1920,7 +2228,7 @@ mod arity {
                     SymKind::SimplifyAssuming { .. } => 66,
                     SymKind::TextChoice { .. } => 67,
                     SymKind::LineEquation => 68,
-                    SymKind::NumberAsMath => 69,
+                    SymKind::NumberAsMath { .. } => 69,
                     SymKind::SetRelation { .. } => 70,
                     SymKind::IsBlank => 71,
                     SymKind::TextOnBlank => 72,
@@ -1956,12 +2264,70 @@ mod arity {
                     SymKind::MathPlace { .. } => 100,
                     SymKind::NumberPlace { .. } => 101,
                     SymKind::NotationText { .. } => 102,
+                    SymKind::EntriesList => 103,
+                    SymKind::AsMatrix => 104,
+                    SymKind::MatrixSizeList => 105,
+                    SymKind::TextListEquals { .. } => 106,
+                    SymKind::SizeText { .. } => 107,
+                    SymKind::SequenceTerm => 108,
+                    SymKind::SequenceTermsLeft { .. } => 116,
+                    SymKind::MatrixLines { .. } => 110,
+                    SymKind::StyleText { .. } => 111,
+                    SymKind::TextItemsNamed { .. } => 112,
+                    SymKind::SheetEvaluated => 115,
+                    SymKind::ListAsTuple => 114,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 131;
+    /// One more than the highest tag (`tag`).
+    const N_TAGS: usize = 145;
+
+    /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
+    /// `Sym(Join`.
+    fn variant(op: &OpSpec) -> String {
+        let debug = format!("{op:?}");
+        let end = debug
+            .char_indices()
+            .skip_while(|&(_, c)| c != '(')
+            .skip(1)
+            .find(|&(_, c)| !(c.is_alphanumeric() || c == '_'))
+            .map_or(debug.len(), |(i, _)| i);
+        debug[..end].to_string()
+    }
+
+    // Each operator has a tag of its own, and the tags run from 0 to
+    // N_TAGS - 1 with none missing: a tag two branches each took, or an
+    // N_TAGS out of step, is named here.
+    #[test]
+    fn every_operator_has_its_own_tag() {
+        let mut by_tag: std::collections::BTreeMap<usize, std::collections::BTreeSet<String>> =
+            Default::default();
+        for op in every() {
+            if let Some(t) = tag(&op) {
+                by_tag.entry(t).or_default().insert(variant(&op));
+            }
+        }
+        let shared: Vec<String> = by_tag
+            .iter()
+            .filter(|(_, v)| v.len() > 1)
+            .map(|(t, v)| format!("{t}: {v:?}"))
+            .collect();
+        let next = by_tag.keys().next_back().map_or(0, |t| t + 1);
+        assert!(
+            shared.is_empty(),
+            "a tag taken by more than one operator: {shared:?}. Give each \
+             but one the next free tag, from {next} on, and raise N_TAGS"
+        );
+        let missing: Vec<usize> = (0..N_TAGS).filter(|t| !by_tag.contains_key(t)).collect();
+        assert!(
+            missing.is_empty() && next == N_TAGS,
+            "N_TAGS is {N_TAGS} and the highest tag is {}; tags with no \
+             operator in `every`: {missing:?}",
+            next as isize - 1
+        );
+    }
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input
@@ -1985,6 +2351,9 @@ mod arity {
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
+                OpSpec::Sym(
+                    SymKind::EntriesList | SymKind::AsMatrix | SymKind::MatrixLines { .. },
+                ) => 2,
                 _ if spec.arity() == usize::MAX => 2,
                 _ => spec.arity(),
             };

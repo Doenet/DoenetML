@@ -46,6 +46,9 @@ component! {
         stable: by_planner { interactive, rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
@@ -57,6 +60,8 @@ component! {
         extrapolateForward: echo("false"),
         showCoordsWhenDragging: echo("true"),
         switchable: echo("false"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
     }
     list {
         names: [throughPoints, through],
@@ -81,7 +86,7 @@ component! {
     }
     // Whether a click switches it: read by the renderer from the
     // literal attribute.
-    presentation { switchable, lineWidth, fillOpacity, fillPatternOpacity, fillStyle }
+    presentation { switchable, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     // As a curve's (ADR 0087).
     constrain_target { by_element: curve_target }
     attributes {

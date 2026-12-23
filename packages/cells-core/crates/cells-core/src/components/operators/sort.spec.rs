@@ -24,14 +24,26 @@ spec! {
         expect { "s.values" = [0, 1, 3, 5], "first.value" = 0, "s.componentOrder" = [3, 4, 2, 1] }
     }
 
-    case "a write to a sorted entry is dropped: it would move the entry" {
-        doenet r#"<sort name="s">5 3 1</sort>
+    // LISTS-1.2: a write through a sorted entry lands on the operand it
+    // shows, and the sort sorts again (ADR 0053 decision 8, amended).
+    case "a write to a sorted entry lands on its operand, and the sort sorts again" {
+        doenet r#"<number name="b">1</number>
+                  <sort name="s">$b 3 5</sort>
                   <mathInput name="n" bindValueTo="$s[1]"><label>n</label></mathInput>"#;
         expect { "s.values" = [1, 3, 5] }
         request { "n.value" = 7 }
-        dropped(1)
-        expect { "s.values" = [1, 3, 5] }
-        diagnostics["cells-request-lands-nowhere"]
+        expect { "b.value" = 7, "s.values" = [3, 5, 7], "n.value" = 3 }
+    }
+
+    // With a math among them, the operands are maths: a number's entry
+    // is the number as math, and a write through it writes the number.
+    case "a write to a sorted number among maths lands on the number" {
+        doenet r#"<number name="b">1</number><list name="nl">3 8</list>
+                  <sort name="s">$b $nl</sort>
+                  <mathInput name="n" bindValueTo="$s[1]"><label>n</label></mathInput>"#;
+        expect { "s.numComponents" = 3 }
+        request { "n.expr" = "9" }
+        expect { "b.value" = 9, "n.expr" = "3" }
     }
 
     case "a write to a shuffled entry lands on the operand it shows" {
@@ -127,12 +139,11 @@ spec! {
         expect { "B.coords" = (-3, -4), "s.values" = [1, 2, -3, -4] }
     }
 
-    case "a drag of a sorted point is dropped: it would move the point" {
+    case "a drag of a sorted point moves the point it shows, and the sort sorts again" {
         doenet r#"<graph><point name="A">(1,2)</point><point name="B">(3,4)</point></graph>
                   <graph><sort name="s">$A $B</sort></graph>"#;
         request { "s[1].coords" = (5, 0) }
-        dropped(2)
-        expect { "A.coords" = (1, 2), "s.values" = [1, 2, 3, 4] }
+        expect { "A.coords" = (5, 0), "s.values" = [3, 4, 5, 0] }
     }
 
     case "booleans sort false before true, each entry a boolean" {
@@ -168,6 +179,25 @@ spec! {
                     <sort name="sl" sortByProp="slope">$l</sort></graph>
                   <number name="s1">$s[1].slope</number><number name="sl1">$sl[1].slope</number>"#;
         expect { "s1.value" = 1, "sl1.value" = 2, "sl.numItems" = 2 }
+    }
+
+    // LISTS-2.5: a derived prop (a paragraph's `text`, ADR 0127) is
+    // planned for the sort that names it, read nowhere else.
+    case "a sort of content by its text" {
+        doenet r#"<sort name="s" sortByProp="text"><p>b</p><p>a</p><p>c</p></sort>"#;
+        expect { "s.componentOrder" = [2, 1, 3] }
+    }
+
+    // LISTS-2.3 (#4313): an index into a sort of points is the point, two
+    // cells; a coordinate after it is that point's; a point extending it
+    // moves the point it is.
+    case "an index into a sort of points is the point" {
+        doenet r#"<point name="A">(5,0)</point><point name="B">(2,0)</point>
+                  <sort name="s">$A $B</sort>
+                  <point name="P" extend="$s[1]"/><number name="x2">$s[2].x</number>"#;
+        expect { "P.x" = 2, "P.y" = 0, "x2.value" = 5 }
+        request { "P.coords" = (3, 4) }
+        expect { "B.x" = 3, "B.y" = 4, "P.x" = 3, "x2.value" = 5 }
     }
 
     case "a sort of components must name sortByProp" {

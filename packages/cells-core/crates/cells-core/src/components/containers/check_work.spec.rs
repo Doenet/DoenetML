@@ -188,4 +188,29 @@ spec! {
         doenet r#"<booleanInput name="b"/><section name="s" sectionWideCheckWork="$b"/>"#;
         diagnostics ["cells-unsupported"]
     }
+
+    // An aside, a proof, an introduction, a conclusion and a statement
+    // score as a <div> does (the current core's `SectioningComponent` and
+    // `Div`): they aggregate only when told to, with a weight then.
+    case "an aside, a proof and a division's blocks hold scores and check work" {
+        doenet r#"<document name="d">
+                    <aside name="as" aggregateScores weight="2"><mathInput name="m1"/><answer name="a1" response="$m1">1</answer></aside>
+                    <proof name="pr" sectionWideCheckWork><mathInput name="m2"/><answer name="a2" response="$m2">2</answer></proof>
+                    <section><introduction name="in"><mathInput name="m3"/><answer name="a3" response="$m3">3</answer></introduction>
+                      <conclusion name="co" maxNumAttempts="2"/></section>
+                    <problem><statement name="st"/></problem>
+                  </document>"#;
+        expect {
+            "as.aggregateScores" = 1, "as.weight" = 2, "pr.aggregateScores" = 1, "in.aggregateScores" = 0,
+            "in.weight" = 0, "st.creditAchieved" = 1, "st.percentCreditAchieved" = 100,
+            "co.maxNumAttempts" = 2, "co.numAttemptsLeft" = 2, "co.numSubmissions" = 0,
+        }
+        request { "m1.value" = 1, "m2.value" = 2, "m3.value" = 3 }
+        act("a1", "submitAnswer")
+        act("pr", "submitAllAnswers")
+        expect {
+            "as.creditAchieved" = 1, "as.percentCreditAchieved" = 100, "pr.creditAchieved" = 1,
+            "pr.numSubmissions" = 1, "in.creditAchieved" = 0, "d.creditAchieved" = 0.75,
+        }
+    }
 }

@@ -130,14 +130,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: renders s: endpoints"
             - 'after the load: no error at "endpoints='
-    cells:
-        ref: "#4070"
-        reason: "an error at the whole tag, and the segment isn't made"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders s: it is not drawn"
-            - 'after the load: no error at "endpoints='
-            - 'after the load: unexpected error cells-bad-math at "<lineSegment name=\"s\"'
 ```
 
 ```yaml case
@@ -289,8 +281,6 @@ expectedFailures:
             - "after the load: $s.endpoints[1] is"
             - "after the load: $s.endpoints[2] is"
             - "after the load: $s.midpoint is"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"T\">'
 ```
 
 ## Midpoint, slope and length
@@ -513,16 +503,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0001 at "<lineSegment name=\"s\"'
             - 'after the load: unexpected info doenet-i0001 at "<lineSegment name=\"t\"'
             - 'after the load: unexpected info doenet-i0001 at "<lineSegment name=\"u\"'
-    cells:
-        ref: "#4071"
-        reason: "an info at the whole tag, not a warning at the ignored attribute"
-        fails:
-            - 'after the load: no warning at "slope='
-            - 'after the load: no warning at "midpoint='
-            - 'after the load: no warning at "length='
-            - 'after the load: unexpected info doenet-i0001 at "<lineSegment name=\"s\"'
-            - 'after the load: unexpected info doenet-i0001 at "<lineSegment name=\"t\"'
-            - 'after the load: unexpected info doenet-i0001 at "<lineSegment name=\"u\"'
 ```
 
 ```yaml case
@@ -570,20 +550,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "midpointOffset='
             - 'after step 1 (typeMath): unexpected info doenet-i0002 at "<lineSegment name=\"t\"'
             - 'after step 1 (typeMath): unexpected info doenet-i0003 at "<lineSegment name=\"s\"'
-    cells:
-        ref: "#4071"
-        reason: "an info at the whole tag, not a warning at each ignored attribute"
-        fails:
-            - 'after the load: no warning at "slope='
-            - 'after the load: no warning at "length='
-            - 'after the load: no warning at "midpointOffset='
-            - 'after the load: unexpected info doenet-i0002 at "<lineSegment name=\"t\"'
-            - 'after the load: unexpected info doenet-i0003 at "<lineSegment name=\"s\"'
-            - 'after step 1 (typeMath): no warning at "slope='
-            - 'after step 1 (typeMath): no warning at "length='
-            - 'after step 1 (typeMath): no warning at "midpointOffset='
-            - 'after step 1 (typeMath): unexpected info doenet-i0002 at "<lineSegment name=\"t\"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0003 at "<lineSegment name=\"s\"'
 ```
 
 ```yaml case
@@ -596,11 +562,6 @@ expect:
         - { level: warning, marks: 'endpoints="(1,2) (3,4) (5,6)"' }
 expectedFailures:
     js:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "endpoints='
-    cells:
         ref: "#4071"
         reason: "ignored with no diagnostic"
         fails:
@@ -978,6 +939,12 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
+            - "after the load: unexpected info doenet-i0054 at \"$l.endpoints[$n]\""
+            - "after the load: unexpected info doenet-i0054 at \"$l.endpoints[2][$n]\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l.endpoints[$n]\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l.endpoints[2][$n]\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$l.endpoints[$n]\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$l.endpoints[2][$n]\""
 ```
 
 ```yaml case
@@ -1032,7 +999,7 @@ expectedFailures:
         ref: "#2985"
         reason: "showCoordsWhenDragging is an unsupported attribute, an error at the whole tag, and no property"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment name=\"b\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "showCoordsWhenDragging=\"false\""'
 ```
 
 ### lineSegment.style-description: its style in words
@@ -1057,19 +1024,6 @@ expect:
         - { name: pa, shows: "thick blue | thick blue line segment" }
         - { name: pb, shows: "red" }
         - { name: pc, shows: "thin dashed blue | thin dashed blue line segment" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the style descriptions are unknown properties: an error box for each"
-        fails:
-            - "after the load: pa shows"
-            - "after the load: pb shows"
-            - "after the load: pc shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescriptionWithNoun"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.styleDescriptionWithNoun"'
 ```
 
 ## Drawing
@@ -1094,12 +1048,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "filled is an unsupported attribute: an error at the whole tag, not at the attribute"
-        fails:
-            - 'after the load: no error at "filled"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment name=\"s\" filled'
 ```
 
 ### lineSegment.label-position: `labelPosition` places the label along the segment
@@ -1185,13 +1133,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "labelPosition=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<lineSegment name=\"s\"'
-    cells:
-        ref: "#3075"
-        reason: "a warning at the whole tag, not an error at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "labelPosition=\"middle\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<lineSegment name=\"s\"'
 ```
 
 ```yaml case
@@ -1302,13 +1243,6 @@ steps:
       expect:
           renders:
               s: { endpoints: [[1, 1], [4.5, 1]] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of one endpoint translates a segment placed by its midpoint"
-        fails:
-            - "after step 1 (drag): renders s: endpoints"
-            - "after step 1 (drag): $s.length is"
 ```
 
 ```yaml case
@@ -1336,13 +1270,6 @@ steps:
               s: { endpoints: [[0, 0], [4, 2]] }
           references:
               - { ref: $s.slope, value: 0.5 }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of the first endpoint translates a segment placed by an endpoint and a slope"
-        fails:
-            - "after step 2 (drag): renders s: endpoints"
-            - "after step 2 (drag): $s.slope is"
 ```
 
 ```yaml case
@@ -1383,13 +1310,6 @@ steps:
               l: { endpoints: [[4, 3], [-4, -4]] }
               P: { coords: [4, 3] }
               Q: { coords: [-4, -4] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "the whole drag writes each endpoint, and the one from the free point goes where it was asked"
-        fails:
-            - "after step 1 (drag): renders l: endpoints"
-            - "after step 1 (drag): renders Q: coords"
 ```
 
 ```yaml case
@@ -1589,14 +1509,9 @@ steps:
               - { ref: $K, value: 2 }
 expectedFailures:
     cells:
-        ref: "#3369, #4125"
-        reason: "a drag of the first endpoint translates a segment placed by a slope, and a vertical segment reloads with no endpoints"
+        ref: "#4125"
+        reason: "a vertical segment reloads with no endpoints"
         fails:
-            - "after step 3 (drag): renders s: endpoints"
-            - "after step 3 (drag): $m is"
-            - "after step 3 (drag): $s.length is"
-            - "after step 10 (drag): renders w: endpoints"
-            - "after step 10 (drag): $K is"
             - "after a save and reload: <graph>"
 ```
 
@@ -1658,14 +1573,6 @@ steps:
           references:
               - { ref: $Q, value: "(-1,0)" }
               - { ref: $T, value: "(3,0.5)" }
-expectedFailures:
-    cells:
-        ref: "#3369, #4125"
-        reason: "a drag of the first endpoint translates a segment placed by an endpoint and a slope, and the slope written back as Infinity reloads as NaN"
-        fails:
-            - "after step 2 (drag): renders s: endpoints"
-            - "after step 2 (drag): $m is"
-            - "after a save and reload: <document>"
 ```
 
 ```yaml case
@@ -1763,13 +1670,12 @@ expectedFailures:
             - "after step 4 (reload): $m is"
             - "after step 4 (reload): $L is"
     cells:
-        ref: "#4424, #3369, #4125"
-        reason: "a segment pointing down has the slope -Infinity, and a drag writes back -Infinity and the distance; a drag of the first endpoint translates the segment, and a vertical segment reloads with no endpoints"
+        ref: "#4424, #4125"
+        reason: "a segment pointing down has the slope -Infinity, and a drag writes back -Infinity and the distance, and a vertical segment reloads with no endpoints"
         fails:
             - "after the load: $v.slope is"
-            - "after step 1 (drag): renders v: endpoints"
+            - "after step 1 (drag): $m is"
             - "after step 1 (drag): $L is"
-            - "after step 1 (drag): $v.length is"
             - "after step 3 (drag): $m is"
             - "after step 3 (drag): $L is"
             - "after step 3 (drag): $v.slope is"
@@ -1918,12 +1824,6 @@ expectedFailures:
         fails:
             - "after step 1 (drag): renders l: endpoints"
             - "after step 3 (drag): renders a: endpoints"
-    cells:
-        ref: "#4406"
-        reason: "a drag of a point extending the first endpoint translates the whole segment"
-        fails:
-            - "after step 1 (drag): renders l: endpoints"
-            - "after step 3 (drag): renders a: endpoints"
 ```
 
 ```yaml case
@@ -1993,13 +1893,6 @@ steps:
               - { ref: $L, value: 2.8284271247461903 }
 expectedFailures:
     js:
-        ref: "#4406"
-        reason: "a drag of a point extending the first endpoint translates the whole segment, and its midpoint's point with it"
-        fails:
-            - "after step 3 (drag): renders d: endpoints"
-            - "after step 3 (drag): $U is"
-            - "after step 3 (drag): $d.length is"
-    cells:
         ref: "#4406"
         reason: "a drag of a point extending the first endpoint translates the whole segment, and its midpoint's point with it"
         fails:
@@ -2219,19 +2112,6 @@ steps:
       expect:
           renders:
               s: { endpoints: [[-4, 1], [-10, -1]] }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable and endpointsDraggable read as a number, 1 or 0"
-        fails:
-            - "after the load: $s.draggable is"
-            - "after the load: $s.endpointsDraggable is"
-            - "after step 4 (setBoolean): $s.draggable is"
-            - "after step 4 (setBoolean): $s.endpointsDraggable is"
-            - "after step 8 (setBoolean): $s.draggable is"
-            - "after step 8 (setBoolean): $s.endpointsDraggable is"
-            - "after step 12 (setBoolean): $s.draggable is"
-            - "after step 12 (setBoolean): $s.endpointsDraggable is"
 ```
 
 ```yaml case

@@ -22,7 +22,9 @@ component! {
         // A whole-circle drag requests the center.
         cx: by_planner { interactive, rendered },
         cy: by_planner { interactive, rendered },
-        radius: by_planner { rendered },
+        // The graph controls' radius field requests it, as the current
+        // core's `changeRadius` writes it (CORE-REQUESTS row 30).
+        radius: by_planner { interactive, rendered },
         diameter: computed(OpSpec::Mul, [radius, (2.0)]),
         circumference: computed(OpSpec::Mul, [radius, (TAU)]),
         area: by_planner,
@@ -34,6 +36,9 @@ component! {
         numThroughPoints: by_planner,
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
@@ -71,7 +76,7 @@ component! {
     }
     // A point constrained to a circle is projected onto it.
     // Whether the renderer fills it.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, draggable }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, draggable }
     constrain_target { ports: [cx, cy, radius], shape: Circle }
     // A drag of its center, the center as a reference, moves the circle:
     // its numerical center (ADR 0125).
@@ -117,6 +122,32 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let center = match attrs.center {
+        // A number (`center="3"`), a point of one coordinate, is no
+        // center: an error at the attribute, and the center blank; the
+        // circle is made (#4070).
+        Some(PointAttr::OtherDims(ref coords, Error::BadMath { ref text, .. }))
+            if coords.len() == 1 && text.trim().parse::<f64>().is_ok() =>
+        {
+            let error = Error::BadMath {
+                text: text.clone(),
+                reason: "a number is no point".into(),
+            };
+            ctx.error_not_boxing(&error.at_attr("center"));
+            // The blank, which shows as one (ADR 0046).
+            let blank = || Source::constant(crate::program::MISSING);
+            Some(GivenPoint::Tuple([blank(), blank()]))
+        }
+        // A center of three coordinates loses its third: a circle is drawn
+        // in the plane (#2989, #4072), with a warning at the attribute.
+        Some(PointAttr::OtherDims(ref coords, _)) if coords.len() == 3 => {
+            let _ = ctx.warn_at_attribute(
+                "center",
+                "cells-dropped-coordinate",
+                "the center's third coordinate is dropped: a circle is in the plane",
+                &[],
+            );
+            Some(GivenPoint::Tuple([coords[0].clone(), coords[1].clone()]))
+        }
         // Not a point (`center="A"`): no center.
         Some(
             PointAttr::NotAPoint(Error::BadMath { .. })

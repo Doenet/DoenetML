@@ -32,4 +32,12 @@ spec! {
         doenet r#"<text name="t">dog</text><pluralize>$t</pluralize>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // Its text and its counts, as a `<text>`'s (#2988).
+    case "its text and counts read back as a text's" {
+        doenet r#"<pluralize name="p">two cherry</pluralize>
+                  <text name="t">$p.text</text><number name="c" extend="$p.numCharacters"/>
+                  <number name="w" extend="$p.numWords"/><number name="l" extend="$p.numListItems"/>"#;
+        expect { "t.value" = "two cherries", "c.value" = 12, "w.value" = 2, "l.value" = 1 }
+    }
 }

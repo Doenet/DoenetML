@@ -111,6 +111,23 @@ impl Planning<'_> {
                 continue;
             }
             let Some(a) = d.attr_peek(node, row.name) else {
+                // Not written where the element writes the setting this
+                // one is coupled with: `displayDigits` is 0 and
+                // `displayDecimals` -Infinity, ahead of an extend's, as
+                // the current core ignores the other (`numberDisplay.js`).
+                let ignored = match row.name {
+                    "displayDigits" => Some(("displayDecimals", 0.0)),
+                    "displayDecimals" => Some(("displayDigits", f64::NEG_INFINITY)),
+                    _ => None,
+                };
+                if let Some((other, value)) = ignored
+                    && d.attr_peek(node, other).is_some()
+                {
+                    let props = &mut self.tables[t.index()].plans[e.index()].props;
+                    let port = Port::saturating(props.len());
+                    props.push(Source::constant(value));
+                    self.planned.echoes.insert((node, op), port);
+                }
                 continue;
             };
             let kind = component_type
@@ -125,6 +142,11 @@ impl Planning<'_> {
                 }
                 Some(text) => self.echo_literal(kind, &text),
                 None => self.echo_reference(t, e, a, row.name, kind)?,
+            };
+            let source = if echo.integer {
+                self.integer(t, e, source)
+            } else {
+                source
             };
             let props = &mut self.tables[t.index()].plans[e.index()].props;
             let port = Port::saturating(props.len());
@@ -178,7 +200,10 @@ impl Planning<'_> {
                     self.tables[t.index()].plans[e.index()].props[pi] = Source::given(f64::NAN);
                     continue;
                 }
+                // A type that shows what it computes (a `<round>`) never
+                // takes its child's settings, as the current core's.
                 if !coupled
+                    && !component_type.def().flags.shows_rounded_digits
                     && let Some(source) = self.sole_child_setting(t, scope, node, def.name)?
                 {
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
@@ -202,6 +227,26 @@ impl Planning<'_> {
                 // A number setting written as math text (`displayDigits=
                 // "2+2"`) is read as math: plain text is read as the
                 // attribute's type, a number (ATTRIBUTES-1.1).
+                // A number written as text that is no number: an error at
+                // the attribute, and the tag is made as if it were not
+                // written (DIAGNOSTICS-2.8, #3163).
+                Some(text)
+                    if matches!(
+                        def.name,
+                        "displayDigits" | "displayDecimals" | "displaySmallAsZero"
+                    ) && literal_setting(def.name, &text).is_nan()
+                        && !text.trim().is_empty()
+                        && constant_math(text.trim()).is_none_or(f64::is_nan) =>
+                {
+                    self.ar.error_at(
+                        node,
+                        &Error::BadNumber {
+                            attr: d.attr_name(a).to_string(),
+                            text: text.trim().to_string(),
+                        },
+                    );
+                    Source::constant(f64::NAN)
+                }
                 Some(text)
                     if def.name != "hide"
                         && literal_setting(def.name, &text).is_nan()
@@ -235,14 +280,23 @@ impl Planning<'_> {
                     self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
                     Source::own(held?)
                 }
-                None => self.rd.plan_value(
-                    &mut self.ar,
-                    t,
-                    scope,
-                    def.name,
-                    d.attr_children(a),
-                    None,
-                )?,
+                None => {
+                    let v = self.rd.plan_value(
+                        &mut self.ar,
+                        t,
+                        scope,
+                        def.name,
+                        d.attr_children(a),
+                        None,
+                    )?;
+                    // A group of several is no one value: a type mismatch,
+                    // and the setting not given.
+                    if self.rd.several_in_one(&mut self.ar, t, a, &v) {
+                        Source::constant(f64::NAN)
+                    } else {
+                        v
+                    }
+                }
             };
             let source = if def.name == "hide" {
                 self.fit_boolean(t, source)
@@ -282,7 +336,9 @@ impl Planning<'_> {
     /// referent that writes none holds it not given, so the reader
     /// goes on to the default.
     /// The owner of the entry `node`'s sole child names, when its children
-    /// are one reference to an entry (`<number>$s[1]</number>`): the
+    /// are one reference to an entry (`<number>$s[1]</number>`), or to a
+    /// list of values with no display props (`<number>$d</number>` of a
+    /// `<selectFromSequence>`): the
     /// element shows by the owner's display settings where it writes
     /// none, as a copy of a prop does (ADR 0107), so a sequence's
     /// `displayDigits` reaches it.
@@ -302,11 +358,24 @@ impl Planning<'_> {
                 _ => return Ok(None),
             }
         }
-        let Some(m) = sole.filter(|&m| d.macro_has_index(m) && d.macro_path(m).len() == 1) else {
+        let Some(m) = sole.filter(|&m| d.macro_path(m).len() == 1) else {
             return Ok(None);
         };
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
-        if self.ar.refs[p.index()].entries.is_empty() {
+        if !d.macro_has_index(m) {
+            // A bare reference to what holds its values in a list and
+            // shows them by settings it writes but has no prop of (a
+            // `<selectFromSequence>`'s, a `<sequence>`'s): its values, by
+            // its settings (#3892).
+            let ty = self.rd.ref_target_type(&self.ar, t, p)?;
+            let owns = self.ar.refs[p.index()].prop.is_none()
+                && ty.is_some_and(|ty| {
+                    ty.list().is_some() && ty.prop_index("displayDigits").is_none()
+                });
+            if !owns {
+                return Ok(None);
+            }
+        } else if self.ar.refs[p.index()].entries.is_empty() {
             return Ok(None);
         }
         let mut owner = self.ar.refs[p.index()].clone();
@@ -462,6 +531,21 @@ impl Planning<'_> {
         }
     }
 
+    /// `source` as an integer echo holds it ([`Echo::integer`]): rounded
+    /// as `Math.round` rounds, 0 where it is no number. A constant at once;
+    /// else as computed, which a tick may change.
+    ///
+    /// [`Echo::integer`]: crate::components::derived::Echo::integer
+    fn integer(&mut self, t: TemplateId, e: ElemId, source: Source) -> Source {
+        if let Source::Leaf(Leaf::Const(v)) = source {
+            let v = crate::program::js_round(v);
+            return Source::constant(if v.is_nan() { 0.0 } else { v });
+        }
+        let given = self.hide(t, e, source);
+        let rounded = self.hide(t, e, Source::computed(OpSpec::Round, vec![given]));
+        Source::computed_k(OpSpec::NanTo, rounded, 0.0)
+    }
+
     /// An echoed attribute written with references (ADR 0124): one
     /// reference as the value it names, a boolean one fitted to a boolean,
     /// a text one to the text a `true` or `false` shows; a number or a
@@ -556,7 +640,6 @@ impl Planning<'_> {
     ) -> Result<Source> {
         let Elem {
             node,
-            component_type,
             name_scope: scope,
             ..
         } = *self.rd.own_row(t, e);
@@ -580,14 +663,15 @@ impl Planning<'_> {
             let value = match picked {
                 Some(v) => v,
                 None => {
-                    let tag = component_type.tag();
-                    self.ar.warn(
+                    // An error at the attribute, read as not written
+                    // (DIAGNOSTICS-2.8, #3072).
+                    self.ar.error_at(
                         node,
-                        INVALID_VALUE,
-                        &format!(
-                            "Invalid {name} {} for <{tag}>: using {default}",
-                            text.trim()
-                        ),
+                        &Error::BadKeyword {
+                            attr: self.rd.dast.attr_name(a).to_string(),
+                            text: text.trim().to_string(),
+                            allowed: choices_allowed(choices),
+                        },
                     );
                     default
                 }
@@ -601,6 +685,47 @@ impl Planning<'_> {
             });
         };
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        // A setting read from what a reader types is its default while
+        // that is none of its texts: an info at the attribute, decided at
+        // compile and there for good (DIAGNOSTICS-2.2, #3072, #3949).
+        // Only a graph's `grid` for now (graph.md's case; other settings'
+        // cases expect no info, left to decide).
+        let from_input = match self.rd.plan_elem_target(&self.ar, t, p) {
+            _ if name != "grid" => false,
+            Some(_) => self
+                .rd
+                .referent_type(
+                    &self.ar,
+                    self.boxes.visible(&self.tables),
+                    &mut self.planned.reads,
+                    t,
+                    e,
+                    p,
+                )?
+                // An input of typed text: one that chooses among values
+                // (a choice or boolean input) gives the settings it offers.
+                .is_some_and(|ty| {
+                    matches!(
+                        ty.response(),
+                        Some(crate::components::ResponseKind::Text(_))
+                    )
+                }),
+            None => false,
+        };
+        if from_input {
+            let attr = self.rd.dast.attr_name(a).to_string();
+            let mut d = crate::Diagnostic::info(
+                "cells-setting-default",
+                Some(node),
+                format!(
+                    "`{attr}` is read from `${}`, which a reader enters: while it is none of its settings, `{}` is used",
+                    self.rd.dast.macro_display(m),
+                    choice_value(choices[0]),
+                ),
+            );
+            d.attribute = Some(attr);
+            self.ar.report(d);
+        }
         let written = match self.rd.ref_value_kind(&self.ar, t, p) {
             Some(ValueKind::Text) => Source::reference(p),
             // A boolean is the text `true` or `false`.
@@ -655,9 +780,6 @@ fn spacing_props(choices: &'static [&'static str]) -> Option<(&'static str, &'st
         .and_then(|names| names.split_once(','))
 }
 
-/// The current core's warning for a grid it cannot read.
-const GRID_INVALID: &str = "doenet-w0119";
-
 /// A piece of a value of numbers: literal text, or a reference.
 enum Piece<'s> {
     Text(&'s str),
@@ -667,7 +789,7 @@ enum Piece<'s> {
 /// The value of constant math text `text` (`2`, `pi/2`, `sqrt(2)`), as the
 /// current core's `me.fromText(..).evaluate_to_constant()` reads one
 /// piece of a grid; None when it is not constant math.
-fn constant_math(text: &str) -> Option<f64> {
+pub(crate) fn constant_math(text: &str) -> Option<f64> {
     let mut toks = Vec::new();
     ir::expr::tokenize(text, &mut toks).ok()?;
     let mut arena: Arena<RefId> = Arena::default();
@@ -696,7 +818,7 @@ fn constant_expr(arena: &Arena<RefId>, id: ExprId) -> Option<f64> {
     })
 }
 
-use crate::compile::ir::record::INVALID_VALUE;
+use crate::compile::ir::record::choices_allowed;
 
 /// The value a choice entry gives (`true=medium` gives `medium`).
 fn choice_value(entry: &'static str) -> &'static str {
@@ -798,14 +920,18 @@ impl Planning<'_> {
                     self.choice_text("")
                 }
                 None => {
-                    self.ar.warn(
+                    // An error at the attribute, and no grid is drawn
+                    // (DIAGNOSTICS-2.8, #3072).
+                    self.ar.error_at(
                         node,
-                        GRID_INVALID,
-                        &format!(
-                            "`<{}>`: cannot interpret {name}=\"{}\". It must be none, medium, dense, or two positive numbers separated by a space, such as {name}=\"1 0.5\". No grid is drawn.",
-                            component_type.tag(),
-                            text
-                        ),
+                        &Error::BadKeyword {
+                            attr: self.rd.dast.attr_name(a).to_string(),
+                            text: text.trim().to_string(),
+                            allowed: format!(
+                                "{}, or two positive numbers separated by a space, such as {name}=\"1 0.5\"",
+                                choices_allowed(choices)
+                            ),
+                        },
                     );
                     none(self)
                 }

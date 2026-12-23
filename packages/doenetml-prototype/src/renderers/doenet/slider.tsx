@@ -17,11 +17,18 @@ import { useCoreAction } from "./_core-action";
 
 type SliderData = {
     props: {
-        from: number;
-        to: number;
-        step: number;
-        /** NaN when no value is set; the slider then shows `from`. */
-        value: number;
+        /** Its range and step; null (or not a number) when what was
+         * written is blank or isn't a number yet, which the slider reads as
+         * not written: from 0, to 10, step 1, as `DoenetViewer`'s. */
+        from: number | null;
+        to: number | null;
+        step: number | null;
+        /** NaN (or null) when no value is set; the slider then shows
+         * `from`. */
+        value: number | null;
+        /** A slider of items (`<slider><number>1</number>…`): the values
+         * it moves between, in order; empty for a slider over a range. */
+        items?: unknown[];
         /** Ticks along it, labeled (#3348); drawn when a core doesn't
          * say. */
         showTicks?: boolean;
@@ -39,6 +46,35 @@ type SliderData = {
 /** The track's width when the document doesn't give one, as
  * `DoenetViewer`'s slider (300px). */
 const DEFAULT_WIDTH = 300;
+
+/** A slider's items when they are all numbers, else null (a slider over
+ * a range, or one of text items). */
+function numberItems(items: unknown[] | undefined): number[] | null {
+    return Array.isArray(items) &&
+        items.length > 0 &&
+        items.every((v) => typeof v === "number" && Number.isFinite(v))
+        ? (items as number[])
+        : null;
+}
+
+/** Whether `items` strictly ascend. */
+function ascending(items: number[]): boolean {
+    return items.every((v, i) => i === 0 || v > items[i - 1]);
+}
+
+/** The index of the item nearest `v`. */
+function nearestIndex(items: number[], v: number): number {
+    let best = 0;
+    for (let i = 1; i < items.length; i++) {
+        if (Math.abs(items[i] - v) < Math.abs(items[best] - v)) best = i;
+    }
+    return best;
+}
+
+/** `v` when it is a finite number, else `fallback`. */
+function finiteOr(v: number | null | undefined, fallback: number): number {
+    return typeof v === "number" && Number.isFinite(v) ? v : fallback;
+}
 
 /** A number as the slider writes it: six significant digits. */
 function written(v: number) {
@@ -67,10 +103,11 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     const [pending, setPending] = React.useState<number | null>(null);
     const inFlight = React.useRef(0);
     const {
-        from,
-        to,
-        step,
+        from: fromProp,
+        to: toProp,
+        step: stepProp,
         value,
+        items,
         showTicks,
         showControls,
         showValue,
@@ -97,10 +134,17 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
         window.addEventListener("resize", measure);
         return () => window.removeEventListener("resize", measure);
     }, []);
+    // A range or step that isn't a number is read as not written, with
+    // `DoenetViewer`'s defaults. The view sends what the author's
+    // attribute reads as (`$f` of a blank input is null), so this is the
+    // renderer's to decide; it never draws, or throws on, a null.
+    const from = finiteOr(fromProp, 0);
+    const to = finiteOr(toProp, 10);
+    const step = finiteOr(stepProp, 1);
     if (value === undefined) {
         return null;
     }
-    const shown = pending ?? (Number.isNaN(value) ? from : value);
+    const shown = pending ?? finiteOr(value, from);
     const shownText = written(shown);
     async function send(v: number) {
         inFlight.current += 1;
@@ -124,19 +168,53 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     // `_input`, which its tests and the editor address.
     const ticksId = suffixedId(htmlId, "-datalist");
     const inputId = suffixedId(htmlId, "_input");
-    const numItems =
-        step > 0 && Number.isFinite(from) && Number.isFinite(to)
-            ? Math.floor((to - from) / step + 1e-10) + 1
-            : 0;
-    const index = numItems > 0 ? Math.round((shown - from) / step) : 0;
-    const valueOf = (i: number) => Number((from + i * step).toPrecision(12));
+    // A slider of number items moves between them, as `DoenetViewer`'s:
+    // a move sends the item nearest it. Its range input runs over the
+    // items' values when they ascend (so a value set on it reads as the
+    // value), else over their indices. One over a range runs over the
+    // values themselves.
+    const itemValues = numberItems(items);
+    const byValue = itemValues != null && ascending(itemValues);
+    const numItems = itemValues
+        ? itemValues.length
+        : step > 0 && Number.isFinite(from) && Number.isFinite(to)
+          ? Math.floor((to - from) / step + 1e-10) + 1
+          : 0;
+    const index = itemValues
+        ? nearestIndex(itemValues, shown)
+        : numItems > 0
+          ? Math.round((shown - from) / step)
+          : 0;
+    const valueOf = (i: number) =>
+        itemValues ? itemValues[i] : Number((from + i * step).toPrecision(12));
+    // Where on the range input item `i` sits, and the item a position on
+    // it moves to.
+    const positionOf = (i: number) => (itemValues && !byValue ? i : valueOf(i));
+    const moveTo = (position: number) =>
+        !itemValues
+            ? position
+            : valueOf(
+                  byValue
+                      ? nearestIndex(itemValues, position)
+                      : Math.round(position),
+              );
     // The labels the track's width holds, as `DoenetViewer` picks them;
     // until the track is measured (or where it can't be, as on a server),
     // at its default width.
     const labels =
         showTicks === false
             ? []
-            : sliderLabels(from, to, step, inputWidth || DEFAULT_WIDTH);
+            : itemValues
+              ? sliderLabels(
+                    0,
+                    itemValues.length - 1,
+                    1,
+                    inputWidth || DEFAULT_WIDTH,
+                ).map(({ index: i }) => ({
+                    index: i,
+                    label: written(itemValues[i]),
+                }))
+              : sliderLabels(from, to, step, inputWidth || DEFAULT_WIDTH);
 
     // The label: the author's, then ` = value` when the value is shown;
     // the value alone without a label.
@@ -180,14 +258,22 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                     id={inputId}
                     type="range"
                     style={{ width: "100%", margin: 0 }}
-                    min={from}
-                    max={to}
-                    step={step > 0 ? step : "any"}
-                    value={shown}
+                    min={itemValues ? positionOf(0) : from}
+                    max={itemValues ? positionOf(itemValues.length - 1) : to}
+                    step={
+                        byValue
+                            ? "any"
+                            : itemValues
+                              ? 1
+                              : step > 0
+                                ? step
+                                : "any"
+                    }
+                    value={itemValues ? positionOf(index) : shown}
                     list={labels.length > 0 ? ticksId : undefined}
                     disabled={disabled}
                     {...ariaProps(labelProps)}
-                    onChange={(e) => change(Number(e.target.value))}
+                    onChange={(e) => change(moveTo(Number(e.target.value)))}
                 />
                 {labels.length > 0 ? (
                     <datalist
@@ -202,7 +288,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                         {labels.map(({ index: i, label: text }) => (
                             <option
                                 key={i}
-                                value={valueOf(i)}
+                                value={positionOf(i)}
                                 label={text}
                                 style={{
                                     padding: "0",

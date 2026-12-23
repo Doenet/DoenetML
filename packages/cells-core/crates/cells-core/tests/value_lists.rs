@@ -91,3 +91,88 @@ fn a_repeat_over_a_math_list_reads_an_entry_inside_its_item() {
     assert_eq!(text(&doc, "p2"), "1 + 1, 5 + 2, 3 + 3, x + 4");
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A typed list whose item is a repeat holds as many entries as the repeat
+/// makes (#4176, CORE-REQUESTS row 3): shown and summed as its values.
+#[test]
+fn a_typed_list_holding_a_repeat_holds_its_values() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<list name="l" type="number"><repeatForSequence length="3" valueName="v"><number>$v</number></repeatForSequence></list>
+        <p name="p">$l</p><p><sum name="s">$l</sum></p>
+        <numberList name="nl"><repeatForSequence length="3" valueName="v"><number>$v</number></repeatForSequence></numberList>
+        <p name="pn">$nl</p>"#,
+    )
+    .unwrap();
+    let text = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(text("p"), "1, 2, 3");
+    assert_eq!(text("s"), "6");
+    assert_eq!(text("pn"), "1, 2, 3");
+}
+
+/// A repeat written in a math is the list of its items (#3163 D); one
+/// beside other items of a typed list is refused, its count known only
+/// when built (#4176), rather than read as one entry.
+#[test]
+fn a_repeat_in_a_math_and_beside_items_of_a_typed_list() {
+    let doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<math name="m"><repeat for="2 3" valueName="v">$v</repeat></math>
+        <list name="l" type="number"><repeat for="1 2" valueName="v"><number>$v</number></repeat> 5</list>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "2, 3");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// A repeat's values alone in parentheses in a math are the tuple of
+/// them; one value is itself (LISTS-2.9).
+#[test]
+fn a_repeat_alone_in_parentheses_is_a_tuple() {
+    let two =
+        load(r#"<math name="m">(<repeat for="2 3" valueName="v">$v</repeat>)</math>"#).unwrap();
+    assert_eq!(two.rendered_text(two.resolve_path("m").unwrap()), "(2, 3)");
+    let one = load(r#"<math name="m">(<repeat for="2" valueName="v">$v</repeat>)</math>"#).unwrap();
+    assert_eq!(one.rendered_text(one.resolve_path("m").unwrap()), "2");
+}
+
+/// A function of several variables given one list takes its entries as
+/// its arguments (LISTS-1.7).
+#[test]
+fn a_function_given_a_list_takes_its_entries() {
+    let doc = load(
+        r#"<setup><function name="f" variables="x y">x+y</function></setup><list name="l">1 2</list><math name="m" simplify>$$f($l)</math>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "3");
+}
+
+/// A select that picks one, written in a math, is its pick read there
+/// (PLACEMENT-1.1).
+#[test]
+fn a_pick_in_a_math_is_part_of_its_expression() {
+    let doc = load(
+        r#"<math name="m">1 + <select><option><math>2</math></option><option><math>2</math></option></select></math>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "1 + 2");
+}
+
+/// A group of several given to a function of several variables is a
+/// type mismatch: the blank, with a warning at it (LISTS-1.7).
+#[test]
+fn a_group_of_several_given_to_a_function_is_a_mismatch() {
+    let doc = load(
+        r#"<group name="g"><math>1</math><math>2</math></group><setup><function name="f" variables="x y">x+y</function></setup><math name="m">$$f($g)</math>"#,
+    )
+    .unwrap();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-w0203"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "＿");
+}
