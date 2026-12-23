@@ -36,25 +36,7 @@
         },
         "lock-09670caad5": {
             "origin": "docs/reference/text.mdx:155",
-            "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 3579,
-                    "note": "a text in a graph has no prop draggable"
-                },
-                {
-                    "diff": "dom:boolean",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-0a315d9b5a": {
             "origin": "docs/reference/title.mdx:101",
@@ -571,13 +553,7 @@
         },
         "lock-5a4e2fa472": {
             "origin": "cypress/tagSpecific/legend.cy.js:1036",
-            "known": [
-                {
-                    "diff": "pixels",
-                    "issue": 3010,
-                    "note": "0.155% of the graph, present before 08:35 and hidden by the dom records retired then; triage with P2"
-                }
-            ]
+            "known": []
         }
     }
 }
