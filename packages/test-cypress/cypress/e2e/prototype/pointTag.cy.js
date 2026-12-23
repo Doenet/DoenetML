@@ -247,35 +247,30 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
         );
     });
 
-    knownFailure(
-        "#2934",
-        "a point whose y is a function's value moves its y on a drag (CORE-REQUESTS row 50)",
-        "restore state with point coords depending on function",
-        () => {
-            // The essential state and string children are restored where the
-            // coords attribute depends on a function.
-            const doenetML = `
+    it("restore state with point coords depending on function", () => {
+        // The essential state and string children are restored where the
+        // coords attribute depends on a function.
+        const doenetML = `
     <function name="five">5</function>
     <graph name="g">
         <point name="P" coords="(0,$$five(0))" />
     </graph>
     <p name="p">$P</p>
     `;
-            setRunnerFlag("allowLocalState");
-            loadPrototype(doenetML);
+        setRunnerFlag("allowLocalState");
+        loadPrototype(doenetML);
 
-            cy.get("#p").should("contain.text", "(0,5)");
+        cy.get("#p").should("contain.text", "(0,5)");
 
-            // The original moved it with `callAction1`; here it is dragged.
-            dragInGraph("#g", [0, 5], [3, 9]);
-            cy.get("#p").should("contain.text", "(3,5)");
+        // The original moved it with `callAction1`; here it is dragged.
+        dragInGraph("#g", [0, 5], [3, 9]);
+        cy.get("#p").should("contain.text", "(3,5)");
 
-            cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the local state is saved after a debounce
 
-            cy.reload();
-            loadPrototype(doenetML);
+        cy.reload();
+        loadPrototype(doenetML);
 
-            cy.get("#p").should("contain.text", "(3,5)");
-        },
-    );
+        cy.get("#p").should("contain.text", "(3,5)");
+    });
 });
