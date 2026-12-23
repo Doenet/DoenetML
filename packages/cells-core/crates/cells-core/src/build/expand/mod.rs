@@ -2236,6 +2236,25 @@ impl<'c> Builder<'c> {
         Ok(Some(referent))
     }
 
+    /// The referent of the `extend` component `c` is written with, where
+    /// it is no copy of it (a point's props alias the referent's, so its
+    /// `referent` is none): what an echo the element does not write reads
+    /// through (ADR 0124, 0127), as the template walk's `echo_node` does.
+    pub(in crate::build) fn written_extend_referent(&mut self, c: CompIdx) -> Option<CompIdx> {
+        let i = *self.comp_instance.get(c.index())?;
+        if i == InstanceId::NONE {
+            return None;
+        }
+        let inst = *self.instances.get(i.index())?;
+        let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
+        let (p, component_type) = (row.extend?, row.component_type);
+        // A referent of another type is refused where the element is
+        // built; here it echoes nothing.
+        self.extend_referent(p, inst.scope, component_type)
+            .ok()
+            .flatten()
+    }
+
     /// Sources for every prop of one instantiated element.
     pub(in crate::build) fn instance_sources(&mut self, inst: Instance) -> Result<()> {
         let comp = inst.comp;

@@ -201,6 +201,34 @@ const FUNCTIONS: &[ComponentType] = &[
 /// Every derived prop.
 /// The graphical objects (`GraphicalComponent.js`), whose `layer` is an
 /// integer, 0 where it is no number.
+/// The graphical objects whose number display settings the current core
+/// reads from the attribute, its extend's or a default, never a child's
+/// (`returnNumberDisplayStateVariableDefinitions()`): a point, a graph,
+/// the curves and lines and the polygons, and what extends them.
+const GRAPHICAL_NUMBER_SHOWN: &[ComponentType] = &[
+    ComponentType::Angle,
+    ComponentType::BestFitLine,
+    ComponentType::Circle,
+    ComponentType::CobwebPolyline,
+    ComponentType::Curve,
+    ComponentType::Endpoint,
+    ComponentType::EquilibriumCurve,
+    ComponentType::EquilibriumLine,
+    ComponentType::EquilibriumPoint,
+    ComponentType::Graph,
+    ComponentType::Line,
+    ComponentType::LineSegment,
+    ComponentType::Parabola,
+    ComponentType::Point,
+    ComponentType::Polygon,
+    ComponentType::Polyline,
+    ComponentType::Ray,
+    ComponentType::Rectangle,
+    ComponentType::RegularPolygon,
+    ComponentType::Triangle,
+    ComponentType::Vector,
+];
+
 const LAYERED_GRAPHICAL: &[ComponentType] = &[
     ComponentType::Angle,
     ComponentType::BestFitLine,
@@ -671,6 +699,15 @@ pub(crate) const DERIVED: &[Derived] = &[
     // object's an integer, 0 where what is written is no number; a value's
     // a number. The view keeps sending the attribute as written.
     echo_integer(LAYERED_GRAPHICAL, "layer", "0"),
+    // A graphical object's number display settings, as written, else its
+    // extend's, else the current core's defaults; `displayDigits` is 0
+    // where the element writes `displayDecimals`, and `displayDecimals`
+    // -Infinity where it writes `displayDigits` (`plan_display`).
+    echo_integer(GRAPHICAL_NUMBER_SHOWN, "displayDigits", "3"),
+    echo_integer(GRAPHICAL_NUMBER_SHOWN, "displayDecimals", "2"),
+    echo(GRAPHICAL_NUMBER_SHOWN, "displaySmallAsZero", "1e-14"),
+    echo(GRAPHICAL_NUMBER_SHOWN, "padZeros", "false"),
+    echo(GRAPHICAL_NUMBER_SHOWN, "avoidScientificNotation", "false"),
     echo_integer(&[ComponentType::Legend], "layer", "1"),
     echo(LAYERED_VALUES, "layer", "0"),
     // Whether it is a response, as written (ADR 0133): what an award

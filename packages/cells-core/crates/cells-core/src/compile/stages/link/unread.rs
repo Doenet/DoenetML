@@ -162,10 +162,8 @@ fn unread_attributes(
         // too, as nothing draws it (ADR 0133); a curve's controls do not,
         // whose `hide` hides them (`hiddenControls`).
         let of_owned: &[&str] = match ty.filter(|k| k.only_in_owner()) {
-            Some(k) if k.def().owner == Some(ComponentType::Point) => {
-                &["fixed", "fixLocation", "hide"]
-            }
-            Some(_) => &["fixed", "fixLocation"],
+            Some(k) if k.def().flags.owner_reads_hide => &["fixed", "fixLocation"],
+            Some(_) => &["fixed", "fixLocation", "hide"],
             None => &[],
         };
         crate::components::PRESENTATION_ATTRS
