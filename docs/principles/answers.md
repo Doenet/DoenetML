@@ -3838,8 +3838,9 @@ blank (one of two inputs empty, `x + ＿`) earns credit only from a condition th
 
 **Related.** ANSWERS-1.1, VALUES-1.3.
 
-**Status.** Known violation: #4489 (the cells core credits an answer with nothing entered when its
-condition reads a boolean outside it).
+**Status.** Known violations: #4489 (the cells core credits an answer with nothing entered when its
+condition reads a boolean outside it), #3509 (the JavaScript core gives no warning at a math that
+doesn't parse).
 
 **Cases.**
 

@@ -1423,7 +1423,8 @@ hold is the same on the JavaScript core, and on the cells core has no diagnostic
 error), #3190 (the JavaScript core: a `newValue` from a value that can change
 that the target can't hold isn't refused: a `<number>` shows `NaN`), #4147 (the cells core writes
 a wrong number for such a text), #3770 (the cells core: a `<choiceInput>` target chooses nothing,
-and gives no info for a text naming no choice).
+and gives no info for a text naming no choice), #2647 (a `type` in another case is applied with no
+warning).
 
 **Cases.**
 
@@ -1991,22 +1992,29 @@ expectedFailures:
 ```
 
 ```yaml case
-name: math and number agree with each other, and a type's letter case doesn't matter
+name: math and number agree with each other, and a type in another case is applied, with a warning
+principle: TYPES-2.5
 doenetML: |
     <number name="n">1</number> <math name="m">1</math> <text name="t">a</text>
     <updateValue name="u1" target="$n" newValue="1+1" type="math"/>
     <updateValue name="u2" target="$m" newValue="x+y" type="number"/>
     <updateValue name="u3" target="$t" newValue="b c" type="Text"/>
-expect: { shows: "1 1 a" }
+expect: { shows: "1 1 a", diagnostics: [{ level: warning, marks: type="Text" }] }
 steps:
-    - { do: click, name: u1, expect: { shows: "2 1 a" } }
-    - { do: click, name: u2, expect: { shows: "2 x + y a" } }
-    - { do: click, name: u3, expect: { shows: "2 x + y b c" } }
+    - { do: click, name: u1, expect: { shows: "2 1 a", diagnostics: [{ level: warning, marks: type="Text" }] } }
+    - { do: click, name: u2, expect: { shows: "2 x + y a", diagnostics: [{ level: warning, marks: type="Text" }] } }
+    - { do: click, name: u3, expect: { shows: "2 x + y b c", diagnostics: [{ level: warning, marks: type="Text" }] } }
 expectedFailures:
-    cells:
-        ref: "#4099"
-        reason: "newValue is read as the written type number, not as the math target: the math becomes a blank"
+    js:
+        ref: "#2647"
+        reason: "a type in another case is applied with no warning"
         fails:
+            - 'no warning at "type=\"Text\""'
+    cells:
+        ref: "#4099, #4567"
+        reason: "newValue is read as the written type number, not as the math target: the math becomes a blank; and a type in another case is applied with no warning"
+        fails:
+            - 'no warning at "type=\"Text\""'
             - "after step 2 (click): shows"
             - "after step 3 (click): shows"
 ```

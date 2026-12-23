@@ -751,7 +751,8 @@ type is named.
 **Related.** TYPES-2.1, NAMES-1.1, DIAGNOSTICS-2.8, ATTRIBUTES-1.2.
 
 **Status.** Known violations: #2647 (`<collect componentType>` and `<dataFrame columnTypes>` take a
-reference; a type in another case is `w0145` and read as no type), #2756 (`selectMultiple` takes a
+reference; a type in another case is `w0145` and read as no type, or, on an `<answer>` or an
+`<updateValue>`, applied with no warning), #2756 (`selectMultiple` takes a
 reference), #3482 (a `<math>`'s `format`, `splitSymbols`, `functionSymbols` and
 `parseScientificNotation`, and an `<answer>`'s or an `<award>`'s `splitSymbols` and
 `parseScientificNotation`, take a reference), #3629 (a `<mathInput>`'s reading settings take a

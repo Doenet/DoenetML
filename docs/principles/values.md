@@ -1041,7 +1041,8 @@ two-valued boolean keeps every "not answered yet" condition simple.
 **Related.** VALUES-1.2, VALUES-2.4, VALUES-2.5, ANSWERS-1.2, ANSWERS-1.9.
 
 **Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated), #4476 (the
-cells core refuses a boolean comparing two lists).
+cells core refuses a boolean comparing two lists), #3509 (the JavaScript core gives no warning at a
+math that doesn't parse).
 
 **Cases.**
 
@@ -1302,7 +1303,8 @@ hiding it behind a value: `0 × ＿` is `＿`. A math can hold the blank as a pa
 blank input or entry, for a number list's blank entry and `<sum>`, and for `<number
 extend="$P.z"/>`), #4475 (the cells core: a symbolic function at a blank is a blank), #4478 (and a
 coordinate computed from one drops the rest), #4555 (and an award's `feedbackText` and an image's
-`aspectRatio`, not written, are an empty text and `NaN`).
+`aspectRatio`, not written, are an empty text and `NaN`), #3235 (the JavaScript core's flat document
+shows a missing tag as the tag written empty).
 
 **Cases.**
 
@@ -2126,7 +2128,9 @@ blank part (`x + ＿`) is not blank, since the reader gave something.
 **Related.** VALUES-1.3, VALUES-2.3, VALUES-2.4.
 
 **Status.** Known violations: #4491 (the cells core ignores `valueOnBlank` on a tag made with
-`extend`), #4492 (and takes no change through one), #4493 (the JavaScript core uses it for a `NaN`).
+`extend`), #4492 (and takes no change through one), #4493 (the JavaScript core uses it for a `NaN`),
+#3210 (it shows `NaN` for a number computed from a blank), #3509 (it gives no warning at a math that
+doesn't parse).
 
 **Cases.**
 

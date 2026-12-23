@@ -949,8 +949,8 @@ where it lands: a copy is the source's DoenetML with its names still meaning wha
 
 **Related.** COPIES-1.4, COPIES-1.7, REFERENCES-1.8, NAMES-1.5.
 
-**Status.** Known violation: #4474 (the JavaScript core: a copy of a number made while it is a blank
-doesn't follow what it reads).
+**Status.** Known violations: #4474 (the JavaScript core: a copy of a number made while it is a blank
+doesn't follow what it reads), #3210 (and shows `NaN`).
 
 **Cases.**
 

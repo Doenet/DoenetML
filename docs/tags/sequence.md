@@ -761,7 +761,7 @@ expectedFailures:
 
 **Statement.** A parameter the DoenetML shows is invalid, a `length` that isn't a number or is below
 0 once rounded, a `from` or `to` that isn't a number in a sequence of numbers, a `from` or `to` that isn't
-letters in a sequence of letters, a `step` that isn't a number in either, a `type` that isn't `number`, `letters` or `math`, is an error at
+letters in a sequence of letters, a `step` that isn't a number in either, a `type` that isn't `number`, `letters` or `math` (one in another case is applied, with a warning: TYPES-2.5), is an error at
 the attribute, and the sequence is made as if it weren't written (DIAGNOSTICS-2.8). A parameter
 that reads a value that can change, such as an input, and is invalid while it holds what it holds
 (blank, or not a number), makes the sequence show nothing, with an info at the attribute
