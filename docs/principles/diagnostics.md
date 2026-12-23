@@ -2480,6 +2480,52 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "<number extend=\"$n.foo\"/>"'
 ```
 
+```yaml case
+name: an index written as a letter names nothing in a list or a property, an error at each reference
+doenetML: <graph><point name="P">(3,4)</point></graph><list name="l">1 2</list><p>$P.xs[x]</p><p>$l[x]</p><p name="end">end</p>
+expect:
+    showsOf: [{ name: end, shows: end }]
+    diagnostics:
+        - { level: error, marks: "$P.xs[x]" }
+        - { level: error, marks: "$l[x]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "an info at a letter as an index after a property, not an error"
+        fails:
+            - 'after the load: no error at "$P.xs[x]"'
+            - 'after the load: unexpected info doenet-i0018 at "$P.xs[x]"'
+```
+
+```yaml case
+name: a binding to a written index past an end the DoenetML fixes is an error at the reference, and an entry in the input leaves the list as it was
+principle: INTERACTION-1.1
+doenetML: <p name="p"><list name="l" type="number">1 2 3</list></p> <mathInput name="mp" bindValueTo="$l[5]"/><mathInput name="mi" bindValueTo="$l[2]"/>
+expect:
+    showsOf: [{ name: p, shows: "1, 2, 3" }]
+    diagnostics: &d [{ level: error, marks: "$l[5]" }]
+steps:
+    - { do: typeMath, name: mp, value: "7", expect: { showsOf: [{ name: p, shows: "1, 2, 3" }], diagnostics: *d } }
+    - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: p, shows: "1, 7, 3" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a written index past a fixed end is silent"
+        fails:
+            - 'after the load: no error at "$l[5]"'
+            - 'after step 1 (typeMath): no error at "$l[5]"'
+            - 'after step 2 (typeMath): no error at "$l[5]"'
+    cells:
+        ref: "#3075, #3462"
+        reason: "a written index past a fixed end is silent, and the changed entry is lost on a reload"
+        fails:
+            - 'after the load: no error at "$l[5]"'
+            - 'after step 1 (typeMath): no error at "$l[5]"'
+            - 'after step 2 (typeMath): no error at "$l[5]"'
+            - "after a save and reload: it saves"
+            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 3 is {"element":"number","props":{"clickTarget":false,"text":"2"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"7"},"children":[]}'
+```
+
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
 
 **Rule.**
@@ -3019,6 +3065,47 @@ expectedFailures:
             - 'after the load: no error at "renameTo=\"L\""'
             - 'after the load: unexpected error cells-unsupported at "<section renameTo=\"L\"><p>a</p></section>"'
             - 'after the load: unexpected error cells-unsupported at "<problem renameTo=\"L\"><p>b</p></problem>"'
+```
+
+```yaml case
+name: a select's type that names no type is an error at it, also when its options are written
+doenetML: |
+    <p name="p"><select type="banana"><option><math>x+x</math></option></select></p>
+expect: { showsOf: [{ name: p, shows: "x + x ⟦⟧" }], diagnostics: [{ level: error, marks: type="banana" }] }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "the type is ignored with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "type=\"banana\""'
+    cells:
+        ref: "#3072"
+        reason: "the type is ignored with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "type=\"banana\""'
+```
+
+```yaml case
+name: a type a repeatForSequence doesn't take is an error at the attribute, and its values are numbers, as with no type
+principle: [TYPES-2.5, ATTRIBUTES-1.1]
+doenetML: <p name="p"><repeatForSequence from="1" to="2" type="text" valueName="v"><math>$v+x</math></repeatForSequence></p>
+expect:
+    showsOf: [{ name: p, shows: "1+x, 2+x" }]
+    diagnostics: [{ level: error, marks: type="text" }]
+expectedFailures:
+    js:
+        ref: "#3798"
+        reason: "a warning at the whole tag, not an error at the attribute"
+        fails:
+            - 'after the load: no error at "type=\"text\""'
+            - 'after the load: unexpected warning doenet-i0048 at "<repeatForSequence from=\"1\" to=\"2\" type=\"text\" valueName=\"v\">'
+    cells:
+        ref: "#3798"
+        reason: "nothing is reported"
+        fails:
+            - 'after the load: no error at "type=\"text\""'
 ```
 
 ---
