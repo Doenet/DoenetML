@@ -438,13 +438,6 @@ steps:
             - { level: warning, marks: <numberList name="l"><number>1</number> 2 <numberList><numberList><number>3</number> 4</numberList></numberList></numberList> }
             - { level: warning, marks: <numberList><numberList><number>3</number> 4</numberList></numberList> }
             - { level: warning, marks: <numberList><number>3</number> 4</numberList> }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the value typed into a piece is saved, but lost on reload: the list shows 2 again"
-        fails:
-            - "after a save and reload: <p>"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -487,13 +480,6 @@ steps:
             - { level: warning, marks: <mathList name="l"><math>a</math> b <mathList><mathList><math>c</math> d</mathList></mathList></mathList> }
             - { level: warning, marks: <mathList><mathList><math>c</math> d</mathList></mathList> }
             - { level: warning, marks: <mathList><math>c</math> d</mathList> }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the value typed into a piece is saved, but lost on reload: the list shows b again"
-        fails:
-            - "after a save and reload: <p>"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -536,13 +522,6 @@ steps:
             - { level: warning, marks: <textList name="l"><text>a</text> b <textList><textList><text>c</text> d</textList></textList></textList> }
             - { level: warning, marks: <textList><textList><text>c</text> d</textList></textList> }
             - { level: warning, marks: <textList><text>c</text> d</textList> }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the text typed into a piece is saved, but lost on reload: the list shows b again"
-        fails:
-            - "after a save and reload: <p>"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -794,6 +773,5 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "maxNumber=\"\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<list extend=\"$e\" maxNumber=\"\"/>"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<list extend=\"$l\" maxNumber=\"\"/>"'
+            - "after the load: unexpected error cells-bad-attribute-value at \"maxNumber=\\\"\\\"\""
 ```

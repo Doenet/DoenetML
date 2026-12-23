@@ -29,6 +29,18 @@ spec! {
         expect { "r.value" = 3, "c.value" = 1 }
     }
 
+    // A prefill read with the input's options (CORE-REQUESTS rows 137,
+    // 148, 149): LaTeX the build's parse can't hold is read at load, as a
+    // `<math format="latex">` is; `splitSymbols="false"` keeps `xy`
+    // whole; `format="latex"` reads the prefill as LaTeX.
+    case "a prefill is read with the input's options" {
+        doenet r#"<mathInput name="a" prefillLatex="a\mid b"/><mathInput name="b" prefill="xy" splitSymbols="false"/>
+                  <mathInput name="c" prefill="A \cup B" format="latex"/>"#;
+        expect { "a.expr" = "a | b", "b.expr" = "xy", "c.expr" = "A ∪ B" }
+        request { "a.expr" = "c" }
+        expect { "a.expr" = "c" }
+    }
+
     case "matrix and matrixSize read its value as a matrix" {
         doenet r#"<mathInput name="mi" prefill="(1,2)"/><math name="m" extend="$mi.matrix"/>
                   <list name="s" type="number">$mi.matrixSize</list>"#;

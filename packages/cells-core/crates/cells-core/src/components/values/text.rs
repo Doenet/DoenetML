@@ -33,6 +33,11 @@ component! {
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         ..anchor
     }
+    combined_props {
+        // Where it sits in a graph, as an image's and a label's
+        // (CORE-REQUESTS row 67).
+        anchor: [anchorX, anchorY],
+    }
     alternate_names {
         // `$t.text` is its value (text.properties).
         text: value,

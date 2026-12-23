@@ -1,21 +1,21 @@
 import React from "react";
 import { BasicComponent } from "../types";
 import { MathPropsInText } from "@doenet/doenetml-worker";
-import { mathContentWithBlanks } from "./utils/math-blanks";
+import { latexOf, mathContentWithBlanks } from "./utils/math-blanks";
 
 type MathData = { props: MathPropsInText };
 
 /** `<me>` and `<md>`: a display whose rows are unnumbered unless a row asks otherwise. */
 export const DisplayMath: BasicComponent<MathData> = ({ node }) =>
     node.name === "me"
-        ? singleEquation(node.data.props.latex, false)
-        : displayMath(node.data.props.latex, false);
+        ? singleEquation(latexOf(node.data.props), false)
+        : displayMath(latexOf(node.data.props), false);
 
 /** `<men>` and `<mdn>`: a display whose rows are numbered unless a row asks otherwise. */
 export const DisplayMathNumbered: BasicComponent<MathData> = ({ node }) =>
     node.name === "men"
-        ? singleEquation(node.data.props.latex, true)
-        : displayMath(node.data.props.latex, true);
+        ? singleEquation(latexOf(node.data.props), true)
+        : displayMath(latexOf(node.data.props), true);
 
 /**
  * An `<me>` or `<men>`: one equation, with one number if any, however many lines an
