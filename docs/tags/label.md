@@ -165,7 +165,7 @@ doenetML: <textInput><label name="l">Hello <em>B</em> <m>x^2</m></label></textIn
 expect: { showsOf: [{ name: v, shows: Hello B x^2 }, { name: t, shows: Hello B x² }, { name: x, shows: Hello B x^2 }] }
 expectedFailures:
     cells:
-        ref: "#4375, #2866"
+        ref: "#4375, #4614"
         reason: "value is NaN, and a label has no text or latex"
         fails:
             - "after the load: v shows"
@@ -185,7 +185,7 @@ steps:
     - { do: typeText, name: x, value: C, expect: { showsOf: [{ name: p, shows: C }] } }
 expectedFailures:
     cells:
-        ref: "#2866"
+        ref: "#4614"
         reason: "a label has no text or latex"
         fails:
             - 'after the load: unexpected error cells-unknown-prop at "$l.text"'
@@ -210,7 +210,7 @@ steps:
     - { do: typeText, name: x, value: "\\frac{a}{b}", expect: { showsOf: [{ name: p, shows: "\\frac{a}{b}" }] } }
 expectedFailures:
     cells:
-        ref: "#4375, #2866"
+        ref: "#4375, #4614"
         reason: "the value takes no change, and a label has no text or latex"
         fails:
             - 'after the load: unexpected error cells-unknown-prop at "$l.text"'
@@ -271,7 +271,7 @@ expectedFailures:
             - 'after step 3 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
             - 'after step 3 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
     cells:
-        ref: "#4375, #2866, #3178, #3982"
+        ref: "#4375, #4614, #3178, #3982"
         reason: "value is NaN, a label has no text or latex and isn't drawn in a paragraph, and no warning"
         fails:
             - "after the load: p shows"
@@ -306,7 +306,7 @@ doenetML: <textInput><label name="l"><text>Hi</text> <math>x_2/y</math> <number>
 expect: { showsOf: [{ name: v, shows: "Hi \\frac{x_{2}}{y} 1" }, { name: t, shows: Hi x₂/y 1 }, { name: x, shows: "Hi \\frac{x_{2}}{y} 1" }] }
 expectedFailures:
     cells:
-        ref: "#4375, #2866"
+        ref: "#4375, #4614"
         reason: "the math in the value is plain text, and a label has no text or latex"
         fails:
             - "after the load: v shows"

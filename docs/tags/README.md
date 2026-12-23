@@ -415,7 +415,8 @@ on):
   - a template with substitutions, as a loop's test has: its source between the backticks,
     `${…}` kept as written;
   - a variable (an identifier), as in `for (const name of names) it(name, …)`: its name as
-    written, so the row's Test is `name`;
+    written, so the row's Test is `name`, also where it is written with a type
+    (`name as string`);
   - an `it.each(table)(name, …)` (or `test.each`, `it.skip.each`, `test.for`, or with a tagged
     template table): one row for the whole `each`, whose name is `name` as written, a string with
     its `%s` or `$var` placeholders, or a template as above;
@@ -456,7 +457,10 @@ on):
 - **JavaScript internals**: it checks only state that isn't public (a state variable the schema
   doesn't list, the core's components). Check with `npm run trace:internal` where in doubt
   ([AGENTS.md](../../AGENTS.md), "Tagging tests by principle"). A test that also checks something
-  public is sorted by that.
+  public is sorted by that. State a core sends to the renderer (`forRenderer`) isn't internal,
+  even where the schema doesn't list it, since what the renderer gets is what a reader gets: a test
+  that reads it is sorted by whether `shows` or `renders` can read it, or as needing a format
+  feature.
 - **duplicate**: it checks nothing another test of the file doesn't. Name that test.
 - **open: unstated, checkable now**: no spec states it, and today's case format could check it.
 - **open: needs a format feature**: a case can't check it until the format has a feature. Name
@@ -525,6 +529,18 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a statistics table's drawn cells`: the text of each cell of the table a
   `<summaryStatistics>` draws (its statistics rounded, padded, a count whole), which `shows` gives
   nothing for and `renders` describes only for what a graph draws.
+- `a step for <fractionInput>`: typing into a fraction input's numerator or denominator, entered
+  or not.
+- `the "answered" event`: the event a host receives when a value is entered in an input, by the
+  reader or by the core entering an edit for them, with the response.
+- `a reload with other flags`: a `reload` whose host gives other flags than the load's (a document
+  made `readOnly` after the reader worked in it); a case's `flags` are the same at every load.
+- `a drag of a <boolean> in a graph`: a drag of a `<boolean>` drawn in a graph, by its anchor,
+  which the `drag` step doesn't take.
+- `the whitespace between a container's children`: a space written between two children of a
+  container that has no `text` to read (a `<blockQuote>`), which the core sends the renderer as a
+  string between them; `shows` reads whitespace alike, space or none, and no `renders` field
+  describes such a container.
 
 ### The check
 

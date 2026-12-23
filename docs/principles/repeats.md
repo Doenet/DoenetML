@@ -41,7 +41,8 @@ inside, which is circular.
 **Related.** REPEATS-1.2, NAMES-1.4, NAMES-1.5, LISTS-1.1, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #3189 (a `valueName` and an `indexName` of one name are a warning at
-the repeat and an error at each `$v`).
+the repeat and an error at each `$v`), #4471 (the cells core: an `<evaluate>` in a repeat shows the
+function's formula).
 
 **Cases.**
 
@@ -646,6 +647,18 @@ steps:
               - { ref: "$r[1].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.justSubmitted", value: true }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0]" }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          shows: "[2] [answer], [answer]"
+          references:
+              - { ref: "$r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$r[1].ans.justSubmitted", value: true }
 ```
 
 ```yaml case

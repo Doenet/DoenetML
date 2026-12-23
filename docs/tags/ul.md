@@ -57,3 +57,31 @@ expect:
         c: { marker: "▪" }
         d: { marker: "•" }
 ```
+
+```yaml case
+name: a marker is read without case, and one a bulleted list doesn't take is an error, and the list keeps its bullet
+principle: [ul.marker, ATTRIBUTES-1.1]
+doenetML: <ul marker="SQUARE"><li name="s">a</li></ul><ul marker="lower-greek"><li name="g">b</li></ul>
+expect:
+    shows: a b ⟦⟧
+    renders:
+        s: { marker: "▪" }
+        g: { marker: "•" }
+    diagnostics:
+        - { level: error, marks: marker="lower-greek" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "info i0051 at the whole tag, no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "marker=\"lower-greek\""'
+            - "after the load: unexpected info doenet-i0051"
+    cells:
+        ref: "#4123"
+        reason: "marker is ignored, with no diagnostic: every item is a disc"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders s: marker"
+            - 'after the load: no error at "marker=\"lower-greek\""'
+```

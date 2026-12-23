@@ -131,6 +131,24 @@ steps:
 ```
 
 ```yaml case
+principle: VALUES-1.2
+name: a property read from outside a case withheld at a reload is a blank, and the case comes back with what was typed in it
+doenetML: <booleanInput name="b" prefill="true"/><conditionalContent name="cc"><case condition="$b"><mathInput name="mi"/></case></conditionalContent><p name="o">$cc.mi.value</p>
+expect: { shows: "[true] [] ＿" }
+steps:
+    - { do: typeMath, name: cc.mi, value: x, expect: { shows: "[true] [x] x" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] ＿" } }
+    - { do: reload, expect: { shows: "[false] ＿" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [x] x" } }
+expectedFailures:
+    js:
+        ref: "#4497"
+        reason: "after the reload, the property of the input in the withheld case shows nothing, not a blank"
+        fails:
+            - "after step 3 (reload): shows"
+```
+
+```yaml case
 name: a case shown again follows what changed while it was withheld
 doenetML: |
     <mathInput name="mi" prefill="1" /><booleanInput name="b" />
@@ -157,6 +175,122 @@ steps:
       name: b
       value: true
       expect: { shows: "[5] [true] [x] 6" }
+```
+
+```yaml case
+name: an input bound outside its case follows a change made while the case was withheld, through a reload, with an else too
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <mathInput name="x" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$b"><mathInput name="w" bindValueTo="$x"/></case></conditionalContent>
+expect: { shows: "[true] [1] [1]" }
+steps:
+    - { do: typeMath, name: cc.w, value: "4", expect: { shows: "[true] [4] [4]" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [4]" } }
+    - { do: typeMath, name: x, value: "8", expect: { shows: "[false] [8]" } }
+    - { do: reload, expect: { shows: "[false] [8]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [8] [8]" } }
+    - do: load
+      doenetML: |
+          <booleanInput name="b" prefill="true"/>
+          <mathInput name="x" prefill="1"/>
+          <conditionalContent name="cc"><case condition="$b"><mathInput name="w" bindValueTo="$x"/></case><else>no</else></conditionalContent>
+      expect: { shows: "[true] [1] [1]" }
+    - { do: typeMath, name: cc.w, value: "4", expect: { shows: "[true] [4] [4]" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [4] no" } }
+    - { do: typeMath, name: x, value: "8", expect: { shows: "[false] [8] no" } }
+    - { do: reload, expect: { shows: "[false] [8] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [8] [8]" } }
+```
+
+```yaml case
+principle: ACTIONS-2.1
+name: an input an action changes as the chain of actions withholds its case comes back changed
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <conditionalContent name="cc"><case condition="$b">
+      <mathInput name="mi"/>
+      <updateValue name="u" triggerWhen="$mi = 5" target="$mi" newValue="7"/>
+      <updateValue triggerWith="$u" target="$b" newValue="false" type="boolean"/>
+    </case></conditionalContent>
+expect: { shows: "[true] []" }
+steps:
+    - { do: typeMath, name: cc.mi, value: "5", expect: { shows: "[false]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [7]" } }
+    # the second action triggered by what the first wrote, with an else
+    - do: load
+      doenetML: |
+          <booleanInput name="b" prefill="true"/>
+          <conditionalContent name="cc"><case condition="$b">
+            <mathInput name="mi"/>
+            <updateValue triggerWhen="$mi = 5" target="$mi" newValue="7"/>
+            <updateValue triggerWhen="$mi = 7" target="$b" newValue="false" type="boolean"/>
+          </case><else>no</else></conditionalContent>
+      expect: { shows: "[true] []" }
+    - { do: typeMath, name: cc.mi, value: "5", expect: { shows: "[false] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [7]" } }
+```
+
+```yaml case
+name: an answer in a withheld case, read from outside it, keeps its submission
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <section name="sec" sectionWideCheckWork>
+      <conditionalContent name="cc"><case condition="$b">
+        <number name="n">3</number>
+        <answer name="ans" creditByAttempt="1 0.5 0.25"><mathInput name="mj" prefill="2"/><award><when>$mj = $n</when></award></answer>
+      </case></conditionalContent>
+    </section>
+    <p name="o">$cc.ans.justSubmitted</p>
+expect: { showsOf: [{ name: o, shows: "false" }] }
+steps:
+    - do: submit
+      name: sec
+      expect:
+          showsOf: [{ name: o, shows: "true" }]
+          references:
+              - { ref: $cc.ans.creditAchieved, value: 0 }
+              - { ref: $cc.ans.numSubmissions, value: 1 }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: o, shows: "＿" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: o, shows: "true" }] } }
+    # nothing changed since the submission, so there is nothing to submit
+    - do: submit
+      name: sec
+      expect:
+          showsOf: [{ name: o, shows: "true" }]
+          references: [{ ref: $cc.ans.numSubmissions, value: 1 }]
+    - { do: typeMath, name: cc.mj, value: "3", expect: { showsOf: [{ name: o, shows: "false" }] } }
+    - do: submit
+      name: sec
+      expect:
+          showsOf: [{ name: o, shows: "true" }]
+          references:
+              - { ref: $cc.ans.creditAchieved, value: 0.5 }
+              - { ref: $cc.ans.numSubmissions, value: 2 }
+expectedFailures:
+    cells:
+        ref: "#3840"
+        reason: "an <answer> in a branch interface is refused, an error at the reference: o is an error box, and $cc.ans reads nothing"
+        fails:
+            - "after the load: o shows"
+            - 'after the load: unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
+            - "after step 1 (submit): o shows"
+            - "after step 1 (submit): $cc.ans.creditAchieved is"
+            - "after step 1 (submit): $cc.ans.numSubmissions is"
+            - 'after step 1 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
+            - "after step 2 (setBoolean): o shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
+            - "after step 3 (setBoolean): o shows"
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
+            - "after step 4 (submit): o shows"
+            - "after step 4 (submit): $cc.ans.numSubmissions is"
+            - 'after step 4 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
+            - "after step 5 (typeMath): o shows"
+            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
+            - "after step 6 (submit): o shows"
+            - "after step 6 (submit): $cc.ans.creditAchieved is"
+            - "after step 6 (submit): $cc.ans.numSubmissions is"
+            - 'after step 6 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
 ```
 
 ### SAVING-2.1: a reload restores exactly what the reader saw
@@ -189,7 +323,7 @@ COPIES-1.2.
 
 **Status.** Known violations: #2485 (a copy of a source that a repeat or select in a case makes,
 `$cc.r[2].p`, is made again at a reload from the case shown then, and copies' saved ids can
-collide).
+collide), #4550 (the cells core loses a change to an entry of a matrix).
 
 **Cases.**
 
@@ -451,6 +585,90 @@ expectedFailures:
             - "after step 2 (reload): $m is"
 ```
 
+```yaml case
+name: a reload restores the page a paginator was turned to
+doenetML: |
+    <paginator name="pg"><section name="s1"><p>one</p></section><section name="s2"><p>two</p></section></paginator>
+    <callAction name="go" target="$pg" actionName="setPage" number="2"><label>page 2</label></callAction>
+expect:
+    shows: "one page 2"
+    references: [{ ref: $pg.currentPage, value: 1 }]
+steps:
+    - do: click
+      name: go
+      expect:
+          shows: "two page 2"
+          references: [{ ref: $pg.currentPage, value: 2 }]
+    - do: reload
+      expect:
+          shows: "two page 2"
+          references: [{ ref: $pg.currentPage, value: 2 }]
+```
+
+```yaml case
+name: a reload restores what was written in a code editor
+doenetML: <codeEditor name="ce"/><p name="p">$ce</p>
+expect: { showsOf: [{ name: p, shows: "" }] }
+steps:
+    - do: typeText
+      name: ce
+      value: written by the reader
+      expect: { showsOf: [{ name: p, shows: "written by the reader" }] }
+    - do: reload
+      expect: { showsOf: [{ name: p, shows: "written by the reader" }] }
+```
+
+```yaml case
+principle: LISTS-1.2
+name: a reload restores a sort a typed value made sort again, and the input bound to its entry
+doenetML: |
+    <sort name="s"><number>5</number><math>3</math><number>1</number></sort>
+    <p>$s</p>
+    <mathInput name="mi" bindValueTo="$s[1]"/>
+expect: { shows: "1, 3, 5 1, 3, 5 [1]" }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "3, 5, 7 3, 5, 7 [3]" } }
+    - { do: reload, expect: { shows: "3, 5, 7 3, 5, 7 [3]" } }
+    - do: load
+      doenetML: |
+          <sort name="s">5 3 1</sort>
+          <p>$s</p>
+          <mathInput name="mi" bindValueTo="$s[1]"/>
+      expect: { shows: "1, 3, 5 1, 3, 5 [1]" }
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "3, 5, 7 3, 5, 7 [3]" } }
+    - { do: reload, expect: { shows: "3, 5, 7 3, 5, 7 [3]" } }
+expectedFailures:
+    cells:
+        ref: "#3859"
+        reason: "the change is dropped, with a warning at the input (cells-request-lands-nowhere)"
+        fails:
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
+            - "after step 2 (reload): shows"
+            - 'after step 2 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
+            - 'after step 3 (load): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
+            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
+            - "after step 5 (reload): shows"
+            - 'after step 5 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
+```
+
+```yaml case
+name: a reload restores a sampler's draws and a selection after the reader worked elsewhere (three draws each from a continuous range, so a repeat by chance is negligible)
+doenetML: |
+    <textInput name="ti"/>
+    <p name="s"><sampleRandomNumbers numSamples="3" from="0" to="1"/></p>
+    <p name="t"><selectRandomNumbers numToSelect="3" from="0" to="1"/></p>
+expect: { showsOf: [{ name: s, shows: "«a»" }, { name: t, shows: "«b»" }] }
+steps:
+    - do: typeText
+      name: ti
+      value: worked
+      expect: { showsOf: [{ name: s, shows: "«a»" }, { name: t, shows: "«b»" }] }
+    - { do: reload, expect: { shows: "[worked] «a» «b»" } }
+```
+
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
 
 **Rule.** An `extend` of an input, or any other reference that is the same component again, shares
@@ -489,7 +707,11 @@ steps:
       value: x
       expect: { shows: "[x] [x] x" }
     - do: reload
-      expect: { shows: "[x] [x] x" }
+      expect:
+          shows: "[x] [x] x"
+          references:
+              - { ref: $mi.valueChanged, value: true }
+              - { ref: $mi2.valueChanged, value: true }
     - do: typeMath
       name: mi
       value: y
@@ -515,6 +737,99 @@ expectedFailures:
         reason: "the boxes show the value while an edit is typed"
         fails:
             - "after step 1 (editMath): shows"
+```
+
+```yaml case
+name: a text input shown twice is one input, and a reload restores both
+doenetML: <textInput name="ti"/><textInput name="ti2" extend="$ti"/><p>$ti</p>
+expect: { shows: "[] []" }
+steps:
+    - do: typeText
+      name: ti2
+      value: hello
+      expect:
+          shows: "[hello] [hello] hello"
+          references:
+              - { ref: $ti.valueChanged, value: true }
+              - { ref: $ti2.valueChanged, value: true }
+    - do: reload
+      expect:
+          shows: "[hello] [hello] hello"
+          references:
+              - { ref: $ti.valueChanged, value: true }
+              - { ref: $ti2.valueChanged, value: true }
+```
+
+```yaml case
+name: an action on an extend of a number changes the number, and a reload restores both
+doenetML: <number name="n">5</number><number extend="$n" name="n2"/><updateValue name="uv" target="$n2" newValue="7" type="number"><label>set</label></updateValue>
+expect: { shows: "5 5 set" }
+steps:
+    - { do: click, name: uv, expect: { shows: "7 7 set" } }
+    - { do: reload, expect: { shows: "7 7 set" } }
+```
+
+```yaml case
+name: a point dragged through its extend in a graph moves the point, through reloads and a second drag
+doenetML: <point name="P"/><graph><point extend="$P" name="P2"/></graph>
+expect: { references: [{ ref: $P, value: "(0,0)" }] }
+steps:
+    - do: drag
+      name: P2
+      to: [1.5, 2.40625]
+      expect:
+          renders: { P2: { coords: [1.5, 2.40625] } }
+          references: [{ ref: $P, value: "(1.5,2.40625)" }]
+    - do: reload
+      expect:
+          renders: { P2: { coords: [1.5, 2.40625] } }
+          references: [{ ref: $P, value: "(1.5,2.40625)" }]
+    - do: drag
+      name: P2
+      to: [-3, 4]
+      expect: { references: [{ ref: $P, value: "(-3,4)" }] }
+    - do: reload
+      expect:
+          renders: { P2: { coords: [-3, 4] } }
+          references: [{ ref: $P, value: "(-3,4)" }]
+```
+
+```yaml case
+name: a shuffled choice keeps its submitted mark through a reload
+doenetML: |
+    <answer name="ans"><choiceInput name="ci"><shuffle>
+      <choice name="c1" credit="1">correct</choice><choice name="c2">wrong one</choice><choice name="c3">wrong two</choice>
+    </shuffle></choiceInput></answer>
+expect:
+    references:
+        - { ref: $c1.submitted, value: false }
+        - { ref: $c2.submitted, value: false }
+        - { ref: $c3.submitted, value: false }
+steps:
+    - { do: choose, name: ci, text: wrong one, expect: { references: [{ ref: $c2.submitted, value: false }] } }
+    - do: submit
+      name: ans
+      expect:
+          references:
+              - { ref: $c1.submitted, value: false }
+              - { ref: $c2.submitted, value: true }
+              - { ref: $c3.submitted, value: false }
+    - do: reload
+      expect:
+          references:
+              - { ref: $c1.submitted, value: false }
+              - { ref: $c2.submitted, value: true }
+              - { ref: $c3.submitted, value: false }
+expectedFailures:
+    cells:
+        ref: "#3694"
+        reason: "a <shuffle> among a choice input's choices is an error: the input has no choices"
+        fails:
+            - "after the load: $c1.submitted is"
+            - "after the load: $c2.submitted is"
+            - "after the load: $c3.submitted is"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"'
+            - 'after step 1 (choose): Error: "ci" does not resolve'
 ```
 
 ### SAVING-2.3: saved state is keyed by what is written, not by build order
@@ -555,6 +870,31 @@ steps:
       expect: { shows: "[], [x], [y]" }
     - do: reload
       expect: { shows: "[], [x], [y]" }
+```
+
+```yaml case
+name: a point written with x and y, dragged, comes back where it was dragged at each reload
+doenetML: <graph><point name="P" x="0" y="1"/></graph>
+expect: { renders: { P: { coords: [0, 1] } } }
+steps:
+    - { do: drag, name: P, to: [3, -5], expect: { renders: { P: { coords: [3, -5] } } } }
+    - do: reload
+      expect:
+          renders: { P: { coords: [3, -5] } }
+          references: [{ ref: $P.x, value: 3 }, { ref: $P.y, value: -5 }]
+    - { do: reload, expect: { renders: { P: { coords: [3, -5] } } } }
+    - { do: reload, expect: { renders: { P: { coords: [3, -5] } } } }
+```
+
+```yaml case
+principle: COPIES-1.1
+name: a copy of a point, dragged, comes back where it was dragged at each reload, and its source stays
+doenetML: <graph><point name="A" x="1" y="2"/><point copy="$A" name="A2"/></graph>
+expect: { renders: { A: { coords: [1, 2] }, A2: { coords: [1, 2] } } }
+steps:
+    - { do: drag, name: A2, to: [3, -5], expect: { renders: { A: { coords: [1, 2] }, A2: { coords: [3, -5] } } } }
+    - { do: reload, expect: { renders: { A: { coords: [1, 2] }, A2: { coords: [3, -5] } } } }
+    - { do: reload, expect: { renders: { A: { coords: [1, 2] }, A2: { coords: [3, -5] } } } }
 ```
 
 ### SAVING-2.4: an input that isn't being edited shows its edit entered
@@ -613,6 +953,12 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [hello] hello" }
+    - do: load
+      doenetML: <booleanInput name="b" prefill="true"/><conditionalContent name="cc"><case condition="$b"><textInput name="ti"/><p>$ti</p></case><else>no</else></conditionalContent>
+      expect: { shows: "[true] []" }
+    - { do: editText, name: cc.ti, value: hello, expect: { shows: "[true] [hello]" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [hello] hello" } }
 ```
 
 ```yaml case
@@ -628,6 +974,8 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [hello] hello" }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [hello] hello" } }
+    - { do: reload, expect: { shows: "[false] [hello] hello" } }
 ```
 
 ```yaml case
@@ -654,6 +1002,287 @@ expectedFailures:
         fails:
             - "after step 2 (setBoolean): shows"
             - "after step 3 (setBoolean): shows"
+```
+
+```yaml case
+principle: COPIES-1.2
+name: a copyWithState made while its source holds an edit starts with the edit entered; the source, still being edited, keeps it until a reload
+# A drag of the point is a change the reader makes without leaving the input.
+doenetML: |
+    <mathInput name="mi" prefill="1"/>
+    <graph><point name="P">(0,0)</point></graph>
+    <conditionalContent name="cc"><case condition="$P.x > 1"><mathInput name="c" copyWithState="$mi"/><p>$c</p></case></conditionalContent>
+    <p>$mi</p>
+expect: { shows: "[1] [graph] 1" }
+steps:
+    - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [graph] 1" } }
+    - { do: drag, name: P, to: [2, 0], expect: { shows: "[4] [graph] [4] 4 1" } }
+    - { do: reload, expect: { shows: "[4] [graph] [4] 4 4" } }
+expectedFailures:
+    cells:
+        ref: "#4433, #3627"
+        reason: "the copy starts from the source's prefill; the source's box shows its value while the edit is typed"
+        fails:
+            - "after step 1 (editMath): shows"
+            - "after step 2 (drag): shows"
+```
+
+```yaml case
+principle: COPIES-1.2
+name: a copyWithState made as the reader types starts with the edit entered; the input typed into keeps it until a reload
+doenetML: |
+    <textInput name="ti" prefill="a"/>
+    <conditionalContent name="cc"><case condition="$ti.immediateValue = b"><textInput name="c" copyWithState="$ti"/><p>$c</p></case></conditionalContent>
+    <p>$ti</p>
+expect: { shows: "[a] a" }
+steps:
+    - { do: editText, name: ti, value: b, expect: { shows: "[b] [b] b a" } }
+    - { do: reload, expect: { shows: "[b] [b] b b" } }
+expectedFailures:
+    cells:
+        ref: "#4433"
+        reason: "the copy starts from the source's prefill, with an empty box, and is empty after the reload"
+        fails:
+            - "after step 1 (editText): shows"
+            - "after step 2 (reload): shows"
+```
+
+```yaml case
+name: content made as the reader types leaves the edit of the input typed into
+doenetML: |
+    <mathInput name="mi" prefill="1"/>
+    <conditionalContent><case condition="$mi.immediateValue > 3"><mathInput name="other" prefill="2"/></case></conditionalContent>
+    <repeatForSequence length="$mi.immediateValue"><mathInput/></repeatForSequence>
+    <p>$mi</p>
+expect: { shows: "[1] [] 1" }
+steps:
+    - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [2] [], [], [], [] 1" } }
+expectedFailures:
+    cells:
+        ref: "#4436, #3627"
+        reason: "the condition and the repeat's length don't follow the edit, and the repeat enters it; the box shows the value while the edit is typed"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (editMath): shows"
+```
+
+```yaml case
+name: an edit in a bound input whose case is withheld is entered when the case is shown again, through a reload too, with an else too
+# Whether the edit is entered as the case is withheld, or only when it is shown again, isn't
+# stated: «a» to «f» are each what the value is while it is withheld.
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <mathInput name="x" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$b"><mathInput name="w" bindValueTo="$x"/></case></conditionalContent>
+    <p>$x</p>
+expect: { shows: "[true] [1] [1] 1" }
+steps:
+    - { do: editMath, name: cc.w, value: "4", expect: { shows: "[true] [1] [4] 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [«a»] «a»" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [«b»] «b»" } }
+    - { do: reload, expect: { shows: "[false] [«c»] «c»" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [6] [6] 6" } }
+    - do: load
+      doenetML: |
+          <booleanInput name="b" prefill="true"/>
+          <mathInput name="x" prefill="1"/>
+          <conditionalContent name="cc"><case condition="$b"><mathInput name="w" bindValueTo="$x"/></case><else>no</else></conditionalContent>
+          <p>$x</p>
+      expect: { shows: "[true] [1] [1] 1" }
+    - { do: editMath, name: cc.w, value: "4", expect: { shows: "[true] [1] [4] 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [«d»] no «d»" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [«e»] no «e»" } }
+    - { do: reload, expect: { shows: "[false] [«f»] no «f»" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [6] [6] 6" } }
+expectedFailures:
+    cells:
+        ref: "#3460"
+        reason: "a bound math input's box shows its value while an edit is typed"
+        fails:
+            - "after step 1 (editMath): shows"
+            - "after step 4 (editMath): shows"
+            - "after step 9 (editMath): shows"
+            - "after step 12 (editMath): shows"
+```
+
+```yaml case
+name: an edit typed into an extend is entered in its source when the extend is withheld, with an else too
+# A drag of the point is a change the reader makes without leaving the input.
+doenetML: |
+    <mathInput name="a" prefill="1"/>
+    <graph><point name="P">(0,0)</point></graph>
+    <conditionalContent name="cc"><case condition="$P.x < 1"><mathInput name="e" extend="$a"/></case></conditionalContent>
+    <p>$a</p>
+expect: { shows: "[1] [graph] [1] 1" }
+steps:
+    - { do: editMath, name: cc.e, value: "4", expect: { shows: "[4] [graph] [4] 1" } }
+    - { do: drag, name: P, to: [2, 0], expect: { shows: "[4] [graph] 4" } }
+    - { do: drag, name: P, to: [0, 0], expect: { shows: "[4] [graph] [4] 4" } }
+    - do: load
+      doenetML: |
+          <mathInput name="a" prefill="1"/>
+          <graph><point name="P">(0,0)</point></graph>
+          <conditionalContent name="cc"><case condition="$P.x < 1"><mathInput name="e" extend="$a"/></case><else>no</else></conditionalContent>
+          <p>$a</p>
+      expect: { shows: "[1] [graph] [1] 1" }
+    - { do: editMath, name: cc.e, value: "4", expect: { shows: "[4] [graph] [4] 1" } }
+    - { do: drag, name: P, to: [2, 0], expect: { shows: "[4] [graph] no 4" } }
+    - { do: drag, name: P, to: [0, 0], expect: { shows: "[4] [graph] [4] 4" } }
+expectedFailures:
+    cells:
+        ref: "#3627"
+        reason: "the boxes show the value while an edit is typed"
+        fails:
+            - "after step 1 (editMath): shows"
+            - "after step 5 (editMath): shows"
+```
+
+```yaml case
+name: an extend made or shown again leaves the edit of the input typed into through another extend
+# A drag of the point is a change the reader makes without leaving the input.
+doenetML: |
+    <mathInput name="a" prefill="1"/>
+    <mathInput name="e" extend="$a"/>
+    <graph><point name="P">(0,0)</point></graph>
+    <conditionalContent name="cc"><case condition="$P.x > 1"><mathInput name="f" extend="$a"/></case></conditionalContent>
+    <p>$a</p>
+expect: { shows: "[1] [1] [graph] 1" }
+steps:
+    - { do: editMath, name: e, value: "4", expect: { shows: "[4] [4] [graph] 1" } }
+    - { do: drag, name: P, to: [2, 0], expect: { shows: "[4] [4] [graph] [4] 1" } }
+    - { do: drag, name: P, to: [0, 0], expect: { shows: "[4] [4] [graph] 1" } }
+    - { do: drag, name: P, to: [2, 0], expect: { shows: "[4] [4] [graph] [4] 1" } }
+expectedFailures:
+    cells:
+        ref: "#4445"
+        reason: "the edit is entered at once, as an extend of the input sits in a case not shown"
+        fails:
+            - "after step 1 (editMath): shows"
+            - "after step 2 (drag): shows"
+            - "after step 3 (drag): shows"
+            - "after step 4 (drag): shows"
+```
+
+```yaml case
+name: a reload enters the edit of every input, not only the last edited
+doenetML: |
+    <mathInput name="mi" prefill="1"/>
+    <textInput name="ti" prefill="a"/>
+    <mathInput name="mi2" prefill="2"/>
+    <codeEditor name="ce" prefill="a"/>
+    <p name="p">$mi $ti $mi2 $ce</p>
+expect: { shows: "[1] [a] [2] 1 a 2 a" }
+steps:
+    - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [a] [2] 1 a 2 a" } }
+    - { do: editText, name: ti, value: b, expect: { shows: "[4] [b] [2] 1 a 2 a" } }
+    - { do: editText, name: ce, value: b, expect: { shows: "[4] [b] [2] 1 a 2 a" } }
+    - { do: editMath, name: mi2, value: "5", expect: { shows: "[4] [b] [5] 1 a 2 a" } }
+    - { do: reload, expect: { shows: "[4] [b] [5] 4 b 5 b" } }
+expectedFailures:
+    cells:
+        ref: "#3627, #4435"
+        reason: "the math boxes show their values while an edit is typed, and the code editor's edit is entered at once"
+        fails:
+            - "after step 1 (editMath): shows"
+            - "after step 2 (editText): shows"
+            - "after step 3 (editText): shows"
+            - "after step 4 (editMath): shows"
+```
+
+```yaml case
+name: an input disabled as the reader types into it enters the edit
+doenetML: <mathInput name="mi" prefill="1" disabled="$mi.immediateValue > 3"/><p>$mi</p>
+expect: { shows: "[1] 1" }
+steps:
+    - { do: editMath, name: mi, value: "2", expect: { shows: "[2] 1" } }
+    - { do: editMath, name: mi, value: "4", expect: { shows: "[4] 4", references: [{ ref: $mi.disabled, value: true }] } }
+expectedFailures:
+    cells:
+        ref: "#3627"
+        reason: "the box shows the value while an edit is typed"
+        fails:
+            - "after step 1 (editMath): shows"
+```
+
+```yaml case
+name: an input disabled by an edit another input enters is entered too
+# A drag of the point is a change the reader makes without leaving the input.
+doenetML: |
+    <mathInput name="mi" prefill="1" disabled="$cc.c.value > 3"/>
+    <graph><point name="P">(0,0)</point></graph>
+    <conditionalContent name="cc"><case condition="$P.x > 1"><mathInput name="c" copyWithState="$mi"/></case></conditionalContent>
+    <p>$mi</p>
+expect: { shows: "[1] [graph] 1" }
+steps:
+    - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [graph] 1" } }
+    - do: drag
+      name: P
+      to: [2, 0]
+      expect:
+          shows: "[4] [graph] [4] 4"
+          references: [{ ref: $mi.disabled, value: true }]
+expectedFailures:
+    cells:
+        ref: "#3627, #4433"
+        reason: "the box shows the value while an edit is typed; the copy starts from the prefill, so mi isn't disabled until a reload, and the reload disables it"
+        fails:
+            - "after step 1 (editMath): shows"
+            - "after step 2 (drag): shows"
+            - "after step 2 (drag): $mi.disabled is"
+            - "after a save and reload: <document> (the document's child 1)'s child 1 is"
+            - "after a save and reload: it saves"
+```
+
+```yaml case
+name: an input disabled while its case is withheld enters the edit it was withheld with when shown again
+doenetML: |
+    <graph><point name="P">(0,0)</point></graph>
+    <booleanInput name="d"/>
+    <conditionalContent name="cc"><case condition="$P.x < 1"><mathInput name="w" prefill="1" disabled="$d"/><p>$w</p></case></conditionalContent>
+expect: { shows: "[graph] [false] [1] 1" }
+steps:
+    - { do: editMath, name: cc.w, value: "4", expect: { shows: "[graph] [false] [4] 1" } }
+    - { do: drag, name: P, to: [2, 0], expect: { shows: "[graph] [false]" } }
+    - { do: setBoolean, name: d, value: true, expect: { shows: "[graph] [true]" } }
+    - { do: drag, name: P, to: [0, 0], expect: { shows: "[graph] [true] [4] 4" } }
+expectedFailures:
+    cells:
+        ref: "#3627"
+        reason: "the box shows the value while an edit is typed"
+        fails:
+            - "after step 1 (editMath): shows"
+```
+
+```yaml case
+principle: ACTIONS-1.1
+name: an edit entered as its input is disabled runs the actions chained to the input
+# A drag of the point is a change the reader makes without leaving the input.
+doenetML: |
+    <mathInput name="mi" prefill="1" disabled="$P.x > 1"/>
+    <graph><point name="P">(0,0)</point></graph>
+    <number name="count">0</number>
+    <updateValue name="uv" target="$count" newValue="$count+1" type="number" triggerWith="$mi"/>
+expect: { shows: "[1] [graph] 0" }
+steps:
+    - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [graph] 0" } }
+    - do: drag
+      name: P
+      to: [2, 0]
+      expect:
+          shows: "[4] [graph] 1"
+          references: [{ ref: $mi, value: 4 }]
+    - { do: drag, name: P, to: [0, 0], expect: { shows: "[4] [graph] 1" } }
+    - { do: reload, expect: { shows: "[4] [graph] 1" } }
+expectedFailures:
+    cells:
+        ref: "#3627"
+        reason: "the box shows the value while an edit is typed"
+        fails:
+            - "after step 1 (editMath): shows"
 ```
 
 ### SAVING-2.5: what names a component to a host is the same on every load
@@ -702,5 +1331,5 @@ components keep their indices through a reload") checks today's core, not a prin
 **A reload into an edited document.** The core's keys are made so that saved state could survive an
 edit elsewhere in the document, but the viewer restores saved state only when the document is the
 one it was saved with, so today every edit discards saved state. Carrying state across edits that
-are safe for every student (cells-core ADR 0017) is a product decision not yet made; until then,
+are safe for every student (cells-core ADR 0017) is a product decision not yet made (#4528); until then,
 tests that state survives an edit check the core, not a principle.

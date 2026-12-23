@@ -762,6 +762,59 @@ steps:
       expect: { shows: "y x [y]" }
 ```
 
+```yaml case
+name: a math input bound to an angle, or to a math made from one, changes the math the angle is made from, or its radians or degrees; one its points measure changes nothing
+principle: [REFERENCES-1.4, REFERENCES-2.2]
+doenetML: |
+    <setup><math name="m">pi/2</math><angle name="a" extend="$m"/><math name="m2">pi/3</math><angle name="a2" extend="$m2"/><math name="mm" extend="$a2"/>
+    <math name="r">pi/2</math><angle name="ar" radians="$r"/><math name="d">90</math><angle name="ad" degrees="$d"/><angle name="t" through="(1,0) (0,0) (0,1)"/></setup>
+    <mathInput name="i1">$a</mathInput><mathInput name="i2">$mm</mathInput><mathInput name="i3">$ar</mathInput><mathInput name="i4">$ad</mathInput><mathInput name="i5" bindValueTo="$t"/>
+    <p name="p">$m $a.radians|$m2 $a2.radians|$r|$d|$t.degrees</p>
+expect: { showsOf: [{ name: p, shows: '\frac{\pi}{2} \frac{\pi}{2}|\frac{\pi}{3} \frac{\pi}{3}|\frac{\pi}{2}|90|90' }] }
+steps:
+    - { do: typeMath, name: i1, value: "1", expect: {} }
+    - { do: typeMath, name: i2, value: "2", expect: {} }
+    - { do: typeMath, name: i3, value: "3", expect: {} }
+    - { do: typeMath, name: i4, value: "\\pi", expect: {} }
+    - { do: typeMath, name: i5, value: "1", expect: { showsOf: [{ name: p, shows: "1 1|2 2|3|180|90" }] } }
+expectedFailures:
+    cells:
+        ref: "#4371"
+        reason: "a typed π changes nothing back through the degrees"
+        fails:
+            - "after step 5 (typeMath): p shows"
+```
+
+```yaml case
+name: a number made from a text, or reading one, passes a typed number to the text, and refuses an entry that isn't a number
+principle: [REFERENCES-1.4, REFERENCES-2.2]
+doenetML: |
+    <textInput name="ti" prefill="3"/><setup><text name="t">4</text><number name="a" extend="$ti"/><number name="b">$ti</number><number name="c" extend="$t"/></setup>
+    <mathInput name="ia" bindValueTo="$a"/><mathInput name="ib" bindValueTo="$b"/><mathInput name="ic" bindValueTo="$c"/>
+    <p name="p">$ti $a $b|$t $c</p>
+expect: { showsOf: [{ name: p, shows: "3 3 3|4 4" }] }
+steps:
+    - { do: typeMath, name: ia, value: "7", expect: { showsOf: [{ name: p, shows: "7 7 7|4 4" }] } }
+    - { do: typeMath, name: ib, value: "2", expect: { showsOf: [{ name: p, shows: "2 2 2|4 4" }] } }
+    - { do: typeMath, name: ic, value: "9", expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }] } }
+    - { do: typeMath, name: ib, value: x, expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }, { name: ib, shows: "[2]" }] } }
+    - { do: typeMath, name: ic, value: x, expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }, { name: ic, shows: "[9]" }] } }
+    - { do: typeMath, name: ic, value: "7", expect: { showsOf: [{ name: p, shows: "2 2 2|7 7" }] } }
+expectedFailures:
+    cells:
+        ref: "#4452"
+        reason: "a change back through a number that reads a text does nothing"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+            - "after step 4 (typeMath): p shows"
+            - "after step 4 (typeMath): ib shows"
+            - "after step 5 (typeMath): p shows"
+            - "after step 5 (typeMath): ic shows"
+            - "after step 6 (typeMath): p shows"
+```
+
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
 
 **Rule.** An input the reader types into, a `<textInput>` or a `<mathInput>`, has two values. Its
@@ -771,7 +824,9 @@ leaving the input. Only an entry changes the `value`, what the input is bound to
 and every reference to the input (REFERENCES-1.3); while the reader types, they keep what they were.
 Entering asks the value to change; if the value refuses the entry, `immediateValue` snaps back to it
 too. While nothing is being typed, `immediateValue` is `value`, and an extend of the input, the same
-input again (REFERENCES-1.3), shows the same edit. A write to an input's `immediateValue` from
+input again (REFERENCES-1.3), shows the same edit. A change to the `value` from elsewhere, such as an
+entry in what the input is bound to, replaces an edit not entered: `immediateValue` is the new
+value, and the edit is gone, whatever the value becomes after. A write to an input's `immediateValue` from
 elsewhere, such as an entry in another input bound to `$ti.immediateValue`, enters it: the input's
 `value` becomes what was written (#3618). `valueChanged` is `false` until the reader enters a value in
 the input, and `true` after; `immediateValueChanged` is `false` until the reader types in it. An
@@ -788,6 +843,7 @@ entering it, and it has `valueChanged`, but neither `immediateValue` nor `immedi
 |---|---|
 | `<textInput name="ti" prefill="hello"/><textInput name="tc" extend="$ti"/><textInput name="tb" bindValueTo="$ti"/><p>$ti\|$ti.immediateValue</p>` | shows `[hello] [hello] [hello] hello\|hello`. Edit `ti` to `bye`: `[bye] [bye] [hello] hello\|bye`. Enter it: `[bye] [bye] [bye] bye\|bye` |
 | `<text name="t">can't <text>update</text> <text>me</text></text><textInput name="ti">$t</textInput>` | edit `ti` to `gone`: `can't update me [gone]`. Enter it: `can't update me [can't update me]` |
+| `<textInput name="x" prefill="1"/><textInput name="w" bindValueTo="$x"/>` | edit `w` to `6`: `[1] [6]`. Enter `8` in `x`: `[8] [8]`, and the edit `6` is gone |
 | `<textInput name="a" prefill="hi"/><textInput name="b" bindValueTo="$a.immediateValue"/>` | type `yo` in `b` and enter it: `[yo] [yo]`, and `$a` is `yo` |
 | `<textInput name="a"/><textInput name="c" bindValueTo="$a"/>` | type `x` in `c` and enter it: `$c.valueChanged` is `true`, `$a.valueChanged` `false` |
 | `<textInput name="a" prefill="apple"/><booleanInput name="c"/>` | enter `apple` in `a`, set `c` to unchecked: `$a.valueChanged` and `$c.valueChanged` are `false` |
@@ -809,8 +865,9 @@ check an answer or set off an action. An author who wants to follow each keystro
 `immediateValueChanged` as `1` and `0`, and never sets a boolean input's `valueChanged`);
 #3631 (the JavaScript core marks an input a change is written back to through a
 binding, and an `<updateValue>`'s target); #3638 (the JavaScript core marks a boolean input set to the
-value it has); #3697 (the JavaScript core marks a choice input given the choice it has); #3599 (the cells core never sets a math input's `valueChanged` or
-`immediateValueChanged`); #3460 (the cells core: a bound math input has no edit).
+value it has); #3697 (the JavaScript core marks a choice input given the choice it has); #3460 (the cells core: a bound math input has no edit); #4434 (the cells
+core: an edit comes back when its value returns to what the edit was typed over, and is entered
+while its case is withheld or at a reload).
 
 **Cases.**
 
@@ -1147,6 +1204,83 @@ steps:
               - { ref: $a.value, value: yo }
     - do: reload
       expect: { shows: "[yo] [yo] yo" }
+```
+
+```yaml case
+name: a value changing from elsewhere replaces a text input's edit, which doesn't come back when the value returns while the input's case is withheld
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <textInput name="x" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$b"><textInput name="w" bindValueTo="$x"/></case></conditionalContent>
+    <p>$x</p>
+expect: { shows: "[true] [1] [1] 1" }
+steps:
+    # the value changes while the edit is shown, then comes back while the case is withheld
+    - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [1] [6] 1" } }
+    - { do: typeText, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [8] 8" } }
+    - { do: typeText, name: x, value: "1", expect: { shows: "[false] [1] 1" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [1] [1] 1" } }
+    # the value changes to the edit itself, and the edit is the value
+    - { do: typeText, name: cc.w, value: "4", expect: { shows: "[true] [4] [4] 4" } }
+    - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeText, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] 6" } }
+    - { do: typeText, name: x, value: "4", expect: { shows: "[false] [4] 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # the same through a reload while the case is withheld, from an entered value
+    - { do: typeText, name: cc.w, value: "4", expect: { shows: "[true] [4] [4] 4" } }
+    - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeText, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] 6" } }
+    - { do: typeText, name: x, value: "4", expect: { shows: "[false] [4] 4" } }
+    - { do: reload, expect: { shows: "[false] [4] 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # the value comes back while the input is shown, and through a reload
+    - { do: typeText, name: cc.w, value: "1", expect: { shows: "[true] [1] [1] 1" } }
+    - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [1] [6] 1" } }
+    - { do: typeText, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
+    - { do: typeText, name: x, value: "1", expect: { shows: "[true] [1] [1] 1" } }
+    - { do: reload, expect: { shows: "[true] [1] [1] 1" } }
+    # with an else, without a reload and through one
+    - do: load
+      doenetML: |
+          <booleanInput name="b" prefill="true"/>
+          <textInput name="x" prefill="4"/>
+          <conditionalContent name="cc"><case condition="$b"><textInput name="w" bindValueTo="$x"/></case><else>no</else></conditionalContent>
+          <p>$x</p>
+      expect: { shows: "[true] [4] [4] 4" }
+    - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeText, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] no 6" } }
+    - { do: typeText, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    - { do: typeText, name: cc.w, value: "4", expect: { shows: "[true] [4] [4] 4" } }
+    - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeText, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] no 6" } }
+    - { do: typeText, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
+    - { do: reload, expect: { shows: "[false] [4] no 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+expectedFailures:
+    cells:
+        ref: "#4434"
+        reason: "the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
+        fails:
+            - "after step 4 (typeText): shows"
+            - "after step 5 (setBoolean): shows"
+            - "after step 10 (typeText): shows"
+            - "after step 11 (setBoolean): shows"
+            - "after step 16 (typeText): shows"
+            - "after step 17 (reload): shows"
+            - "after step 18 (setBoolean): shows"
+            - "after step 22 (typeText): shows"
+            - "after step 23 (reload): shows"
+            - "after step 28 (typeText): shows"
+            - "after step 29 (setBoolean): shows"
+            - "after step 34 (typeText): shows"
+            - "after step 35 (reload): shows"
+            - "after step 36 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -1906,8 +2040,8 @@ ATTRIBUTES-2.2.
 
 **Related.** INTERACTION-1.1, INTERACTION-1.3, INTERACTION-2.1, ATTRIBUTES-2.2.
 
-**Status.** Known violation: #4452 (the cells core: a change back through a math that reads a text
-does nothing).
+**Status.** Known violations: #4548 (the cells core: a drag that writes two entries of a list's entry
+keeps one), #4452 (and a change back through a math that reads a text does nothing).
 
 **Cases.**
 
@@ -3047,6 +3181,16 @@ expectedFailures:
 ```
 
 ```yaml case
+name: the max or min of one value runs backward to it
+doenetML: |
+    <number name="a">3</number><math name="b">4</math><max name="x">$a</max><min name="y">$b</min><mathInput name="mi">$x</mathInput><mathInput name="ni">$y</mathInput>
+expect: { shows: "3 4 3 4 [3] [4]" }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "7 4 7 4 [7] [4]" } }
+    - { do: typeMath, name: ni, value: "1", expect: { shows: "7 1 7 1 [7] [1]" } }
+```
+
+```yaml case
 name: an entry back through a math's formula lands on the math input it reads
 doenetML: <mathInput name="mi" prefill="5"/><math name="m">$mi+1</math><mathInput name="b" bindValueTo="$m"/>
 expect: { shows: "[5] 5+1 [5+1]" }
@@ -3208,6 +3352,7 @@ binding to one of these is a warning (INTERACTION-1.1).
 | `<boolean name="b">false</boolean><boolean name="x">$b xor true</boolean><booleanInput name="bi">$x</booleanInput>` | shows `false true [true]`, no diagnostic. Uncheck `bi`: `true false [false]` |
 | `<boolean name="a">false</boolean><boolean name="b">false</boolean><boolean name="x">$a xor $b</boolean><booleanInput name="bi">$x</booleanInput>` | shows `false false false [false]`, a warning at the `<booleanInput>` quoting `$x`. Check `bi`: `false false false [false]` |
 | `<math name="n">3</math><math name="t" simplify>$n(3,4)</math><mathInput name="mi" bindValueTo="$t"/>` | shows `3 (9, 12) [(9, 12)]`. Type `(6,8)` in `mi`: the same |
+| `<math name="u">1</math><math name="c" fixed>-2</math><graph><point name="P" x="$u+$c" y="0"/></graph>` | shows `1 -2 [graph]`, `P` at (-1, 0). Drag `P` to (5, 0): `7 -2 [graph]`, `P` at (5, 0): `c` is fixed, so `u` is the one changeable value |
 
 **Exceptions.** A tuple writes the coordinates that run backward: INTERACTION-1.3.
 
@@ -3493,6 +3638,23 @@ steps:
 ```
 
 ```yaml case
+name: a sum of one changeable value and a fixed one runs backward to the changeable one
+doenetML: <math name="u">1</math><math name="c" fixed>-2</math><graph><point name="P" x="$u+$c" y="0"/></graph>
+expect:
+    shows: "1 -2 [graph]"
+    references:
+        - { ref: $P.x, value: -1 }
+steps:
+    - do: drag
+      name: P
+      to: [5, 0]
+      expect:
+          shows: "7 -2 [graph]"
+          references:
+              - { ref: $P.x, value: 5 }
+```
+
+```yaml case
 name: "a comparison of numbers doesn't run backward: a warning, and the input snaps back"
 doenetML: <mathInput name="n" prefill="5"/><boolean name="c">$n > 3</boolean><booleanInput name="ci">$c</booleanInput><booleanInput name="free"/>
 expect:
@@ -3525,6 +3687,39 @@ expectedFailures:
         reason: "no warning: the input snaps back silently"
         fails:
             - 'no warning at "<booleanInput name=\"ci\">$c</booleanInput>"'
+```
+
+```yaml case
+name: the max or min of several values takes no change, with a warning at the binding
+doenetML: |
+    <number name="a">3</number><number name="b">4</number><max name="x">$a 2</max><min name="y">$b 9</min><mathInput name="mi">$x</mathInput><mathInput name="ni">$y</mathInput>
+expect:
+    shows: "3 4 3 4 [3] [4]"
+    diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }]
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "3 4 3 4 [3] [4]", diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }] } }
+    - { do: typeMath, name: ni, value: "1", expect: { shows: "3 4 3 4 [3] [4]", diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }] } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding: the inputs snap back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding: the inputs snap back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
 ```
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins

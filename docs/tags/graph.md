@@ -3123,6 +3123,583 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an m, an me and an md take their anchor, position and draggable from inputs, and a drag writes the anchor back
+principle: [ATTRIBUTES-1.2, INTERACTION-1.1]
+doenetML: |
+    <graph>
+        <m name="m" anchor="$am" positionFromAnchor="$pos" draggable="$dr">x</m>
+        <me name="e" anchor="$ae" positionFromAnchor="$pos" draggable="$dr">y</me>
+        <md name="d" anchor="$ad" positionFromAnchor="$pos" draggable="$dr"><mrow>z=1</mrow></md>
+        <me name="e0">u</me>
+        <md name="d0"><mrow>v</mrow></md>
+    </graph>
+    <mathInput name="am" prefill="(1,3)"/><mathInput name="ae" prefill="(2,3)"/><mathInput name="ad" prefill="(3,3)"/>
+    <textInput name="pos" prefill="top"/><booleanInput name="dr" prefill="true"/>
+expect:
+    renders:
+        m: { anchor: [1, 3], positionFromAnchor: top, movable: true }
+        e: { anchor: [2, 3], positionFromAnchor: top, movable: true }
+        d: { anchor: [3, 3], positionFromAnchor: top, movable: true }
+        e0: { anchor: [0, 0], positionFromAnchor: center }
+        d0: { anchor: [0, 0], positionFromAnchor: center }
+steps:
+    - do: drag
+      name: m
+      to: [-2, 3]
+      expect:
+          showsOf: [{ name: am, shows: "[(-2, 3)]" }]
+          renders:
+              m: { anchor: [-2, 3] }
+    - do: drag
+      name: e
+      to: [-3, 4]
+      expect:
+          showsOf: [{ name: ae, shows: "[(-3, 4)]" }]
+          renders:
+              e: { anchor: [-3, 4] }
+    - do: drag
+      name: d
+      to: [-4, 5]
+      expect:
+          showsOf: [{ name: ad, shows: "[(-4, 5)]" }]
+          renders:
+              d: { anchor: [-4, 5] }
+    - do: typeMath
+      name: am
+      value: "(6,7)"
+      expect:
+          renders:
+              m: { anchor: [6, 7] }
+    - do: typeMath
+      name: ae
+      value: "(7,8)"
+      expect:
+          renders:
+              e: { anchor: [7, 8] }
+    - do: typeMath
+      name: ad
+      value: "(8,9)"
+      expect:
+          renders:
+              d: { anchor: [8, 9] }
+    - do: typeText
+      name: pos
+      value: lowerleft
+      expect:
+          renders:
+              m: { positionFromAnchor: lowerleft }
+              e: { positionFromAnchor: lowerleft }
+              d: { positionFromAnchor: lowerleft }
+    - do: setBoolean
+      name: dr
+      value: false
+      expect:
+          renders:
+              m: { movable: false }
+              e: { movable: false }
+              d: { movable: false }
+    - do: drag
+      name: m
+      to: [0, 0]
+      expect:
+          renders:
+              m: { anchor: [6, 7] }
+    - do: drag
+      name: e
+      to: [0, 0]
+      expect:
+          renders:
+              e: { anchor: [7, 8] }
+    - do: drag
+      name: d
+      to: [0, 0]
+      expect:
+          renders:
+              d: { anchor: [8, 9] }
+    - do: setBoolean
+      name: dr
+      value: true
+      expect:
+          renders:
+              m: { movable: true }
+              e: { movable: true }
+              d: { movable: true }
+expectedFailures:
+    cells:
+        ref: "#4414, #4237"
+        reason: "an m, an me and an md take no positionFromAnchor from an input; a drag of an me or an md writes only its x; draggable from an input doesn't hold one"
+        fails:
+            - "after the load: renders m: positionFromAnchor"
+            - "after the load: renders e: positionFromAnchor"
+            - "after the load: renders d: positionFromAnchor"
+            - "after step 2 (drag): ae shows"
+            - "after step 2 (drag): renders e: anchor"
+            - "after step 3 (drag): ad shows"
+            - "after step 3 (drag): renders d: anchor"
+            - "after step 7 (typeText): renders m: positionFromAnchor"
+            - "after step 7 (typeText): renders e: positionFromAnchor"
+            - "after step 7 (typeText): renders d: positionFromAnchor"
+            - "after step 8 (setBoolean): renders m: movable"
+            - "after step 8 (setBoolean): renders e: movable"
+            - "after step 8 (setBoolean): renders d: movable"
+            - "after step 9 (drag): renders m: anchor"
+            - "after step 10 (drag): renders e: anchor"
+            - "after step 11 (drag): renders d: anchor"
+```
+
+```yaml case
+name: an m, an me and an md held by fixLocation or fixed follow the inputs they are written from, and refuse ones bound to them
+principle: [INHERITANCE-1.1, INHERITANCE-1.2]
+doenetML: |
+    <graph>
+        <m name="m" anchor="$a" positionFromAnchor="$pos" fixLocation="$fl" fixed="$f">x</m>
+        <m name="m2" fixLocation="$fl" fixed="$f">y</m>
+        <me name="e" fixLocation="$fl" fixed="$f">z</me>
+        <md name="d" fixLocation="$fl" fixed="$f"><mrow>w</mrow></md>
+    </graph>
+    <mathInput name="a" prefill="(1,2)"/><textInput name="pos" prefill="top"/>
+    <booleanInput name="fl"/><booleanInput name="f"/>
+    <mathInput name="bm" bindValueTo="$m2.anchor"/><textInput name="pm" bindValueTo="$m2.positionFromAnchor"/>
+    <mathInput name="be" bindValueTo="$e.anchor"/><textInput name="pe" bindValueTo="$e.positionFromAnchor"/>
+    <mathInput name="bd" bindValueTo="$d.anchor"/><textInput name="pd" bindValueTo="$d.positionFromAnchor"/>
+expect:
+    renders:
+        m: { anchor: [1, 2], positionFromAnchor: top, movable: true }
+        m2: { anchor: [0, 0], positionFromAnchor: center, movable: true }
+    showsOf: [{ name: bm, shows: "[(0, 0)]" }, { name: pm, shows: "[center]" }]
+steps:
+    - { do: typeMath, name: bm, value: "(8,9)", expect: { renders: { m2: { anchor: [8, 9] } } } }
+    - { do: typeText, name: pm, value: lowerright, expect: { renders: { m2: { positionFromAnchor: lowerright } } } }
+    - { do: typeMath, name: be, value: "(7,8)", expect: { renders: { e: { anchor: [7, 8] } } } }
+    - { do: typeText, name: pe, value: left, expect: { renders: { e: { positionFromAnchor: left } } } }
+    - { do: typeMath, name: bd, value: "(6,7)", expect: { renders: { d: { anchor: [6, 7] } } } }
+    - { do: typeText, name: pd, value: right, expect: { renders: { d: { positionFromAnchor: right } } } }
+    - do: setBoolean
+      name: fl
+      value: true
+      expect:
+          renders:
+              m: { movable: false }
+              m2: { movable: false }
+              e: { movable: false }
+              d: { movable: false }
+    - { do: typeMath, name: bm, value: "(-8,-7)", expect: { renders: { m2: { anchor: [8, 9] } } } }
+    - { do: typeText, name: pm, value: top, expect: { renders: { m2: { positionFromAnchor: lowerright } } } }
+    - { do: typeMath, name: be, value: "(-8,-7)", expect: { renders: { e: { anchor: [7, 8] } } } }
+    - { do: typeText, name: pe, value: top, expect: { renders: { e: { positionFromAnchor: left } } } }
+    - { do: typeMath, name: bd, value: "(-8,-7)", expect: { renders: { d: { anchor: [6, 7] } } } }
+    - { do: typeText, name: pd, value: top, expect: { renders: { d: { positionFromAnchor: right } } } }
+    - { do: typeMath, name: a, value: "(3,4)", expect: { renders: { m: { anchor: [3, 4] } } } }
+    - { do: typeText, name: pos, value: left, expect: { renders: { m: { positionFromAnchor: left } } } }
+    - do: setBoolean
+      name: fl
+      value: false
+      expect:
+          renders:
+              m2: { movable: true }
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              m: { movable: false }
+              m2: { movable: false }
+              e: { movable: false }
+              d: { movable: false }
+    - { do: typeMath, name: bm, value: "(-8,-7)", expect: { renders: { m2: { anchor: [8, 9] } } } }
+    - { do: typeText, name: pm, value: top, expect: { renders: { m2: { positionFromAnchor: lowerright } } } }
+    - { do: typeMath, name: be, value: "(-8,-7)", expect: { renders: { e: { anchor: [7, 8] } } } }
+    - { do: typeMath, name: bd, value: "(-8,-7)", expect: { renders: { d: { anchor: [6, 7] } } } }
+    - { do: typeMath, name: a, value: "(1,2)", expect: { renders: { m: { anchor: [1, 2] } } } }
+    - { do: typeText, name: pos, value: top, expect: { renders: { m: { positionFromAnchor: top } } } }
+expectedFailures:
+    cells:
+        ref: "#4414, #4237"
+        reason: "an m, an me and an md take no positionFromAnchor from an input and have no anchor or positionFromAnchor property (an error at each reference, and the bound inputs are empty); fixed and fixLocation don't hold them"
+        fails:
+            - "after the load: bm shows"
+            - "after the load: pm shows"
+            - "after the load: renders m: positionFromAnchor"
+            - 'after the load: unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 1 (typeMath): renders m2: anchor"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 2 (typeText): renders m2: positionFromAnchor"
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 3 (typeMath): renders e: anchor"
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 4 (typeText): renders e: positionFromAnchor"
+            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 5 (typeMath): renders d: anchor"
+            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 6 (typeText): renders d: positionFromAnchor"
+            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 7 (setBoolean): renders m: movable"
+            - "after step 7 (setBoolean): renders m2: movable"
+            - "after step 7 (setBoolean): renders e: movable"
+            - "after step 7 (setBoolean): renders d: movable"
+            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 8 (typeMath): renders m2: anchor"
+            - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 9 (typeText): renders m2: positionFromAnchor"
+            - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 10 (typeMath): renders e: anchor"
+            - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 11 (typeText): renders e: positionFromAnchor"
+            - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 12 (typeMath): renders d: anchor"
+            - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 13 (typeText): renders d: positionFromAnchor"
+            - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 15 (typeText): renders m: positionFromAnchor"
+            - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 17 (setBoolean): renders m: movable"
+            - "after step 17 (setBoolean): renders m2: movable"
+            - "after step 17 (setBoolean): renders e: movable"
+            - "after step 17 (setBoolean): renders d: movable"
+            - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 18 (typeMath): renders m2: anchor"
+            - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 19 (typeText): renders m2: positionFromAnchor"
+            - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 20 (typeMath): renders e: anchor"
+            - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 21 (typeMath): renders d: anchor"
+            - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+            - "after step 23 (typeText): renders m: positionFromAnchor"
+            - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
+            - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
+            - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
+            - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
+            - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
+            - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
+```
+
+```yaml case
+name: an m's, an me's and an md's draggable, fixLocation and fixed are read, and written by inputs bound to them
+principle: [INHERITANCE-1.1, PROPERTIES-2.1]
+doenetML: |
+    <graph>
+        <m name="m" anchor="(1,2)">x</m>
+        <me name="e" anchor="(3,4)">y</me>
+        <md name="d" anchor="(5,6)"><mrow>z</mrow></md>
+    </graph>
+    <p name="p">$m.draggable $m.fixLocation $m.fixed $e.draggable $e.fixLocation $e.fixed $d.draggable $d.fixLocation $d.fixed</p>
+    <booleanInput name="bmd" bindValueTo="$m.draggable"/><booleanInput name="bmfl" bindValueTo="$m.fixLocation"/><booleanInput name="bmf" bindValueTo="$m.fixed"/>
+    <booleanInput name="bed" bindValueTo="$e.draggable"/><booleanInput name="befl" bindValueTo="$e.fixLocation"/><booleanInput name="bef" bindValueTo="$e.fixed"/>
+    <booleanInput name="bdd" bindValueTo="$d.draggable"/><booleanInput name="bdfl" bindValueTo="$d.fixLocation"/><booleanInput name="bdf" bindValueTo="$d.fixed"/>
+expect:
+    showsOf: [{ name: p, shows: "true false false true false false true false false" }]
+    renders:
+        m: { anchor: [1, 2], movable: true }
+        e: { anchor: [3, 4], movable: true }
+        d: { anchor: [5, 6], movable: true }
+steps:
+    - { do: setBoolean, name: bmd, value: false, expect: { showsOf: [{ name: p, shows: "false false false true false false true false false" }], renders: { m: { movable: false } } } }
+    - { do: drag, name: m, to: [9, 9], expect: { renders: { m: { anchor: [1, 2] } } } }
+    - { do: setBoolean, name: bmd, value: true, expect: { showsOf: [{ name: p, shows: "true false false true false false true false false" }], renders: { m: { movable: true } } } }
+    - { do: drag, name: m, to: [-1, -2], expect: { renders: { m: { anchor: [-1, -2] } } } }
+    - { do: setBoolean, name: bmfl, value: true, expect: { showsOf: [{ name: p, shows: "true true false true false false true false false" }], renders: { m: { movable: false } } } }
+    - { do: drag, name: m, to: [9, 9], expect: { renders: { m: { anchor: [-1, -2] } } } }
+    - { do: setBoolean, name: bmfl, value: false, expect: { showsOf: [{ name: p, shows: "true false false true false false true false false" }], renders: { m: { movable: true } } } }
+    - { do: setBoolean, name: bmf, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false false true false false" }], renders: { m: { movable: false } } } }
+    - { do: drag, name: m, to: [9, 9], expect: { renders: { m: { anchor: [-1, -2] } } } }
+    - { do: drag, name: e, to: [4, 3], expect: { renders: { e: { anchor: [4, 3] } } } }
+    - { do: setBoolean, name: bed, value: false, expect: { showsOf: [{ name: p, shows: "true false true false false false true false false" }], renders: { e: { movable: false } } } }
+    - { do: drag, name: e, to: [9, 9], expect: { renders: { e: { anchor: [4, 3] } } } }
+    - { do: setBoolean, name: bed, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false false true false false" }], renders: { e: { movable: true } } } }
+    - { do: drag, name: e, to: [-3, -4], expect: { renders: { e: { anchor: [-3, -4] } } } }
+    - { do: setBoolean, name: befl, value: true, expect: { showsOf: [{ name: p, shows: "true false true true true false true false false" }], renders: { e: { movable: false } } } }
+    - { do: drag, name: e, to: [9, 9], expect: { renders: { e: { anchor: [-3, -4] } } } }
+    - { do: setBoolean, name: befl, value: false, expect: { showsOf: [{ name: p, shows: "true false true true false false true false false" }], renders: { e: { movable: true } } } }
+    - { do: setBoolean, name: bef, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true false false" }], renders: { e: { movable: false } } } }
+    - { do: drag, name: e, to: [9, 9], expect: { renders: { e: { anchor: [-3, -4] } } } }
+    - { do: drag, name: d, to: [6, 5], expect: { renders: { d: { anchor: [6, 5] } } } }
+    - { do: setBoolean, name: bdd, value: false, expect: { showsOf: [{ name: p, shows: "true false true true false true false false false" }], renders: { d: { movable: false } } } }
+    - { do: drag, name: d, to: [9, 9], expect: { renders: { d: { anchor: [6, 5] } } } }
+    - { do: setBoolean, name: bdd, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true false false" }], renders: { d: { movable: true } } } }
+    - { do: drag, name: d, to: [-5, -6], expect: { renders: { d: { anchor: [-5, -6] } } } }
+    - { do: setBoolean, name: bdfl, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true true false" }], renders: { d: { movable: false } } } }
+    - { do: drag, name: d, to: [9, 9], expect: { renders: { d: { anchor: [-5, -6] } } } }
+    - { do: setBoolean, name: bdfl, value: false, expect: { showsOf: [{ name: p, shows: "true false true true false true true false false" }], renders: { d: { movable: true } } } }
+    - { do: setBoolean, name: bdf, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true false true" }], renders: { d: { movable: false } } } }
+    - { do: drag, name: d, to: [9, 9], expect: { renders: { d: { anchor: [-5, -6] } } } }
+expectedFailures:
+    cells:
+        ref: "#4414, #4237"
+        reason: "an m, an me and an md have no draggable property (an error at each reference), and a bound input's draggable, fixLocation or fixed doesn't stop a drag"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): p shows"
+            - "after step 1 (setBoolean): renders m: movable"
+            - "after step 2 (drag): renders m: anchor"
+            - "after step 3 (setBoolean): p shows"
+            - "after step 5 (setBoolean): p shows"
+            - "after step 5 (setBoolean): renders m: movable"
+            - "after step 6 (drag): renders m: anchor"
+            - "after step 7 (setBoolean): p shows"
+            - "after step 8 (setBoolean): p shows"
+            - "after step 8 (setBoolean): renders m: movable"
+            - "after step 9 (drag): renders m: anchor"
+            - "after step 11 (setBoolean): p shows"
+            - "after step 11 (setBoolean): renders e: movable"
+            - "after step 12 (drag): renders e: anchor"
+            - "after step 13 (setBoolean): p shows"
+            - "after step 15 (setBoolean): p shows"
+            - "after step 15 (setBoolean): renders e: movable"
+            - "after step 16 (drag): renders e: anchor"
+            - "after step 17 (setBoolean): p shows"
+            - "after step 18 (setBoolean): p shows"
+            - "after step 18 (setBoolean): renders e: movable"
+            - "after step 19 (drag): renders e: anchor"
+            - "after step 21 (setBoolean): p shows"
+            - "after step 21 (setBoolean): renders d: movable"
+            - "after step 22 (drag): renders d: anchor"
+            - "after step 23 (setBoolean): p shows"
+            - "after step 25 (setBoolean): p shows"
+            - "after step 25 (setBoolean): renders d: movable"
+            - "after step 26 (drag): renders d: anchor"
+            - "after step 27 (setBoolean): p shows"
+            - "after step 28 (setBoolean): p shows"
+            - "after step 28 (setBoolean): renders d: movable"
+            - "after step 29 (drag): renders d: anchor"
+            - 'unexpected error cells-unknown-prop at "$m.draggable"'
+            - 'unexpected error cells-unknown-prop at "$e.draggable"'
+            - 'unexpected error cells-unknown-prop at "$d.draggable"'
+```
+
+```yaml case
+name: an m extended into another graph shares its anchor and its style, and a text of its latex has its own
+principle: [REFERENCES-1.5, INHERITANCE-1.5]
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red"/></setup>
+    <graph><m styleNumber="2" name="m1">x^2</m><m styleNumber="3" anchor="(3,4)" name="m2">x^3</m></graph>
+    <graph><m extend="$m1" name="m1a"/><m extend="$m2" name="m2a"/></graph>
+    <graph><text extend="$m1.latex" name="m1b"/><text extend="$m2.latex" name="m2b"/></graph>
+    <p><m extend="$m1" name="m1c"/> <m extend="$m2" name="m2c"/></p>
+    <p><text extend="$m1.latex" name="m1d"/> <text extend="$m2.latex" name="m2d"/></p>
+expect:
+    shows: "[graph: m, m] [graph: m, m] [graph: text, text] x^2 x^3 x^2 x^3"
+    renders:
+        m1: { anchor: [0, 0] }
+        m2: { anchor: [3, 4] }
+        m1a: { anchor: [0, 0] }
+        m2a: { anchor: [3, 4] }
+        m1b: { anchor: [0, 0], text: x^2 }
+        m2b: { anchor: [0, 0], text: x^3 }
+    references:
+        - { ref: $m1.styleNumber, value: 2 }
+        - { ref: $m2.styleNumber, value: 3 }
+        - { ref: $m1a.styleNumber, value: 2 }
+        - { ref: $m2a.styleNumber, value: 3 }
+        - { ref: $m1c.styleNumber, value: 2 }
+        - { ref: $m2c.styleNumber, value: 3 }
+        - { ref: $m1b.styleNumber, value: 0 }
+        - { ref: $m2b.styleNumber, value: 0 }
+        - { ref: $m1d.styleNumber, value: 0 }
+        - { ref: $m2d.styleNumber, value: 0 }
+steps:
+    - do: drag
+      name: m1
+      to: [-2, 3]
+      expect:
+          renders:
+              m1: { anchor: [-2, 3] }
+              m1a: { anchor: [-2, 3] }
+              m2: { anchor: [3, 4] }
+              m2a: { anchor: [3, 4] }
+              m1b: { anchor: [0, 0] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m2
+      to: [4, -5]
+      expect:
+          renders:
+              m1: { anchor: [-2, 3] }
+              m1a: { anchor: [-2, 3] }
+              m2: { anchor: [4, -5] }
+              m2a: { anchor: [4, -5] }
+              m1b: { anchor: [0, 0] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m1a
+      to: [7, 1]
+      expect:
+          renders:
+              m1: { anchor: [7, 1] }
+              m1a: { anchor: [7, 1] }
+              m2: { anchor: [4, -5] }
+              m2a: { anchor: [4, -5] }
+              m1b: { anchor: [0, 0] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m2a
+      to: [-8, 2]
+      expect:
+          renders:
+              m1: { anchor: [7, 1] }
+              m1a: { anchor: [7, 1] }
+              m2: { anchor: [-8, 2] }
+              m2a: { anchor: [-8, 2] }
+              m1b: { anchor: [0, 0] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m1b
+      to: [-6, 3]
+      expect:
+          renders:
+              m1: { anchor: [7, 1] }
+              m1a: { anchor: [7, 1] }
+              m2: { anchor: [-8, 2] }
+              m2a: { anchor: [-8, 2] }
+              m1b: { anchor: [-6, 3] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m2b
+      to: [-5, -4]
+      expect:
+          renders:
+              m1: { anchor: [7, 1] }
+              m1a: { anchor: [7, 1] }
+              m2: { anchor: [-8, 2] }
+              m2a: { anchor: [-8, 2] }
+              m1b: { anchor: [-6, 3] }
+              m2b: { anchor: [-5, -4] }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "styleNumber has no value on an m, a text or their extends"
+        fails:
+            - "after the load: $m1.styleNumber is"
+            - "after the load: $m2.styleNumber is"
+            - "after the load: $m1a.styleNumber is"
+            - "after the load: $m2a.styleNumber is"
+            - "after the load: $m1c.styleNumber is"
+            - "after the load: $m2c.styleNumber is"
+            - "after the load: $m1b.styleNumber is"
+            - "after the load: $m2b.styleNumber is"
+            - "after the load: $m1d.styleNumber is"
+            - "after the load: $m2d.styleNumber is"
+```
+
+```yaml case
 name: a label written in a graph is drawn at its anchor, with its math, and a drag moves the point it is anchored at
 doenetML: |
     <graph>
@@ -3604,8 +4181,8 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153, #4252"
-        reason: "a text input takes no anchor, positionFromAnchor, draggable or disabled, and has none of them as a property"
+        ref: "#2985, #4153"
+        reason: "a text input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
         fails:
             - "renders ti"
             - "renders u"
@@ -3828,8 +4405,8 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153, #4252"
-        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them, nor disabled, as a property"
+        ref: "#2985, #4153"
+        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
         fails:
             - "renders ti"
             - "renders u"
@@ -3961,6 +4538,215 @@ expectedFailures:
             - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - "after step 2 (drag): renders k: it is"
             - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
+```
+
+```yaml case
+name: an anchor, a position and the settings that hold an image, from inputs, and an anchor and draggable changed by inputs bound to them
+principle: [ATTRIBUTES-1.2, INTERACTION-1.1]
+doenetML: |
+    <graph>
+        <image name="t" anchor="$a" positionFromAnchor="$pos" draggable="$d" fixed="$f" fixLocation="$fl" source="x.png" decorative/>
+        <image name="u" source="x.png" decorative/>
+    </graph>
+    <mathInput name="a" prefill="(1,3)"/><textInput name="pos" prefill="top"/>
+    <booleanInput name="d" prefill="true"/><booleanInput name="f"/><booleanInput name="fl"/>
+    <mathInput name="ba" bindValueTo="$u.anchor"/><booleanInput name="bd" bindValueTo="$u.draggable"/>
+expect:
+    renders:
+        t: { anchor: [1, 3], positionFromAnchor: top, movable: true }
+        u: { anchor: [0, 0], movable: true }
+steps:
+    - do: drag
+      name: t
+      to: [-2, 3]
+      expect:
+          showsOf: [{ name: a, shows: "[(-2, 3)]" }]
+          renders:
+              t: { anchor: [-2, 3] }
+    - do: typeMath
+      name: a
+      value: "(6,7)"
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: drag
+      name: u
+      to: [4, 5]
+      expect:
+          showsOf: [{ name: ba, shows: "[(4, 5)]" }]
+          renders:
+              u: { anchor: [4, 5] }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [8, 9] }
+    - do: setBoolean
+      name: bd
+      value: false
+      expect:
+          renders:
+              u: { movable: false }
+    - do: setBoolean
+      name: d
+      value: false
+      expect:
+          renders:
+              t: { movable: false }
+    - do: setBoolean
+      name: d
+      value: true
+      expect:
+          renders:
+              t: { movable: true }
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              t: { movable: false }
+    - do: setBoolean
+      name: f
+      value: false
+      expect:
+          renders:
+              t: { movable: true }
+    - do: setBoolean
+      name: fl
+      value: true
+      expect:
+          renders:
+              t: { movable: false }
+    - do: drag
+      name: t
+      to: [0, 0]
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: setBoolean
+      name: fl
+      value: false
+      expect:
+          renders:
+              t: { movable: true }
+    - do: drag
+      name: t
+      to: [0, 0]
+      expect:
+          renders:
+              t: { anchor: [0, 0] }
+expectedFailures:
+    cells:
+        ref: "#4253"
+        reason: "an image takes no anchor, positionFromAnchor or draggable, and has none to read"
+        fails:
+            - "renders t: it is drawn as an image"
+            - "renders u: it is drawn as an image"
+            - 'unexpected error cells-unsupported-attribute at "<image name=\"t\"'
+            - 'unexpected error cells-unknown-prop at "$u.'
+            - 'after step 1 (drag): a shows'
+            - 'after step 3 (drag): ba shows'
+```
+
+```yaml case
+name: an image held by fixLocation or fixed follows the input its anchor is written from, and refuses one bound to it
+principle: [INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
+doenetML: |
+    <graph>
+        <image name="t" anchor="$a" positionFromAnchor="$pos" fixLocation="$fl" fixed="$f" source="x.png" decorative/>
+        <image name="u" anchor="(5,5)" positionFromAnchor="left" fixLocation="$fl" fixed="$f" source="x.png" decorative/>
+    </graph>
+    <mathInput name="a" prefill="(1,3)"/><textInput name="pos" prefill="top"/>
+    <booleanInput name="fl" prefill="true"/><booleanInput name="f"/>
+    <mathInput name="ba" bindValueTo="$u.anchor"/><textInput name="bpos" bindValueTo="$u.positionFromAnchor"/><booleanInput name="bdis" bindValueTo="$u.disabled"/>
+expect:
+    renders:
+        t: { anchor: [1, 3], positionFromAnchor: top, movable: false }
+        u: { anchor: [5, 5], positionFromAnchor: left, movable: false }
+steps:
+    - do: typeMath
+      name: a
+      value: "(6,7)"
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [5, 5] }
+    - do: typeText
+      name: pos
+      value: right
+      expect:
+          renders:
+              t: { positionFromAnchor: right }
+    - do: typeText
+      name: bpos
+      value: right
+      expect:
+          renders:
+              u: { positionFromAnchor: left }
+    - do: setBoolean
+      name: fl
+      value: false
+      expect:
+          renders:
+              u: { movable: true }
+    - do: typeText
+      name: bpos
+      value: top
+      expect:
+          renders:
+              u: { positionFromAnchor: top }
+    - do: typeMath
+      name: ba
+      value: "(2,2)"
+      expect:
+          renders:
+              u: { anchor: [2, 2] }
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              u: { movable: false }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [2, 2] }
+    - do: typeText
+      name: bpos
+      value: right
+      expect:
+          renders:
+              u: { positionFromAnchor: top }
+    - do: setBoolean
+      name: bdis
+      value: true
+      expect:
+          references: [{ ref: $u.disabled, value: false }]
+    - do: typeMath
+      name: a
+      value: "(0,1)"
+      expect:
+          renders:
+              t: { anchor: [0, 1] }
+expectedFailures:
+    cells:
+        ref: "#4253"
+        reason: "an image takes no anchor, positionFromAnchor, fixLocation or fixed, and has none to read"
+        fails:
+            - "renders t: it is drawn as an image"
+            - "renders u: it is drawn as an image"
+            - 'unexpected error cells-unsupported-attribute at "<image name=\"t\"'
+            - 'unexpected error cells-unsupported-attribute at "<image name=\"u\"'
+            - 'unexpected error cells-unknown-prop at "$u.'
+            - "$u.disabled is"
 ```
 
 ```yaml case
