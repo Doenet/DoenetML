@@ -2851,11 +2851,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list award adds a plain input, or is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
+        reason: "a sequence, a select of several or a collect as an answer's content isn't compared as a list, so a list entered earns nothing"
         fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"a10\"><group><award>1, 2<'
-            - 'after step 10 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
+            - "after step 28 (submit): shows"
 ```
 
 ```yaml case
@@ -3197,7 +3195,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"q25\">'
             - "after step 70 (submit): $q13.creditAchieved is"
             - "after step 74 (submit): $q14.creditAchieved is"
-            - "after step 80 (submit): $q16.creditAchieved is [0], expected 1"
             - "after step 84 (submit): $q17.creditAchieved is [0], expected 1"
             - "after step 115 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that"
 ```
@@ -3351,12 +3348,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a bare reference to a select, group or conditional content is cells-no-default-prop; parked: a select, collect or group as answer content overlaps stream 3's choices work"
+        reason: "a bare reference to a select whose options hold text, a group of text, or a conditional content holding a list is no list in math (cells-bad-math, cells-no-default-prop)"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
             - 'unexpected error cells-no-default-prop at "<answer name=\"a4\">$g2</answer>'
-            - 'unexpected error cells-unsupported at "<answer name=\"a7\"><award><group><'
             - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.'
             - "after the load: unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
             - "after step 1 (typeMath): unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
@@ -3378,10 +3374,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a bare reference to a group is cells-no-default-prop, and a group in an award cells-unsupported"
+        reason: "a bare reference to a group holding a reference to a select of a list is no list in math (cells-bad-math)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a2\">'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error."
             - "after the load: unexpected error cells-bad-math at \"<answer name=\\\"a1\\\">$g</answer>\""
 ```
@@ -4379,14 +4374,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[3] [answer] 1 0" } }
     - { do: typeMath, name: mi, value: "2", expect: {} }
     - { do: submit, name: a, expect: { shows: "[2] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3709"
-        reason: "an award in a group in an answer is cells-unsupported, and the answer is boxed"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><group><award><when>$mi = 2</when>'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
