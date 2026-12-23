@@ -3036,6 +3036,9 @@ steps:
 by `+ − × ÷`: the value is set so the formula gives what was asked. Values that are `fixed` count as
 constants. In a tuple (a point's coordinates, a vector's head), each coordinate runs backward on its
 own: those that can are written, and the others keep what they computed.
+A list's items in brackets are coordinates of the tuple too (LISTS-2.9): each item takes its
+coordinate, as `$a` does in `($a, x)`, and an empty list takes none. An entry with another count
+than the tuple has snaps back whole (INTERACTION-2.2).
 
 A drag gives decimals, and what it sets back in a math or a math input is a decimal too: with `2$a`
 a point's x, a drag to x = 5 sets `a` to `2.5`, not `5/2`. Typing keeps the kind of number typed: in
@@ -3052,16 +3055,18 @@ an input bound to `2$a`, or to that point's x, `5` sets `a` to `5/2`, `1/3` to `
 | `<number name="a">1</number><number name="b">2</number><graph><vector name="v" head="(2$a,$b)"/></graph>` | drag `v`'s head to (6, 7): `3 7 [graph]` |
 | `<math name="a">x</math><math name="b">+$a</math><mathInput name="mi" bindValueTo="$b"/>` | type `y` in `mi`: `y +y [+y]` |
 | `<math name="a">1</math><math name="m" simplify>2$a</math><mathInput name="mi" bindValueTo="$m"/>` | type `5` in `mi`: `5/2 5 [5]` |
+| `<list name="l" type="math"/><list name="m" type="math">a b</list><math name="c">($l, $m)</math><mathInput name="mi" bindValueTo="$c"/>` | shows `a, b (a, b) [(a, b)]`. Type `(c, d)` in `mi`: `c, d (c, d) [(c, d)]`; then `(e, f, g)`: the same |
 
 **Exceptions.** What doesn't run backward: INTERACTION-2.2. An operator that snaps its value:
 INTERACTION-2.3.
 
-**Related.** INTERACTION-1.2, INTERACTION-2.2, INTERACTION-2.3.
+**Related.** INTERACTION-1.2, INTERACTION-2.2, INTERACTION-2.3, LISTS-2.9.
 
 **Status.** Known violations: #4351 (the JavaScript core: a drag back through a product writes a
 fraction in a math or a math input), #4371 (the cells core: an entry back through a product writes a
 decimal, and a typed fraction changes nothing), #4353 (the cells core: an entry back through a math
-to a math input changes nothing).
+to a math input changes nothing), B3D-5 (the cells core: an entry back through a list's items in
+brackets changes nothing).
 
 **Cases.**
 
@@ -3843,6 +3848,99 @@ expectedFailures:
             - 'after step 2 (drag): unexpected error cells-unknown-prop at "<point name=\"M3\"'
             - 'after step 2 (drag): unexpected error cells-unknown-prop at "<point name=\"M4\"'
             - "after step 3 (drag): Error"
+```
+
+```yaml case
+principle: LISTS-2.9
+name: an input bound to a math holding a list's items in angle brackets writes each item its coordinate, and past an empty list the value beside it
+doenetML: |
+    <setup><list name="l" type="math"/><list name="m" type="math">a b</list></setup>
+    <p><math name="b">⟨$l, x⟩</math> <mathInput name="bi" bindValueTo="$b"/> <math name="c">⟨$l, $m⟩</math> <mathInput name="ci" bindValueTo="$c"/> $m</p>
+expect: { shows: "x [x] \\langle a, b \\rangle [\\langle a, b \\rangle] a, b" }
+steps:
+    - do: typeMath
+      name: bi
+      value: "y"
+      expect: { shows: "y [y] \\langle a, b \\rangle [\\langle a, b \\rangle] a, b" }
+    - do: typeMath
+      name: ci
+      value: "\\langle c, d \\rangle"
+      expect: { shows: "y [y] \\langle c, d \\rangle [\\langle c, d \\rangle] c, d" }
+expectedFailures:
+    cells:
+        ref: "B3D-5"
+        reason: "an empty list beside one value in brackets keeps the brackets, and neither input takes an entry"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+```
+
+```yaml case
+principle: LISTS-2.9
+name: an input bound to a math holding a list's items in brackets or braces writes each item its coordinate, and an entry of another count snaps back
+doenetML: |
+    <setup><list name="l" type="math"/><list name="m" type="math">a b</list></setup>
+    <p><math name="b">($l, x)</math> <mathInput name="bi" bindValueTo="$b"/></p>
+    <p><math name="c">($l, $m)</math> <mathInput name="ci" bindValueTo="$c"/> $m</p>
+    <p><math name="e">{$l}</math> <mathInput name="ei" bindValueTo="$e"/></p>
+    <p><math name="w">(<sequence length="0"/>, $l, x)</math> <mathInput name="wi" bindValueTo="$w"/></p>
+expect: { shows: "x [x] (a, b) [(a, b)] a, b \\{\\} [\\{\\}] x [x]" }
+steps:
+    - { do: typeMath, name: bi, value: "y", expect: { shows: "y [y] (a, b) [(a, b)] a, b \\{\\} [\\{\\}] x [x]" } }
+    - { do: typeMath, name: ci, value: "(c, d)", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
+    - { do: typeMath, name: ci, value: "(e, f, g)", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
+    - { do: typeMath, name: ei, value: "\\{5\\}", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
+    - { do: typeMath, name: wi, value: "y", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] y [y]" } }
+expectedFailures:
+    cells:
+        ref: "B3D-5"
+        reason: "an empty list beside one value in brackets keeps the brackets, and no input takes an entry"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+```
+
+```yaml case
+principle: LISTS-2.9
+name: what is typed beside a sequence's items in brackets stays as the sequence's length changes, and through a reload
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <sequence name="l" length="$n" hide/>
+    <p><math name="written">(<sequence length="$n"/>, x)</math> <mathInput name="wi" bindValueTo="$written"/></p>
+    <p><math name="referenced">($l, x)</math> <mathInput name="ri" bindValueTo="$referenced"/></p>
+expect: { shows: "[2] (1, 2, x) [(1, 2, x)] (1, 2, x) [(1, 2, x)]" }
+steps:
+    - { do: typeMath, name: wi, value: "(1, 2, y)", expect: { shows: "[2] (1, 2, y) [(1, 2, y)] (1, 2, x) [(1, 2, x)]" } }
+    - { do: typeMath, name: ri, value: "(1, 2, y)", expect: { shows: "[2] (1, 2, y) [(1, 2, y)] (1, 2, y) [(1, 2, y)]" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] (1, 2, 3, y) [(1, 2, 3, y)] (1, 2, 3, y) [(1, 2, 3, y)]" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0] y [y] y [y]" } }
+    - { do: typeMath, name: wi, value: "z", expect: { shows: "[0] z [z] y [y]" } }
+    - { do: typeMath, name: ri, value: "z", expect: { shows: "[0] z [z] z [z]" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] (1, z) [(1, z)] (1, z) [(1, z)]" } }
+    - { do: reload, expect: { shows: "[1] (1, z) [(1, z)] (1, z) [(1, z)]" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] (1, 2, z) [(1, 2, z)] (1, 2, z) [(1, 2, z)]" } }
+expectedFailures:
+    cells:
+        ref: "B3D-5"
+        reason: "a sequence in a math's brackets, written or referenced, is refused: an error box"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (reload): shows"
+            - "after step 9 (typeMath): shows"
+            - 'unexpected error cells-no-default-prop at "<math name=\"written\"'
+            - 'unexpected error cells-no-default-prop at "<math name=\"referenced\"'
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back
