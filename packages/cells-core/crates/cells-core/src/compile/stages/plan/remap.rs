@@ -345,7 +345,10 @@ impl<'a> Remap<'a> {
         }
         plan.entry_elems = std::mem::take(&mut plan.entry_elems)
             .into_iter()
-            .filter_map(|(k, x)| self.elem(ar, x).map(|y| (k, y)))
+            .filter_map(|(k, x)| match x {
+                EntryOf::Elem(x) => self.elem(ar, x).map(|y| (k, EntryOf::Elem(y))),
+                EntryOf::StyleOf(p) => Some((k, EntryOf::StyleOf(self.reference(ar, p)))),
+            })
             .collect();
         for by in &mut plan.hold.0 {
             if let HoldFlag::Ref(p) = &mut by.flag {

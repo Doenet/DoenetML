@@ -278,8 +278,10 @@ impl SourceReader<'_> {
                 _ => false,
             };
         }
-        ComponentType::from_tag(d.str(n))
-            .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some())
+        // A select is its pick or picks (#3668).
+        d.str(n) == "select"
+            || ComponentType::from_tag(d.str(n))
+                .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some())
     }
 
     /// Whether `n` is a content element no group of `decl` takes, with a
@@ -441,6 +443,7 @@ impl SourceReader<'_> {
             ));
         }
         ar.push_ref(RefPlan {
+            then: None,
             hops: 0,
             steps,
             prop,
@@ -470,6 +473,7 @@ impl SourceReader<'_> {
             // An input stands for no value: an error at the input, and
             // what is read there is missing (REFERENCES-1.11, DIAGNOSTICS-2.5).
             None if self.report_input_in_value(ar, n) => Ok(ar.push_ref(RefPlan {
+                then: None,
                 hops: 0,
                 steps: vec![Step::Nothing],
                 prop: None,

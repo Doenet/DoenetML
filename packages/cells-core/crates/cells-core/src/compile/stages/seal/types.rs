@@ -995,6 +995,17 @@ impl<'s, 'a> Types<'s, 'a> {
         check: bool,
     ) -> std::result::Result<Cells, Failure> {
         let mut cells = self.port_cells(t, e, p, check)?;
+        // A math's text or LaTeX after its prop (#4417): one text, no port
+        // of the table.
+        if self.seal.ar.refs[p.index()].then.is_some() {
+            if !cells.types.is_empty() {
+                cells.types = vec![PortType::Text];
+            }
+            cells.at.clear();
+            cells.shape = None;
+            cells.mixed = false;
+            return Ok(cells);
+        }
         let entries = &self.seal.ar.refs[p.index()].entries;
         // An entry is one value: a tuple when it is several cells.
         if let Some(last) = entries.last() {
@@ -1184,12 +1195,16 @@ impl<'s, 'a> Types<'s, 'a> {
                     cells.types[0] = cells.types[0].join(PortType::Num);
                 }
                 PropSel::Derived { op, .. } => {
-                    // A scalar operator makes a number (a number's shape's
-                    // counts, #2866).
-                    let ty = match crate::components::derived::DERIVED[op as usize].spec {
-                        OpSpec::Sym(kind) if kind.makes_text() => PortType::Text,
-                        OpSpec::Sym(kind) if kind.makes_math() => PortType::Math,
-                        _ => PortType::Num,
+                    let OpSpec::Sym(kind) = crate::components::derived::DERIVED[op as usize].spec
+                    else {
+                        unreachable!("a derived prop is a symbolic operator")
+                    };
+                    let ty = if kind.makes_text() {
+                        PortType::Text
+                    } else if kind.makes_math() {
+                        PortType::Math
+                    } else {
+                        PortType::Num
                     };
                     cells.types[0] = cells.types[0].join(ty);
                 }

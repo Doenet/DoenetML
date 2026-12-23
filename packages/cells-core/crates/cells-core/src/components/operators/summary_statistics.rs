@@ -34,6 +34,10 @@ component! {
         range: by_planner { rendered },
         sum: by_planner { rendered },
         statisticsShown: by_planner { rendered },
+        // The statistics shown, by name, in their order (`mean, median`),
+        // as the current core's `statisticsToDisplay` (#2866); made only
+        // where read (ADR 0127).
+        statisticsToDisplay: by_planner { text, derived },
         // How each statistic shows (ADR 0058).
         displayDigits: display,
         displayDecimals: display,
@@ -149,6 +153,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         range: stat(Statistic::Range),
         sum: stat(Statistic::Sum),
         statisticsShown: Wire::constant(f64::from(mask)),
+        statisticsToDisplay: match ctx.reads_prop("statisticsToDisplay") {
+            false => Wire::absent(),
+            true => {
+                let names: Vec<&str> = Statistic::ALL
+                    .iter()
+                    .enumerate()
+                    .filter(|(k, _)| mask & (1 << k) != 0)
+                    .map(|(_, s)| s.name())
+                    .collect();
+                let id = ctx.intern(&names.join(", "));
+                Wire::from(Source::Leaf(Leaf::GivenText(Some(id))))
+            }
+        },
     });
     Ok(wiring)
 }

@@ -685,6 +685,7 @@ impl<'a> Planning<'a> {
             // Planned where the container sits, then reached from the
             // element that many templates up, as a reference it wrote is.
             let p = self.ar.push_ref(RefPlan {
+                then: None,
                 hops: 0,
                 steps: vec![Step::Elem(ge)],
                 prop: None,
@@ -801,6 +802,7 @@ impl Planning<'_> {
             }
         };
         let p = self.ar.push_ref(RefPlan {
+            then: None,
             hops: 0,
             steps: vec![Step::Elem(ae)],
             prop: None,

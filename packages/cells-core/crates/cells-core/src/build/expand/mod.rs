@@ -1641,13 +1641,17 @@ impl<'c> Builder<'c> {
     ) -> Result<()> {
         let (target, prop) = self.resolve(plan, scope)?;
         let through_iteration = matches!(target, Resolved::Iter(..));
-        let entries = !self.compiled.plans.refs[plan.index()].entries.is_empty();
+        // A text or LaTeX after the prop (#4417) is one text, as an entry
+        // is one value.
+        let entries = !self.compiled.plans.refs[plan.index()].entries.is_empty()
+            || self.compiled.plans.refs[plan.index()].then.is_some();
         // An entry two cells wide is a point (an entry of a sort of
         // points, #4313).
         let point_entry = self.compiled.plans.refs[plan.index()]
             .entries
             .last()
-            .is_some_and(|x| x.width == 2);
+            .is_some_and(|x| x.width == 2)
+            && self.compiled.plans.refs[plan.index()].then.is_none();
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());

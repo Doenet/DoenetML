@@ -202,6 +202,10 @@ impl SourceReader<'_> {
     /// its path (ADR 0076 §8).
     pub(in crate::compile) fn ref_type(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Typed {
         let plan = &ar.refs[p.index()];
+        // A math's text or LaTeX after its prop is a text (#4417).
+        if plan.then.is_some() {
+            return Typed::Is(crate::components::PropType::Is(Role::TextValue.ty()));
+        }
         let mut t = t;
         for _ in 0..plan.hops {
             let Some((pt, _)) = self.outlined(t).parent else {

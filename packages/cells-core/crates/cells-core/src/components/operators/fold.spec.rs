@@ -48,10 +48,10 @@ spec! {
         }
     }
 
-    case "no operands: a sum of none is 0, a least the blank, and a count of none" {
+    case "no operands: a sum of none is 0, a least the blank, and a count of none 0" {
         doenet r#"<sum name="s"/><count name="c"/><min name="m"></min>"#;
         diagnostics["doenet-w0268", "doenet-w0268"]
-        expect { "s.value" = 0, "c.value" = f64::NAN, "m.value" = crate::program::MISSING }
+        expect { "s.value" = 0, "c.value" = 0, "m.value" = crate::program::MISSING }
     }
 
     case "a count counts any piece" {
@@ -233,5 +233,20 @@ spec! {
                   <sum name="b" simplify="lots"><math>x</math><math>x</math></sum>"#;
         expect { "s.expr" = "x + x + 3", "v.expr" = "(x^2 + y^2 - (x + y)^2/2)/1", "b.expr" = "x + x" }
         diagnostics ["cells-bad-keyword"]
+    }
+
+    // Whether its value is compared in any order, as a `<math>`'s (the
+    // current core's operators are maths): as written, else a sole
+    // reference child's; a comparison with it reads it.
+    case "it is unordered as written, or as its sole reference" {
+        doenet r#"<sum name="s" unordered>(1,2) (3,4)</sum><abs name="a">-2</abs>
+                  <math name="u" unordered>(1,2)</math><max name="m">$u</max>
+                  <round name="r" unordered="false">(1.2,3)</round><clampNumber name="c" unordered>3</clampNumber>
+                  <text name="p">$s.unordered $a.unordered $m.unordered $r.unordered $c.unordered</text>
+                  <answer name="ans"><mathInput name="mi"/><award><when>$mi = $s</when></award></answer>"#;
+        expect { "p.value" = "true false true false true" }
+        request { "mi.expr" = "(6,4)" }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1 }
     }
 }
