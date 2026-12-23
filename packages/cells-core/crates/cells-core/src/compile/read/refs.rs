@@ -189,6 +189,7 @@ impl<'a> SourceReader<'a> {
                 | Step::Item(..)
                 | Step::Iface(..)
                 | Step::Named(_)
+                | Step::InOption(_)
                 | Step::Nothing => return None,
             }
         }
@@ -344,6 +345,12 @@ impl<'a> SourceReader<'a> {
                     ty = first.filter(|_| types.all(|x| x == first));
                 }
                 Step::Item(_, _) => return Ok((None, last)),
+                // The pick as one option's: that option's template.
+                Step::InOption(b) => {
+                    t = b;
+                    cur = None;
+                    ty = self.single_child_type(t);
+                }
                 Step::Iface(cid, id) => {
                     let Some((bt, be)) = self.iface_path_target(cid, &id) else {
                         return Ok((None, last));
@@ -1301,6 +1308,17 @@ impl<'a> SourceReader<'a> {
                         {
                             steps.push(Step::Elem(child));
                             at = At::Elem(child);
+                            // A name the branches of a choice inside it
+                            // declare, found at the choice: read through
+                            // its interface, as `$x` is (`$e.r` in a copy
+                            // of a pick, #3894).
+                            if let Some((tpl, x)) =
+                                self.bare_iface(cur_t, child, names[i], part, &display, &mut steps)?
+                            {
+                                cur_t = tpl;
+                                at = At::Elem(x);
+                                after_iface = true;
+                            }
                         }
                         // `$P.label` of a type with no `label` prop: its
                         // `<label>` child, the last, a component of it (ADR
