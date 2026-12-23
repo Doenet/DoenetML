@@ -1442,6 +1442,10 @@ pub struct Flags {
     /// Planned only by what owns it (an `<award>` by its `<answer>`, a
     /// constraint in its point's record): one that stands free is refused.
     pub owned: bool,
+    /// Owned, and its `hide` is its owner's to read (a curve's control
+    /// vectors, `hiddenControls`), not a setting that hides nothing (a
+    /// point's constraint, ADR 0133).
+    pub owner_reads_hide: bool,
     /// Cannot be extended: an `extend` of one is refused. A choice's interface
     /// names are referenced instead.
     pub not_extendable: bool,

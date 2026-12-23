@@ -76,11 +76,19 @@ component! {
         disabled: by_planner { rendered, read_by_action, boolean },
         handGraded: by_planner { boolean, read_by_action },
         responded: by_planner { boolean },
+        // Whether it shows its correctness and colors it
+        // (answer.show-correctness, answer.color-correctness): its own,
+        // else its container's (INHERITANCE-1.5).
+        showCorrectness: by_planner { boolean, rendered },
+        colorCorrectness: by_planner { boolean, rendered },
+        colorCorrectnessWritten: by_planner { private, boolean },
     }
     alternate_names {
         // The current core's name for `credit`.
         creditAchieved: credit,
     }
+    // What its Check Work button says, as written.
+    presentation { submitLabel }
     attributes {
         matchPartial: Bool(true),
         shuffleOrder: Bool(true),
@@ -92,6 +100,8 @@ component! {
         maxNumAttempts: Value,
         disabled: Flag(false),
         handGraded: Flag(false),
+        showCorrectness: OptFlag,
+        colorCorrectness: OptFlag,
     }
     actions { submitAnswer: submit, setMatch: set_match, clearMatches: clear_matches }
     params {
@@ -106,6 +116,7 @@ component! {
 
 /// `<premise>`: an item a student matches, its content shown.
 pub(crate) mod premise {
+    use crate::compile::api::*;
     use crate::components::define::*;
 
     component! {
@@ -117,10 +128,27 @@ pub(crate) mod premise {
         flags: [container],
         props {
             hide: display,
+            // Its content's text joined, as its slot names it.
+            text: by_planner { text, derived },
         }
         attributes {
             matches: Entries,
         }
+        planner: Plan(plan),
+    }
+
+    /// Its text, its content's joined, where the document reads it (ADR 0127).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned { text });
+        Ok(wiring)
     }
 }
 
@@ -154,7 +182,11 @@ pub(crate) mod group {
         child_types { response: MatchResponse }
         props {
             hide: display,
+            // Attributes read back as the current core shows them (ADR 0124).
+            rendered: echo("true"),
+            asList: echo("true"),
         }
+        presentation { rendered, asList }
     }
 }
 
@@ -431,10 +463,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         Vec::new()
     };
+    let correctness = ctx.correctness(
+        (attrs.showCorrectness, attrs.colorCorrectness),
+        (at.showCorrectness, at.colorCorrectnessWritten),
+    );
     let (item_feedback, num_item_feedback) = item_feedback(
-        ctx,
         &mut wiring,
         ItemFeedbackOf {
+            shows: correctness.show.clone(),
             show: attrs.showItemFeedback && !hand_graded,
             check,
             order: draws.is_some().then_some(premise_order.as_slice()),
@@ -471,6 +507,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         disabled: Source::computed(OpSpec::Max, vec![disabled_attr, out_of_attempts]).into(),
         handGraded: bool_wire(hand_graded),
         responded: Wire::own(at.responseHasBeenSubmitted),
+        showCorrectness: correctness.show.into(),
+        colorCorrectness: correctness.color.into(),
+        colorCorrectnessWritten: correctness.color_written.into(),
     });
     Ok(wiring)
 }
@@ -479,6 +518,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 pub(super) struct ItemFeedbackOf<'a> {
     /// `showItemFeedback`, and not hand graded.
     pub(super) show: bool,
+    /// Whether it shows correctness (its `showCorrectness`).
+    pub(super) shows: Source,
     /// Whether each premise (card), in the order written, is to be
     /// checked, once submitted.
     pub(super) check: Vec<Port>,
@@ -521,18 +562,14 @@ fn wrong_matches(
 /// unless `showItemFeedback`, correctness shown, not hand graded,
 /// submitted, and nothing changed since (`justSubmitted`). The matches
 /// are then the submitted ones.
-pub(super) fn item_feedback(
-    ctx: &mut PlanCtx<'_, '_>,
-    wiring: &mut ElemWiring,
-    of: ItemFeedbackOf<'_>,
-) -> (Wire, Wire) {
+pub(super) fn item_feedback(wiring: &mut ElemWiring, of: ItemFeedbackOf<'_>) -> (Wire, Wire) {
     let empty_list =
         || -> Wire { Source::computed(OpSpec::Sym(SymKind::MaskList), vec![of.empty]).into() };
     let n = of.check.len();
     if !of.show || n == 0 {
         return (empty_list(), Wire::constant(0.0));
     }
-    let shows = ctx.shows_correctness();
+    let shows = of.shows;
     if matches!(shows, Source::Leaf(Leaf::Const(v)) if v == 0.0) {
         return (empty_list(), Wire::constant(0.0));
     }

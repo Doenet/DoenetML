@@ -23,6 +23,7 @@ pub(crate) mod regular_polygon;
 pub mod segment;
 pub(crate) mod triangle;
 pub(crate) mod vector;
+pub(crate) mod vector_list;
 
 pub(crate) mod best_fit_line;
 pub(crate) mod curve;
