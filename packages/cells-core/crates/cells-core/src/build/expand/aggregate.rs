@@ -326,6 +326,26 @@ impl<'c> Builder<'c> {
         Ok(())
     }
 
+    /// Give `copy`, a bare copy of collect `collect`, copies of what the
+    /// collect gathered, as its children (CORE-REQUESTS row 97).
+    pub(in crate::build) fn copy_gathered(
+        &mut self,
+        copy: CompIdx,
+        collect: CompIdx,
+        scope: ScopeId,
+    ) {
+        let gathered = self.collected.get(&collect).cloned().unwrap_or_default();
+        let mut entries = Vec::with_capacity(gathered.len());
+        for c in gathered {
+            let made =
+                self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
+            self.copy_into(made, c);
+            self.copy_children(made, c, scope);
+            entries.push(ChildEntry::comp(made));
+        }
+        self.set_children(copy, &entries);
+    }
+
     /// Give `copy`, a copy a collect gathered of a container (a `<p>`),
     /// copies of `of`'s children in their places, as an extend's are: its
     /// text as written, each component a copy of its own. A value has none.
