@@ -1695,11 +1695,9 @@ xLabel@draggable                   #2866
 xLabel@positionFromAnchor          #2866
 xLabel.draggable                   #2866
 xLabel.latex                       #2866
-xLabel.text                        #2866
 xor.text                           #2866
 yLabel@anchor                      #2866
 yLabel@draggable                   #2866
 yLabel@positionFromAnchor          #2866
 yLabel.draggable                   #2866
 yLabel.latex                       #2866
-yLabel.text                        #2866
