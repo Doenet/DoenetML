@@ -96,6 +96,11 @@ const SHAPE_ARGS: &[&str] = &["expr", "value"];
 /// What holds one math whose shape a reference reads: a `<math>`, a math
 /// input and the operators over math.
 const MATH_SHAPED: &[ComponentType] = &[
+    // The sets, a math each (#2866): an interval, a subset of the reals,
+    // a periodic set, as the current core's (`MathComponent`).
+    ComponentType::Interval,
+    ComponentType::SubsetOfReals,
+    ComponentType::PeriodicSet,
     ComponentType::MathInput,
     ComponentType::Math,
     ComponentType::Abs,
@@ -247,6 +252,11 @@ const MATH_SHOWN: &[&str] = &[
 /// text, LaTeX, number and the rest the current core gives as a `<math>`'s
 /// (`MathBaseOperator`), each made only where a reference reads it.
 const MATH_VALUED_OPERATORS: &[ComponentType] = &[
+    // The sets, a math each (#2866): an interval, a subset of the reals,
+    // a periodic set, as the current core's (`MathComponent`).
+    ComponentType::Interval,
+    ComponentType::SubsetOfReals,
+    ComponentType::PeriodicSet,
     ComponentType::Abs,
     ComponentType::Ceil,
     ComponentType::ConvertSetToList,
@@ -273,6 +283,11 @@ const MATH_VALUED_OPERATORS: &[ComponentType] = &[
 /// a `<round>`, which shows 14 digits by default, which `MathText` does
 /// not know.
 const MATH_SHOWN_OPERATORS: &[ComponentType] = &[
+    // The sets, a math each (#2866): an interval, a subset of the reals,
+    // a periodic set, as the current core's (`MathComponent`).
+    ComponentType::Interval,
+    ComponentType::SubsetOfReals,
+    ComponentType::PeriodicSet,
     ComponentType::Abs,
     ComponentType::Ceil,
     ComponentType::ConvertSetToList,

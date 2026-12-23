@@ -2427,11 +2427,11 @@ impl<'a> SourceReader<'a> {
                         let ip = self.plan_index(ar, t, scope, expr, display)?;
                         steps.push(Step::Item(Collection::ListPoints, ip));
                     }
-                    // A spreadsheet's cells are indexed through `cells`.
-                    _ if crate::components::containers::spreadsheet::placement::Sheet::of(
-                        self.outlined(cur_t).elems[e.index()].component_type,
-                    )
-                    .is_some() =>
+                    // A spreadsheet's cells are indexed through `cells`, a
+                    // solver's solutions through `solutions`, as the
+                    // current core's `indexThroughProperty` says.
+                    _ if let Some(through) =
+                        index_through(self.outlined(cur_t).elems[e.index()].component_type) =>
                     {
                         let written = display.to_string();
                         let base = written.split('[').next().unwrap_or(&written).to_string();
@@ -2441,7 +2441,7 @@ impl<'a> SourceReader<'a> {
                                 .component_type
                                 .tag()
                                 .to_string(),
-                            "cells".into(),
+                            through.into(),
                             base,
                         ));
                     }
@@ -4366,4 +4366,14 @@ fn point_coord(name: &str) -> Option<i64> {
         "y" | "x2" => Some(2),
         _ => None,
     }
+}
+
+/// The property a component of type `ty` is indexed through, where an
+/// index written on it names nothing (`doenet-w0182`): a spreadsheet's
+/// `cells`, a solver's `solutions`.
+fn index_through(ty: ComponentType) -> Option<&'static str> {
+    if crate::components::containers::spreadsheet::placement::Sheet::of(ty).is_some() {
+        return Some("cells");
+    }
+    (ty.prop_index("solutions").is_some()).then_some("solutions")
 }
