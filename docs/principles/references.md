@@ -3925,6 +3925,8 @@ steps:
 name: a matrix input from a value is an error
 doenetML: <setup><boolean name="b">true</boolean></setup><matrixInput extend="$b"/>
 expect: { shows: "⟦⟧", diagnostics: [{ level: error, marks: <matrixInput extend="$b"/>, quotes: [$b] }] }
+steps:
+    - { do: reload, expect: { shows: "⟦⟧", diagnostics: [{ level: error, marks: <matrixInput extend="$b"/>, quotes: [$b] }] } }
 expectedFailures:
     cells:
         ref: "#4517"
@@ -3932,6 +3934,8 @@ expectedFailures:
         fails:
             - 'after the load: no error at "<matrixInput extend=\"$b\"/>" quoting ["$b"]'
             - 'after the load: unexpected error cells-banned at "<matrixInput extend=\"$b\"/>"'
+            - 'after step 1 (reload): no error at "<matrixInput extend=\"$b\"/>" quoting ["$b"]'
+            - 'after step 1 (reload): unexpected error cells-banned at "<matrixInput extend=\"$b\"/>"'
 ```
 
 ```yaml case
