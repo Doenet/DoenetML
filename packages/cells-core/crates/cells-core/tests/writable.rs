@@ -132,8 +132,11 @@ fn census() {
     // golden set's nine math inputs count one each, here and below. A
     // fixed extend of a point that no reference names the flag of is a
     // bare copy, held, its flag a constant (#4557): `fixed.doenet`'s `R`
-    // no longer counts its own flag here.
-    assert_eq!(golden.0, 587, "the golden set as Context counted it");
+    // no longer counts its own flag here. A line's, a ray's, a circle's
+    // and a curve's `draggable` (ADR 0070) is an author's value at its
+    // default, as a segment's: the golden set's fourteen count one each
+    // here.
+    assert_eq!(golden.0, 601, "the golden set as Context counted it");
     // A label drawn where it is written has an anchor (a label in a
     // graph), two author's values at their defaults: `sir.doenet`'s three
     // legend labels count two each here. A label's `<m>` is its LaTeX, a

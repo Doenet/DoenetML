@@ -204,3 +204,42 @@ fn an_anchor_outside_a_graph_is_not_writable() {
     assert!(!w("out", "anchor") && !w("out", "anchorX") && !w("im", "anchor"));
     assert!(w("t", "anchor"));
 }
+
+/// A line's, a ray's, a circle's and a curve's `draggable` (ADR 0070):
+/// read back as written, true by default, false where a container writes
+/// it false; and the core API refuses a drag of one written false.
+#[test]
+fn a_line_ray_circle_or_curve_not_draggable_refuses_a_drag() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription>
+        <line name="l" through="(0,0) (1,1)" draggable="false"/><line name="m" through="(0,0) (1,2)"/>
+        <ray name="r" endpoint="(0,0)" through="(1,1)" draggable="false"/>
+        <circle name="c" draggable="false"/>
+        <curve name="u" through="(0,0) (1,1) (2,0)" draggable="false"/>
+        <equilibriumLine name="e" draggable="false">y=2</equilibriumLine>
+        <equilibriumCurve name="q" through="(0,0) (1,1)" draggable="false"/></graph>
+        <graph draggable="false"><shortDescription>H</shortDescription><line name="n" through="(0,0) (1,1)"/></graph>
+        <p name="p">$l.draggable $m.draggable $r.draggable $c.draggable $u.draggable $e.draggable $q.draggable $n.draggable</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(
+        text(&doc, "p"),
+        "false true false false false false false false"
+    );
+    let refused = |name: &str, prop: &str| {
+        let c = doc.resolve_path(name).unwrap();
+        doc.is_drag_refused(c, prop, false, false)
+    };
+    assert!(refused("l", "x1"));
+    assert!(!refused("m", "x1"));
+    assert!(refused("r", "endpointX"));
+    assert!(refused("c", "cx"));
+    assert!(refused("n", "x1"));
+}

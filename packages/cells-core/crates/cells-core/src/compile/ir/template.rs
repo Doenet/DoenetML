@@ -132,6 +132,18 @@ pub(crate) struct Elem {
 }
 
 impl Elem {
+    /// The DoenetML the element is written as: its own node, else, for a
+    /// clone that stands for its original's DoenetML (a child of an
+    /// `<answer>` copy that writes content of its own, ADR 0056), that
+    /// node; `NONE` for an element outlining made.
+    pub(crate) fn written(&self) -> NodeId {
+        if self.node != NodeId::NONE {
+            self.node
+        } else {
+            self.source
+        }
+    }
+
     /// The node attribute `attr` of the element is read from: its own,
     /// unless it does not write it and it is rebuilt from a repeat's
     /// DoenetML ([`Elem::source`]), then that repeat's.

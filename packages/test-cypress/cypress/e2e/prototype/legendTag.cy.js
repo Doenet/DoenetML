@@ -1168,16 +1168,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
             assertBoxAgainstRightEdge("a fairly long legend label");
         },
     );
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a left-aligned boxed legend stays sized to its label when the x range changes or the graph is resized",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a left-aligned boxed legend stays sized to its label when the x range changes or the graph is resized", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <mathInput name="xMax" prefill="10" />
     <mathInput name="w" prefill="450" />
     <graph width="$w" xMin="0" xMax="$xMax" yMin="-10" yMax="10">
@@ -1185,41 +1181,36 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         <legend boxed position="upperLeft"><label forObject="$f">a fairly long legend label</label></legend>
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.contains(
-                ".jxgbox .JXGtext",
-                "a fairly long legend label",
-            ).should("be.visible");
-            assertBoxFitsLabel("a fairly long legend label");
-
-            cy.get("#xMax textarea").type(
-                "{end}{backspace}{backspace}360{enter}",
-                {
-                    force: true,
                 },
+                "*",
             );
-            cy.get(".jxgbox").should("contain.text", "300");
-            assertBoxFitsLabel("a fairly long legend label");
+        });
 
-            let startWidth;
-            cy.get(".jxgbox").then(($board) => {
-                startWidth = $board[0].getBoundingClientRect().width;
-            });
-            cy.get("#w textarea").type(
-                "{end}{backspace}{backspace}{backspace}250{enter}",
-                { force: true },
-            );
-            cy.get(".jxgbox").should(($board) => {
-                expect(
-                    $board[0].getBoundingClientRect().width,
-                    "board width after narrowing",
-                ).to.be.lessThan(0.8 * startWidth);
-            });
-            assertBoxFitsLabel("a fairly long legend label");
-        },
-    );
+        cy.contains(".jxgbox .JXGtext", "a fairly long legend label").should(
+            "be.visible",
+        );
+        assertBoxFitsLabel("a fairly long legend label");
+
+        cy.get("#xMax textarea").type("{end}{backspace}{backspace}360{enter}", {
+            force: true,
+        });
+        cy.get(".jxgbox").should("contain.text", "300");
+        assertBoxFitsLabel("a fairly long legend label");
+
+        let startWidth;
+        cy.get(".jxgbox").then(($board) => {
+            startWidth = $board[0].getBoundingClientRect().width;
+        });
+        cy.get("#w textarea").type(
+            "{end}{backspace}{backspace}{backspace}250{enter}",
+            { force: true },
+        );
+        cy.get(".jxgbox").should(($board) => {
+            expect(
+                $board[0].getBoundingClientRect().width,
+                "board width after narrowing",
+            ).to.be.lessThan(0.8 * startWidth);
+        });
+        assertBoxFitsLabel("a fairly long legend label");
+    });
 });
