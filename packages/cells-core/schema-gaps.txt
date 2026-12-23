@@ -745,7 +745,6 @@ list.numItems                      #2866
 lq.text                            #2866
 lsq.text                           #2866
 m.draggable                        #2866
-m.math                             #2866
 math.draggable                     #2866
 math.x                             #2866
 math.y                             #2866

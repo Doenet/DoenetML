@@ -421,8 +421,13 @@ impl Outlining<'_> {
             && self.is_empty_untyped_list(t, e)
             && let Some(parent) = self.parent_list(t, e)
         {
+            let parent_ty = self.outlined(t).elems[parent.index()].component_type;
+            // Among numbers or maths it stays a list of maths, as it reads
+            // with no type (the list of them a list of maths too).
             return settle(None, &[]).map(|mut s| {
-                s.ty = self.outlined(t).elems[parent.index()].component_type;
+                if !numeric(parent_ty) {
+                    s.ty = parent_ty;
+                }
                 s
             });
         }
@@ -435,16 +440,19 @@ impl Outlining<'_> {
             children: &[Child],
             entry: &dyn Fn(ComponentType) -> Option<ComponentType>,
             items: &mut Vec<ComponentType>,
+            empties: &mut usize,
         ) {
             for c in children {
                 if let Child::Elem(c) = c {
                     let kid = &rd.outlined(t).elems[c.index()];
-                    // An empty list with no `type` adds no type.
+                    // An empty list with no `type` adds no type (counted
+                    // after the rest, `empties`).
                     if empty_untyped(rd, kid) {
+                        *empties += 1;
                         continue;
                     }
                     if kid.component_type.plays(Role::ItemList) {
-                        elem_items(rd, t, &kid.children, entry, items);
+                        elem_items(rd, t, &kid.children, entry, items, empties);
                         continue;
                     }
                     // A composite of several is one item, of its own tag
@@ -457,7 +465,8 @@ impl Outlining<'_> {
                 }
             }
         }
-        elem_items(rd, t, &el.children, &entry, &mut items);
+        let mut empties = 0;
+        elem_items(rd, t, &el.children, &entry, &mut items, &mut empties);
         // A component written in it that its literal `type`'s tag can't
         // read is an error (LISTS-2.8); the parser has wrapped a point in
         // a list of vectors in a `<vector>`.
@@ -486,6 +495,14 @@ impl Outlining<'_> {
                 .all(|&i| i.type_decl() == crate::components::TypeDecl::ByElement)
         {
             return settle(None, &items);
+        }
+        // An empty list among numbers or maths, or alone, is a list of
+        // maths, as it reads with no type.
+        if empties > 0 && settle(None, &items).is_ok_and(|s| items.is_empty() || numeric(s.ty)) {
+            let math = settle(None, &[]).map(|s| s.ty)?;
+            for _ in 0..empties {
+                items.push(entry(math).unwrap_or(math));
+            }
         }
         settle(written.as_deref(), &items)
     }
@@ -563,4 +580,11 @@ fn empty_untyped(rd: Reader<'_>, el: &Elem) -> bool {
         && d.children(el.node)
             .iter()
             .all(|&n| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty())
+}
+
+/// Whether `ty` is a list of numbers or of maths, which an empty list with
+/// no `type` joins as a list of maths.
+fn numeric(ty: ComponentType) -> bool {
+    use crate::components::EntryKind;
+    matches!(ty.list_entry(), Some(EntryKind::Number | EntryKind::Math))
 }
