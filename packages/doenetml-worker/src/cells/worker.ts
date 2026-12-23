@@ -563,7 +563,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 verb: "submitted",
                 object: {
                     componentIdx: answer.component,
-                    componentType: "answer",
+                    // A block scored as one (a `<matching>`) by its type.
+                    componentType: answer.componentType ?? "answer",
                     answerNumber: answer.answerNumber,
                     rootName: answer.rootName,
                 },
