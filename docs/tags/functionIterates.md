@@ -636,14 +636,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "numIterates=\"\""'
             - 'after the load: no error at "<functionIterates name=\"fi\" function=\"$f\" initialValue=\"1\" numIterates=\"\"/>"'
-    cells:
-        ref: "#4299"
-        reason: "cells-bad-attribute-value for an empty numeric attribute: the shared attribute parser boxes the element, where an empty numIterates is a warning, as if not written"
-        fails:
-            - 'after the load: p shows "[＿] ＿", expected "[] 0"'
-            - 'after the load: no warning at "numIterates=\"\""'
-            - 'after the load: no error at "<functionIterates name=\"fi\" function=\"$f\" initialValue=\"1\" numIterates=\"\"/>"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numIterates=\"\""'
 ```
 
 ```yaml case

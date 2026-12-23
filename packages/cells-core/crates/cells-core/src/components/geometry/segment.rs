@@ -36,8 +36,8 @@ component! {
         // drag of one end asks for the other where it is, as the current
         // core's moveLineSegment does.
         basedOnSlopeOrMidpoint: by_planner { rendered },
-        // How many coordinates its endpoints have: two, as a segment's are
-        // (#2989).
+        // How many coordinates its endpoints have: two, or three where one
+        // is written with three (ADR 0137).
         numDimensions: by_planner,
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
@@ -53,6 +53,9 @@ component! {
         addControls: echo_choice(&["endpoints", "none", "true", "false"]),
         showCoordsWhenDragging: echo("true"),
         controlOrder: echo("0"),
+        // The third coordinates of its points, a math tuple, in a shape in
+        // space (ADR 0137); read by an index, never planned in the plane.
+        zs: by_planner { unnamed },
     }
     combined_props {
         midpoint: [mx, my],
@@ -74,7 +77,7 @@ component! {
     // the current core's segment is not yet clamped here).
     constrain_target { ports: [x1, y1, x2, y2], shape: Segment }
     attributes {
-        endpoints: Points,
+        endpoints: SpatialPoints,
         midpoint: Point,
         slope: Scalar,
         length: Scalar,
@@ -187,6 +190,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     ignored_attributes(ctx, &attrs);
     let ends = attrs.endpoints;
+    let zs: Vec<Option<Source>> = ends.iter().take(2).map(GivenPoint::z).collect();
     let mut wiring = ElemWiring::of(ComponentType::LineSegment);
     let midpoint = attrs.midpoint.map(PointAttr::point).transpose()?;
     let placed = midpoint.is_some() || attrs.slope.is_some() || attrs.length.is_some();
@@ -244,9 +248,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ends_of(VecOp::SegmentPolar, args)
         }
     };
+    let spatial = !placed && zs.iter().any(Option::is_some);
     let ends = vec![at.x1, at.y1, at.x2, at.y2];
     let [mx, my] = ElemWiring::vector([at.mx, at.my], VecOp::Centroid { n: 2 }, ends.clone());
-    let [slope, length] = ElemWiring::vector([at.slope, at.length], VecOp::SegmentMeasures, ends);
+    let [slope, mut length] =
+        ElemWiring::vector([at.slope, at.length], VecOp::SegmentMeasures, ends);
+    // In space (ADR 0137): three coordinates, the third a tuple of its own,
+    // and its length over all three.
+    let (num_dimensions, zs) = if spatial {
+        let z = |k: usize| zs.get(k).cloned().flatten().unwrap_or_else(Source::absent);
+        let (z1, z2) = (wiring.hidden(z(0)), wiring.hidden(z(1)));
+        let mut sum = None;
+        for (a, b) in [(at.x1, at.x2), (at.y1, at.y2), (z1, z2)] {
+            let d = wiring.hidden(Source::computed(OpSpec::Sub, vec![b, a]));
+            let d2 = wiring.hidden(Source::computed(OpSpec::Mul, vec![d, d]));
+            sum = Some(match sum {
+                None => d2,
+                Some(s) => wiring.hidden(Source::computed(OpSpec::Add, vec![s, d2])),
+            });
+        }
+        length = Wire::computed(OpSpec::Sqrt, vec![sum.expect("three coordinates")]);
+        let zs = Wire::computed(
+            OpSpec::Sym(crate::program::SymKind::Tuple { n: 2, kinds: 0 }),
+            vec![z1, z2],
+        );
+        (Wire::constant(3.0), zs)
+    } else {
+        (Wire::constant(2.0), Wire::absent())
+    };
     let [draggable, endpoints_draggable] = super::drag::flags(
         ctx.draggable(attrs.draggable)?,
         attr::draggable,
@@ -266,7 +295,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         draggable,
         endpointsDraggable: endpoints_draggable,
         basedOnSlopeOrMidpoint: Wire::constant(if placed { 1.0 } else { 0.0 }),
-        numDimensions: Wire::constant(2.0),
+        numDimensions: num_dimensions,
+        zs,
     });
     Ok(wiring)
 }

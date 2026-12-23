@@ -40,6 +40,7 @@ pub(crate) mod markup;
 pub(crate) mod media;
 pub(crate) mod reference;
 pub mod section;
+pub(crate) mod side_by_side;
 pub(crate) mod spreadsheet;
 pub(crate) mod title;
 pub(crate) mod video;
@@ -83,10 +84,6 @@ mod numbered_equation_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "numbered_display_math.spec.rs"]
 mod numbered_display_math_spec;
-
-#[cfg(all(test, feature = "testing"))]
-#[path = "side_by_side.spec.rs"]
-mod side_by_side_spec;
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "stack.spec.rs"]
@@ -454,14 +451,6 @@ pub(crate) mod notation;
 pub(crate) use equation::{math_row, numbered_display_math, numbered_equation};
 
 containers! {
-    /// `<sideBySide>`: its children in columns, `widths` wide, between
-    /// `margins`, aligned by `valigns`: presentation the renderer resolves
-    /// from the attributes as written (ADR 0089), with an `<sbsGroup>`'s.
-    side_by_side: ["sideBySide"] {
-        list_item: Panels,
-        presentation { width, widths, margins, valign, valigns }
-    };
-
     /// `<stack>`: its children one above the other.
     stack: ["stack"];
 

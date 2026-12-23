@@ -80,6 +80,98 @@ pub(crate) fn operand_exprs(
     entries.iter().map(|entry| entry_expr(ctx, entry)).collect()
 }
 
+/// Whether an operator over math of type `ty` gives the math text in it
+/// its `splitSymbols`, `functionSymbols` and `parseScientificNotation`
+/// where that text writes none: its own text, its operands', the
+/// `<math>`s and the operators of this kind written in it, as the
+/// current core's maths fall back to their parent's
+/// (`fallBackToParentStateVariable`).
+pub(crate) fn gives_math_read(ty: crate::components::ComponentType) -> bool {
+    use crate::components::ComponentType as T;
+    matches!(
+        ty,
+        T::Abs
+            | T::Sign
+            | T::Floor
+            | T::Ceil
+            | T::Round
+            | T::SetSmallToZero
+            | T::Sum
+            | T::Product
+            | T::Mean
+            | T::Median
+            | T::Min
+            | T::Max
+            | T::Mod
+            | T::Gcd
+            | T::Lcm
+            | T::Count
+            | T::Variance
+            | T::StandardDeviation
+    )
+}
+
+/// How an operator over a list of operands reads its text operands:
+/// as its `splitSymbols`, `functionSymbols` and `parseScientificNotation`
+/// say, which the current core's operand `<math>`s take from it (not its
+/// `format`, which they don't). None when it writes none of them.
+pub(crate) fn operand_reading(ctx: &PlanCtx<'_, '_>) -> Option<crate::sym::ParseOpts> {
+    let text = |name: &str| ctx.operator_attr_text(name);
+    let opts = crate::sym::ParseOpts {
+        no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),
+        function_symbols: text("functionSymbols").map(|s| {
+            s.split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|f| !f.is_empty())
+                .map(str::to_string)
+                .collect()
+        }),
+        scientific: text("parseScientificNotation")
+            .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false")),
+        ..Default::default()
+    };
+    (!opts.is_default()).then_some(opts)
+}
+
+/// `pieces`, an operator's operands, with each piece of text that
+/// JavaScript's `Number` reads as a finite number written as that number
+/// (`1E-15`, `0x1F`): the current core makes such text a `<number>`
+/// operand, not math text, where `1E-15` would be `1 E - 15`.
+pub(crate) fn number_texts(pieces: Vec<ListEntry>) -> Vec<ListEntry> {
+    pieces
+        .into_iter()
+        .map(|piece| match piece {
+            ListEntry::Text(k, text) if text.chars().any(char::is_alphabetic) => {
+                match js_number(&text) {
+                    Some(v) => ListEntry::Text(k, format!("{v}")),
+                    None => ListEntry::Text(k, text),
+                }
+            }
+            piece => piece,
+        })
+        .collect()
+}
+
+/// What JavaScript's `Number(text)` is, when it is finite: decimal text
+/// with an exponent, or an unsigned `0x`, `0o` or `0b` integer.
+fn js_number(text: &str) -> Option<f64> {
+    let t = text.trim();
+    let radix = |prefix: [&str; 2], radix| {
+        prefix
+            .iter()
+            .find_map(|p| t.strip_prefix(p))
+            .and_then(|digits| u64::from_str_radix(digits, radix).ok())
+            .map(|v| v as f64)
+    };
+    if let Some(v) = radix(["0x", "0X"], 16)
+        .or_else(|| radix(["0o", "0O"], 8))
+        .or_else(|| radix(["0b", "0B"], 2))
+    {
+        return Some(v);
+    }
+    // Rust reads `inf` and `nan` too, which are no finite number.
+    t.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
 /// One entry of an operator's operands as math; text that is no math is
 /// refused.
 pub(crate) fn entry_expr(ctx: &mut PlanCtx<'_, '_>, entry: &ListEntry) -> Result<ExprId> {
@@ -172,15 +264,16 @@ fn one_input(
             ctx.component_type().tag()
         )));
     }
+    let read = reading(ctx, &children.nodes);
     let source = match children.value {
         ChildValue::Blank => return Ok((Wire::absent(), Wire::absent())),
         // Text read as a `<math>`'s own text is, with the element's
-        // `format`, `splitSymbols`, `functionSymbols` and
-        // `parseScientificNotation` (the current core's operators are
-        // maths). Text that does not parse so is read as it is unwritten,
-        // which says why.
+        // `format`, `splitSymbols`, `functionSymbols`,
+        // `parseScientificNotation` and `referencesAreFunctionSymbols`
+        // (the current core's operators are maths). Text that does not
+        // parse so is read as it is unwritten, which says why.
         ChildValue::Text { .. } | ChildValue::Math if children.element.is_none() => {
-            match reading(ctx).map(|opts| ctx.math_read_with(&children.nodes, opts)) {
+            match read.map(|opts| ctx.math_read_with(&children.nodes, opts)) {
                 Some(Ok(id)) => Source::math(id),
                 _ => ctx.value_of(children)?,
             }
@@ -224,13 +317,18 @@ pub(crate) fn simplify_of(
     })
 }
 
-/// How an operator over math reads its text, from the literal attributes
-/// a `<math>` reads it by (`Outline::math_read`); none when it writes none
-/// of them, read then as any value is.
-fn reading(ctx: &PlanCtx<'_, '_>) -> Option<crate::sym::ParseOpts> {
-    let text = |name: &str| ctx.written_attr_text(name);
+/// How an operator over math reads its text, `nodes`, from the literal
+/// attributes a `<math>` reads it by (`Outline::math_read`), and the
+/// references its `referencesAreFunctionSymbols` names; none when it
+/// writes none of them, read then as any value is.
+fn reading(ctx: &PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> Option<crate::sym::ParseOpts> {
+    // Its `format` as written; the rest as written, else as an operator
+    // it is written in says.
+    let text = |name: &str| ctx.operator_attr_text(name);
     let opts = crate::sym::ParseOpts {
-        latex: text("format").is_some_and(|f| f.trim().eq_ignore_ascii_case("latex")),
+        latex: ctx
+            .written_attr_text("format")
+            .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex")),
         no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),
         function_symbols: text("functionSymbols").map(|s| {
             s.split(|c: char| c.is_whitespace() || c == ',')
@@ -240,6 +338,7 @@ fn reading(ctx: &PlanCtx<'_, '_>) -> Option<crate::sym::ParseOpts> {
         }),
         scientific: text("parseScientificNotation")
             .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false")),
+        ref_functions: ctx.ref_function_symbols(nodes),
         ..Default::default()
     };
     (!opts.is_default()).then_some(opts)

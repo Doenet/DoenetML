@@ -48,7 +48,7 @@ info while a value decides it (DIAGNOSTICS-2.2).
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p><math extend="$nothing"/></p><p>a</p>` | shows an error box, then `a`; an error at `$nothing` (today `e0104`) |
+| `<p><math extend="$nothing"/></p><p>a</p>` | shows `＿`, then an error box, then `a`; an error at `$nothing` (today `e0104`) |
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<math>` (today `i0054`). Type `1` in `i`: `1, 2 [1] 1`, and no info |
 | `<list name="l" type="number">1 2</list><mathInput name="i" prefill="3"/><p><number extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<number>` |
 | `<repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat><mathInput name="i" prefill="3"/><p extend="$r[$i]">note</p><p>end</p>` | shows `1 2 [3] ＿ end`, with an info at the `<p>`. Type `1` in `i`: `1 2 [1] 1note end` |
@@ -62,7 +62,8 @@ info while a value decides it (DIAGNOSTICS-2.2).
 - An entry that has no value yet but can be written (`<text extend="$ci.selectedValue"/>` before a
   choice, `<feedback extend="$aw.feedback"/>`) is linked to the entry, so a write reaches it, and is
   not missing; the bare `$ci.selectedValue` is `＿`.
-- A `<group>` or list made from what is missing: it holds nothing (VALUES-1.2).
+- A `<group>` or list made from what is missing: it holds nothing (VALUES-1.2). A `<group>` or
+  `<list>` made from a reference in error holds nothing too (DIAGNOSTICS-2.7).
 - Which pairs of types are allowed: REFERENCES-2.2.
 
 **Why.** An author who writes `<math>` needs to know it is a math. A value that is sometimes missing
@@ -83,13 +84,13 @@ conditionalContent of texts is `NaN` once its case changes).
 name: a tag whose referent can never be found is an error at the reference
 doenetML: <p><math extend="$nothing"/></p><p>a</p>
 expect:
-    shows: ⟦e0104⟧ a
+    shows: ＿ ⟦e0104⟧ a
     diagnostics:
         - { level: error, marks: $nothing, code: doenet-e0104 }
 expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "a blank and the box, the error not marked as the bare one's"
+    js:
+        ref: "#2674"
+        reason: "a box in place of the math, not the math as `＿` with its box after it"
         fails:
             - "after the load: shows"
 ```
@@ -209,8 +210,8 @@ steps:
               - { level: info, marks: <point name="P" extend="$mi"/>, code: doenet-i0053 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a <point> from a <mathInput> whose value turns into no pair is drawn with NaN coordinates, with no info"
+        ref: "ADR 0126, #3163"
+        reason: "the info is the run time's, an accepted divergence: a diagnostic is the compile's alone (ADR 0126, decision 5; the maintainer's decision). The value is not covered by it: a <point> from a <mathInput> whose value turns into no pair is drawn with NaN coordinates (#3163)"
         fails:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<point name=\"P\" extend=\"$mi\"/>"'
@@ -386,7 +387,7 @@ once it has any of these it is no longer the bare form.
 | Written | Result |
 |---|---|
 | `<math name="m">x</math><p>$m</p><p><math extend="$m"/></p>` | shows `x x x` |
-| `<p>$nothing</p><p><math extend="$nothing"/></p>` | shows two error boxes; an error at each `$nothing` |
+| `<p>$nothing</p><p><math extend="$nothing"/></p>` | shows an error box, then `＿` and an error box; an error at each `$nothing` |
 | `<mathInput name="mi" prefill="x"/><p>$mi <math extend="$mi"/></p>` | shows `[x] x x`. Type `y` in `mi`: `[y] y y` |
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p>$l[$i]</p>` | shows `1, 2 [3] ＿`, with an info at `$l[$i]`. Type `1` in `i`: `1, 2 [1] 1` |
 | `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><p>$c</p>` | shows `a`, then an error box; an error at `$c` (today `e0061`) |
@@ -394,6 +395,9 @@ once it has any of these it is no longer the bare form.
 **Exceptions.**
 - A `<case>`, `<else>` or `<option>` can't be extended, bare `$c` included: REFERENCES-1.9.
 - A name alone already changes the click identity: REFERENCES-2.3.
+- A reference in error: a tag of one component is made without it and shows `＿`, then its error
+  box, where the bare form is the box alone; a `<group>` or `<list>` holds nothing
+  (DIAGNOSTICS-2.7).
 
 **Why.** Authors write `$x` all the time; it must mean the one thing they can also write out.
 
@@ -411,18 +415,24 @@ expect: { shows: x x x }
 
 ```yaml case
 name: with no referent, the bare form and the tag report the same error
-doenetML: <p>$nothing</p><p><math extend="$nothing"/></p>
+doenetML: <p>$nothing</p>
 expect:
-    shows: ⟦e0104⟧ ⟦e0104⟧
+    shows: ⟦e0104⟧
     diagnostics:
         - { level: error, marks: $nothing, code: doenet-e0104 }
-        - { level: error, marks: $nothing, code: doenet-e0104 }
+steps:
+    - do: load
+      doenetML: <p><math extend="$nothing"/></p>
+      expect:
+          shows: ＿ ⟦e0104⟧
+          diagnostics:
+              - { level: error, marks: $nothing, code: doenet-e0104 }
 expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the tag shows a blank beside its box"
+    js:
+        ref: "#2674"
+        reason: "a box in place of the math, not the math as `＿` with its box after it"
         fails:
-            - "after the load: shows"
+            - "after step 1 (load): shows"
 ```
 
 ```yaml case
@@ -553,6 +563,27 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] 1 1 1" }
+```
+
+```yaml case
+name: a reference to a repeat whose iterations name their own parts, and an extend of a paragraph holding the reference, follow its length
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <p><repeatForSequence name="r" from="3" length="$n" valueName="v" indexName="j"><math simplify><number extend="$v" name="b"/> + <number extend="$j" name="i"/> + $a + <math name="q">z</math> + $q + $b + $i</math> and <math>x</math></repeatForSequence></p>
+    <math name="a">x</math>
+    <p name="p2">$r</p>
+    <p extend="$p2"/>
+expect: { shows: "[1] x + 2 z + 8 and x x x + 2 z + 8 and x x + 2 z + 8 and x" }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] x + 2 z + 8 and x, x + 2 z + 12 and x x x + 2 z + 8 and x, x + 2 z + 12 and x x + 2 z + 8 and x, x + 2 z + 12 and x" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] x + 2 z + 8 and x x x + 2 z + 8 and x x + 2 z + 8 and x" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a paragraph holding a bare reference to the repeat is refused: an error box"
+        fails:
+            - "shows"
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
 ```
 
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
@@ -1693,7 +1724,10 @@ INHERITANCE-1.9. On a copy: COPIES-1.9.
 
 **Related.** REFERENCES-2.5, REFERENCES-1.9, COPIES-1.9, INHERITANCE-1.9, INHERITANCE-2.4.
 
-**Status.** Holds.
+**Status.** Known violations: #2845 (the JavaScript core: `displayWithCommas` isn't a name yet, so an
+extend of a repeat can't write it), #3369 (the cells core: a drag of one end of a vector not
+written with both ends keeps the displacement, not the other end), #4649 (the cells core: a `<label for>` in a
+`<setup>` labels its input, so it isn't reported).
 
 **Cases.**
 
@@ -2023,8 +2057,8 @@ doenetML: <setup><label name="l" for="$mi">L</label></setup><p>$l <label extend=
 expect: { shows: "L L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "for is refused, and a label isn't drawn in a paragraph"
+        ref: "#4649"
+        reason: "the label in the <setup> still labels the input, so it isn't reported"
         fails:
             - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
@@ -2541,6 +2575,36 @@ steps:
 ```
 
 ```yaml case
+principle: REFERENCES-1.3
+name: a repeatForSequence whose from, to and length are inputs, its extend, a reference to that and extends of extends of its paragraph follow it from no values
+doenetML: |
+    <p name="p1"><repeatForSequence name="r" from="$from" to="$to" length="$count" valueName="n"><math simplify>$n^2</math></repeatForSequence></p>
+    <mathInput name="from" prefill="1"/><mathInput name="to" prefill="2"/><mathInput name="count" prefill="0"/>
+    <p><repeatForSequence extend="$r" name="r2"/></p>
+    <p>$r2</p>
+    <p extend="$p1" name="p4"/>
+    <p extend="$p4" name="p5"/>
+    <p extend="$p5"/>
+expect: { shows: "[1] [2] [0]" }
+steps:
+    - { do: typeMath, name: count, value: "1", expect: { shows: "1 [1] [2] [1] 1 1 1 1 1" } }
+    - { do: typeMath, name: count, value: "0", expect: { shows: "[1] [2] [0]" } }
+    - { do: typeMath, name: count, value: "2", expect: { shows: "1, 4 [1] [2] [2] 1, 4 1, 4 1, 4 1, 4 1, 4" } }
+    - { do: typeMath, name: from, value: "3", expect: {} }
+    - { do: typeMath, name: to, value: "5", expect: { shows: "9, 25 [3] [5] [2] 9, 25 9, 25 9, 25 9, 25 9, 25" } }
+    - { do: typeMath, name: count, value: "0", expect: { shows: "[3] [5] [0]" } }
+    - { do: typeMath, name: count, value: "3", expect: { shows: "9, 16, 25 [3] [5] [3] 9, 16, 25 9, 16, 25 9, 16, 25 9, 16, 25 9, 16, 25" } }
+expectedFailures:
+    cells:
+        ref: "#3015, #3793"
+        reason: "an extend of an extend of a paragraph holding the repeat is refused, and the next extend names it (error boxes); to is ignored, so from 3 to 5 in 2 shows 9, 16"
+        fails:
+            - "shows"
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p4\" name=\"p5\"/>"'
+            - 'unexpected error cells-boxed-referent at "<p extend=\"$p5\"/>"'
+```
+
+```yaml case
 name: extends of two repeats that read each other follow them from no items
 doenetML: |
     <setup><sequence name="s" from="1" to="2" length="$count"/></setup>
@@ -2560,6 +2624,86 @@ steps:
               - { ref: "$c1[2].P", value: "(-2,2)" }
               - { ref: "$c2[1].P", value: "(1,-1)" }
     - { do: typeMath, name: count, value: "0", expect: { shows: "[graph:] [0] [graph:]" } }
+```
+
+```yaml case
+name: two repeatForSequences that read each other, their extends, extends of those and an extend of their graph follow them from no values
+doenetML: |
+    <graph name="g1"><repeatForSequence name="r1" from="$from" to="$to" length="$count" valueName="n"><point name="P">(-$n, $n($r2[1].P.x))</point></repeatForSequence><repeatForSequence name="r2" from="$from" to="$to" length="$count" valueName="n"><point name="P">($n, $n($r1[1].P.x))</point></repeatForSequence></graph>
+    <mathInput name="from" prefill="1"/><mathInput name="to" prefill="2"/><mathInput name="count" prefill="0"/>
+    <graph><repeatForSequence name="c1" extend="$r1"/><repeatForSequence name="c2" extend="$r2"/></graph>
+    <graph><repeatForSequence name="d1" extend="$c1"/><repeatForSequence name="d2" extend="$c2"/></graph>
+    <graph extend="$g1" name="g4"/>
+expect:
+    shows: "[graph:] [1] [2] [0] [graph:] [graph:] [graph:]"
+    diagnostics:
+        - { level: info, marks: "$r2[1].P.x" }
+        - { level: info, marks: "$r1[1].P.x" }
+steps:
+    - do: typeMath
+      name: count
+      value: "1"
+      expect:
+          shows: "[graph: point, point] [1] [2] [1] [graph: point, point] [graph: point, point] [graph: point, point]"
+          references:
+              - { ref: "$r1[1].P", value: "(-1,1)" }
+              - { ref: "$c2[1].P", value: "(1,-1)" }
+              - { ref: "$d1[1].P", value: "(-1,1)" }
+              - { ref: "$g4.r2[1].P", value: "(1,-1)" }
+    - do: typeMath
+      name: count
+      value: "0"
+      expect:
+          shows: "[graph:] [1] [2] [0] [graph:] [graph:] [graph:]"
+          diagnostics:
+              - { level: info, marks: "$r2[1].P.x" }
+              - { level: info, marks: "$r1[1].P.x" }
+    - { do: typeMath, name: count, value: "2", expect: { references: [{ ref: "$r1[2].P", value: "(-2,2)" }, { ref: "$d2[2].P", value: "(2,-2)" }] } }
+    - { do: typeMath, name: from, value: "3", expect: {} }
+    - do: typeMath
+      name: to
+      value: "5"
+      expect:
+          shows: "[graph: point, point, point, point] [3] [5] [2] [graph: point, point, point, point] [graph: point, point, point, point] [graph: point, point, point, point]"
+          references:
+              - { ref: "$r1[2].P", value: "(-5,15)" }
+              - { ref: "$r2[1].P", value: "(3,-9)" }
+              - { ref: "$c1[2].P", value: "(-5,15)" }
+              - { ref: "$d2[2].P", value: "(5,-15)" }
+              - { ref: "$g4.r1[2].P", value: "(-5,15)" }
+    - do: typeMath
+      name: count
+      value: "0"
+      expect:
+          shows: "[graph:] [3] [5] [0] [graph:] [graph:] [graph:]"
+          diagnostics:
+              - { level: info, marks: "$r2[1].P.x" }
+              - { level: info, marks: "$r1[1].P.x" }
+    - do: typeMath
+      name: count
+      value: "3"
+      expect:
+          references:
+              - { ref: "$r1[2].P", value: "(-4,12)" }
+              - { ref: "$d1[3].P", value: "(-5,15)" }
+              - { ref: "$c2[3].P", value: "(5,-15)" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "no info: an index past an end that can change is silent"
+        fails:
+            - 'no info at "$r2[1].P.x"'
+            - 'no info at "$r1[1].P.x"'
+    cells:
+        ref: "#3949, #3793, #4646"
+        reason: "the infos stay once the repeats have items; to is ignored, so from 3 to 5 in 2 gives 3, 4; $g4.r1 names the second repeat's points"
+        fails:
+            - 'unexpected info doenet-i0054 at "$r2[1].P.x"'
+            - 'unexpected info doenet-i0054 at "$r1[1].P.x"'
+            - "after step 5 (typeMath): $r1[2].P is"
+            - "after step 5 (typeMath): $c1[2].P is"
+            - "after step 5 (typeMath): $d2[2].P is"
+            - "after step 5 (typeMath): $g4.r1[2].P is"
 ```
 
 ```yaml case
@@ -2656,9 +2800,8 @@ expectedFailures:
         ref: "#4517"
         reason: "an extend of a matrix input is refused, and it has no label property"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'after the load: unexpected error cells-banned at "<matrixInput name=\"m2\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.label"'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
@@ -3465,18 +3608,14 @@ expectedFailures:
         ref: "#4513"
         reason: "a line, an m or a function is an error box or NaN with no warning, and a label is read as a math"
         fails:
-            - "after the load: n shows"
-            - "after the load: m shows"
-            - "after the load: b shows"
+            - 'after the load: n shows'
+            - 'after the load: m shows'
             - 'after the load: no warning at "$l"'
             - 'after the load: no warning at "<line through=\"(0,0) (1,1)\"/>"'
             - 'after the load: no warning at "$f"'
             - 'after the load: no warning at "$lb"'
-            - 'after the load: no warning at "$e"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$l</number>"'
             - 'after the load: unexpected error cells-unsupported at "<number><line through=\"(0,0) (1,1)\"/></number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$l</boolean>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$e</boolean>"'
 ```
 
 ```yaml case
@@ -3498,10 +3637,9 @@ expectedFailures:
         ref: "#4513"
         reason: "each is an error, with an error box"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'after the load: no warning at "$i"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$i</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$i</boolean>"'
 ```
 
 ```yaml case
@@ -3529,8 +3667,8 @@ expectedFailures:
         ref: "#4513, #4514"
         reason: "the line is an error, not a warning, and its slope an unknown property"
         fails:
-            - "after the load: n shows"
-            - "after the load: v shows"
+            - 'after the load: n shows'
+            - 'after the load: v shows'
             - 'after the load: no warning at "$cc"'
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$s"'
@@ -3540,9 +3678,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<number>$s</number>"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$r[1]</number>"'
             - 'after the load: unexpected error doenet-w0104 at "$cc.slope"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.slope"'
             - 'after the load: unexpected error doenet-w0104 at "$s.slope"'
-            - 'after the load: unexpected error doenet-w0104 at "$r[1].slope"'
 ```
 
 ```yaml case
@@ -3561,10 +3697,10 @@ expectedFailures:
         ref: "#4513"
         reason: "a reference to the conditionalContent is an error in each boolean"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no warning at "$cc"'
             - 'after the load: unexpected error cells-value-does-not-fit at "<boolean>$cc</boolean>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$cc = true</boolean>"'
+            - 'after the load: unexpected error cells-unsupported at "<boolean>$cc = true</boolean>"'
 ```
 
 ```yaml case
@@ -3976,6 +4112,55 @@ steps:
           references:
               - { ref: "$d1.r[1].ans.creditAchieved", value: 1 }
               - { ref: "$d2.r[1].ans.creditAchieved", value: 1 }
+```
+
+```yaml case
+name: an extend of a repeat of answers, and an extend of what holds that extend, share their state, right and wrong, through a reload
+doenetML: |
+    <div name="d1"><mathInput name="n" prefill="1"/><repeatForSequence valueName="v" length="$n" name="r"><answer name="ans">2$v</answer></repeatForSequence></div>
+    <div name="d2"><repeatForSequence extend="$d1.r" name="r"/></div>
+    <div name="d3" extend="$d2"/>
+expect: { shows: "[1] [answer] [answer] [answer]" }
+steps:
+    - { do: typeMath, name: "d2.r[1].ans", value: "3", expect: {} }
+    - do: submit
+      name: d2.r[1].ans
+      expect:
+          references:
+              - { ref: "$d1.r[1].ans.creditAchieved", value: 0 }
+              - { ref: "$d3.r[1].ans.creditAchieved", value: 0 }
+              - { ref: "$d1.r[1].ans.submittedResponse", value: 3 }
+    - { do: typeMath, name: "d2.r[1].ans", value: "2", expect: {} }
+    - do: submit
+      name: d2.r[1].ans
+      expect:
+          references:
+              - { ref: "$d1.r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$d3.r[1].ans.creditAchieved", value: 1 }
+    - { do: typeMath, name: d1.n, value: "2", expect: { shows: "[2] [answer], [answer] [answer], [answer] [answer], [answer]" } }
+    - { do: typeMath, name: "d3.r[2].ans", value: "4", expect: {} }
+    - do: submit
+      name: d3.r[2].ans
+      expect:
+          references:
+              - { ref: "$d1.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$d2.r[2].ans.creditAchieved", value: 1 }
+    - do: reload
+      expect:
+          shows: "[2] [answer], [answer] [answer], [answer] [answer], [answer]"
+          references:
+              - { ref: "$d1.r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$d2.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$d3.r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$d3.r[2].ans.submittedResponse", value: 4 }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of what holds an extend of the repeat is refused, and the extend's answer has no input: typing into it throws"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "<div name=\"d3\" extend=\"$d2\"/>"'
+            - 'after step 1 (typeMath): Error: the answer "d2.r[1].ans" has no input'
 ```
 
 ### REFERENCES-2.4: an extend follows the source's definition; an extend of a property takes its value
