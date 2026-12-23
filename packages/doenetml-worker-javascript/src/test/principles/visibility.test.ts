@@ -64,6 +64,10 @@ const EXAM: DisplayFlags = {
 };
 
 /** The tags whose text is answer information. */
+/** The tags whose content is a template, written again for each
+ * iteration. */
+const REPEATS = new Set(["repeat", "repeatForSequence"]);
+
 const ANSWER_ONLY = new Set([
     "solution",
     "givenAnswer",
@@ -149,8 +153,13 @@ export function mark(root: DastRoot): Marks {
     const visit = (node: DastNodes, inPretzel: boolean, inCopied = false) => {
         if (!isElement(node)) return;
         const pretzel = inPretzel || node.name === "pretzel";
+        // Under a copy, or in a repeat's template, whose every iteration
+        // decides its own branch (REPEATS-1.1): no group of branches that
+        // may show one at a time.
         const underCopy =
-            inCopied || rewritten.has(attrText(node, "name")?.trim() ?? "");
+            inCopied ||
+            rewritten.has(attrText(node, "name")?.trim() ?? "") ||
+            REPEATS.has(node.name);
         const answerOnly =
             ANSWER_ONLY.has(node.name) &&
             !(node.name === "givenAnswer" && pretzel);
