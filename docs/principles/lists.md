@@ -3539,12 +3539,6 @@ expect:
 name: a sort of content by its text
 doenetML: <sort sortByProp="text"><p>b</p><p>a</p></sort>
 expect: { shows: a b }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the items are not sorted"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3776,14 +3770,6 @@ doenetML: |
     <choiceInput name="c1" preselectChoice="1"><choice>10</choice></choiceInput><slider name="sl" initialValue="3"/><slider name="st" type="text"><text>x</text></slider><choiceInput name="ci"><choice>x</choice></choiceInput><setup><number name="n">1</number></setup>
     <p name="p1"><sort>$c1<number>9</number></sort></p><p name="p2"><sort>$sl<number>2</number></sort></p><p name="p3"><shuffle>$st<text>x</text></shuffle></p><p name="p4"><repeat for="$ci $n" valueName="v">$v</repeat></p>
 expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "2, 3" }, { name: p3, shows: "x, x" }, { name: p4, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<sort>$c1<number>9</number></sort>' }, { level: error, marks: 'for="$ci $n"' }] }
-expectedFailures:
-    cells:
-        ref: "#2997"
-        reason: "a slider's type is an unsupported attribute, so the shuffle has a number beside a text"
-        fails:
-            - "after the load: p3 shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"st\"'
-            - 'after the load: unexpected error doenet-e0076 at "<shuffle>$st<text>x</text></shuffle>"'
 ```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
@@ -5615,13 +5601,6 @@ principle: LISTS-2.3
 name: an index into a list holding a group of several reads the group
 doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p>$l[1]</p>
 expect: { shows: 1 x 1 x }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an error at `$l[1]`: a <group> can't be copied"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$l[1]"'
 ```
 
 ```yaml case

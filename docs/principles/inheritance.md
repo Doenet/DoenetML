@@ -530,12 +530,6 @@ expectedFailures:
             - "after the load: renders r[1].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[1].P" does not resolve'
             - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
-    cells:
-        ref: "#3818, #3178"
-        reason: "$ns[$i] of an untyped list reads entry i-1: the first point is at (0, 1); no warning at the binding"
-        fails:
-            - "after the load: renders r[1].P: coords"
-            - "after step 1 (drag): renders r[1].P: coords"
 ```
 
 ```yaml case
@@ -3823,12 +3817,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "3, 2 [graph] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: 'fixed="false" on the sequence is ignored: the drag leaves the entry, (1, 4)'
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -3954,13 +3942,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "3, 2 [graph] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163, #3462"
-        reason: "a point with a list entry as a coordinate shows (0, 0), not (1, 0); the drag writes 3 to the entry, but the point shows (2, 4); and the entry it wrote is lost on reload"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
