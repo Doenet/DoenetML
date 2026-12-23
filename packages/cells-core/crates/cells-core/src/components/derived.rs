@@ -1628,7 +1628,10 @@ pub(crate) fn derived_type(ty: ComponentType, name: &str) -> Option<super::types
         .find(|d| d.name == name)?;
     match d.spec {
         OpSpec::Sym(SymKind::MathIs { .. }) => Some(Is(ComponentType::Boolean)),
-        OpSpec::Sym(SymKind::MathNumber | SymKind::AsMatrix) => Some(Is(ComponentType::Math)),
+        // A number's math holds a math (#2987).
+        OpSpec::Sym(SymKind::MathNumber | SymKind::AsMatrix | SymKind::NumberAsMath { .. }) => {
+            Some(Is(ComponentType::Math))
+        }
         OpSpec::Sym(SymKind::EntriesList | SymKind::MatrixLines { .. }) => {
             Some(ListOf(ComponentType::Math))
         }
