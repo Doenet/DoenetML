@@ -2086,7 +2086,7 @@ mod arity {
                     SymKind::TextListEquals { .. } => 106,
                     SymKind::SizeText { .. } => 107,
                     SymKind::SequenceTerm => 108,
-                    SymKind::MatrixLines { .. } => 138,
+                    SymKind::MatrixLines { .. } => 110,
                 }
             }
             _ => return None,
