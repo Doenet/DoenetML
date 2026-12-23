@@ -37,11 +37,6 @@ component! {
         // How many coordinates it has, 1 to 3, fixed at the load (#2989):
         // what its `coords` reads, so always computed.
         numDimensions: by_planner { rendered },
-        // Its `styleNumber` written with a reference (`styleNumber="$n"`),
-        // which its style reads (#3292): planned only in a document that
-        // writes one so (ADR 0127), and private, as a literal one is
-        // presentation the view reads as written.
-        styleNumber: echo("NaN") { private },
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
@@ -315,8 +310,6 @@ pub(super) fn plan_as(
         labelPosition: Wire::absent(),
         z,
         numDimensions: Wire::constant(n as f64),
-        // Planned after, as an echo (`plan_display`).
-        styleNumber: Wire::absent(),
         label: Wire::absent(),
     };
     wiring.set_public(
@@ -329,8 +322,6 @@ pub(super) fn plan_as(
                 (i != Props::AT.labelPosition
                     || component_type.prop_index("labelPosition") == Some(i))
                     && (i != Props::AT.label || component_type.prop_index("label") == Some(i))
-                    && (i != Props::AT.styleNumber
-                        || component_type.prop_index("styleNumber") == Some(i))
                     && (i != Props::AT.z && i != Props::AT.numDimensions || any_dims)
             })
             .map(|(_, w)| w)
@@ -413,6 +404,12 @@ pub(crate) fn constrain(
     let out = wiring.hidden_vector_args(op, program.args);
     Ok([Wire::own(out[0]), Wire::own(out[1]), Wire::own(out[2])])
 }
+
+/// The most iterations of a repeat of objects written in a constraint
+/// whose count follows a value (#3380) the constraint reads: one past the
+/// count the repeat has names nothing, so the program skips it. Forty
+/// lines read 200 values, within a program's cap (`MAX_WIDE_VEC_IN`).
+const REPEAT_OBJECTS: usize = 40;
 
 /// A constraint program's inputs as planned so far
 /// (`program/constrain.rs`): the point's raw coordinates, then each
@@ -646,10 +643,26 @@ impl Program {
                         && points
                             .iter()
                             .all(|pt| matches!(*pt, GivenPoint::Ref(q) if q != p));
-                    if !spliced {
-                        return Err(error);
+                    if spliced {
+                        resolved.push(Resolved::Points(points));
+                        continue;
                     }
-                    resolved.push(Resolved::Points(points));
+                    // A repeat of objects (`<repeatForSequence to="$n"><line
+                    // …/></repeatForSequence>`, #3380): each iteration's
+                    // object a target, as many as its count written, else
+                    // up to `REPEAT_OBJECTS`; one past the count it has
+                    // names nothing, missing, which the program skips.
+                    let Some((ty, objects)) = ctx.repeat_objects(p, REPEAT_OBJECTS) else {
+                        return Err(error);
+                    };
+                    let Some(target) = ty
+                        .def()
+                        .constrain_target
+                        .filter(|t| !matches!(t, ConstrainTarget::ByElement(_)))
+                    else {
+                        return Err(error);
+                    };
+                    resolved.extend(objects.into_iter().map(|q| Resolved::Target(q, target)));
                 }
                 Err(error) => return Err(error),
             }

@@ -116,15 +116,9 @@ impl Graph for Cells<'_> {
         match &self.g.defs[node.index()] {
             Def::Op(op, _) => match **op {
                 GraphOp::Spec(spec) => spec.writes(),
-                // A `<matrix>`'s template writes its entries (ADR 0060).
-                GraphOp::Template(k)
-                    if matches!(
-                        self.g.templates[k as usize].post,
-                        crate::program::Post::Matrix { .. }
-                    ) =>
-                {
-                    u64::MAX
-                }
+                // A `<matrix>`'s template writes its entries (ADR 0060), a
+                // `<math>`'s its leaves (CORE-REQUESTS row 77).
+                GraphOp::Template(k) if self.g.templates[k as usize].writes_through() => u64::MAX,
                 GraphOp::Template(_) => 0,
             },
             _ => 0,
@@ -236,7 +230,10 @@ pub(crate) fn refuse_warnings(
                 })
         });
         // An action's target: only that it can never take a write, the
-        // warning its press gives, at load (#3178, ACTIONS-1.2).
+        // warning its press gives, at load (#3178, ACTIONS-1.2). Not yet
+        // the error #4120 asks for: the analysis still finds some targets
+        // that do take a write (an extend of a list, a text list, an
+        // award's credit) unwritable, and an error would box them.
         if by_action {
             if matches!(finding, Finding::Nowhere | Finding::Unwritable { .. }) && !own_hold {
                 let node = comp.elem.and_then(|(t, e)| {

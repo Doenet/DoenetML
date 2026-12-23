@@ -665,6 +665,53 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // A `<math>` of maths and references (CORE-REQUESTS row
+                // 77): the desired expression matched against the
+                // template, each leaf written the part where it stands, an
+                // expression to a math cell, its value to a number; those
+                // that change. One of another shape is dropped.
+                Op::Sym(_, _, s, _)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::Instantiate {
+                            post: crate::program::Post::None,
+                            ..
+                        }
+                    ) =>
+                {
+                    let SymKind::Instantiate { template, .. } = self.program.syms[s.index()].kind
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    if d.is_nan() {
+                        false
+                    } else {
+                        let engine = &mut *self.sym.engine;
+                        match engine.template_binds(template, Handle::from_value(d)) {
+                            Some(binds) => {
+                                for (cell, math, w) in binds {
+                                    let cell = CellIdx::new(cell);
+                                    let have = self.cells[cell.index()];
+                                    if math {
+                                        let same = !have.is_nan()
+                                            && engine.equals_syntax(Handle::from_value(have), w);
+                                        if !same {
+                                            produced.write(cell, w.to_value());
+                                        }
+                                    } else {
+                                        let v = engine.evaluate(w, None);
+                                        if v.is_finite() && v != have {
+                                            produced.write(cell, v);
+                                        }
+                                    }
+                                }
+                                true
+                            }
+                            None => false,
+                        }
+                    }
+                }
                 // math-operators group
                 // A `<substitute>`'s value: the replacement made the match
                 // again, written to its math, as the current core's

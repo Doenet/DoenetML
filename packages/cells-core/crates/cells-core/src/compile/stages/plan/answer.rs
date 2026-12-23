@@ -93,6 +93,25 @@ impl<'a> Planning<'a> {
                 "<choice>s beside other content in an <answer>".into(),
             ));
         }
+        // The input it makes for itself, which no name reaches, is
+        // reported at the answer (DIAGNOSTICS-1.3, #4246).
+        let makes_input = self.rd.elem_children(t, e).into_iter().any(|k| {
+            let row = self.rd.owned_row(t, e, k);
+            row.node == NodeId::NONE
+                && matches!(
+                    row.component_type.def().needs,
+                    Some(crate::components::Needs::Label)
+                )
+        });
+        if makes_input {
+            let labeled = self
+                .ar
+                .labeled_for
+                .get_or_insert_with(|| crate::compile::stages::lint::labeled_for(d));
+            if let Some(found) = crate::compile::stages::lint::answer_input(d, el, labeled) {
+                self.ar.report(found);
+            }
+        }
         let text_answer = self.rd.answer_is_text(t, e, el)?;
         for (code, message) in self.rd.answer_type_diagnostics(t, e, el) {
             self.ar.warn_at_attr(el, "type", code, &message);
@@ -255,9 +274,16 @@ impl<'a> Planning<'a> {
         }
         // A hand-graded answer may have nothing to check: its response is
         // recorded, never credited (ADR 0098).
-        // One whose awards are boxed is the same: the error is at them.
+        // One whose awards are boxed is the same: the error is at them. So
+        // is one holding an input and nothing to check, which records what
+        // is typed and earns nothing, as the current core draws it (#2928).
         let nothing = text_nodes.is_empty() && awards.is_empty();
-        if nothing && !boxed_awards && !own_ignored && !self.rd.hand_graded(el)? {
+        if nothing
+            && inputs.is_empty()
+            && !boxed_awards
+            && !own_ignored
+            && !self.rd.hand_graded(el)?
+        {
             return Err(Error::Unsupported(
                 "an <answer> with nothing to check".into(),
             ));
@@ -1986,8 +2012,9 @@ impl<'a> Planning<'a> {
         let weight = self.plan_weight(t, e, el)?;
         if awards.is_empty() {
             // A hand-graded answer may have nothing to check (ADR 0098).
+            // So may one holding an input, which earns nothing (#2928).
             let nothing = content.is_empty() && text_child.is_none();
-            if nothing && !self.rd.hand_graded(el)? {
+            if nothing && inputs.is_empty() && !self.rd.hand_graded(el)? {
                 return Err(Error::Unsupported(
                     "an <answer type=\"text\"> with nothing to check".into(),
                 ));
@@ -2251,7 +2278,14 @@ impl<'a> Planning<'a> {
         } else {
             content
         };
-        let credit = if awards.is_empty() {
+        // One holding an input and nothing to check earns nothing (#2928).
+        let credit = if awards.is_empty()
+            && boolean_child.is_none()
+            && content.is_empty()
+            && !inputs.is_empty()
+        {
+            Source::constant(0.0)
+        } else if awards.is_empty() {
             let correct = match boolean_child {
                 Some(b) if content.is_empty() => {
                     wiring.hidden(Source::alias(Arg::Elem(b, boolean::Props::PORTS.value)))
@@ -2978,7 +3012,10 @@ impl<'a> Planning<'a> {
         );
         let expr = Source::Leaf(Leaf::given_math(None));
         // At the default least width (mathInput.min-width).
-        let min_width = self.ar.intern_literal(self.rd.dast, "50px");
+        let min_width = crate::components::inputs::math_input::Texts {
+            min_width: self.ar.intern_literal(self.rd.dast, "50px"),
+            empty: self.ar.intern_literal(self.rd.dast, ""),
+        };
         self.tables[t.index()].plans[mi.index()].props =
             crate::components::inputs::math_input::wiring_of(min_width, value.into(), expr.into())
                 .finish()

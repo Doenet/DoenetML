@@ -1494,14 +1494,10 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
     cells:
         ref: "#3380"
-        reason: "a repeat written in the constraint is no object: an error at the constraint, and the point isn't constrained once the repeat has lines; no info while it has none"
+        reason: "no info while the constraint has no object: the core gives diagnostics at load only, not as values change"
         fails:
             - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo><repeatForSequence'
-            - "after step 1 (typeMath): renders P: coords"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence'
             - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence'
 ```
 
 ```yaml case

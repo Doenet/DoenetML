@@ -158,11 +158,9 @@ expectedFailures:
             - "after the load: $pd.text is"
             - "after the load: $pw.text is"
             - "after the load: $pa.text is"
-            - 'after the load: no warning at "asList=\"false\""'
-            - 'after the load: unexpected warning doenet-w0108 at "<collect componentType=\"text\" from=\"$p\" asList='
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pd\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\"/></p>\""
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pw\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\" displayWithCommas=\\\"false\\\"/></p>\""
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pa\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\" asList=\\\"false\\\"/></p>\""
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pd\"><collect componentType=\"text\" from=\"$p\"/></p>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pw\"><collect componentType=\"text\" from=\"$p\" displayWithCommas=\"false\"/></p>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\"><collect componentType=\"text\" from=\"$p\" asList=\"false\"/></p>"'
 ```
 
 ```yaml case
@@ -265,12 +263,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#2957"
-        reason: "the deprecation warning marks the whole tag, not the attribute"
-        fails:
-            - 'after the load: no warning at "asList=\"false\""'
-            - 'after the load: unexpected warning doenet-w0108 at "<repeatForSequence to=\"3\"'
 ```
 
 ```yaml case
@@ -328,13 +320,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#2957"
-        reason: "the deprecation warning marks the whole tag, not the attribute"
-        fails:
-            - 'after the load: no warning at "asList=\"false\""'
-            - 'after the load: unexpected warning doenet-w0108 at "<selectRandomNumbers extend=\"$s\"'
-            - 'after the load: unexpected warning doenet-w0108 at "<sampleRandomNumbers extend=\"$t\"'
 ```
 
 ```yaml case
@@ -355,12 +340,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "asList=\"false\""'
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
-    cells:
-        ref: "#2957"
-        reason: "the deprecation warning marks the whole tag, not the attribute"
-        fails:
-            - 'after the load: no warning at "asList=\"false\""'
-            - 'after the load: unexpected warning doenet-w0108 at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"10\" asList='
 ```
 
 ```yaml case
@@ -385,14 +364,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#3075"
-        reason: "the deprecation warning is marked at the whole tag, not at the attribute"
-        fails:
-            - 'after the load: no warning at "asList=\"false\""'
-            - 'after the load: unexpected warning doenet-w0108 at "<selectFromSequence extend='
-            - 'after the load: unexpected warning doenet-w0108 at "<selectPrimeNumbers extend='
-            - 'after the load: unexpected warning doenet-w0108 at "<samplePrimeNumbers extend='
 ```
 
 ```yaml case
@@ -1138,14 +1109,6 @@ expectedFailures:
 name: an indexOf of a list target is a list, whatever its count
 doenetML: <list name="t">20</list><setup><indexOf name="i" target="$t">10 20 30</indexOf></setup><p>$i[1] $i.numItems</p>
 expect: { shows: "20 2 1" }
-expectedFailures:
-    cells:
-        ref: "#3984"
-        reason: "a list target of one is read as one value: an index or numItems is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-not-indexable at "$i[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$i.numItems"'
 ```
 
 ```yaml case
@@ -1538,14 +1501,6 @@ expect:
         - { name: p2, shows: "false false false false false false" }
         - { name: p3, shows: "false false false false false" }
         - { name: p4, shows: "true true true true" }
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "a collection has no disabled"
-        fails:
-            - "after the load: p3 shows"
-            - 'after the load: unexpected error cells-banned at "$s.disabled"'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.disabled"'
 ```
 
 ```yaml case
@@ -1728,7 +1683,7 @@ expectedFailures:
         reason: "a collect of a list's maths counts no items, the sort of points gives infos with no place, and forceSymbolic is refused"
         fails:
             - "after the load: q2 shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<functionIterates name=\"fi\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "forceSymbolic"'
 ```
 
 ```yaml case
@@ -1885,8 +1840,9 @@ expectedFailures:
         ref: "#3854"
         reason: "a click of the updateValue whose target is in error adds a warning (w0223)"
         fails:
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$col.'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$col.'
+            - 'after the load: no error at "$col.x"'
+            - 'after the load: unexpected error cells-unknown-prop at "<updateValue name=\"uv1\" target=\"$col.x\" newValue=\"2$(p.x)\" />"'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -3448,12 +3404,11 @@ expect:
         - { level: info, marks: styleNumber="2", code: doenet-i0067 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "an entry of a list of points has no `styleNumber`: cells-unknown-prop"
+        ref: "#2983"
+        reason: "an entry of a list of points reads no styleNumber: blank; and no info at a styleNumber on a point drawn as text"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"2\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$l[1].styleNumber"'
 ```
 
 ```yaml case
@@ -4689,12 +4644,10 @@ expect:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "no `styleNumber` there"
+        ref: "#2983"
+        reason: "no info at a styleNumber written on a point drawn as text"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"3\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$l[1].styleNumber"'
 ```
 
 ```yaml case
@@ -4753,8 +4706,8 @@ expectedFailures:
         ref: "#3846"
         reason: "componentType updateValue is refused: only some tags can be collected"
         fails:
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$s\" componentType=\"updateValue\"'
             - 'after step 1 (click): Error: "c[1]" does not resolve'
+            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"updateValue\""'
 ```
 
 ```yaml case
@@ -4793,8 +4746,9 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ct[1].hidden"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct2"'
+            - 'after the load: no error at "$c.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "<p>$c.styleNumber</p>"'
 ```
 
 ```yaml case
@@ -4980,13 +4934,10 @@ expect:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "no `styleNumber` there"
+        ref: "#2983"
+        reason: "no info at a styleNumber written on a point drawn as text"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"3\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$l[1].styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l[2].styleNumber"'
 ```
 
 ```yaml case

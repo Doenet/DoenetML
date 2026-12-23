@@ -754,7 +754,7 @@ describe("renderer actions", () => {
         });
     });
 
-    it("draws a sort or a shuffle of points as points; a drag of a shuffled one moves its operand, of a sorted one nothing (ADR 0053)", async () => {
+    it("draws a sort or a shuffle of points as points; a drag of either moves the point it shows (ADR 0053, #3859)", async () => {
         const bridge =
             await load(`<graph><point name="A">(1,2)</point><point name="B">(-3,4)</point></graph>
 <graph><sort name="s">$A $B</sort></graph>
@@ -792,12 +792,14 @@ describe("renderer actions", () => {
                 componentIdx: id,
                 args: { x, y },
             });
+        // The sort's first row shows B: the drag moves B, and the sort
+        // sorts again (#3859, ADR 0053 decision 8 as amended).
         move(ids[2], 7, 7);
-        expect(xs()).toEqual(["1", "-3"]);
+        expect(xs()).toEqual(["1", "7"]);
         const shuffled = drawn.slice(4).map((p: any) => p.x.math_object);
         expect([...shuffled].sort()).toEqual(["-3", "1"]);
         move(ids[4], 8, 0);
-        expect(xs()).toEqual(shuffled[0] === "1" ? ["8", "-3"] : ["1", "8"]);
+        expect(xs()).toEqual(shuffled[0] === "1" ? ["8", "7"] : ["1", "8"]);
     });
 
     // A shuffled choice input's choices are sent in the order drawn, with
@@ -1390,9 +1392,25 @@ describe("step 3 components", () => {
         expect(df[199]).toEqual([1, 2]);
         expect(vector).toEqual([]);
         expect(curves[0].children).toEqual([]);
-        // In text it has no view yet.
-        expect(props("function")).toEqual({});
+        // In text it is drawn as its formula, inline (function.text,
+        // CORE-REQUESTS row 123).
+        expect(props("function").renderMode).toBe("inline");
     });
+
+    // Known failure (#3645, CORE-REQUESTS row 130): a function nothing
+    // else reads is not placed in text by the compile, so its formula is
+    // not live there and its view's LaTeX is the blank. `it.fails` reports
+    // once this passes: then make it a plain `it`.
+    it.fails(
+        "#3645: a function in text that nothing reads shows its formula",
+        async () => {
+            const { props } = await open(`<p><function>x</function></p>`);
+            expect(props("function")).toEqual({
+                latex: "x",
+                renderMode: "inline",
+            });
+        },
+    );
 
     it("draws a curve whose samples are folded into constants", async () => {
         // `fixAxes` holds the graph's bounds, so the samples read only

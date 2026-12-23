@@ -190,6 +190,50 @@ impl Seal<'_> {
                     }
                 }
             }
+            // A port that only aliases, through a loop of references with
+            // no value anywhere on it (`<text name="t">$t</text>`), holds
+            // no value of a type: the cycle is refused after sealing
+            // (`doenet-e0005`). The ports whose every read is such a port,
+            // as a greatest fixpoint over the aliases.
+            let mut seedless: Vec<Vec<bool>> = owner
+                .iter()
+                .enumerate()
+                .map(|(t, by_slot)| {
+                    by_slot
+                        .iter()
+                        .map(|&(e, pi)| {
+                            e != ElemId::NONE
+                                && matches!(
+                                    self.view(TemplateId::new(t as u32)).plan(e).props[pi],
+                                    Source::Flow(Flow::Alias(Arg::Ref(..)))
+                                )
+                        })
+                        .collect()
+                })
+                .collect();
+            let mut changed = true;
+            while changed {
+                changed = false;
+                for t in self.template_ids() {
+                    for slot in 0..seedless[t.index()].len() {
+                        if !seedless[t.index()][slot] {
+                            continue;
+                        }
+                        let r = &reads[t.index()][slot];
+                        if r.is_empty()
+                            || r.iter().any(|&(rt, rs)| !seedless[rt.index()][rs.index()])
+                        {
+                            seedless[t.index()][slot] = false;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            for (m, s) in missing.iter_mut().zip(&seedless) {
+                for (m, &s) in m.iter_mut().zip(s) {
+                    *m |= s;
+                }
+            }
             missing
         };
         // An extend of a choice itself, not of its one component (no
@@ -223,6 +267,27 @@ impl Seal<'_> {
                 Some(Body::Choice(_))
             )
         };
+        // A reference to an element boxed after it was planned (a cell
+        // with a reference in a layout attribute, ADR 0089) reads the
+        // missing value, as any reference to a box does.
+        #[cfg(debug_assertions)]
+        let names_box = |t: TemplateId, p: RefId| -> bool {
+            let plan = &self.ar.refs[p.index()];
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                return false;
+            };
+            if !plan.entries.is_empty() || plan.steps.iter().any(|s| !matches!(s, Step::Elem(_))) {
+                return false;
+            }
+            let mut rt = t;
+            for _ in 0..plan.hops {
+                match self.templates[rt.index()].parent {
+                    Some((up, _)) => rt = up,
+                    None => return false,
+                }
+            }
+            x.index() < self.templates[rt.index()].elems.len() && self.view(rt).is_box(x)
+        };
         #[cfg(debug_assertions)]
         for t in self.template_ids() {
             let tpl = self.view(t);
@@ -241,7 +306,7 @@ impl Seal<'_> {
                     let missing = match &tpl.plan(e).props[pi] {
                         Source::Leaf(Leaf::Const(_)) => true,
                         Source::Flow(Flow::Alias(Arg::Ref(p, _))) => {
-                            self.ar.refs[p.index()].names_nothing()
+                            self.ar.refs[p.index()].names_nothing() || names_box(t, *p)
                         }
                         _ => false,
                     };
@@ -419,7 +484,7 @@ impl<'s, 'a> Types<'s, 'a> {
                 }) => PortType::Math,
                 // A spreadsheet's place's text (ADR 0134).
                 Flow::Aggregate(crate::components::Aggregate {
-                    op: crate::components::AggOp::PlaceText,
+                    op: crate::components::AggOp::PlaceText | crate::components::AggOp::Texts,
                     ..
                 }) => PortType::Text,
                 Flow::Aggregate(_) | Flow::VecOut(..) | Flow::ValueOf(..) => PortType::Num,

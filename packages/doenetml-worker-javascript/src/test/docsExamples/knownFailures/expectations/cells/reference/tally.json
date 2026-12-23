@@ -29,7 +29,7 @@
         "reason": "$t.categories shows only its first category (#3913); size is unsupported on <chart> (#2960)",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<chart type=\\\"bar\\\""
+            "unexpected error cells-unsupported-attribute at \"size=\\\"small\\\"\""
         ]
     }
 }

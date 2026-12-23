@@ -82,6 +82,6 @@ spec! {
     case "a type it does not take is math" {
         doenet r#"<substitute name="s" type="banana" match="x" replacement="y">x+1</substitute>"#;
         expect { "s.expr" = "y + 1" }
-        diagnostics["cells-invalid-attribute-value"]
+        diagnostics["cells-bad-keyword"]
     }
 }

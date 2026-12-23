@@ -103,6 +103,75 @@ impl Outlining<'_> {
         }
     }
 
+    /// Each `<indexOf>` whose `target` is one reference to a list of
+    /// values, settled as a list of positions, one per target entry
+    /// (#3984): the current core answers a list target with a
+    /// list, whatever its count. The read of the target's type is recorded,
+    /// so a box it names boxes the indexOf.
+    pub(super) fn settle_index_of_lists(&mut self) {
+        let d = self.dast;
+        let positions = Role::IndexPositions.ty();
+        for ti in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(ti);
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                let el = &self.outlined(t).elems[e.index()];
+                let node = if el.source != NodeId::NONE {
+                    el.source
+                } else {
+                    el.node
+                };
+                if node == NodeId::NONE
+                    || d.kind(node) != NodeKind::Element
+                    || d.str(node) != "indexOf"
+                    || self.tables[t.index()].is_box(e)
+                {
+                    continue;
+                }
+                let name_scope = el.name_scope;
+                let Some(a) = d.attr_peek(el.attr_node(d, "target"), "target") else {
+                    continue;
+                };
+                // Written as text: a list when it is several pieces, or
+                // none (`target="3 1"`, `target=""`); one piece is one
+                // target, one value.
+                if let Some(text) = self.rd().attr_text(a) {
+                    if text.split_whitespace().count() != 1 {
+                        let el = &mut self.outlined_mut(t).elems[e.index()];
+                        el.component_type = positions;
+                        el.planned_as = positions;
+                    }
+                    continue;
+                }
+                let Some(m) = self.rd().single_macro(a) else {
+                    continue;
+                };
+                let rd = Reader::new(self.dast, &self.settled);
+                let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
+                    continue;
+                };
+                let plan = &self.ar.refs[p.index()];
+                if plan.prop.is_some()
+                    || !plan.entries.is_empty()
+                    || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                {
+                    continue;
+                }
+                let Some(&Step::Elem(x)) = plan.steps.last() else {
+                    continue;
+                };
+                let rt = self.rd().template_up(t, plan.hops);
+                let ty = self.outlined(rt).elems[x.index()].component_type;
+                if ty.list_entry().is_none() || ty.lists_items() {
+                    continue;
+                }
+                crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                el.component_type = positions;
+                el.planned_as = positions;
+            }
+        }
+    }
+
     /// Each list of its own literal pieces that an element writes as a
     /// whole (ACTIONS-1.4): what a `target` names, or a `<mathInput list>`'s
     /// `bindValueTo`, with no prop or index. It is made a list over a
@@ -116,8 +185,12 @@ impl Outlining<'_> {
                 if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
                     continue;
                 }
+                // An action's `target` is what it writes; an operator's
+                // (`<indexOf target>`) is what it reads.
+                let acts = el.component_type.def().triggers.is_some();
                 let attr = match d.attr_peek(el.node, "target") {
-                    Some(a) => Some(a),
+                    Some(a) if acts => Some(a),
+                    Some(_) => None,
                     None if d.attr_peek(el.node, "list").is_some() => {
                         d.attr_peek(el.node, "bindValueTo")
                     }
@@ -153,7 +226,16 @@ impl Outlining<'_> {
                 continue;
             }
             let el = &self.outlined(t).elems[x.index()];
-            let Some(over) = el.component_type.over_value() else {
+            // A list of texts or booleans written whole holds what is
+            // written, a text (#4107).
+            let written_over = if el.component_type == Role::TextValues.ty() {
+                Some(Role::WrittenTexts.ty())
+            } else if el.component_type == Role::BooleanValues.ty() {
+                Some(Role::WrittenBooleans.ty())
+            } else {
+                None
+            };
+            let Some(over) = el.component_type.over_value().or(written_over) else {
                 continue;
             };
             // Its own pieces alone: text, no reference, element or extend,
