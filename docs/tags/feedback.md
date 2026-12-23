@@ -1179,7 +1179,9 @@ expectedFailures:
 **Statement.** A `<choice>`'s `feedbackText` and the texts its `feedbackCodes` name
 (`feedback.codes`) are its feedback. While the choice is submitted, its answer's `$ans.feedbacks`
 and its choice input's `$ci.feedbacks` show them, and `numFeedbacks` counts them, whatever the
-choice's credit, a negative credit included; a choice submitted with none gives none.
+choice's credit, a negative credit included; a choice submitted with none gives none. The choice's
+own `$ch.feedbacks` is the list of them, none while the choice isn't submitted, and an entry is
+reached by an index, `$ch.feedbacks[1]`, missing, `＿`, while there is none.
 
 ```yaml case
 name: the submitted choice's feedback, from its text or its codes
@@ -1231,4 +1233,33 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] meow | 0.5" } }
     - { do: choose, name: ci, text: dog, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] grr | 0" } }
+```
+
+```yaml case
+name: a choice's own feedbacks is a list, its codes' texts first, empty while it isn't submitted
+principle: PROPERTIES-1.5
+doenetML: |
+    <answer name="a"><choiceInput name="ci"><choice name="c1" credit="1" feedbackText="Good" feedbackCodes="goodJob">x</choice><choice name="c2" feedbackText="No">y</choice><choice name="c3">z</choice></choiceInput></answer>
+    <p name="p">$c1.feedbacks[1]|$c1.feedbacks[2]|$c1.feedbacks[3]|$c2.feedbacks[1]|$c3.feedbacks[1]</p><div name="d">$c1.feedbacks|$c2.feedbacks</div>
+expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }, { name: d, shows: "|" }] }
+steps:
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "Good job!|Good|＿|＿|＿" }, { name: d, shows: "Good job!Good|" }] } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: p, shows: "Good job!|Good|＿|＿|＿" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "＿|＿|＿|No|＿" }, { name: d, shows: "|No" }] } }
+expectedFailures:
+    js:
+        ref: "#4553"
+        reason: "the document doesn't load"
+        fails:
+            - "does not load: Error: Cannot read properties of undefined (reading 'createAttributesObject')"
+    cells:
+        ref: "#2991"
+        reason: "a choice's feedbacks is one text, not a list"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (choose): p shows"
+            - "after step 2 (submit): p shows"
+            - "after step 3 (choose): p shows"
+            - "after step 4 (submit): p shows"
 ```

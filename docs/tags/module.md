@@ -409,8 +409,9 @@ expectedFailures:
 
 **Statement.** A value a copy supplies is read as a built-in attribute of the declared component's
 type (PLACEMENT-1.3, ATTRIBUTES-1.1):
-- a `<boolean>` is `true` or `false`, written with no value or empty (`b=""`) `true` (PLACEMENT-1.3,
-  which has the cases), or given by a reference;
+- a `<boolean>` is `true` or `false`, written with no value (`b`) `true`, or given by a reference;
+  written empty (`b=""`) it is read as not written, with a warning (PLACEMENT-1.3, which has the
+  cases);
 - a `<number>` is a number, or an expression that reads as one (`n="$a+1"`); text that isn't one is
   an error at the attribute, with an error box, and the module is made as if the attribute weren't
   written (DIAGNOSTICS-2.8, DIAGNOSTICS-1.2); written empty (`n=""`) it is read as not written, with
