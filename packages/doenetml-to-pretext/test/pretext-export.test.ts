@@ -1143,8 +1143,10 @@ describe("Pretext export", async () => {
 
     it("a label that comes from no `<label>` is printed from its string", async () => {
         source = `<p><textInput name="yourName" labelIsName /></p>`;
+        // The words keep their case (INHERITANCE-1.9); the JavaScript core
+        // lowercases them (#3636).
         expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
-            `<p>your name <fillin`,
+            TEST_CORE === "cells" ? `<p>your Name <fillin` : `<p>your name <fillin`,
         );
     });
 

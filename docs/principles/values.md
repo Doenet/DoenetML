@@ -1573,16 +1573,11 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "(3, 4), (-1, -2), (7, 1)|(3, 4)|3|(-1, -2)|(3, 4)" }, { name: r, shows: "4, -2, 1" }] } }
 expectedFailures:
     cells:
-        ref: "#4592, #3825"
-        reason: "a missing point is (＿, ＿), and a repeat over a list of points is refused"
+        ref: "#4592"
+        reason: "a missing point is (＿, ＿)"
         fails:
             - "after the load: p shows"
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$q\" valueName=\"e\">$e.y</repeat>"'
             - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<repeat for=\"$q\" valueName=\"e\">$e.y</repeat>"'
-            - "after step 2 (setBoolean): r shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<repeat for=\"$q\" valueName=\"e\">$e.y</repeat>"'
 ```
 
 ```yaml case
@@ -1700,27 +1695,19 @@ expectedFailures:
             - "after step 3 (typeMath): p shows"
             - "after step 3 (typeMath): q shows"
     cells:
-        ref: "#4555, #3825"
-        reason: "an aspectRatio not written is NaN and takes no change, and a repeat over a collect of images is refused"
+        ref: "#4555"
+        reason: "an aspectRatio not written is NaN and takes no change"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"e\">'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.aspectRatio"'
             - "after step 1 (typeMath): p shows"
             - "after step 1 (typeMath): b shows"
             - "after step 1 (typeMath): q shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"e\">'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.aspectRatio"'
             - "after step 2 (reload): p shows"
             - "after step 2 (reload): b shows"
             - "after step 2 (reload): q shows"
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"e\">'
-            - 'after step 2 (reload): unexpected error cells-unknown-prop at "$e.aspectRatio"'
             - "after step 3 (typeMath): p shows"
             - "after step 3 (typeMath): q shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"e\">'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e.aspectRatio"'
 ```
 
 ```yaml case
@@ -2130,9 +2117,6 @@ expectedFailures:
             - 'after the load: no error at "$r[3].x"'
             - 'after step 1 (typeMath): no error at "$r[3].x"'
             - 'after step 2 (typeMath): no error at "$r[3].x"'
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$a[2]\"/>"'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$a[2]\"/>"'
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$a[2]\"/>"'
 ```
 ```yaml case
 name: in a repeat, an operator over numbers one of which a list doesn't have is a blank, one over maths holds the blank, and a count counts it
@@ -3734,13 +3718,6 @@ expectedFailures:
             - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "<boolean name=\"c\">$b = 1</boolean>"'
             - 'after step 3 (submit): no warning at "$b"'
             - 'after step 3 (submit): unexpected warning doenet-w0203 at "<boolean name=\"c\">$b = 1</boolean>"'
-    cells:
-        ref: "#2992"
-        reason: "a <when> in an award of a boolean answer is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"'
-            - "after step 1 (submit): Error"
 ```
 
 ```yaml case

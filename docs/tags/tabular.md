@@ -82,13 +82,6 @@ principle: LISTS-1.1
 doenetML: |
     <tabular><row><cell><sequence from="1" to="3"/></cell><cell>z</cell></row></tabular>
 expect: { shows: "1, 2, 3 z" }
-expectedFailures:
-    cells:
-        ref: "#4025"
-        reason: "a cell holding a list is cells-bad-math, an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<cell><sequence'
 ```
 
 ```yaml case

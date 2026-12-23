@@ -188,7 +188,10 @@ impl<'a> Planning<'a> {
         ];
         let initial = if n == 1 {
             Source::computed(
-                OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                OpSpec::Sym(SymKind::NumberAsMath {
+                    writes: false,
+                    symbolic: false,
+                }),
                 vec![entry_ports[0]],
             )
         } else {
@@ -312,7 +315,10 @@ impl<'a> Planning<'a> {
         }
         props[ports.numDimensions.index()] = Source::constant(1.0);
         props[ports.initialValue.index()] = Source::computed(
-            OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+            OpSpec::Sym(SymKind::NumberAsMath {
+                writes: false,
+                symbolic: false,
+            }),
             vec![ports.initialEntry1],
         );
         if none {
@@ -838,6 +844,75 @@ impl<'a> Planning<'a> {
             self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled);
             return Some(());
         }
+        // Over a list of points, one iteration per point, as many as it
+        // has now; the item a point whose coordinates are those of entry
+        // `i`, as `$pl[$i]` reads them (ADR 0041, #3825).
+        if ty.lists_points()
+            && base.prop.is_none()
+            && base.entries.is_empty()
+            && let Some(it) = item
+            && let [x, y] = it.entry_ports()[..]
+            && let Some(len) = ty
+                .prop_defs()
+                .iter()
+                .position(|d| d.from == PropFrom::ListLen)
+        {
+            let index = self.iteration_index(body)?;
+            crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+            let mut counted = base.clone();
+            counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(len))));
+            let count = Source::reference(self.ar.push_ref(counted));
+            let coord = |this: &mut Self, j: usize| {
+                let mut plan = base.clone();
+                plan.hops += 1;
+                plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
+                plan.entries = vec![
+                    EntryIndex {
+                        index: IndexPlan {
+                            terms: vec![IndexTerm::Cell(index, false)],
+                        },
+                        width: 2,
+                    },
+                    EntryIndex {
+                        index: IndexPlan::constant(j as i64),
+                        width: 1,
+                    },
+                ];
+                plan.display = RefDisplay::Spelled(format!("{spelled}[i][{j}]").into());
+                plan.node = NodeId::NONE;
+                Source::reference(this.ar.push_ref(plan))
+            };
+            let (cx, cy) = (coord(self, 1), coord(self, 2));
+            // Of two coordinates, the third the blank; shown, and not
+            // dragged where it stands for an entry.
+            let fixed = |name: &str| match name {
+                "numDimensions" => Some(Source::constant(2.0)),
+                "z" => Some(Source::constant(f64::NAN)),
+                "hide" | "draggable" | "constraintUsed" => Some(Source::constant(0.0)),
+                _ => None,
+            };
+            let props = it
+                .prop_defs()
+                .iter()
+                .enumerate()
+                .map(|(i, d)| match i {
+                    _ if i == x => cx.clone(),
+                    _ if i == y => cy.clone(),
+                    _ => fixed(d.name).unwrap_or_else(Source::absent),
+                })
+                .collect();
+            let hide = self.repeat_hide(t, e);
+            self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
+                count,
+                numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+                values: repeat_values(),
+                products: repeat_products(),
+                hide,
+            }
+            .into_vec();
+            self.tables[sub.index()].plans[0].props = props;
+            return Some(());
+        }
         // Over a repeat whose iterations each hold one component, the
         // item is that component of iteration `i` (REPEATS-2.1).
         if let Some(count) = ty.count_prop()
@@ -957,12 +1032,28 @@ impl<'a> Planning<'a> {
                     crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
                     count
                 }
-                None => {
-                    let Splice::Entries(n) = self.splice(t, e, fp) else {
-                        return None;
-                    };
-                    Source::constant(n as f64)
-                }
+                None => match self.splice(t, e, fp) {
+                    Splice::Entries(n) => Source::constant(n as f64),
+                    // A list whose length follows a value (a list
+                    // operator over a sequence of live length, #3822): as
+                    // many iterations as its length, or its count of
+                    // components, now.
+                    _ if base.prop.is_none()
+                        && base.entries.is_empty()
+                        && ty.list_width() == 1
+                        && let Some(len) = ty
+                            .prop_defs()
+                            .iter()
+                            .position(|d| d.from == PropFrom::ListLen)
+                            .or_else(|| ty.prop_index("numComponents")) =>
+                    {
+                        crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+                        let mut counted = base.clone();
+                        counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(len))));
+                        Source::reference(self.ar.push_ref(counted))
+                    }
+                    _ => return None,
+                },
             };
             let props = item.and_then(|it| {
                 let [port] = it.entry_ports()[..] else {

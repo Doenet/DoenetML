@@ -49,7 +49,7 @@ component! {
         labelIsName: echo("false"),
         // Whether the reader's focus is in it: written by its
         // `focusChanged`, never saved (`Document::save_state`).
-        focused: by_planner { interactive, boolean },
+        focused: by_planner { written_by_action, boolean },
         showSizeControls: echo("true"),
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
@@ -78,6 +78,9 @@ component! {
         prefill: Content,
         defaultEntry: Content,
         format: Text,
+        // A `U` standing apart in what is typed into a box read as a
+        // union, as a math input reads it (`Document::parse_math_latex_for`).
+        unionFromU: Bool(false),
     }
     actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
     params { VALUE_CHANGED, FOCUSED }
@@ -124,7 +127,7 @@ pub(crate) mod bound {
             labelIsName: echo("false"),
             // Whether the reader's focus is in it: written by its
             // `focusChanged`, never saved (`Document::save_state`).
-            focused: by_planner { interactive, boolean },
+            focused: by_planner { written_by_action, boolean },
             showSizeControls: echo("true"),
             format: echo_choice(&["text", "latex"]),
             splitSymbols: echo("true"),
@@ -148,6 +151,8 @@ pub(crate) mod bound {
             prefill: Written,
             defaultEntry: Written,
             format: Written,
+            // As the matrix input's (`Document::parse_math_latex_for`).
+            unionFromU: Written,
         }
         actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
         params { VALUE_CHANGED, MEMORY, FOCUSED }

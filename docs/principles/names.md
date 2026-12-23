@@ -683,18 +683,6 @@ steps:
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: c, shows: '1 1' }] } }
     - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: d, shows: '3 6' }] } }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a repeat over a list of points is refused"
-        fails:
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 4 (submit): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
 ```
 
 ```yaml case
@@ -2308,12 +2296,6 @@ expect:
     diagnostics:
         - { level: info, marks: '<select numToSelect="$s.sectionNumber"><option><section/></option><option><p/></option></select>', code: doenet-i0023 }
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "the cycle is found and marked, but the select it boxes gives no info that variants may repeat (i0023): the variants analysis reads outlining's elements, where it is a box"
-        fails:
-            - 'after the load: no info at "<select numToSelect=\"$s.sectionNumber\"><option><section/></option><option><p/></option></select>"'
 ```
 
 ```yaml case
@@ -2419,12 +2401,6 @@ expect:
     diagnostics:
         - { level: info, marks: '<select numToSelect="$s.ownNumber"><option><section/></option><option><section/></option></select>', code: doenet-i0023 }
         - { level: error, marks: $s.ownNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "the cycle is found and marked, but the select it boxes gives no info that variants may repeat (i0023): the variants analysis reads outlining's elements, where it is a box"
-        fails:
-            - 'after the load: no info at "<select numToSelect=\"$s.ownNumber\"><option><section/></option><option><section/></option></select>"'
 ```
 
 ```yaml case
@@ -2550,15 +2526,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\"><text>z</text><sequence type=\"letters\" length=\"$k\"/> <text>'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"r\" type=\"number\"><number>1</number><repeat for=\"1 2\" valueName=\"v\"><number>'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"r\" type=\"number\"><number>1</number><repeat for=\"1 2\" valueName=\"v\"><number>'
-            - 'after the load: unexpected error cells-bad-index at "$s[4]"'
-            - 'after the load: unexpected error cells-bad-index at "$t[4]"'
-            - 'after the load: unexpected error cells-bad-index at "$r[4]"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-index at "$s[4]"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-index at "$t[4]"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-index at "$r[4]"'
-            - 'after step 2 (typeMath): unexpected error cells-bad-index at "$s[4]"'
-            - 'after step 2 (typeMath): unexpected error cells-bad-index at "$t[4]"'
-            - 'after step 2 (typeMath): unexpected error cells-bad-index at "$r[4]"'
 ```
 
 ```yaml case
@@ -2782,9 +2749,9 @@ expectedFailures:
             - 'after the load: no error at "$a[1]"'
             - 'after the load: no error at "$b[3]"'
             - 'after the load: no error at "$c"'
-            - 'after the load: unexpected error cells-no-default-prop at "<sequence length=\"$a[1]\"/>": ''<sequence>#2'''
             - 'after the load: unexpected error cells-no-entry at "<sequence length=\"$b[3]\"/>": ''$b[3]'' can '
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"v\"><math>$v</'
+            - 'after the load: unexpected error doenet-e0005 at "<sequence length=\"$a[1]\"/>"'
 ```
 
 ```yaml case
@@ -2813,12 +2780,6 @@ expectedFailures:
             - 'after the load: p2 shows'
             - 'after the load: unexpected error doenet-e0005 at "$l.numItems"'
             - 'after the load: unexpected error doenet-e0005 at "$m.numItems"'
-    cells:
-        ref: "#4627"
-        reason: "two lists reading each other are boxes with no error"
-        fails:
-            - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$a"'
 ```
 
 ## Tier 3

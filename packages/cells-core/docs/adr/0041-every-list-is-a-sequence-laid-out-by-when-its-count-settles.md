@@ -248,6 +248,26 @@ into a bound input grows it.
 - An `extend` to a sequence of another entry type (`<textList
   extend="$ml"/>`) is decision 5's reading into that type, not a refusal.
 
+**Divergence from the current core: operator operands.** An operator over
+math (`<sum>`, `<product>`, `<max>`, `<mean>` and the rest) reads its
+children through the one text splitter. A reference written beside text
+with no space between them is part of that text's operand, as in a list
+(`2$a` is one entry, `2 $a` two). Two references side by side are still
+two operands (`<sum>$a$b</sum>`). The current core makes each child
+component its own operand (`componentsAreEntries`) and splits only the
+text between them. With `$g` holding `x^2`:
+
+| Written             | Cells core              | Current core           |
+| ------------------- | ----------------------- | ---------------------- |
+| `<sum>2$g 1</sum>`  | `2 x^2 + 1`             | `2 + x^2 + 1`          |
+| `<sum>$g(-3)</sum>` | `x^2 (-3)`              | `x^2 - 3`              |
+| `<max>$g(-3)</max>` | `x^2 (-3)`, one operand | the larger of `x^2` and `-3` |
+| `<sum>$g^2 1</sum>` | `(x^2)^2 + 1`           | `x^2 + ＿^2 + 1`       |
+
+The cells core keeps one rule for where an entry ends, in a list and in an
+operator alike. Writing a space (`<sum>2 $g 1</sum>`) gives the current
+core's operands in both.
+
 ## Considered options
 
 - **Keep two kinds of index step, `Item` for a sequence and `Part` for a

@@ -237,13 +237,6 @@ expectedFailures:
         reason: "a sampler has no means, standardDeviations, variances or weights property: an error at each reference"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.means"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.variances"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.standardDeviations"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.weights"'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.standardDeviations"'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.variances"'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.weights"'
 ```
 
 ### sampleRandomNumbers.discrete-uniform: a discrete uniform draw is one of the values from `from` by `step` to `to`, but those excluded

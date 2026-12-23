@@ -45,13 +45,8 @@ async function refusal(promise: Promise<unknown>) {
 }
 
 describe("setValue and submit", () => {
-    failsOnCells(
-        "#3163",
-        'a boolean answer whose award has a <when> is unsupported, so its booleanInput "bi" is not built ("Nothing in the document answers to bi")',
-    )(
-        "sets every supported component type, and the answers grade it",
-        async () => {
-            const doenetML = `
+    it("sets every supported component type, and the answers grade it", async () => {
+        const doenetML = `
     <answer name="m"><mathInput name="mi" /><award><when>$mi = 2x</when></award></answer>
     <answer name="t"><textInput name="ti" /><award><when>$ti = hello</when></award></answer>
     <answer name="b"><booleanInput name="bi" /><award><when>$bi</when></award></answer>
@@ -64,49 +59,48 @@ describe("setValue and submit", () => {
     <graph><point name="P">(0,0)</point></graph>
     <answer name="pt"><award><when>$P = (3,4)</when></award></answer>
     `;
-            await withCore(doenetML, async (core) => {
-                await setValue(core, "mi", "2x");
-                await setValue(core, "ti", "hello");
-                await setValue(core, "bi", true);
-                await setValue(core, "ci", [2]);
-                await setValue(core, "fi", {
-                    numerator: "3",
-                    denominator: "4",
-                });
-                await setValue(core, "mxi", [
-                    ["1", "2"],
-                    ["3", "4"],
-                ]);
-                await setValue(core, "P", [3, 4]);
-
-                const before = await credits(core);
-                for (const key of ["m", "t", "b", "c", "f", "mx", "pt"]) {
-                    expect(before[key], key).toEqual({
-                        ifSubmit: 1,
-                        stored: 0,
-                    });
-                }
-
-                for (const key of ["m", "t", "b", "c", "f", "mx", "pt"]) {
-                    await submit(core, key);
-                }
-                const after = await credits(core);
-                for (const key of ["m", "t", "b", "c", "f", "mx", "pt"]) {
-                    expect(after[key], key).toEqual({ ifSubmit: 1, stored: 1 });
-                }
-
-                // and the state the core then reports grades the same way
-                const graded = await gradeState(
-                    doenetML,
-                    1,
-                    await core.serializeState(),
-                );
-                expect(graded.answers.map((a) => a.credit)).toEqual([
-                    1, 1, 1, 1, 1, 1, 1,
-                ]);
+        await withCore(doenetML, async (core) => {
+            await setValue(core, "mi", "2x");
+            await setValue(core, "ti", "hello");
+            await setValue(core, "bi", true);
+            await setValue(core, "ci", [2]);
+            await setValue(core, "fi", {
+                numerator: "3",
+                denominator: "4",
             });
-        },
-    );
+            await setValue(core, "mxi", [
+                ["1", "2"],
+                ["3", "4"],
+            ]);
+            await setValue(core, "P", [3, 4]);
+
+            const before = await credits(core);
+            for (const key of ["m", "t", "b", "c", "f", "mx", "pt"]) {
+                expect(before[key], key).toEqual({
+                    ifSubmit: 1,
+                    stored: 0,
+                });
+            }
+
+            for (const key of ["m", "t", "b", "c", "f", "mx", "pt"]) {
+                await submit(core, key);
+            }
+            const after = await credits(core);
+            for (const key of ["m", "t", "b", "c", "f", "mx", "pt"]) {
+                expect(after[key], key).toEqual({ ifSubmit: 1, stored: 1 });
+            }
+
+            // and the state the core then reports grades the same way
+            const graded = await gradeState(
+                doenetML,
+                1,
+                await core.serializeState(),
+            );
+            expect(graded.answers.map((a) => a.credit)).toEqual([
+                1, 1, 1, 1, 1, 1, 1,
+            ]);
+        });
+    });
 
     it("selects choices by their position as the reader sees them, when shuffled", async () => {
         const positions = new Set<number>();

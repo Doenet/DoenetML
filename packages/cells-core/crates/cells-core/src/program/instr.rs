@@ -387,6 +387,10 @@ pub enum SymKind {
         /// Whether a request writes its number; a number read as math
         /// elsewhere is one-way.
         writes: bool,
+        /// Whether the number may be a symbolic one (ADR 0139), shown as
+        /// its math and written one where the math asked is no number: a
+        /// point's coordinate bound to a math input (#3441).
+        symbolic: bool,
     },
     /// Inputs (expression, value): a math's value as a number, as math
     /// (`$m.number`, #3646): a real number, `a + b i` for a complex one,
@@ -580,6 +584,14 @@ pub enum SymKind {
     /// per variable (ADR 0081).
     Pack {
         /// How many inputs.
+        n: u8,
+    },
+    /// A function's domain as the current core's `domain` reads: for each
+    /// of its `n` variables, four inputs (the endpoints, ±∞ for none, and
+    /// whether each end is closed, 1, or open, 0) as one interval: the
+    /// list of them (ADR 0049, 0081).
+    Domains {
+        /// How many variables.
         n: u8,
     },
     /// The tuple of its `n` inputs, each a number or a math cell: a
@@ -1391,7 +1403,7 @@ impl SymKind {
             // live length (#3892).
             SymKind::LiveList { width: 1, .. } => !1,
             // A number read as math writes the number it evaluates to.
-            SymKind::NumberAsMath { writes: true } => 1,
+            SymKind::NumberAsMath { writes: true, .. } => 1,
             // A `<matrix>` of its entries writes each (ADR 0060).
             SymKind::Instantiate {
                 post: Post::Matrix { .. },
@@ -1539,6 +1551,7 @@ impl SymKind {
                 | SymKind::SequenceTermsLeft { count: false, .. }
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
+                | SymKind::Domains { .. }
                 | SymKind::Tuple { .. }
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
@@ -1770,6 +1783,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
+            OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
             OpSpec::Sym(
                 SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. } | SymKind::ListJoin { n, .. },
             ) => *n as usize,
@@ -2102,7 +2116,10 @@ mod arity {
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::HasLatex),
             OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
-            OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+            OpSpec::Sym(SymKind::NumberAsMath {
+                writes: false,
+                symbolic: false,
+            }),
             OpSpec::Sym(SymKind::MathNumber),
             OpSpec::Sym(SymKind::AsWritten),
             OpSpec::Sym(SymKind::MathIs { numeric: false }),
@@ -2124,6 +2141,7 @@ mod arity {
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
+            OpSpec::Sym(SymKind::Domains { n: 1 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
             OpSpec::Sym(SymKind::LineCoeffs),
@@ -2305,6 +2323,7 @@ mod arity {
                     // 48 would be vector tag 76 (Constrain).
                     SymKind::SubstituteFunction { .. } => 49,
                     SymKind::Pack { .. } => 50,
+                    SymKind::Domains { .. } => 124,
                     // 51 would be vector tag 79 (Span).
                     SymKind::TallyDistinct { .. } => 52,
                     SymKind::LineCoeffs => 53,
@@ -2382,7 +2401,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 152;
+    const N_TAGS: usize = 153;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

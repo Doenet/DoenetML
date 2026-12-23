@@ -58,10 +58,15 @@ afterEach(() => {
     container.remove();
 });
 
-async function open(source: string) {
+async function open(source: string, savedState?: unknown) {
     const bridge = await loadCellsDocument(
         normalizeDocumentDast(lezerToDast(source)),
     );
+    // A reload: the document restores a state another load saved.
+    if (savedState !== undefined) {
+        const restored = bridge.doc.loadState(savedState);
+        if (!restored.ok) throw Error("the saved state did not restore");
+    }
     const flat = bridge.flatDast() as any;
     store.dispatch(_dastReducerActions._setFlatDastRoot(flat));
     const testStore = {
@@ -99,6 +104,7 @@ async function open(source: string) {
             </Provider>,
         ),
     );
+    return bridge;
 }
 
 /** Sends the virtual keyboard's `keyCommands` to the focused field. */
@@ -173,4 +179,30 @@ test("a blur that changes nothing sends no entry, as DoenetViewer's core ignores
     await act(async () => textarea.blur());
     await settle();
     expect(sent.filter((name) => name === "updateValue").length).toBe(entries);
+});
+
+test("a reload shows the entry as typed, and a blur then sends nothing (row 92)", async () => {
+    const source = `<mathInput name="mi"/>`;
+    const bridge = await open(source);
+    await act(async () => writeAndEnter("\\frac{02x^{2}}{3}"));
+    await settle();
+    const saved = bridge.doc.saveState();
+    act(() => root.unmount());
+    root = createRoot(container);
+    await open(source, saved);
+    await settle();
+    const field = () =>
+        container
+            .querySelector(".mq-root-block")!
+            .textContent!.replace(/[\s\u200b]/g, "");
+    expect(field()).toBe("02x23");
+    sent.length = 0;
+    const textarea = container.querySelector("textarea")!;
+    await act(async () => {
+        textarea.focus();
+        textarea.blur();
+    });
+    await settle();
+    expect(sent).toEqual([]);
+    expect(field()).toBe("02x23");
 });

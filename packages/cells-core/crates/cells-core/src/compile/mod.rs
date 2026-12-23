@@ -381,55 +381,63 @@ fn plan_and_check<T>(
     mut check: impl FnMut(&Dast, &mut Plans) -> std::result::Result<T, Failure>,
 ) -> Result<(Plans, T)> {
     let mut boxed: HashSet<NodeId> = HashSet::default();
+    // What a cycle boxed: a select there keeps its variants info beside
+    // the error, as the current core gives both; any other box reports its
+    // error alone (#4346).
+    let mut cycle_boxed: HashSet<NodeId> = HashSet::default();
     // Box what each of `failures` names, or fail with the first that
     // names nothing.
-    let restart =
-        |boxed: &mut HashSet<NodeId>, errors: &mut Vec<Diagnostic>, failures: Vec<Failure>| {
-            let mut unboxed = None;
-            for f in failures {
-                crate::trace::count("boxed", 1);
-                let node = f.node.filter(|n| boxed.insert(*n));
-                // A cycle is marked at each reference written on it and
-                // boxes each component on it (NAMES-1.7, DIAGNOSTICS-2.5).
-                if let Error::CycleAt { marks, boxes, .. } = &f.error
-                    && node.is_some()
-                {
-                    boxed.extend(boxes.iter().copied());
-                    for &m in marks {
-                        errors.push(Diagnostic::error(Some(m), &f.error));
-                    }
-                    continue;
+    let restart = |boxed: &mut HashSet<NodeId>,
+                   cycle_boxed: &mut HashSet<NodeId>,
+                   errors: &mut Vec<Diagnostic>,
+                   failures: Vec<Failure>| {
+        let mut unboxed = None;
+        for f in failures {
+            crate::trace::count("boxed", 1);
+            let node = f.node.filter(|n| boxed.insert(*n));
+            // A cycle is marked at each reference written on it and
+            // boxes each component on it (NAMES-1.7, DIAGNOSTICS-2.5).
+            if let Error::CycleAt { marks, boxes, .. } = &f.error
+                && node.is_some()
+            {
+                boxed.extend(boxes.iter().copied());
+                cycle_boxed.extend(node);
+                cycle_boxed.extend(boxes.iter().copied());
+                for &m in marks {
+                    errors.push(Diagnostic::error(Some(m), &f.error));
                 }
-                // A name a branch lacks, or gives another type, is marked
-                // at the reference as written and boxes what holds it
-                // (CHOICES-1.5).
-                if let Error::NameMissingInBranch { mark, .. }
-                | Error::NameTypeChangesWithBranch { mark, .. } = &f.error
-                    && node.is_some()
-                {
-                    errors.push(Diagnostic::error(Some(*mark), &f.error));
-                    continue;
-                }
-                // Several errors about the element, each where it is
-                // written, the element boxed once.
-                if let Error::Several(list) = &f.error
-                    && node.is_some()
-                {
-                    for e in list {
-                        errors.push(Diagnostic::error(node, e));
-                    }
-                    continue;
-                }
-                // A reader of a box reports nothing (DIAGNOSTICS-2.4).
-                if !matches!(f.error, Error::BoxedReferent(_)) || node.is_none() {
-                    errors.push(Diagnostic::error(node, &f.error));
-                }
-                if node.is_none() {
-                    unboxed.get_or_insert(f.error);
-                }
+                continue;
             }
-            unboxed.map_or(Ok(()), Err)
-        };
+            // A name a branch lacks, or gives another type, is marked
+            // at the reference as written and boxes what holds it
+            // (CHOICES-1.5).
+            if let Error::NameMissingInBranch { mark, .. }
+            | Error::NameTypeChangesWithBranch { mark, .. } = &f.error
+                && node.is_some()
+            {
+                errors.push(Diagnostic::error(Some(*mark), &f.error));
+                continue;
+            }
+            // Several errors about the element, each where it is
+            // written, the element boxed once.
+            if let Error::Several(list) = &f.error
+                && node.is_some()
+            {
+                for e in list {
+                    errors.push(Diagnostic::error(node, e));
+                }
+                continue;
+            }
+            // A reader of a box reports nothing (DIAGNOSTICS-2.4).
+            if !matches!(f.error, Error::BoxedReferent(_)) || node.is_none() {
+                errors.push(Diagnostic::error(node, &f.error));
+            }
+            if node.is_none() {
+                unboxed.get_or_insert(f.error);
+            }
+        }
+        unboxed.map_or(Ok(()), Err)
+    };
     loop {
         let planned = {
             let _s = crate::trace::span("plan");
@@ -446,15 +454,22 @@ fn plan_and_check<T>(
         let planned = match planned {
             Ok(p) => p,
             Err(f) => {
-                restart(&mut boxed, errors, f)?;
+                restart(&mut boxed, &mut cycle_boxed, errors, f)?;
                 continue;
             }
         };
         let Attempt {
             mut plans,
             errors: boxed_here,
-            warnings,
+            mut warnings,
         } = planned;
+        let refused: HashSet<NodeId> = boxed_here.iter().filter_map(|d| d.node).collect();
+        warnings.retain(|d| {
+            !variants::is_variant_stop(d.code)
+                || d.node.is_none_or(|n| {
+                    cycle_boxed.contains(&n) || !(boxed.contains(&n) || refused.contains(&n))
+                })
+        });
         match check(dast, &mut plans) {
             Ok(checked) => {
                 crate::trace::count("boxed", boxed_here.len());
@@ -462,7 +477,7 @@ fn plan_and_check<T>(
                 errors.extend(warnings);
                 return Ok((plans, checked));
             }
-            Err(f) => restart(&mut boxed, errors, vec![f])?,
+            Err(f) => restart(&mut boxed, &mut cycle_boxed, errors, vec![f])?,
         }
     }
 }
@@ -723,6 +738,9 @@ fn derived_names() -> &'static [&'static str] {
                     .filter(|d| d.echo.is_some())
                     .map(|d| d.name),
             )
+            // And a label, a value of its own on a button or an input only
+            // where a reference names one (`plan_label`, #2984).
+            .chain(std::iter::once("label"))
             .collect();
         names.sort_unstable();
         names.dedup();
@@ -875,6 +893,21 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
         if read.len() == all.len() {
             break;
         }
+    }
+    // What the view reads for its parent (a short description) is its
+    // children's text, an `<m>`'s or a math's (CORE-REQUESTS row 181).
+    let by_view = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            dast.kind(n) == crate::dast::NodeKind::Element
+                && ComponentType::from_tag(dast.str(n))
+                    .is_some_and(|ty| ty.def().flags.read_by_view)
+        });
+    if by_view
+        && let Some(&name) = all.iter().find(|&&a| a == "text")
+        && !read.contains(&name)
+    {
+        read.push(name);
     }
     // A sort by a prop compares each component's prop of that name (a
     // sort of paragraphs by their `text`, LISTS-2.5).

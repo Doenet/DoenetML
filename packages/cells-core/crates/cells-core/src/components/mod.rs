@@ -2613,7 +2613,14 @@ mod tests {
         // as written or as an operator it is written in says.
         // `path_hides`: the `hide` of each element on a sort or shuffle
         // operand's path, which hides its entry (#2982).
-        const PLAN_CTX_METHODS: usize = 161;
+        // `static_entries`: how many entries a reference names, so a select
+        // of one binds a plain math input (row 167).
+        // `extend_prop`: a prop of the element whose prop the element
+        // extends, a vector's angle brackets through its displacement
+        // (#3428).
+        // `entry_hides`: the hide of each entry of a capped list whose
+        // entries can hide but with it, which its text leaves out (#2982).
+        const PLAN_CTX_METHODS: usize = 164;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

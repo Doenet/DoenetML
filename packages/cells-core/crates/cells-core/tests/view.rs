@@ -452,7 +452,7 @@ fn a_label_an_action_waits_on_is_a_click_target() {
 #[test]
 fn an_image_sends_its_author_and_license() {
     let doc = load(
-        r#"<image name="a" source="a.png" authorName="Ann" authorUrl="https://a.example" imageName="Sun" originalUrl="https://o.example" licenseCodes="CC-BY-SA bogus mit" licenseVersion="3.0"/><image name="b" source="b.png"/><image name="c" source="c.png" licenseName="Custom License" licenseUrl="https://c.example"/>"#,
+        r#"<image name="a" source="a.png" authorName="Ann" authorUrl="https://a.example" imageName="Sun" originalUrl="https://o.example" licenseCodes="CC-BY-SA mit" licenseVersion="3.0"/><image name="b" source="b.png"/><image name="c" source="c.png" licenseName="Custom License" licenseUrl="https://c.example"/>"#,
     )
     .unwrap();
     assert!(
@@ -1032,6 +1032,31 @@ fn a_graph_sends_its_short_description() {
     };
     assert_eq!(prop("g"), Some("Two labels".into()));
     assert_eq!(prop("h"), Some("".into()));
+}
+
+/// A short description holding math writes it as the current core does
+/// (CORE-REQUESTS row 181): an `<m>`, a referenced math and a referenced
+/// function as their text (`x²`), a blank as one.
+#[test]
+fn a_short_description_writes_its_math_as_text() {
+    let doc = load(
+        r#"<function name="f">1/4 x^2 - 4</function><math name="m">x^2</math>
+<mathInput name="mi"><label>m</label></mathInput>
+<graph name="g"><shortDescription>The graph of <m>y = x^2</m></shortDescription></graph>
+<graph name="h"><shortDescription>the function $f, $m and a $mi</shortDescription></graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("shortDescription")
+            .cloned()
+    };
+    assert_eq!(prop("g"), Some("The graph of y = x²".into()));
+    assert_eq!(
+        prop("h"),
+        Some("the function 1/4 x² - 4, x² and a ＿".into())
+    );
 }
 
 /// What is drawn in a graph sends its style and what holds it in place
@@ -4697,4 +4722,94 @@ fn a_sort_by_the_component_an_input_names_follows_it() {
         text("2"),
         "(7, -3), (0, 5), (-2, 6)|3, 1, 2|(0, 5), (-2, 6)"
     );
+}
+
+#[test]
+fn a_property_after_a_list_entry_is_the_entrys() {
+    let text = |body: &str| {
+        let doc = load(&format!(r#"<p name="p">{body}</p>"#)).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code == "doenet-w0267" || d.code == "doenet-a0003"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    // A boolean entry's text is `true` or `false`, a text.
+    assert_eq!(
+        text(
+            r#"<list name="bl" type="boolean">true false</list>|$bl[1].text|$bl[2].text|<text>$bl[1].text</text>|$bl[2].value"#
+        ),
+        "true, false|true|false|true|false"
+    );
+    // A number's number is itself; a math's is its number, as a math.
+    assert_eq!(
+        text(
+            r#"<sequence name="q" length="3"/>|$q[2].number|<mathList name="l">x 2/4</mathList>|$l[1].number|$l[2].number"#
+        ),
+        "1, 2, 3|2|x, 2/4|NaN|0.5"
+    );
+    assert_eq!(
+        text(
+            r#"<sequence name="s" length="3" from="1.23456" step="1.23456"/><cumulativeSum name="c">$s</cumulativeSum>|$c[2].value|$c[2].text|$c[2].latex|$c[2].number"#
+        ),
+        "1.23, 2.47, 3.71.23, 3.7, 7.41|3.7|3.7|3.7|3.7"
+    );
+}
+
+/// An extend's label is drawn as its source's `<label>`, markup and all;
+/// one with `labelIsName` draws its `label` property, which a reader may
+/// change (INHERITANCE-1.9, #2984).
+#[test]
+fn an_extends_label_is_drawn_as_its_sources_or_its_own_name() {
+    let mut doc = load(
+        r#"<textInput name="n" prefill="A"/><textInput name="ti"><label>T <q>$n</q></label></textInput><textInput name="t2" extend="$ti"/><p name="p">$t2.label</p>
+           <graph><point name="A"><label>A</label></point><point name="C" extend="$A" labelIsName/><point name="H" extend="$C"/></graph><textInput name="th">$H.label</textInput>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = match element(&root, &v, &doc, "p") {
+        FlatDastElement::Element { children, .. } => children.clone(),
+        FlatDastElement::Error { .. } => panic!("an error box"),
+    };
+    let [FlatDastContent::Element(l)] = &p[..] else {
+        panic!("{p:?}")
+    };
+    let FlatDastElement::Element { name, .. } = &root.elements[&l.id] else {
+        panic!("an error box")
+    };
+    assert_eq!(name, "label", "the source's label, with its markup");
+    assert_eq!(props(element(&root, &v, &doc, "C"))["labelForGraph"], "C");
+    let th = doc.resolve_path("th").unwrap();
+    let id = doc.typed_text("P");
+    doc.act(th, "updateImmediateValue", &[id]);
+    doc.act(th, "updateValue", &[]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "C"))["labelForGraph"], "P");
+    assert_eq!(props(element(&root, &v, &doc, "H"))["labelForGraph"], "P");
+}
+
+/// A point's `<label>` of one literal text, changed through an input
+/// bound to it or to an extend's label, is drawn changed (#3398, #2984).
+#[test]
+fn a_label_changed_through_an_input_is_redrawn() {
+    let mut doc = load(
+        r#"<graph><point name="A"><label>A</label></point><point name="B" extend="$A"/></graph><textInput name="tb">$B.label</textInput>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "A"))["labelForGraph"], "A");
+    let tb = doc.resolve_path("tb").unwrap();
+    let id = doc.typed_text("N");
+    let tick = doc.act(tb, "updateImmediateValue", &[id]);
+    v.after_tick(&doc, &tick);
+    let tick = doc.act(tb, "updateValue", &[]);
+    let diff = v.after_tick(&doc, &tick);
+    for name in ["A", "B"] {
+        let id = v.id_of(doc.resolve_path(name).unwrap()).unwrap();
+        let state = diff.elements[&id].changed_state.as_ref().unwrap();
+        assert_eq!(state["labelForGraph"], "N", "{name}");
+    }
 }

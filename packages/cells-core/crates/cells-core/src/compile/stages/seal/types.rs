@@ -953,7 +953,12 @@ impl<'s, 'a> Types<'s, 'a> {
                                 ))
                         }))
             }
-            _ => got == expected,
+            // An entry naming nothing at the load (of an empty list) is
+            // the blank, as the build reads it (CORE-REQUESTS row 174).
+            _ => {
+                got == expected
+                    || (got == 0 && !self.seal.ar.refs[cells.plan.index()].entries.is_empty())
+            }
         };
         if ok || !cells.lands || !cells.known {
             return Ok(());
@@ -994,9 +999,13 @@ impl<'s, 'a> Types<'s, 'a> {
         let mut cells = self.port_cells(t, e, p, check)?;
         // A math's text or LaTeX after its prop (#4417): one text, no port
         // of the table.
-        if self.seal.ar.refs[p.index()].then.is_some() {
+        if let Some(then) = self.seal.ar.refs[p.index()].then {
             if !cells.types.is_empty() {
-                cells.types = vec![PortType::Text];
+                cells.types = vec![if then.number {
+                    PortType::Math
+                } else {
+                    PortType::Text
+                }];
             }
             cells.at.clear();
             cells.shape = None;

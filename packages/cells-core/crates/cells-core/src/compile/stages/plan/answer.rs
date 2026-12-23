@@ -2466,6 +2466,7 @@ impl<'a> Planning<'a> {
                 ));
             }
             let mut planned = Vec::with_capacity(awards.len());
+            let mut when_responses: Vec<(u32, ElemId)> = Vec::new();
             for (j, &a) in awards.iter().enumerate() {
                 let form = self.rd.award_form(&self.ar, t, a)?;
                 if form.when_beside {
@@ -2473,28 +2474,65 @@ impl<'a> Planning<'a> {
                         "an <award> with both a <when> and content".into(),
                     ));
                 }
-                if form.when.is_some() {
-                    return Err(Error::Unsupported(
-                        "a <when> in an <award> of a boolean answer".into(),
-                    ));
-                }
                 let mut award_wiring = ElemWiring::of(Role::Award.ty());
                 let mut els = form.attr_els();
                 els.push(el);
                 let compare = self.compare_attrs(&els)?;
-                let correct = match form.boolean {
-                    Some(b) => award_wiring
-                        .hidden(Source::alias(Arg::Elem(b, boolean::Props::PORTS.value))),
-                    None => {
-                        self.plan_condition_content(t, a, &form.nodes, compare, &mut award_wiring)?
-                    }
-                };
                 let credit = self.award_credit(t, a, &form.attr_els(), &mut award_wiring)?;
                 let (written, credit) = clamp_credit(&mut award_wiring, credit);
-                let holds = award_wiring.hidden(Source::op(
-                    OpSpec::Eq,
-                    vec![Arg::Elem(e, ports.submitted), Arg::Own(correct)],
-                ));
+                let holds = match form.when {
+                    // A condition (`<when>$bi</when>`, CORE-REQUESTS row
+                    // 180): it holds or not, as a text answer's does; the
+                    // answer's credit is recorded at the submission.
+                    Some((w, w_el)) => {
+                        let mut els = vec![w_el];
+                        els.extend(form.attr_els());
+                        els.push(el);
+                        let compare = self.compare_attrs(&els)?;
+                        // Each input a `$bi` in it names has its response,
+                        // planned once (as a math answer's are).
+                        for (m, scope) in form.when_macros(&self.rd, t)? {
+                            let p = match self.rd.when_ref((t, scope, m)) {
+                                Some(p) => p,
+                                None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
+                            };
+                            let Some((key, input_type)) = self.rd.input_named(&self.ar, t, p)
+                            else {
+                                continue;
+                            };
+                            if !when_responses.contains(&key)
+                                && let Some(r) = self.rd.answer_response(t, e, key)
+                            {
+                                self.plan_response(t, r, p, input_type);
+                                when_responses.push(key);
+                            }
+                        }
+                        self.plan_when(t, w, w_el, compare)?;
+                        self.plan_superseded_whens(t, &form.superseded);
+                        award_wiring.hidden(Source::alias(Arg::Elem(
+                            w,
+                            when::Props::PORTS.fractionSatisfied,
+                        )))
+                    }
+                    // What it holds, compared with the submitted value.
+                    None => {
+                        let correct = match form.boolean {
+                            Some(b) => award_wiring
+                                .hidden(Source::alias(Arg::Elem(b, boolean::Props::PORTS.value))),
+                            None => self.plan_condition_content(
+                                t,
+                                a,
+                                &form.nodes,
+                                compare,
+                                &mut award_wiring,
+                            )?,
+                        };
+                        award_wiring.hidden(Source::op(
+                            OpSpec::Eq,
+                            vec![Arg::Elem(e, ports.submitted), Arg::Own(correct)],
+                        ))
+                    }
+                };
                 let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring);
                 let awarded = award_awarded(&mut award_wiring, e, awards, j, credited);
                 award_wiring.set_public_sources(award::Props {
@@ -3322,13 +3360,19 @@ impl<'a> Planning<'a> {
         } else {
             (Source::given(0.0), Source::own(submitted_port))
         };
-        self.tables[t.index()].plans[r.index()].props = response::Props {
+        let plan = &mut self.tables[t.index()].plans[r.index()];
+        plan.props = response::Props {
             response: live,
             submitted,
             value,
             creditAchieved: Source::absent(),
         }
         .into_vec();
+        // A boolean input's response is a boolean where it is named
+        // (`$a.currentResponses.bi`, #3688), as a boolean answer is.
+        if matches!(response, ResponseKind::Boolean(_)) {
+            plan.reads_as = Some(Role::BooleanValue.ty());
+        }
     }
 
     /// Plans answer `e`'s implicit input, which outlining made.

@@ -730,9 +730,13 @@ impl RequestEngine<'_> {
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
-                        SymKind::NumberAsMath { writes: true }
+                        SymKind::NumberAsMath { writes: true, .. }
                     ) =>
                 {
+                    let SymKind::NumberAsMath { symbolic, .. } = self.program.syms[s.index()].kind
+                    else {
+                        unreachable!("matched above")
+                    };
                     let input = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");
                     let v = if d.is_nan() {
@@ -744,6 +748,15 @@ impl RequestEngine<'_> {
                         if v != self.cells[input.index()] {
                             produced.write(input, v);
                         }
+                        true
+                    } else if symbolic
+                        && !d.is_nan()
+                        && !self.sym.engine.is_blank(Handle::from_value(d))
+                    {
+                        // A coordinate takes a math that is no number as a
+                        // symbolic number (ADR 0139, #3441).
+                        produced
+                            .write(input, crate::program::symbolic(Handle::from_value(d).get()));
                         true
                     } else {
                         false

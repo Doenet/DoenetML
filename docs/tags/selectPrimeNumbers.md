@@ -198,7 +198,6 @@ expectedFailures:
             - "after the load (variant 7): shows"
             - "after the load (variant 8): shows"
             - 'unexpected error cells-unsupported at "<selectPrimeNumbers name=\"s\"'
-            - 'unexpected error cells-boxed-referent at "<sort>$s</sort>"'
 ```
 
 ```yaml case
@@ -234,8 +233,9 @@ expectedFailures:
         ref: "#3222, #3906"
         reason: "no info that variants may repeat, and none at an index past this variant's count"
         fails:
-            - 'no info at "<select name=\"n\">'
             - 'after the load (variant 1): no info at "$s[2]"'
+            - 'after the load (variant 1): unexpected info doenet-i0023 at "<selectPrimeNumbers name=\"s\" to=\"30\" numToSelect=\"$n\"/>"'
+            - 'after step 1 (load) (variant 1): unexpected info doenet-i0023 at "<selectPrimeNumbers name=\"s\" to=\"30\" numToSelect=\"$n\"/>"'
 ```
 
 ```yaml case
@@ -260,11 +260,6 @@ expectedFailures:
         reason: "one info in the document, at its first such selection only"
         fails:
             - 'no info at "<selectPrimeNumbers numToSelect=\"2\" from=\"1020\" to=\"1034\"'
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'no info at "<selectPrimeNumbers numToSelect=\"2\"'
 ```
 
 ```yaml case
@@ -487,8 +482,6 @@ expectedFailures:
             - "after step 1 (typeMath): q shows"
             - "after step 1 (typeMath): r shows"
             - "after step 2 (typeMath): r shows"
-            - 'unexpected error cells-unknown-prop at "$ex.list"'
-            - 'unexpected error cells-banned at "<samplePrimeNumbers name=\"s\" to=\"10000\" numSamples=\"$n\"/>"'
 ```
 
 ```yaml case
