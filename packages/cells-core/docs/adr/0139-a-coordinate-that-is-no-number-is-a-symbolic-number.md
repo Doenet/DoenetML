@@ -26,11 +26,18 @@ every document.
    `0x7ffa` in the high bits, the handle in the low 32). To everything
    that computes it is a NaN. A moved cell keeps its bits, so an alias,
    a `Copy`, a `Shown`, a `BlankTo` and a `ZeroTo` pass it on.
-2. **No operator makes one by accident.** Arithmetic keeps a NaN
-   operand's payload on most hardware, so `a + 1` would read as `a`. The
-   program clears it from every scalar operator's value but those of
-   (1), and from every vector operator's (`Op::eval`, `eval_vec`): a
-   value computed from a symbolic number is the plain NaN.
+2. **No operator makes one by accident: no arithmetic result carries a
+   payload.** Arithmetic may keep a NaN operand's payload (x86 does) or
+   give any payload (wasm32 may), so `a + 1` could read as `a`. Nothing
+   relies on what the hardware does: the program clears every value an
+   operator computes, forward and inverse, to the plain NaN where it is a
+   symbolic number. That is every scalar operator's value and inverse but
+   those of (1) (`Op::eval`, `Op::invert`), every vector operator's
+   values and requests (`eval_vec`, the tick's vector inversion), and
+   every symbolic instruction's values but the coordinate's
+   (`step_sym`). `cells-wasm/tests/symbolic_number.rs` checks it on
+   x86 and on wasm32 in CI: every scalar operator with a symbolic input
+   in each place, and a document's operators of each kind.
 3. **Made only for a coordinate.** The compile records the
    expressions written as coordinates (`Plans::coord_exprs`,
    `plan_coord`); the build makes a symbolic constant only of those. A
@@ -46,6 +53,13 @@ every document.
    has them.
 5. **`differs`** tells two symbolic numbers apart by their handles, so a
    coordinate that changes from `a` to `b` propagates.
+6. **Saved state.** A JSON number cannot hold a NaN's payload, and a
+   handle means nothing after a reload. A symbolic number in a touched
+   cell is saved as the math it stands for, under its own kind `"s"`
+   (its text, or its tree where text can't say it, as a math is saved),
+   and restored as a symbolic number of that math. State another
+   release saved is refused anyway, so the new kind breaks no old state.
+   A coordinate never touched comes back from its default.
 
 ## Consequences
 

@@ -2026,13 +2026,18 @@ item that writes its own value decides for itself. A reference takes the attribu
 decides.
 
 This holds for `fixed`, `fixLocation`, `disabled`, `hide`, `styleNumber`, the display settings
-(`displayDigits`, `displayDecimals`, `padZeros`, …), `draggable`, and `maxNumAttempts` and
+(`displayDigits`, `displayDecimals`, `padZeros`, …; a container's replace only the usual default,
+INHERITANCE-1.8), `draggable`, and `maxNumAttempts` and
 `disableAfterCorrect`, which pass to every answer inside (ANSWERS-1.4, #3221); a section's
 `maxNumAttempts` also still limits its section-wide check work. A container is any tag whose
 content can hold what the attribute acts on: for `disabled`, any tag that can hold an input or a
 button (`<div>`, `<p>`, `<span>`, `<li>`, `<section>`, `<problem>`, `<group>`, …); a `<group>` or
 `<repeat>` counts too. For a reference, the order is: written on the reference, then written on its
-source, then the container the reference sits in. So in
+source, then the container the reference sits in. For the display settings of an entry of a list,
+what is written on the list comes between the reference and its source: written on the entry, then
+written on the list, then what its source brings (its written setting, or a tag's own digits),
+then the container around the list (LISTS-1.5). So
+in
 `<text name="t" styleNumber="2">a</text><group styleNumber="3"><text extend="$t"/></group>` the
 extend has style 2, and with no `styleNumber` on `t` it has style 3.
 
@@ -2067,7 +2072,10 @@ What follows from the rule for each attribute:
 - Through a reference, attribute by attribute: INHERITANCE-2.4.
 
 A list's own attributes act on its entries as a container's do: they fill in what an entry's source
-doesn't set, and never override or clear it. To set an attribute on many components at once, write
+doesn't set, and never override or clear it. The display settings are the exception: for them,
+what is written closest to where the value is shown wins, so what a list writes decides over what an
+entry's value brings (its source's written setting, or a tag's own digits), and what is written on
+the entry itself decides over the list (LISTS-1.5 item 5). To set an attribute on many components at once, write
 a reference to each with the attribute on it, as a `<repeat>` of extends; a shorter form waits until
 authors ask for one.
 
@@ -2934,16 +2942,21 @@ steps:
 ```
 
 ```yaml case
-name: hide on a repeat hides every iteration, which still follow the for
+name: hide on a repeat hides every iteration, which still follow the for, and one hidden from the load shows them as they are then
 doenetML: |
-    <booleanInput name="h"/><mathInput name="n" prefill="2"/>
+    <booleanInput name="h"/><booleanInput name="h2" prefill="true"/><mathInput name="n" prefill="2"/>
     <setup><sequence name="s" length="$n"/></setup>
     <p>r: <repeat hide="$h" for="$s" valueName="a">hi$a</repeat></p>
-expect: { shows: "[false] [2] r: hi1, hi2" }
+    <p>q: <repeat hide="$h2" for="$s" valueName="a">ho$a</repeat></p>
+expect: { shows: "[false] [true] [2] r: hi1, hi2 q:" }
 steps:
-    - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [2] r:" } }
-    - { do: typeMath, name: n, value: "3", expect: { shows: "[true] [3] r:" } }
-    - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [3] r: hi1, hi2, hi3" } }
+    - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [true] [2] r: q:" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[true] [true] [3] r: q:" } }
+    - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [true] [3] r: hi1, hi2, hi3 q:" } }
+    - { do: setBoolean, name: h2, value: false, expect: { shows: "[false] [false] [3] r: hi1, hi2, hi3 q: ho1, ho2, ho3" } }
+    - { do: setBoolean, name: h2, value: true, expect: { shows: "[false] [true] [3] r: hi1, hi2, hi3 q:" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[false] [true] [1] r: hi1 q:" } }
+    - { do: setBoolean, name: h2, value: false, expect: { shows: "[false] [false] [1] r: hi1 q: ho1" } }
 ```
 
 ```yaml case
@@ -4952,19 +4965,14 @@ expectedFailures:
 ```yaml case
 name: a prime selection's hide may follow a value, and a reference to it is hidden with it
 doenetML: |
-    <booleanInput name="h"/>
-    <p><selectPrimeNumbers name="c" from="5" to="5" hide="$h"/> <selectPrimeNumbers name="d" from="7" to="7" hide/></p>
+    <booleanInput name="h"/><booleanInput name="h2" prefill="true"/>
+    <p><selectPrimeNumbers name="c" from="5" to="5" hide="$h"/> <selectPrimeNumbers name="d" from="7" to="7" hide="$h2"/></p>
     <p>$c $d</p>
-expect: { shows: "[false] 5 5" }
+expect: { shows: "[false] [true] 5 5" }
 steps:
-    - do: setBoolean
-      name: h
-      value: true
-      expect: { shows: "[true]" }
-    - do: setBoolean
-      name: h
-      value: false
-      expect: { shows: "[false] 5 5" }
+    - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [true]" } }
+    - { do: setBoolean, name: h2, value: false, expect: { shows: "[true] [false] 7 7" } }
+    - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [false] 5 7 5 7" } }
 ```
 
 ```yaml case
@@ -5580,7 +5588,14 @@ expectedFailures:
 **Rule.** A value shown directly keeps its source's `displayDigits` and the other display settings:
 `$n`, `<number>$n</number>`, an extend, and a property such as `$P.x`. An operand inside an
 expression takes the settings of the component it is in. A container's display settings pass down
-to every math and number inside it, at every level (INHERITANCE-1.5). A `<math>`'s
+to every math and number inside it, at every level (INHERITANCE-1.5), but replace only the usual
+default: what the value brings with it, its source's written setting or a tag's own digits (what a
+`<round>` rounds to, a math input's 10 digits), comes first, so `<document displayDigits="4">` leaves
+`<round numDigits="6">` and a math input's digits alone. Outside a list, a value's display settings
+come from the first of these that applies: what is written on the component, an extend included;
+what the value brings; what is written on a container around it; the usual default. In a list, what
+the list writes comes after what is written on the item and before what the value brings
+(LISTS-1.5 item 5). A `<math>`'s
 `splitSymbols`, `functionSymbols` and `parseScientificNotation`, which say how it reads its text,
 pass down the same way to a `<math>` written inside it; its `format` doesn't. Its `splitSymbols` and
 `functionSymbols` also apply to a text read in it, and to a text read in a `<math>` they pass down
@@ -5593,6 +5608,7 @@ source writes ahead of the container the reference sits in.
 | `<number name="n" displayDigits="2">3.14159</number><p>$n</p><number extend="$n"/><p>$n.value</p>` | shows `3.1 3.1 3.1 3.1` |
 | `<number name="n" displayDigits="2">3.14159</number><number displayDigits="4">$n+1</number>` | shows `3.1 4.142` |
 | `<section displayDigits="3"><number name="n">3.14159</number><number name="m" displayDigits="2">2.71828</number><p>$m</p></section>` | shows `3.14 2.7 2.7` |
+| `<mathInput name="mi" prefill="3.14159265"/><section displayDigits="2"><p><round numDecimals="4">3.14159265</round> $mi <number>3.14159265</number></p></section>` | shows `[3.14159265] 3.1416 3.14159265 3.1` |
 | `<math name="m" displayDigits="2">8.5203</math><p><math extend="$m"/> <math extend="$m.value"/> <math extend="$m.value" displayDigits="5"/> $m <math>$m</math></p>` | shows `8.5 8.5 8.5 8.5203 8.5 8.5` |
 | `<number name="d" padZeros>8</number><p><number extend="$d.value"/> <number copy="$d.value"/> <number copy="$d.value" padZeros="false"/></p>` | shows `8.00 8.00 8.00 8`: the extend and the copy of the value keep `padZeros`, and one written there wins |
 | `<math splitSymbols="false"><math>xyz</math></math><math splitSymbols="false"><math splitSymbols>xyz</math></math><math format="latex">2+<math>sqrt(4)</math></math>` | shows `xyz x y z 2 + √4`: the first `xyz` is one symbol |
@@ -5605,7 +5621,9 @@ takes that value's settings: VALUES-2.1.
 **Status.** Known violations: #3214 (a container doesn't pass display settings down: on a
 `<section>` they are attributes the tag doesn't have); #4049 (a math's `splitSymbols` and
 `functionSymbols` don't apply to a text it reads); #4277 (the cells core: a list of maths doesn't
-give its display settings to its entries); #4283 (both cores: an extend of a list overrides an
+give its display settings to its entries); #4657 and #4658 (in a list, the usual default digits win
+over what a value brings: a tag's own digits on both cores, and its source's written setting on
+the cells core, LISTS-1.5); #4283 (both cores: an extend of a list overrides an
 entry's own display settings, LISTS-1.5).
 
 **Cases.**
@@ -5633,6 +5651,25 @@ expectedFailures:
         reason: "displayDigits on a <section> is an invalid attribute"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"3\""'
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: a section's displayDigits doesn't change a round's or a math input's own digits, and passes to a number with none
+doenetML: <mathInput name="mi" prefill="3.14159265"/><section displayDigits="2"><p name="a"><round numDecimals="4">3.14159265</round> $mi <number>3.14159265</number></p></section>
+expect: { showsOf: [{ name: a, shows: "3.1416 3.14159265 3.1" }] }
+expectedFailures:
+    js:
+        ref: "#3214"
+        reason: "displayDigits on a <section> is an invalid attribute: the number shows 3.14"
+        fails:
+            - "after the load: a shows"
+            - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"2\""'
+    cells:
+        ref: "#3214"
+        reason: "the section's displayDigits doesn't reach the number: 3.14"
+        fails:
+            - "after the load: a shows"
 ```
 
 ```yaml case
@@ -5921,13 +5958,6 @@ expectedFailures:
     js:
         ref: "#3636"
         reason: "split before every capital, some words lowercased: A B Cdef, a b c, x2 go"
-        fails:
-            - "after the load: $ABCdef.label is"
-            - "after the load: $aBC.label is"
-            - "after the load: $x2Go.label is"
-    cells:
-        ref: "#2984"
-        reason: "a run of capitals, and a digit, aren't split as the current core splits them"
         fails:
             - "after the load: $ABCdef.label is"
             - "after the load: $aBC.label is"

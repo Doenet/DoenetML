@@ -95,6 +95,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("extrapolateForward", Is(C::Boolean)),
     ("feedbackText", Is(C::Text)),
     ("filled", Is(C::Boolean)),
+    ("focused", Is(C::Boolean)),
     ("flipFunction", Is(C::Boolean)),
     ("forceFullCheckWorkButton", Is(C::Boolean)),
     ("forceNumeric", Is(C::Boolean)),
@@ -455,7 +456,6 @@ impl ComponentType {
             | ListItem
             | DisplayMath
             | NumberedDisplayMath
-            | SideBySide
             | Stack
             | Row
             | Legend
@@ -710,6 +710,16 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
+            // Its layout as resolved, in percent of the row (#3001).
+            SideBySide => &[
+                ("widths", ListOf(Number)),
+                ("vAligns", ListOf(Text)),
+                ("margins", ListOf(Number)),
+                ("margin1", Is(Number)),
+                ("margin2", Is(Number)),
+                ("gapWidth", Is(Number)),
+                ("absoluteMeasurements", Is(Boolean)),
+            ],
             AxisLabel => &[("value", Is(Text)), ("hasLatex", Is(Boolean))],
             // Its content read as math, and whether its row is a header.
             Cell => &[
@@ -1070,8 +1080,6 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
-                // Whether one of its inputs has focus.
-                ("focused", Is(Boolean)),
                 ("numSubmittedResponses", Is(Integer)),
                 ("numResponses", Is(Integer)),
                 // `creditByAttempt` (#3760).
@@ -1090,6 +1098,10 @@ impl ComponentType {
                 ("response", ByElement),
                 ("submitted", ByElement),
                 ("value", ByElement),
+                // A list of texts marked isResponse, its entries live and
+                // as submitted (#3668).
+                ("responseEntries", ListOf(Text)),
+                ("submittedEntries", ListOf(Text)),
             ],
             Award => &[
                 ("awarded", Is(Boolean)),

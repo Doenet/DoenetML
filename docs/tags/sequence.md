@@ -819,6 +819,41 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a value written into an entry is gone once the length is invalid and valid again
+doenetML: |
+    <mathInput name="n" prefill="3"/>
+    <p><sequence name="s" length="$n" fixed="false"/></p>
+    <mathInput name="mi" bindValueTo="$s[3]"/>
+expect: { shows: "[3] 1, 2, 3 [3]" }
+steps:
+    - { do: typeMath, name: mi, value: "10", expect: { shows: "[3] 1, 2, 10 [10]" } }
+    - do: typeMath
+      name: n
+      value: x
+      expect:
+          shows: "[x] []"
+          diagnostics:
+              - { level: info, marks: length="$n" }
+              - { level: info, marks: "$s[3]" }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] 1, 2, 3 [3]" } }
+expectedFailures:
+    js:
+        ref: "#3798, #3395"
+        reason: "the info for the length marks the whole tag and stays once the length is valid, and an index the shrunk sequence no longer reaches has no info"
+        fails:
+            - 'after step 2 (typeMath): no info at "length=\"$n\""'
+            - 'after step 2 (typeMath): no info at "$s[3]"'
+            - 'unexpected info doenet-i0012 at "<sequence name=\"s\" length=\"$n\" fixed=\"false\"/>"'
+    cells:
+        ref: "#3799, #3798, #3949"
+        reason: "a written value isn't taken, there is no info for the length, and the info at an index whose list may be shorter is decided at load and stays"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - 'after step 2 (typeMath): no info at "length=\"$n\""'
+            - 'unexpected info doenet-i0054 at "$s[3]"'
+```
+
+```yaml case
 principle: DIAGNOSTICS-2.8
 name: a blank parameter, written or from an empty number, is ignored, with a warning at it
 doenetML: |

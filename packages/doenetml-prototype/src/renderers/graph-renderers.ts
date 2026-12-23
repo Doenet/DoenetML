@@ -9,6 +9,7 @@ import { AngleInGraph } from "./doenet/graph-angle";
 import { CircleInGraph } from "./doenet/graph-circle";
 import { CobwebPolylineInGraph } from "./doenet/graph-cobweb-polyline";
 import { FieldInGraph } from "./doenet/graph-field";
+import { ImageInGraph } from "./doenet/graph-image";
 import { LegendInGraph } from "./doenet/graph-legend";
 import { LineInGraph } from "./doenet/graph-line";
 import { LineSegmentInGraph } from "./doenet/graph-line-segment";
@@ -36,6 +37,7 @@ export const GRAPH_RENDERERS = {
     CircleInGraph,
     CobwebPolylineInGraph,
     FieldInGraph,
+    ImageInGraph,
     LegendInGraph,
     LineInGraph,
     LineSegmentInGraph,

@@ -232,6 +232,51 @@ doenetML: |
 expect: { shows: "[1: 5], [2: 5] 2" }
 ```
 
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: a repeat over a repeat of points follows it as its count changes, and an index past the end of either is an info
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <setup><sequence name="s" length="$n"/></setup>
+    <p><repeat name="m1" for="$s" valueName="k"><point name="pt">($k, 2$k)</point></repeat></p>
+    <p><repeat name="m2" for="$m1" valueName="q"><point name="pt">($q.x^2, $q.y^2)</point></repeat></p>
+    <p>$m2[2]|$m2[2].pt|$m1[2].pt</p>
+expect:
+    shows: "[0] ＿|＿|＿"
+    diagnostics:
+        - { level: info, marks: "$m2[2]" }
+        - { level: info, marks: "$m2[2].pt" }
+        - { level: info, marks: "$m1[2].pt" }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] (1,2), (2,4) (1,4), (4,16) (4,16)|(4,16)|(2,4)" } }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          shows: "[1] (1,2) (1,4) ＿|＿|＿"
+          diagnostics:
+              - { level: info, marks: "$m2[2]" }
+              - { level: info, marks: "$m2[2].pt" }
+              - { level: info, marks: "$m1[2].pt" }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] (1,2), (2,4), (3,6) (1,4), (4,16), (9,36) (4,16)|(4,16)|(2,4)" } }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past the end is a warning, w0181, not an info, and stays after the repeats grow past it"
+        fails:
+            - 'no info at "$m2[2]"'
+            - 'no info at "$m2[2].pt"'
+            - 'no info at "$m1[2].pt"'
+            - "unexpected warning doenet-w0181"
+    cells:
+        ref: "#4642"
+        reason: "an index past the end of a repeat over a sequence whose length reads an input gives no info"
+        fails:
+            - 'no info at "$m2[2]"'
+            - 'no info at "$m2[2].pt"'
+            - 'no info at "$m1[2].pt"'
+```
+
 ### repeat.type: `type` says how to read literal text in `for`, and types every item when written
 
 **Statement.** Literal text in `for` is read as maths unless `type` says otherwise (TYPES-2.6): with
@@ -379,12 +424,16 @@ expect:
 
 ```yaml case
 principle: REPEATS-2.1
-name: a group of several and a literal are content and a math
-doenetML: <setup><group name="g"><point>(1,2)</point><number>3</number></group></setup><p><repeat for="$g 3" valueName="v">[$v]</repeat></p>
+name: a group of several and a literal are content and a math, and so is a group of two numbers among numbers
+doenetML: |
+    <setup><group name="g"><point>(1,2)</point><number>3</number></group><group name="g2"><number>3</number><number>4</number></group></setup>
+    <p><repeat for="$g 3" valueName="v">[$v]</repeat></p>
+    <p><repeat for="1 $g2 5" valueName="v"><number>$v^2</number></repeat></p>
 expect:
-    shows: "⟦e0081⟧"
+    shows: "⟦e0081⟧ ⟦e0081⟧"
     diagnostics:
         - { level: error, marks: for="$g 3", code: doenet-e0081 }
+        - { level: error, marks: for="1 $g2 5", code: doenet-e0081 }
 ```
 
 ### repeat.num-items: `numItems` is the number of iterations
@@ -1545,6 +1594,14 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at a binding from outside the repeat to a generated value: the refuse analysis can't tell an iteration (`$r[2]`) from one past the end (`$r[3]`), so it warns at neither; the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
+            - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
@@ -1664,15 +1721,4 @@ expect: { shows: "[] [answer] 0" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: { shows: "[x] [answer] 0" } }
     - { do: submit, name: a, expect: { shows: "[x] [answer] 2" } }
-expectedFailures:
-    cells:
-        ref: "#3715"
-        reason: "a repeat inside a when is refused: the answer is an error box, and submitting it throws"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
-            - 'after step 2 (submit): shows'
-            - 'after step 2 (submit): unexpected error doenet-w0104 at "$v"'
 ```

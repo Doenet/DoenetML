@@ -763,6 +763,26 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
 ```
 
+```yaml case
+name: a collect with no componentType written in a list is an error at the collect, and nothing more at the list
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <group name="g"><math>1</math></group>
+    <p>[<list>  <collect from="$g"/></list>]</p>
+expect:
+    shows: "1 [⟦e0252⟧]"
+    diagnostics:
+        - { level: error, marks: <collect from="$g"/>, code: doenet-w0252 }
+expectedFailures:
+    js:
+        ref: "#3872"
+        reason: "a collect with no componentType is a warning (w0252), not an error, and shows no box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<collect from=\"$g\"/>"'
+            - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
+```
+
 ### collect.gathers-nothing: a collect the DoenetML shows can gather nothing is a warning
 
 **Statement.** A collect that, by the DoenetML alone, can gather nothing does nothing, so it is a

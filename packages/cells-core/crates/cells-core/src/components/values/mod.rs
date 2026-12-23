@@ -394,6 +394,18 @@ fn entry_wire(
                         let tree = crate::sym::Engine::new()
                             .parse_tree_as(text.trim(), opts.as_ref())
                             .ok();
+                        // A relation is no given math (`x=1`): read as a
+                        // `<math>` reads its text, an expression of its
+                        // own, which no write changes (ANSWERS-1.8).
+                        if tree.is_none()
+                            && let Some(expr) = ctx.entry_math(&ListEntry::Text(k, text.clone()))
+                        {
+                            return Source::sym_expr(
+                                expr,
+                                Post::None.with_shapes(false, intervals),
+                            )
+                            .into();
+                        }
                         Wire::given_math(
                             id,
                             tree.map(|t| if intervals { t.intervals() } else { t }),
@@ -970,8 +982,14 @@ pub mod response {
         flags: [internal, owned],
         renders: Never,
         roles: [Response],
-        submit: Copies(response, submitted),
+        submit: Copies(response, submitted, responseEntries, submittedEntries),
         default_prop: value,
+        // A list of texts marked isResponse (#3668): its
+        // entries, live and as submitted, one cell each; `response` and
+        // `submitted` are then the entries joined. Empty otherwise.
+        sequence: [responseEntries, submittedEntries]
+            quiet [responseEntries, submittedEntries]
+            written [submittedEntries],
         props {
             response: by_planner { read_by_action },
             // A submit writes it (its answer's `submitAnswer`).
@@ -985,10 +1003,13 @@ pub mod response {
     }
 
     /// `submit`, which its answer's submit calls: copies the live response
-    /// into the submitted cell.
+    /// into the submitted cell, and its entries, if it has any, entry by
+    /// entry.
     fn submit(view: &crate::document::ActionView<'_>, _args: &[f64]) -> Vec<crate::tick::Request> {
         let at = Props::AT;
-        vec![view.request(at.submitted, view.value(at.response))]
+        let mut requests = vec![view.request(at.submitted, view.value(at.response))];
+        requests.extend(view.copy_sequence(0, 1));
+        requests
     }
 }
 

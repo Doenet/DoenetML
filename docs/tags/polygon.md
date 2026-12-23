@@ -832,12 +832,6 @@ steps:
           renders:
               g1.free: { coords: [1, 1] }
               g1.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
-expectedFailures:
-    cells:
-        ref: "#4388"
-        reason: "a drag of the polygon throws in the core API adapter"
-        fails:
-            - "after step 2 (drag): TypeError: Cannot read properties of undefined (reading 'length')"
 ```
 
 ```yaml case
@@ -903,12 +897,6 @@ steps:
               g1.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
               g2.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
               g3.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
-expectedFailures:
-    cells:
-        ref: "#4388"
-        reason: "a drag of the polygon throws in the core API adapter"
-        fails:
-            - "after step 3 (drag): TypeError: Cannot read properties of undefined (reading 'length')"
 ```
 
 ### polygon.rigid: `rigid` and `preserveSimilarity` keep its shape
