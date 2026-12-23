@@ -219,6 +219,16 @@ impl<'a> SourceReader<'a> {
             .map_or(&[], Vec::as_slice)
     }
 
+    /// The references to the entries response `r` of template `t` records,
+    /// for a list of texts marked isResponse (#3668).
+    pub(in crate::compile) fn entry_response(
+        &self,
+        t: TemplateId,
+        r: ElemId,
+    ) -> Option<&'a [RefId]> {
+        self.settled.entry_responses.get(&(t, r)).map(Vec::as_slice)
+    }
+
     /// The `<repeat>`s written in a `<considerAsResponses>` of answer `e`
     /// of template `t` (#3680): each repeat, its body template, and the
     /// references its body makes, each with its response there.

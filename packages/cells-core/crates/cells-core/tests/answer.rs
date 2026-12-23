@@ -1434,3 +1434,28 @@ fn a_repeat_is_response_in_a_when_is_a_response_per_iteration() {
     doc.submit(a);
     assert_eq!(common::text(&doc, "n"), "2");
 }
+
+/// A `<list type="text" isResponse>` of references in a when is one
+/// response holding its entries: `$a.submittedResponse[k]` is entry k as
+/// submitted, missing until a submit (#3668).
+#[test]
+fn a_text_list_marked_is_response_is_one_response_of_its_entries() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<textInput name="ti1" prefill="hello"/><textInput name="ti2" prefill=" there "/>
+        <answer name="a"><award matchPartial><when><list type="text" isResponse>$ti1 $ti2</list> = <list type="text">hello there</list></when></award></answer>
+        <p name="p">$a.numSubmittedResponses|$a.submittedResponse[2]|$a.currentResponse[1]|$a.creditAchieved</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells") || d.code.starts_with("doenet-e")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "0|＿|hello|0");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "1| there |hello|1");
+}
