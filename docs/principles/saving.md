@@ -963,12 +963,6 @@ steps:
     - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [graph] 1" } }
     - { do: drag, name: P, to: [2, 0], expect: { shows: "[4] [graph] [4] 4 1" } }
     - { do: reload, expect: { shows: "[4] [graph] [4] 4 4" } }
-expectedFailures:
-    cells:
-        ref: "#4433"
-        reason: "the copy starts from the source's prefill"
-        fails:
-            - "after step 2 (drag): shows"
 ```
 
 ```yaml case
@@ -982,12 +976,6 @@ expect: { shows: "[a] a" }
 steps:
     - { do: editText, name: ti, value: b, expect: { shows: "[b] [b] b a" } }
     - { do: reload, expect: { shows: "[b] [b] b b" } }
-expectedFailures:
-    cells:
-        ref: "#4433"
-        reason: "the copy starts from the source's prefill, with an empty box, and is empty after the reload"
-        fails:
-            - "after step 1 (editText): shows"
 ```
 
 ```yaml case
@@ -1003,9 +991,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#4436"
-        reason: "the condition and the repeat's length don't follow the edit, and the repeat enters it"
+        reason: "content made as the reader types enters the edit of the input typed into"
         fails:
-            - "after the load: shows"
             - "after step 1 (editMath): shows"
 ```
 
@@ -1137,15 +1124,6 @@ steps:
       expect:
           shows: "[4] [graph] [4] 4"
           references: [{ ref: $mi.disabled, value: true }]
-expectedFailures:
-    cells:
-        ref: "#4433"
-        reason: "the copy starts from the prefill, so mi isn't disabled until a reload, and the reload disables it"
-        fails:
-            - "after step 2 (drag): shows"
-            - "after step 2 (drag): $mi.disabled is"
-            - "after a save and reload: <document> (the document's child 1)'s child 1 is"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case

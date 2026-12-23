@@ -3276,12 +3276,6 @@ expect: {}
 steps:
     - { do: typeMath, name: a, value: "1, 2", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1, 2" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a chooser of several in an answer adds a plain input"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case

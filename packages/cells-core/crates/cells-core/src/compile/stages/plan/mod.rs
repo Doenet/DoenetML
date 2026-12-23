@@ -1242,6 +1242,12 @@ impl<'a> Planning<'a> {
             {
                 return Ok(ElemShape::ExtendProp(p));
             }
+            // A repeat rebuilt in a copy of a container (COPIES-1.10) whose
+            // count its own record gives, read where it sits, is its own:
+            // a copy of the container follows its own count (#4645).
+            if self.rd.rebuilt_counts_its_own(t, e) {
+                return Ok(ElemShape::ByType(None));
+            }
             if row.source != NodeId::NONE && row.extend.is_some() {
                 // A `<repeat for>` plans its item by its machinery, as a
                 // written extend of one does; any other aliases the

@@ -7568,13 +7568,6 @@ steps:
               ans: { checkWork: { state: partial, percent: 50 } }
               ci: { correctness: correct }
               mi: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#2995, #3879"
-        reason: "parked, a design call (ADR 0098): a choice input's forAnswer makes its value a response the whens read, not an input of the answer (outline/answer.rs), so no answer reads ci and neither input is colored; tying that value response back to its input changes how an answer outlines responses"
-        fails:
-            - "after step 3 (submit): renders ci: correctness"
-            - "after step 3 (submit): renders mi: correctness"
 ```
 
 ```yaml case
@@ -8557,13 +8550,6 @@ steps:
               mi2: { correctness: none }
               ans3: { checkWork: { state: submitted } }
               mi3: { correctness: none }
-expectedFailures:
-    cells:
-        ref: "#3879"
-        reason: "an input outside its answer is never colored"
-        fails:
-            - "after step 1 (submit): renders mi1: correctness"
-            - "after step 3 (submit): renders mi1: correctness"
 ```
 
 ```yaml case
@@ -9387,12 +9373,11 @@ steps:
               mi2: { correctness: incorrect }
 expectedFailures:
     cells:
-        ref: "#3877, #3879"
-        reason: "each input is colored by its own answer's credit, not the section's (#3877), and an input written elsewhere with forAnswer isn't colored (#3879)"
+        ref: "#3877"
+        reason: "each input is colored by its own answer's credit, not the section's"
         fails:
             - "after step 2 (submit): renders mi1: correctness"
             - "after step 2 (submit): renders mi2: correctness"
-            - "after step 5 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9434,12 +9419,11 @@ steps:
               mi2: { correctness: incorrect }
 expectedFailures:
     cells:
-        ref: "#3877, #3879"
-        reason: "each input is colored by its own answer's credit, not the document's (#3877), and an input written elsewhere with forAnswer isn't colored (#3879)"
+        ref: "#3877"
+        reason: "each input is colored by its own answer's credit, not the document's"
         fails:
             - "after step 2 (submit): renders mi1: correctness"
             - "after step 2 (submit): renders mi2: correctness"
-            - "after step 5 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
