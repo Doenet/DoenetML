@@ -3063,6 +3063,32 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: [ATTRIBUTES-1.1, VALUES-1.4]
+name: a convertBoolean written empty, on a number or on a copy, is read as not written, with a warning
+doenetML: |
+    <setup><boolean name="b">true</boolean><number name="k" convertBoolean/></setup>
+    <p name="p"><number convertBoolean="">$b</number>|<number copy="$k" convertBoolean="">$b</number>|<number convertBoolean>$b</number></p>
+expect:
+    showsOf: [{ name: p, shows: "＿|1|1" }]
+    diagnostics: [{ level: warning, marks: 'convertBoolean=""' }, { level: warning, marks: 'convertBoolean=""' }, { level: warning, marks: $b }]
+expectedFailures:
+    js:
+        ref: "#4483, #3210"
+        reason: 'convertBoolean="" is read as false, with no warning, and a number of a blank is NaN'
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "convertBoolean=\"\""'
+            - 'after the load: unexpected warning doenet-w0203 at "$b"'
+    cells:
+        ref: "#4588"
+        reason: 'convertBoolean="" is read as true, with no warning'
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "convertBoolean=\"\""'
+            - 'after the load: no warning at "$b"'
+```
+
+```yaml case
 principle: INHERITANCE-1.5
 name: a styleNumber that isn't a number is an error, read as not written
 doenetML: |
