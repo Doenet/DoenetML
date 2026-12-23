@@ -487,11 +487,12 @@ impl ComponentType {
             | SampleRandomNumbers
             | SelectPrimeNumbers
             | SamplePrimeNumbers
-            | SampleMultivariateRandomNumber => ListOf(Number),
+            | SampleMultivariateRandomNumber
+            | CappedNumberList => ListOf(Number),
             MathList | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax
-            | Differences | MatrixRow | MatrixColumn => ListOf(Math),
-            TextList => ListOf(Text),
-            BooleanList => ListOf(Boolean),
+            | Differences | MatrixRow | MatrixColumn | CappedMathList => ListOf(Math),
+            TextList | CappedTextList => ListOf(Text),
+            BooleanList | CappedBooleanList => ListOf(Boolean),
             PointList | Intersection => ListOf(Point),
             IntervalList => ListOf(Interval),
             // Indices and counts (ADR 0078).

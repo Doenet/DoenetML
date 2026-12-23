@@ -81,11 +81,11 @@ impl Document {
                 if let Some(v) = self.own_style_number(r, &mut reads) {
                     // Style 0 draws no graphics: a 0 written on what draws
                     // in a style's colors, or around it, is read as if it
-                    // weren't written (INHERITANCE-1.5).
-                    if v == 0.0 && graphical {
-                        break;
+                    // weren't written (INHERITANCE-1.5): a copy's source's
+                    // is read next.
+                    if v != 0.0 || !graphical {
+                        return (v, reads);
                     }
-                    return (v, reads);
                 }
                 k = self.components.referent(r);
             }
@@ -101,7 +101,11 @@ impl Document {
         {
             reads.push(cell);
             let v = self.cells[cell.index()];
-            return (!v.is_nan()).then_some(v.round());
+            // A value of its own; with none (a literal, or none written,
+            // where it is planned as none), the attribute as written.
+            if !v.is_nan() {
+                return Some(v.round());
+            }
         }
         let text = self.attr_text(k, "styleNumber")?;
         text.trim()

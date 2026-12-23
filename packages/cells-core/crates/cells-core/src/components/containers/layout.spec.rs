@@ -84,4 +84,13 @@ spec! {
         request { "b.value" = 0 }
         expect { "t.tableName" = "Table", "u.tableName" = "Table 1" }
     }
+
+    // An extend of a table, even one that writes nothing, is a table of
+    // its own in the count, as a copy is (#3001).
+    case "an extend of a table takes a number of its own" {
+        doenet r#"<table name="t"><title>Data</title><tabular><row><cell>1</cell></row></tabular></table>
+                  <table name="u" extend="$t"/><table name="w" copy="$t"/>
+                  <text name="a">$t.tableName|$u.tableName|$u.title|$w.tableName</text>"#;
+        expect { "a.value" = "Table 1|Table 2|Data|Table 3" }
+    }
 }

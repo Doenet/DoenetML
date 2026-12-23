@@ -452,12 +452,6 @@ expect:
         - { ref: $w.title, value: Data }
         - { ref: $w.tableName, value: Table 3 }
         - { ref: $v.tableName, value: Table 5 }
-expectedFailures:
-    cells:
-        ref: "#3001"
-        reason: "an extend of a table has its source's number, not one of its own"
-        fails:
-            - "after the load: $u.tableName is"
 ```
 
 ```yaml case
