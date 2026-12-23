@@ -407,7 +407,7 @@ impl ComponentType {
         use ComponentType::*;
         match self {
             Document => &[("title", Is(Text))],
-            Tabular => &[("width", Is(Text))],
+            Tabular | Col => &[("width", Is(Text))],
             P
             | Error
             | Hint
@@ -473,7 +473,6 @@ impl ComponentType {
             | Pretext
             | Article
             | Book
-            | Col
             | Page
             | CascadeMessage
             | Group

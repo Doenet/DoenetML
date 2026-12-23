@@ -51,4 +51,16 @@ spec! {
         request { "n.value" = 5 }
         expect { "s.numRows" = 6 }
     }
+
+    // A column's width as the current core writes a size; blank unwritten.
+    case "the width written on a column is its property" {
+        doenet r#"<spreadsheet><column name="c" width="35%"><cell>x</cell></column><column name="d" width="40"/><column name="e"/></spreadsheet>
+                  <text name="t">$c.width|$d.width|$e.width</text>"#;
+        expect { "t.value" = "35%|40px|" }
+    }
+
+    case "a column's width in another unit is refused where it is read" {
+        doenet r#"<spreadsheet><column name="c" width="3in"/></spreadsheet><text name="t">$c.width</text>"#;
+        diagnostics ["cells-unsupported"]
+    }
 }
