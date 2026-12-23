@@ -58,13 +58,15 @@ impl Outlining<'_> {
             .is_some();
         let tag = d.str(el).to_string();
         let extends = d.extend_attr_count(el) > 0 && self.choice_own.is_none();
-        if d.attr(el, "copySource").is_some() || (!reactive && extends) {
+        if d.attr(el, "copySource").is_some() {
             return Err(Error::Banned(format!(
                 "extend on a <{tag}>: reference its interface names instead"
             )));
         }
         // An extend or a copy of a reactive choice is its referent's
-        // DoenetML outlined again, once names resolve (#3767).
+        // DoenetML outlined again, once names resolve (#3767); so is one
+        // of a select, which an extend shows with its referent's picks
+        // (ADR 0139).
         if extends {
             self.choice_extends.push((t, e));
             return Ok(());
@@ -587,6 +589,27 @@ impl Outlining<'_> {
                 }
                 return self.add_prop_choice(t, e, p);
             }
+            // An extend of a select that picks one reads as its pick; made
+            // again, it is of the select itself (ADR 0139).
+            let p = match self.ar.refs[p.index()].steps.last() {
+                Some(Step::Item(crate::components::Collection::Picks, _)) => {
+                    let mut whole = self.ar.refs[p.index()].clone();
+                    whole.steps.pop();
+                    let q = self.ar.push_ref(whole);
+                    match self.rd().static_target(&self.ar, t, q) {
+                        Some((qt, qe))
+                            if matches!(
+                                self.outlined(qt).elems[qe.index()].body,
+                                Body::Choice(_)
+                            ) =>
+                        {
+                            q
+                        }
+                        _ => p,
+                    }
+                }
+                _ => p,
+            };
             let (rt, re) = self
                 .rd()
                 .static_target(&self.ar, t, p)
@@ -598,8 +621,23 @@ impl Outlining<'_> {
             let Body::Choice(cid) = referent.body else {
                 return Err(refused());
             };
-            if !self.settled.choices[cid.index()].reactive {
-                return Err(refused());
+            let reactive = self.settled.choices[cid.index()].reactive;
+            // A copy with state keeps the draw: options of its own would
+            // draw again (COPIES-1.3).
+            if !reactive && self.outlined(t).elems[e.index()].copy == CopyKind::CopyWithState {
+                let d = self.dast;
+                let own = self.outlined(t).elems[e.index()].node;
+                if own != NodeId::NONE
+                    && d.children(own).iter().any(|&k| match d.kind(k) {
+                        NodeKind::Text => !d.str(k).trim().is_empty(),
+                        NodeKind::Other => false,
+                        _ => true,
+                    })
+                {
+                    return Err(Error::CopyWithStateAddsOptions {
+                        referent: self.ar.ref_display(d, p).to_string(),
+                    });
+                }
             }
             // An extend of a feedback extending a prop (`$f1` of `<feedback
             // name="f1" extend="$aw.feedback"/>`): an extend of that prop.
@@ -620,6 +658,16 @@ impl Outlining<'_> {
             let r = self.add_choice(t, e, source);
             self.no_branch_names = was;
             self.choice_own = was_own;
+            // A select made again takes its referent's picks, as one in an
+            // extended container does (ADR 0139); a `copy` draws its own
+            // (COPIES-1.1).
+            if r.is_ok()
+                && !reactive
+                && self.outlined(t).elems[e.index()].copy != CopyKind::Copy
+                && let Body::Choice(own) = self.outlined(t).elems[e.index()].body
+            {
+                self.settled.choices[own.index()].follows = Some(p);
+            }
             r
         })();
         if let Err(error) = r {

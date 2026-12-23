@@ -124,19 +124,6 @@ doenetML: |
     <p extend="$p1" name="p2"/>
     <p extend="$p2"/>
 expect: { shows: "«a» «b» «a» «b» «a» «b» «a» «b» «a» «b»" }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "an extend of a <select> is refused (cells-banned), and so is an extend of a <p> holding one (cells-uncopyable-type: rebuilt, it would draw again, #3839)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after the load (variant 3): shows"
-            - 'unexpected error cells-banned at "<select extend=\"$a\" name=\"a2\"/>"'
-            - 'unexpected error cells-banned at "<select extend=\"$b\" name=\"b2\"/>"'
-            - 'unexpected error cells-banned at "<select extend=\"$a2\"/>"'
-            - 'unexpected error cells-banned at "<select extend=\"$b2\"/>"'
-            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p1\" name=\"p2\"/>"'
 ```
 
 ```yaml case
@@ -2679,14 +2666,6 @@ expect: { shows: "(1, 2), (1, 2) |(1, 2)|" }
 name: an extend of a select that picks one picks one
 doenetML: <select name="s"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><select name="t" extend="$s"/><p>|$t[2]|</p>
 expect: { shows: "(1, 2) (1, 2) |2|" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an extend of a <select> is refused (cells-banned)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<select name=\"t\" extend=\"$s\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$t[2]"'
 ```
 
 ```yaml case

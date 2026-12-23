@@ -452,7 +452,15 @@ impl Outlining<'_> {
                     // A select cloned through a pick's path is outlined
                     // again from its DoenetML and takes its original's
                     // draws (#3894); any other would draw again.
-                    let follower = choice == Some(false) && path.is_some();
+                    // So is one in a container copied by `extend` or a
+                    // bare `$p`, which shows the same picks (ADR 0139); a
+                    // `copy` draws anew (COPIES-1.1).
+                    let linked = {
+                        let r = &self.outlined(t).elems[root.index()];
+                        r.copy == CopyKind::Extend
+                            || (r.node != NodeId::NONE && self.dast.kind(r.node) == NodeKind::Macro)
+                    };
+                    let follower = choice == Some(false) && (path.is_some() || linked);
                     if (repeat && !rebuilt) || (choice == Some(false) && !follower) {
                         return Err(Error::UncopyableType(format!(
                             "{} inside a copied container",
