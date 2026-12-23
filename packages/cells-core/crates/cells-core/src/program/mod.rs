@@ -28,7 +28,10 @@ pub use instr::{
 pub use range::Range;
 pub(crate) use scalar::math_pow;
 pub(crate) use scalar::round_to_decimals;
-pub use scalar::{EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round};
+pub use scalar::{
+    EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round, symbolic, symbolic_handle,
+    unsymbolic,
+};
 pub use texts::{TextFind, Texts, Typed};
 pub use vector::Statistic;
 pub(crate) use vector::forced_draw;
@@ -241,7 +244,11 @@ impl Holds {
 
 #[inline(always)]
 fn differs(new: f64, old: f64) -> bool {
-    new != old && !(new.is_nan() && old.is_nan() && is_missing(new) == is_missing(old))
+    new != old
+        && !(new.is_nan()
+            && old.is_nan()
+            && is_missing(new) == is_missing(old)
+            && symbolic_handle(new) == symbolic_handle(old))
 }
 
 impl Program {
@@ -668,6 +675,16 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         // A missing or blank expression evaluates to the missing value: a
         // number cannot hold a blank (VALUES-2.3, ADR 0046).
         SymKind::Evaluate => out[0] = handle(v(0)).map_or(MISSING, |h| engine.evaluate(h, None)),
+        SymKind::Coordinate => {
+            out[0] = handle(v(0)).map_or(MISSING, |h| {
+                let x = engine.evaluate(h, None);
+                if x.is_nan() && !is_missing(x) && !engine.is_blank(h) {
+                    scalar::symbolic(h.get())
+                } else {
+                    x
+                }
+            })
+        }
         SymKind::Subset { part, inequalities } => {
             out[0] = handle(v(0)).map_or(f64::NAN, |h| {
                 engine

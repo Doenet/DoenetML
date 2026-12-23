@@ -140,7 +140,6 @@
 *.numCurvatureChangePoints         #2866
 *.numDerivatives                   #2866
 *.numDimensionsForConstraints      #2866
-*.numInCategories                  #2866
 *.numListItems                     #2866
 *.numSubmittedResponses            #2866
 *.numValues                        #2866
@@ -160,13 +159,11 @@
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
 *.simplify                         #2866
-*.standardDeviations               #2866
 *.styleDescription                 #2866
 *.styleDescriptionWithNoun         #2866
 *.submittedResponse                #2866
 *.vAligns                          #2866
 *.valueToRecordOnSubmit            #2866
-*.weights                          #2866
 *.widths                           #2866
 *.words                            #2866
 *.xCriticalPoints                  #2866
@@ -615,12 +612,8 @@ round@createVectors                #2866
 rq.text                            #2866
 rsq.text                           #2866
 sampleMultivariateRandomNumber@variantDeterminesSeed #2866
-sampleRandomNumbers.means          #2866
-sampleRandomNumbers.variances      #2866
 searchSorted@asList                #2866
 searchSorted.numItems              #2866
-selectRandomNumbers.means          #2866
-selectRandomNumbers.variances      #2866
 series@x                           #2866
 series.x                           #2866
 setSmallToZero@assumptions         #2866

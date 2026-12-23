@@ -501,6 +501,47 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// A coordinate's source from its expression ([`Self::plan_from_expr`]).
+    /// One that is no number and reads nothing, `a`, keeps its text,
+    /// which its symbolic number shows (#3441).
+    fn plan_coord(&self, ar: &mut Arenas, t: TemplateId, id: ExprId, toks: &[Token]) -> Source {
+        if !ar.arena.is_numeric(id) && ar.arena.no_cells(id) {
+            ar.sym_text
+                .entry(id)
+                .or_insert_with(|| SymText::Spelled(expr::spelled(toks)));
+            ar.coord_exprs.insert(id);
+        }
+        // A reference to a math, `($x, 2)`: its number, or the math when it
+        // gives none, as a written one is.
+        if let Expr::Cell(p) = *ar.arena.get(id)
+            && ar.refs[p.index()].entries.is_empty()
+            && self.ref_value_kind(ar, t, p) == Some(ValueKind::Math)
+        {
+            // Of a value whose number is its expression evaluated (a math
+            // input's `value`), the expression, and the number for a
+            // numeric math, which holds no expression.
+            let number = p;
+            let mut p = p;
+            if ar.refs[p.index()].prop.is_none()
+                && let Ok(Some(ty)) = self.ref_target_type(ar, t, p)
+                && let Some(d) = ty.default_prop()
+                && let Some(di) = ty.prop_defs().iter().position(|pd| pd.name == d)
+                && let Some(of) = ty.expr_of(di)
+                && usize::from(of.at) != di
+                && let Some(expr) = RefProp::named(ty, ty.prop_defs()[usize::from(of.at)].name)
+            {
+                let mut plan = ar.refs[p.index()].clone();
+                plan.prop = Some(expr);
+                p = ar.push_ref(plan);
+            }
+            return Source::op(
+                OpSpec::Sym(SymKind::Coordinate),
+                vec![Arg::Ref(p, Sel::Whole), Arg::Ref(number, Sel::Whole)],
+            );
+        }
+        self.plan_from_expr(ar, id)
+    }
+
     /// `(a, b)`: two scalar sources from tuple text, with `$ref` leaves.
     pub(in crate::compile) fn plan_tuple(
         &self,
@@ -545,7 +586,7 @@ impl<'a> SourceReader<'a> {
                 reason: "expected a tuple like (x, y)".into(),
             });
         };
-        let mut point = self.point_from_entries(ar, &entries, src)?;
+        let mut point = self.point_from_entries(ar, t, &entries, src)?;
         // A coordinate an evaluation gives is computed, not given: a drag
         // doesn't write it (CORE-REQUESTS row 50).
         for (coord, evaluated) in point.iter_mut().zip(self.evaluated_entries(nodes)) {
@@ -560,6 +601,7 @@ impl<'a> SourceReader<'a> {
     pub(in crate::compile) fn point_from_entries(
         &self,
         ar: &mut Arenas,
+        t: TemplateId,
         parts: &[Vec<Token>],
         src: MathSrc<'_>,
     ) -> Result<[Source; 2]> {
@@ -569,11 +611,12 @@ impl<'a> SourceReader<'a> {
                 reason: format!("expected 2 coordinates, got {}", parts.len()),
             });
         };
+        let (xt, yt) = (&x[..], &y[..]);
         let (x, y) = (
             self.parse_tokens(ar, x, src)?,
             self.parse_tokens(ar, y, src)?,
         );
-        Ok([self.plan_from_expr(ar, x), self.plan_from_expr(ar, y)])
+        Ok([self.plan_coord(ar, t, x, xt), self.plan_coord(ar, t, y, yt)])
     }
 
     /// Math text that is a point of other than two dimensions (#2989): a
@@ -617,7 +660,7 @@ impl<'a> SourceReader<'a> {
                 let mut out = Vec::with_capacity(entries.len());
                 for entry in &entries {
                     let id = self.parse_tokens(ar, entry, src)?;
-                    out.push(self.plan_from_expr(ar, id));
+                    out.push(self.plan_coord(ar, t, id, entry));
                 }
                 Ok(Some(out))
             }

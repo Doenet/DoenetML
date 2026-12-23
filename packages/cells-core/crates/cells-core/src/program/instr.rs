@@ -51,6 +51,14 @@ pub enum SymKind {
     },
     /// The expression in input 0 as a number; NaN with free symbols.
     Evaluate,
+    /// A coordinate read from a math (#3441): the expression in input 0
+    /// as a number, as [`SymKind::Evaluate`] gives it, but an expression
+    /// that gives no number is the symbolic number that shows it, a
+    /// point's `q` read from an input. A request writes its number as the
+    /// expression, as `Evaluate`'s does. A plan names beside it the value
+    /// the coordinate is where it holds no math (a numeric math), which
+    /// the build reads instead.
+    Coordinate,
     /// Input 0 with `x` set to input 1.
     EvalAt,
     /// d/dx of input 0.
@@ -1336,16 +1344,26 @@ impl SymKind {
         }
     }
 
+    /// Whether it reads its inputs after the first only as a fallback for
+    /// a blank first: a math's entries as a list read its number only
+    /// where it was lowered to one (#2987), so a write to the math reaches
+    /// it along one path (ADR 0026).
+    pub fn reads_fallback(self) -> bool {
+        matches!(self, SymKind::EntriesList)
+    }
+
     /// The input positions its inverse may write: `Evaluate`'s expression,
     /// and those of the operators below that invert.
     pub fn writes(self) -> u64 {
         match self {
-            SymKind::Evaluate => 1,
+            SymKind::Evaluate | SymKind::Coordinate => 1,
             SymKind::Subset {
                 part: crate::sym::SubsetPart::Value,
                 ..
             } => 1,
             SymKind::Entry | SymKind::ListItem | SymKind::ListAtMost { .. } => 1,
+            // A math's entries as a list write its expression (#2987).
+            SymKind::EntriesList => 1,
             SymKind::MatrixSize {
                 remembers: true, ..
             } => 0b11,
@@ -1667,6 +1685,7 @@ impl OpSpec {
             OpSpec::Sym(
                 SymKind::IsBlank
                 | SymKind::Evaluate
+                | SymKind::Coordinate
                 | SymKind::Derivative
                 | SymKind::Count
                 | SymKind::ListCount
@@ -1798,6 +1817,9 @@ impl OpSpec {
                 | SymKind::AsMatrix
                 | SymKind::MatrixLines { .. },
             ) => n == 1 || n == 2,
+            // A coordinate's math, and in a plan the value it is where
+            // it holds no math (a numeric math), which the build reads.
+            OpSpec::Sym(SymKind::Coordinate) => n == 1 || n == 2,
             // A style number, then whether it is filled and its sides.
             OpSpec::Sym(SymKind::StyleText { .. }) => n >= 1 && n <= 3,
             // A domain and at least one piece, after the input or range.
@@ -1953,6 +1975,7 @@ mod arity {
                 post: Post::None,
             }),
             OpSpec::Sym(SymKind::Evaluate),
+            OpSpec::Sym(SymKind::Coordinate),
             OpSpec::Sym(SymKind::EvalAt),
             OpSpec::Sym(SymKind::Derivative),
             OpSpec::Sym(SymKind::Equals),
@@ -2341,13 +2364,14 @@ mod arity {
                     SymKind::ListOfProducts { .. } => 117,
                     SymKind::Normalize { .. } => 119,
                     SymKind::HasLatex => 120,
+                    SymKind::Coordinate => 121,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 149;
+    const N_TAGS: usize = 150;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2420,7 +2444,8 @@ mod arity {
                     SymKind::EntriesList
                     | SymKind::EntriesVector
                     | SymKind::AsMatrix
-                    | SymKind::MatrixLines { .. },
+                    | SymKind::MatrixLines { .. }
+                    | SymKind::Coordinate,
                 ) => 2,
                 _ if spec.arity() == usize::MAX => 2,
                 _ => spec.arity(),
