@@ -732,6 +732,11 @@ impl<'a> Outlining<'a> {
                 .is_some_and(|a| self.rd().attr_text(a).is_some())
         {
             component_type.excluding()
+        } else if typed == crate::components::values::typed_sequence::SeqKind::Number
+            && d.attr_peek(el, "exclude").is_some()
+        {
+            // One that follows a value: counted where it runs (#3003).
+            component_type.excluding_by_value()
         } else {
             component_type
         };
