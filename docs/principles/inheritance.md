@@ -3906,6 +3906,30 @@ steps:
           diagnostics:
               - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
               - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+    - do: typeMath
+      name: a
+      value: "8"
+      expect:
+          shows: "[2] [1] 2, 3, 4, 5, 6, 7 [2] [5]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+    - do: typeMath
+      name: step
+      value: "6"
+      expect:
+          shows: "[2] [6] 2 [2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+    - do: typeMath
+      name: b
+      value: "41"
+      expect:
+          shows: "[2] [6] 2 [2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
 expectedFailures:
     js:
         ref: "#3178"
@@ -3919,6 +3943,12 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
     cells:
         ref: "#3178"
         reason: "no warning at a binding that can never write"
@@ -3931,6 +3961,12 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
 ```
 
 ```yaml case
@@ -6181,20 +6217,20 @@ enabled: it belongs to no answer.
 
 ```yaml case
 name: disableAfterCorrect disables the inputs inside after a correct submission
-doenetML: <answer name="a" disableAfterCorrect><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$mi.disabled</p>
-expect: { shows: "[answer] false" }
+doenetML: <answer name="a" disableAfterCorrect><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$mi.disabled $mi</p>
+expect: { shows: "[answer] false ＿" }
 steps:
     - do: typeMath
       name: mi
       value: x
-      expect: { shows: "[answer] false" }
+      expect: { shows: "[answer] false x" }
     - do: submit
       name: a
-      expect: { shows: "[answer] true" }
+      expect: { shows: "[answer] true x" }
     - do: typeMath
       name: mi
       value: y
-      expect: { shows: "[answer] true" }
+      expect: { shows: "[answer] true x" }
 expectedFailures:
     cells:
         ref: "#2982"
