@@ -182,13 +182,27 @@ export const coreThunks = {
                 );
                 if (isStaleLoad(instance, generation)) return;
                 await worker.initialize({ flags, ...attempt });
+                // A report supersedes the mirror of what the throttle held
+                // back before it; a new mirror replaces the last.
+                instance.pendingStateReport = undefined;
                 await worker.setStateReporter(
-                    Comlink.proxy((report: ScoreAndStateReport) =>
+                    Comlink.proxy((report: ScoreAndStateReport) => {
+                        instance.pendingStateReport = undefined;
                         reportScoreAndState(
                             instance.host,
                             withCid(report, cid),
-                        ),
-                    ),
+                        );
+                    }),
+                );
+                // The cells worker has it (the prototype runs no other).
+                await (
+                    worker as Partial<
+                        Comlink.Remote<Required<DoenetCoreWorker>>
+                    >
+                ).setPendingStateReporter?.(
+                    Comlink.proxy((report: ScoreAndStateReport) => {
+                        instance.pendingStateReport = withCid(report, cid);
+                    }),
                 );
                 await worker.setEventSender(
                     Comlink.proxy((event: unknown) =>

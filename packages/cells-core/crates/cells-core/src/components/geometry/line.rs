@@ -306,6 +306,8 @@ pub(super) fn plan_as(
     let mx = wiring.hidden(Source::computed(OpSpec::Mul, vec![at.slope, at.x1]));
     let ax = wiring.hidden(Source::computed(OpSpec::Mul, vec![at.coeffvar1, at.x1]));
     let by = wiring.hidden(Source::computed(OpSpec::Mul, vec![at.coeffvar2, at.y1]));
+    let xi = wiring.hidden(Source::computed(OpSpec::Sub, vec![at.x1, q]));
+    let yi = wiring.hidden(Source::computed(OpSpec::Sub, vec![at.y1, mx]));
     let sum = wiring.hidden(Source::computed(OpSpec::Add, vec![ax, by]));
     let equation = equation_of(ctx, &mut wiring, &attrs);
     wiring.set_public(
@@ -316,8 +318,11 @@ pub(super) fn plan_as(
             x2,
             y2,
             slope: Wire::computed(OpSpec::Div, vec![dy, dx]),
-            xIntercept: Wire::computed(OpSpec::Sub, vec![at.x1, q]),
-            yIntercept: Wire::computed(OpSpec::Sub, vec![at.y1, mx]),
+            // Shown only, as in the current core: each reads the first
+            // point along two paths (through the slope too), so a request
+            // could not land where it asks (CORE-REQUESTS row 35).
+            xIntercept: Wire::computed(OpSpec::Shown, vec![xi]),
+            yIntercept: Wire::computed(OpSpec::Shown, vec![yi]),
             coeffvar1: Wire::own(dy),
             coeffvar2: Wire::computed(OpSpec::Sub, vec![at.x1, at.x2]),
             coeff0: Wire::computed(OpSpec::Negate, vec![sum]),

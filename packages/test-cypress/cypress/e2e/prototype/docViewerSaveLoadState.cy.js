@@ -11,7 +11,7 @@
  * `initialState`.
  */
 import { toMathJaxString } from "../../../src/util/mathDisplay";
-import { loadPrototype, knownFailure } from "./prototype";
+import { loadPrototype } from "./prototype";
 
 describe(
     "Prototype Save and Load State Tests",
@@ -149,54 +149,46 @@ describe(
 
         // `DocViewer/flushStateOnPageHide.cy.js` (#1726): work typed inside the
         // 60-second save throttle is reported when the page goes away.
-        knownFailure(
-            "#3996",
-            "the prototype reports no state when a document loads",
-            "navigating away saves work done inside the throttle window",
-            () => {
-                const doc = `
+        it("navigating away saves work done inside the throttle window", () => {
+            const doc = `
     <p>Enter text: <textInput name="ti" /></p>
     <p>You typed: <text name="tv" extend="$ti.value" /></p>
   `;
-                function saved() {
-                    return JSON.stringify(savedState ?? "");
-                }
+            function saved() {
+                return JSON.stringify(savedState ?? "");
+            }
 
-                allowLoadAndSave();
-                load(doc);
-                cy.get("#tv").should("exist");
+            allowLoadAndSave();
+            load(doc);
+            cy.get("#tv").should("exist");
 
-                cy.wrap(null).should(() => {
-                    expect(savedState, "initial save reported").to.not.eq(null);
-                });
+            cy.wrap(null).should(() => {
+                expect(savedState, "initial save reported").to.not.eq(null);
+            });
 
-                cy.get("#ti_input").type("work after last save{enter}");
-                cy.get("#tv").should("have.text", "work after last save");
+            cy.get("#ti_input").type("work after last save{enter}");
+            cy.get("#tv").should("have.text", "work after last save");
 
-                cy.wait(3000);
-                cy.then(() => {
-                    expect(
-                        saved().includes("work after last save"),
-                        "typed work reported before the page hid (should not be)",
-                    ).to.eq(false);
-                });
+            cy.wait(3000);
+            cy.then(() => {
+                expect(
+                    saved().includes("work after last save"),
+                    "typed work reported before the page hid (should not be)",
+                ).to.eq(false);
+            });
 
-                cy.reload();
+            cy.reload();
 
-                cy.then(() => {
-                    expect(
-                        saved().includes("work after last save"),
-                        "hiding the page reported the pending work",
-                    ).to.eq(true);
-                });
+            cy.then(() => {
+                expect(
+                    saved().includes("work after last save"),
+                    "hiding the page reported the pending work",
+                ).to.eq(true);
+            });
 
-                load(doc);
-                cy.get("#tv").should("have.text", "work after last save");
-                cy.get("#ti_input").should(
-                    "have.value",
-                    "work after last save",
-                );
-            },
-        );
+            load(doc);
+            cy.get("#tv").should("have.text", "work after last save");
+            cy.get("#ti_input").should("have.value", "work after last save");
+        });
     },
 );
