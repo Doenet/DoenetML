@@ -1,6 +1,0 @@
-{
-    "reference/angle.mdx#09bd9b8b8b": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'displayClosedSwatches' is not supported on <legend> in this core: nothing reads it, so the tag is made without it"
-    }
-}

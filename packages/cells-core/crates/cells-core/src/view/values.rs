@@ -330,7 +330,10 @@ impl Reader<'_> {
             {
                 return self.text(c, "value");
             }
-            return self.held_latex(cell);
+            // Rounded by its display settings, as it is drawn on its own: a
+            // segment's length, a math where referenced (CORE-REQUESTS row
+            // 117), shows 2.83 in an `<m>` too.
+            return super::math::displayed_held_latex(self, c, cell);
         }
         if matches!(tag, "function" | "piecewiseFunction") {
             let Some(cell) = prop_cell(doc, c, "expr") else {

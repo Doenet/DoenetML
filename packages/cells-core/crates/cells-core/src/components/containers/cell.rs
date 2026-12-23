@@ -23,7 +23,7 @@ component! {
     props {
         text: by_planner { text },
         // The text a `prefill` of references shows, which the view sends
-        // for a cell that holds nothing; else the blank, a constant.
+        // for a cell that holds nothing; else none.
         prefillText: by_planner { text, rendered, private },
         math: by_planner,
         number: by_planner,
@@ -129,10 +129,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let h_align = layout_setting(ctx, "hAlign", false)?;
     let bottom_border = layout_setting(ctx, "bottomBorder", false)?;
     let end_border = layout_setting(ctx, "endBorder", true)?;
+    // None but where a `prefill` of references gives it: no author's
+    // value per cell (the writable census).
     let prefill_text = if read_text {
         Wire::from(Source::own(Props::PORTS.text))
     } else {
-        Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))))
+        Wire::absent()
     };
     wiring.set_planned(Planned {
         text,

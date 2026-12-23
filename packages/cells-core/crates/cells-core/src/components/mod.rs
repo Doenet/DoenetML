@@ -272,9 +272,9 @@ component_types! {
     Ol => containers::check_work::block::TAGS["ol"],
     Proof => containers::blocks::proof::DEFINITION,
     Solution => containers::blocks::solution::DEFINITION,
-    Introduction => containers::blocks::introduction::DEFINITION,
-    Conclusion => containers::blocks::conclusion::DEFINITION,
-    Statement => containers::blocks::statement::DEFINITION,
+    Introduction => containers::check_work::block::TAGS["introduction"],
+    Conclusion => containers::check_work::block::TAGS["conclusion"],
+    Statement => containers::check_work::block::TAGS["statement"],
     Figure => containers::blocks::figure::DEFINITION,
     Caption => containers::blocks::caption::DEFINITION,
     Footnote => containers::blocks::footnote::DEFINITION,
@@ -901,7 +901,7 @@ impl ComponentType {
                 Some(Role::BooleanValue)
             }
             // A flag read up the tree (ADR 0133).
-            PropSel::Derived { op, .. } if derived::up_of(op).is_some() => Some(Role::BooleanValue),
+            PropSel::Derived { op, .. } if derived::up_flag(op) => Some(Role::BooleanValue),
             // A flag echoed where a reference reads it (ADR 0124, 0127).
             PropSel::Derived { op, .. }
                 if derived::echo_of(op).is_some_and(|e| {
@@ -1505,7 +1505,15 @@ impl ComponentType {
     /// a text's `value`, ADR 0077), else the prop of the same name.
     pub fn value_alias(self, as_type: ComponentType, name: &'static str) -> Option<&'static str> {
         match (as_type.default_prop(), self.default_prop()) {
-            (Some(d), Some(r)) if d == name => Some(r),
+            // Its default, where that is one value; a list default (a
+            // `<selectFromSequence>`'s `values`) leaves the prop of the
+            // same name, its one pick (CORE-REQUESTS row 71).
+            (Some(d), Some(r))
+                if d == name
+                    && (self.prop_index(r).is_some() || self.prop_index(name).is_none()) =>
+            {
+                Some(r)
+            }
             // A reference read as its value is shown wherever it is (`$mi`
             // of a hidden input, INHERITANCE-1.5): it takes no `hide`.
             _ if name == "hide" => None,
@@ -1705,16 +1713,24 @@ impl ComponentType {
     /// value's. None for a text, boolean or point.
     pub fn math_list_ports(self) -> Option<(Option<usize>, usize)> {
         use crate::compile::api::ValueKind as K;
-        let value = self.prop_index(self.default_prop()?)?;
-        if let Some(x) = self.expr_of(value) {
-            return Some((Some(usize::from(x.at)), value));
-        }
-        match PropType::Is(self).value_kind() {
+        let name = self.default_prop()?;
+        let value = self.prop_index(name)?;
+        // By what its value is to an author: a text input's is a text, a
+        // choice input's an index, neither a math.
+        let kind = self
+            .prop_type(name)
+            .map_or_else(|| PropType::Is(self).value_kind(), |pt| pt.value_kind());
+        match kind {
             Some(K::Number) => Some((None, value)),
-            Some(K::Text | K::Boolean | K::Point) => None,
-            // A math, or an item the element types (an iterate): its
-            // value is a math handle.
-            _ => Some((Some(value), value)),
+            // A math: its expression where it has one, else its value.
+            Some(K::Math) => Some((
+                Some(self.expr_of(value).map_or(value, |x| usize::from(x.at))),
+                value,
+            )),
+            // A value the element types (a function iterates' item): a
+            // math handle.
+            None if self.plays(Role::Item) => Some((Some(value), value)),
+            _ => None,
         }
     }
 
@@ -2324,7 +2340,14 @@ mod tests {
         // `<sort>` orders, which the outline makes its own (#3694).
         // `child_literal_text`: a card's text as written, for a card
         // sort's warning that one text is in two piles (`doenet-w0248`).
-        const PLAN_CTX_METHODS: usize = 126;
+        // `shows_correctness` is gone: a matching and a card sort take
+        // their own `showCorrectness` through `correctness`.
+        // `case_shown` and `case_objects`: the case a `<conditionalContent>`
+        // of constraints, or of a constraint's objects, shows (ADR 0135).
+        // `reads_as`: what a bare reference to the element reads as, where
+        // its type says nothing (a letters `<selectFromSequence>` that picks
+        // one, a text: CORE-REQUESTS row 71).
+        const PLAN_CTX_METHODS: usize = 128;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
