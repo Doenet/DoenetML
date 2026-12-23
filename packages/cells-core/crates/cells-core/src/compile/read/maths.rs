@@ -682,6 +682,15 @@ impl SourceReader<'_> {
         {
             return Ok(parts);
         }
+        // So is one list (`$$f($l)`): its entries, the first `n_vars`
+        // of them, one an argument (LISTS-1.7).
+        if let [one] = &out[..]
+            && n_vars > 1
+            && let [Token::Cell(p)] = one[..]
+            && let Some(entries) = self.list_entry_refs(ar, t, p, n_vars)
+        {
+            return Ok(entries.into_iter().map(|q| vec![Token::Cell(q)]).collect());
+        }
         Ok(out)
     }
 
@@ -1033,6 +1042,42 @@ impl SourceReader<'_> {
 impl SourceReader<'_> {
     /// Whether reference `p`, planned from template `t`, names a `<list>`
     /// written with nothing in it: no children, no `extend`.
+    /// References to entries 1 to `n` of the value list reference `p`,
+    /// planned from `t`, names whole: none where it names no such list.
+    fn list_entry_refs(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        n: usize,
+    ) -> Option<Vec<RefId>> {
+        let plan = ar.refs[p.index()].clone();
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.static_target(ar, t, p)?;
+        let ty = self.outlined(rt).elems[x.index()].component_type;
+        let sel @ PropSel::At(PropAt::List) = ty.default_sel()? else {
+            return None;
+        };
+        if ty.list_width() != 1 {
+            return None;
+        }
+        Some(
+            (1..=n)
+                .map(|k| {
+                    let mut q = plan.clone();
+                    q.prop = Some(RefProp::of(ty, sel));
+                    q.entries = vec![EntryIndex {
+                        index: IndexPlan::constant(k as i64),
+                        width: 1,
+                    }];
+                    ar.push_ref(q)
+                })
+                .collect(),
+        )
+    }
+
     fn names_empty_list(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {

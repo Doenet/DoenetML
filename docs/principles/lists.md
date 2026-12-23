@@ -4007,13 +4007,6 @@ expect:
 name: a function given a list takes its items as arguments
 doenetML: <setup><function name="f" variables="x y">x+y</function></setup><list name="l">1 2</list><math simplify>$$f($l)</math>
 expect: { shows: "1, 2 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "unsupported: an evaluation inside a math given a list"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math simplify>$$f($l)</math>"'
 ```
 
 ```yaml case
@@ -5085,7 +5078,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3796"
-        reason: "a repeat inside a math is refused"
+        reason: "a repeat whose iterations each hold several components is refused where a value is read (cells-no-default-prop); parked: a derived `products` prop (each iteration's product, read only by math leaves) would give it, while a sort of the same repeat stays an error"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$r"'

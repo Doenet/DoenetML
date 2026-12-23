@@ -63,7 +63,7 @@ component! {
         vertexX2: vertexY,
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth }
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     // A point constrained to it goes to its nearest point (ADR 0100).
     constrain_target { ports: [a, b, c], shape: Parabola }
     attributes {

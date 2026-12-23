@@ -88,7 +88,7 @@ component! {
     // A point constrained to it is moved onto the segment from its tail
     // to its head (ADR 0080).
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel }
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     constrain_target { ports: [tailX, tailY, headX, headY], shape: Segment }
     // One end dragged alone holds the other where it is, as the current
     // core's `moveVector` does, so the displacement follows (#3369); a
