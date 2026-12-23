@@ -55,6 +55,9 @@ component! {
         side: Text,
         allowUnsorted: LiteralFlag,
         r#type: Text,
+        // How an `<argMin>`'s or an `<argMax>`'s value is typeset, as a
+        // `<math>`'s (the renderer reads it): only theirs.
+        renderMode: Choice(&["inline", "display"]),
     }
     children: List,
     planner: Plan(plan),
@@ -101,6 +104,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
         )))
     };
     let takes_target = matches!(find, Find::Equal | Find::Place);
+    // An `<indexOf>`'s or a `<searchSorted>`'s is no attribute of its
+    // (the current core's are no maths): made without it, as one
+    // nothing reads.
+    if takes_target && attrs.renderMode.is_some() {
+        ctx.error_not_boxing(&Error::UnsupportedAttribute {
+            tag: ty.tag().into(),
+            attr: "renderMode".into(),
+        });
+    }
     if !takes_target && attrs.target.is_some() {
         return refuse("target");
     }

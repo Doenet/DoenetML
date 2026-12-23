@@ -937,3 +937,55 @@ fn a_copy_of_an_answer_holding_a_bare_when_loads() {
         );
     }
 }
+
+/// A copy of a section holding a repeat whose count is read through a
+/// reference follows its own count (#4645, COPIES-1.10): typing into the
+/// copy's input grows the copy's repeat alone, and the source's own input
+/// grows the source's alone.
+#[test]
+fn a_copy_of_a_section_holding_a_repeat_follows_its_own_count() {
+    let src = r#"<section name="sec1"><mathInput name="n" prefill="1"/><repeatForSequence valueName="v" length="$n" name="r"><math>$v</math></repeatForSequence></section><section name="sec3" copy="$sec1"/>"#;
+    let mut doc = load(src).unwrap();
+    no_errors(&doc);
+    assert_eq!(v(&doc, "sec1.r", "count"), 1.0);
+    assert_eq!(v(&doc, "sec3.r", "count"), 1.0);
+    type_into(&mut doc, "sec3.n", "2");
+    assert_eq!(v(&doc, "sec1.r", "count"), 1.0);
+    assert_eq!(v(&doc, "sec3.r", "count"), 2.0);
+    assert_eq!(v(&doc, "sec3.r[2].v", "value"), 2.0);
+    type_into(&mut doc, "sec1.n", "3");
+    assert_eq!(v(&doc, "sec1.r", "count"), 3.0);
+    assert_eq!(v(&doc, "sec3.r", "count"), 2.0);
+}
+
+/// A copy with state of an input made while the reader types in its
+/// source starts with the edit entered; the source keeps its edit
+/// (ADR 0056, amended; #4433). A source disabled by what its copy enters
+/// enters its edit too, and a reload keeps all of it.
+#[test]
+fn a_copy_with_state_made_as_the_reader_types_starts_with_the_edit_entered() {
+    let text_src = r#"<textInput name="ti" prefill="a"/><conditionalContent name="cc"><case condition="$ti.immediateValue = b"><textInput name="c" copyWithState="$ti"/><p name="pc">$c</p></case></conditionalContent><p name="p">$ti</p>"#;
+    let mut doc = cells_core::testing::test_utils::load(text_src).unwrap();
+    let ti = doc.resolve_path("ti").unwrap();
+    let id = doc.typed_text("b");
+    doc.act(ti, "updateImmediateValue", &[id]);
+    assert_eq!(common::text(&doc, "pc"), "b");
+    assert_eq!(common::text(&doc, "p"), "a");
+
+    let math_src = r#"<mathInput name="mi" prefill="1" disabled="$cc.c.value > 3"/><graph><point name="P">(0,0)</point></graph><conditionalContent name="cc"><case condition="$P.x > 1"><mathInput name="c" copyWithState="$mi"/></case></conditionalContent><p name="p">$mi</p>"#;
+    let mut doc = cells_core::testing::test_utils::load(math_src).unwrap();
+    let mi = doc.resolve_path("mi").unwrap();
+    let h = doc.parse_math_latex_for(mi, "4").unwrap();
+    let id = doc.typed_text("4");
+    doc.act(mi, "updateImmediateValue", &[h, id]);
+    common::move_point(&mut doc, "P", 2.0, 0.0);
+    assert_eq!(common::text(&doc, "cc.c"), "4");
+    assert_eq!(common::text(&doc, "p"), "4");
+    assert_eq!(common::v(&doc, "mi", "disabled"), 1.0);
+    let saved = doc.save_state();
+    let mut fresh = cells_core::testing::test_utils::load(math_src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(common::text(&fresh, "p"), "4");
+    assert_eq!(common::v(&fresh, "mi", "disabled"), 1.0);
+    assert_eq!(fresh.save_state(), saved);
+}

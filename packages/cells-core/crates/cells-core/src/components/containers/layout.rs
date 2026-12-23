@@ -312,6 +312,11 @@ mod latex {
             text: value,
             latex: value,
         }
+        attributes {
+            // Whether its text is LaTeX, as its `math` reads it: as the
+            // current core's, unless written false.
+            isLatex: Bool(true),
+        }
         planner: Plan(plan),
     }
 
@@ -339,7 +344,12 @@ mod latex {
             Wire::absent()
         };
         let at = Props::PORTS;
-        let as_math = || Source::computed(OpSpec::Sym(SymKind::LatexAsMath), vec![at.value]);
+        let read = if Attrs::of(ctx.record()).isLatex {
+            SymKind::LatexAsMath
+        } else {
+            SymKind::TextAsMath
+        };
+        let as_math = || Source::computed(OpSpec::Sym(read), vec![at.value]);
         let math = match ctx.reads_prop("math") {
             true => as_math().into(),
             false => Wire::absent(),

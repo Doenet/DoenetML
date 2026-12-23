@@ -59,6 +59,9 @@ at submit that the cells core either refused or did not record.
    (`GivenMath`, evaluated). Anything else, or a reference with an
    index, is refused. `<considerAsResponses>` is refused in a choice, text
    or boolean answer and in one with no awards.
+   Amended 2026-12-23 (#3879): a `<choiceInput>` that names the answer
+   by `forAnswer` is a `forAnswer` input, as ADR 0094 amended says. It
+   is no longer a value read by a when, and its response is colored.
 4. **Credit and `justSubmitted` follow the submitted copies** (ADR 0077,
    0097): moving a point an answer records changes neither its credit
    nor anything else until the next submit, and makes it no longer just

@@ -47,7 +47,7 @@
 *@feedbackText                     #2866
 *@hideOffGraphIndicators           #2866
 *@includeErrorInNumberExponents    #2866
-*@isLatex                          #2866
+intComma@isLatex                   #2866  a number here, the current core's text (formatted.rs)
 *@legend                           #2866
 *@legendPosition                   #2866
 *@markers                          #2866
@@ -58,9 +58,7 @@
 *@numPeriodicSetMatchesRequired    #2866
 *@numSignErrorsMatched             #2866
 *@periodic                         #2866
-*@referencesAreFunctionSymbols     #2866
 *@referencesAreResponses           #2866
-*@renderMode                       #2866
 *@rotationHandleVertices           #2866
 *@showCoordsWhenDragging           #2866
 *@simplifyOnCompare                #2866

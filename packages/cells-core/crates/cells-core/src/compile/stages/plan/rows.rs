@@ -70,6 +70,12 @@ impl<'a> Rows<'a> {
         self.whole.settled().record_sets.get(&sub)
     }
 
+    /// Whether `e` is a repeat a copy of its container rebuilt whose
+    /// count is its own ([`Reader::rebuilt_counts_its_own`], #4645).
+    pub(super) fn rebuilt_counts_its_own(&self, t: TemplateId, e: ElemId) -> bool {
+        self.whole.rebuilt_counts_its_own(t, e)
+    }
+
     // structure-pages group
     /// The `<module>` attribute that is element `e`'s content (ADR 0117):
     /// the module is an ancestor of `e`, or the copy that cloned it, so a
