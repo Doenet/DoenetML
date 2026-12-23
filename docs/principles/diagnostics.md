@@ -2538,6 +2538,35 @@ expectedFailures:
             - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
+```yaml case
+principle: LISTS-2.3
+name: a property an entry doesn't have is an error at load, as on the component written alone
+doenetML: |
+    <list name="g"><math>1</math><math>3</math></list><math name="w">3</math>
+    <p>$g[2].xs|$g[2].Text|$g[2].nothing</p><p>$w.xs|$w.Text|$w.nothing</p>
+expect:
+    shows: "1, 3 3 ⟦e0106⟧|⟦e0106⟧|⟦e0106⟧ ⟦e0106⟧|⟦e0106⟧|⟦e0106⟧"
+    diagnostics:
+        - { level: error, marks: "$g[2].xs" }
+        - { level: error, marks: "$g[2].Text" }
+        - { level: error, marks: "$g[2].nothing" }
+        - { level: error, marks: "$w.xs" }
+        - { level: error, marks: "$w.Text" }
+        - { level: error, marks: "$w.nothing" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "after an index, a warning (w0104) and a blank, with no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$g[2].xs"'
+            - 'after the load: no error at "$g[2].Text"'
+            - 'after the load: no error at "$g[2].nothing"'
+            - 'after the load: unexpected warning doenet-w0104 at "$g[2].xs"'
+            - 'after the load: unexpected warning doenet-w0104 at "$g[2].Text"'
+            - 'after the load: unexpected warning doenet-w0104 at "$g[2].nothing"'
+```
+
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
 
 **Rule.**

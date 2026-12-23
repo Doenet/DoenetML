@@ -1248,6 +1248,265 @@ expectedFailures:
 
 ---
 
+```yaml case
+name: entries reading earlier entries follow a value typed into the first
+doenetML: |
+    <list name="L"><number>3</number><number>$L[1]+1</number><number>$L[1]+$L[2]</number></list>
+    <mathInput name="mi" bindValueTo="$L[1]"/><p>$L[3]</p>
+expect: { shows: "3, 4, 7 [3] 7" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "7"
+      expect: { shows: "7, 8, 15 [7] 15" }
+```
+
+```yaml case
+name: a reference written as a piece may read another entry of its list, in a list of each type
+doenetML: <p><list name="m">1 $m[1]</list> <list name="n" type="number">$n[2] 5</list> <list name="t" type="text">a $t[1]</list> <list name="b" type="boolean">true $b[1]</list></p>
+expect: { shows: "1, 1 5, 5 a, a true, true" }
+```
+
+```yaml case
+name: a math is one entry, so it may read an entry before it or after it
+doenetML: <p><list name="l"><math>3</math><math simplify>$l[1]+1</math><math>$l[1]+1</math></list> <list name="n" type="number"><number>3</number><math>$n[1]+1</math> 7</list> <list name="k"><math simplify>$k[2]+1</math><math>5</math></list> <list name="j" type="number"><math>$j[2]+1</math><number>5</number></list></p>
+expect: { shows: "3, 4, 3 + 1 3, 4, 7 6, 5 6, 5" }
+```
+
+```yaml case
+name: two lists, each reading an entry of the other
+doenetML: <p><list name="a" type="number">1 $b[1]</list>; <list name="b" type="number">2 $a[1]</list></p>
+expect: { shows: "1, 2; 2, 1" }
+```
+
+```yaml case
+name: an entry after a sequence, a nested list or a repeat may read an entry before them, as the sequence changes its count
+doenetML: |
+    <mathInput name="k" prefill="2"/>
+    <p><list name="s" type="number"><number>1</number><sequence length="$k"/><number>$s[1]+5</number></list></p>
+    <p><list name="t" type="text"><text>z</text><sequence type="letters" length="$k"/> <text>$t[1]</text></list></p>
+    <p><list name="m"><math>1</math><list><math>2</math><math>3</math></list><math simplify>$m[1]+7</math></list></p>
+    <p><list name="r" type="number"><number>1</number><repeat for="1 2" valueName="v"><number>$v</number></repeat><number>$r[1]+5</number></list></p>
+    <p>$s[4] $t[4] $m[4] $r[4]</p>
+expect: { shows: "[2] 1, 1, 2, 6 z, a, b, z 1, 2, 3, 8 1, 1, 2, 6 6 z 8 6" }
+steps:
+    - do: typeMath
+      name: k
+      value: "3"
+      expect: { shows: "[3] 1, 1, 2, 3, 6 z, a, b, c, z 1, 2, 3, 8 1, 1, 2, 6 3 c 8 6" }
+    - do: typeMath
+      name: k
+      value: "0"
+      expect:
+          shows: "[0] 1, 6 z, z 1, 2, 3, 8 1, 1, 2, 6 ＿ ＿ 8 6"
+          diagnostics:
+              - { level: info, marks: "$s[4]" }
+              - { level: info, marks: "$t[4]" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
+        fails:
+            - 'after step 2 (typeMath): no info at "$s[4]"'
+            - 'after step 2 (typeMath): no info at "$t[4]"'
+    cells:
+        ref: "#3822, #4176"
+        reason: "a sequence whose length is a value, and a repeat, written in a list are each an error at the list (cells-no-default-prop)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"s\"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"t\"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"r\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"s\"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"t\"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"r\"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no info at "$s[4]"'
+            - 'after step 2 (typeMath): no info at "$t[4]"'
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"s\"'
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"t\"'
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"r\"'
+```
+
+```yaml case
+name: an entry before a sequence may read an earlier entry, and one the sequence after it gives, a blank while it is empty
+doenetML: |
+    <mathInput name="k" prefill="0"/>
+    <p><list name="l" type="number">1 <number>$l[1]+1</number> <number>$l[4]</number> <sequence length="$k"/></list></p>
+    <p><list name="t" type="text">a <text>$t[1]</text> <text>$t[4]</text> <sequence type="letters" length="$k"/></list></p>
+expect:
+    shows: "[0] 1, 2, ＿ a, a, ＿"
+    diagnostics:
+        - { level: info, marks: "$l[4]" }
+        - { level: info, marks: "$t[4]" }
+steps:
+    - do: typeMath
+      name: k
+      value: "2"
+      expect: { shows: "[2] 1, 2, 1, 1, 2 a, a, a, a, b" }
+    - do: typeMath
+      name: k
+      value: "0"
+      expect:
+          shows: "[0] 1, 2, ＿ a, a, ＿"
+          diagnostics:
+              - { level: info, marks: "$l[4]" }
+              - { level: info, marks: "$t[4]" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
+        fails:
+            - 'after the load: no info at "$l[4]"'
+            - 'after the load: no info at "$t[4]"'
+            - 'after step 2 (typeMath): no info at "$l[4]"'
+            - 'after step 2 (typeMath): no info at "$t[4]"'
+    cells:
+        ref: "#4176"
+        reason: "a sequence whose length is a value, written in a list, is an error at the list (cells-no-default-prop)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "$l[4]"'
+            - 'after the load: no info at "$t[4]"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l\"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"t\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"l\"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"t\"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no info at "$l[4]"'
+            - 'after step 2 (typeMath): no info at "$t[4]"'
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"l\"'
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"t\"'
+```
+
+```yaml case
+name: a reference to a property is one entry, so an entry after it may read it
+doenetML: |
+    <mathInput name="mi" prefill="3"/><point name="P">($mi, 4)</point><text name="s">hi</text>
+    <p><list name="L" type="number">$P.x <number>$L[1]+1</number></list> <list name="T" type="text">$s.value <text>$T[1]</text></list></p>
+expect: { shows: "[3] (3, 4) hi 3, 4 hi, hi" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "7"
+      expect: { shows: "[7] (7, 4) hi 7, 8 hi, hi" }
+```
+
+```yaml case
+name: an index from a value is one entry, so an entry after it may read it
+doenetML: |
+    <mathInput name="mi" prefill="1"/><p><list name="o" type="number">5 6</list></p>
+    <p><list name="L" type="number">$o[$mi] <number>$L[1]+1</number></list></p>
+expect: { shows: "[1] 5, 6 5, 6" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "2"
+      expect: { shows: "[2] 5, 6 6, 7" }
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect:
+          shows: "[5] 5, 6 ＿, ＿"
+          diagnostics:
+              - { level: info, marks: "$o[$mi]" }
+    - do: typeMath
+      name: mi
+      value: "1"
+      expect: { shows: "[1] 5, 6 5, 6" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
+        fails:
+            - 'after step 2 (typeMath): no info at "$o[$mi]"'
+    cells:
+        ref: "principles-alignment.md §4.3"
+        reason: "no value-driven diagnostic: an index from an input out of range reports nothing"
+        fails:
+            - 'after step 2 (typeMath): no info at "$o[$mi]"'
+```
+
+```yaml case
+principle: LISTS-1.7
+name: a math whose value is a list is one entry, so an entry after it may read one before it
+doenetML: |
+    <convertSetToList name="m">{2, 3}</convertSetToList>
+    <p><list name="l"><math>1</math>$m<math simplify>$l[1]+5</math></list>|$l[3]|$l[2]|$l.numItems</p>
+expect: { shows: "2, 3 1, 2, 3, 6|6|2, 3|3" }
+```
+
+```yaml case
+principle: LISTS-1.7
+name: a math input in a list is one entry, and may start from an entry of that list
+doenetML: |
+    <p><list name="l"><math>1</math>$mi<math simplify>$l[1]+5</math></list>|$l[3]|$l.numItems</p>
+    <mathInput name="mi" prefill="$l[1]"/>
+expect: { shows: "1, 1, 6|6|3 [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "7,8"
+      expect:
+          shows: "1, ＿, 6|6|3 [7,8]"
+          diagnostics:
+              - { level: info, marks: '<mathInput name="mi" prefill="$l[1]"/>', code: doenet-i0066 }
+expectedFailures:
+    cells:
+        ref: "#3602"
+        reason: "a prefill naming an entry is unsupported, the list an error, and typing into the input throws"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error doenet-e0076 at"
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"mi\" prefill=\"$l[1]\"/>"'
+            - "after step 1 (typeMath): Error"
+```
+
+```yaml case
+name: a point or a vector in a list may read a coordinate of an entry before it, and follows it
+doenetML: |
+    <p><list name="pl" type="point"><point>(1,2)</point><point>(<math>$pl[1].x</math>, 5)</point><point>($pl[2].y, $pl[1].y)</point></list></p>
+    <p><list name="vl" type="vector"><vector>(1,2)</vector><vector>(<math>$vl[1].x</math>, 5)</vector></list></p>
+    <mathInput name="a" bindValueTo="$pl[1].x"/><mathInput name="b" bindValueTo="$vl[1].x"/>
+expect: { shows: "(1, 2), (1, 5), (5, 2) (1, 2), (1, 5) [1][1]" }
+steps:
+    - do: typeMath
+      name: a
+      value: "4"
+      expect: { shows: "(4, 2), (4, 5), (5, 2) (1, 2), (1, 5) [4][1]" }
+    - do: typeMath
+      name: b
+      value: "4"
+      expect: { shows: "(4, 2), (4, 5), (5, 2) (4, 2), (4, 5) [4][4]" }
+expectedFailures:
+    cells:
+        ref: "#3445"
+        reason: "a list of vectors is unsupported: an error, and the list shows nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\"'
+```
+
+```yaml case
+name: a point in a list reading its own coordinate is a cycle
+doenetML: <list name="pl" type="point"><point>(<math>$pl[1].y</math>, 5)</point></list><p>a</p>
+expect:
+    diagnostics:
+        - { level: error, marks: "$pl[1].y", code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4431"
+        reason: "no cycle: the point is (5, 5), with no error"
+        fails:
+            - 'after the load: no error at "$pl[1].y"'
+```
+
 ## Tier 3
 
 - **An entry of a property also has a name of its own today** (`$a.currentResponse2`,

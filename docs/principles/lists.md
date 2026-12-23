@@ -958,6 +958,43 @@ expectedFailures:
             - "after a save and reload (variant 3)"
 ```
 
+```yaml case
+principle: LISTS-2.11
+name: a boolean set in an input bound to an entry of a list of booleans goes to its source, a piece or a boolean, in the list or a list nested in it
+doenetML: |
+    <p><list name="l" type="boolean">true <list name="m" type="boolean">true false</list> <boolean>true</boolean> <list type="boolean"><list type="boolean"><boolean>false</boolean> false</list></list></list></p>
+    <booleanInput name="a">$l[1]</booleanInput><booleanInput name="b">$l[2]</booleanInput><booleanInput name="c">$l[4]</booleanInput><booleanInput name="d">$l[5]</booleanInput><booleanInput name="e">$l[6]</booleanInput>
+    <p>$m $l.numItems</p>
+expect: { shows: "true, true, false, true, false, false [true][true][true][false][false] true, false 6" }
+steps:
+    - do: setBoolean
+      name: a
+      value: false
+      expect: { shows: "false, true, false, true, false, false [false][true][true][false][false] true, false 6" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "false, false, false, true, false, false [false][false][true][false][false] false, false 6" }
+    - do: setBoolean
+      name: c
+      value: false
+      expect: { shows: "false, false, false, false, false, false [false][false][false][false][false] false, false 6" }
+    - do: setBoolean
+      name: d
+      value: true
+      expect: { shows: "false, false, false, false, true, false [false][false][false][true][false] false, false 6" }
+    - do: setBoolean
+      name: e
+      value: true
+      expect: { shows: "false, false, false, false, true, true [false][false][false][true][true] false, false 6" }
+expectedFailures:
+    cells:
+        ref: "#3462"
+        reason: "the booleans set are saved, but those set in pieces are lost on reload"
+        fails:
+            - "after a save and reload: <p>"
+            - "after a save and reload: it saves"
+```
 
 ### LISTS-2.2: how a list is built never shows
 
@@ -2067,6 +2104,78 @@ expectedFailures:
       - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$col.'
 ```
 
+```yaml case
+name: an entry's text is the entry's
+doenetML: <list name="bl" type="boolean">true true false</list><p><text>$bl</text>|$bl[3].text</p>
+expect: { shows: "true, true, false true, true, false|false" }
+expectedFailures:
+    cells:
+        ref: "#4378"
+        reason: "a property after an index is refused as too deep"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$bl[3].text"'
+```
+
+```yaml case
+name: an entry's list is its items, indexed, summed, joined and counted
+doenetML: |
+    <list name="g"><math>(1,2)</math><math>(3,4)</math></list>
+    <p>$g[2].list|$g[2].list[2]|<sum>$g[1].list[1] $g[2].list[1]</sum></p>
+    <p><list name="cl" type="number">$g[1].list $g[2].list</list>|$cl.numItems</p>
+expect: { shows: "(1, 2), (3, 4) 3, 4|4|4 1, 2, 3, 4|4" }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math has no list property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list[2]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list[1]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list[1]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
+```
+
+```yaml case
+principle: LISTS-1.2
+name: a value typed into an item of an entry's list goes to the entry
+doenetML: |
+    <p><list name="g"><math>(1,2)</math><math>(3,4)</math></list></p>
+    <mathInput name="mi" bindValueTo="$g[2].list[1]"/>
+expect: { shows: "(1, 2), (3, 4) [3]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "9"
+      expect: { shows: "(1, 2), (9, 4) [9]" }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math has no list property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list[1]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$g[2].list[1]"'
+```
+
+```yaml case
+principle: sampleMultivariateRandomNumber.draw
+name: an attribute made from an entry's list takes its items
+doenetML: |
+    <setup><list name="g"><math>(2,3,4)</math></list><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="$g[1].list" numDraws="5"/></setup>
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="$g[1].list" numDraws="9"/></p>
+    <p><boolean>$s.numItems = 3 and $s[1] + $s[2] + $s[3] = 5</boolean></p>
+expect: { shows: "2, 3, 4 true" }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math has no list property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
+```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
 
@@ -3755,6 +3864,19 @@ expect:
     shows: r e d, g r e e n
     diagnostics:
         - { level: info, marks: "<list>red, green</list>", code: doenet-i0062 }
+```
+
+```yaml case
+name: type boolean asks for booleans, of pieces and of booleans written beside them
+doenetML: |
+    <p><list type="boolean">false true </list></p>
+    <p><list type="boolean">
+      <boolean>false</boolean>
+      <boolean>not false</boolean>
+    </list></p>
+    <p><list type="boolean"><boolean>false</boolean><boolean>not false</boolean></list></p>
+    <p><list type="boolean"> false true <boolean>not false</boolean> true <boolean>not true</boolean></list></p>
+expect: { shows: "false, true false, true false, true false, true, true, true, false" }
 ```
 
 ### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`
@@ -5465,6 +5587,18 @@ expectedFailures:
       - "after the load: $E4.fixed is"
 ```
 
+```yaml case
+name: a sorted or shuffled point has its source's fixed
+doenetML: <p><sort name="s"><point fixed>(3,4)</point><point>(1,2)</point></sort> <shuffle name="h"><point fixed>(3,4)</point></shuffle></p><p>$s[1].fixed $s[2].fixed $h[1].fixed</p>
+expect: { shows: "(1, 2), (3, 4) (3, 4) false true true" }
+expectedFailures:
+    cells:
+        ref: "#4175, #4430"
+        reason: "an info for each coordinate of the sort's points (#4175); each sorted entry has the fixed of the point written in its place, true false (#4430)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
+```
 
 ### LISTS-2.6: a list entry is a target as the component it came from is
 
@@ -5728,6 +5862,34 @@ doenetML: <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategori
 expect: { shows: "5.00, 3.00, 2.00" }
 ```
 
+```yaml case
+principle: INHERITANCE-2.4
+name: a hidden list's reference and a hidden entry keep their places in a list but aren't drawn; an extend with hide false is
+doenetML: |
+    <p><list name="h" type="boolean" hide>true true false</list></p>
+    <p><list name="l" type="boolean"><boolean>false</boolean> $h <boolean hide>true</boolean> <list extend="$h" hide="false"/></list></p>
+    <p><list extend="$l" maxNumber="6"/> $l.numItems</p>
+expect: { shows: "false, true, true, false false, true 8" }
+expectedFailures:
+    cells:
+        ref: "#4278"
+        reason: "the hidden list's entries show through its reference, and the hidden boolean too"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: [INHERITANCE-1.8, NAMES-1.7]
+name: an entry keeps its own display settings where it is read by index, and one reading it takes the list's
+doenetML: <p><list name="L" type="number" displayDigits="2"><number displayDigits="5">pi</number><number>$L[1]+1</number></list>|$L[1]|$L[2]</p>
+expect: { shows: "3.1416, 4.1|3.1416|4.1" }
+expectedFailures:
+    cells:
+        ref: "#4277"
+        reason: "the entry read by index shows with the list's displayDigits, 3.1"
+        fails:
+            - "after the load: shows"
+```
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry
 

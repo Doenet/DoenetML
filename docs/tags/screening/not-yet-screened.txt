@@ -121,7 +121,6 @@ tagSpecific/addChildren.test.ts
 tagSpecific/afterBooleansAndCycles.test.ts
 tagSpecific/angle.test.ts
 tagSpecific/bestfitline.test.ts
-tagSpecific/booleanlist.test.ts
 tagSpecific/booleanoperators.test.ts
 tagSpecific/booleanoperatorsonmath.test.ts
 tagSpecific/cardSort.test.ts
@@ -155,7 +154,6 @@ tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
 tagSpecific/list.test.ts
 tagSpecific/listEntryHide.test.ts
-tagSpecific/listEntryReadsOneEntry.test.ts
 tagSpecific/listInBrackets.test.ts
 tagSpecific/listMessagesAndArguments.test.ts
 tagSpecific/listOfObjects.test.ts
