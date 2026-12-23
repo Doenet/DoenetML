@@ -55,6 +55,8 @@ pub(in crate::build) enum PlannedOp {
         template: SymTemplateId,
         post: Post,
         blank: bool,
+        /// The template is one leaf alone: it writes nothing through.
+        lone: bool,
     },
 }
 
@@ -70,11 +72,11 @@ impl PlannedOp {
     pub(in crate::build) fn writes(&self) -> u64 {
         match self {
             PlannedOp::Spec(spec) => spec.writes(),
-            // A `<matrix>`'s template writes its entries (ADR 0060).
+            // A `<matrix>`'s template writes its entries (ADR 0060), a
+            // `<math>`'s its leaves (CORE-REQUESTS row 77).
             PlannedOp::Template {
-                post: Post::Matrix { .. },
-                ..
-            } => u64::MAX,
+                post, blank, lone, ..
+            } if post.writes_through(*blank || *lone) => u64::MAX,
             PlannedOp::Template { .. } => 0,
         }
     }
@@ -1998,8 +2000,16 @@ impl<'c> Builder<'c> {
         self.allocate_slots(idx, n);
         for pi in 0..n {
             let s = self.slot(idx, pi);
-            let source = BuiltSource::Alias(self.slot(referent, pi));
-            self.set_source(s, source);
+            let from = self.slot(referent, pi);
+            // A math or a text the referent holds, held as such past what
+            // its template types (a list copy's entries, read through a
+            // conditional's interface: "0, 1" for "1, 2").
+            if pi >= component_type.prop_defs().len()
+                && let kind @ (ValueType::Math | ValueType::Text) = self.value_type(from)
+            {
+                self.typed_slots.push((s, kind));
+            }
+            self.set_source(s, BuiltSource::Alias(from));
         }
     }
 

@@ -189,6 +189,7 @@ component_types! {
     BooleanList => values::boolean_list::DEFINITION,
     MathList => values::math_list::DEFINITION,
     CappedNumberList => values::capped_number_list::DEFINITION,
+    IndexOfList => operators::index_of::list::DEFINITION,
     CappedTextList => values::capped_text_list::DEFINITION,
     CappedBooleanList => values::capped_boolean_list::DEFINITION,
     CappedMathList => values::capped_math_list::DEFINITION,

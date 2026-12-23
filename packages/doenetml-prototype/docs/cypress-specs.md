@@ -437,14 +437,13 @@ reload/host cases, which move to family 7.
      almost all known failures):
      - `tagSpecific/list.cy.js`: list numbers don't line up with the first row, and choice
        inputs draw no label element;
-   - **Ported**: `prototype/sectioningTag.cy.js` (`tagSpecific/sectioning.cy.js`, 7 of
+   - **Ported**: `prototype/sectioningTag.cy.js` (`tagSpecific/sectioning.cy.js`, 10 of
      15 pass, its skipped theorem case kept skipped as in the original; the two
      postponeRendering cases aren't ported, an accepted difference: the cells core renders
      at load, so there's no Initializing state) and
      `prototype/labelTag.cy.js` (`tagSpecific/label.cy.js`, 4 of 6). Known failures: in
-     sectioning, an untitled aside's title, the `boxed` prop and a ref to an untitled
-     section (CORE-REQUESTS rows 105–107), and an untitled problem's list id (the core's
-     naming, with L); in label, a matrixInput's label drops its markup ids (#3348, H) and a copy of a
+     sectioning, the `boxed` prop and a ref to an untitled section (CORE-REQUESTS
+     rows 105 and 107); in label, the core's view gives a matrixInput's label markup generated ids (H sending L a row) and a copy of a
      label loses its markup (sent to L).
    - **Ported** whole after all: `prototype/tabularTag.cy.js` (`tagSpecific/tabular.cy.js`,
      the cell padding, all 5 pass) and `prototype/mathdisplayTag.cy.js`
@@ -507,8 +506,8 @@ reload/host cases, which move to family 7.
    - **Ported** whole in `prototype/`: `listsamplersTag`, `collectsortshuffleTag` and
      `repeatTag` (`.cy.js`). The repeat cases name the document (`<document name="doc">`),
      where the original read it as `#_id_0`: the prototype gives an unnamed document no
-     id. Known failures, on CORE-REQUESTS rows 96–99: a math sequence whose count follows a value,
-     the wording of selectFromSequence's error, a bare copy of a collect, and a value
+     id. Known failures, on CORE-REQUESTS rows 97–99 (row 96, a math sequence whose count
+     follows a value, is fixed and passes): the wording of selectFromSequence's error, a bare copy of a collect, and a value
      written to a sorted entry. collectsortshuffle's last two are their own cases, so the
      rest of its case still runs.
      - `baseComponent/renderCommas.cy.js`
@@ -534,9 +533,8 @@ reload/host cases, which move to family 7.
      - `docViewerFailedRestoreHold.cy.js` (`doenetml`'s component spec
        `DoenetViewer.failedRestoreHold.cy.tsx`, #2759): a host's error answer to
        `SPLICE.getState` is a notice beside the document, and the reports are held back until
-       the reader replaces the saved work or a later answer restores it. The cases for saved
-       work in a format the core can't read (#1944) are not ported: the prototype doesn't
-       tell the reader of those yet;
+       the reader replaces the saved work or a later answer restores it; saved work in a
+       format the core can't read (#1944) is told of and held for in the same way;
      - `docViewerDocument.cy.js` (`DocViewer/documentLang.cy.js`, `viewerScrolling.cy.js`,
        `documentBuildFailure.cy.js`): no
        `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);

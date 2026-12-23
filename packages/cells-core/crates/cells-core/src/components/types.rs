@@ -488,7 +488,8 @@ impl ComponentType {
             | SelectPrimeNumbers
             | SamplePrimeNumbers
             | SampleMultivariateRandomNumber
-            | CappedNumberList => ListOf(Number),
+            | CappedNumberList
+            | IndexOfList => ListOf(Number),
             MathList | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax
             | Differences | MatrixRow | MatrixColumn | CappedMathList => ListOf(Math),
             TextList | CappedTextList => ListOf(Text),
