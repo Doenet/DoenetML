@@ -971,7 +971,7 @@ pub enum Post {
         /// A population's variance, not a sample's.
         population: bool,
         /// Simplified after.
-        simplify: bool,
+        simplify: Simplify,
         /// Expanded after.
         expand: bool,
     },
@@ -980,6 +980,18 @@ pub enum Post {
     /// comparison of two references the type pass found may be math
     /// (`$a = $b` in a condition; ADR 0041, decision 7).
     ComparePair(crate::sym::CompareOpts),
+    /// A one-input operator's post (`Abs` .. `SmallToZero`), then
+    /// simplified and expanded as a `<math>`'s `simplify` and `expand`
+    /// say (`<abs simplify>`, `simplify="numbers"`), as the current
+    /// core's operators, maths, normalize their value.
+    Then {
+        /// The operator's own post.
+        op: OneOp,
+        /// How far it is simplified after.
+        simplify: Simplify,
+        /// Expanded after.
+        expand: bool,
+    },
     /// Its tuples made vectors (`createVectors`), then its tuples and
     /// arrays of two made intervals (`createIntervals`; ADR 0041, decision
     /// 8), then simplified, then expanded, as the flags say: a `<math>`'s
@@ -1012,8 +1024,9 @@ pub enum Post {
     /// ([`Engine::number_of_numbers`](crate::sym::Engine::number_of_numbers));
     /// elsewhere it is the simplify and expand.
     NumberOverNumbers {
-        /// Simplified after, when no number.
-        simplify: bool,
+        /// How far it is simplified after, when no number (a level, ADR
+        /// 0095).
+        simplify: Simplify,
         /// Expanded after, when no number.
         expand: bool,
     },
@@ -1050,7 +1063,90 @@ impl Post {
     }
 }
 
+/// A one-input operator's own post, which [`Post::Then`] simplifies
+/// and expands after.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum OneOp {
+    /// [`Post::Abs`].
+    Abs,
+    /// [`Post::Sign`].
+    Sign,
+    /// [`Post::Floor`].
+    Floor,
+    /// [`Post::Ceil`].
+    Ceil,
+    /// [`Post::RoundDecimals`].
+    RoundDecimals(i32),
+    /// [`Post::RoundDigits`].
+    RoundDigits(i32),
+    /// [`Post::SmallToZero`], its bits as two halves, low first, so that
+    /// [`Post::Then`] keeps a [`SymKind`] its size.
+    SmallToZero([u32; 2]),
+}
+
+impl OneOp {
+    /// The post it stands for.
+    fn post(self) -> Post {
+        match self {
+            OneOp::Abs => Post::Abs,
+            OneOp::Sign => Post::Sign,
+            OneOp::Floor => Post::Floor,
+            OneOp::Ceil => Post::Ceil,
+            OneOp::RoundDecimals(n) => Post::RoundDecimals(n),
+            OneOp::RoundDigits(n) => Post::RoundDigits(n),
+            OneOp::SmallToZero([lo, hi]) => {
+                Post::SmallToZero(u64::from(lo) | (u64::from(hi) << 32))
+            }
+        }
+    }
+}
+
 impl Post {
+    /// An operator over math's simplify and expand after its own work:
+    /// a full simplify then the expand, or a level's [`Post::Level`].
+    pub fn normalized(simplify: Simplify, expand: bool) -> Post {
+        match (simplify, expand) {
+            (Simplify::Full, true) => Post::SimplifyExpand,
+            (simplify, expand) => Post::of_level(simplify, expand),
+        }
+    }
+
+    /// How far this, a `<math>`'s or an operator's post, simplifies, and
+    /// whether it expands: the inverse of [`Post::normalized`].
+    pub fn simplify_expand(self) -> (Simplify, bool) {
+        match self {
+            Post::Simplify => (Simplify::Full, false),
+            Post::Expand => (Simplify::None, true),
+            Post::SimplifyExpand => (Simplify::Full, true),
+            Post::Level { level, expand } => (Simplify::Level(level), expand),
+            _ => (Simplify::None, false),
+        }
+    }
+
+    /// A one-input operator's post simplified and expanded after, as
+    /// `simplify` and `expand` say; itself when neither does, or when it
+    /// is no such post.
+    pub fn then(self, simplify: Simplify, expand: bool) -> Post {
+        if simplify == Simplify::None && !expand {
+            return self;
+        }
+        let op = match self {
+            Post::Abs => OneOp::Abs,
+            Post::Sign => OneOp::Sign,
+            Post::Floor => OneOp::Floor,
+            Post::Ceil => OneOp::Ceil,
+            Post::RoundDecimals(n) => OneOp::RoundDecimals(n),
+            Post::RoundDigits(n) => OneOp::RoundDigits(n),
+            Post::SmallToZero(bits) => OneOp::SmallToZero([bits as u32, (bits >> 32) as u32]),
+            other => return other,
+        };
+        Post::Then {
+            op,
+            simplify,
+            expand,
+        }
+    }
+
     /// `h` with this applied, by `engine`.
     pub fn apply(self, engine: &mut crate::sym::Engine, h: Handle) -> Handle {
         match self {
@@ -1071,6 +1167,14 @@ impl Post {
             Post::RoundDigits(n) => engine.round_digits(h, n),
             Post::SmallToZero(bits) => engine.small_to_zero(h, f64::from_bits(bits)),
             Post::ComparePair(opts) => engine.compare_pair(h, opts),
+            Post::Then {
+                op,
+                simplify,
+                expand,
+            } => {
+                let h = op.post().apply(engine, h);
+                Post::normalized(simplify, expand).apply(engine, h)
+            }
             Post::Shapes {
                 vectors,
                 intervals,
@@ -1091,14 +1195,7 @@ impl Post {
                 engine.simplify_level(h, level)
             }
             Post::NumberOverNumbers { simplify, expand } => {
-                let mut h = h;
-                if simplify {
-                    h = engine.simplify(h);
-                }
-                if expand {
-                    h = engine.expand(h);
-                }
-                h
+                Post::normalized(simplify, expand).apply(engine, h)
             }
             Post::Matrix {
                 rows,
@@ -1115,14 +1212,8 @@ impl Post {
                 simplify,
                 expand,
             } => {
-                let mut h = engine.reduce_entries(h, op, population);
-                if simplify {
-                    h = engine.simplify(h);
-                }
-                if expand {
-                    h = engine.expand(h);
-                }
-                h
+                let h = engine.reduce_entries(h, op, population);
+                Post::normalized(simplify, expand).apply(engine, h)
             }
         }
     }
