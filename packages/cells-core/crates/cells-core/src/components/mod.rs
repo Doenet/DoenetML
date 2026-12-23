@@ -1527,6 +1527,14 @@ impl ComponentType {
         self.def().flags.copyable
     }
 
+    /// Whether it gathers components it copies (a `<collect>`): a bare
+    /// reference to one shows copies of what it gathers (CORE-REQUESTS
+    /// row 97).
+    pub fn gathers(self) -> bool {
+        self.aggregate_prop(AggOp::Count, Collection::Gathered)
+            .is_some()
+    }
+
     /// Containers whose children are rendered; `extend` copies them deeply.
     pub fn container(self) -> bool {
         self.def().flags.container
