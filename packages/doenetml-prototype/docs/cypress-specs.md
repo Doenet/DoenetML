@@ -506,8 +506,8 @@ reload/host cases, which move to family 7.
    - **Ported** whole in `prototype/`: `listsamplersTag`, `collectsortshuffleTag` and
      `repeatTag` (`.cy.js`). The repeat cases name the document (`<document name="doc">`),
      where the original read it as `#_id_0`: the prototype gives an unnamed document no
-     id. Known failures, on CORE-REQUESTS rows 96–99: a math sequence whose count follows a value,
-     the wording of selectFromSequence's error, a bare copy of a collect, and a value
+     id. Known failures, on CORE-REQUESTS rows 97–99 (row 96, a math sequence whose count
+     follows a value, is fixed and passes): the wording of selectFromSequence's error, a bare copy of a collect, and a value
      written to a sorted entry. collectsortshuffle's last two are their own cases, so the
      rest of its case still runs.
      - `baseComponent/renderCommas.cy.js`
