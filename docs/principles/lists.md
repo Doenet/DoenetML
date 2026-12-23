@@ -6914,6 +6914,14 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
+    cells:
+        ref: "#4692"
+        reason: 'a content tag in type is e0099, without quoting type="content"'
+        fails:
+            - 'after the load: no error at "type=\"p\"" quoting ["type=\"content\""]'
+            - 'after the load: no error at "type=\"section\"" quoting ["type=\"content\""]'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"p\""'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"section\""'
 ```
 
 ```yaml case
@@ -7486,6 +7494,14 @@ expect:
     shows: ⟦e0076⟧ c
     diagnostics:
         - { level: error, marks: <list type="boolean"><circle/> true</list>, code: doenet-e0076 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a circle in a list of booleans is a warning (doenet-w0203) and false, not e0076"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<list type=\"boolean\"><circle/> true</list>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<circle/>"'
 ```
 
 ```yaml case
