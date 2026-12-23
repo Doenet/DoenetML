@@ -1454,13 +1454,6 @@ doenetML: |
     <p name="counts">$nl.numItems $tl.numItems $bl.numItems $il.numItems $vl.numItems $tul.numItems $cpp.numItems</p>
 expect:
     showsOf: [{ name: counts, shows: "4 2 2 2 3 2 3" }]
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: "a list of vectors is unsupported"
-        fails:
-            - "after the load: counts shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">'
 ```
 
 ```yaml case
@@ -2766,13 +2759,6 @@ expect: { shows: "(1, 2), (3, 4) 2" }
 name: angle brackets keep their contents together
 doenetML: <list name="l" type="vector">⟨1,2⟩ ⟨0,3⟩</list><p>$l.numItems</p>
 expect: { shows: "(1, 2), (0, 3) 2" }
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: 'unsupported: a <list type="vector">'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"vector\">⟨1,2⟩'
 ```
 
 ```yaml case
@@ -4027,13 +4013,6 @@ expect: { shows: "(2, 3) (2, 3)" }
 name: a point in a list of vectors
 doenetML: <point name="P">(3,4)</point><list type="vector">$P</list>
 expect: { shows: "(3, 4) (3, 4)" }
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: 'unsupported: a <list type="vector">'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"vector\">$P</list>"'
 ```
 
 ```yaml case

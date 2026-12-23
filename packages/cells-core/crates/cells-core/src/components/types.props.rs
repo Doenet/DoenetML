@@ -186,6 +186,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("numComponents", Is(C::Integer)),
     ("numVertices", Is(C::Integer)),
     ("numPoints", Is(C::Integer)),
+    ("numVectors", Is(C::Integer)),
     ("numDimensions", Is(C::Integer)),
     ("numRows", Is(C::Integer)),
     ("numColumns", Is(C::Integer)),
@@ -1247,7 +1248,7 @@ impl ComponentType {
             CappedNumberList | CappedTextList | CappedBooleanList | CappedMathList | IndexOfList => {
                 &[]
             }
-            Sequence | PointList
+            Sequence | PointList | VectorList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
             | UntypedList => &[],
