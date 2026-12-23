@@ -7,7 +7,6 @@ import { useContentT } from "../../i18n";
 import { MathSlot, MathSlotProvider, useMathSlots } from "./_math-slots";
 import "../../../../doenetml/src/Viewer/renderers/math.css";
 import { useElementId } from "../utils";
-import { Blank, BLANK_TEXT } from "./_blank";
 
 /**
  * `<m>` and the math-valued types: the LaTeX the core sends in `latex`,
@@ -36,11 +35,6 @@ export const M: BasicComponentWithPassthroughChildren<MData> = ({
 }) => {
     const style = useTextRendererStyle(node.data.props.selectedStyle);
     const id = useElementId(htmlId);
-    // A math whose value is missing (the core's `＿`) is drawn as
-    // `DoenetViewer`'s blank, as `Number` draws a missing number.
-    if (node.data.props.latex === BLANK_TEXT) {
-        return <Blank id={htmlId} />;
-    }
     const { latexTemplate, embeddedInputs } = node.data.props;
     // Construct a suitable `renderMode` prop for `_ServerSafeMath`
     const renderMode =

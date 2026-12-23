@@ -445,12 +445,13 @@ spec! {
 
     // LISTS-1.7 (CORE-REQUESTS row 12): a coordinate given a list, one
     // reference naming several values, is the blank, with a warning at
-    // the reference; one item of it is a value.
+    // the reference; one item of it is a value (a number: a math list's
+    // entry is read as the number it is, #3818).
     case "a coordinate given a list is the blank, with a warning" {
         doenet r#"<list name="l">1 2</list>
                   <graph decorative><point name="P" x="$l" y="3"/><point name="Q" x="$l[2]" y="3"/></graph>
                   <math name="px">$P.x</math><math name="qx">$Q.x</math>"#;
-        expect { "px.expr" = "＿", "P.y" = 3, "qx.expr" = "2" }
+        expect { "px.expr" = "＿", "P.y" = 3, "Q.x" = 2 }
         diagnostics["doenet-w0203"]
     }
 }
