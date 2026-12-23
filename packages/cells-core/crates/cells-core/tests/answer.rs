@@ -957,3 +957,20 @@ fn a_component_written_in_consider_as_responses_is_a_response() {
         "[2, 3) | (0, 1) | (0, 1)"
     );
 }
+
+/// An extend of an answer whose award records a value it reads
+/// (`referencesAreResponses`, ADR 0098) is the same answer: its submitted
+/// response is the referent's (REFERENCES-1.9).
+#[test]
+fn an_extend_of_an_answer_recording_a_value_shows_its_response() {
+    let mut doc = load(
+        r#"<point name="P">(1,2)</point><setup><answer name="s"><award referencesAreResponses="$P"><when>$P = (1,2)</when></award></answer></setup><answer name="e" extend="$s"/><p name="p">$e.submittedResponse $e.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let e = doc.resolve_path("e").unwrap();
+    doc.submit(e);
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(1, 2) 1"
+    );
+}
