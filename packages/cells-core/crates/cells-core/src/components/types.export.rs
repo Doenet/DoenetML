@@ -86,7 +86,7 @@ fn one(t: ComponentType) -> Value {
     };
     let def = t.def();
     let mut names: Vec<&str> = t.prop_defs().iter().map(|p| p.name).collect();
-    names.extend(def.combined_props.iter().map(|(n, _)| *n));
+    names.extend(t.combined_names());
     if let Some(list) = t.list() {
         names.extend(list.names.iter().copied());
         names.extend(list.sequences.iter().copied());
@@ -409,7 +409,7 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
 pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     let def = t.def();
     let mut names: Vec<&'static str> = t.prop_defs().iter().map(|p| p.name).collect();
-    names.extend(def.combined_props.iter().map(|(n, _)| *n));
+    names.extend(t.combined_names());
     if let Some(list) = t.list() {
         names.extend(list.names.iter().copied());
         names.extend(list.sequences.iter().copied());

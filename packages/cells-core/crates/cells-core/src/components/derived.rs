@@ -179,10 +179,21 @@ const BOOLEAN_VALUED: &[ComponentType] = &[
 const TEXT_VALUED: &[ComponentType] =
     &[ComponentType::ExtractMathOperator, ComponentType::Pluralize];
 
+/// What holds a text a reference reads in pieces (`characters`, `words`,
+/// `list`): a `<text>`, a text input, the text operators and a `<latex>`,
+/// as the current core's `Text` and its kin (#2988, #2866).
+pub(crate) const TEXT_PIECED: &[ComponentType] = &[
+    ComponentType::Text,
+    ComponentType::TextInput,
+    ComponentType::ExtractMathOperator,
+    ComponentType::Pluralize,
+    ComponentType::Latex,
+];
+
 /// The row of a text's piece prop `name` (#2988): its text, one cell.
 const fn pieces_row(name: &'static str) -> Derived {
     Derived {
-        of: &[ComponentType::Text, ComponentType::TextInput],
+        of: TEXT_PIECED,
         name,
         spec: OpSpec::Sym(SymKind::Join {
             n: 1,

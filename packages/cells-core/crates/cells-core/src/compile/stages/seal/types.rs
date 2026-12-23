@@ -682,8 +682,9 @@ impl<'s, 'a> Types<'s, 'a> {
                     }
                     // Not a list's point, whose coordinates are numbers.
                     if !points
-                        && let Some(crate::components::PropType::Is(ty)) = declared
-                        && crate::components::types::is_a(ty, ComponentType::Math)
+                        && matches!(declared, Some(crate::components::PropType::Is(_)))
+                        && declared.and_then(crate::components::PropType::value_kind)
+                            == Some(crate::compile::api::ValueKind::Math)
                     {
                         return Ok(PortType::Math);
                     }

@@ -3206,12 +3206,38 @@ impl<'a> Planning<'a> {
                         && let Body::Choice(cid) = self.rd.referent_row(t, x).body
                     {
                         let branches = self.rd.choice(cid).branches.clone();
-                        return !branches.is_empty()
+                        if !branches.is_empty()
                             && branches.iter().all(|&b| {
                                 self.rd.one_elem(b).is_some_and(|k| {
                                     let node = self.rd.referent_row(b, k).node;
                                     node != NodeId::NONE && self.written_math_list(node)
                                 })
+                            })
+                        {
+                            return true;
+                        }
+                        // Options of text alone, each a math with a comma
+                        // outside brackets (`<option>1, 2</option>`).
+                        let sel = self.rd.referent_row(t, x).node;
+                        let options: Vec<NodeId> = d
+                            .children(sel)
+                            .iter()
+                            .copied()
+                            .filter(|&o| d.kind(o) == crate::dast::NodeKind::Element)
+                            .collect();
+                        return sel != NodeId::NONE
+                            && !options.is_empty()
+                            && options.iter().all(|&o| {
+                                d.str(o) == "option"
+                                    && d.children(o)
+                                        .iter()
+                                        .all(|&c| d.kind(c) == crate::dast::NodeKind::Text)
+                                    && crate::components::one_value::comma_outside_brackets(
+                                        &d.children(o)
+                                            .iter()
+                                            .map(|&c| d.str(c))
+                                            .collect::<String>(),
+                                    )
                             });
                     }
                     // A collection of maths, or a group of one, named
@@ -3267,7 +3293,33 @@ impl<'a> Planning<'a> {
                         "math" | "number" | "integer"
                     )
                 }),
-            "group" if d.attrs(n).next().is_none() => {
+            // A `<list>` with no type is one of maths (LISTS-1.8).
+            "list" => d.attr_peek(n, "type").is_none_or(|a| {
+                self.rd.attr_text(a).is_some_and(|ty| {
+                    matches!(
+                        ty.trim().to_ascii_lowercase().as_str(),
+                        "math" | "number" | "integer" | "point" | "vector" | "tuple"
+                    )
+                })
+            }),
+            // A conditional whose every case holds one list (#3668).
+            "conditionalContent" => {
+                let cases: Vec<NodeId> = d
+                    .children(n)
+                    .iter()
+                    .copied()
+                    .filter(|&c| d.kind(c) == crate::dast::NodeKind::Element)
+                    .collect();
+                !cases.is_empty()
+                    && cases.iter().all(|&c| {
+                        matches!(d.str(c), "case" | "else") && {
+                            let mut kids =
+                                d.children(c).iter().copied().filter(|&k| !self.rd.is_blank(k));
+                            matches!((kids.next(), kids.next()), (Some(one), None) if self.written_math_list(one))
+                        }
+                    })
+            }
+            "group" if d.attrs(n).all(|a| d.attr_name(a) == "name") => {
                 let mut kids = d
                     .children(n)
                     .iter()

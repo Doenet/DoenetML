@@ -1325,3 +1325,28 @@ fn a_select_of_several_picks_is_their_list() {
         );
     }
 }
+
+/// A select of text options, a group of a list, a conditional of a list
+/// and a named group of a collect, each named whole as an answer's
+/// content, are lists: the input the answer makes takes one (#3668).
+#[test]
+fn composites_holding_a_list_are_lists_as_answer_content() {
+    let setup = r#"<setup><select name="s2"><option>1, 2</option><option>1, 2</option></select><group name="g1"><list>1 2</list></group><boolean name="b">true</boolean><conditionalContent name="c"><case condition="$b"><list>1 2</list></case></conditionalContent><p name="p"><math>1</math><math>2</math></p><group name="g3"><collect componentType="math" from="$p"/></group></setup>"#;
+    for content in ["$s2", "$g1", "$c", "$g3"] {
+        let mut doc = load(&format!(
+            r#"{setup}<answer name="a">{content}</answer><p name="cr">$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let input = inputs(&doc, "a")[0];
+        let h = doc.parse_math_for(input, "1, 2").unwrap();
+        doc.act(input, "updateImmediateValue", &[h]);
+        doc.act(input, "updateValue", &[]);
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("cr").unwrap()),
+            "1",
+            "{content}"
+        );
+    }
+}
