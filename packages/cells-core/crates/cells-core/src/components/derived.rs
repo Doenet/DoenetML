@@ -752,11 +752,6 @@ pub(crate) const DERIVED: &[Derived] = &[
     ),
     echo(&[ComponentType::BooleanInput], "prefill", "false"),
     echo(
-        &[ComponentType::CascadeMessage],
-        "sectionWideCheckWork",
-        "false",
-    ),
-    echo(
         &[
             ComponentType::CascadeMessage,
             ComponentType::Conclusion,

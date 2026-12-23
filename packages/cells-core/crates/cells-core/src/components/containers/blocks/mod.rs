@@ -274,6 +274,9 @@ pub(crate) mod proof {
         presentation {
             boxed,
             postponeRendering,
+            // Whether its heading bar shows its credit rather than its
+            // progress.
+            completedColorRequiresCredit,
             colorAnswersSeparately,
             submitLabel,
             submitLabelNoCorrectness,
@@ -287,6 +290,9 @@ pub(crate) mod proof {
             includeAutoNameIfNoTitle: LiteralFlag,
             noAutoTitle: LiteralFlag,
             renameTo: Text,
+            // Off unless written: the sections inside it are no list's
+            // items (a literal on is refused, the planner's).
+            asList: LiteralFlag,
             weight: Value,
             aggregateScores: LiteralFlag,
             sectionWideCheckWork: OptFlag,
@@ -352,6 +358,7 @@ pub(crate) mod proof {
     /// Its `collapsible` and its open state, from `startOpen`.
     pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
+        crate::components::containers::section::refuse_as_list(attrs.asList, "proof")?;
         let mut wiring = ElemWiring::of(ComponentType::Proof);
         let at = Props::PORTS;
         let (w, correctness, aggregate, weight_written) = crate::components::containers::check_work::sectioning_scoring!(
@@ -413,15 +420,22 @@ pub(crate) mod page {
     /// Its `asList`, where the document reads it (ADR 0127): its parent's.
     pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let as_list = if !ctx.reads_prop("asList") {
-            Wire::absent()
-        } else {
-            match ctx.ancestor_prop(|_| true, "asList") {
-                Some(Some(parent)) => Wire::from(parent),
-                _ => Wire::constant(0.0),
-            }
-        };
-        wiring.set_planned(Planned { asList: as_list });
+        wiring.set_planned(Planned {
+            asList: parent_as_list(ctx),
+        });
         Ok(wiring)
+    }
+
+    /// The `asList` of an element that passes its parent's through (a
+    /// `<page>`, a `<cascade>`): its parent's, else false; where the
+    /// document reads it (ADR 0127).
+    pub(crate) fn parent_as_list(ctx: &mut PlanCtx<'_, '_>) -> Wire {
+        if !ctx.reads_prop("asList") {
+            return Wire::absent();
+        }
+        match ctx.ancestor_prop(|_| true, "asList") {
+            Some(Some(parent)) => Wire::from(parent),
+            _ => Wire::constant(0.0),
+        }
     }
 }

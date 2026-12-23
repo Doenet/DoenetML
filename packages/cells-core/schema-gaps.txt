@@ -322,8 +322,6 @@ argMin.rows                        #2866
 argMin.text                        #2866
 argMin.x                           #2866
 argMin.y                           #2866
-aside@asList                       #2866
-aside@completedColorRequiresCredit #2866
 atom.avoidScientificNotation       #2866
 atom.displayDecimals               #2866
 atom.displayDigits                 #2866
@@ -364,23 +362,6 @@ callAction@anchor                  #2866
 callAction@draggable               #2866
 callAction@positionFromAnchor      #2866
 callAction.draggable               #2866
-cascade.asList                     #2866
-cascadeMessage@aggregateScores     #2866
-cascadeMessage@colorAnswersSeparately #2866
-cascadeMessage@colorCorrectness    #2866
-cascadeMessage@maxNumAttempts      #2866
-cascadeMessage@sectionWideCheckWork #2866
-cascadeMessage@showCorrectness     #2866
-cascadeMessage@submitLabel         #2866
-cascadeMessage@weight              #2866
-cascadeMessage.aggregateScores     #2866
-cascadeMessage.creditAchieved      #2866
-cascadeMessage.maxNumAttempts      #2866
-cascadeMessage.numAttemptsLeft     #2866
-cascadeMessage.numSubmissions      #2866
-cascadeMessage.percentCreditAchieved #2866
-cascadeMessage.text                #2866
-cascadeMessage.weight              #2866
 case.styleNumber                   #2866
 case.fixed                         #2866  ADR 0017: a case's name names no component
 case.fixLocation                   #2866  ADR 0017: a case's name names no component
@@ -1047,8 +1028,6 @@ product.rows                       #2866
 product.unordered                  #2866
 product.x                          #2866
 product.y                          #2866
-proof@asList                       #2866
-proof@completedColorRequiresCredit #2866
 q.text                             #2866
 ray@draggable                      #2866
 ray.draggable                      #2866

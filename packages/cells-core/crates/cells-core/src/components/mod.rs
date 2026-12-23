@@ -375,8 +375,9 @@ component_types! {
     /// `<cascade>`: steps revealed as the ones before them are complete
     /// (ADR 0062).
     Cascade => containers::cascade::DEFINITION,
-    /// `<cascadeMessage>`: what a cascade shows for a gap between its steps.
-    CascadeMessage => containers::cascade::MESSAGE,
+    /// `<cascadeMessage>`: what a cascade shows for a gap between its
+    /// steps, a `<p>`.
+    CascadeMessage => containers::check_work::p::TAGS["cascadeMessage"],
     /// A `<mathList>` over a math value (ADR 0063).
     OverValueMathList => values::over_value::math_list::DEFINITION,
     /// A `<numberList>` over a math value (ADR 0063).
