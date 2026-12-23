@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 87,
-            "computed": 605,
+            "computed": 590,
             "meta": 61,
-            "style": 29
+            "style": 9
         },
-        "missing_properties": 782,
+        "missing_properties": 747,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 732,
+        "refused_attributes": 717,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -52,11 +52,9 @@
         },
         "activity": {
             "attributes": 34,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
-            "refused": ["isDistractor"]
+            "refused": []
         },
         "alert": {
             "attributes": 6,
@@ -211,10 +209,7 @@
         "aside": {
             "attribute_errors": ["asList: cells-unsupported"],
             "attributes": 34,
-            "missing": {
-                "computed": ["submitLabel", "ownNumber"],
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -373,17 +368,13 @@
         },
         "cascade": {
             "attributes": 16,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 11,
             "refused": []
         },
         "cascadeMessage": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 20,
             "refused": []
         },
@@ -679,9 +670,7 @@
         },
         "conclusion": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
@@ -865,9 +854,7 @@
         },
         "definition": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -928,9 +915,7 @@
         },
         "div": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
@@ -1129,25 +1114,19 @@
         },
         "example": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
         "exercise": {
             "attributes": 34,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
-            "refused": ["isDistractor"]
+            "refused": []
         },
         "exercises": {
             "attributes": 34,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -1204,9 +1183,7 @@
         },
         "figure": {
             "attributes": 8,
-            "missing": {
-                "computed": ["caption"]
-            },
+            "missing": {},
             "properties": 10,
             "refused": []
         },
@@ -1229,9 +1206,7 @@
         },
         "footnote": {
             "attributes": 6,
-            "missing": {
-                "computed": ["footnoteTag"]
-            },
+            "missing": {},
             "properties": 9,
             "refused": []
         },
@@ -1347,21 +1322,7 @@
             "attributes": 22,
             "missing": {},
             "properties": 21,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled", "numSignErrorsMatched"]
         },
         "hint": {
             "attributes": 6,
@@ -1482,9 +1443,7 @@
         },
         "introduction": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
@@ -1587,9 +1546,7 @@
         },
         "li": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 20,
             "refused": []
         },
@@ -1977,9 +1934,7 @@
         },
         "note": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -1994,9 +1949,7 @@
         },
         "objectives": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -2010,9 +1963,7 @@
         },
         "ol": {
             "attributes": 17,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
@@ -2044,9 +1995,7 @@
         },
         "p": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 20,
             "refused": []
         },
@@ -2097,9 +2046,7 @@
         },
         "paragraphs": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -2113,9 +2060,7 @@
         },
         "part": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -2299,17 +2244,13 @@
         },
         "problem": {
             "attributes": 34,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
-            "refused": ["isDistractor"]
+            "refused": []
         },
         "problems": {
             "attributes": 34,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -2337,10 +2278,7 @@
         "proof": {
             "attribute_errors": ["asList: cells-unsupported"],
             "attributes": 32,
-            "missing": {
-                "computed": ["submitLabel"],
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 30,
             "refused": []
         },
@@ -2352,11 +2290,9 @@
         },
         "question": {
             "attributes": 34,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
-            "refused": ["isDistractor"]
+            "refused": []
         },
         "ray": {
             "attributes": 22,
@@ -2584,9 +2520,7 @@
         },
         "section": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -2756,9 +2690,7 @@
         },
         "span": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
@@ -2820,9 +2752,7 @@
         },
         "statement": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
@@ -2866,9 +2796,7 @@
         },
         "subsection": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -2930,9 +2858,7 @@
         },
         "subsubsection": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -3005,9 +2931,7 @@
         },
         "task": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -3036,9 +2960,7 @@
         },
         "theorem": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -3074,9 +2996,7 @@
         },
         "ul": {
             "attributes": 17,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
