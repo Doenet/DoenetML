@@ -351,6 +351,34 @@ steps:
       expect: { shows: "[2] [answer], [answer] [answer], [answer]" }
 ```
 
+```yaml case
+name: a value typed into an entry of a copy of a list stays with the copy, through a reload, and its source keeps its own
+doenetML: |
+    <list name="ml" type="math">x <math>y</math> z</list><list name="mc" copy="$ml"/>
+    <list name="tl" type="text">a <text>b</text></list><list name="tc" copy="$tl"/>
+    <list name="bl" type="boolean">true false</list><list name="bc" copy="$bl"/>
+    <list name="il" type="interval">(1,2) [3,4]</list><list name="ic" copy="$il"/>
+    <mathInput name="m1" bindValueTo="$mc[1]"/><mathInput name="m2" bindValueTo="$mc[2]"/><textInput name="t2" bindValueTo="$tc[2]"/><booleanInput name="b2" bindValueTo="$bc[2]"/><mathInput name="i2" bindValueTo="$ic[2]"/>
+expect: { shows: "x, y, z x, y, z a, b a, b true, false true, false (1, 2), [3, 4] (1, 2), [3, 4] [x][y][b][false][[3, 4]]" }
+steps:
+    - { do: typeMath, name: m1, value: "q", expect: { shows: "x, y, z q, y, z a, b a, b true, false true, false (1, 2), [3, 4] (1, 2), [3, 4] [q][y][b][false][[3, 4]]" } }
+    - { do: typeMath, name: m2, value: "r^2", expect: { shows: "x, y, z q, r^{2}, z a, b a, b true, false true, false (1, 2), [3, 4] (1, 2), [3, 4] [q][r^2][b][false][[3, 4]]" } }
+    - { do: typeText, name: t2, value: "zz", expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, false (1, 2), [3, 4] (1, 2), [3, 4] [q][r^2][zz][false][[3, 4]]" } }
+    - { do: setBoolean, name: b2, value: true, expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, true (1, 2), [3, 4] (1, 2), [3, 4] [q][r^2][zz][true][[3, 4]]" } }
+    - { do: typeMath, name: i2, value: "(7,8)", expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, true (1, 2), [3, 4] (1, 2), (7, 8) [q][r^2][zz][true][(7,8)]" } }
+    - { do: reload, expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, true (1, 2), [3, 4] (1, 2), (7, 8) [q][r^2][zz][true][(7,8)]" } }
+expectedFailures:
+    cells:
+        ref: "#4438, #3462"
+        reason: "a value typed into an entry of the copy that is a component written in the list reaches the source too, and those typed into pieces are lost on reload"
+        fails:
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeText): shows"
+            - "after step 4 (setBoolean): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (reload): shows"
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
@@ -691,6 +719,254 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a copyWithState of a list made after the reader changed it starts from its values, and one made at load keeps its own, through a reload
+doenetML: |
+    <list name="ml" type="math">x <math>y</math></list>
+    <list name="tl" type="text">a <text>b</text></list>
+    <list name="pl" type="point">(1,2) <point>(3,4)</point></list>
+    <mathInput name="mi1" bindValueTo="$ml[1]"/><mathInput name="mi2" bindValueTo="$ml[2]"/><textInput name="ti" bindValueTo="$tl[2]"/><mathInput name="mp" bindValueTo="$pl[2]"/>
+    <booleanInput name="b"/>
+    <conditionalContent condition="$b"><p><list copyWithState="$ml"/> | <list copyWithState="$tl"/> | <list copyWithState="$pl"/></p></conditionalContent>
+    <p><list copyWithState="$ml"/></p>
+expect: { shows: "x, y a, b (1, 2), (3, 4) [x][y][b][(3, 4)] [false] x, y" }
+steps:
+    - { do: typeMath, name: mi1, value: "q", expect: { shows: "q, y a, b (1, 2), (3, 4) [q][y][b][(3, 4)] [false] x, y" } }
+    - { do: typeMath, name: mi2, value: "r", expect: { shows: "q, r a, b (1, 2), (3, 4) [q][r][b][(3, 4)] [false] x, y" } }
+    - { do: typeText, name: ti, value: "z", expect: { shows: "q, r a, z (1, 2), (3, 4) [q][r][z][(3, 4)] [false] x, y" } }
+    - { do: typeMath, name: mp, value: "(7,8)", expect: { shows: "q, r a, z (1, 2), (7, 8) [q][r][z][(7, 8)] [false] x, y" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "q, r a, z (1, 2), (7, 8) [q][r][z][(7, 8)] [true] q, r | a, z | (1, 2), (7, 8) x, y" } }
+    - { do: reload, expect: { shows: "q, r a, z (1, 2), (7, 8) [q][r][z][(7, 8)] [true] q, r | a, z | (1, 2), (7, 8) x, y" } }
+expectedFailures:
+    cells:
+        ref: "#4439, #4438, #3462"
+        reason: "a copyWithState of a list of maths or of texts shows nothing; the one made at load follows a value typed into the sources <math>; the value typed into a piece is lost on reload"
+        fails:
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeText): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (setBoolean): shows"
+            - "after step 6 (reload): shows"
+```
+
+```yaml case
+principle: COPIES-2.1
+name: a copyWithState of an extend of a list, or of a property, made after the reader changed it starts from its values, through a reload
+doenetML: |
+    <mathInput name="m" prefill="a"/>
+    <list name="l" type="math">$m <math>y</math> z</list>
+    <mathInput name="ml2" bindValueTo="$l[2]"/><mathInput name="ml3" bindValueTo="$l[3]"/>
+    <list name="e" extend="$l"/>
+    <list name="ee" extend="$e"/>
+    <graph><point name="P">(1,2)</point><polygon name="poly" vertices="(0,0) (3,0) (0,4)"/></graph>
+    <list name="ex" extend="$P.xs"/>
+    <list name="ev" extend="$poly.vertices"/>
+    <booleanInput name="b"/>
+    <conditionalContent name="cc" condition="$b">
+      <p><list name="ce" copyWithState="$e"/> | <list copyWithState="$ee"/> | <list copyWithState="$ce"/> | <list copyWithState="$ex"/> | <list copyWithState="$ev"/></p>
+    </conditionalContent>
+expect: { shows: "[a] a, y, z [y][z] a, y, z a, y, z [graph: point, polygon] 1, 2 (0, 0), (3, 0), (0, 4) [false]" }
+steps:
+    - { do: typeMath, name: ml2, value: "q", expect: { shows: "[a] a, q, z [q][z] a, q, z a, q, z [graph: point, polygon] 1, 2 (0, 0), (3, 0), (0, 4) [false]" } }
+    - { do: typeMath, name: ml3, value: "s", expect: { shows: "[a] a, q, s [q][s] a, q, s a, q, s [graph: point, polygon] 1, 2 (0, 0), (3, 0), (0, 4) [false]" } }
+    - { do: drag, name: P, to: [5, 6], expect: { shows: "[a] a, q, s [q][s] a, q, s a, q, s [graph: point, polygon] 5, 6 (0, 0), (3, 0), (0, 4) [false]" } }
+    - { do: drag, name: poly, part: 1, to: [1, 1], expect: { shows: "[a] a, q, s [q][s] a, q, s a, q, s [graph: point, polygon] 5, 6 (1, 1), (3, 0), (0, 4) [false]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[a] a, q, s [q][s] a, q, s a, q, s [graph: point, polygon] 5, 6 (1, 1), (3, 0), (0, 4) [true] a, q, s | a, q, s | a, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
+    - { do: typeMath, name: m, value: "b", expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 5, 6 (1, 1), (3, 0), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
+    - { do: drag, name: P, to: [7, 8], expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (3, 0), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
+    - { do: drag, name: poly, part: 2, to: [2, 2], expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
+    - { do: reload, expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
+expectedFailures:
+    cells:
+        ref: "#4439, #2989, #3462, #4467"
+        reason: "the copyWithState of the lists of maths shows nothing; a point has no xs property; a copyWithState of an extend of a polygon's vertices follows a later drag; the piece typed into is lost on reload"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (drag): shows"
+            - "after step 4 (drag): shows"
+            - "after step 5 (setBoolean): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (drag): shows"
+            - "after step 8 (drag): shows"
+            - "after step 9 (reload): shows"
+```
+
+```yaml case
+principle: LISTS-1.5
+name: a copyWithState of a list entry keeps the hide it was made with, whether its source's hide follows a value or is changed by the reader, through a reload
+doenetML: |
+    <booleanInput name="b"/><booleanInput name="a" prefill="true"/>
+    <booleanInput name="bP" bindValueTo="$P2.hide"/><booleanInput name="bM" bindValueTo="$m2.hide"/><booleanInput name="bN" bindValueTo="$n2.hide"/>
+    <graph><list name="pl" type="point"><point hide="$b">(1,2)</point><point name="P2">(3,4)</point><point hide="$a">(5,6)</point></list></graph>
+    <p><list name="ml" type="math"><math hide="$b">x</math><math name="m2">y</math><math hide="$a">z</math></list></p>
+    <section name="s"><number hide="$b">1</number><number name="n2">2</number><number hide="$a">3</number></section>
+    <collect name="c" from="$s" componentType="number"/>
+    <graph><point copyWithState="$pl[1]" name="p1"/><point copyWithState="$pl[2]" name="p2"/><point copyWithState="$pl[3]" name="p3"/></graph>
+    <p><math copyWithState="$ml[1]" name="m1c"/><math copyWithState="$ml[2]" name="m2c"/><math copyWithState="$ml[3]" name="m3c"/></p>
+    <p><number copyWithState="$c[1]" name="c1"/><number copyWithState="$c[2]" name="c2"/><number copyWithState="$c[3]" name="c3"/></p>
+expect:
+    shows: "[false] [true] [false] [false] [false] [graph: point, point] x, y 1 2 1, 2 [graph: point, point] x y 1 2"
+    references: &made
+        - { ref: $p1.hide, value: false }
+        - { ref: $p2.hide, value: false }
+        - { ref: $p3.hide, value: true }
+        - { ref: $m1c.hide, value: false }
+        - { ref: $m2c.hide, value: false }
+        - { ref: $m3c.hide, value: true }
+        - { ref: $c1.hide, value: false }
+        - { ref: $c2.hide, value: false }
+        - { ref: $c3.hide, value: true }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { references: *made } }
+    - { do: setBoolean, name: bP, value: true, expect: { references: *made } }
+    - { do: setBoolean, name: bM, value: true, expect: { references: *made } }
+    - { do: setBoolean, name: bN, value: true, expect: { references: *made } }
+    - { do: setBoolean, name: a, value: false, expect: { shows: "[true] [false] [true] [true] [true] [graph: point] z 3 3 [graph: point, point] x y 1 2", references: *made } }
+    - { do: reload, expect: { shows: "[true] [false] [true] [true] [true] [graph: point] z 3 3 [graph: point, point] x y 1 2", references: *made } }
+    - { do: setBoolean, name: b, value: false, expect: { references: *made } }
+    - { do: setBoolean, name: bP, value: false, expect: { references: *made } }
+    - { do: setBoolean, name: bM, value: false, expect: { references: *made } }
+    - { do: setBoolean, name: bN, value: false, expect: { references: *made } }
+    - { do: setBoolean, name: a, value: true, expect: { shows: "[false] [true] [false] [false] [false] [graph: point, point] x, y 1 2 1, 2 [graph: point, point] x y 1 2", references: *made } }
+expectedFailures:
+    cells:
+        ref: "#4444, #4498"
+        reason: "a math made with state from a list entry is refused (#4444), a point made with state follows its source's hide, read as a number (#4498), and a number made with state from a collect's entry has no hide and follows its source's"
+        fails:
+            - "after the load: shows"
+            - "after the load: $m1c.hide is"
+            - "after the load: $m2c.hide is"
+            - "after the load: $m3c.hide is"
+            - "after the load: $c1.hide is"
+            - "after the load: $c2.hide is"
+            - "after the load: $c3.hide is"
+            - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
+            - "after step 1 (setBoolean): $p1.hide is"
+            - "after step 1 (setBoolean): $m1c.hide is"
+            - "after step 1 (setBoolean): $m2c.hide is"
+            - "after step 1 (setBoolean): $m3c.hide is"
+            - "after step 1 (setBoolean): $c1.hide is"
+            - "after step 1 (setBoolean): $c2.hide is"
+            - "after step 1 (setBoolean): $c3.hide is"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
+            - "after step 2 (setBoolean): $p1.hide is"
+            - "after step 2 (setBoolean): $p2.hide is"
+            - "after step 2 (setBoolean): $m1c.hide is"
+            - "after step 2 (setBoolean): $m2c.hide is"
+            - "after step 2 (setBoolean): $m3c.hide is"
+            - "after step 2 (setBoolean): $c1.hide is"
+            - "after step 2 (setBoolean): $c2.hide is"
+            - "after step 2 (setBoolean): $c3.hide is"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
+            - "after step 3 (setBoolean): $p1.hide is"
+            - "after step 3 (setBoolean): $p2.hide is"
+            - "after step 3 (setBoolean): $m1c.hide is"
+            - "after step 3 (setBoolean): $m2c.hide is"
+            - "after step 3 (setBoolean): $m3c.hide is"
+            - "after step 3 (setBoolean): $c1.hide is"
+            - "after step 3 (setBoolean): $c2.hide is"
+            - "after step 3 (setBoolean): $c3.hide is"
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
+            - "after step 4 (setBoolean): $p1.hide is"
+            - "after step 4 (setBoolean): $p2.hide is"
+            - "after step 4 (setBoolean): $m1c.hide is"
+            - "after step 4 (setBoolean): $m2c.hide is"
+            - "after step 4 (setBoolean): $m3c.hide is"
+            - "after step 4 (setBoolean): $c1.hide is"
+            - "after step 4 (setBoolean): $c2.hide is"
+            - "after step 4 (setBoolean): $c3.hide is"
+            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
+            - "after step 5 (setBoolean): shows"
+            - "after step 5 (setBoolean): $p1.hide is"
+            - "after step 5 (setBoolean): $p2.hide is"
+            - "after step 5 (setBoolean): $p3.hide is"
+            - "after step 5 (setBoolean): $m1c.hide is"
+            - "after step 5 (setBoolean): $m2c.hide is"
+            - "after step 5 (setBoolean): $m3c.hide is"
+            - "after step 5 (setBoolean): $c1.hide is"
+            - "after step 5 (setBoolean): $c2.hide is"
+            - "after step 5 (setBoolean): $c3.hide is"
+            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
+            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
+            - "after step 6 (reload): shows"
+            - "after step 6 (reload): $p1.hide is"
+            - "after step 6 (reload): $p2.hide is"
+            - "after step 6 (reload): $p3.hide is"
+            - "after step 6 (reload): $m1c.hide is"
+            - "after step 6 (reload): $m2c.hide is"
+            - "after step 6 (reload): $m3c.hide is"
+            - "after step 6 (reload): $c1.hide is"
+            - "after step 6 (reload): $c2.hide is"
+            - "after step 6 (reload): $c3.hide is"
+            - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
+            - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
+            - "after step 7 (setBoolean): $p2.hide is"
+            - "after step 7 (setBoolean): $p3.hide is"
+            - "after step 7 (setBoolean): $m1c.hide is"
+            - "after step 7 (setBoolean): $m2c.hide is"
+            - "after step 7 (setBoolean): $m3c.hide is"
+            - "after step 7 (setBoolean): $c1.hide is"
+            - "after step 7 (setBoolean): $c2.hide is"
+            - "after step 7 (setBoolean): $c3.hide is"
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
+            - "after step 8 (setBoolean): $p3.hide is"
+            - "after step 8 (setBoolean): $m1c.hide is"
+            - "after step 8 (setBoolean): $m2c.hide is"
+            - "after step 8 (setBoolean): $m3c.hide is"
+            - "after step 8 (setBoolean): $c1.hide is"
+            - "after step 8 (setBoolean): $c2.hide is"
+            - "after step 8 (setBoolean): $c3.hide is"
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
+            - "after step 9 (setBoolean): $p3.hide is"
+            - "after step 9 (setBoolean): $m1c.hide is"
+            - "after step 9 (setBoolean): $m2c.hide is"
+            - "after step 9 (setBoolean): $m3c.hide is"
+            - "after step 9 (setBoolean): $c1.hide is"
+            - "after step 9 (setBoolean): $c2.hide is"
+            - "after step 9 (setBoolean): $c3.hide is"
+            - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
+            - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
+            - "after step 10 (setBoolean): $p3.hide is"
+            - "after step 10 (setBoolean): $m1c.hide is"
+            - "after step 10 (setBoolean): $m2c.hide is"
+            - "after step 10 (setBoolean): $m3c.hide is"
+            - "after step 10 (setBoolean): $c1.hide is"
+            - "after step 10 (setBoolean): $c2.hide is"
+            - "after step 10 (setBoolean): $c3.hide is"
+            - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
+            - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
+            - "after step 11 (setBoolean): shows"
+            - "after step 11 (setBoolean): $m1c.hide is"
+            - "after step 11 (setBoolean): $m2c.hide is"
+            - "after step 11 (setBoolean): $m3c.hide is"
+            - "after step 11 (setBoolean): $c1.hide is"
+            - "after step 11 (setBoolean): $c2.hide is"
+            - "after step 11 (setBoolean): $c3.hide is"
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
+            - 'after step 11 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
+```
+
+```yaml case
 name: a copyWithState of a repeat carries the reader's changes to a hide, a graph's bound and a dragged anchor in an iteration
 doenetML: |
     <div><repeat name="r" for="1 2" valueName="v"><text name="t" hide="false">$v</text><graph name="g" xMin="-3"><number name="n" anchor="(1,2)">$v</number></graph></repeat></div>
@@ -907,6 +1183,10 @@ steps:
       name: c.h
       value: "7"
       expect: { shows: "[1] 1 [7] 7" }
+    - do: typeMath
+      name: h
+      value: "3"
+      expect: { shows: "[3] 3 [7] 7" }
 ```
 
 ```yaml case
@@ -924,6 +1204,52 @@ steps:
 name: a label with a for in a copied group labels the copied input
 doenetML: <setup><group name="g"><label for="$ti">M</label><textInput name="ti"/></group></setup><group copy="$g"/>
 expect: { shows: "M []", accessibility: [] }
+```
+
+```yaml case
+name: a reference inside a list by the list's own name names the copy's counterpart in a copy of the list
+doenetML: |
+    <list name="l" type="math"><math name="h">1</math><math>$l.h</math></list>
+    <list name="c" copy="$l"/>
+    <mathInput name="mc" bindValueTo="$c.h"/><mathInput name="ml" bindValueTo="$l.h"/>
+expect: { shows: "1, 1 1, 1 [1][1]" }
+steps:
+    - { do: typeMath, name: mc, value: "7", expect: { shows: "1, 1 7, 7 [7][1]" } }
+    - { do: typeMath, name: ml, value: "3", expect: { shows: "3, 3 7, 7 [7][3]" } }
+expectedFailures:
+    cells:
+        ref: "#4437, #4438"
+        reason: "$c.h is an unknown property, and a value typed into the source reaches the copy"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$c.h"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c.h"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$c.h"'
+```
+
+```yaml case
+name: a copy of a list of each type follows the references in it
+doenetML: |
+    <mathInput name="mi" prefill="1"/><booleanInput name="bi"/>
+    <setup><list name="bl" type="boolean">$bi true</list><list name="il" type="interval">($mi, 5) [2,3]</list><list name="pl" type="point">($mi, 2) (3,4)</list><list name="vl" type="vector">($mi, 2)</list><list name="tl" type="math">($mi, 9)</list></setup>
+    <p><list copy="$bl"/> | <list copy="$il"/> | <list copy="$pl"/> | <list copy="$vl"/> | <list copy="$tl"/></p>
+expect: { shows: "[1][false] false, true | (1, 5), [2, 3] | (1, 2), (3, 4) | (1, 2) | (1, 9)" }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "[7][false] false, true | (7, 5), [2, 3] | (7, 2), (3, 4) | (7, 2) | (7, 9)" } }
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "[7][true] true, true | (7, 5), [2, 3] | (7, 2), (3, 4) | (7, 2) | (7, 9)" } }
+expectedFailures:
+    cells:
+        ref: "#3445"
+        reason: 'unsupported: a <list type="vector">, an error box in its place and its copy shows nothing'
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
 ```
 
 ```yaml case
@@ -1242,7 +1568,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<math name=\"c\" copy=\"$m.value\"/>"'
 ```
 
-
 ```yaml case
 principle: INHERITANCE-2.3
 name: a copy of a sequence's entry isn't fixed, takes what is typed, and no longer follows the sequence
@@ -1311,6 +1636,23 @@ expectedFailures:
             - 'after step 1 (typeText): unexpected error cells-unsupported at "<number copy=\"$t\"/>"'
 ```
 
+```yaml case
+name: a copy or an extend of a property that is a list takes the display settings it writes, and one writing none the component's
+doenetML: |
+    <point name="P" displayDigits="2">(1.23456, 2.34567)</point>
+    <p><list type="math" copy="$P.xs" displayDigits="3"/> | <list extend="$P.xs" displayDigits="3"/> | <list type="math" copy="$P.xs" displayDecimals="3"/> | <list type="number" copy="$P.xs" displayDigits="3"/> | <list type="math" copy="$P.xs"/></p>
+expect: { shows: "(1.2, 2.3) 1.23, 2.35 | 1.23, 2.35 | 1.235, 2.346 | 1.23, 2.35 | 1.2, 2.3" }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point has no xs property: each list is an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" copy=\"$P.xs\" displayDigits=\"3\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" copy=\"$P.xs\" displayDecimals=\"3\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"number\" copy=\"$P.xs\" displayDigits=\"3\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" copy=\"$P.xs\"/>"'
+```
 ```yaml case
 name: a copy of a tag made from a property keeps the display settings the tag showed, taken from the source or its default, as the source changes
 principle: [PROPERTIES-1.1, COPIES-2.1]
@@ -1897,6 +2239,68 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$g3.B.styleNumber"'
+```
+
+```yaml case
+principle: [COPIES-1.1, COPIES-1.5]
+name: a copy of an extend of a list pastes the list, and one of an extend of a property its values, neither linked to its source, through a reload
+doenetML: |
+    <mathInput name="m" prefill="a"/>
+    <list name="l" type="math">$m <math>y</math></list>
+    <mathInput name="ml2" bindValueTo="$l[2]"/>
+    <list name="e" extend="$l"/>
+    <list name="e2" extend="$e"/>
+    <list name="ce" copy="$e2"/>
+    <mathInput name="mce2" bindValueTo="$ce[2]"/>
+    <graph><point name="P">(1,2)</point></graph>
+    <list name="ex" extend="$P.xs"/>
+    <list name="cex" copy="$ex"/>
+    <mathInput name="mcex1" bindValueTo="$cex[1]"/>
+expect: { shows: "[a] a, y [y] a, y a, y a, y [y] [graph: point] 1, 2 1, 2 [1]" }
+steps:
+    - { do: typeMath, name: m, value: "b", expect: { shows: "[b] b, y [y] b, y b, y b, y [y] [graph: point] 1, 2 1, 2 [1]" } }
+    - { do: typeMath, name: ml2, value: "q", expect: { shows: "[b] b, q [q] b, q b, q b, y [y] [graph: point] 1, 2 1, 2 [1]" } }
+    - { do: typeMath, name: mce2, value: "w", expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 1, 2 [1]" } }
+    - { do: typeMath, name: mcex1, value: "9", expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 9, 2 [9]" } }
+    - { do: reload, expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 9, 2 [9]" } }
+expectedFailures:
+    cells:
+        ref: "#4438, #2989"
+        reason: "a value typed into the list's <math> reaches the copy and one typed into the copy the list; a point has no xs property, so the input bound to the copy's entry is refused and typing into it throws"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
+            - "after step 4 (typeMath): Error"
+```
+
+```yaml case
+principle: COPIES-1.2
+name: a copyWithState of an extend of a repeat as a list pastes the repeat, not linked to the repeat's values, through a reload
+doenetML: |
+    <setup><repeat name="r" for="1 2" valueName="v"><math>2$v</math></repeat></setup>
+    <p><list name="e" extend="$r"/></p>
+    <p><list name="c" copyWithState="$e"/></p>
+    <mathInput name="ic" bindValueTo="$c[1]"/><mathInput name="ie" bindValueTo="$e[2]"/>
+expect: { shows: "2 1, 2 2 2 1, 2 2 [2 1][2 2]" }
+steps:
+    - { do: typeMath, name: ic, value: "50", expect: { shows: "2 1, 2 2 2 25, 2 2 [2 25][2 2]" } }
+    - { do: typeMath, name: ie, value: "60", expect: { shows: "2 1, 2 30 2 25, 2 2 [2 25][2 30]" } }
+    - { do: reload, expect: { shows: "2 1, 2 30 2 25, 2 2 [2 25][2 30]" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a repeat as a list is refused (e0065), an error box in its place, and typing into the input bound to the copy throws"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$r\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
+            - "after step 1 (typeMath): Error"
 ```
 
 ### COPIES-2.2: a copy may make a different tag only between related types, by the same table as an extend

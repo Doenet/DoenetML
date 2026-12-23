@@ -457,7 +457,10 @@ on):
 - **JavaScript internals**: it checks only state that isn't public (a state variable the schema
   doesn't list, the core's components). Check with `npm run trace:internal` where in doubt
   ([AGENTS.md](../../AGENTS.md), "Tagging tests by principle"). A test that also checks something
-  public is sorted by that.
+  public is sorted by that. State a core sends to the renderer (`forRenderer`) isn't internal,
+  even where the schema doesn't list it, since what the renderer gets is what a reader gets: a test
+  that reads it is sorted by whether `shows` or `renders` can read it, or as needing a format
+  feature.
 - **duplicate**: it checks nothing another test of the file doesn't. Name that test.
 - **open: unstated, checkable now**: no spec states it, and today's case format could check it.
 - **open: needs a format feature**: a case can't check it until the format has a feature. Name
@@ -526,6 +529,10 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a statistics table's drawn cells`: the text of each cell of the table a
   `<summaryStatistics>` draws (its statistics rounded, padded, a count whole), which `shows` gives
   nothing for and `renders` describes only for what a graph draws.
+- `the whitespace between a container's children`: a space written between two children of a
+  container that has no `text` to read (a `<blockQuote>`), which the core sends the renderer as a
+  string between them; `shows` reads whitespace alike, space or none, and no `renders` field
+  describes such a container.
 
 ### The check
 
