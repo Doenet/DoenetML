@@ -1905,6 +1905,35 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(x);
                     after_iface = true;
                 }
+                // `$cc[2]`, `$s[2]`: a conditional, or a select that picks
+                // one, whose every branch shows one component of types that
+                // join, stands for what it shows, and the index reads into
+                // it through the choice's interface (#3163).
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
+                    && let def = self.choice(cid)
+                    && (def.reactive || def.num_to_select == Some(1))
+                    // A conditional with no `<else>` shows nothing at times.
+                    && (!def.reactive || def.conditions.iter().any(Option::is_none))
+                    && !def.branches.is_empty()
+                    && def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                    // Points, whose coordinates the index reads; a pick of a
+                    // number or a math is still `$s[1]`, the pick.
+                    && self
+                        .branches_type(&def.branches)
+                        .is_some_and(|ty| ty.plays(Role::ListPoint))
+                {
+                    let b = def.branches[0];
+                    let x = self.one_elem(b).expect("each branch holds one");
+                    if !def.reactive {
+                        steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+                    }
+                    steps.push(Step::Iface(cid, Box::new([])));
+                    cur_t = b;
+                    at = At::Elem(x);
+                    after_iface = true;
+                }
                 let At::Elem(e) = at else {
                     if matches!(at, At::SelectPick(_)) {
                         return Err(Error::Banned(format!(

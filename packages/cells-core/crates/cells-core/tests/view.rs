@@ -3994,3 +3994,38 @@ fn a_name_after_a_point_valued_prop_selects_of_the_point() {
         "{names:?}"
     );
 }
+
+/// An index after a conditional with an `<else>`, or after a select that
+/// picks one, reads into what it shows when every branch shows one
+/// component of types that join (#3163); a select of several still picks
+/// an item.
+#[test]
+fn an_index_after_a_choice_of_one_reads_into_what_it_shows() {
+    let text = |src: &str| {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| !d.code.starts_with("cells-")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        text(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><point>(3,4)</point></else></conditionalContent><p name="p">$cc[2]</p>"#
+        ),
+        "4"
+    );
+    let picked = text(
+        r#"<select name="s"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select><p name="p">$s[2]</p>"#,
+    );
+    assert!(picked == "2" || picked == "4", "{picked}");
+    assert_eq!(
+        text(
+            r#"<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><p name="p">$s[2]</p>"#
+        ),
+        "(1, 2)"
+    );
+}
