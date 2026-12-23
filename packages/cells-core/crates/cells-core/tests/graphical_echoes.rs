@@ -43,3 +43,47 @@ fn an_extended_points_echo_is_its_referents() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(text(&doc, "p"), "5 2 3");
 }
+
+/// A graphical object's label reads back as a point's does: its `<label>`
+/// child, its attribute, its name with labelIsName, an extend's referent's
+/// (INHERITANCE-1.9); and its points' dimension is two, as they are here.
+#[test]
+fn a_graphical_objects_label_and_dimension_read_back() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription>
+        <circle name="c"><label>C</label></circle><polygon name="q" vertices="(0,0) (1,0) (0,1)" label="Q"/>
+        <angle name="a" labelIsName/><equilibriumLine name="e" stable="false"><label>E</label>y=1</equilibriumLine>
+        <circle name="d" extend="$c"/><triangle name="t"/></graph>
+        <p name="p">$c.label $q.label $a.label $e.label $d.label $e.stable</p>
+        <p name="n">$q.numDimensions $t.numDimensions $e.numDimensions</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(text(&doc, "p"), "C Q a E C false");
+    assert_eq!(text(&doc, "n"), "2 2 2");
+}
+
+/// A text's anchor reads back, as an image's and a label's do: where it is
+/// written, else (0, 0) (CORE-REQUESTS row 67).
+#[test]
+fn a_texts_anchor_reads_back() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription><text name="t1" anchor="(3,4)">One</text><text name="t2">Two</text></graph>
+        <p name="p">$t1.anchor $t2.anchor</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(text(&doc, "p"), "(3, 4) (0, 0)");
+}
