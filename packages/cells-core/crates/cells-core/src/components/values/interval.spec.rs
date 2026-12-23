@@ -21,4 +21,17 @@ spec! {
                   <boolean name="b">$i = (3, 5]</boolean>"#;
         expect { "b.value" = 1 }
     }
+
+    // A set's text, LaTeX, number and shape, read back as a math's
+    // (#2866).
+    case "a set's text, latex and shape read back as a math's" {
+        doenet r#"<interval name="i">(1,2]</interval><subsetOfReals name="s">(4,5] union {7}</subsetOfReals>
+                  <text name="a">$i.text|$i.latex|$i.isNumber|$i.numDimensions|$i.numRows|$i.createIntervals</text>
+                  <text name="b">$s.text|$s.isNumeric</text>"#;
+        expect {
+            "a.value" = "(1, 2]|\\left( 1, 2 \\right]|false|1|1|true",
+            "b.value" = "(4, 5] ∪ {7}|false",
+        }
+        diagnostics []
+    }
 }
