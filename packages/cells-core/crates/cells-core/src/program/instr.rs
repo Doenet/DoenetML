@@ -428,6 +428,14 @@ pub enum SymKind {
         /// How many texts follow input 0.
         n: u8,
     },
+    /// What a spreadsheet's place shows once its formula is computed
+    /// (`spreadsheet.evaluated-cells`, #2970): of the grid's texts, input 0
+    /// (its rows joined by [`Sep::Record`](crate::program::texts::Sep::Record),
+    /// each its places' by [`Sep::Unit`](crate::program::texts::Sep::Unit)),
+    /// the place at row input 1 and column input 2, from 0: a formula's
+    /// result written as text, or its error code; any other text as it is.
+    /// Reads the strings and makes one.
+    SheetEvaluated,
     /// The place, from 1, of the first of the `n` expressions after input
     /// 0 that is input 0 as written (`EqualsSyntax`), else 0: the choice
     /// a choice input bound to a math shows chosen, each choice's text
@@ -1243,6 +1251,7 @@ impl SymKind {
                 | SymKind::NotationText { .. }
                 | SymKind::OdeLatex { .. }
                 | SymKind::StyleText { .. }
+                | SymKind::SheetEvaluated
         ) || matches!(self, SymKind::Chem { f } if f.makes_text())
     }
 
@@ -1278,6 +1287,7 @@ impl SymKind {
                 | SymKind::SizeText { .. }
                 | SymKind::TextPlace { .. }
                 | SymKind::TextItemsNamed { .. }
+                | SymKind::SheetEvaluated
                 | SymKind::TextOnBlank
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber
@@ -1548,6 +1558,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::TextItemsNamed { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::SheetEvaluated) => 3,
             OpSpec::Sym(SymKind::SizeText { .. }) => 2,
             OpSpec::Sym(SymKind::MathPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::NumberPlace { n }) => 1 + *n as usize,
@@ -1874,6 +1885,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextPlace { n: 2 }),
             OpSpec::Sym(SymKind::TextItemsNamed { n: 2 }),
+            OpSpec::Sym(SymKind::SheetEvaluated),
             OpSpec::Sym(SymKind::SizeText { percent: true }),
             OpSpec::Sym(SymKind::MathPlace { n: 2 }),
             OpSpec::Sym(SymKind::NumberPlace { n: 2 }),
@@ -2134,6 +2146,7 @@ mod arity {
                     SymKind::MatrixLines { .. } => 110,
                     SymKind::StyleText { .. } => 111,
                     SymKind::TextItemsNamed { .. } => 112,
+                    SymKind::SheetEvaluated => 113,
                 }
             }
             _ => return None,

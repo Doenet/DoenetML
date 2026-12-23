@@ -484,7 +484,10 @@ impl<'s, 'a> Types<'s, 'a> {
                 }) => PortType::Math,
                 // A spreadsheet's place's text (ADR 0134).
                 Flow::Aggregate(crate::components::Aggregate {
-                    op: crate::components::AggOp::PlaceText | crate::components::AggOp::Texts,
+                    op:
+                        crate::components::AggOp::PlaceText
+                        | crate::components::AggOp::Texts
+                        | crate::components::AggOp::TextsWith(_),
                     ..
                 }) => PortType::Text,
                 Flow::Aggregate(_) | Flow::VecOut(..) | Flow::ValueOf(..) => PortType::Num,

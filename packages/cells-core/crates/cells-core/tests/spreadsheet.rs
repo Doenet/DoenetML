@@ -266,3 +266,20 @@ fn typing_into_a_copied_range_changes_its_source() {
     assert_eq!(type_at(&mut doc, "t", 0, 1, "z"), 1);
     assert_eq!(text(&doc, "x", "value"), "r r [q] [q]");
 }
+
+#[test]
+fn a_formulas_result_follows_what_is_typed() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>2</cell><cell>=A1*3</cell></spreadsheet>
+<text name="x">$s.evaluatedCellB1 $s.evaluatedCellA2</text>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "x", "value"), "6 ");
+    assert_eq!(type_at(&mut doc, "s", 0, 0, "5"), 0);
+    assert_eq!(text(&doc, "x", "value"), "15 ");
+    // A formula typed at a place no cell fills is computed too.
+    assert_eq!(type_at(&mut doc, "s", 1, 0, "=B1-A1"), 0);
+    assert_eq!(text(&doc, "x", "value"), "15 10");
+    assert_eq!(type_at(&mut doc, "s", 0, 0, "y"), 0);
+    assert_eq!(text(&doc, "x", "value"), "#VALUE! #VALUE!");
+}
