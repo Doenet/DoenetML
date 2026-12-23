@@ -1099,6 +1099,10 @@ impl ComponentType {
                 ("response", ByElement),
                 ("submitted", ByElement),
                 ("value", ByElement),
+                // A list of texts marked isResponse, its entries live and
+                // as submitted (#3668).
+                ("responseEntries", ListOf(Text)),
+                ("submittedEntries", ListOf(Text)),
             ],
             Award => &[
                 ("awarded", Is(Boolean)),
