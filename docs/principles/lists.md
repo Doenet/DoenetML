@@ -517,9 +517,8 @@ LISTS-1.3.
 
 **Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
 
-**Status.** Known violations: #4313 (on the cells core an index into a sort of points is a
-number), #4314 (the JavaScript core: once one drag of a sorted point passes its neighbor, the rest
-of the drag moves the neighbor).
+**Status.** Known violations: #4314 (both cores: once one drag of a sorted point passes its
+neighbor, the rest of the drag moves the neighbor).
 
 **Cases.**
 
@@ -642,18 +641,15 @@ expectedFailures:
         reason: "a reference to a collect, a repeat over one and an extend of a group holding a repeat are refused, so the entries can't be typed into"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$col"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$col"'
             - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
-            - "after the load: unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\"><repeat for=\\\"$col\\\" valueName=\\\"v\\\">$v.value</repeat></list>\""
-            - "after the load: unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
-            - "after step 1 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
-            - "after step 2 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - 'after the load: unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
 ```
 
 ```yaml case
@@ -805,12 +801,10 @@ expectedFailures:
     fails:
       - "after step 1 (drag): shows"
   cells:
-    ref: "#4313"
-    reason: "an index into a sort of points is a number, so the extend is an error (cells-arity-mismatch), with #4175's infos, and the drag step refuses a path on what is in error"
+    ref: "#4314"
+    reason: "as on the JavaScript core: once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
     fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" extend=\"$s[1]\"/>"'
-      - "after step 1 (drag): Error: a drag passes through a path only for a point, not a <_error>"
+      - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -891,13 +885,6 @@ steps:
       name: e
       value: true
       expect: { shows: "false, false, false, false, true, true [false][false][false][true][true] false, false | true, true | true, true | 6" }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the booleans set are saved, but those set in pieces are lost on reload"
-        fails:
-            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 1 is {"element":"boolean","props":{"value":true},"children":[]}, was {"element":"boolean","props":{"value":false},"children":[]}'
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -941,12 +928,6 @@ steps:
     - { do: typeText, name: ti, value: "zz", expect: { shows: "w 1, 9, 3 u, v, w a, b, zz true, false [9][u][v][w][zz][false]" } }
     - { do: setBoolean, name: bi, value: true, expect: { shows: "w 1, 9, 3 u, v, w a, b, zz true, true [9][u][v][w][zz][true]" } }
     - { do: reload, expect: { shows: "w 1, 9, 3 u, v, w a, b, zz true, true [9][u][v][w][zz][true]" } }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the values typed into pieces and into the boolean are saved, but lost on reload"
-        fails:
-            - "after step 7 (reload): shows"
 ```
 
 ```yaml case
@@ -2207,17 +2188,6 @@ doenetML: |
     <p>$g[2].list|$g[2].list[2]|<sum>$g[1].list[1] $g[2].list[1]</sum></p>
     <p><list name="cl" type="number">$g[1].list $g[2].list</list>|$cl.numItems</p>
 expect: { shows: "(1, 2), (3, 4) 3, 4|4|4 1, 2, 3, 4|4" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no list property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
 ```
 
 ```yaml case
@@ -4515,12 +4485,6 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "type=\"p\""'
 ```
 
 ```yaml case
@@ -4811,14 +4775,6 @@ expect: { shows: "[[3]], x" }
 name: a list-valued property after an index is its entries
 doenetML: <list name="g"><math>(1,2)</math><math>(3,4)</math></list><list type="number">$g[1].list $g[2].list</list>
 expect: { shows: "(1, 2), (3, 4) 1, 2, 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an index into the list reaches the <math> written in it, which has no list property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
 ```
 
 ```yaml case

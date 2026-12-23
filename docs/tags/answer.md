@@ -5666,11 +5666,6 @@ expectedFailures:
         fails:
             - "after step 1 (submit): shows"
             - "after step 2 (reload): shows"
-    cells:
-        ref: "#3680"
-        reason: "a blank text response shows empty, not a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6071,7 +6066,6 @@ expectedFailures:
         reason: "a text response's field is typed as a math, so the text made from it is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-value-does-not-fit at "<text extend=\"$a.submittedResponses.ti\"/>"'
             - "after step 3 (setBoolean): shows"
             - "after step 4 (submit): shows"
             - "after step 6 (setBoolean): shows"

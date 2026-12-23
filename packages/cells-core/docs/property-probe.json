@@ -1,20 +1,20 @@
 {
     "summary": {
         "attribute_errors": 56,
-        "attributes": 4865,
+        "attributes": 4847,
         "deferred": ["doenetML (#4057)"],
-        "deferred_properties": 269,
+        "deferred_properties": 268,
         "missing_by_kind": {
             "attribute echo": 95,
-            "computed": 630,
-            "meta": 61,
-            "style": 41
+            "computed": 629,
+            "meta": 60,
+            "style": 29
         },
-        "missing_properties": 827,
-        "probed_tags": 269,
-        "properties": 6164,
+        "missing_properties": 813,
+        "probed_tags": 268,
+        "properties": 6151,
         "property_errors": 15,
-        "refused_attributes": 938,
+        "refused_attributes": 910,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -29,7 +29,7 @@
             "constraintUnion",
             "controlVectors"
         ],
-        "unprobed_tags": [],
+        "unprobed_tags": ["updateValue"],
         "unreachable_properties": 106
     },
     "tags": {
@@ -43,16 +43,12 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
                 "referencesAreFunctionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
                 "assumptions"
             ]
         },
@@ -299,8 +295,7 @@
             "attributes": 22,
             "missing": {
                 "computed": ["variables", "equation", "latex", "text", "data"],
-                "meta": ["draggable"],
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
+                "meta": ["draggable"]
             },
             "properties": 37,
             "refused": [
@@ -458,16 +453,12 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
                 "referencesAreFunctionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
                 "assumptions"
             ]
         },
@@ -539,7 +530,7 @@
                 "attribute echo": ["feedbackCodes"]
             },
             "properties": 15,
-            "refused": ["disabled"]
+            "refused": []
         },
         "choiceInput": {
             "attribute_errors": ["bindValueTo: cells-bad-attribute-value"],
@@ -691,8 +682,7 @@
                     "verticesDraggable",
                     "length",
                     "center"
-                ],
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
+                ]
             },
             "properties": 46,
             "refused": [
@@ -1074,8 +1064,7 @@
                     "numDimensionsForConstraints",
                     "z",
                     "value"
-                ],
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
+                ]
             },
             "properties": 40,
             "refused": [
@@ -1109,8 +1098,7 @@
                     "curvatureChangePoints",
                     "f"
                 ],
-                "meta": ["draggable"],
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
+                "meta": ["draggable"]
             },
             "properties": 49,
             "property_errors": [
@@ -1134,8 +1122,7 @@
             "attributes": 26,
             "missing": {
                 "computed": ["variables", "latex", "text"],
-                "meta": ["draggable"],
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
+                "meta": ["draggable"]
             },
             "properties": 38,
             "refused": [
@@ -1156,8 +1143,7 @@
                     "numDimensionsForConstraints",
                     "z",
                     "value"
-                ],
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
+                ]
             },
             "properties": 40,
             "refused": [
@@ -1303,16 +1289,12 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
                 "referencesAreFunctionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
                 "assumptions"
             ]
         },
@@ -2715,16 +2697,12 @@
             "properties": 52,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
                 "referencesAreFunctionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
                 "assumptions"
             ]
         },
@@ -2882,16 +2860,12 @@
             "properties": 51,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
                 "referencesAreFunctionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
                 "assumptions"
             ]
         },
@@ -2939,16 +2913,12 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
                 "referencesAreFunctionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
                 "assumptions"
             ]
         },
@@ -3342,13 +3312,9 @@
             "refused": []
         },
         "updateValue": {
-            "attributes": 18,
-            "missing": {
-                "computed": ["anchor"],
-                "meta": ["draggable"]
-            },
-            "properties": 13,
-            "refused": ["draggable", "anchor", "positionFromAnchor"]
+            "unprobed": [
+                "cells-action-never-acts: this <updateValue> can never act: it has no target. Write the value it changes as its target."
+            ]
         },
         "variance": {
             "attributes": 31,

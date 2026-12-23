@@ -565,6 +565,15 @@ pub enum VecOp {
         /// How many excluded values follow `length`.
         n_exclude: u8,
     },
+    /// Inputs: an entry a sequence computes, the value written to it (the
+    /// missing value while none is), the `from` and `step` it was written
+    /// at, and the sequence's `from` and `step`; output the value written
+    /// while the sequence's `from` and `step` are those it was written at,
+    /// else the entry: a structural sequence's entry with `fixed="false"`,
+    /// whose written value is gone once its values move, as the current
+    /// core's replacements are (#3799). Inverse: a value asked for is
+    /// written, with the `from` and `step` it is written at.
+    SequenceWritten,
     /// Inputs `edges` cut points then `values` values; outputs how many
     /// of the values fall in each of the `edges - 1` bins between them
     /// (`<binCounts>`, ADR 0078), as the current core's
@@ -2408,6 +2417,7 @@ impl VecOp {
             VecOp::SequenceParams { given } => given.count_ones() as usize,
             VecOp::SequenceCount { n_exclude } => 3 + n_exclude as usize,
             VecOp::SequenceEntry { n_exclude } => 4 + n_exclude as usize,
+            VecOp::SequenceWritten => 6,
             VecOp::BinCounts { edges, values, .. } => edges as usize + values as usize,
             VecOp::Constrain { n_in } => n_in as usize,
         }
@@ -2438,6 +2448,7 @@ impl VecOp {
             | VecOp::Moments { .. } => 0,
             VecOp::Choose { n } => first(n as usize + 1) & !1,
             VecOp::Clamp | VecOp::Wrap => 1,
+            VecOp::SequenceWritten => 0b1110,
             VecOp::Centroid { n } => first(2 * n as usize),
             VecOp::Pair { dim, .. } => first(2 * dim as usize),
             VecOp::RegularFrame { .. } => first(4),
@@ -2612,7 +2623,7 @@ impl VecOp {
             VecOp::DomainRange => 2,
             VecOp::DomainHull { .. } => 4,
             VecOp::SequenceParams { .. } => 3,
-            VecOp::SequenceCount { .. } | VecOp::SequenceEntry { .. } => 1,
+            VecOp::SequenceCount { .. } | VecOp::SequenceEntry { .. } | VecOp::SequenceWritten => 1,
             VecOp::BinCounts { edges, .. } => (edges as usize).saturating_sub(1),
             VecOp::Constrain { .. } => 3,
         }
@@ -2636,6 +2647,7 @@ impl VecOp {
             | VecOp::SequenceParams { .. }
             | VecOp::SequenceCount { .. }
             | VecOp::SequenceEntry { .. }
+            | VecOp::SequenceWritten
             | VecOp::BinCounts { .. }
             | VecOp::Constrain { .. }
             | VecOp::Intersect { .. } => false,
@@ -2771,6 +2783,11 @@ impl VecOp {
             }
             VecOp::Reduce { op, n } => out[0] = op.eval(&inp[..n as usize]),
             VecOp::Wrap => out[0] = wrap_periodic(inp[0], inp[1], inp[2]),
+            VecOp::SequenceWritten => {
+                let same = |a: f64, b: f64| a.to_bits() == b.to_bits();
+                let kept = !inp[1].is_nan() && same(inp[2], inp[4]) && same(inp[3], inp[5]);
+                out[0] = if kept { inp[1] } else { inp[0] };
+            }
             VecOp::Pair { by, dim } => {
                 let d = dim as usize;
                 for j in 0..d {
@@ -3274,6 +3291,15 @@ impl VecOp {
             VecOp::IntoDomain => match desired[0] {
                 Some(d) if !d.is_nan() => {
                     out.write(inputs[0], into_domain(d, &inp[1..5]));
+                    true
+                }
+                _ => false,
+            },
+            VecOp::SequenceWritten => match desired[0] {
+                Some(d) if !d.is_nan() => {
+                    out.write(inputs[1], d);
+                    out.write(inputs[2], inp[4]);
+                    out.write(inputs[3], inp[5]);
                     true
                 }
                 _ => false,
@@ -4616,6 +4642,7 @@ mod writes {
             VecOp::SequenceParams { given: 0b0110 },
             VecOp::SequenceCount { n_exclude: 1 },
             VecOp::SequenceEntry { n_exclude: 1 },
+            VecOp::SequenceWritten,
             VecOp::BinCounts {
                 edges: 3,
                 values: 2,
@@ -4763,6 +4790,7 @@ mod writes {
             | VecOp::SequenceParams { .. }
             | VecOp::SequenceCount { .. }
             | VecOp::SequenceEntry { .. }
+            | VecOp::SequenceWritten
             | VecOp::BinCounts { .. } => (0..op.n_out()).map(|k| vec![k]).collect(),
             VecOp::Constrain { .. } => points(1).collect(),
         }

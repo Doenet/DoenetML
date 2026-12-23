@@ -1,4 +1,4 @@
-samples may repeat a prime: cells 25 · essential 1 · constant 17 · instrs 2 · components 8
-one sample from 2 to 100 by default: cells 15 · essential 1 · constant 12 · instrs 2 · components 3
-an empty range draws nothing: a blank (#3938): cells 15 · essential 1 · constant 12 · instrs 2 · components 3
-resample draws again: cells 16 · essential 1 · constant 12 · instrs 2 · components 4
+samples may repeat a prime: cells 19 · essential 1 · constant 11 · instrs 2 · components 8
+one sample from 2 to 100 by default: cells 14 · essential 1 · constant 11 · instrs 2 · components 3
+an empty range draws nothing: a blank (#3938): cells 14 · essential 1 · constant 11 · instrs 2 · components 3
+resample draws again: cells 14 · essential 1 · constant 10 · instrs 2 · components 4
