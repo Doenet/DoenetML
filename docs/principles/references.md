@@ -808,16 +808,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$n"'
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$g"'
-            - 'after the load: no warning at "$n"'
-            - 'after the load: unexpected error cells-no-default-prop at "<point name=\"P\" x=\"$g\" y=\"1\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<mathInput prefill=\"$g\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number displayDigits=\"$n\">1.23456789</number>"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it

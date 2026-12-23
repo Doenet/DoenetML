@@ -3171,7 +3171,7 @@ impl<'a> SourceReader<'a> {
     /// a math that holds its entries, whose content is literal text read
     /// as one value with no comma, no bracket that opens a value with
     /// entries and no reference, so no value it takes has coordinates.
-    fn holds_scalar(&self, t: TemplateId, e: ElemId) -> bool {
+    pub(in crate::compile) fn holds_scalar(&self, t: TemplateId, e: ElemId) -> bool {
         let el = self.elem(t, e);
         if el.node == NodeId::NONE
             || el.cloned
