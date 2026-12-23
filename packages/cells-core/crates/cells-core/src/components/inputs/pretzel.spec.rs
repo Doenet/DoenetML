@@ -195,4 +195,14 @@ spec! {
         doenet r#"<pretzel name="p"><problem><statement>s1</statement><answer>1</answer></problem><problem><statement>s2</statement><answer>2</answer></problem><problem><statement>s3</statement><answer>3</answer></problem><problem><statement>s4</statement><answer>4</answer></problem><problem><statement>s5</statement><answer>5</answer></problem><problem><statement>s6</statement><answer>6</answer></problem><problem><statement>s7</statement><answer>7</answer></problem><problem><statement>s8</statement><answer>8</answer></problem><problem><statement>s9</statement><answer>9</answer></problem><problem><statement>s10</statement><answer>10</answer></problem><problem><statement>s11</statement><answer>11</answer></problem><problem><statement>s12</statement><answer>12</answer></problem><problem><statement>s13</statement><answer>13</answer></problem><problem><statement>s14</statement><answer>14</answer></problem><problem><statement>s15</statement><answer>15</answer></problem><problem><statement>s16</statement><answer>16</answer></problem><problem><statement>s17</statement><answer>17</answer></problem><problem><statement>s18</statement><answer>18</answer></problem><problem><statement>s19</statement><answer>19</answer></problem><problem><statement>s20</statement><answer>20</answer></problem><problem><statement>s21</statement><answer>21</answer></problem></pretzel>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // What its submit button says, read back: as written, else the
+    // default; a matching's the same.
+    case "a pretzel's and a matching's submitLabel" {
+        doenet r#"<pretzel name="z" submitLabel="Done"><problem><statement>a</statement><answer>a</answer></problem><problem><statement>b</statement><answer>b</answer></problem></pretzel>
+                  <matching name="m"><shortDescription>m</shortDescription><premise>a</premise><response>b</response></matching>
+                  <text name="x">$z.submitLabel|$m.submitLabel</text>"#;
+        expect { "x.value" = "Done|Check Work" }
+        diagnostics []
+    }
 }

@@ -189,7 +189,6 @@
 *.statisticsToDisplay              #2866
 *.styleDescription                 #2866
 *.styleDescriptionWithNoun         #2866
-*.submitLabel                      #2866
 *.submittedResponse                #2866
 *.vAligns                          #2866
 *.valueToRecordOnSubmit            #2866
@@ -777,7 +776,6 @@ point.value                        #2866
 pretzel@colorCorrectness           #2866
 pretzel@matchPartial               #2866
 pretzel@showCorrectness            #2866
-pretzel@submitLabel                #2866
 product@assumptions                #2866
 product@createIntervals            #2866
 product@createVectors              #2866
