@@ -669,17 +669,14 @@ expectedFailures:
         reason: "a text input's prefill can't be a reference; a math input's can't name another input (#3602): errors, and no inputs"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
             - 'unexpected error doenet-e0090 at "prefill=\"$s\""'
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeText): shows"
             - "after step 3 (setBoolean): shows"
             - "after step 4 (reload): shows"
-            - "after step 4 (reload): $b.valueChanged is"
             - "after step 5 (typeMath): shows"
             - "after step 6 (typeText): shows"
             - "after step 7 (setBoolean): shows"
-            - "after step 7 (setBoolean): $b is"
             - "after step 7 (setBoolean): $t is"
 ```
 

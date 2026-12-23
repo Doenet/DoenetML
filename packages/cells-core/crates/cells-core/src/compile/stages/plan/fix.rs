@@ -872,6 +872,7 @@ fn spares(component_type: ComponentType, k: usize) -> Vec<u16> {
         return (0..component_type.prop_defs().len())
             .filter(|&pi| !anchor.contains(&pi) && Some(pi) != position)
             .map(|pi| pi as u16)
+            .chain([crate::compile::ir::SPARES_PAST_TABLE])
             .collect();
     }
     if k == 0 {

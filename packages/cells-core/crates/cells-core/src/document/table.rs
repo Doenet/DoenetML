@@ -528,10 +528,18 @@ impl Built {
     /// Whether `comp`'s drag flag for a request on its prop `prop`
     /// ([`drag_flag`](Self::drag_flag)) is false now, so the core API
     /// refuses the request (ADR 0120, #3369).
+    /// A value drawn at its anchor has its `draggable` as an echo, planned
+    /// where read or given by a value ([`echo_cell`](Self::echo_cell)).
     pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
-        self.drag_flag(comp, prop, item, alone)
+        match self
+            .drag_flag(comp, prop, item, alone)
             .and_then(|flag| self.prop_cells(comp, flag))
-            .is_some_and(|cells| cells.iter().any(|c| self.cells[c.index()] == 0.0))
+        {
+            Some(cells) => cells.iter().any(|c| self.cells[c.index()] == 0.0),
+            None => self
+                .echo_cell(comp, "draggable")
+                .is_some_and(|c| self.cells[c.index()] == 0.0),
+        }
     }
 
     /// Whether a consumer may request prop `prop` of `comp`, unless a hold

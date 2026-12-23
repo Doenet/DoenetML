@@ -378,3 +378,32 @@ fn fix_location_holds_a_texts_position_from_its_anchor() {
     set(&mut doc, "bpos", "value", right);
     assert_eq!(text(&doc, "p"), "right");
 }
+
+/// A point held by `fixLocation` holds where its `<label>` is drawn, not
+/// what it says: an input bound to the label still changes it
+/// (INHERITANCE-2.1).
+#[test]
+fn a_held_points_label_takes_a_change() {
+    let mut doc = load(
+        r#"<graph decorative><point name="P" fixLocation><label>A</label>(1,2)</point></graph><textInput name="ti">$P.label</textInput>"#,
+    )
+    .unwrap();
+    let id = doc.intern("B");
+    set(&mut doc, "ti", "value", id);
+    assert_eq!(text(&doc, "ti"), "B");
+}
+
+/// A value drawn at its anchor whose `draggable` a bound input sets
+/// refuses a drag while it is false (ADR 0120).
+#[test]
+fn an_anchored_values_draggable_from_an_input_refuses_a_drag() {
+    let mut doc = load(
+        r#"<graph decorative><m name="m" anchor="(1,2)">x</m></graph><booleanInput name="bmd" bindValueTo="$m.draggable"><label>a</label></booleanInput>"#,
+    )
+    .unwrap();
+    let c = doc.resolve_path("m").unwrap();
+    assert!(!doc.is_drag_refused(c, "anchor", false, true));
+    set(&mut doc, "bmd", "value", 0.0);
+    assert!(doc.is_drag_refused(c, "anchor", false, true));
+    assert!(!doc.movable(c));
+}

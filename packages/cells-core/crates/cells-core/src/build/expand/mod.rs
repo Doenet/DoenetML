@@ -1584,11 +1584,25 @@ impl<'c> Builder<'c> {
             }
             t
         };
+        // Whether the flags on `comp` hold port `port` of it.
+        let held_at = |b: &Self, comp: CompIdx, port: usize| {
+            let n_table = b.components.component_type[comp.index()].prop_defs().len();
+            held.get(&comp).is_some_and(|by| {
+                by.iter()
+                    .any(|(_, spares)| !crate::compile::ir::spared(spares, n_table, port))
+            })
+        };
+        // Held alike only where the flags hold the slot it names: a value
+        // drawn at its anchor that `fixLocation` holds spares its value (a
+        // point's `<label>`), as the template graph's holds have it.
         let own = |b: &Self, comp: CompIdx, t: SlotId| {
-            let owner = b.slot_comp[end(b, t).index()];
+            let to = end(b, t);
+            let owner = b.slot_comp[to.index()];
             owner == comp
                 || owner == CompIdx::NONE
-                || (flags_of.contains_key(&owner) && flags_of.get(&owner) == flags_of.get(&comp))
+                || (flags_of.contains_key(&owner)
+                    && flags_of.get(&owner) == flags_of.get(&comp)
+                    && held_at(b, owner, b.slots().port_of(owner, to)))
         };
         // One copy per copied slot and set of flags.
         let mut copies: HashMap<(SlotId, Vec<SlotId>), SlotId> = HashMap::default();
@@ -1598,9 +1612,12 @@ impl<'c> Builder<'c> {
                 continue;
             };
             let port = self.slots().port_of(comp, s);
+            let n_table = self.components.component_type[comp.index()]
+                .prop_defs()
+                .len();
             let flags: Vec<SlotId> = by
                 .iter()
-                .filter(|(_, spares)| !spares.contains(&(port as u16)))
+                .filter(|(_, spares)| !crate::compile::ir::spared(spares, n_table, port))
                 .map(|&(f, _)| f)
                 .collect();
             if flags.is_empty() {
