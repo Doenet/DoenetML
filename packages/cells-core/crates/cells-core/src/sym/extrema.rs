@@ -41,6 +41,10 @@ pub enum Pieces {
     /// One, on the whole line: a `<function>`'s formula, searched on its
     /// domain.
     One,
+    /// One searched by its values alone, without its derivative: a
+    /// function operator's (`<clampFunction>`), whose numerical function
+    /// is all the current core's search has of it.
+    Numeric,
     /// A piecewise function's, each on what of the domain is its own.
     Piecewise,
     /// A spline's (an interpolated function's): a piecewise function's
@@ -159,14 +163,19 @@ struct Formula {
     /// The derivative's every real root, in order, when it is a rational
     /// function the engine factors; none when undecided.
     exact: Option<Vec<f64>>,
+    /// Searched by its values alone ([`Pieces::Numeric`]): each value
+    /// rounded to 12 significant digits, so a stretch held at a bound
+    /// reads one value, as the current core's exact operator gives it,
+    /// where the formula's rounding (`x² - (x² - 4)`) would split it.
+    numeric: bool,
     sign: f64,
     env: HashMap<String, Complex64>,
 }
 
 impl Formula {
-    fn new(e: &Expr, var: &str, sign: f64) -> Formula {
+    fn new(e: &Expr, var: &str, sign: f64, numeric: bool) -> Formula {
         let e = &exact_decimals(e);
-        let (d, exact) = if has_blank(e) {
+        let (d, exact) = if numeric || has_blank(e) {
             (None, None)
         } else {
             let d = me::derivative(e, var);
@@ -178,13 +187,15 @@ impl Formula {
             f: me::canonicalize(e),
             d,
             exact,
+            numeric,
             sign,
             env: HashMap::with_capacity(1),
         }
     }
 
     fn f(&mut self, x: f64) -> f64 {
-        self.sign * real_at(&self.f, &mut self.env, &self.var, x)
+        let y = real_at(&self.f, &mut self.env, &self.var, x);
+        self.sign * if self.numeric { significant(y) } else { y }
     }
 
     /// Whether the formula's value at `x` is a complex number, which the
@@ -220,6 +231,15 @@ impl Formula {
 /// rational (`5.1` is `51/10`), as the current core's engine holds the
 /// numbers an author writes: a formula with a float in it has no exact
 /// critical points (`critical_points` declines an inexact coefficient).
+/// `y` to 12 significant digits ([`Formula::numeric`]).
+fn significant(y: f64) -> f64 {
+    if !y.is_finite() || y == 0.0 {
+        return y;
+    }
+    let scale = 10f64.powi(11 - fmath::log10(y.abs()).floor() as i32);
+    (y * scale).round() / scale
+}
+
 fn exact_decimals(e: &Expr) -> Expr {
     let all = |xs: &[Expr]| xs.iter().map(exact_decimals).collect::<Vec<_>>();
     let one = |x: &Expr| Box::new(exact_decimals(x));
@@ -255,7 +275,7 @@ fn exact_critical_points(e: &Expr, var: &str) -> Option<Vec<f64>> {
     me::critical_points(e, var)?
         .iter()
         .map(|p| {
-            let v = me::evaluate_to_constant(p)?;
+            let v = super::engine::evaluate_to_constant(p)?;
             (v.im.abs() <= 1e-12 * v.re.abs().max(1.0) && v.re.is_finite()).then_some(v.re)
         })
         .collect()
@@ -751,7 +771,7 @@ fn piecewise_minima(pieces: &mut [Piece<'_>], d: &[f64], xscale: f64, spline: bo
 /// searched on its domain, or, when `piecewise`, a piecewise function's
 /// pieces. None for a piece with no expression or variable.
 pub(crate) fn search(engine: &Engine, f: &[f64], xscale: f64, max: bool, of: Pieces) -> Minima {
-    let piecewise = of != Pieces::One;
+    let piecewise = !matches!(of, Pieces::One | Pieces::Numeric);
     let sign = if max { -1.0 } else { 1.0 };
     let xscale = if xscale.is_finite() && xscale > 0.0 {
         xscale
@@ -769,7 +789,7 @@ pub(crate) fn search(engine: &Engine, f: &[f64], xscale: f64, max: bool, of: Pie
             return Minima::default();
         };
         pieces.push(Piece {
-            formula: Formula::new(engine.expr(e), &var, sign),
+            formula: Formula::new(engine.expr(e), &var, sign, of == Pieces::Numeric),
             domain: &p[2..],
         });
     }
@@ -821,7 +841,7 @@ impl Engine {
         let mut all = entries(self.expr(a));
         all.extend(entries(self.expr(b)));
         let at = |p: &Expr| match p {
-            Expr::Seq(_, xs) if !xs.is_empty() => me::evaluate_to_constant(&xs[0])
+            Expr::Seq(_, xs) if !xs.is_empty() => super::engine::evaluate_to_constant(&xs[0])
                 .filter(|v| v.im == 0.0)
                 .map_or(f64::NAN, |v| v.re),
             _ => f64::NAN,

@@ -567,6 +567,11 @@ impl<'c> Builder<'c> {
         let Some(then) = self.compiled.plans.refs[plan.index()].then else {
             return self.value_targets(target, prop, plan, expected, scope);
         };
+        // A generated entry's hide: false (#4378), as the template graph
+        // makes it.
+        if then.hide {
+            return Ok(vec![self.const_slot(0.0)]);
+        }
         // A math's text or LaTeX after its prop (#4417), as the template
         // graph makes it.
         let slots = self.value_targets(target, prop, plan, None, scope)?;
@@ -614,6 +619,7 @@ impl<'c> Builder<'c> {
         let spec = OpSpec::Sym(SymKind::MathText {
             latex: then.latex,
             number: false,
+            rounded: false,
         });
         let s = self.op_slot(spec, &inputs, scope);
         self.derived.insert(s, crate::program::ValueType::Text);

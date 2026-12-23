@@ -173,10 +173,20 @@ impl Planning<'_> {
             } else {
                 source
             };
+            // A literal a write may change (`$ti.prefill`) is given: saved
+            // state names its hidden port by the attribute (#3611).
+            let given = matches!(source, Source::Leaf(Leaf::Given(_) | Leaf::GivenText(_)));
             let props = &mut self.tables[t.index()].plans[e.index()].props;
             let port = Port::saturating(props.len());
             props.push(source);
             self.planned.echoes.insert((node, op), port);
+            if given {
+                self.planned
+                    .given
+                    .entry((t, e))
+                    .or_default()
+                    .insert(GivenId::Attr(Attr::declared(row.name, u8::MAX), 0), port);
+            }
         }
         if node == NodeId::NONE {
             return Ok(());

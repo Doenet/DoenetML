@@ -233,3 +233,21 @@ fn a_rebuild_failing_late_leaves_the_document_settled() {
     assert!(!t.rebuilt);
     assert_eq!(v(&doc, "m", "value"), 9.0);
 }
+
+/// A case or an option that copies one it is in is a cycle, an error at
+/// its `copy`, and the rest loads: copied, it would hold itself without
+/// end (#4595).
+#[test]
+fn a_branch_that_copies_one_it_is_in_is_a_cycle() {
+    for src in [
+        r#"<conditionalContent name="outer"><case name="k" condition="true"><conditionalContent><case condition="true"><math>1</math></case><case copy="$k"/></conditionalContent></case></conditionalContent>"#,
+        r#"<select name="outer"><option name="k"><select><option><math>1</math></option><option copy="$k"/></select></option></select>"#,
+    ] {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        assert!(
+            doc.diagnostics().iter().any(|d| d.code == "doenet-e0005"),
+            "{:?}",
+            doc.diagnostics()
+        );
+    }
+}

@@ -750,14 +750,6 @@ steps:
           shows: "[graph: math, math] y [y]"
           renders:
               m: { anchor: [1, 2], text: y }
-expectedFailures:
-    cells:
-        ref: "#4237"
-        reason: "fixLocation isn't sent, so the math is drawn movable, and a drag moves it"
-        fails:
-            - "after the load: renders m: movable"
-            - "after step 1 (drag): renders m: anchor"
-            - "after step 3 (typeMath): renders m: anchor"
 ```
 
 ```yaml case
@@ -5806,14 +5798,14 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
     cells:
         ref: "#2987, #4378"
-        reason: "a math has no number property and a number no math property, a property after an index is refused as too deep, and $ev.number is an unknown property"
+        reason: "a number entry's math property, $nl[2].math, is refused as too deep, and $ev.number is an unknown property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$ml[2].number"'
             - 'after the load: unexpected error cells-path-too-deep at "$nl[2].math"'
             - 'after the load: unexpected error cells-unknown-prop at "$ev.number"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$ml[2].number"'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$nl[2].math"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
 ```

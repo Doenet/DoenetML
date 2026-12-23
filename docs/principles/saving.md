@@ -988,7 +988,6 @@ expectedFailures:
         reason: "the copy starts from the source's prefill, with an empty box, and is empty after the reload"
         fails:
             - "after step 1 (editText): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case

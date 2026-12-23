@@ -45,4 +45,16 @@ spec! {
         expect { "t.value" = "small 255 sales false left", "u.value" = "medium 425 []" }
         diagnostics []
     }
+
+    // Its categories, as the current core's: those written, then each
+    // position's number, as many as its values; none on a histogram. Its
+    // bins and axis extents are read by the drawing alone (#2866).
+    case "a chart's categories" {
+        doenet r#"<chart name="a" type="bar" categories="North South" yMax="20"><shortDescription>d</shortDescription>4 9 2</chart>
+                  <chart name="b" type="pie" decorative>1 2</chart>
+                  <chart name="h" type="histogram" bins="3" xMin="0" xMax="9" yMin="0" decorative>1 2 5 8</chart>
+                  <text name="t">$a.categories|$b.categories|[$h.categories]</text>"#;
+        expect { "t.value" = "North, South, 3|1, 2|[]" }
+        diagnostics []
+    }
 }

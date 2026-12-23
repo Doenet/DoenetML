@@ -185,7 +185,7 @@ describe(
             cy.get("#v").should("have.text", "false");
             cy.get("#asToggleButton").should(
                 "contain.text",
-                "as toggle button",
+                "as Toggle Button",
             );
             cy.get("#AnotherInput").should("contain.text", "Another Input");
 
@@ -199,7 +199,7 @@ describe(
             //cy.get(('#AnotherInput_input')).should('be.checked');
             cy.get("#asToggleButton").should(
                 "contain.text",
-                "as toggle button",
+                "as Toggle Button",
             );
             cy.get("#AnotherInput").should("contain.text", "Another Input");
         });

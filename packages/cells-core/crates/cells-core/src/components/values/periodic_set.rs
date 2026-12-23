@@ -59,6 +59,8 @@ component! {
         maxIndex: Scalar,
         minIndexAsList: Scalar,
         maxIndexAsList: Scalar,
+        // How it is typeset, as a `<math>`'s; it renders nothing.
+        renderMode: Choice(&["inline", "display"]),
     }
     children: None,
     planner: Plan(plan),

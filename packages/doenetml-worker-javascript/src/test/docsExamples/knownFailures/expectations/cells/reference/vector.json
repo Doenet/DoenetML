@@ -2,23 +2,11 @@
     "reference/vector.mdx#4955ff319b": {
         "ref": "#3428",
         "reason": "displayWithAngleBrackets is refused and a vector has no latex property",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at",
-            "after the load: unexpected error cells-unknown-prop at"
-        ]
+        "fails": ["after the load: shows"]
     },
     "reference/vector.mdx#6229994fe1": {
         "ref": "#3320",
         "reason": "the vector is missing from <m>v = $v</m>",
         "fails": ["after the load: shows"]
-    },
-    "reference/vector.mdx#6e2d17fb9d": {
-        "ref": "#3428",
-        "reason": "displayWithAngleBrackets is refused, so the vector shows in parentheses",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at"
-        ]
     }
 }
