@@ -455,7 +455,7 @@ fn number_value(e: &Expr) -> Option<f64> {
         Expr::Const(MathConst::Inf) => Some(f64::INFINITY),
         Expr::Const(MathConst::NegInf) => Some(f64::NEG_INFINITY),
         _ => {
-            let z = me::evaluate_to_constant(e)?;
+            let z = super::engine::evaluate_to_constant(e)?;
             (z.im.abs() <= 1e-12 * z.re.abs().max(1.0) && !z.re.is_nan()).then_some(z.re)
         }
     }

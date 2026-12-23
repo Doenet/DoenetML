@@ -255,7 +255,7 @@ fn exact_critical_points(e: &Expr, var: &str) -> Option<Vec<f64>> {
     me::critical_points(e, var)?
         .iter()
         .map(|p| {
-            let v = me::evaluate_to_constant(p)?;
+            let v = super::engine::evaluate_to_constant(p)?;
             (v.im.abs() <= 1e-12 * v.re.abs().max(1.0) && v.re.is_finite()).then_some(v.re)
         })
         .collect()
@@ -821,7 +821,7 @@ impl Engine {
         let mut all = entries(self.expr(a));
         all.extend(entries(self.expr(b)));
         let at = |p: &Expr| match p {
-            Expr::Seq(_, xs) if !xs.is_empty() => me::evaluate_to_constant(&xs[0])
+            Expr::Seq(_, xs) if !xs.is_empty() => super::engine::evaluate_to_constant(&xs[0])
                 .filter(|v| v.im == 0.0)
                 .map_or(f64::NAN, |v| v.re),
             _ => f64::NAN,

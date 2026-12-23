@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 74,
-            "computed": 258,
+            "computed": 254,
             "meta": 6,
             "style": 9
         },
-        "missing_properties": 347,
+        "missing_properties": 343,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 560,
+        "refused_attributes": 554,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -440,12 +440,10 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "label",
                     "domain",
                     "simplify",
                     "expand",
                     "variables",
-                    "formula",
                     "latex",
                     "text",
                     "numMinima",
@@ -477,7 +475,6 @@
                 "numInputs",
                 "numOutputs",
                 "domain",
-                "applyStyleToLabel",
                 "minima",
                 "maxima",
                 "extrema",
@@ -486,9 +483,7 @@
                 "variables",
                 "variable",
                 "symbolic",
-                "nearestPointAsCurve",
-                "lineStyle",
-                "lineWidth"
+                "nearestPointAsCurve"
             ]
         },
         "clampNumber": {
@@ -2543,12 +2538,10 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "label",
                     "domain",
                     "simplify",
                     "expand",
                     "variables",
-                    "formula",
                     "latex",
                     "text",
                     "numMinima",
@@ -2580,7 +2573,6 @@
                 "numInputs",
                 "numOutputs",
                 "domain",
-                "applyStyleToLabel",
                 "minima",
                 "maxima",
                 "extrema",
@@ -2589,9 +2581,7 @@
                 "variables",
                 "variable",
                 "symbolic",
-                "nearestPointAsCurve",
-                "lineStyle",
-                "lineWidth"
+                "nearestPointAsCurve"
             ]
         },
         "wrapNumberPeriodic": {
