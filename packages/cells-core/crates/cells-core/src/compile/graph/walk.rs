@@ -44,6 +44,7 @@ impl<'c> Stamp<'c> {
         let outer = std::mem::take(&mut self.walk_need);
         for (si, step) in plan.steps.iter().enumerate() {
             let to_iface = matches!(plan.steps.get(si + 1), Some(Step::Iface(..)));
+            self.next_elem = matches!(plan.steps.get(si + 1), Some(Step::Elem(_)));
             cur = self.step(cur, step, t, src_depth, to_iface, &mut label, true);
             // A walk of an index cell walked another plan.
             self.walking = p;
@@ -351,6 +352,13 @@ impl<'c> Stamp<'c> {
         let Body::Choice(cid) = self.c.plans.templates[t.index()].row(e).body else {
             return At::Missing;
         };
+        // An element of a pick of a select of one option: that option's,
+        // in whichever pick (a cloned pick's content, #3894).
+        if self.next_elem
+            && let [b] = self.c.plans.choices[cid.index()].branches[..]
+        {
+            return At::Iter(b);
+        }
         if let Some(&w) = self.picks.get(&cid) {
             return At::Comp(Comp::Made(w));
         }
@@ -453,6 +461,42 @@ impl<'c> Stamp<'c> {
             && crate::components::derived::echo_of(op).is_some()
         {
             let node = self.echo_node(at, op, 0);
+            return (vec![Some(node)], label);
+        }
+        // A style's text prop (ADR 0126, decision 2): one op over its
+        // `styleNumber`, and whether it is filled and its sides where its
+        // words tell them; the build reads the same ports
+        // (`Builder::style_slot`).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && let Some(Up::Style(style)) = crate::components::derived::up_of(op)
+        {
+            let At::Comp(c @ Comp::Elem(..)) = at else {
+                return (vec![Some(self.missing())], label);
+            };
+            let ty = self.component_type(c);
+            let (filled, sides) = crate::style::describe::reads(ty, style);
+            let mut inputs = Vec::with_capacity(3);
+            for (name, wanted) in [
+                ("styleNumber", true),
+                ("filled", filled),
+                ("numSides", sides),
+            ] {
+                if !wanted {
+                    continue;
+                }
+                let pi = match name {
+                    "styleNumber" => ty.style_prop(),
+                    _ => ty.prop_index(name),
+                };
+                let input = match pi {
+                    Some(pi) => self.slot(c, pi),
+                    None => self.constant(0.0),
+                };
+                inputs.push(input);
+            }
+            let spec = crate::components::derived::DERIVED[op as usize].spec;
+            let node = self.op(t, spec, inputs);
             return (vec![Some(node)], label);
         }
         // A derived prop read up the tree: `hidden`, or the `disabled` of
@@ -559,6 +603,7 @@ impl<'c> Stamp<'c> {
                         });
                     }
                 }
+                Up::Style(_) => unreachable!("a style prop is no walk up the tree"),
                 Up::Disabled => {
                     if ty.disabled_prop().is_some() {
                         let pi = ty.disabled_prop().expect("a disabled prop");
@@ -723,6 +768,19 @@ impl<'c> Stamp<'c> {
                 Some(c) => c,
                 None => return none(label),
             },
+        };
+        // A group of one collection read as a value is that collection
+        // (`<list><repeat>…</repeat></list>`, #3822).
+        let c = match self.children(c)[..] {
+            [one]
+                if prop.is_none()
+                    && self.component_type(c).value_sel().is_none()
+                    && self.component_type(one).default_prop().is_none()
+                    && self.component_type(one).value_sel().is_some() =>
+            {
+                one
+            }
+            _ => c,
         };
         let ty = self.component_type(c);
         // An error box (an element boxed on a later compile) has no props:

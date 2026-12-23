@@ -451,12 +451,42 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let n = SAMPLES;
     let xmin = r.num(c, "xmin");
     let step = (r.num(c, "xmax") - xmin) / (n as f64 - 1.0);
-    let vertices: Vec<Value> = run(r, c, "samples", n)
-        .into_iter()
-        .enumerate()
-        .map(|(i, y)| json!([xmin + step * i as f64, y]))
-        .collect();
+    let ys = run(r, c, "samples", n);
+    let doc = r.doc;
+    let height = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+        .find(|&p| doc.component_type(p).tag() == "graph")
+        .map_or(20.0, |g| r.num(g, "ymax") - r.num(g, "ymin"));
+    let breaks = pole_breaks(&ys, height);
+    let mut vertices: Vec<Value> = Vec::with_capacity(n + breaks.len());
+    for (i, &y) in ys.iter().enumerate() {
+        vertices.push(json!([xmin + step * i as f64, y]));
+        if breaks.contains(&i) {
+            vertices.push(json!([f64::NAN, f64::NAN]));
+        }
+    }
     props([("numericalVertices", vertices.into())])
+}
+
+/// Where a curve's samples `ys` jump across a pole (CORE-REQUESTS row
+/// 29): after sample `i` when the step to the next is taller than the
+/// graph (`height`) and goes against the steps on both sides, as `1/x`
+/// does at 0. The curve is broken there, as JSXGraph's adaptive plot
+/// breaks it, not drawn as a line across the graph. A steep curve that
+/// keeps its direction is never broken.
+fn pole_breaks(ys: &[f64], height: f64) -> Vec<usize> {
+    if !(height.is_finite() && height > 0.0) {
+        return Vec::new();
+    }
+    let d: Vec<f64> = ys.windows(2).map(|w| w[1] - w[0]).collect();
+    let against = |a: f64, b: f64| !b.is_finite() || a.signum() != b.signum();
+    (0..d.len())
+        .filter(|&i| {
+            d[i].is_finite()
+                && d[i].abs() > height
+                && (i == 0 || against(d[i], d[i - 1]))
+                && (i + 1 == d.len() || against(d[i], d[i + 1]))
+        })
+        .collect()
 }
 
 /// A Bézier control's direction, by the code the core holds it as (ADR
@@ -696,10 +726,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     // whether it is hidden from screen readers instead
                     // (`decorative`, false unless written), which the
                     // current core always sends (CORE-REQUESTS 45).
-                    out.insert(
-                        "shortDescription".into(),
-                        short_description(r.doc, c).into(),
-                    );
+                    out.insert("shortDescription".into(), short_description(r, c).into());
                     out.insert(
                         "decorative".into(),
                         r.doc

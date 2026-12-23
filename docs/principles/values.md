@@ -2157,8 +2157,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "$bl[1]"'
             - "after step 2 (typeMath): q shows"
             - 'after step 2 (typeMath): no warning at "$bl[1]"'
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
 ```
 
 ---

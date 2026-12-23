@@ -146,6 +146,9 @@ pub mod document {
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
             lang: Text,
+            // A document type identifier, which the current core keeps
+            // and nothing reads: accepted, with no effect.
+            r#type: Text,
         }
         actions { submitAllAnswers: submit_all }
         planner: Plan(plan),

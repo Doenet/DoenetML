@@ -303,13 +303,10 @@ expectedFailures:
         reason: "a cell's math is one value, so a point's coords from it is an arity error and draws nothing; an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
         fails:
             - "after the load: shows"
-            - "after the load: $A1.text is"
-            - 'after the load: unexpected error cells-unsupported at "<cell extend=\"$ss.cellA1\" name=\"A1\"/>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): $coords.text is"
             - "after step 1 (typeMath): $A1.text is"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<cell extend=\"$ss.cellA1\" name=\"A1\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
 ```
 

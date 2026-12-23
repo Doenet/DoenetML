@@ -1014,6 +1014,19 @@ impl<'s, 'a> Types<'s, 'a> {
             }
         };
         for (k, (ct, ce)) in cands.into_iter().enumerate() {
+            // A group of one collection read as a value is that collection
+            // (`<list><repeat>…</repeat></list>`, #3822).
+            let ce = match &self.row(ct, ce).children[..] {
+                [crate::compile::ir::Child::Elem(one)]
+                    if plan.prop.is_none()
+                        && self.row(ct, ce).component_type.value_sel().is_none()
+                        && self.row(ct, *one).component_type.default_prop().is_none()
+                        && self.row(ct, *one).component_type.value_sel().is_some() =>
+                {
+                    *one
+                }
+                _ => ce,
+            };
             let ty = self.row(ct, ce).component_type;
             let sel = match plan.prop {
                 Some(rp) => rp.sel_on(ty),
@@ -1084,7 +1097,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     cells.types[0] = cells.types[0].join(ty);
                 }
                 // A flag read up the tree is a number (ADR 0133).
-                PropSel::Derived { op, .. } if crate::components::derived::up_of(op).is_some() => {
+                PropSel::Derived { op, .. } if crate::components::derived::up_flag(op) => {
                     cells.types[0] = cells.types[0].join(PortType::Num);
                 }
                 PropSel::Derived { op, .. } => {

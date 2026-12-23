@@ -166,4 +166,12 @@ spec! {
         doenet r#"<title>My page</title><text name="t">$_document1.title</text>"#;
         expect { "t.value" = "My page" }
     }
+
+    // Its `type`, a document type identifier, is accepted and changes
+    // nothing.
+    case "a document's type is accepted" {
+        doenet r#"<document type="article"><text name="t">x</text></document>"#;
+        expect { "t.value" = "x" }
+        diagnostics []
+    }
 }

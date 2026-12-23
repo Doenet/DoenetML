@@ -221,23 +221,11 @@ mod col {
         planner: Plan(plan),
     }
 
-    /// A written size as the current core writes it back: a percent as
-    /// written, a bare number or pixels as pixels; None for any other unit.
-    fn size_text(written: &str) -> Option<String> {
-        let t = written.trim();
-        let (n, unit) = match t.strip_suffix('%') {
-            Some(n) => (n, "%"),
-            None => (t.strip_suffix("px").unwrap_or(t), "px"),
-        };
-        let v: f64 = n.trim().parse().ok().filter(|v: &f64| v.is_finite())?;
-        Some(format!("{v}{unit}"))
-    }
-
     /// Nothing of its own: a `colNum` that names no column (below 1, or no
     /// number or letters) is an error at it, and the column lands one past
     /// the one before it (`tabular.column-placement`, DIAGNOSTICS-2.8).
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
-        use crate::components::containers::table_layout::{ColNum, col_num};
+        use crate::components::containers::table_layout::{self, ColNum, col_num};
         let written = ctx.written_attr_text("colNum");
         if col_num(written.as_deref()) == ColNum::Bad {
             let text = written.unwrap_or_default();
@@ -254,20 +242,8 @@ mod col {
         let width = if !ctx.reads_prop("width") {
             Wire::absent()
         } else {
-            match ctx.written_attr_text("width") {
-                None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
-                Some(w) => match size_text(&w) {
-                    Some(text) => {
-                        Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(&text)))))
-                    }
-                    None => {
-                        return Err(crate::error::Error::Unsupported(format!(
-                            "reading the width \"{}\" of a <column>: only a percent or pixels",
-                            w.trim()
-                        )));
-                    }
-                },
-            }
+            table_layout::written_size(ctx, "width")?
+                .unwrap_or_else(|| Wire::from(Source::Leaf(Leaf::GivenText(None))))
         };
         wiring.set_planned(Planned { width });
         Ok(wiring)
