@@ -1370,14 +1370,10 @@ impl<'a> Planning<'a> {
             .iter()
             .filter(|&&n| d.kind(n) == crate::dast::NodeKind::Element)
             .all(|&n| match d.str(n) {
-                "list" => d.attr(n, "type").is_none_or(|a| {
-                    matches!(
-                        self.rd.attr_text(a).unwrap_or_default().trim(),
-                        "math" | "number"
-                    )
-                }),
                 "math" | "number" => true,
-                _ => false,
+                // A list, a collect, a sequence, a select of several, or a
+                // composite holding one of maths (#3668).
+                _ => self.written_math_list(n),
             })
     }
 
@@ -3278,12 +3274,73 @@ impl<'a> Planning<'a> {
             return false;
         }
         match d.str(n) {
+            // A sequence of numbers or maths (not letters).
+            "sequence" => d.attr_peek(n, "type").is_none_or(|a| {
+                self.rd.attr_text(a).is_some_and(|ty| {
+                    matches!(ty.trim().to_ascii_lowercase().as_str(), "number" | "math")
+                })
+            }),
+            // A select of one whose options each hold one list of maths.
+            "select"
+                if d.attr_peek(n, "numToSelect")
+                    .and_then(|a| self.rd.attr_text(a))
+                    .is_none_or(|k| k.trim() == "1") =>
+            {
+                let options: Vec<NodeId> = d
+                    .children(n)
+                    .iter()
+                    .copied()
+                    .filter(|&o| d.kind(o) == crate::dast::NodeKind::Element)
+                    .collect();
+                !options.is_empty()
+                    && options.iter().all(|&o| {
+                        let mut kids =
+                            d.children(o).iter().copied().filter(|&k| !self.rd.is_blank(k));
+                        matches!((kids.next(), kids.next()), (Some(one), None) if self.written_math_list(one))
+                    })
+            }
             // A select of a literal number of several picks: the list of
             // them (#3668).
-            "select" => d
-                .attr_peek(n, "numToSelect")
-                .and_then(|a| self.rd.attr_text(a))
-                .is_some_and(|k| k.trim().parse::<u32>().is_ok_and(|k| k > 1)),
+            "select" => {
+                let several = d
+                    .attr_peek(n, "numToSelect")
+                    .and_then(|a| self.rd.attr_text(a))
+                    .is_some_and(|k| k.trim().parse::<u32>().is_ok_and(|k| k > 1));
+                // Of maths or numbers: options holding one, or text a
+                // `type` of math or number reads.
+                let typed_math = d
+                    .attr_peek(n, "type")
+                    .and_then(|a| self.rd.attr_text(a))
+                    .is_some_and(|ty| {
+                        matches!(
+                            ty.trim().to_ascii_lowercase().as_str(),
+                            "math" | "number" | "integer"
+                        )
+                    });
+                several
+                    && d.children(n)
+                        .iter()
+                        .copied()
+                        .filter(|&o| d.kind(o) == crate::dast::NodeKind::Element)
+                        .all(|o| {
+                            let mut kids = d
+                                .children(o)
+                                .iter()
+                                .copied()
+                                .filter(|&k| !self.rd.is_blank(k));
+                            match (kids.next(), kids.next()) {
+                                (Some(one), None)
+                                    if d.kind(one) == crate::dast::NodeKind::Element =>
+                                {
+                                    matches!(d.str(one), "math" | "number" | "integer")
+                                }
+                                (Some(one), None) => {
+                                    typed_math && d.kind(one) == crate::dast::NodeKind::Text
+                                }
+                                _ => false,
+                            }
+                        })
+            }
             "collect" => d
                 .attr_peek(n, "componentType")
                 .and_then(|a| self.rd.attr_text(a))
