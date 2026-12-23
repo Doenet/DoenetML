@@ -287,10 +287,10 @@ The switch commit, in this order. Each step is a few lines; the opt-ins of
    `@doenet/standalone@<version>`, which is the prototype from step 3.
    Its version gates (`src/version-gates.ts`) treat 0.8 as modern. Its
    test server (`serve-doenetml-worker-plugin.ts`) serves
-   `/doenetml-worker/` from `@doenet/doenetml`'s `dist/doenetml-worker/`
-   only: it must also serve `cells-worker.js` and `cells_wasm_bg.wasm`
-   there (from `@doenet/doenetml-worker/dist-cells/`), as the dry run's
-   did. The bundle runs from a `blob:` URL there, so the
+   `/doenetml-worker/` from `@doenet/doenetml-worker`'s `dist/`, and
+   `cells-worker.js` and `cells_wasm_bg.wasm` beside it from its
+   `dist-cells/`, as a flipped bundle needs (done, 2026-12-23; the
+   dry run's change, kept to each root). The bundle runs from a `blob:` URL there, so the
    `doenetml-external-worker` entry resolves its worker at the base URL's
    `/doenetml-worker/`, as the old entry does.
 5. **`docs-nextra`.** No change needed once `@doenet/standalone` is the
@@ -359,14 +359,14 @@ built with `VITE_DOENET_VIEWER=prototype`; `test-cypress` built with it.
 
 ### What the dry run leaves to do before the switch
 
-| Item                                                                                                                                                                   | Owner                                                                    |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| **Size.** `@doenet/standalone`'s `check:size` budgets fail on the prototype's bundle (the math core is eager, not code-split). Either split it or set new budgets.     | The user decides                                                         |
-| **Coordinated mode and the shared core pool** for the cells core (`sharedCoreWorker`, the standalone coordinator specs, §2 "the standalone API").                      | M                                                                        |
-| **Compile the wasm once**: compile the cells core's `WebAssembly.Module` once and post it to each worker, for memory.                                                  | A                                                                        |
-| **Host flushes**: `SPLICE.flushState` and page-hide pushing throttled work through `reportScoreAndState` (`flushState`, `pageHideFlush`).                              | C2 (done, fbac6040; the iframe specs are to rerun on the flipped bundle) |
-| **Boot failure**: `coreStartFailedCallback` when the cells worker can't start (`windowedBootFailure`).                                                                 | Y2 (done, 19b0b7c3 and dd4cc6a6)                                         |
-| **`styleOverrides`** (#2929).                                                                                                                                          | Y2                                                                       |
-| **The `DocViewer` gaps** (stream C2's table in §2): the core's pre-joined attribute list, and `DocViewer`'s notice and save hold when `SPLICE.getState` fails (#2759). | L (the list); C2 (#2759)                                                 |
-| **The iframe wrapper's test server** serving the cells worker (§4, step 4).                                                                                            | R                                                                        |
-| **The standalone editor**: `renderDoenetEditorToContainer` draws `EditorViewer`, not `DoenetEditor` (§2).                                                              | R                                                                        |
+| Item                                                                                                                                                                   | Owner                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Size.** `@doenet/standalone`'s `check:size` budgets fail on the prototype's bundle (the math core is eager, not code-split). Either split it or set new budgets.     | The user decides                                                                                         |
+| **Coordinated mode and the shared core pool** for the cells core (`sharedCoreWorker`, the standalone coordinator specs, §2 "the standalone API").                      | M                                                                                                        |
+| **Compile the wasm once**: compile the cells core's `WebAssembly.Module` once and post it to each worker, for memory.                                                  | A                                                                                                        |
+| **Host flushes**: `SPLICE.flushState` and page-hide pushing throttled work through `reportScoreAndState` (`flushState`, `pageHideFlush`).                              | C2 (fbac6040; on the flipped bundle at b28cf76a2, iframe `flushState` and `pageHideFlush` still fail)    |
+| **Boot failure**: `coreStartFailedCallback` when the cells worker can't start (`windowedBootFailure`).                                                                 | Y2 (done, 19b0b7c3 and dd4cc6a6; iframe `windowedBootFailure` passes on the flipped bundle at b28cf76a2) |
+| **`styleOverrides`** (#2929).                                                                                                                                          | Y2                                                                                                       |
+| **The `DocViewer` gaps** (stream C2's table in §2): the core's pre-joined attribute list, and `DocViewer`'s notice and save hold when `SPLICE.getState` fails (#2759). | L (the list); C2 (#2759)                                                                                 |
+| **The iframe wrapper's test server** serving the cells worker (§4, step 4).                                                                                            | R (done)                                                                                                 |
+| **The standalone editor**: `renderDoenetEditorToContainer` draws `EditorViewer`, not `DoenetEditor` (§2).                                                              | R                                                                                                        |
