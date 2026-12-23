@@ -361,21 +361,18 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
             wiring.set_entries(order.iter().map(|&o| Wire::own(o)).collect());
             return Ok(wiring);
         }
-        // A sort's entry is chosen by an order the operand it shows
-        // decides, so a write through it would move it: each branch is
-        // shown, and a request on an entry dropped. A shuffle's order is
-        // drawn, and a write lands on the operand.
+        // Each entry is the operand its position's order picks, and a
+        // write through it lands on that operand (LISTS-1.2, ADR 0053
+        // decision 8, amended): a shuffle's order is drawn, so the entry
+        // keeps it; a sort sorts again, so the value written may move to
+        // another entry, as on the current core.
         let width = cells[0].len();
         let mut chosen = Vec::with_capacity(n * width);
         for &o in &order {
             for j in 0..width {
                 let mut args = vec![o];
                 for c in &cells {
-                    args.push(if drawn {
-                        c[j]
-                    } else {
-                        wiring.hidden(Source::computed(OpSpec::Shown, vec![c[j]]))
-                    });
+                    args.push(c[j]);
                 }
                 chosen
                     .push(Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into());
