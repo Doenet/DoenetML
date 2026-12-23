@@ -5459,7 +5459,8 @@ so authors had no tag for a list of components.
 **Related.** LISTS-1.3, LISTS-2.5, LISTS-2.8, LISTS-1.6, TYPES-2.1.
 
 **Status.** Known violations: #4653 (the cells core gives no info for a text entry holding a
-comma), #4659 (the JavaScript core gives no info for a list hidden with `hide` until it is shown).
+comma), #4659 (the JavaScript core gives no info for a list hidden with `hide` until it is shown),
+#4622 (the JavaScript core's info names a `<textList>` `<list>`).
 
 **Cases.**
 
@@ -5562,16 +5563,22 @@ expect:
     shows: "red, green, blue x,y, z a, b, c"
     diagnostics:
         - { level: info, marks: '<list type="text"><text>red, green</text> blue</list>', quotes: ["red, green", "<list>"], code: doenet-i0065 }
-        - { level: info, marks: "<textList><text>x,y</text> z</textList>", quotes: ["x,y"], code: doenet-i0065 }
+        - { level: info, marks: "<textList><text>x,y</text> z</textList>", quotes: ["x,y", "<textList>"], code: doenet-i0065 }
         - { level: warning, marks: "<textList><text>x,y</text> z</textList>", code: doenet-w0267 }
         - { level: info, marks: "<sort><text>b, c</text><text>a</text></sort>", quotes: ["b, c", "<sort>"], code: doenet-i0065 }
 expectedFailures:
+    js:
+        ref: "#4622"
+        reason: "the info at the `<textList>` names it `<list>`"
+        fails:
+            - 'after the load: no info at "<textList><text>x,y</text> z</textList>" quoting ["x,y","<textList>"]'
+            - 'after the load: unexpected info doenet-i0065 at "<textList><text>x,y</text> z</textList>"'
     cells:
         ref: "#4653"
         reason: "no info for a text entry holding a comma"
         fails:
             - 'after the load: no info at "<list type=\"text\"><text>red, green</text> blue</list>" quoting ["red, green","<list>"]'
-            - 'after the load: no info at "<textList><text>x,y</text> z</textList>" quoting ["x,y"]'
+            - 'after the load: no info at "<textList><text>x,y</text> z</textList>" quoting ["x,y","<textList>"]'
             - 'after the load: no info at "<sort><text>b, c</text><text>a</text></sort>" quoting ["b, c","<sort>"]'
 ```
 
