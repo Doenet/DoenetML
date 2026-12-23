@@ -31,6 +31,15 @@ export type DoenetInstance = {
      * away. */
     pendingStateReport?: ScoreAndStateReport;
     /**
+     * Set while the reports are held back from the host because the saved
+     * work it holds could not be restored, and the document on screen
+     * started without it (#2759, `holdStateSaves`): what this document
+     * would report would replace that work for good. `held` is the newest
+     * report kept back, the throttle's mirror included, for the reader's
+     * `replaceSavedState` to hand over.
+     */
+    stateSaveHold?: { held?: ScoreAndStateReport };
+    /**
      * Counts the loads started (`setSourceAndStartWorker`). A load holds
      * the count it started at, and once another has started it is stale:
      * it makes no further calls of the worker, and what it already asked
