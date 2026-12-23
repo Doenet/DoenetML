@@ -131,6 +131,12 @@ fn context(tag: &str) -> Context {
             body: "<p>yes</p>",
             after: "</conditionalContent>",
         },
+        // A selection that picks one is no collection and has no
+        // `numItems` (CHOICES-1.8): probed picking two.
+        "selectRandomNumbers" | "selectFromSequence" | "selectPrimeNumbers" => Context {
+            attrs: r#"numToSelect="2""#,
+            ..BARE
+        },
         "functionIterates" => Context {
             attrs: r#"function="$probeFunction" initialValue="1" numIterates="2""#,
             ..BARE
@@ -176,6 +182,7 @@ fn value_for(attr: &Value) -> String {
         "_componentSizeList" => "50% 50%",
         "_variableName" | "_variableNameList" | "latex" => "x",
         "function" => "$probeFunction",
+        "_lineListComponent" => "$probeLine",
         "orbitalDiagram" => "(u)",
         // A reference the probe cannot type: the helper math.
         _ => "$probeMath",
@@ -207,6 +214,8 @@ fn alongside(tag: &str, attr: &str) -> (&'static str, Option<&'static str>) {
         ("slider" | "mathInput" | "fractionInput", "bindValueTo") => ("", Some("$probeNumber")),
         ("matrixInput", "bindValueTo") => ("", Some("$probeMatrix")),
         (_, "equation") => ("", Some("y = x")),
+        // Two primes up to it, as the probe picks two.
+        ("selectPrimeNumbers", "to") => ("", Some("10")),
         _ => ("", None),
     }
 }
