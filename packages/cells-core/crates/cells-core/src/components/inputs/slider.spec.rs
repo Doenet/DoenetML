@@ -130,7 +130,10 @@ spec! {
         expect { "s.value" = 7, "d.value" = 7, "n.value" = 3.5 }
     }
 
-    case "bound to a sum with an emptied input: the request is dropped, not written as NaN" {
+    // A sum of two inputs doesn't run backward (ADR 0026, amended): the
+    // request is dropped, with an input emptied or not, never written as
+    // NaN.
+    case "bound to a sum of two inputs, one emptied: the request is dropped, not written as NaN" {
         doenet r#"<numberInput name="x" value="2"/><numberInput name="y"/>
                   <number name="sum">$x + $y</number>
                   <slider name="s" from="0" to="10" bindValueTo="$sum"/>"#;
@@ -140,7 +143,8 @@ spec! {
         expect { "x.value" = 2 }
         request { "y.value" = 1 }
         request { "s.value" = 5 }
-        expect { "x.value" = 4, "sum.value" = 5 }
+        dropped(1)
+        expect { "x.value" = 2, "sum.value" = 3 }
     }
 
     case "a slider bound to a slider with another step" {

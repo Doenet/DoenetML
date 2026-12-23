@@ -488,19 +488,6 @@ steps:
           shows: "[]"
           references:
               - { ref: $ti.numCharacters, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "a text input has no characters property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $ti.characters[3] is"
-            - "after the load: $ti.characters[4] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$ti.characters"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.characters"'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.characters"'
 ```
 
 ### textInput.words: `numWords` and `words` are the words spaces separate
@@ -545,17 +532,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (typeText): shows"
             - "after step 2 (typeText): shows"
-    cells:
-        ref: "#2988"
-        reason: "a text input has no words property"
-        fails:
-            - "after the load: $ti.words[1] is"
-            - "after the load: $ti.words[2] is"
-            - "after the load: $ti.words[3] is"
-            - "after step 1 (typeText): $ti.words[1] is"
-            - "after step 1 (typeText): $ti.words[2] is"
-            - "after step 2 (typeText): $ti.words[3] is"
-            - "after step 2 (typeText): $ti.words[4] is"
 ```
 
 ### textInput.list: `numListItems` and `list` are the items commas outside brackets separate
@@ -625,28 +601,11 @@ expectedFailures:
             - "after step 3 (typeText): shows"
     cells:
         ref: "#2988"
-        reason: "a text input has no list property"
+        reason: "a typed list splicing a structure's items (LISTS-2.5 decision 9): $t.list in a <list> is read as one item"
         fails:
-            - "after the load: shows"
-            - "after the load: $ti.list[1] is"
-            - "after the load: $ti.list[2] is"
-            - "after the load: $ti.list[3] is"
             - "after the load: $l.numItems is"
-            - 'after the load: unexpected error cells-unknown-prop at "$ti.list"'
-            - "after step 1 (typeText): shows"
-            - "after step 1 (typeText): $ti.list[1] is"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
-            - "after step 2 (typeText): shows"
-            - "after step 2 (typeText): $ti.list[1] is"
-            - "after step 2 (typeText): $ti.list[2] is"
             - "after step 2 (typeText): $l.numItems is"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
-            - "after step 3 (typeText): shows"
-            - "after step 3 (typeText): $ti.list[1] is"
-            - "after step 3 (typeText): $ti.list[2] is"
-            - "after step 3 (typeText): $ti.list[3] is"
             - "after step 3 (typeText): $l.numItems is"
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
 ```
 
 ## Presentation

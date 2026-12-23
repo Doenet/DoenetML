@@ -268,11 +268,12 @@ spec! {
         expect { "m.value" = crate::program::MISSING }
     }
 
-    case "an extend of it is refused" {
+    // Rebuilt from its source's DoenetML, a choice of its own (#3767).
+    case "an extend of it loads" {
         doenet r#"<numberInput name="n"/>
                   <conditionalContent name="cc" condition="$n>0"><number>1</number></conditionalContent>
                   <conditionalContent extend="$cc"/>"#;
-        diagnostics["cells-banned"]
+        diagnostics[]
     }
 
     case "hide hides what it shows" {

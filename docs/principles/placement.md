@@ -71,13 +71,6 @@ expect: { shows: 1 + 2 3 }
 name: a pick in a math is read as part of its expression
 doenetML: <math>1 + <select><option><math>2</math></option></select></math>
 expect: { shows: 1 + 2 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <select> inside a math is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>1 + <select><option><math>2</math'
 ```
 
 ```yaml case

@@ -233,8 +233,6 @@
 abs@assumptions                    #2866
 abs@createIntervals                #2866
 abs@createVectors                  #2866
-abs@expand                         #2866
-abs@simplify                       #2866
 abs@unordered                      #2866
 abs.draggable                      #2866
 abs.unordered                      #2866
@@ -291,7 +289,6 @@ attractToGrid.dx                   #2866
 attractToGrid.dy                   #2866
 attractToGrid.xOffset              #2866
 attractToGrid.yOffset              #2866
-bestFitLine@applyStyleToLabel      #2866
 bestFitLine@parallelTo             #2866
 bestFitLine@perpendicularTo        #2866
 bestFitLine@variables              #2866
@@ -319,8 +316,6 @@ case.isResponse                    #2866  ADR 0017: a case's name names no compo
 ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866
-ceil@expand                        #2866
-ceil@simplify                      #2866
 ceil@unordered                     #2866
 ceil.draggable                     #2866
 ceil.unordered                     #2866
@@ -413,7 +408,6 @@ cobwebPolyline@allowDilation       #2866
 cobwebPolyline@allowReflection     #2866
 cobwebPolyline@allowRotation       #2866
 cobwebPolyline@allowTranslation    #2866
-cobwebPolyline@applyStyleToLabel   #2866
 cobwebPolyline@minShrink           #2866
 cobwebPolyline@preserveSimilarity  #2866
 cobwebPolyline@rigid               #2866
@@ -505,21 +499,17 @@ electronConfiguration.x            #2866
 electronConfiguration.y            #2866
 ellipsis.text                      #2866
 em.text                            #2866
-endpoint@applyStyleToLabel         #2866
 endpoint.latex                     #2866
 endpoint.numDimensions             #2866
 endpoint.value                     #2866
-equilibriumCurve@applyStyleToLabel #2866
 equilibriumCurve@draggable         #2866
 equilibriumCurve@numDiscretizationPoints #2866
 equilibriumCurve.draggable         #2866
-equilibriumLine@applyStyleToLabel  #2866
 equilibriumLine@draggable          #2866
 equilibriumLine.draggable          #2866
 equilibriumLine.latex              #2866
 equilibriumLine.text               #2866
 equilibriumLine.variables          #2866
-equilibriumPoint@applyStyleToLabel #2866
 equilibriumPoint.latex             #2866
 equilibriumPoint.numDimensions     #2866
 equilibriumPoint.value             #2866
@@ -561,8 +551,6 @@ extractMathOperator.math           #2866
 floor@assumptions                  #2866
 floor@createIntervals              #2866
 floor@createVectors                #2866
-floor@expand                       #2866
-floor@simplify                     #2866
 floor@unordered                    #2866
 floor.draggable                    #2866
 floor.unordered                    #2866
@@ -764,7 +752,6 @@ odeSystem.equationTag              #2866
 option@selectForVariants           #3900  read by the select of an <option copy>
 option@selectWeight                #3900  read by the select of an <option copy>
 option.selectForVariants           #2866
-parabola@applyStyleToLabel         #2866
 parabola@draggable                 #2866
 parabola@flipFunction              #2866
 parabola@numDiscretizationPoints   #2866
@@ -842,8 +829,6 @@ rectangle@rotateAround             #2866
 rectangle@rotationCenter           #2866
 rectangle@rotationVertex           #2866
 ref.text                           #2866
-regionBetweenCurves@applyStyleToLabel #2866
-regionBetweenCurveXAxis@applyStyleToLabel #2866
 regionHalfPlane@applyStyleToLabel  #2866
 regularPolygon@allowDilation       #2866
 regularPolygon@allowReflection     #2866
@@ -870,8 +855,6 @@ round.text                         #2866  shown with 14 digits by default, which
 round@assumptions                  #2866
 round@createIntervals              #2866
 round@createVectors                #2866
-round@expand                       #2866
-round@simplify                     #2866
 round@unordered                    #2866
 round.draggable                    #2866
 round.unordered                    #2866
@@ -891,8 +874,6 @@ series.x                           #2866
 setSmallToZero@assumptions         #2866
 setSmallToZero@createIntervals     #2866
 setSmallToZero@createVectors       #2866
-setSmallToZero@expand              #2866
-setSmallToZero@simplify            #2866
 setSmallToZero@unordered           #2866
 setSmallToZero.draggable           #2866
 setSmallToZero.unordered           #2866
@@ -902,8 +883,6 @@ shortDescription.text              #2866
 sign@assumptions                   #2866
 sign@createIntervals               #2866
 sign@createVectors                 #2866
-sign@expand                        #2866
-sign@simplify                      #2866
 sign@unordered                     #2866
 sign.draggable                     #2866
 sign.unordered                     #2866

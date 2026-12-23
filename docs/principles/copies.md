@@ -1969,13 +1969,6 @@ expect: { shows: "1, 2 1, 2, 3" }
 name: a condition written on a copy of a conditionalContent applies
 doenetML: <conditionalContent name="cc" condition="true"><p>shown</p></conditionalContent><conditionalContent copy="$cc" condition="false"/>
 expect: { shows: shown }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copy of a conditionalContent is banned"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$cc\"'
 ```
 
 ```yaml case

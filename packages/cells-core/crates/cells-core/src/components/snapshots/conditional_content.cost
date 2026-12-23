@@ -20,7 +20,7 @@ without an else, a name every case declares is missing while none is shown: cell
 a number in one case and a math in another are one type, a math: cells 34 · essential 2 · constant 16 · instrs 16 · components 9
 a bare name every branch declares names the active branch's (CHOICES-1.5): cells 24 · essential 1 · constant 10 · instrs 13 · components 9
 a bare name beside the choice and in it is ambiguous (NAMES-1.2): cells 17 · essential 1 · constant 12 · instrs 4 · components 9
-an extend of it is refused: cells 12 · essential 1 · constant 8 · instrs 3 · components 6
+an extend of it loads: cells 16 · essential 1 · constant 9 · instrs 6 · components 8
 hide hides what it shows: cells 15 · essential 2 · constant 13 · instrs 0 · components 5
 a case's name names no component: cells 16 · essential 1 · constant 11 · instrs 4 · components 8
 a path inside an interface name follows the branch: cells 58 · essential 18 · constant 27 · instrs 13 · components 20

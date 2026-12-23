@@ -653,6 +653,8 @@ impl<'a> Planning<'a> {
     ) -> Result<answer::Props<Source>> {
         let d = self.rd.dast;
         let ports = answer::Props::PORTS;
+        let num_responses =
+            self.count_with_iterations(t, e, self.response_count(t, e), None, wiring);
         let scope = self.rd.own_row(t, e).name_scope;
         let max = match d.attr(el, "maxNumAttempts") {
             Some(a) => Some(self.rd.plan_value(
@@ -955,13 +957,12 @@ impl<'a> Planning<'a> {
             colorCorrectness: correctness.color,
             colorCorrectnessWritten: correctness.color_written,
             focused: Source::constant(0.0),
-            numSubmittedResponses: Source::computed_k(
+            numSubmittedResponses: Source::computed(
                 OpSpec::Mul,
-                ports.responseHasBeenSubmitted,
-                self.response_count(t, e) as f64,
+                vec![ports.responseHasBeenSubmitted, ports.numResponses],
             ),
             submitLabel: self.submit_label(t, e, hand),
-            numResponses: Source::constant(self.response_count(t, e) as f64),
+            numResponses: num_responses,
             currentResponses: listed.0,
             submittedResponses: listed.1,
             matchPartial: Source::absent(),
@@ -1578,16 +1579,70 @@ impl<'a> Planning<'a> {
         for &(p, r) in self.rd.value_responses_of(t, e) {
             self.plan_value_response(t, r, p)?;
         }
+        for (_, tb, refs) in self.rd.considered_repeats_of(t, e).to_vec() {
+            for (p, r) in refs {
+                self.plan_value_response(tb, r, p)?;
+            }
+        }
         for &k in considered {
             self.check_considered(t, e, k, responses)?;
             let n = self.rd.considered_count(self.rd.owned_row(t, e, k).node);
             let mut w = ElemWiring::of(Role::ConsiderAsResponses.ty());
+            let repeats: Vec<ElemId> = self.rd.elem_children(t, k);
+            let num = self.count_with_iterations(t, e, n, Some(&repeats), &mut w);
             w.set_public_sources(crate::components::values::consider_as_responses::Props {
-                numResponses: Source::constant(n as f64),
+                numResponses: num,
             });
             self.tables[t.index()].plans[k.index()].props = w.finish().0;
         }
         Ok(())
+    }
+
+    /// `n` responses, and one per iteration for each reference the body
+    /// makes of a `<repeat>` written in a `<considerAsResponses>` of
+    /// answer `e` (#3680), of those among `among` (of any, with `None`):
+    /// a constant without such a repeat, else the repeats' counts, each
+    /// times its references, through hidden ports of `wiring`.
+    fn count_with_iterations(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        n: usize,
+        among: Option<&[ElemId]>,
+        wiring: &mut ElemWiring,
+    ) -> Source {
+        let repeats: Vec<(ElemId, usize)> = self
+            .rd
+            .considered_repeats_of(t, e)
+            .iter()
+            .filter(|(x, _, refs)| !refs.is_empty() && among.is_none_or(|a| a.contains(x)))
+            .map(|(x, _, refs)| (*x, refs.len()))
+            .collect();
+        let mut sum: Option<Port> = None;
+        for (x, per) in repeats {
+            let ty = self.rd.owned_row(t, e, x).component_type;
+            let Some(sel) = ty.resolve_prop("count") else {
+                continue;
+            };
+            let p = self.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(x)],
+                Some(RefProp::of(ty, sel)),
+                RefDisplay::Spelled("(a repeat it considers responses)".into()),
+            ));
+            let term = wiring.hidden(Source::op(
+                OpSpec::Mul,
+                vec![Arg::Ref(p, Sel::Whole), Arg::Const(per as f64)],
+            ));
+            sum = Some(match sum {
+                None => term,
+                Some(acc) => wiring.hidden(Source::computed(OpSpec::Add, vec![acc, term])),
+            });
+        }
+        match sum {
+            None => Source::constant(n as f64),
+            Some(acc) => Source::computed_k(OpSpec::Add, acc, n as f64),
+        }
     }
 
     /// Content compared with none of an answer's `n` inputs, at the award
@@ -2838,6 +2893,19 @@ impl<'a> Planning<'a> {
                 }
                 NodeKind::Text if d.str(n).trim().is_empty() => {}
                 NodeKind::Other => {}
+                // A `<repeat>` whose body is references alone: each a
+                // response per iteration (#3680).
+                NodeKind::Element
+                    if self
+                        .rd
+                        .considered_repeats_of(t, answer_e)
+                        .iter()
+                        .any(|(x, _, _)| {
+                            self.rd.owned_row(t, answer_e, *x).node == n
+                                && d.children(n)
+                                    .iter()
+                                    .all(|&c| d.kind(c) == NodeKind::Macro || self.rd.is_blank(c))
+                        }) => {}
                 // A component written in it: a response of its value,
                 // which outlining made where it is one value (#3680).
                 NodeKind::Element
