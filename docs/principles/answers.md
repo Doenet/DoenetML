@@ -1772,15 +1772,6 @@ steps:
     - { do: typeMath, name: b, value: "2", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] [answer] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of an answer is cells-banned"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"a\" copy=\"$s1\"><award>'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"b\" copy=\"$s2\"><award>'
-            - 'after step 1 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
@@ -3740,12 +3731,6 @@ expect: { shows: "[answer] [answer] 0" }
 steps:
     - { do: typeMath, name: b, value: "1, 2", expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of a list answer whose input it makes grades 0: what is typed into the copy's input isn't its submission"
-        fails:
-            - 'after step 2 (submit): shows'
 ```
 
 ```yaml case

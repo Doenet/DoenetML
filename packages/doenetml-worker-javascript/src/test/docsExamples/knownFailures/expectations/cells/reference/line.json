@@ -1,13 +1,4 @@
 {
-    "reference/line.mdx#4e41500c92": {
-        "ref": "#4162",
-        "reason": "draggable is an unsupported attribute on a line: an error box, and the line can be dragged",
-        "fails": [
-            "after the load: renders lineA: movable",
-            "after step 1 (setBoolean): shows",
-            "unexpected error cells-unsupported-attribute at \"draggable=\\\"false\\\"\""
-        ]
-    },
     "reference/line.mdx#7b474498e0": {
         "ref": "#2999",
         "reason": "variables is an unknown property",
