@@ -872,3 +872,28 @@ fn a_bare_reference_to_a_structural_sequence_shows_it() {
     set(&mut doc, "n", "value", 3.0);
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1, 2, 3");
 }
+
+/// An extend of a hint or of a collapsible section opens and closes on its
+/// own (hint.extend, section.extend, #4133, CORE-REQUESTS row 49): its
+/// open state starts as its source's DoenetML starts it, and is its own.
+#[test]
+fn an_extended_hint_or_section_opens_on_its_own() {
+    let mut doc = load(
+        r#"<hint name="h"><p>x</p></hint><hint name="g" extend="$h"/>
+           <section name="s" collapsible><p>y</p></section><section name="t" extend="$s"/>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!((v(&doc, "h", "open"), v(&doc, "g", "open")), (0.0, 0.0));
+    set(&mut doc, "g", "open", 1.0);
+    assert_eq!((v(&doc, "h", "open"), v(&doc, "g", "open")), (0.0, 1.0));
+    assert_eq!(
+        (v(&doc, "s", "openState"), v(&doc, "t", "openState")),
+        (1.0, 1.0)
+    );
+    set(&mut doc, "t", "openState", 0.0);
+    assert_eq!(
+        (v(&doc, "s", "openState"), v(&doc, "t", "openState")),
+        (1.0, 0.0)
+    );
+}

@@ -4,7 +4,7 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppSelector } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
 import { Element } from "../element";
-import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
+import { InputLabelProps, ownLabel } from "./_labeled-input";
 import { useDescription } from "./_description";
 import { useElementHtmlId } from "./ref";
 import "@doenet/ui-components/style.css";
@@ -68,11 +68,9 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
                 marginInlineStart: end ? "5px" : undefined,
             }}
         >
-            {labelElementId != null ? (
-                <Element id={labelElementId} ancestors={ancestors} />
-            ) : (
-                <span>{processLabelWithMath(label, labelHasLatex)}</span>
-            )}
+            {/* As the other inputs draw it: the label element the view
+                sends, so markup in it keeps the author's ids. */}
+            {ownLabel({ label, labelHasLatex, labelElementId })}
         </span>
     ) : null;
 

@@ -882,13 +882,6 @@ doenetML: |
     <p><boolean><list>1 2</list> = <list>1, 2</list></boolean>|<boolean><list>1 2</list> = <list>2 1</list></boolean>|<boolean><list unordered>1 2</list> = <list>2 1</list></boolean>|<boolean unorderedCompare><list>1 2</list> = <list>2 1</list></boolean>|<boolean><list></list> = <list>1</list></boolean>|<boolean><list>1 2</list> = <sequence from="1" to="2"/></boolean></p>
     <p><boolean><list type="text">a b</list> = <list type="text">b a</list></boolean>|<boolean><list type="text" unordered>a b</list> = <list type="text">b a</list></boolean>|<boolean><list type="boolean">true false</list> = <list type="boolean">true false</list></boolean></p>
 expect: { shows: "true|false|true|true|false|true false|true|true" }
-expectedFailures:
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: each boolean is an error"
-        fails:
-            - "after the load: shows"
-            - "unexpected error cells-unsupported at"
 ```
 
 ```yaml case

@@ -17,57 +17,13 @@
  * which the prototype's cells worker doesn't use; its own races are covered
  * by `doenetml-prototype/test/math-input.test.tsx`.
  */
+import { toMathJaxString } from "../../../src/util/mathDisplay";
 import {
-    mathTextContainsExpected,
-    mathTextDoesNotContainExpected,
-    mathTextDoesNotMatchExpected,
-    mathTextMatchesExpected,
-    toMathJaxString,
-} from "../../../src/util/mathDisplay";
-
-function postDoenetML(doenetML) {
-    loadPrototype(doenetML);
-}
-
-function shouldHaveMathText(selector, expectedMathSource) {
-    cy.get(selector).should(($el) => {
-        const actualText = $el.text();
-        expect(
-            mathTextMatchesExpected(actualText, expectedMathSource),
-            `Expected ${selector} to match math '${expectedMathSource}', got '${actualText}'`,
-        ).to.equal(true);
-    });
-}
-
-function shouldContainMathText(selector, expectedMathSource) {
-    cy.get(selector).should(($el) => {
-        const actualText = $el.text();
-        expect(
-            mathTextContainsExpected(actualText, expectedMathSource),
-            `Expected ${selector} to contain math '${expectedMathSource}', got '${actualText}'`,
-        ).to.equal(true);
-    });
-}
-
-function shouldNotHaveMathText(selector, expectedMathSource) {
-    cy.get(selector).should(($el) => {
-        const actualText = $el.text();
-        expect(
-            mathTextDoesNotMatchExpected(actualText, expectedMathSource),
-            `Expected ${selector} not to match math '${expectedMathSource}', got '${actualText}'`,
-        ).to.equal(true);
-    });
-}
-
-function shouldNotContainMathText(selector, expectedMathSource) {
-    cy.get(selector).should(($el) => {
-        const actualText = $el.text();
-        expect(
-            mathTextDoesNotContainExpected(actualText, expectedMathSource),
-            `Expected ${selector} not to contain math '${expectedMathSource}', got '${actualText}'`,
-        ).to.equal(true);
-    });
-}
+    shouldContainMathText,
+    shouldHaveMathText,
+    shouldNotContainMathText,
+    shouldNotHaveMathText,
+} from "./mathText";
 
 /**
  * Posts DoenetML with a trailing lightweight math expression and waits for its
@@ -75,17 +31,10 @@ function shouldNotContainMathText(selector, expectedMathSource) {
  * which helps avoid first-render timing flakes.
  */
 function postDoenetMLWithMathJaxPrimed(doenetML) {
-    postDoenetML(`${doenetML}\n<p><m name="to-prime-mathjax">z</m></p>`);
+    loadPrototype(`${doenetML}\n<p><m name="to-prime-mathjax">z</m></p>`);
     cy.get("#to-prime-mathjax").should("have.text", toMathJaxString("z"));
 }
-import {
-    dragInGraph,
-    knownFailure,
-    loadPrototype,
-    openInlineChoiceMenu,
-} from "./prototype";
-
-const getOpenInlineChoiceMenu = openInlineChoiceMenu;
+import { dragInGraph, knownFailure, loadPrototype } from "./prototype";
 
 describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     beforeEach(() => {
@@ -269,123 +218,91 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#m").should("not.be.visible");
     });
 
-    knownFailure(
-        "#2928",
-        "the cells core sends no showPreview, and the field sends no edit as typed",
-        "preview lifecycle with showPreview",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("preview lifecycle with showPreview", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <p><mathInput name="mi" showPreview /></p>
     <p><textInput name="ti" /></p>
     `);
 
-            cy.get("#mi [data-test='MathInput Preview']").should(
-                "not.be.visible",
-            );
+        cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
 
-            cy.get("#mi textarea").focus();
-            cy.get("#mi [data-test='MathInput Preview']").should(
-                "not.be.visible",
-            );
+        cy.get("#mi textarea").focus();
+        cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
 
-            cy.get("#mi textarea").type("x+1", { force: true });
+        cy.get("#mi textarea").type("x+1", { force: true });
 
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
-            shouldContainMathText("#mi-preview", "x+1");
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        shouldContainMathText("#mi-preview", "x+1");
 
-            cy.get("#mi textarea").type("^2", { force: true });
-            shouldContainMathText("#mi-preview", "x+12");
+        cy.get("#mi textarea").type("^2", { force: true });
+        shouldContainMathText("#mi-preview", "x+12");
 
-            cy.get("#ti_input").focus();
-            cy.get("#mi [data-test='MathInput Preview']").should(
-                "not.be.visible",
-            );
+        cy.get("#ti_input").focus();
+        cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
 
-            cy.get("#mi textarea").focus();
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
-            shouldContainMathText("#mi-preview", "x+12");
-        },
-    );
+        cy.get("#mi textarea").focus();
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        shouldContainMathText("#mi-preview", "x+12");
+    });
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview",
-        "debounces preview opening and updates while focused",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("debounces preview opening and updates while focused", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <p><mathInput name="mi" showPreview /></p>
     <p><math name="iv" extend="$mi.immediateValue" /></p>
     `);
 
-            cy.get("#mi textarea").focus().type("x", { force: true });
-            shouldHaveMathText("#iv", "x");
-            cy.get("#mi [data-test='MathInput Preview']").should(
-                "not.be.visible",
-            );
+        cy.get("#mi textarea").focus().type("x", { force: true });
+        shouldHaveMathText("#iv", "x");
+        cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
 
-            cy.wait(600);
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
-            shouldContainMathText("#mi-preview", "x");
+        cy.wait(600);
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        shouldContainMathText("#mi-preview", "x");
 
-            cy.get("#mi textarea").type("+1", { force: true });
-            shouldHaveMathText("#iv", "x+1");
-            shouldNotContainMathText("#mi-preview", "x+1");
+        cy.get("#mi textarea").type("+1", { force: true });
+        shouldHaveMathText("#iv", "x+1");
+        shouldNotContainMathText("#mi-preview", "x+1");
 
-            cy.wait(600);
-            shouldContainMathText("#mi-preview", "x+1");
-        },
-    );
+        cy.wait(600);
+        shouldContainMathText("#mi-preview", "x+1");
+    });
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview",
-        "syncs preview immediately on blur when focus moves to preview",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("syncs preview immediately on blur when focus moves to preview", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <p><mathInput name="mi" showPreview /></p>
     <p><textInput name="ti" /></p>
     `);
 
-            cy.get("#mi textarea").type("x", { force: true });
-            cy.wait(600);
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
-            shouldContainMathText("#mi-preview", "x");
+        cy.get("#mi textarea").type("x", { force: true });
+        cy.wait(600);
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        shouldContainMathText("#mi-preview", "x");
 
-            cy.get("#mi textarea").type("+1", { force: true });
-            cy.get("#mi-preview").focus();
-            cy.get("#mi-preview").should("be.focused");
-            shouldContainMathText("#mi-preview", "x+1");
-        },
-    );
+        cy.get("#mi textarea").type("+1", { force: true });
+        cy.get("#mi-preview").focus();
+        cy.get("#mi-preview").should("be.focused");
+        shouldContainMathText("#mi-preview", "x+1");
+    });
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview",
-        "Escape closes preview and returns focus to math input",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("Escape closes preview and returns focus to math input", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <p><mathInput name="mi" showPreview /></p>
     `);
 
-            cy.get("#mi textarea").type("x", { force: true });
-            cy.wait(600);
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        cy.get("#mi textarea").type("x", { force: true });
+        cy.wait(600);
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
 
-            cy.get("#mi-preview").focus();
-            cy.get("#mi-preview").should("be.focused");
-            cy.get("#mi-preview").type("{esc}", { force: true });
+        cy.get("#mi-preview").focus();
+        cy.get("#mi-preview").should("be.focused");
+        cy.get("#mi-preview").type("{esc}", { force: true });
 
-            cy.get("#mi textarea").should("be.focused");
-            cy.get("#mi [data-test='MathInput Preview']").should(
-                "not.be.visible",
-            );
+        cy.get("#mi textarea").should("be.focused");
+        cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
 
-            cy.wait(600);
-            cy.get("#mi [data-test='MathInput Preview']").should(
-                "not.be.visible",
-            );
-        },
-    );
+        cy.wait(600);
+        cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
+    });
 
     knownFailure(
         "#2928",
@@ -425,12 +342,8 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview",
-        "aria-details adds preview id only while preview is open",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("aria-details adds preview id only while preview is open", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <mathInput name="mi" showPreview>
       <shortDescription>Enter something</shortDescription>
       <description>
@@ -440,80 +353,63 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     <p><textInput name="ti" /></p>
         `);
 
-            cy.get("#mi textarea").should(
-                "have.attr",
-                "aria-details",
-                "mi-description-content",
-            );
+        cy.get("#mi textarea").should(
+            "have.attr",
+            "aria-details",
+            "mi-description-content",
+        );
 
-            cy.get("#mi textarea").type("x", { force: true });
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
-            cy.get("#mi textarea")
-                .invoke("attr", "aria-details")
-                .should("eq", "mi-description-content mi-preview");
+        cy.get("#mi textarea").type("x", { force: true });
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        cy.get("#mi textarea")
+            .invoke("attr", "aria-details")
+            .should("eq", "mi-description-content mi-preview");
 
-            cy.get("#ti_input").focus();
-            cy.get("#mi [data-test='MathInput Preview']").should(
-                "not.be.visible",
-            );
-            cy.get("#mi textarea").should(
-                "have.attr",
-                "aria-details",
-                "mi-description-content",
-            );
-        },
-    );
+        cy.get("#ti_input").focus();
+        cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
+        cy.get("#mi textarea").should(
+            "have.attr",
+            "aria-details",
+            "mi-description-content",
+        );
+    });
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview",
-        "keeps preview open when focus moves into preview content",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("keeps preview open when focus moves into preview content", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <p><mathInput name="mi" showPreview /></p>
     <p><textInput name="ti" /></p>
     `);
 
-            cy.get("#mi textarea").type("x", { force: true });
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        cy.get("#mi textarea").type("x", { force: true });
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
 
-            cy.get("#mi-preview").focus();
-            cy.get("#mi-preview").should("be.focused");
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        cy.get("#mi-preview").focus();
+        cy.get("#mi-preview").should("be.focused");
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
 
-            cy.get("#ti_input").focus();
-            cy.get("#mi [data-test='MathInput Preview']").should(
-                "not.be.visible",
-            );
-        },
-    );
+        cy.get("#ti_input").focus();
+        cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
+    });
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview",
-        "keeps preview open briefly during wheel interaction",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("keeps preview open briefly during wheel interaction", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <p><mathInput name="mi" showPreview /></p>
     <p><textInput name="ti" /></p>
     `);
 
-            cy.get("#mi textarea").type("x+1", { force: true });
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        cy.get("#mi textarea").type("x+1", { force: true });
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
 
-            cy.get("#mi [data-test='MathInput Preview']").trigger("wheel", {
-                force: true,
-            });
+        cy.get("#mi [data-test='MathInput Preview']").trigger("wheel", {
+            force: true,
+        });
 
-            cy.get("#ti_input").focus();
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        cy.get("#ti_input").focus();
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
 
-            cy.wait(300);
-            cy.get("#mi [data-test='MathInput Preview']").should(
-                "not.be.visible",
-            );
-        },
-    );
+        cy.wait(300);
+        cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
+    });
 
     knownFailure(
         "#2928",
@@ -540,21 +436,16 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview",
-        "does not show preview when showPreview is not set",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("does not show preview when showPreview is not set", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <p><mathInput name="mi" /></p>
     <p><math name="iv" extend="$mi.immediateValue" /></p>
     `);
 
-            cy.get("#mi textarea").type("x+1", { force: true });
-            shouldHaveMathText("#iv", "x+1");
-            cy.get("#mi [data-test='MathInput Preview']").should("not.exist");
-        },
-    );
+        cy.get("#mi textarea").type("x+1", { force: true });
+        shouldHaveMathText("#iv", "x+1");
+        cy.get("#mi [data-test='MathInput Preview']").should("not.exist");
+    });
 
     it("without description", () => {
         loadPrototype(`
@@ -604,7 +495,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         // baseline-aligning to the label's first line (which left the input
         // embedded in the middle of the label text).
         cy.viewport(350, 700);
-        postDoenetML(`
+        loadPrototype(`
     <p><mathInput name="mi"><label>Enter a prime number that is strictly between zero and ten for this problem.</label></mathInput></p>
         `);
 
@@ -824,7 +715,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         // MathQuill used to require `\left\langle ... \right\rangle`; given the
         // bare `\langle ... \rangle` that authors write, its parser failed and
         // the field rendered empty (#1336).
-        postDoenetML(`
+        loadPrototype(`
     <p>vector: <mathInput name="v" prefillLatex="\\langle 2, 3 \\rangle" /></p>
     <p>empty: <mathInput name="e" prefillLatex="\\langle  \\rangle" /></p>
     <p><math name="vValue" extend="$v.value" /></p>
@@ -860,58 +751,53 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#vValue").should("contain.text", "⟨2,3⟩");
     });
 
-    knownFailure(
-        "#2996",
-        "the prototype math input sends what is typed only when it is entered, so the immediate value isn't saved",
-        "set value from immediateValue on reload",
-        () => {
-            let doenetML = `
+    it("set value from immediateValue on reload", () => {
+        let doenetML = `
     <p><mathInput name="n" /></p>
 
     <p name="pv">value: $n</p>
     <p name="piv">immediate value: $n.immediateValue</p>
     `;
 
-            cy.get("#testRunner_toggleControls").click();
-            cy.get("#testRunner_allowLocalState").click();
-            cy.wait(100);
-            cy.get("#testRunner_toggleControls").click();
+        cy.get("#testRunner_toggleControls").click();
+        cy.get("#testRunner_allowLocalState").click();
+        cy.wait(100);
+        cy.get("#testRunner_toggleControls").click();
 
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML,
-                    },
-                    "*",
-                );
-            });
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML,
+                },
+                "*",
+            );
+        });
 
-            cy.get("#pv").should("contain.text", "value: \uff3f");
+        cy.get("#pv").should("contain.text", "value: \uff3f");
 
-            cy.get("#n" + " textarea").type("1", { force: true });
+        cy.get("#n" + " textarea").type("1", { force: true });
 
-            cy.get("#piv").should("have.text", "immediate value: 1");
-            cy.get("#pv").should("contain.text", "value: \uff3f");
+        cy.get("#piv").should("have.text", "immediate value: 1");
+        cy.get("#pv").should("contain.text", "value: \uff3f");
 
-            cy.wait(1500); // wait for debounce
+        cy.wait(1500); // wait for debounce
 
-            cy.reload();
+        cy.reload();
 
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML,
-                    },
-                    "*",
-                );
-            });
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML,
+                },
+                "*",
+            );
+        });
 
-            cy.get("#pv").should("have.text", "value: 1");
-            cy.get("#piv").should("have.text", "immediate value: 1");
-        },
-    );
+        cy.get("#pv").should("have.text", "value: 1");
+        cy.get("#piv").should("have.text", "immediate value: 1");
+    });
 
     knownFailure(
         "#2928",
@@ -1002,7 +888,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         // alongside every press are gone with it — the fresh array identity by
         // which a math input notices a new batch of keys. Pressing the same
         // key twice is what catches a regression in the second.
-        postDoenetML(`
+        loadPrototype(`
     <p>a: <mathInput name="a" /></p>
     <p>a2: <math extend="$a" name="a2" /></p>
     `);
@@ -1033,7 +919,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
             // the bracket around it, as in P(A|B) or {x|x>0}, it was a "given" /
             // "such that" bar and becomes `\mid`. Before, MathQuill produced
             // P(A|(B)|) here.
-            postDoenetML(`
+            loadPrototype(`
     <answer name="ans">
         <mathInput name="mi" />
         <award><when>$mi = P(A|B)</when></award>
@@ -1094,7 +980,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
             // bar, and it pairs with a single bar, as for a typed `|`. It once
             // wrote `\vert`, which MathQuill displayed as the words "vertical
             // bar", and then `\mid`, which never paired.
-            postDoenetML(`
+            loadPrototype(`
     <answer name="ans">
         <mathInput name="mi" />
         <award><when>$mi = P(A|B)</when></award>
@@ -1140,7 +1026,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
             // A typed | pairs with a single bar into an absolute value. The abs
             // key asks for a new absolute value explicitly, so it must not do
             // that.
-            postDoenetML(`
+            loadPrototype(`
     <mathInput name="mi" />
     <p><text name="miLatex">$mi.rawRendererValue</text></p>
     `);
@@ -1166,7 +1052,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         () => {
             // `\vert` must keep producing the LaTeX `|`: the math parser rejects
             // `\vert`, which would leave the input with no value.
-            postDoenetML(`
+            loadPrototype(`
     <mathInput name="vert" />
     <mathInput name="two" />
     <p><math name="vertValue" extend="$vert.value" /></p>
@@ -1208,7 +1094,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
             // P(A|B unfinished makes MathQuill close it as P(A|B|). Deleting
             // either bar must leave the other as a single bar, and typing a bar
             // must pair with any single bar, wherever it came from.
-            postDoenetML(`
+            loadPrototype(`
     <answer name="ans">
         <mathInput name="mi" />
         <award><when>$mi = P(A|B)</when></award>
@@ -1330,7 +1216,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         //
         // Only deliberate keyboard navigation puts focus in the tray — a key
         // press is declined — so that is what this drives.
-        postDoenetML(`
+        loadPrototype(`
     <p>a: <mathInput name="a" /></p>
     <p>a2: <math extend="$a" name="a2" /></p>
     <p>b: <mathInput name="b" /></p>
