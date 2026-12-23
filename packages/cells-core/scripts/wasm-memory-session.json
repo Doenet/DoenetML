@@ -12,10 +12,11 @@
         "test build with a counted allocator, requires every freed core to leave",
         "exactly nothing behind.",
         "max_pages 90 -> 110: orchestrator decision 2026-12-22 in #4057, performance secondary to parity; revisit before 0.8. The session ended at 103 pages in CI (106 locally) after a creep over ~100 commits, mostly the module's static data (37 -> 48 pages at start); the follow-up in #3022 is to budget the growth above start with a separate static-size limit.",
-        "max_pages 110 -> 151: raised to 5% over CI's 143 on checkpoint #4651, maintainer-approved in #4057 (\"Budgets may rise\"). f6bd11ea9 (a spreadsheet's grid of places, #3367) adds about 20 pages on sir's load (108 -> 128 locally), the rest is creep (start 3.21 -> 3.63 MiB). Tighten once the grid allocates lazily."
+        "max_pages 110 -> 151: raised to 5% over CI's 143 on checkpoint #4651, maintainer-approved in #4057 (\"Budgets may rise\"). f6bd11ea9 (a spreadsheet's grid of places, #3367) adds about 20 pages on sir's load (108 -> 128 locally), the rest is creep (start 3.21 -> 3.63 MiB). Tighten once the grid allocates lazily.",
+        "max_pages 151 -> 138: a computed prop's literal is a byte (PropDef 320 -> 192 bytes over 4369 entries), so the module's static data starts at 46 pages, not 58 (2.88 MiB); the session ends at 130 pages locally. 5% over CI's 143 less the 12 pages."
     ],
     "budget": {
-        "max_pages": 151
+        "max_pages": 138
     },
     "recorded": {
         "keystroke_string_bytes": 9999
