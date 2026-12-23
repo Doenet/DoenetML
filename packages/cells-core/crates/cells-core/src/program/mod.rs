@@ -1594,7 +1594,10 @@ fn run_text(
                     }
                 }
                 None if latex => d.number_latex(v(1)),
-                None => d.number_text(v(1)),
+                // A math's numbers' scripts in Unicode (`1.54 * 10⁻¹⁷`), as
+                // its expression's are; a number's as written.
+                None if number => d.number_text(v(1)),
+                None => crate::sym::display::super_subscripts_to_unicode(&d.number_text(v(1))),
             };
             out[0] = match texts {
                 Some(t) => t.intern(&shown),
