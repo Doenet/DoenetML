@@ -2373,6 +2373,8 @@ mod tests {
         // `literal_not_a_number` refuses a literal number attribute at the
         // attribute (DIAGNOSTICS-2.8), and `literal_text` tells an attribute
         // written wrong, an error, from one written blank or as a reference.
+        // `info_at_attribute` and `input_read_by`: a bound read from an
+        // input keeps its default, with an info at compile (#3072).
         // `draggable` is an object's own `draggable`, else the nearest
         // container's (INHERITANCE-1.5, #3214).
         // `repeat_objects` reads a repeat of objects written in a
@@ -2388,7 +2390,9 @@ mod tests {
         // `reads_as`: what a bare reference to the element reads as, where
         // its type says nothing (a letters `<selectFromSequence>` that picks
         // one, a text: CORE-REQUESTS row 71).
-        const PLAN_CTX_METHODS: usize = 128;
+        // `info_at_attribute` and `input_read_by`: a bound read from an
+        // input keeps its default, with an info at compile (#3072).
+        const PLAN_CTX_METHODS: usize = 130;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

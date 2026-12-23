@@ -645,15 +645,13 @@ expectedFailures:
         reason: "a reference to a collect, a repeat over one and an extend of a group holding a repeat are refused, so the entries can't be typed into"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$col"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$col"'
             - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\" name=\"values1\"><repeat for=\"$col\" valueName=\"v\">$v.value</repeat></list>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"values1\">'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"values1\">'
+            - 'after the load: unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - "after a save and reload: <span> (<span> (<document> (the document's child 1)'s child 13)'s child 1)'s child 1 is {\"element\":\"math\",\"props\":{\"latex\":\"6, ＿, ＿\",\"renderMode\":\"inline\"},\"children\":[]}, was {\"element\":\"math\",\"props\":{\"latex\":\"5, "
 ```
 
 ```yaml case
@@ -3788,12 +3786,6 @@ steps:
       name: Q
       to: [5, 6]
       expect: { shows: "[(5, 6)] [graph]" }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case

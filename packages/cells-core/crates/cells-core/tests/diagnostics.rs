@@ -601,11 +601,7 @@ fn what_reads_a_box_made_while_planning_does_not_depend_on_order() {
         assert_eq!(doc.value("k", "value"), Some(5.0), "{src}");
         let mut codes: Vec<_> = errors(doc.diagnostics()).iter().map(|d| d.code).collect();
         codes.sort();
-        assert_eq!(
-            codes,
-            ["cells-unsupported"],
-            "{src}"
-        );
+        assert_eq!(codes, ["cells-unsupported"], "{src}");
         assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()), "{src}");
         let count = errors(doc.diagnostics()).len();
         assert_eq!(*seen.get_or_insert(count), count);

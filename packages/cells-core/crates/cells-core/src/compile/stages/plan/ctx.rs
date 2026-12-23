@@ -2230,6 +2230,36 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
+    /// An info with code `code` about the element's attribute `attr`,
+    /// decided at compile and present for good (DIAGNOSTICS-2.2, #3949):
+    /// what a reader may enter there that the element can't use.
+    pub(crate) fn info_at_attribute(&mut self, attr: &str, code: &'static str, message: &str) {
+        let mut d = Diagnostic::info(code, Some(self.node()), message.into());
+        d.attribute = Some(attr.to_string());
+        self.p.ar.report(d);
+    }
+
+    /// The input a value `source` reads directly, by a reference written
+    /// in the attribute (`xMin="$n"` of a `<mathInput name="n">`), as the
+    /// reference shows it: what a reader enters reaches it as entered.
+    pub(crate) fn input_read_by(&mut self, source: &Source) -> Option<String> {
+        let refs: Vec<RefId> = match source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, _))) => vec![*p],
+            Source::Flow(Flow::Op(_, args)) => args
+                .iter()
+                .filter_map(|a| match a {
+                    Arg::Ref(p, _) => Some(*p),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        refs.into_iter().find_map(|p| {
+            let ty = self.reference_type(p).ok().flatten()?;
+            ty.is_input().then(|| self.ref_shown(p))
+        })
+    }
+
     /// [`Self::warn_at_attribute`], about attribute `attr` of the
     /// element's child `child` (a `<choice>`'s `preSelect`).
     pub(crate) fn warn_at_child_attribute(
