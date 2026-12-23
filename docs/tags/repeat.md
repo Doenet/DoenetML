@@ -1748,11 +1748,9 @@ steps:
       expect: { shows: "[3] 2y, 3z [2y] [3z]" }
 expectedFailures:
     cells:
-        ref: "#3821"
-        reason: "no write reaches a math nested in another: both inputs snap back; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
             - "unexpected info doenet-i0054"
 ```
 

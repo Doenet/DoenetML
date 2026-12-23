@@ -1712,6 +1712,11 @@ pub enum AggOp {
         /// answers' buttons.
         suppress: u8,
     },
+    /// The items' texts, separated by a space
+    /// ([`SymKind::JoinWith`](crate::program::SymKind::JoinWith)): a
+    /// `<lorem>`'s words or sentences as they show in text, which a
+    /// `<choice>` of one is (CORE-REQUESTS row 79).
+    Texts,
     /// The list of the items' values ([`SymKind::ListOfMath`](crate::program::SymKind::ListOfMath)),
     /// after the element's own port at `first` when there is one: a
     /// `<functionIterates>`' `iterates`, and its `allIteratesWithInitial`

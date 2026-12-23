@@ -4,14 +4,14 @@
         "attributes": 4829,
         "missing_by_kind": {
             "attribute echo": 99,
-            "computed": 1380,
+            "computed": 1379,
             "meta": 645,
             "style": 292
         },
-        "missing_properties": 2416,
+        "missing_properties": 2415,
         "probed_tags": 266,
         "properties": 6372,
-        "property_errors": 29,
+        "property_errors": 22,
         "refused_attributes": 1106,
         "schema_tags_not_in_cells": [
             "else",
@@ -325,8 +325,7 @@
                     "percentCreditAchieved",
                     "boxed",
                     "sectionNumber",
-                    "ownNumber",
-                    "title"
+                    "ownNumber"
                 ],
                 "meta": ["styleNumber", "doenetML"],
                 "style": ["colorCorrectness", "completedColorRequiresCredit"]
@@ -1044,8 +1043,6 @@
             "properties": 8,
             "property_errors": [
                 "styleNumber: doenet-w0104",
-                "isResponse: doenet-w0104",
-                "disabled: doenet-w0104",
                 "doenetML: doenet-w0104"
             ],
             "refused": ["disabled"]
@@ -1794,8 +1791,6 @@
             "properties": 7,
             "property_errors": [
                 "styleNumber: doenet-w0104",
-                "isResponse: doenet-w0104",
-                "disabled: doenet-w0104",
                 "doenetML: doenet-w0104"
             ],
             "refused": ["updateWith"]
@@ -4144,9 +4139,6 @@
             "properties": 9,
             "property_errors": [
                 "styleNumber: doenet-w0104",
-                "isResponse: doenet-w0104",
-                "hidden: doenet-w0104",
-                "disabled: doenet-w0104",
                 "doenetML: doenet-w0104"
             ],
             "refused": ["disabled"]
