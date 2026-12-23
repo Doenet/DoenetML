@@ -565,7 +565,7 @@ expect:
         - { ref: $std1s.isNumber, value: false }
 expectedFailures:
     cells:
-        ref: "#NEW-minone-cells"
+        ref: "#4740"
         reason: "min and max of numbers written inside side by side are a blank, with a warning that they don't take 1 argument"
         fails:
             - "after the load: shows"
@@ -591,7 +591,7 @@ doenetML: <p><math simplify>floor(0.29*100)</math>|<math simplify>ceil(0.07*100)
 expect: { shows: "29|7" }
 expectedFailures:
     cells:
-        ref: "#NEW-mathfloor-cells"
+        ref: "#4736"
         reason: "28 and 8: the floor and ceil of the floating-point value"
         fails:
             - "after the load: shows"
@@ -721,7 +721,7 @@ expect:
     shows: '1|17|3|3|-3|2|3|-1 21|51|7|3|76|3|1|6 true|true|true|true|true|true|true'
 expectedFailures:
     cells:
-        ref: "#NEW-numfn-cells"
+        ref: "#4739"
         reason: "a number gives NaN for mod and the statistics, and a list given to a function there is a blank or an error"
         fails:
             - "after the load: shows"
@@ -736,12 +736,12 @@ doenetML: <p><number>floor(0.29*100)</number>|<number>ceil(0.07*100)</number>|<b
 expect: { shows: "29|7|true" }
 expectedFailures:
     js:
-        ref: "#NEW-numfloor-js"
+        ref: "#4737"
         reason: "28, 8 and false: the floor and ceil of the floating-point value"
         fails:
             - "after the load: shows"
     cells:
-        ref: "#NEW-numfloor-cells"
+        ref: "#4738"
         reason: "28, 8 and false: the floor and ceil of the floating-point value"
         fails:
             - "after the load: shows"
