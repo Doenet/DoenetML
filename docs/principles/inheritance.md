@@ -1493,12 +1493,6 @@ doenetML: |
     <interval hide="false">[3,4]</interval><function hide="false">x^3</function>
     <p>$i.value $f.formula $$f(3)</p>
 expect: { shows: "[3, 4] x^{3} (1, 2) x^{2} 9" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a shown function's formula is drawn as a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
