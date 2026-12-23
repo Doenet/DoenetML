@@ -847,6 +847,24 @@ fn values_and_math_are_sent_as_drawn() {
     }
 }
 
+/// A math copying a numeric math input with no number draws NaN, as the
+/// current core does (CORE-REQUESTS row 163); one copying an empty
+/// input, or an empty cell's math, draws a blank.
+#[test]
+fn a_numeric_inputs_copy_draws_nan_and_a_blank_math_a_blank() {
+    let doc = load(
+        r#"<mathInput name="mi1"><number/></mathInput><math name="m1">$mi1</math>
+<mathInput name="mi2"/><math name="m2">$mi2</math>
+<tabular><row><cell name="d"></cell></row></tabular><math name="m3">$d.math</math>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let latex = |name: &str| props(element(&root, &view, &doc, name))["latex"].clone();
+    assert_eq!(latex("m1"), "NaN");
+    assert_eq!(latex("m2"), "＿");
+    assert_eq!(latex("m3"), "＿");
+}
+
 /// Graphs (step 5, PR 5): a point sends its coordinates in a graph and
 /// their LaTeX in text; a function in a graph is a polyline through its
 /// samples; a value in a graph sends its anchor.

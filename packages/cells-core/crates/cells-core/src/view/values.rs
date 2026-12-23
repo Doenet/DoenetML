@@ -243,7 +243,10 @@ impl Reader<'_> {
         {
             return self.doc.display_latex(cell, &display);
         }
-        if missing || (value.is_nan() && expr.is_some()) {
+        // A numeric math input's value with no number is NaN, as its
+        // copies show it (CORE-REQUESTS row 163); a math that is blank
+        // otherwise (an empty cell's math) is blank.
+        if missing || (value.is_nan() && expr.is_some() && !self.numeric_input_value(c)) {
             return BLANK.into();
         }
         // A math lowered to numbers shows its text as written (#3471).
@@ -257,6 +260,25 @@ impl Reader<'_> {
         } else {
             number_latex(value)
         }
+    }
+
+    /// Whether `c`'s `value` is a numeric input's: an input with an
+    /// `expr` that is no math cell, bound to a number
+    /// (`<mathInput><number/></mathInput>`); an unbound input's blank is
+    /// a blank.
+    fn numeric_input_value(&mut self, c: CompIdx) -> bool {
+        let Some(value) = prop_cell(self.doc, c, "value") else {
+            return false;
+        };
+        (0..self.doc.n_components() as u32)
+            .map(CompIdx::new)
+            .filter(|&k| k != c && self.doc.component_type(k).def().flags.worked)
+            .any(|k| {
+                prop_cell(self.doc, k, "value") == Some(value)
+                    && prop_cell(self.doc, k, "expr").is_some_and(|e| {
+                        self.doc.value_types.get(e.index()) != Some(&ValueType::Math)
+                    })
+            })
     }
 
     /// LaTeX of what a cell holds: text in `\text{}`, an expression, or a
