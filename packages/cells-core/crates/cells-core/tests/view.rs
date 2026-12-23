@@ -3321,3 +3321,20 @@ fn a_click_on_an_extend_is_its_own() {
     doc.act(p, "pointClicked", &[]);
     assert_eq!(doc.value("n", "value"), Some(1.0));
 }
+
+/// A point's coordinates in its own label (`$p.coords`) are sent as math,
+/// as the current core's label typesets them, not as text.
+#[test]
+fn a_point_in_a_label_is_sent_as_its_coordinates_latex() {
+    let doc = load(
+        r#"<graph><point name="p"><constrainToGrid xOffset="0.5" yOffset="0.5"/><label>$p.coords</label></point></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "p"));
+    assert_eq!(
+        p["labelForGraph"],
+        Value::String("\\(\\left( 0.5, 0.5 \\right)\\)".into())
+    );
+    assert_eq!(p["labelHasLatex"], Value::Bool(true));
+}

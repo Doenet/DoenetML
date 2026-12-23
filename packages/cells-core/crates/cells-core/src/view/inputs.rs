@@ -765,6 +765,10 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
                     format!("\\({}\\)", r.md_latex(k))
                 } else if is_tag(doc, k, "math") {
                     format!("\\({}\\)", r.math_latex(k))
+                } else if is_tag(doc, k, "point") {
+                    // Its coordinates as math (`$p.coords`), as the current
+                    // core's label typesets them.
+                    format!("\\({}\\)", super::graph::point_latex(r, k))
                 } else if is_tag(doc, k, "mathValue")
                     && let Some(cell) = prop_cell(doc, k, "value")
                     && doc.value_types.get(cell.index()) == Some(&crate::program::ValueType::Math)
