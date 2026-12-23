@@ -7,7 +7,7 @@ use crate::api::{ElementData, ErrorData, ErrorType, FlatDastContent, FlatDastEle
 use crate::document::{BoxPlace, Child, CompIdx, Document, Revealed};
 
 use super::elements::{Props, check_work_props, contract, is_feedback};
-use super::kinds::{BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TRANSPARENT, WRAPPED, is};
+use super::kinds::{BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TEXT_STYLED, TRANSPARENT, WRAPPED, is};
 use super::read::{Reader, hidden_by_hide, is_tag, list_cells, prop_cell};
 use super::{View, element_ref};
 
@@ -104,6 +104,11 @@ impl View {
             check_work_props(&mut r, c, &mut props);
             lead_props(&mut r, c, &mut props);
             self.display_props(doc, c, &mut props);
+            // A value drawn in text colors its words with its style where
+            // one is written on it or around it (#4227), as a text does.
+            if !in_graph && is(ty, TEXT_STYLED) && !props.contains_key("selectedStyle") {
+                super::graph::insert_text_style(&mut r, c, &mut props);
+            }
             // A value in a graph is drawn at its anchor, whatever its type.
             if in_graph {
                 props.extend(super::graph::anchor_props(&mut r, c));

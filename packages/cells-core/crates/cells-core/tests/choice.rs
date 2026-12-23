@@ -234,3 +234,35 @@ fn a_conditional_in_a_math_reads_the_case_shown() {
     );
     assert_eq!(v(&doc, "k", "value"), 3.0);
 }
+
+/// A math list read through a conditional's interface shows its entries,
+/// as maths: its stand-in's entries were read as numbers, the handles of
+/// their expressions ("0, 1" for "1, 2").
+#[test]
+fn a_math_list_through_an_interface_shows_its_entries() {
+    let doc = load(
+        r#"<conditionalContent name="c"><case condition="true"><list name="x">7 9</list></case><else><list name="x">4 5</list></else></conditionalContent><p name="p">$c.x</p>
+           <conditionalContent name="d"><case condition="true"><group name="y"><list>1 2</list></group></case></conditionalContent><list name="l" extend="$d.y"/>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "7, 9");
+    assert_eq!(doc.rendered_text(doc.resolve_path("l").unwrap()), "1, 2");
+}
+
+/// `$$k`, an evaluation with no input, in an index is `$k`, as the current
+/// core reads it (`$hex[$$hex2number]`, the hardware assignment).
+#[test]
+fn an_evaluation_with_no_input_in_an_index_is_its_value() {
+    let doc = load(
+        r#"<textList name="hex">a b c</textList><integer name="k">2</integer><p name="p">$hex[$$k]</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "b");
+}

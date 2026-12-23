@@ -19,10 +19,6 @@
         "ref": "#2985",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/label.mdx#bc03f29e5b": {
-        "ref": "#2983",
-        "reason": "cells-unknown-prop: component 'A' has no prop 'styleNumber'"
-    },
     "reference/label.mdx#c6ede75bd3": {
         "ref": "#3001",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <label> in this core: nothing reads it, so the tag is made without it"

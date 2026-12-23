@@ -36,6 +36,8 @@ component! {
         includeAutoNameIfNoTitle: echo("true"),
         includeAutoNumberIfNoTitle: echo("true"),
         asList: echo("false"),
+        // As written, else its cascade's `boxAll` (the planner's).
+        boxed: echo("false"),
         // Its last `<title>` child's text, else "Aside" and its number,
         // as the current core's default title (CORE-REQUESTS 106).
         title: by_planner { text, derived },
@@ -69,6 +71,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     };
     let mut wiring = ElemWiring::of(ComponentType::Aside);
+    if let Some(boxed) = super::section::unwritten_boxed(ctx, "aside", false)? {
+        wiring.replace(Props::PORTS.boxed, Source::constant(boxed));
+    }
     let title = title(ctx, &mut wiring, include != 0.0);
     wiring.set_planned(Planned {
         title: title.into(),
