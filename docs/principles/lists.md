@@ -72,8 +72,7 @@ means its content.
 
 **Status.** Known violations: #2845 (`displayWithCommas` is not a name yet: it is an error, and
 `asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list), #4126
-(on the cells core, the `<li>`s a repeat makes in a list are drawn with commas and bullets),
-#4311 (on the cells core, a `<text>` of a list with `displayWithCommas="false"` keeps the commas).
+(on the cells core, the `<li>`s a repeat makes in a list are drawn with commas and bullets).
 
 **Cases.**
 
@@ -216,13 +215,6 @@ expectedFailures:
             - "after the load: $t.value is"
             - "after the load: $u.value is"
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
-    cells:
-        ref: "#4311"
-        reason: "the page shows nothing between the items, but a text keeps the commas"
-        fails:
-            - "after the load: shows"
-            - "after the load: $t.value is"
-            - "after the load: $u.value is"
 ```
 
 ```yaml case
@@ -555,9 +547,10 @@ LISTS-1.3.
 
 **Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
 
-**Status.** Known violations: #3859 (the cells core drops a value written to a sorted entry),
-#4313 (on the cells core an index into a sort of points is a number), #4314 (the JavaScript core:
-once one drag of a sorted point passes its neighbor, the rest of the drag moves the neighbor).
+**Status.** Known violations: #3859 (on the cells core, with a list among a sort's operands, a
+value written to a sorted entry showing a `<number>` is dropped), #4313 (on the cells core an index
+into a sort of points is a number), #4314 (the JavaScript core: once one drag of a sorted point passes its neighbor, the rest
+of the drag moves the neighbor).
 
 **Cases.**
 
@@ -582,14 +575,6 @@ steps:
       name: mi
       value: "7"
       expect: { shows: "3, 5, 7 [3]" }
-expectedFailures:
-    cells:
-        ref: "#3859"
-        reason: "the change is dropped, with a warning at the input, at the load and at the edit (cells-request-lands-nowhere)"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$s[1]</mathInput>'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$s[1]</mathInput>'
 ```
 
 ```yaml case
@@ -902,16 +887,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3859"
-        reason: "the change is dropped, with an info at each input (cells-request-meets-no-inverse)"
+        reason: "with a list among them the operands are maths, and a math made from a number has no way back to it: the write to $b is dropped (one to the list's entry lands)"
         fails:
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi1\" bindValueTo=\"$'
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi4\" bindValueTo=\"$'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi1\" bindValueTo=\"$'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi4\" bindValueTo=\"$'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi1\" bindValueTo=\"$'
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi4\" bindValueTo=\"$'
+            - "after a save and reload"
 ```
 
 ```yaml case

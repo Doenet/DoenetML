@@ -2576,11 +2576,10 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uv\"'
     cells:
         ref: "#4120"
-        reason: "a warning at load, not an error, and no error box"
+        reason: "no error at load, and no error box"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uv\"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case

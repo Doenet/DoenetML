@@ -259,8 +259,9 @@ describe("the mathInput renderer", () => {
             await act(() => {
                 t.typeAndEnter("2x");
                 // The core's LaTeX for it, which the field must not take:
-                // a blank in it would come back as a character.
-                t.render("x\\cdot2x");
+                // a blank in it would come back as a character. The core
+                // keeps the entry as typed (its raw value).
+                t.render("x\\cdot2x", "x2x");
             });
             await settle();
             expect(t.entries()).toHaveLength(1);
@@ -333,21 +334,29 @@ describe("the mathInput renderer", () => {
             await act(() => t.typeAndEnter(""));
             await settle();
             expect(t.entries()).toHaveLength(1);
-            expect(t.entries()[0].args.text).toBe("x * 2");
+            // Entered as typed: the LaTeX, then an entry with no text,
+            // which the core reads as `DoenetViewer`'s does (row 65).
+            expect(t.entries()[0].args.text).toBeUndefined();
+            expect(
+                t.actions
+                    .filter((a) => a.actionName === "updateRawValue")
+                    .at(-1)?.args.rawRendererValue,
+            ).toBe("x2");
             await done(t);
         });
 
         it("keeps an entry the core takes when its LaTeX already followed the typing", async () => {
             const t = await setup();
             // The core's view of the typing, then its answer to the entry:
-            // the same LaTeX, now its raw value too.
+            // the same LaTeX, the entry still its raw value, as the core
+            // keeps an entry it takes (mathInput.box).
             await act(() => {
                 t.type("2");
                 t.render("2x", "x2");
             });
             await act(() => {
                 t.typeAndEnter("");
-                t.render("2x", "2x");
+                t.render("2x", "x2");
             });
             await settle();
             expect(t.entries()).toHaveLength(1);

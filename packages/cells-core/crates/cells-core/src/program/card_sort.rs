@@ -179,8 +179,8 @@ fn exact_pairing(weights: &[Vec<(usize, i64)>]) -> Vec<Option<usize>> {
         }
     }
     let mut groups: Vec<(usize, Vec<usize>)> = Vec::new();
-    for s in 0..m {
-        if weights[s].is_empty() {
+    for (s, list) in weights.iter().enumerate() {
+        if list.is_empty() {
             continue;
         }
         let root = find(&mut parent, s);
@@ -191,8 +191,7 @@ fn exact_pairing(weights: &[Vec<(usize, i64)>]) -> Vec<Option<usize>> {
     }
     for (_, students) in groups {
         let mut used: Vec<usize> = Vec::new();
-        for i in 0..students.len() {
-            let s = students[i];
+        for (i, &s) in students.iter().enumerate() {
             let target = best_total(weights, &students[i..], &used);
             for &(k, w) in &weights[s] {
                 if used.contains(&k) {
