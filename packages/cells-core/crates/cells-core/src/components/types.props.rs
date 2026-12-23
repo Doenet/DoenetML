@@ -1377,8 +1377,10 @@ impl ComponentType {
                 ("numCategories", Is(Integer)),
                 ("numTotal", Is(Integer)),
                 ("numDraws", Is(Integer)),
+                ("numInCategories", Is(Text)),
             ],
             SummaryStatistics => &[
+                ("statisticsToDisplay", Is(Text)),
                 ("stdev", Is(Number)),
                 ("stderr", Is(Number)),
                 ("minimum", Is(Number)),
@@ -1394,6 +1396,10 @@ impl ComponentType {
             // The parameters of the distribution it draws from, those it
             // has (ADR 0079).
             SelectRandomNumbers | SampleRandomNumbers => &[
+                ("means", Is(Text)),
+                ("standardDeviations", Is(Text)),
+                ("variances", Is(Text)),
+                ("weights", Is(Text)),
                 ("from", Is(Number)),
                 ("to", Is(Number)),
                 ("step", Is(Number)),

@@ -256,11 +256,7 @@ impl Reader<'_> {
         {
             return self.doc.display_latex(cell, &display);
         }
-        if value.is_finite() {
-            display.number_latex(value)
-        } else {
-            number_latex(value)
-        }
+        self.number_shown_latex(value, &display)
     }
 
     /// Whether `c`'s `value` is a numeric input's: an input with an
@@ -280,6 +276,21 @@ impl Reader<'_> {
                         self.doc.value_types.get(e.index()) != Some(&ValueType::Math)
                     })
             })
+    }
+
+    /// LaTeX of the number `v` as `display` writes it; a symbolic number
+    /// (a point's coordinate `a`, #3441) as its math.
+    pub(crate) fn number_shown_latex(&self, v: f64, display: &Display) -> String {
+        if let Some(h) = crate::program::symbolic_handle(v) {
+            self.doc
+                .math
+                .engine
+                .display_latex(crate::sym::Handle::new(h), display)
+        } else if v.is_finite() {
+            display.number_latex(v)
+        } else {
+            number_latex(v)
+        }
     }
 
     /// LaTeX of what a cell holds: text in `\text{}`, an expression, or a
@@ -309,7 +320,8 @@ impl Reader<'_> {
             // A number that is missing is a blank (VALUES-2.3), a type mix
             // in a list's entry among them (VALUES-1.4).
             _ if self.missing_cell(cell) => BLANK.into(),
-            _ => number_latex(v),
+            _ if v.is_finite() => number_latex(v),
+            _ => self.number_shown_latex(v, &Display::default()),
         }
     }
 
@@ -335,11 +347,7 @@ impl Reader<'_> {
                 return BLANK.into();
             }
             let value = self.num(c, "value");
-            return if value.is_finite() {
-                display.number_latex(value)
-            } else {
-                number_latex(value)
-            };
+            return self.number_shown_latex(value, &display);
         }
         if tag == "intComma" {
             return group_digits(&self.num_text(c, "value"));

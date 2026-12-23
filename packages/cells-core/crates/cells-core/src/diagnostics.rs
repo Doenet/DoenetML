@@ -296,6 +296,7 @@ impl Error {
             | Error::BadDomain { attr, .. }
             | Error::AtAttr { attr, .. }
             | Error::BadValue { attr, .. } => Some(attr),
+            Error::Several(list) => list[0].attribute(),
             Error::RepeatForTypes { .. } => Some("for"),
             Error::UnusableParameters { attr, .. } => attr.as_deref(),
             Error::AttributeIgnored { attr, .. } => Some(attr),
@@ -314,6 +315,7 @@ impl Error {
                 BTreeMap::from([("attribute", attr.clone())])
             }
             Error::AtAttr { error, .. } => error.args(),
+            Error::Several(list) => list[0].args(),
             Error::UnknownName(name) | Error::AmbiguousName(name) => {
                 BTreeMap::from([("reference", format!("${name}"))])
             }
@@ -376,6 +378,7 @@ impl Error {
         use Error::*;
         match self {
             AtAttr { error, .. } => error.code(),
+            Several(list) => list[0].code(),
             Json(_) => "cells-invalid-json",
             WireFormat(_) => "cells-invalid-wire-format",
             // component-type-invalid

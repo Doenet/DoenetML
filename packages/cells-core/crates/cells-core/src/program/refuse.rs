@@ -89,6 +89,12 @@ pub(crate) trait Graph {
     /// count of its entries (`numDimensions`, a gate on it, #2989): no
     /// entry an inverse writes changes it, so it is no path for a value.
     fn shape_only(&self, node: Self::Node) -> bool;
+    /// Whether symbolic node `node` reads its inputs after the first only
+    /// where the first is blank ([`super::SymKind::reads_fallback`]): one
+    /// path, its first input's.
+    fn first_only(&self, _node: Self::Node) -> bool {
+        false
+    }
     fn is_essential(&self, cell: Self::Cell) -> bool;
     /// Whether a constant flag holds `cell`, so no request reaches it and
     /// its inverse writes nothing.
@@ -199,6 +205,13 @@ impl Graph for ProgramGraph<'_> {
         matches!(
             self.instrs[node.index()].op,
             Op::Sym(_, _, s, _) if self.syms[s.index()].kind == super::SymKind::Count
+        )
+    }
+
+    fn first_only(&self, node: InstrIdx) -> bool {
+        matches!(
+            self.instrs[node.index()].op,
+            Op::Sym(_, _, s, _) if self.syms[s.index()].kind.reads_fallback()
         )
     }
 
@@ -666,8 +679,9 @@ impl<G: Graph> Walker<'_, G> {
             let first_wins = graph.first_wins(node);
             let mut read_once: Vec<G::Cell> = Vec::new();
             let shape_only = graph.shape_only(node);
-            for (c, &k) in graph.inputs(node).zip(&counts) {
-                if shape_only {
+            let first_only = graph.first_only(node);
+            for (i, (c, &k)) in graph.inputs(node).zip(&counts).enumerate() {
+                if shape_only || (first_only && i > 0) {
                     continue;
                 }
                 if first_wins {

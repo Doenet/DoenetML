@@ -2555,17 +2555,28 @@ impl<'c> Builder<'c> {
                 // a math list's entry, `plan_scalar`) reads the number the
                 // cell is: its expression evaluated where it holds math,
                 // the cell itself where it holds a number.
+                // A coordinate read from a value (`plan_coord`): its
+                // expression's number where it holds math, else the number
+                // it is (a numeric math holds none).
+                Flow::Op(spec, args)
+                    if matches!(**spec, OpSpec::Sym(SymKind::Coordinate))
+                        && matches!(**args, [Arg::Ref(..), Arg::Ref(..)]) =>
+                {
+                    let expr = self.arg_slot(args[0], comp, inst.scope, component_type, pi)?;
+                    let number = self.arg_slot(args[1], comp, inst.scope, component_type, pi)?;
+                    if self.value_type(expr) == ValueType::Math {
+                        BuiltSource::Alias(self.op_slot(**spec, &[expr], inst.scope))
+                    } else {
+                        BuiltSource::Alias(number)
+                    }
+                }
                 Flow::Op(spec, args)
                     if matches!(**spec, OpSpec::Sym(SymKind::Evaluate))
                         && matches!(**args, [Arg::Ref(..)]) =>
                 {
                     let slot = self.arg_slot(args[0], comp, inst.scope, component_type, pi)?;
                     if self.value_type(slot) == ValueType::Math {
-                        BuiltSource::Alias(self.op_slot(
-                            OpSpec::Sym(SymKind::Evaluate),
-                            &[slot],
-                            inst.scope,
-                        ))
+                        BuiltSource::Alias(self.op_slot(**spec, &[slot], inst.scope))
                     } else {
                         BuiltSource::Alias(slot)
                     }
@@ -2597,7 +2608,16 @@ impl<'c> Builder<'c> {
                     } else if self.arena.is_numeric(id) {
                         BuiltSource::Alias(self.lower(id, inst.scope))
                     } else {
-                        BuiltSource::Const(f64::NAN)
+                        // A coordinate that is no number, `a`, is the
+                        // symbolic number of its expression, which shows
+                        // it (#3441).
+                        let coord = self.compiled.plans.coord_exprs.contains(expr);
+                        match coord.then(|| self.sym_source(*expr, Post::None, inst.scope)) {
+                            Some(Ok(BuiltSource::Const(h))) if !h.is_nan() => {
+                                BuiltSource::Const(crate::program::symbolic(h as u32))
+                            }
+                            _ => BuiltSource::Const(f64::NAN),
+                        }
                     }
                 }
                 Flow::MathHandle(expr, post) => {

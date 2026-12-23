@@ -372,6 +372,8 @@ pub mod sticky_group {
             maskLabel: echo("false"),
             angleThreshold: echo("0.09425"),
         }
+        // A box behind its members' labels, which the renderer draws.
+        presentation { maskLabel }
         planner: Props,
     }
 }
@@ -471,7 +473,7 @@ containers! {
         // closed shape, as the current core's `Legend.js` (CORE-REQUESTS
         // row 21): the renderer reads the first two, the view the third.
         // A reference reads each as its echo (`derived.rs`).
-        presentation { position, boxed, displayClosedSwatches }
+        presentation { position, boxed, displayClosedSwatches, maskLabel }
         // A `<label>` per curve: of what describes it, only its title and
         // short description are read once (REFERENCES-1.7).
         read_once { Title, ShortDescription, Caption }

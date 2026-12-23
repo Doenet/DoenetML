@@ -174,6 +174,16 @@ impl Graph for Cells<'_> {
         )
     }
 
+    fn first_only(&self, node: GraphNode) -> bool {
+        matches!(
+            &self.g.defs[node.index()],
+            Def::Op(op) if matches!(
+                **op,
+                GraphOp::Spec(OpSpec::Sym(kind)) if kind.reads_fallback()
+            )
+        )
+    }
+
     fn held_always(&self, cell: GraphNode) -> bool {
         self.d
             .flags(cell)
@@ -226,7 +236,8 @@ pub(crate) fn refuse_warnings(
         }
     }
     // Asked again for the input unless an input asked it first, or it is a
-    // point's coordinate, once a cell.
+    // point's coordinate, once a cell; but two inputs the author bound to
+    // one cell each have their own finding (#3178).
     if !again.is_empty() {
         let mut first: FxMap<GraphNode, (usize, usize)> = again
             .iter()
@@ -243,7 +254,30 @@ pub(crate) fn refuse_warnings(
             let Some(&(fc, fp)) = first.get(&cell) else {
                 continue;
             };
-            if fc == usize::MAX || on_value(g.comps[fc], fp) || is_coordinate(g, (fc, fp)) {
+            // An input asked first on its value is asked again only for
+            // another input the author bound to the same cell, by
+            // `bindValueTo` or by a reference as its content (#3178): each
+            // is warned. Not for another prop of the one asking first, nor
+            // for an input bound to nothing (an extend of an input, which
+            // shares its cells), nor after what is no input of the
+            // author's (a repeat's item).
+            let author_bound = |ci: usize| {
+                g.comps[ci].component_type.response().is_some()
+                    && g.comps[ci].elem.is_some_and(|(t, e)| {
+                        let n = c.plans.templates[t.index()].row(e).node;
+                        !n.is_none()
+                            && (c.dast.attr_peek(n, "bindValueTo").is_some()
+                                || c.dast
+                                    .children(n)
+                                    .iter()
+                                    .any(|&k| c.dast.kind(k) == crate::dast::NodeKind::Macro))
+                    })
+            };
+            if fc == usize::MAX
+                || fc == ci
+                || is_coordinate(g, (fc, fp))
+                || (on_value(g.comps[fc], fp) && !(author_bound(fc) && author_bound(ci)))
+            {
                 continue;
             }
             asked.push(cell);

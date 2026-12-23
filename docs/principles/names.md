@@ -697,19 +697,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: '4|3|6|8' }, { name: q, shows: '3|1|3' }, { name: r, shows: '8' }, { name: s, shows: '-1' }] }
 steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: '4|3|6|8' }, { name: q, shows: '3|1|3' }, { name: r, shows: '8' }, { name: s, shows: '-1' }] } }
-expectedFailures:
-    cells:
-        ref: "#2987, #4417"
-        reason: "a math has no vector property, and a property after a property is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.vector[1]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords[2]"'
-            - "after step 1 (reload): p shows"
-            - "after step 1 (reload): r shows"
-            - 'after step 1 (reload): unexpected error cells-unknown-prop at "$m.vector[1]"'
-            - 'after step 1 (reload): unexpected error cells-path-too-deep at "$l.points[1].coords[2]"'
 ```
 
 ```yaml case
@@ -2718,22 +2705,13 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
     cells:
-        ref: "#4176"
-        reason: "a sequence whose length is a value, written in a list, is an error at the list (cells-no-default-prop)"
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$l[4]"'
             - 'after the load: no info at "$t[4]"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
 ```
 
 ```yaml case
