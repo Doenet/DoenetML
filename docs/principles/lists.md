@@ -3673,7 +3673,9 @@ reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). Th
   `<sort>`, a repeat's `for`, the branches of a choice (CHOICES-1.5), an `<updateValue>`'s target;
 - **an object** (`<point>`, `<line>`, `<circle>`, `<function>`, `<interval>`, `<matrix>`,
   `<angle>`, `<atom>`, `<answer>`, …) has its tag, taking the tags built on it (a `<triangle>` is
-  a `<polygon>`);
+  a `<polygon>`). Items of one tag are of that tag, and a tag beside one built on it is of the
+  first: two `<rectangle>`s are a list of rectangles, and a `<rectangle>` beside a `<polygon>` a
+  list of polygons, whose entries have only a polygon's properties (LISTS-2.8);
 - **content** (`<p>`, `<div>`, sections, `<feedback>`, `<graph>`, `<image>`, `<table>`, `<m>`,
   `<label>`, and a wrapper of several) is one type.
 
@@ -3742,7 +3744,9 @@ core, and the JavaScript core in an `<indexOf>`, `<searchSorted>`, `<argMin>` or
 of two types with no `type` written are no error), #4617 and #4618 (two lists of different
 types reading each other's entries: the JavaScript core reports only the first, the cells core
 neither), #4619 (the JavaScript core: a list holding an item in error, beside a text, is no type
-mix).
+mix), B3E-1 (both cores read an entry's property from the tag written, not the list's type: a
+rectangle's `width` beside a `<polygon>`), B3E-2 (the cells core refuses a `<sort>` of a
+referenced list of objects).
 
 **Cases.**
 
@@ -4899,6 +4903,60 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$k3\" type=\"text\" valueName=\"v\"><text>$v</text></repeat>"'
 ```
 
+
+```yaml case
+principle: [LISTS-2.8, TYPES-2.1]
+name: two rectangles with no type are a list of rectangles, so an entry's width is read in a repeat, by index and by a sort
+doenetML: |
+    <graph><list name="l"><rectangle width="4"><label>A</label></rectangle><rectangle width="2"><label>B</label></rectangle></list></graph>
+    <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
+    <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
+expect: { shows: "[graph: rectangle, rectangle] 4, 2 4 B A" }
+expectedFailures:
+    cells:
+        ref: "#3825, B3E-2"
+        reason: "a repeat over a list of rectangles and a sort of one are refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$v.width"'
+            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
+```
+
+```yaml case
+principle: [LISTS-2.8, TYPES-2.1]
+name: a rectangle beside a polygon with no type is a list of polygons, so an entry's width read in a repeat, by index or by a sort is an error at load
+doenetML: |
+    <graph><list name="l"><rectangle width="4"><label>A</label></rectangle><polygon vertices="(0,0) (2,0) (2,2) (0,2)"><label>B</label></polygon></list></graph>
+    <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
+    <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
+expect:
+    shows: "[graph: rectangle, polygon] ⟦⟧, ⟦⟧ ⟦⟧ A B"
+    diagnostics:
+        - { level: error, marks: $v.width }
+        - { level: error, marks: "$l[1].width" }
+        - { level: error, marks: sortByProp="width" }
+expectedFailures:
+    js:
+        ref: "B3E-1, #2674, #4503"
+        reason: "an entry's property is read from its own tag: the rectangle's width is read, the polygon's is a blank with a warning, and the sort is a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$v.width"'
+            - 'after the load: no error at "$l[1].width"'
+            - 'after the load: no error at "sortByProp=\"width\""'
+            - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
+            - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
+    cells:
+        ref: "B3E-1, #3825, B3E-2"
+        reason: "$l[1].width reads the rectangle's width; a repeat over a list of polygons and a sort of one are refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$l[1].width"'
+            - 'after the load: no error at "sortByProp=\"width\""'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l\"'
+            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
+```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
 
@@ -7084,9 +7142,12 @@ in the type's tag (`<point>`, `<math>`, `<text>`, …), so what converts is what
 `<line>` in a list of numbers or of texts (a line is read only as a math). A `<group>` of several,
 as an item, is an error too, until a group can be kept whole as a row (LISTS-2.11). An entry of
 the type keeps its identity, with its properties, and a change made through an entry, such as a
-drag, goes back through the tag. Only a `type` converts: one written on the list, or on a
-`<sort>` or another list operator that takes one, or the type a tag that does arithmetic already
-knows (LISTS-2.5). With no `type`, the type is decided from the items, and items of more than one
+drag, goes back through the tag. Which properties can be read from an entry is decided by the
+list's type, not by the tag written (TYPES-2.1): in a list of polygons, a `<rectangle>`'s `width`
+is an error at load, read as `$v.width` in a repeat over the list, as `$l[1].width` or by
+`<sort sortByProp="width">`; in a list of rectangles each of them reads the width. Only a `type`
+converts: one written on the list, or on a `<sort>` or another list operator that takes one, or
+the type a tag that does arithmetic already knows (LISTS-2.5). With no `type`, the type is decided from the items, and items of more than one
 type are an error (LISTS-2.5).
 
 An extend takes its type from its source, and its added children (REFERENCES-1.6) are typed with
@@ -7106,6 +7167,8 @@ applied, with a warning at it.
 | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `<list type="math"><number>1</number><integer>2</integer></list>`                                                | shows `1, 2`                                                                                 |
 | `<list name="l" type="polygon"><triangle vertices="(0,0) (1,0) (0,1)"/></list><p>$l.numItems</p>`                | shows `1`                                                                                    |
+| `<graph><list name="l" type="polygon"><rectangle width="4"/></list></graph><p>$l[1].width</p>`                 | shows `[graph]` and an error box; an error at `$l[1].width`                                  |
+| `<graph><list name="l" type="rectangle"><rectangle width="4"/></list></graph><p>$l[1].width</p>`               | shows `[graph] 4`                                                                            |
 | `<list type="integer">1 2</list><p>c</p>`                                                                        | shows `1, 2`, an error box, then `c`; an error at `type="integer"` (today `e0099`)           |
 | `<list type="p"><p>a</p></list>`                                                                                 | shows `a` and an error box; an error at `type="p"`                                           |
 | `<list type="group">1 2</list>`                                                                                  | shows `1, 2` and an error box; an error at `type="group"` listing the types                  |
@@ -7139,7 +7202,9 @@ the list, out of a list of texts, as out of a `<text>`), #3163 (the cells core: 
 input or a text, an entry's `styleNumber`, a group in a list of values, a property after an index, a `<label>` written
 among texts, a `<line>` or an `<m>` among maths, an `<atom>`, a `<line>` or an `<m>` among booleans,
 an extend that shows only its own entries), #4509 (the JavaScript core reads a list of texts among a
-list of booleans, or of booleans among one of maths, as one blank).
+list of booleans, or of booleans among one of maths, as one blank), B3E-1 (both cores read an
+entry's property from the tag written, not the list's type: a rectangle's `width` in a list of
+polygons), B3E-2 (the cells core refuses a `<sort>` of a referenced list of objects).
 
 **Cases.**
 
@@ -7916,6 +7981,59 @@ expect: { shows: "[graph: triangle, rectangle, polygon] 3 4" }
 ```
 
 ```yaml case
+principle: TYPES-2.1
+name: an entry of a list of polygons has only a polygon's properties, so a rectangle's width read in a repeat, by index or by a sort is an error at load
+doenetML: |
+    <graph><list name="l" type="polygon"><rectangle width="4"><label>A</label></rectangle><rectangle width="2"><label>B</label></rectangle></list></graph>
+    <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
+    <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
+expect:
+    shows: "[graph: rectangle, rectangle] ⟦⟧, ⟦⟧ ⟦⟧ A B"
+    diagnostics:
+        - { level: error, marks: $v.width }
+        - { level: error, marks: "$l[1].width" }
+        - { level: error, marks: sortByProp="width" }
+expectedFailures:
+    js:
+        ref: "B3E-1"
+        reason: "an entry's property is read from the rectangle, not the list's type: the widths are read, and the sort sorts by them with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$v.width"'
+            - 'after the load: no error at "$l[1].width"'
+            - 'after the load: no error at "sortByProp=\"width\""'
+            - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
+    cells:
+        ref: "B3E-1, #3825, B3E-2"
+        reason: "$l[1].width reads the rectangle's width; a repeat over a list of rectangles and a sort of one are refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$l[1].width"'
+            - 'after the load: no error at "sortByProp=\"width\""'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l\"'
+            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
+```
+
+```yaml case
+principle: TYPES-2.1
+name: an entry of a list of rectangles has a rectangle's properties, so its width is read in a repeat, by index and by a sort
+doenetML: |
+    <graph><list name="l" type="rectangle"><rectangle width="4"><label>A</label></rectangle><rectangle width="2"><label>B</label></rectangle></list></graph>
+    <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
+    <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
+expect: { shows: "[graph: rectangle, rectangle] 4, 2 4 B A" }
+expectedFailures:
+    cells:
+        ref: "#3825, B3E-2"
+        reason: "a repeat over a list of rectangles and a sort of one are refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$v.width"'
+            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
+```
+
+```yaml case
 name: a list of triangles takes a triangle, and no rectangle or polygon, however many vertices it has
 doenetML: |
     <graph><list name="ok" type="triangle"><triangle/></list><list type="triangle"><rectangle/></list><list type="triangle"><polygon vertices="(0,0) (1,0) (0,1)"/></list></graph>
@@ -8051,15 +8169,20 @@ expectedFailures:
 `⟨$l⟩` a vector; `($l, 7)` and `{$l, 7}` append. Whether the list shows commas doesn't matter.
 
 - **An empty list adds no items:** `($l)`, `[$l]` and `⟨$l⟩` are `＿`, with an info that the list
-  is empty (there is no empty tuple); `{$l}` is the empty set; `($l, 7)` is `7`.
+  is empty (there is no empty tuple); `{$l}` is the empty set; `($l, 7)` is `7`. Brackets holding
+  only an empty list are `＿` wherever they are written, inside other brackets too: `(($l), 7)` is
+  `(＿, 7)`, with the info at `$l`.
 - **A list of one** adds one item: `($l)` is that item (there is no 1-tuple), `{$l}` a set of one.
 - **`{$l}` is exactly the set written out**, duplicates and all. A written `{}` (`{ }`, `\{\}`) is
   the empty set, so `{$l}` of an empty list equals it.
 - **A list is its items only as a whole item of the brackets**, between a bracket or a comma and
   the next. Beside an operator or a value (`($l + 1)`, `(5$l 1, 4)`) it is a list in an expression,
   a blank with a warning at the list (LISTS-1.7).
-- **An interval has two endpoints:** one written with another count (`[1, 2, 7)`) is a blank, with
-  one warning at the `<math>` (or `<interval>`) it is written in.
+- **An interval has two endpoints:** one written with another count (`[1, 2, 7)`, or `[$l, 7)`
+  while `l` has two items) is a blank, with one warning at the `<math>` (or `<interval>`) it is
+  written in. An interval needs both endpoints, so an empty list among them leaves a blank in its
+  place, where a tuple has none: `($l, 7]` is `(＿, 7]`, with an info at `$l`, while `($l, 7)` is
+  `7`.
 
 The LaTeX spellings of the brackets (`\{ \}`, `\langle \rangle`, `\left( \right)`) are LaTeX, read
 only where LaTeX is read: in a `<math format="latex">`, a text with `isLatex` or a `.latex`
@@ -8076,11 +8199,15 @@ property, and `<m>`, `<me>`, `<md>`.
 | `<list name="l">5</list><math>($l + 1)</math>`                                                     | shows `5 ＿ + 1`, with a warning at `$l`           |
 | `<math>{}</math>`                                                                                  | shows `\{\}`                                      |
 | `<math>[1, 2, 7)</math>`                                                                           | shows `＿`, with a warning at the `<math>`         |
+| `<list name="l"/><math>($l, 7]</math><math>($l, 7)</math>`                                         | shows `(＿, 7] 7`, with an info at the first `$l` |
+| `<list name="l"/><math>(($l), 7)</math>`                                                           | shows `(＿, 7)`, with an info at `$l`             |
 
 **Related.** LISTS-1.7, LISTS-1.1, VALUES-1.2, VALUES-2.7.
 
 **Status.** Known violations: #4315 (the cells core reads a list beside an operator in brackets as its
-items), #4705 (the cells core reads a written `{}` as a set holding a blank).
+items), #4705 (the cells core reads a written `{}` as a set holding a blank), B3E-3 (the
+JavaScript core: an empty list among an interval's endpoints gives no info, and brackets holding
+only an empty list are read away inside other brackets).
 
 **Cases.**
 
@@ -8155,6 +8282,136 @@ expect:
         - { level: warning, marks: "<math>(1, 2, 3, 4]</math>", code: doenet-w0225 }
         - { level: warning, marks: '<math format="latex">\left[1, 2, 7\right)</math>', code: doenet-w0225 }
         - { level: warning, marks: "<interval>[1, 2, 7)</interval>", code: doenet-w0225 }
+```
+
+```yaml case
+name: an empty list among an interval's endpoints leaves a blank in its place, with an info, where in a tuple it adds nothing
+doenetML: |
+    <setup><list name="l"/></setup>
+    <p><math>($l, 7]</math>|<math>[7, $l)</math>|<interval>($l, 7]</interval>|<math>($l, 7)</math></p>
+expect:
+    shows: "( ＿, 7 ]|[ 7, ＿ )|( ＿, 7 ]|7"
+    diagnostics:
+        - { level: info, marks: $l, code: doenet-i0064 }
+        - { level: info, marks: $l, code: doenet-i0064 }
+        - { level: info, marks: $l, code: doenet-i0064 }
+expectedFailures:
+    js:
+        ref: "B3E-3"
+        reason: "an empty list among an interval's endpoints gives no info"
+        fails:
+            - 'after the load: no info at "$l"'
+    cells:
+        ref: "#4315"
+        reason: "an empty list in a tuple beside 7 keeps the brackets, and an empty list gives no info"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "$l"'
+```
+
+```yaml case
+name: brackets holding only an empty list are a blank inside other brackets too, with the info at the list
+doenetML: |
+    <setup><list name="l"/></setup>
+    <p><math>(($l), 7)</math>|<math>([$l], 7)</math>|<math>⟨⟨$l⟩, 7⟩</math>|<math>{($l)}</math>|<math>(($l))</math>|<math>(($l) + 1, 7)</math>|<math format="latex">\frac{($l)}{2}</math></p>
+expect:
+    shows: "( ＿, 7 )|( ＿, 7 )|\\langle ＿, 7 \\rangle|\\{ ＿ \\}|＿|( ＿ + 1, 7 )|\\frac{＿}{2}"
+    diagnostics:
+        - { level: info, marks: $l, code: doenet-i0064 }
+        - { level: info, marks: $l, code: doenet-i0064 }
+        - { level: info, marks: $l, code: doenet-i0064 }
+        - { level: info, marks: $l, code: doenet-i0064 }
+        - { level: info, marks: $l, code: doenet-i0064 }
+        - { level: info, marks: $l, code: doenet-i0064 }
+        - { level: info, marks: $l, code: doenet-i0064 }
+expectedFailures:
+    js:
+        ref: "B3E-3"
+        reason: "brackets holding only an empty list are read away inside other brackets: (($l), 7) is 7 and {($l)} the empty set, with no info"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "$l"'
+    cells:
+        ref: "#4315, #3473"
+        reason: "brackets holding an empty list inside a tuple are an arity error, one beside an operator is a list in an expression, no info, and a LaTeX math holding a reference is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "$l"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<math>(($l), 7)</math>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<math>([$l], 7)</math>"'
+            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">'
+            - 'after the load: unexpected warning doenet-w0203 at "$l"'
+```
+
+```yaml case
+name: an empty list twice, beside a list, beside an item and in LaTeX brackets adds no items, with an info at each that is a blank
+doenetML: |
+    <setup><list name="l"/><list name="m">a b</list></setup>
+    <p><math>($l, $l)</math>|<math>($l, $m)</math>|<math>(1, $l)</math>|<math format="latex">\left($l\right)</math>|<math format="latex">\{$l, 7\}</math></p>
+expect:
+    shows: "＿|( a, b )|1|＿|\\{ 7 \\}"
+    diagnostics:
+        - { level: info, marks: $l, code: doenet-i0064 }
+        - { level: info, marks: $l, code: doenet-i0064 }
+        - { level: info, marks: $l, code: doenet-i0064 }
+expectedFailures:
+    cells:
+        ref: "#4315, #3473"
+        reason: "an empty list in brackets keeps the brackets, with no info, and a LaTeX math holding a reference is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "$l"'
+            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">\\left($l'
+            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">\\{$l'
+            - 'after the load: unexpected warning doenet-w0203 at "$l"'
+```
+
+```yaml case
+principle: [VALUES-1.2, DIAGNOSTICS-2.4]
+name: a list among an interval's endpoints, its count from an input, makes it a blank with a warning at the math while it has two items, and leaves a blank endpoint with an info while it has none
+doenetML: |
+    <mathInput name="n" prefill="2"/><sequence name="l" length="$n" hide/>
+    <p><math>[$l, 7)</math></p>
+expect:
+    shows: "[2] ＿"
+    diagnostics:
+        - { level: warning, marks: "<math>[$l, 7)</math>", code: doenet-w0225 }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] [ 1, 7 )" }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          shows: "[0] [ ＿, 7 )"
+          diagnostics:
+              - { level: info, marks: $l, code: doenet-i0064 }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          shows: "[2] ＿"
+          diagnostics:
+              - { level: warning, marks: "<math>[$l, 7)</math>", code: doenet-w0225 }
+expectedFailures:
+    js:
+        ref: "B3E-3"
+        reason: "an empty list among an interval's endpoints gives no info"
+        fails:
+            - 'after step 2 (typeMath): no info at "$l"'
+    cells:
+        ref: "#4176"
+        reason: "a sequence whose length a value gives is an error, cells-no-default-prop: an error box"
+        fails:
+            - "after the load: shows"
+            - 'no warning at "<math>[$l, 7)</math>"'
+            - 'unexpected error cells-no-default-prop at "<math>[$l, 7)</math>"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no info at "$l"'
+            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
