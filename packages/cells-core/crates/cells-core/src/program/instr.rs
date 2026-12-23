@@ -2375,14 +2375,14 @@ mod arity {
                     SymKind::Normalize { .. } => 119,
                     SymKind::HasLatex => 120,
                     SymKind::Coordinate => 121,
-                    SymKind::AsWritten => 122,
+                    SymKind::AsWritten => 123,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 151;
+    const N_TAGS: usize = 152;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
