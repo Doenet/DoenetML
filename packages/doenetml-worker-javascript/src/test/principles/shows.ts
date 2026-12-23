@@ -494,6 +494,10 @@ function renderer(flatDast: HeadlessFlatDast) {
         if (el.name === "feedback" && typeof props.feedbackText === "string") {
             return props.feedbackText + el.children.map(render).join("");
         }
+        // A slider sent with no children draws its label from its props.
+        if (el.name === "slider" && el.children.length === 0) {
+            return sliderLabel(el);
+        }
         const fromValue = labelValue(el);
         if (fromValue !== null) return fromValue;
         return titleOf(el) + buttonLabel(el) + el.children.map(render).join("");
@@ -523,6 +527,16 @@ function renderer(flatDast: HeadlessFlatDast) {
             return child?.type === "element" && child.name === "label";
         });
         if (hasLabelChild) return "";
+        return typesetText(props.label, props.labelHasLatex === true);
+    }
+
+    /** A slider's label, as the cells core sends it: no children, and a
+     * `label` prop (with `labelElementId`) that the page draws, math
+     * between `\(` and `\)` when `labelHasLatex` holds. The JavaScript
+     * core sends a `<label>` child instead, drawn as a child. */
+    function sliderLabel(el: HeadlessFlatDastElement): string {
+        const props = propsOf(el);
+        if (typeof props.label !== "string") return "";
         return typesetText(props.label, props.labelHasLatex === true);
     }
 
