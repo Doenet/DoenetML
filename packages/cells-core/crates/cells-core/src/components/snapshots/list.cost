@@ -19,7 +19,7 @@ symbols, and words in a list of texts, get none: cells 23 · essential 0 · cons
 tuples written as a list of maths in a graph get a hint: cells 24 · essential 4 · constant 20 · instrs 0 · components 5
 a list of tuples is a list of maths: cells 13 · essential 0 · constant 13 · instrs 0 · components 5
 a list of components holds them as items, a group kept whole: cells 43 · essential 12 · constant 28 · instrs 3 · components 12
-a group kept whole is one item, so there is no third: cells 18 · essential 0 · constant 18 · instrs 0 · components 8
+a group kept whole is one item, so there is no third: cells 15 · essential 0 · constant 15 · instrs 0 · components 7
 content beside a value is an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 an li written in it is left out, with a warning: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 an li in a list of components is left out: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
