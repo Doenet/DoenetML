@@ -3226,16 +3226,25 @@ steps:
               d: { movable: true }
 expectedFailures:
     cells:
-        ref: "#4414"
-        reason: "an anchor from an input is refused, with an error at the tag, which isn't drawn"
+        ref: "#4414, #4237"
+        reason: "an m, an me and an md take no positionFromAnchor from an input; a drag of an me or an md writes only its x; draggable from an input doesn't hold one"
         fails:
-            - "after the load: renders m: it is"
-            - "after the load: renders e: it is"
-            - "after the load: renders d: it is"
-            - 'after the load: unexpected error cells-arity-mismatch at "<m name=\"m\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<me name=\"e\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<md name=\"d\"'
-            - "after step 1 (drag): Error"
+            - "after the load: renders m: positionFromAnchor"
+            - "after the load: renders e: positionFromAnchor"
+            - "after the load: renders d: positionFromAnchor"
+            - "after step 2 (drag): ae shows"
+            - "after step 2 (drag): renders e: anchor"
+            - "after step 3 (drag): ad shows"
+            - "after step 3 (drag): renders d: anchor"
+            - "after step 7 (typeText): renders m: positionFromAnchor"
+            - "after step 7 (typeText): renders e: positionFromAnchor"
+            - "after step 7 (typeText): renders d: positionFromAnchor"
+            - "after step 8 (setBoolean): renders m: movable"
+            - "after step 8 (setBoolean): renders e: movable"
+            - "after step 8 (setBoolean): renders d: movable"
+            - "after step 9 (drag): renders m: anchor"
+            - "after step 10 (drag): renders e: anchor"
+            - "after step 11 (drag): renders d: anchor"
 ```
 
 ```yaml case
@@ -3306,12 +3315,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4414, #4237"
-        reason: "an anchor from an input is refused, anchor and positionFromAnchor have no value, and fixed and fixLocation aren't sent"
+        reason: "an m, an me and an md take no positionFromAnchor from an input and have no anchor or positionFromAnchor property (an error at each reference, and the bound inputs are empty); fixed and fixLocation don't hold them"
         fails:
             - "after the load: bm shows"
             - "after the load: pm shows"
-            - "after the load: renders m: it is"
-            - 'after the load: unexpected error cells-arity-mismatch at "<m name=\"m\"'
+            - "after the load: renders m: positionFromAnchor"
             - 'after the load: unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after the load: unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after the load: unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3319,7 +3327,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after the load: unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 1 (typeMath): renders m2: anchor"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3327,7 +3334,6 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 2 (typeText): renders m2: positionFromAnchor"
-            - 'after step 2 (typeText): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3335,7 +3341,6 @@ expectedFailures:
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 3 (typeMath): renders e: anchor"
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3343,7 +3348,6 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 4 (typeText): renders e: positionFromAnchor"
-            - 'after step 4 (typeText): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3351,7 +3355,6 @@ expectedFailures:
             - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 5 (typeMath): renders d: anchor"
-            - 'after step 5 (typeMath): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3359,18 +3362,16 @@ expectedFailures:
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 6 (typeText): renders d: positionFromAnchor"
-            - 'after step 6 (typeText): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
             - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
-            - "after step 7 (setBoolean): renders m: it is"
+            - "after step 7 (setBoolean): renders m: movable"
             - "after step 7 (setBoolean): renders m2: movable"
             - "after step 7 (setBoolean): renders e: movable"
             - "after step 7 (setBoolean): renders d: movable"
-            - 'after step 7 (setBoolean): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3378,7 +3379,6 @@ expectedFailures:
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 8 (typeMath): renders m2: anchor"
-            - 'after step 8 (typeMath): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3386,7 +3386,6 @@ expectedFailures:
             - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 9 (typeText): renders m2: positionFromAnchor"
-            - 'after step 9 (typeText): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3394,7 +3393,6 @@ expectedFailures:
             - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 10 (typeMath): renders e: anchor"
-            - 'after step 10 (typeMath): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3402,7 +3400,6 @@ expectedFailures:
             - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 11 (typeText): renders e: positionFromAnchor"
-            - 'after step 11 (typeText): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3410,7 +3407,6 @@ expectedFailures:
             - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 12 (typeMath): renders d: anchor"
-            - 'after step 12 (typeMath): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3418,41 +3414,35 @@ expectedFailures:
             - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 13 (typeText): renders d: positionFromAnchor"
-            - 'after step 13 (typeText): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
             - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
-            - "after step 14 (typeMath): renders m: it is"
-            - 'after step 14 (typeMath): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
             - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
-            - "after step 15 (typeText): renders m: it is"
-            - 'after step 15 (typeText): unexpected error cells-arity-mismatch at "<m name=\"m\"'
+            - "after step 15 (typeText): renders m: positionFromAnchor"
             - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
             - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
-            - 'after step 16 (setBoolean): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$e.anchor"'
             - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
-            - "after step 17 (setBoolean): renders m: it is"
+            - "after step 17 (setBoolean): renders m: movable"
             - "after step 17 (setBoolean): renders m2: movable"
             - "after step 17 (setBoolean): renders e: movable"
             - "after step 17 (setBoolean): renders d: movable"
-            - 'after step 17 (setBoolean): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3460,7 +3450,6 @@ expectedFailures:
             - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 18 (typeMath): renders m2: anchor"
-            - 'after step 18 (typeMath): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3468,7 +3457,6 @@ expectedFailures:
             - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 19 (typeText): renders m2: positionFromAnchor"
-            - 'after step 19 (typeText): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3476,7 +3464,6 @@ expectedFailures:
             - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 20 (typeMath): renders e: anchor"
-            - 'after step 20 (typeMath): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3484,23 +3471,19 @@ expectedFailures:
             - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 21 (typeMath): renders d: anchor"
-            - 'after step 21 (typeMath): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
             - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
-            - "after step 22 (typeMath): renders m: it is"
-            - 'after step 22 (typeMath): unexpected error cells-arity-mismatch at "<m name=\"m\"'
             - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
             - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
             - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
-            - "after step 23 (typeText): renders m: it is"
-            - 'after step 23 (typeText): unexpected error cells-arity-mismatch at "<m name=\"m\"'
+            - "after step 23 (typeText): renders m: positionFromAnchor"
             - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
             - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
@@ -3701,14 +3684,9 @@ steps:
               m2b: { anchor: [-5, -4] }
 expectedFailures:
     cells:
-        ref: "#2983, #4266"
-        reason: "styleNumber has no value, and an m has no latex property: the texts extending it are blanks, with an error"
+        ref: "#2983"
+        reason: "styleNumber has no value on an m, a text or their extends"
         fails:
-            - "after the load: shows"
-            - "after the load: renders m1b: anchor"
-            - "after the load: renders m1b: text"
-            - "after the load: renders m2b: anchor"
-            - "after the load: renders m2b: text"
             - "after the load: $m1.styleNumber is"
             - "after the load: $m2.styleNumber is"
             - "after the load: $m1a.styleNumber is"
@@ -3719,32 +3697,6 @@ expectedFailures:
             - "after the load: $m2b.styleNumber is"
             - "after the load: $m1d.styleNumber is"
             - "after the load: $m2d.styleNumber is"
-            - 'after the load: unexpected error cells-unknown-prop at "$m1.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m2.latex"'
-            - "after step 1 (drag): renders m1b: anchor"
-            - "after step 1 (drag): renders m2b: anchor"
-            - 'after step 1 (drag): unexpected error cells-unknown-prop at "$m1.latex"'
-            - 'after step 1 (drag): unexpected error cells-unknown-prop at "$m2.latex"'
-            - "after step 2 (drag): renders m1b: anchor"
-            - "after step 2 (drag): renders m2b: anchor"
-            - 'after step 2 (drag): unexpected error cells-unknown-prop at "$m1.latex"'
-            - 'after step 2 (drag): unexpected error cells-unknown-prop at "$m2.latex"'
-            - "after step 3 (drag): renders m1b: anchor"
-            - "after step 3 (drag): renders m2b: anchor"
-            - 'after step 3 (drag): unexpected error cells-unknown-prop at "$m1.latex"'
-            - 'after step 3 (drag): unexpected error cells-unknown-prop at "$m2.latex"'
-            - "after step 4 (drag): renders m1b: anchor"
-            - "after step 4 (drag): renders m2b: anchor"
-            - 'after step 4 (drag): unexpected error cells-unknown-prop at "$m1.latex"'
-            - 'after step 4 (drag): unexpected error cells-unknown-prop at "$m2.latex"'
-            - "after step 5 (drag): renders m1b: anchor"
-            - "after step 5 (drag): renders m2b: anchor"
-            - 'after step 5 (drag): unexpected error cells-unknown-prop at "$m1.latex"'
-            - 'after step 5 (drag): unexpected error cells-unknown-prop at "$m2.latex"'
-            - "after step 6 (drag): renders m1b: anchor"
-            - "after step 6 (drag): renders m2b: anchor"
-            - 'after step 6 (drag): unexpected error cells-unknown-prop at "$m1.latex"'
-            - 'after step 6 (drag): unexpected error cells-unknown-prop at "$m2.latex"'
 ```
 
 ```yaml case

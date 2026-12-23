@@ -649,11 +649,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#4410"
-        reason: "an input in an equation isn't sent to the renderers, and is reported"
+        reason: "an input in an equation is sent no name from it, and is reported"
         fails:
-            - "after the load: renders mi: it is not drawn"
-            - "after the load: renders ti: it is not drawn"
-            - "after the load: renders te: it is not drawn"
+            - "after the load: renders mi: shortDescription"
+            - "after the load: renders ti: shortDescription"
+            - "after the load: renders te: shortDescription"
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput"'
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
@@ -668,9 +668,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4410"
-        reason: "an input in an equation isn't sent to the renderers, and is reported"
+        reason: "an input in an equation is sent no name from it, and is reported"
         fails:
-            - "after the load: renders ci: it is not drawn"
+            - "after the load: renders ci: shortDescription"
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<choiceInput"'
 ```
 
@@ -690,10 +690,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#4410"
-        reason: "an input in an equation isn't sent to the renderers, and is reported"
+        reason: "an input in an equation is sent no name from it, and is reported"
         fails:
-            - "after the load: renders tiMacro: it is not drawn"
-            - "after the load: renders tiAmpersand: it is not drawn"
+            - "after the load: renders tiMacro: shortDescription"
+            - "after the load: renders tiAmpersand: shortDescription"
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
@@ -707,9 +707,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4410"
-        reason: "an input in an equation isn't sent to the renderers, and is reported"
+        reason: "an input in an equation is sent no name from it, and is reported"
         fails:
-            - "after the load: renders ti: it is not drawn"
+            - "after the load: renders ti: shortDescription"
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
@@ -724,10 +724,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#4410"
-        reason: "an input in an equation isn't sent to the renderers, and is reported"
+        reason: "an input in an equation is sent no name from it, and is reported"
         fails:
-            - "after the load: renders a: it is not drawn"
-            - "after the load: renders b: it is not drawn"
+            - "after the load: renders a: shortDescription"
+            - "after the load: renders b: shortDescription"
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
@@ -742,15 +742,6 @@ expect:
         ti: { shortDescription: the derivative }
         tl: { shortDescription: "" }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410, #3982"
-        reason: "an input in an equation isn't sent to the renderers (#4410); for is refused on a label, and the input it names is reported (#3982)"
-        fails:
-            - "after the load: renders ti: it is not drawn"
-            - "after the load: renders tl: it is not drawn"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$tl\">Your favorite number</label>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case

@@ -263,24 +263,6 @@ steps:
     - { do: setBoolean, name: ia, value: false, expect: { shows: "x y \\notag z w true true true true [true] [true] [true] [true]" } }
     - { do: setBoolean, name: ib, value: false, expect: { shows: "x y \\notag z w true true true true [true] [true] [true] [true]" } }
     - { do: setBoolean, name: ic, value: false, expect: { shows: "x y \\notag z w true true true true [true] [true] [true] [true]" } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <m>, <me> or <md>: an error where it is written, and no disabled property"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (setBoolean): shows"
-            - "after step 3 (setBoolean): shows"
-            - "after step 4 (setBoolean): shows"
-            - "after step 5 (setBoolean): shows"
-            - "after step 6 (setBoolean): shows"
-            - "after step 7 (setBoolean): shows"
-            - 'unexpected error cells-unsupported-attribute at "<m name=\"d\" disabled>w</m>"'
-            - 'unexpected error cells-unknown-prop at "$a.disabled"'
-            - 'unexpected error cells-unknown-prop at "$b.disabled"'
-            - 'unexpected error cells-unknown-prop at "$c.disabled"'
-            - 'unexpected error cells-unknown-prop at "$d.disabled"'
 ```
 
 ### ATTRIBUTES-1.2: an attribute that is exactly one reference reads as that reference

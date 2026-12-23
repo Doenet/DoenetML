@@ -809,13 +809,6 @@ expectedFailures:
 name: an attribute on a module's definition sees what is written inside the module first
 doenetML: <number name="a">1</number><module name="g" xmin="$a"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><number name="a">5</number><p>[$xmin]</p></module>
 expect: { shows: "1 5 [5]" }
-expectedFailures:
-    cells:
-        ref: "#4460"
-        reason: "the attribute doesn't see the module's own `a` first: ambiguous"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0105 at "$a"'
 ```
 
 ```yaml case

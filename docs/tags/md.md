@@ -28,14 +28,6 @@ expect: { shows: "\\notag x & = 1\\\\\\notag y & = 2 {\\notag x & = 1\\\\\\notag
 name: a row aligned with \amp is drawn as one aligned with &, and its text leaves both out
 doenetML: <md name="d"><mrow>q \amp = \sin(x)</mrow><mrow>y &= 2</mrow></md><p>{$d.latex}</p><p>{$d.text}</p>
 expect: { shows: "\\notag q \\amp = \\sin(x)\\\\\\notag y & = 2 {\\notag q \\amp = \\sin(x)\\\\\\notag y & = 2} {q = sin(x)\\\\\ny = 2}" }
-expectedFailures:
-    cells:
-        ref: "#4266"
-        reason: "an md has no latex or text property: an error box at each reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$d.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.text"'
 ```
 
 ```yaml case

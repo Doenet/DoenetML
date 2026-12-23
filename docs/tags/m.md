@@ -45,15 +45,6 @@ doenetML: |
     <md name="d"><mrow>2x_1y_{23}</mrow><mrow>z^{456}-a^{7+8-90}</mrow></md>
     <p>{$d.text}</p>
 expect: { shows: "2x_1y_{23}+z_{456}-a_{7+8-90} 2x^1y^{23}+z^{456}-a^{7+8-90} {2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀} {2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰} \\notag 2x_1y_{23}\\\\\\notag z^{456}-a^{7+8-90} {2 x₁ y₂₃\\\\\nz⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰}" }
-expectedFailures:
-    cells:
-        ref: "#4266"
-        reason: "an m and an md have no text property: an error box at each reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.text"'
 ```
 
 ### m.block-tags: a block tag in typeset math isn't drawn, with a warning
@@ -122,9 +113,8 @@ expectedFailures:
             - 'after the load: no warning at "<mrow>w = <answer>2</answer></mrow>"'
     cells:
         ref: "#4413"
-        reason: "each answer leaves a blank in the math, with no warning"
+        reason: "nothing of the answer is drawn, but there is no warning"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<m>x = <answer>5</answer></m>"'
             - 'after the load: no warning at "<m>y = <answer><mathInput/><award>5</award></answer></m>"'
             - 'after the load: no warning at "<me>z = <answer>1</answer></me>"'
@@ -162,11 +152,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4410"
-        reason: "an input in an equation isn't sent to the renderers"
+        reason: "an input in an equation is sent no correctness"
         fails:
-            - "after the load: renders mi: it is"
-            - "after step 2 (submit): renders mi: it is"
-            - "after step 4 (submit): renders mi: it is"
+            - "after step 2 (submit): renders mi: correctness"
+            - "after step 4 (submit): renders mi: correctness"
 ```
 
 ## Values

@@ -1562,22 +1562,21 @@ steps:
               sol: { open: true }
 expectedFailures:
     cells:
-        ref: "#4367, #2982"
-        reason: "read-only refuses opening a hint, and a <hint> has no revealHint action (a warning w0102 at each callAction); closing the hint that never opened then throws; a text input has no disabled property"
+        ref: "#4367"
+        reason: "read-only refuses opening a hint, and a <hint> has no revealHint action (a warning w0102 at each callAction); closing the hint that never opened then throws"
         fails:
-            - "after the load: $ti.disabled is"
+            - 'after the load: unexpected warning doenet-w0102 at "\n'
+            - 'after the load: unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
             - "after step 1 (open): shows"
             - "after step 1 (open): renders h1: open"
             - "after step 1 (open): renders h2: open"
             - "after step 1 (open): renders h3: open"
-            - "after step 2 (typeText): shows"
-            - 'after step 3 (close): Error: can''t close "h1"'
-            - 'after the load: unexpected warning doenet-w0102 at "\n'
             - 'after step 1 (open): unexpected warning doenet-w0102 at "\n'
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "\n'
-            - 'after the load: unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
             - 'after step 1 (open): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
+            - "after step 2 (typeText): shows"
+            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "\n'
             - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
+            - "after step 3 (close): Error: can't close \"h1\""
 ```
 
 ```yaml case
@@ -1680,31 +1679,6 @@ steps:
     - { do: typeMath, name: mie, value: "5", expect: { shows: "x = ＿y = ＿\\notag z & = ＿w = ＿" } }
     - { do: typeMath, name: mr, value: "5", expect: { shows: "x = ＿y = ＿\\notag z & = ＿w = ＿" } }
     - { do: typeMath, name: free, value: "5", expect: { shows: "x = ＿y = ＿\\notag z & = ＿w = 5" } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <m>, <me> or <md>: an error at each, and the inputs take typing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<m disabled>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<me disabled>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<md disabled>'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<m disabled>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<me disabled>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<md disabled>'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<m disabled>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<me disabled>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<md disabled>'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<m disabled>'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<me disabled>'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<md disabled>'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<m disabled>'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<me disabled>'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<md disabled>'
 ```
 
 ```yaml case

@@ -158,14 +158,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#4068"
-        reason: "every label is a line swatch with no style, and its math is sent as text"
+        reason: "a label's math is sent as text"
         fails:
-            - "after the load: renders lg: entry 1: style.lineColor"
-            - "after the load: renders lg: entry 2: swatch"
             - "after the load: renders lg: entry 2: label is"
             - "after the load: renders lg: entry 2: labelHasLatex"
-            - "after the load: renders lg: entry 2: its swatch is a line, whose style has no markerColor"
-            - "after the load: renders lg: entry 3: style.lineColor"
 ```
 
 ```yaml case
@@ -192,23 +188,11 @@ expect:
                   style: { lineColor: "#1f5dff", lineColorDarkMode: "#ffcc00", fillColor: "#c0d0ff", fillColorDarkMode: "#553300" }
 expectedFailures:
     cells:
-        ref: "#3292, #4068"
-        reason: "forObject and displayClosedSwatches are refused, with error boxes, and every swatch is a line with no style"
+        ref: "#4068"
+        reason: "displayClosedSwatches is refused, with an error, and the closed shape's entry is left out"
         fails:
-            - "after the load: renders lg: entry 1: style.lineColor"
-            - "after the load: renders lg: entry 1: style.lineColorDarkMode"
-            - "after the load: renders lg: entry 2: swatch"
-            - "after the load: renders lg: entry 2: its swatch is a line, whose style has no markerColor"
-            - "after the load: renders lg: entry 2: its swatch is a line, whose style has no markerColorDarkMode"
-            - "after the load: renders lg: entry 3: swatch"
-            - "after the load: renders lg: entry 3: style.lineColor"
-            - "after the load: renders lg: entry 3: style.lineColorDarkMode"
-            - "after the load: renders lg: entry 3: its swatch is a line, whose style has no fillColor"
-            - "after the load: renders lg: entry 3: its swatch is a line, whose style has no fillColorDarkMode"
+            - "after the load: renders lg: entries has"
             - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" displayClosedSwatches'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$f\">parabola</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$P\">point</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$c\">circle</label>"'
 ```
 
 ### legend.hidden-objects: a hidden object keeps its label, and its entry isn't drawn
@@ -387,15 +371,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4068"
-        reason: "every label is drawn, and its math is sent as text"
+        reason: "the entries of objects that come after the load are left out"
         fails:
-            - "after the load: renders lg: entries has"
             - "after step 1 (typeMath): renders lg: entries has"
             - "after step 2 (typeMath): renders lg: entries has"
-            - "after step 3 (typeMath): renders lg: entry 2: label is"
-            - "after step 3 (typeMath): renders lg: entry 4: label is"
-            - "after step 3 (typeMath): renders lg: entry 4: labelHasLatex"
-            - "after step 4 (typeMath): renders lg: entries has"
+            - "after step 3 (typeMath): renders lg: entries has"
 ```
 
 ### legend.closed-swatches: with `displayClosedSwatches`, a closed shape is drawn as a filled rectangle swatch
@@ -456,12 +436,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4068"
-        reason: "displayClosedSwatches is refused, with an error box, and every swatch is a line with no style"
+        reason: "displayClosedSwatches is refused, with an error, and the closed shape's entry is left out"
         fails:
-            - "after the load: renders lg: entry 1: style.lineColor"
-            - "after the load: renders lg: entry 2: swatch"
-            - "after the load: renders lg: entry 2: style.lineColor"
-            - "after the load: renders lg: entry 3: style.lineColor"
+            - "after the load: renders lg: entries has"
             - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" displayClosedSwatches'
 ```
 

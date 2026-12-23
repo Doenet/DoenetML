@@ -385,22 +385,22 @@ steps:
 expectedFailures:
     cells:
         ref: "#3801"
-        reason: "a module copy in an iteration refuses its declared attribute"
+        reason: "a module copy in an iteration refuses its declared attribute, as one naming itself (an error e0055), so its vertex isn't the one given and a drag of it writes nothing back"
         fails:
             - "after the load: renders r[1].p2.vertex2: coords"
-            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$p\" vertex'
+            - 'after the load: unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
             - "after step 1 (typeMath): renders r[1].p2.vertex2: coords"
             - "after step 1 (typeMath): renders r[2].p2.vertex2: it is not drawn"
-            - 'after step 1 (typeMath): unexpected error doenet-e0004 at "<module copy=\"$p\" vertex'
+            - 'after step 1 (typeMath): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
             - "after step 2 (drag): renders r[2].p2.vertex2: it is not drawn"
-            - 'after step 2 (drag): unexpected error doenet-e0004 at "<module copy=\"$p\" vertex'
+            - 'after step 2 (drag): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
             - "after step 3 (drag): shows"
             - "after step 3 (drag): renders r[1].p2.vertex2: coords"
             - "after step 3 (drag): renders r[2].p2.vertex2: it is not drawn"
-            - 'after step 3 (drag): unexpected error doenet-e0004 at "<module copy=\"$p\" vertex'
+            - 'after step 3 (drag): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
             - "after step 4 (reload): shows"
             - "after step 4 (reload): renders r[1].p2.vertex2: coords"
-            - 'after step 4 (reload): unexpected error doenet-e0004 at "<module copy=\"$p\" vertex'
+            - 'after step 4 (reload): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
 ```
 
 ## Types

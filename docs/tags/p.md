@@ -33,12 +33,6 @@ expect:
     shows: "math in paragraph: 2 x"
     references:
         - { ref: $p.text, value: "math in paragraph: 2 x" }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "a <p> has no text property"
-        fails:
-            - "after the load: $p.text"
 ```
 
 ```yaml case
@@ -48,10 +42,4 @@ expect:
     shows: Hello x
     references:
         - { ref: $p.text, value: Hello x }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "a <p> has no text property"
-        fails:
-            - "after the load: $p.text"
 ```

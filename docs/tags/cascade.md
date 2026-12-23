@@ -166,20 +166,6 @@ steps:
           renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--lightGreen)" } }
     - { do: typeMath, name: a3, value: "7", expect: {} }
     - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 3 of 3" } }
-expectedFailures:
-    cells:
-        ref: "#3880"
-        reason: "no title color is sent"
-        fails:
-            - "after the load: renders s1: titleColor"
-            - "after the load: renders s2: titleColor"
-            - "after the load: renders s3: titleColor"
-            - "after step 12 (submit): renders s1: titleColor"
-            - "after step 12 (submit): renders s2: titleColor"
-            - "after step 12 (submit): renders s3: titleColor"
-            - "after step 18 (submit): renders s1: titleColor"
-            - "after step 18 (submit): renders s2: titleColor"
-            - "after step 18 (submit): renders s3: titleColor"
 ```
 
 ```yaml case

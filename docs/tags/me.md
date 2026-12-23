@@ -35,18 +35,6 @@ steps:
 name: a math written in an me or a men puts in its value, as in an m
 doenetML: <m name="a"><math simplify>x+x</math></m><me name="e"><math simplify>y+y</math></me><men name="f"><math simplify>z+z</math></men><p>{$a.latex} {$a.text} {$e.latex} {$e.text} {$f.latex} {$f.text} {$f.equationTag}</p>
 expect: { shows: "2 x2 y2 z{2 x} {2 x} {2 y} {2 y} {2 z} {2 z} {1}" }
-expectedFailures:
-    cells:
-        ref: "#4266"
-        reason: "an m, an me and a men have no latex or text property: an error box at each reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$f.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$f.text"'
 ```
 
 ## Numbering
