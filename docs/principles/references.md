@@ -3625,10 +3625,13 @@ Any other pair is an error at load at the tag, whose message gives the clearer f
   or `<repeat extend="$r"/>`"; from one component that isn't a composite (a value, an input, an
   object, a container, a `<module>` among them, or a `<substitute>`, which makes one component):
   "write `<group>$m</group>`, or `<math extend="$m"/>`" (for a module, `<module extend="$mod"/>`).
-  A chooser that makes its values (`<selectFromSequence>`, `<selectRandomNumbers>`,
-  `<sampleRandomNumbers>`) and picks one is a value, where a one-pick `<select>` shows what an
-  option holds; so is one pick of such a chooser that picks several (`$sfs[2]`), where a pick of a
-  `<select>` of several shows what its option holds: a `<group>` from either is an error;
+  A chooser that makes its own values: `<selectFromSequence>`, `<selectPrimeNumbers>`,
+  `<selectRandomNumbers>`, and the samplers (`<samplePrimeNumbers>`, `<sampleRandomNumbers>`; not
+  `<sampleMultivariateRandomNumber>`, whose one sample is several numbers, so it is a collection).
+  One that picks one is a value, and so is one of its picks when it picks several (`$sfs[2]`),
+  where a `<select>` shows what its options hold. A `<group>` made from such a chooser that picks
+  one, or from one of its picks, is an error; from a one-pick `<select>`, or a pick of a `<select>`,
+  it isn't;
 - **a `<label>` from a value:** "write `<label>$m</label>`";
 - **a tag that makes its own content from anything but the very same tag** (`<repeat extend="$n"/>`,
   a property, an entry, a branch that can name different written tags): REFERENCES-1.9;
@@ -3667,6 +3670,7 @@ The tag made is linked both ways where the conversion can run backward (REFERENC
 | `<math name="m">x</math><group extend="$m"/>` | shows `x`, then an error box; an error at the `<group>` |
 | `<module name="mod"><math>1</math></module><group extend="$mod"/>` | shows `1`, then an error box; an error at the `<group>` |
 | `<selectFromSequence name="sfs" from="3" to="3"/><group extend="$sfs"/>` | shows `3`, then an error box; an error at the `<group>` |
+| `<selectPrimeNumbers name="spn" from="3" to="5" numToSelect="2"/><group extend="$spn[2]"/>` | shows the two picks, then an error box; an error at the `<group>` |
 | `<list name="l">1 2</list><group extend="$l"/>` | shows `1, 2`, then an error box; an error at the `<group>` |
 | `<p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><group extend="$r"/>` | shows `1, 2`, then an error box; an error at the `<group>` |
 | `<number name="n">3</number><repeat extend="$n"/>` | shows `3`, then an error box; an error at the `<repeat>` (today `e0071`) |
@@ -4845,11 +4849,14 @@ doenetML: |
         <sampleRandomNumbers name="san"/>
         <selectFromSequence name="t" copy="$sfs"/>
         <selectFromSequence name="sfs2" from="4" to="5" numToSelect="2"/>
+        <selectPrimeNumbers name="spn" from="3" to="3"/>
+        <selectPrimeNumbers name="spn2" from="3" to="5" numToSelect="2"/>
+        <samplePrimeNumbers name="sap2" from="5" to="5" numSamples="2"/>
     </setup>
-    <p name="q"><group extend="$sfs"/>|<group copy="$sl"/>|<group extend="$srn"/>|<group copyWithState="$san"/>|<group extend="$t"/>|<group extend="$sfs2[2]"/>|<conditionalContent><case condition="$b"><group extend="$sfs"/></case></conditionalContent>|after</p>
+    <p name="q"><group extend="$sfs"/>|<group copy="$sl"/>|<group extend="$srn"/>|<group copyWithState="$san"/>|<group extend="$t"/>|<group extend="$sfs2[2]"/>|<group extend="$spn"/>|<group extend="$spn2[2]"/>|<group extend="$sap2[2]"/>|<conditionalContent><case condition="$b"><group extend="$sfs"/></case></conditionalContent>|after</p>
     <p name="ok"><group>$sfs</group>|<group>$sl</group></p>
 expect:
-    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }, { name: ok, shows: "3|c" }]
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }, { name: ok, shows: "3|c" }]
     diagnostics: &c1
         - { level: error, marks: '<group extend="$sfs"/>', quotes: ['$sfs', '<group>'] }
         - { level: error, marks: '<group copy="$sl"/>', quotes: ['$sl', '<group>'] }
@@ -4857,33 +4864,54 @@ expect:
         - { level: error, marks: '<group copyWithState="$san"/>', quotes: ['$san', '<group>'] }
         - { level: error, marks: '<group extend="$t"/>', quotes: ['$t', '<group>'] }
         - { level: error, marks: '<group extend="$sfs2[2]"/>', quotes: ['$sfs2[2]', '<group>'] }
+        - { level: error, marks: '<group extend="$spn"/>', quotes: ['$spn', '<group>'] }
+        - { level: error, marks: '<group extend="$spn2[2]"/>', quotes: ['$spn2[2]', '<group>'] }
+        - { level: error, marks: '<group extend="$sap2[2]"/>', quotes: ['$sap2[2]', '<group>'] }
         - { level: error, marks: '<group extend="$sfs"/>', quotes: ['$sfs', '<group>'] }
 steps:
-    - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }], diagnostics: *c1 } }
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c1 } }
+    - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }], diagnostics: *c1 } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c1 } }
 expectedFailures:
     js:
         ref: "#4763"
-        reason: "a group made from one pick of a chooser that picks several is no error: it shows the pick"
+        reason: "a group made from one pick of a chooser that picks several (a <selectFromSequence>, a <selectPrimeNumbers>, a <samplePrimeNumbers>) is no error: it shows the pick"
         fails:
             - "after the load: q shows"
             - 'after the load: no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
             - "after step 1 (reload): q shows"
             - 'after step 1 (reload): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
             - "after step 2 (setBoolean): q shows"
             - 'after step 2 (setBoolean): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
     cells:
         ref: "#3894, #4594"
         reason: "an extend of a pick is refused (cells-path-too-deep); a group in error in a case not shown is drawn as an error box"
         fails:
             - "after the load: q shows"
             - 'after the load: no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
             - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sfs2[2]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$spn2[2]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sap2[2]\"/>"'
             - "after step 1 (reload): q shows"
             - 'after step 1 (reload): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
             - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$sfs2[2]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$spn2[2]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$sap2[2]\"/>"'
             - 'after step 2 (setBoolean): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
             - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sfs2[2]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$spn2[2]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sap2[2]\"/>"'
 ```
 
 ```yaml case
