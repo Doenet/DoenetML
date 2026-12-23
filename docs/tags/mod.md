@@ -28,12 +28,4 @@ expect:
         - { ref: $mn.isNumber, value: true }
         - { ref: $o.isNumber, value: true }
         - { ref: $em.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a mod has no isNumber"
-        fails:
-            - "after the load: $mn.isNumber is"
-            - "after the load: $o.isNumber is"
-            - "after the load: $em.isNumber is"
 ```

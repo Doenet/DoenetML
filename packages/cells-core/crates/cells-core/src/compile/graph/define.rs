@@ -120,7 +120,7 @@ pub(crate) fn define(
     for (s, root) in cell_of.iter().enumerate() {
         let root = root.index();
         if def[root].is_none() {
-            g.defs[s] = Def::Const(Some(f64::NAN));
+            g.defs[s] = Def::Const(Known::of(f64::NAN));
             def[root] = GraphNode::from_index(s);
         }
     }
@@ -137,7 +137,7 @@ pub(crate) fn define(
         held_always[cell.index()] = fs.iter().any(|f| {
             // A math handle's value is the engine's, and not zero.
             matches!(g.defs[def[cell_of[f.index()].index()].index()],
-                Def::Const(v) if v.is_none_or(|v| v != 0.0))
+                Def::Const(v) if v.get().is_none_or(|v| v != 0.0))
         });
     }
     let mut d = Defined {
