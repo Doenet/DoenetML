@@ -2021,6 +2021,17 @@ fn a_cell_with_no_children_sends_the_text_it_is_prefilled_with() {
     );
     assert!(!props(element(&root, &v, &doc, "e")).contains_key("text"));
     assert!(!props(element(&root, &v, &doc, "c")).contains_key("text"));
+
+    // A prefill of references: the text they show, as the current core's.
+    let doc = load(
+        r#"<text name="t1">hi</text><tabular><row><cell name="p" prefill="$t1 there" /><cell name="q" prefill="$t1" /></row></tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "p"));
+    let q = props(element(&root, &v, &doc, "q"));
+    assert_eq!(p["text"], Value::from("hi there"));
+    assert_eq!(q["text"], Value::from("hi"));
 }
 
 #[test]
