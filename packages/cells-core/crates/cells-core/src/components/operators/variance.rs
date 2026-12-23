@@ -43,7 +43,9 @@ component! {
         population: Flag(false),
         forceSymbolic: On,
         forceNumeric: On,
-        simplify: On,
+        // Done to its value after the operator, as a `<math>`'s: a
+        // simplify one of its levels (ADR 0095).
+        simplify: Text,
         expand: On,
     }
     children: List,
@@ -88,7 +90,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
     let expr = match population {
         Some(population) if !pieces.is_empty() && kind != Kind::Numeric => {
             let args = over_math::operand_exprs(ctx, &pieces)?;
-            let post = over_math::simplify_post(attrs.simplify, attrs.expand);
+            let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
+            let post = over_math::simplify_post(simplify, attrs.expand);
             if over_math::one_value(ctx, &pieces, false).is_some() {
                 // One math value: its entries, reduced inside it (ADR 0063).
                 let id = ctx.operator_expr(&args, |texts| texts[0].clone());

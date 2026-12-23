@@ -62,7 +62,9 @@ component! {
         renderMode: Choice(&["inline", "display"]),
         forceSymbolic: On,
         forceNumeric: On,
-        simplify: On,
+        // Done to its value after the operator, as a `<math>`'s: a
+        // simplify one of its levels (ADR 0095).
+        simplify: Text,
         expand: On,
     }
     children: List,
@@ -129,7 +131,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
     let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
-    let post = over_math::simplify_post(attrs.simplify, attrs.expand);
+    let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
+    let post = over_math::simplify_post(simplify, attrs.expand);
     // One reference to a math value: its entries are the operands,
     // reduced inside the value (ADR 0063).
     let mut one_value = over_math::one_value(ctx, &pieces, false);

@@ -653,6 +653,54 @@ impl Outlining<'_> {
             // (#3680). A structure (a repeat, a group) is not one value.
             for x in self.rd().elem_children(t, k) {
                 let el = &self.outlined(t).elems[x.index()];
+                // A `<repeat>` written in it: each reference its body makes
+                // is a response of its own, a response per iteration
+                // (#3680), made once in the body template.
+                if let Body::Repeat { template: tb } = el.body
+                    && el.node != NodeId::NONE
+                    && matches!(
+                        el.component_type.structure_kind(),
+                        Some(StructureKind::Repeat { .. })
+                    )
+                {
+                    let made = self
+                        .settled
+                        .considered_repeats
+                        .get(&(t, e))
+                        .is_some_and(|v| v.iter().any(|&(y, _, _)| y == x));
+                    if made {
+                        continue;
+                    }
+                    let mut refs = Vec::new();
+                    for &n in d.children(el.node) {
+                        if d.kind(n) != NodeKind::Macro {
+                            continue;
+                        }
+                        let p = Reader::new(self.dast, &self.settled).plan_ref(
+                            &mut self.ar,
+                            tb,
+                            ROOT_SCOPE,
+                            n,
+                        )?;
+                        let r = self
+                            .push_elem(
+                                tb,
+                                NodeId::NONE,
+                                Role::Response.ty(),
+                                StrId::NONE,
+                                ROOT_SCOPE,
+                            )
+                            .expect("unnamed");
+                        self.outlined_mut(tb).children.push(Child::Elem(r));
+                        refs.push((p, r));
+                    }
+                    self.settled
+                        .considered_repeats
+                        .entry((t, e))
+                        .or_default()
+                        .push((x, tb, refs));
+                    continue;
+                }
                 if el.node == NodeId::NONE
                     || el.component_type.structure_kind().is_some()
                     || el.component_type.default_prop().is_none()
