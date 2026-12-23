@@ -5046,7 +5046,7 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "/"'
     cells:
-        ref: "B3D-3"
+        ref: "#4704"
         reason: 'no warning at "/"'
         fails:
             - 'after the load: no warning at "/"'
@@ -5241,7 +5241,7 @@ expect:
         - { level: error, marks: 'excludeCombinations="(2 3) (3 2"', quotes: ["<selectPrimeNumbers>"] }
 expectedFailures:
     js:
-        ref: "#3072, #4690, B3D-7"
+        ref: "#3072, #4690, #4708"
         reason: "a value the brackets leave unusable is a warning, not an error, beside the bracket warning, and a grid's two warnings are at the whole graph"
         fails:
             - 'after the load: no error at "grid=\"(1 2\""'
@@ -6310,7 +6310,7 @@ steps:
     - { do: typeMath, name: mi, value: "3, 4", expect: { shows: "[3, 4] 43" } }
 expectedFailures:
     js:
-        ref: "B3D-1"
+        ref: "#4702"
         reason: "an empty list input given as all the arguments is a blank with no info"
         fails:
             - 'after the load: no info at "$$f($mi)"'
@@ -7189,7 +7189,7 @@ expectedFailures:
             - "after the load: p1 shows"
             - "after the load: p2 shows"
     cells:
-        ref: "B3D-2"
+        ref: "#4703"
         reason: "the errors list no types"
         fails:
             - 'after the load: no error at "type=\"banana\"" quoting'
@@ -7860,7 +7860,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "B3D-2"
+        ref: "#4703"
         reason: "the errors list no types"
         fails:
             - 'after the load: no error at "type=\"group\"" quoting'
@@ -8048,7 +8048,7 @@ property, and `<m>`, `<me>`, `<md>`.
 **Related.** LISTS-1.7, LISTS-1.1, VALUES-1.2, VALUES-2.7.
 
 **Status.** Known violations: #4315 (the cells core reads a list beside an operator in brackets as its
-items), B3D-4 (the cells core reads a written `{}` as a set holding a blank).
+items), #4705 (the cells core reads a written `{}` as a set holding a blank).
 
 **Cases.**
 
@@ -8143,7 +8143,7 @@ steps:
       expect: { shows: "\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{x, \\{\\}\\}|[\\{\\}, 2)|\\{\\} < x \\le 2|true|\\{35203423.0235234, \\{\\}\\} [answer]1" }
 expectedFailures:
     cells:
-        ref: "B3D-4"
+        ref: "#4705"
         reason: "a written {} is a set holding a blank, so {$l} = {} is false and the answer earns 0"
         fails:
             - "after the load: shows"
@@ -10055,12 +10055,12 @@ expect:
         - { level: warning, marks: '<label forObject="$pl[2]">elsewhere</label>' }
 expectedFailures:
     js:
-        ref: "B3D-6"
+        ref: "#4707"
         reason: "the label isn't drawn, with no warning"
         fails:
             - 'after the load: no warning at "<label forObject=\"$pl[2]\">elsewhere</label>"'
     cells:
-        ref: "B3D-6, #3292"
+        ref: "#4707, #3292"
         reason: "the label is drawn, with no warning"
         fails:
             - "after the load: renders lg: entries"

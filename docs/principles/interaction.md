@@ -3065,7 +3065,7 @@ INTERACTION-2.3.
 **Status.** Known violations: #4351 (the JavaScript core: a drag back through a product writes a
 fraction in a math or a math input), #4371 (the cells core: an entry back through a product writes a
 decimal, and a typed fraction changes nothing), #4353 (the cells core: an entry back through a math
-to a math input changes nothing), B3D-5 (the cells core: an entry back through a list's items in
+to a math input changes nothing), #4706 (the cells core: an entry back through a list's items in
 brackets changes nothing).
 
 **Cases.**
@@ -3868,7 +3868,7 @@ steps:
       expect: { shows: "y [y] \\langle c, d \\rangle [\\langle c, d \\rangle] c, d" }
 expectedFailures:
     cells:
-        ref: "B3D-5"
+        ref: "#4706"
         reason: "an empty list beside one value in brackets keeps the brackets, and neither input takes an entry"
         fails:
             - "after the load: shows"
@@ -3894,7 +3894,7 @@ steps:
     - { do: typeMath, name: wi, value: "y", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] y [y]" } }
 expectedFailures:
     cells:
-        ref: "B3D-5"
+        ref: "#4706"
         reason: "an empty list beside one value in brackets keeps the brackets, and no input takes an entry"
         fails:
             - "after the load: shows"
@@ -3926,7 +3926,7 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] (1, 2, z) [(1, 2, z)] (1, 2, z) [(1, 2, z)]" } }
 expectedFailures:
     cells:
-        ref: "B3D-5"
+        ref: "#4706"
         reason: "a sequence in a math's brackets, written or referenced, is refused: an error box"
         fails:
             - "after the load: shows"

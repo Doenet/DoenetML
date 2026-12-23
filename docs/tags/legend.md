@@ -516,12 +516,12 @@ expect:
         - { level: warning, marks: <label forObject="$P">elsewhere</label> }
 expectedFailures:
     js:
-        ref: "B3D-6"
+        ref: "#4707"
         reason: "the label isn't drawn, with no warning"
         fails:
             - 'after the load: no warning at "<label forObject=\"$P\">elsewhere</label>"'
     cells:
-        ref: "B3D-6, #3292"
+        ref: "#4707, #3292"
         reason: "the label is drawn, with no warning"
         fails:
             - "after the load: renders lg: entries"
