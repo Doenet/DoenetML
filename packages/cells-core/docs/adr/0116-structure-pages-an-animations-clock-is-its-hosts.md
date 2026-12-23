@@ -57,14 +57,16 @@ tick settles, never later. Nothing in a tick may wait.
   not on the page (on a paginator's page not shown) does not run.
 - An animation runs only where a host drives it: a document loaded with
   `animationOn` shows its first value until the host's first call.
-- Departure: the current core starts an animation whenever `animationOn`
-  changes, however it changed; here only `startAnimation` and
-  `toggleAnimation` run the start (moving to the value nearest the
-  target's). An input bound to `animationOn` turns it on, and the steps
-  continue from `selectedIndex`.
+- Superseded (December 2026, CORE-REQUESTS row 86): `animationOn`'s rise,
+  however it rose (an input bound to it too), runs the start, as the
+  current core's `changedAnimationOn` does: it is the type's trigger
+  condition (ADR 0042). One on at load starts with the first time the
+  host tells it (ADR 0120).
 - Departure: an input bound to `selectedIndex` is refused (its request
   reaches `stored` along two paths, `cells-request-reaches-its-source-twice`);
   the actions' requests go through.
-- `animationMode` is read as a literal, and `currentAnimationDirection`
-  is the number `direction` (1 increasing, 0 decreasing), not a text.
+- `animationMode` is a setting read in the tick (ADR 0089), a literal or
+  a reference to a text; `currentAnimationDirection` is the text the
+  current core shows, following the mode until a run turns `direction`
+  (1 increasing, 0 decreasing; CORE-REQUESTS row 88).
 - `type="math"` is refused (`cells-unsupported`).

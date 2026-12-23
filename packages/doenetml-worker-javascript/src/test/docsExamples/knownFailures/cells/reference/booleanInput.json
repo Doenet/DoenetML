@@ -3,10 +3,6 @@
         "ref": "#2982",
         "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <circle> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/booleanInput.mdx#945052cfb5": {
-        "ref": "#2984",
-        "reason": "cells-unknown-prop: component 'CheckMe' has no prop 'prefill'"
-    },
     "reference/booleanInput.mdx#ca83a4bd1b": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'bi' has no prop 'text'"
