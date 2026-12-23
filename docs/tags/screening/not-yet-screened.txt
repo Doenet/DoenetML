@@ -7,7 +7,6 @@
 baseComponent/arrayFreshness.test.ts
 baseComponent/baseComponentProperties.test.ts
 baseComponent/blockerLedger.test.ts
-baseComponent/compositeCommas.test.tsx
 baseComponent/doenetMLtext.test.ts
 baseComponent/essentialMathReload.test.ts
 baseComponent/lazyStateVariables.test.ts
@@ -138,7 +137,6 @@ tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
 tagSpecific/listOfObjects.test.ts
-tagSpecific/listSeparation.test.ts
 tagSpecific/listTypeNames.test.ts
 tagSpecific/listcomponentpointlists.test.ts
 tagSpecific/listentrytargets.test.ts

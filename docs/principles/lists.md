@@ -708,6 +708,182 @@ doenetML: |
 expect: { shows: "1 2 a a" }
 ```
 
+```yaml case
+name: a group with asList puts commas between its items, the innermost tag deciding, a group or an iteration inside is one item, in what is shown and in the text
+doenetML: |
+    <p name="a"><list>1 2 3 4</list>|<list>1</list>|Values: <list>1 2</list>.</p>
+    <p name="b"><group asList><number>1</number><number>2</number></group>|<group><number>1</number><number>2</number></group>|<group asList="false"><list>1 2 3</list></group>|<group asList><list asList="false">1 2 3</list></group></p>
+    <p name="c"><group asList><group><number>1</number><number>2</number></group><number>3</number></group>|<group asList><group asList><number>1</number><number>2</number></group><group asList><number>3</number><number>4</number></group></group></p>
+    <p name="d"><repeatForSequence from="1" to="2" valueName="v"><list>$v 9</list></repeatForSequence>|<repeatForSequence asList="false" from="1" to="3" valueName="v"><number>$v</number></repeatForSequence></p>
+expect:
+    shows: "1, 2, 3, 4|1|Values: 1, 2. 1, 2|12|1, 2, 3|123 12, 3|1, 2, 3, 4 1, 9, 2, 9|123"
+    references:
+        - { ref: $a.text, value: "1, 2, 3, 4|1|Values: 1, 2." }
+        - { ref: $b.text, value: "1, 2|12|1, 2, 3|123" }
+        - { ref: $c.text, value: "12, 3|1, 2, 3, 4" }
+        - { ref: $d.text, value: "1, 9, 2, 9|123" }
+    diagnostics:
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'after the load: no warning at "asList"'
+            - 'after the load: no warning at "asList=\"false\""'
+    cells:
+        ref: "#2957, #3837"
+        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        fails:
+            - 'after the load: $b.text is'
+            - 'after the load: $c.text is'
+            - 'after the load: $d.text is'
+            - 'after the load: no warning at "asList"'
+            - 'after the load: no warning at "asList=\"false\""'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\"><group asList><number>1</number><number>2</number></group>|<group><number>1</number>'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><number>1</number><number>2</number></group>"'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList=\"false\"><list>1 2 3</list></group>"'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><list asList=\"false\">1 2 3</list></group>"'
+            - 'after the load: unexpected warning doenet-w0108 at "<list asList=\"false\">1 2 3</list>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\"><group asList><group><number>1</number><number>2</number></group><number>3</number>'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><group><number>1</number><number>2</number></group><number>3</number></group>"'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><group asList><number>1</number><number>2</number></group><group asList><number>'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><number>3</number><number>4</number></group>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"d\"><repeatForSequence from=\"1\" to=\"2\" valueName=\"v\"><list>$v 9</list>'
+            - 'after the load: unexpected warning doenet-w0108 at "<repeatForSequence asList=\"false\" from=\"1\" to=\"3\" valueName=\"v\"><number>$v</number>'
+```
+
+```yaml case
+name: an empty item, an empty reference, a blank group and a hidden item are skipped, a reference with items is one item, and a hidden list shows nothing, in what is shown and in the text
+doenetML: |
+    <setup><sequence name="s" length="0"/><sequence name="s2" length="0"/><sequence name="s3" from="7" to="8"/></setup>
+    <p name="a"><group asList><number>1</number><sequence length="0"/><number>2</number></group>|<group asList><sequence length="0"/><number>1</number><number>2</number></group>|<group asList><number>1</number><number>2</number><sequence length="0"/></group></p>
+    <p name="b"><group asList><number hide>1</number><number>2</number><number>3</number></group>|<list hide>1 2 3</list>after</p>
+    <p name="c"><group asList><number>1</number> <number>2</number> $s $s2 <number>3</number></group>|<group asList><number>1</number><group> </group><number>2</number></group>|<group asList><number>1</number> <number>2</number> $s3 <number>3</number></group>|<group asList><number>1</number> <number>2</number> <number>3</number></group></p>
+expect:
+    shows: "1, 2|1, 2|1, 2 2, 3|after 1, 2, 3|1, 2|1, 2, 7, 8, 3|1, 2, 3"
+    references:
+        - { ref: $a.text, value: "1, 2|1, 2|1, 2" }
+        - { ref: $b.text, value: "2, 3|after" }
+        - { ref: $c.text, value: "1, 2, 3|1, 2|1, 2, 7, 8, 3|1, 2, 3" }
+    diagnostics:
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'after the load: no warning at "asList"'
+    cells:
+        ref: "#2957, #3837"
+        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        fails:
+            - 'after the load: $a.text is'
+            - 'after the load: $b.text is'
+            - 'after the load: $c.text is'
+            - 'after the load: no warning at "asList"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"a\"><group asList><number>1</number><sequence length=\"0\"/><number>2</number></group>'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><number>1</number><sequence length=\"0\"/><number>2</number></group>"'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><sequence length=\"0\"/><number>1</number><number>2</number></group>"'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><number>1</number><number>2</number><sequence length=\"0\"/></group>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\"><group asList><number hide>1</number><number>2</number><number>3</number></group>'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><number hide>1</number><number>2</number><number>3</number></group>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\"><group asList><number>1</number> <number>2</number> $s $s2 <number>3</number></group>'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><number>1</number> <number>2</number> $s $s2 <number>3</number></group>"'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><number>1</number><group> </group><number>2</number></group>"'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><number>1</number> <number>2</number> $s3 <number>3</number></group>"'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><number>1</number> <number>2</number> <number>3</number></group>"'
+```
+
+```yaml case
+name: a display math among the items turns a group's commas off, wherever the group is, and a list inside keeps its own, in what is shown and in the text
+doenetML: |
+    <p name="a"><group asList><number>1</number><number>2</number><me>x</me></group></p>
+    <p name="b"><group asList><list>1 2</list><me>x</me></group></p>
+    <p name="c">lead <group asList><list>1 2</list><me>x</me></group></p>
+expect:
+    shows: "12x 1, 2x lead 1, 2x"
+    references:
+        - { ref: $a.text, value: "12x" }
+        - { ref: $b.text, value: "1, 2x" }
+        - { ref: $c.text, value: "lead 1, 2x" }
+    diagnostics:
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'after the load: no warning at "asList"'
+    cells:
+        ref: "#2957, #3837"
+        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        fails:
+            - 'after the load: $a.text is'
+            - 'after the load: $b.text is'
+            - 'after the load: $c.text is'
+            - 'after the load: no warning at "asList"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"a\"><group asList><number>1</number><number>2</number><me>x</me></group></p>"'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><number>1</number><number>2</number><me>x</me></group>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\"><group asList><list>1 2</list><me>x</me></group></p>"'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><list>1 2</list><me>x</me></group>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\">lead <group asList><list>1 2</list><me>x</me></group></p>"'
+```
+
+```yaml case
+name: a reference to a list, an extend of it, a reference to a repeat, to an iteration, to one holding a repeat and to a group keep their commas, as does a list operator in a group, in what is shown and in the text
+doenetML: |
+    <setup><list name="nl">1 2 3</list><list name="nl4">1 2 3 4</list><repeatForSequence name="r" from="1" to="2">$nl4</repeatForSequence>
+    <repeatForSequence from="1" to="2" name="rr" valueName="x"><repeatForSequence from="5" to="7" step="2" valueName="y"><number>$x+$y</number></repeatForSequence></repeatForSequence>
+    <group name="g"><list>1 2 3</list></group><list name="nl3">3 1 2</list><cumulativeSum name="cs">$nl3</cumulativeSum></setup>
+    <p name="a">$nl|<list extend="$nl"/>|$nl $nl</p>
+    <p name="b">$r|$r[1]|$rr[1]</p>
+    <p name="c">$g|<group extend="$g"/>|<list extend="$cs"/>|<group asList><differences>1 4 9</differences> <text>x</text></group></p>
+expect:
+    shows: "1, 2, 3|1, 2, 3|1, 2, 3 1, 2, 3 1, 2, 3, 4, 1, 2, 3, 4|1, 2, 3, 4|6, 8 1, 2, 3|1, 2, 3|3, 4, 6|3, 5, x"
+    references:
+        - { ref: $a.text, value: "1, 2, 3|1, 2, 3|1, 2, 3 1, 2, 3" }
+        - { ref: $b.text, value: "1, 2, 3, 4, 1, 2, 3, 4|1, 2, 3, 4|6, 8" }
+        - { ref: $c.text, value: "1, 2, 3|1, 2, 3|3, 4, 6|3, 5, x" }
+    diagnostics:
+        - { level: warning, marks: asList, code: doenet-w0108 }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'after the load: no warning at "asList"'
+    cells:
+        ref: "#2957, #3837, #4689"
+        reason: "the deprecation warning marks the whole tag; a paragraph holding a list has no text; a reference to an iteration holding a repeat is refused"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: $b.text is'
+            - 'after the load: $c.text is'
+            - 'after the load: no warning at "asList"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\">$r|$r[1]|$rr[1]</p>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "$rr[1]"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\">$g|<group extend=\"$g\"/>|<list extend=\"$cs\"/>|<group asList><differences>'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><differences>1 4 9</differences> <text>x</text></group>"'
+```
+
 ### LISTS-1.2: a list is read, shown and indexed as its entries
 
 **Rule.** Any tag that reads a list reads one child per entry, whether the list is written, a
@@ -4895,6 +5071,245 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-math at "<list type=\"point\" name=\"pl\">( $x 2</list>"'
 ```
 
+```yaml case
+name: with commas, an empty entry in a list of maths is a blank, and brackets keep a function's arguments together with either separator
+doenetML: |
+    <p><list name="a">f(x, y) z</list>|<list name="b">f(x, y), z</list>|<list name="c">a,</list>|<list name="d">a,,b</list>|<list name="e">a , b</list></p>
+    <p>$a.numItems $b.numItems $c.numItems $d.numItems $e.numItems</p>
+expect: { shows: "f(x, y), z|f(x, y), z|a, ＿|a, ＿, b|a, b 2 2 2 3 2" }
+```
+
+```yaml case
+name: lists of numbers, texts and booleans are split by the same rule, and brackets keep a text entry together
+doenetML: |
+    <p><list type="number" name="n">1 + 1, 3</list>|<list type="number" name="n2">1,2</list>|<list type="number" name="n3">1 2 3</list>|<list type="text" name="t">hello world, goodbye</list>|<list type="text" name="t3">a b c</list>|<list type="text" name="t2">f(a, b) g</list>|<list type="boolean" name="b">true, false</list></p>
+    <p>$n.numItems $n2.numItems $n3.numItems $t.numItems $t[1]|$t3.numItems $t2.numItems $t2[1]|$b.numItems</p>
+expect:
+    shows: "2, 3|1, 2|1, 2, 3|hello world, goodbye|a, b, c|f(a, b), g|true, false 2 2 3 2 hello world|3 2 f(a, b)|2"
+    diagnostics:
+        - { level: info, marks: '<list type="text" name="t2">f(a, b) g</list>', code: doenet-i0065 }
+expectedFailures:
+    cells:
+        ref: "#4653"
+        reason: "no info for a text entry holding a comma"
+        fails:
+            - 'after the load: no info at "<list type=\"text\" name=\"t2\">f(a, b) g</list>"'
+```
+
+```yaml case
+name: lists of points, vectors and intervals take either separator, and brackets keep an entry with a character outside the basic plane together
+doenetML: |
+    <p><list type="point" name="a">(1, 2), (3, 4)</list>|<list type="point" name="b">(1, 2) (3, 4)</list>|<list type="vector" name="c">(1, 2), (3, 4)</list>|<list type="interval" name="d">(1, 2], [3, 4)</list>|<list type="interval" name="e">(1, 2] [3, 4)</list>|<list type="text" name="f">[😀 a] b</list></p>
+    <p>$a.numItems $b.numItems $c.numItems $d.numItems $e.numItems $f.numItems</p>
+expect: { shows: "(1, 2), (3, 4)|(1, 2), (3, 4)|(1, 2), (3, 4)|(1, 2], [3, 4)|(1, 2], [3, 4)|[😀 a], b 2 2 2 2 2 2" }
+expectedFailures:
+    cells:
+        ref: "#3445"
+        reason: "unsupported: a <list type=\"vector\">"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"vector\" name=\"c\">(1, 2), (3, 4)</list>"'
+```
+
+```yaml case
+name: a comma in a referenced list's value doesn't choose commas, and a reference written inside an entry is part of it
+doenetML: |
+    <math name="a">3</math><list name="l">1, 2</list>
+    <p><list name="m">2$a + 1, y</list>|<list name="r">$l z</list> $m.numItems $r.numItems</p>
+expect: { shows: "3 1, 2 2 3 + 1, y|1, 2, z 2 3" }
+```
+
+```yaml case
+name: a repeat's for and a function's variables are split by the same rule
+doenetML: |
+    <p><repeat for="1, 2, 3" valueName="v">[$v]</repeat>|<repeat for="1 2 3" valueName="v">[$v]</repeat>|<repeat for="x + 1, y" valueName="v">[$v]</repeat></p>
+    <setup><function name="f" variables="x, y">x - y</function></setup>
+    <p>$f.numInputs $$f(2, 3)</p>
+expect: { shows: "[1], [2], [3]|[1], [2], [3]|[x + 1], [y] 2 -1" }
+expectedFailures:
+    cells:
+        ref: "#4687"
+        reason: "variables separated by a comma: `x,` is read as a variable, with a warning"
+        fails:
+            - 'after the load: unexpected warning cells-bad-variable at "<function name=\"f\" variables=\"x, y\">x - y</function>"'
+```
+
+```yaml case
+name: a select's text options are split by the same rule
+variants: [1, 2]
+doenetML: |
+    <setup><text name="hw">hello world</text></setup>
+    <p><select name="s1" numToSelect="3">x + 1, y, z</select>|<select name="s2" numToSelect="2" type="text">hello world, goodbye</select></p>
+    <p><boolean>$s1[1] + $s1[2] + $s1[3] = x + 1 + y + z</boolean> <boolean>$s2[1] = $hw or $s2[2] = $hw</boolean></p>
+expect: { shows: "«a», «b», «c»|«d», «e» true true" }
+```
+
+```yaml case
+name: a copy of a sort that writes type text cuts the sort's text by the rule again
+doenetML: |
+    <p><sort name="s" type="text">b a, c</sort>|<sort copy="$s" type="text" />|<sort name="m">3 + 1, 2, 10</sort>|<sort copy="$m" type="text" /></p>
+expect: { shows: "b a, c|b a, c|2, 3 + 1, 10|10, 2, 3 + 1" }
+expectedFailures:
+    cells:
+        ref: "#4535"
+        reason: "the pieces of a sort of maths are evaluated: 2, 4, 10"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: a copy of a sort that writes type text converts a number the sort holds to text
+doenetML: |
+    <number name="x">5</number>
+    <p><sort name="r">10 $x (1 + 2) 3</sort>|<sort copy="$r" type="text" /></p>
+expect: { shows: "5 1 + 2, 3, 5, 10|(1 + 2), 10, 3, 5" }
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "type text doesn't convert the number, which sorts first: 5, (1 + 2), 10, 3"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#4535, #4392"
+        reason: "the pieces of a sort of maths are evaluated (3, 3, 5, 10); type text doesn't convert the number: e0076"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0076 at "<sort copy=\"$r\" type=\"text\" />"'
+```
+
+```yaml case
+name: a side by side's widths take either separator
+doenetML: |
+    <sideBySide name="a" widths="30%, 70%"><p>a</p><p>b</p></sideBySide>
+    <sideBySide name="b" widths="30% 70%"><p>c</p><p>d</p></sideBySide>
+expect: { shows: "a b c d", renders: { a: { widths: [30, 70] }, b: { widths: [30, 70] } } }
+expectedFailures:
+    cells:
+        ref: "#4688"
+        reason: "widths separated by a comma are a warning that absolute widths aren't implemented"
+        fails:
+            - 'after the load: unexpected warning doenet-w0018 at "<sideBySide name=\"a\" widths=\"30%, 70%\"><p>a</p><p>b</p></sideBySide>"'
+```
+
+```yaml case
+name: unbalanced brackets among an operator's operands and in bezierControls are ignored, with a warning at the tag, and a list of tuples reads its text with them ignored
+doenetML: |
+    <setup><sum>1 2)</sum><and>true (false</and></setup>
+    <graph><curve through="(0,0) (1,1) (2,0)"><bezierControls>(1, 1) (2, 2</bezierControls></curve></graph>
+    <list name="l">(1, 2) (3, 4</list><p>$l.numItems</p>
+expect:
+    shows: "[graph: curve] ＿, ＿, 4 3"
+    diagnostics:
+        - { level: warning, marks: '<sum>1 2)</sum>', quotes: ["<sum>"], code: doenet-i0058 }
+        - { level: warning, marks: '<and>true (false</and>', quotes: ["<and>"], code: doenet-i0058 }
+        - { level: warning, marks: '<bezierControls>(1, 1) (2, 2</bezierControls>', quotes: ["<bezierControls>"], code: doenet-i0058 }
+        - { level: warning, marks: '<list name="l">(1, 2) (3, 4</list>', quotes: ["<list>"], code: doenet-i0058 }
+expectedFailures:
+    cells:
+        ref: "#4691"
+        reason: "an operator's operands with unbalanced brackets are refused, and bezierControls give no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<sum>1 2)</sum>"'
+            - 'after the load: no warning at "<and>true (false</and>"'
+            - 'after the load: no warning at "<bezierControls>(1, 1) (2, 2</bezierControls>"'
+            - 'after the load: unexpected error cells-bad-math at "<sum>1 2)</sum>"'
+            - 'after the load: unexpected error cells-unsupported at "<and>true (false</and>"'
+```
+
+```yaml case
+name: unbalanced brackets in a list attribute are ignored, with a warning at it, an info in variant names, and a value they leave unusable is an error at it
+doenetML: |
+    <variantControl uniqueVariants="false" numVariants="2" variantNames="(a b" />
+    <graph name="g1" grid="(1 2" />
+    <graph name="g2" grid="1, (2" />
+    <function minima="(1, 2) (3, 4" />
+    <selectFromSequence from="1" to="3" numToSelect="2" excludeCombinations="(1 2) (2 1" />
+    <selectPrimeNumbers from="1" to="10" numToSelect="2" excludeCombinations="(2 3) (3 2" />
+expect:
+    renders: { g1: { grid: none }, g2: { grid: none } }
+    diagnostics:
+        - { level: info, marks: 'variantNames="(a b"', quotes: ["<variantControl>"], code: doenet-i0058 }
+        - { level: warning, marks: 'grid="(1 2"', quotes: ["<graph>"], code: doenet-i0058 }
+        - { level: error, marks: 'grid="(1 2"' }
+        - { level: warning, marks: 'grid="1, (2"', quotes: ["<graph>"], code: doenet-i0058 }
+        - { level: error, marks: 'grid="1, (2"' }
+        - { level: warning, marks: 'minima="(1, 2) (3, 4"', quotes: ["<function>"], code: doenet-i0058 }
+        - { level: error, marks: 'minima="(1, 2) (3, 4"' }
+        - { level: warning, marks: 'excludeCombinations="(1 2) (2 1"', quotes: ["<selectFromSequence>"], code: doenet-i0058 }
+        - { level: error, marks: 'excludeCombinations="(1 2) (2 1"' }
+        - { level: warning, marks: 'excludeCombinations="(2 3) (3 2"', quotes: ["<selectPrimeNumbers>"], code: doenet-i0058 }
+        - { level: error, marks: 'excludeCombinations="(2 3) (3 2"' }
+expectedFailures:
+    js:
+        ref: "#3072, #4690"
+        reason: "a value the brackets leave unusable is a warning, not an error, and a grid's two warnings are at the whole graph"
+        fails:
+            - 'after the load: no warning at "grid=\"(1 2\""'
+            - 'after the load: no error at "grid=\"(1 2\""'
+            - 'after the load: no warning at "grid=\"1, (2\""'
+            - 'after the load: no error at "grid=\"1, (2\""'
+            - 'after the load: no error at "minima=\"(1, 2) (3, 4\""'
+            - 'after the load: no error at "excludeCombinations=\"(1 2) (2 1\""'
+            - 'after the load: no error at "excludeCombinations=\"(2 3) (3 2\""'
+            - 'after the load: unexpected warning doenet-i0058 at "<graph name=\"g1\" grid=\"(1 2\" />"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g1\" grid=\"(1 2\" />"'
+            - 'after the load: unexpected warning doenet-i0058 at "<graph name=\"g2\" grid=\"1, (2\" />"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"1, (2\" />"'
+            - 'after the load: unexpected warning doenet-w0106 at "minima=\"(1, 2) (3, 4\""'
+            - 'after the load: unexpected warning doenet-w0106 at "excludeCombinations=\"(1 2) (2 1\""'
+            - 'after the load: unexpected warning doenet-w0106 at "excludeCombinations=\"(2 3) (3 2\""'
+    cells:
+        ref: "#3072, #4691"
+        reason: "no diagnostic for unbalanced brackets in an attribute; an unusable grid is a warning at the whole graph, and minima an error at the whole function"
+        fails:
+            - 'after the load: no info at "variantNames=\"(a b\""'
+            - 'after the load: no warning at "grid=\"(1 2\""'
+            - 'after the load: no error at "grid=\"(1 2\""'
+            - 'after the load: no warning at "grid=\"1, (2\""'
+            - 'after the load: no error at "grid=\"1, (2\""'
+            - 'after the load: no warning at "minima=\"(1, 2) (3, 4\""'
+            - 'after the load: no error at "minima=\"(1, 2) (3, 4\""'
+            - 'after the load: no warning at "excludeCombinations=\"(1 2) (2 1\""'
+            - 'after the load: no warning at "excludeCombinations=\"(2 3) (3 2\""'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g1\" grid=\"(1 2\" />"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"1, (2\" />"'
+            - 'after the load: unexpected error cells-bad-math at "<function minima=\"(1, 2) (3, 4\" />"'
+```
+
+```yaml case
+name: unbalanced brackets in a select's options and a repeat's for are an info for texts and a warning for maths
+doenetML: |
+    <p><select name="s" numToSelect="2" type="text">a) b, c</select>|<repeat for="(1, 2" valueName="v" type="text">[$v]</repeat></p>
+    <p><select name="t" numToSelect="2">(a b</select>|<repeat for="(1, 2" valueName="v">[$v]</repeat></p>
+expect:
+    shows: "«a», «b»|[(1], [2] «c», «d»|[＿], [2]"
+    diagnostics:
+        - { level: info, marks: '<select name="s" numToSelect="2" type="text">a) b, c</select>', quotes: ["<select>"], code: doenet-i0058 }
+        - { level: info, marks: 'for="(1, 2"', quotes: ["<repeat>"], code: doenet-i0058 }
+        - { level: warning, marks: '<select name="t" numToSelect="2">(a b</select>', quotes: ["<select>"], code: doenet-i0058 }
+        - { level: warning, marks: 'for="(1, 2"', quotes: ["<repeat>"], code: doenet-i0058 }
+expectedFailures:
+    cells:
+        ref: "#4691"
+        reason: "a select of maths adds a parse warning at the piece, and a repeat's for of maths is refused"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected warning cells-bad-math at "(a"'
+            - 'after the load: unexpected error cells-bad-math at "<repeat for=\"(1, 2\" valueName=\"v\">[$v]</repeat>"'
+```
+
+```yaml case
+name: a copy and an extend of a list of texts, and a paragraph's extend and copy, split it as the list does
+doenetML: |
+    <p name="p1"><list type="text" name="t"><text>x</text>, hello world</list></p>
+    <p><list name="t2" copy="$t" />|<list name="t3" extend="$t" /></p>
+    <p name="p2" extend="$p1" />
+    <p name="p3" copy="$p2" />
+    <p>$t.numItems $t2.numItems $t3.numItems $p2.t.numItems $p3.t.numItems|$t2[2]|$t3[2]|$p2.t[2]|$p3.t[2]</p>
+expect: { shows: "x, hello world x, hello world|x, hello world x, hello world x, hello world 2 2 2 2 2|hello world|hello world|hello world|hello world" }
+```
+
 ### LISTS-1.7: a math is one value; several values are a `<list>`
 
 **Rule.** A `<math>` holds one value. Text read as one value (the content of `<math>`, `<number>`
@@ -5897,6 +6312,33 @@ expectedFailures:
             - 'no warning at "$l"'
             - 'unexpected error cells-arity-mismatch at "<mathInput name=\"mi\">$l</mathInput>"'
             - 'unexpected error cells-arity-mismatch at "<mathInput name=\"mi2\" bindValueTo=\"$l\"/>"'
+```
+
+```yaml case
+name: a list written in a math, alone, beside text, beside a component or between two sums, is a blank with a warning; in brackets with spaces it is its items
+doenetML: |
+    <p><math><list>1 2</list></math>|<math>( <list>1 2</list> )</math>|<math>3 <list>1 2</list></math>|<math><number>3</number> <list>1 2</list></math>|<math><list>1 2</list> <number>3</number></math>|<math>3 + <list>1 2</list> + 4</math></p>
+expect:
+    shows: "＿|(1, 2)|3 ＿|3 ＿|＿ 3|3 + ＿ + 4"
+    diagnostics:
+        - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
+        - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
+        - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
+        - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
+        - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4315"
+        reason: "a list tag written in a math is refused"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<list>1 2</list>"'
+            - 'after the load: unexpected error cells-unsupported at "<math><list>1 2</list></math>"'
+            - 'after the load: unexpected error cells-unsupported at "<math>( <list>1 2</list> )</math>"'
+            - 'after the load: unexpected error cells-unsupported at "<math>3 <list>1 2</list></math>"'
+            - 'after the load: unexpected error cells-unsupported at "<math><number>3</number> <list>1 2</list></math>"'
+            - 'after the load: unexpected error cells-unsupported at "<math><list>1 2</list> <number>3</number></math>"'
+            - 'after the load: unexpected error cells-unsupported at "<math>3 + <list>1 2</list> + 4</math>"'
 ```
 
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
