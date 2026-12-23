@@ -1871,28 +1871,6 @@ steps:
               s: { kind: spreadsheet, rows: [["1", "3"], [c, "2"]] }
               t: { kind: spreadsheet, rows: [["1", "3"], [c, "2"]] }
               u: { kind: spreadsheet, rows: [[c, "2", "3"], ["1", "", "2"]] }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "what is typed into a cell that extends a place of a spreadsheet is dropped: it doesn't reach the place"
-        fails:
-            - "after step 1 (typeCell): renders s: rows[1][1] is"
-            - "after step 1 (typeCell): renders t: rows[1][1] is"
-            - "after step 1 (typeCell): renders u: rows[2][1] is"
-            - "after step 2 (typeCell): renders s: rows[1][1] is"
-            - "after step 2 (typeCell): renders s: rows[2][2] is"
-            - "after step 2 (typeCell): renders t: rows[1][1] is"
-            - "after step 2 (typeCell): renders t: rows[2][2] is"
-            - "after step 2 (typeCell): renders u: rows[1][2] is"
-            - "after step 2 (typeCell): renders u: rows[2][1] is"
-            - "after step 2 (typeCell): renders u: rows[2][3] is"
-            - "after step 3 (typeCell): renders s: rows[1][1] is"
-            - "after step 3 (typeCell): renders s: rows[2][2] is"
-            - "after step 3 (typeCell): renders t: rows[1][1] is"
-            - "after step 3 (typeCell): renders t: rows[2][2] is"
-            - "after step 3 (typeCell): renders u: rows[1][2] is"
-            - "after step 3 (typeCell): renders u: rows[2][1] is"
-            - "after step 3 (typeCell): renders u: rows[2][3] is"
 ```
 
 ```yaml case
@@ -1917,27 +1895,6 @@ steps:
     - { do: typeCell, name: v, cell: B4, value: q, expect: { renders: { s: { kind: spreadsheet, rows: [[p, q], ["", ""]] } } } }
     - { do: typeCell, name: v, cell: E2, value: r, expect: { renders: { s: { kind: spreadsheet, rows: [[p, q], ["", r]] } } } }
     - { do: typeCell, name: s, cell: A2, value: w, expect: { renders: { v: { kind: spreadsheet, rows: [["", "", "", "", q], ["", p, q, "", r], ["", w, r, "", ""], [p, q, "", "", ""], [w, r, "", "", ""]] } } } }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "what is typed into a cell that extends a place of a spreadsheet is dropped: it doesn't reach the place"
-        fails:
-            - "after step 1 (typeCell): renders s: rows[1][1] is"
-            - "after step 1 (typeCell): renders v: rows[2][2] is"
-            - "after step 1 (typeCell): renders v: rows[4][1] is"
-            - "after step 2 (typeCell): renders s: rows[1][1] is"
-            - "after step 2 (typeCell): renders s: rows[1][2] is"
-            - "after step 3 (typeCell): renders s: rows[1][1] is"
-            - "after step 3 (typeCell): renders s: rows[1][2] is"
-            - "after step 3 (typeCell): renders s: rows[2][2] is"
-            - "after step 4 (typeCell): renders v: rows[1][5] is"
-            - "after step 4 (typeCell): renders v: rows[2][2] is"
-            - "after step 4 (typeCell): renders v: rows[2][3] is"
-            - "after step 4 (typeCell): renders v: rows[2][5] is"
-            - "after step 4 (typeCell): renders v: rows[3][3] is"
-            - "after step 4 (typeCell): renders v: rows[4][1] is"
-            - "after step 4 (typeCell): renders v: rows[4][2] is"
-            - "after step 4 (typeCell): renders v: rows[5][2] is"
 ```
 
 ```yaml case
