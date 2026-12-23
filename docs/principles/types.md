@@ -1578,7 +1578,6 @@ expect:
         - { level: warning, marks: '<tally categories="x ＿">x ＿ x²</tally>' }
         - { level: warning, marks: '<tally type="math" categories="＿ x²">＿</tally>' }
         - { level: warning, marks: '<tally categories="x²">＿ $e</tally>' }
-        - { level: warning, marks: '<searchSorted target="x²">1 ＿ ＿</searchSorted>' }
         - { level: warning, marks: 'target="x²"' }
         - { level: warning, marks: '<searchSorted target="1" side="right">1 1 x²</searchSorted>' }
         - { level: warning, marks: '<sort>x² 1 ＿ a</sort>' }
@@ -1617,7 +1616,6 @@ steps:
               - { level: warning, marks: '<tally categories="x ＿">x ＿ x²</tally>' }
               - { level: warning, marks: '<tally type="math" categories="＿ x²">＿</tally>' }
               - { level: warning, marks: '<tally categories="x²">＿ $e</tally>' }
-              - { level: warning, marks: '<searchSorted target="x²">1 ＿ ＿</searchSorted>' }
               - { level: warning, marks: 'target="x²"' }
               - { level: warning, marks: '<searchSorted target="1" side="right">1 1 x²</searchSorted>' }
               - { level: warning, marks: '<sort>x² 1 ＿ a</sort>' }
@@ -1644,7 +1642,6 @@ expectedFailures:
             - 'after the load: no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
             - 'after the load: no warning at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
             - 'after the load: no warning at "<tally categories=\"x²\">＿ $e</tally>"'
-            - 'after the load: no warning at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
             - 'after the load: no warning at "<searchSorted target=\"1\" side=\"right\">1 1 x²</searchSorted>"'
             - 'after the load: no warning at "<sort>x² 1 ＿ a</sort>"'
             - 'after the load: no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
@@ -1656,7 +1653,6 @@ expectedFailures:
             - 'after step 1 (reload): no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
             - 'after step 1 (reload): no warning at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
             - 'after step 1 (reload): no warning at "<tally categories=\"x²\">＿ $e</tally>"'
-            - 'after step 1 (reload): no warning at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
             - 'after step 1 (reload): no warning at "<searchSorted target=\"1\" side=\"right\">1 1 x²</searchSorted>"'
             - 'after step 1 (reload): no warning at "<sort>x² 1 ＿ a</sort>"'
             - 'after step 1 (reload): no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
@@ -1727,6 +1723,8 @@ expectedFailures:
             - 'after step 1 (reload): no info at "<tally categories=\"x²\">＿ $e</tally>"'
             - 'after step 1 (reload): unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
             - 'after step 1 (reload): unexpected warning doenet-w0142 at "<tally categories=\"＿ ＿\">＿</tally>"'
+            - 'after the load: unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
+            - 'after step 1 (reload): unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
 ```
 
 ---

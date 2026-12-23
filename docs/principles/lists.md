@@ -4795,7 +4795,7 @@ expect:
         - { level: warning, marks: $g, code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4534"
         reason: "unsupported: an evaluation inside a math given a group"
         fails:
             - "after the load: shows"
@@ -5438,7 +5438,7 @@ doenetML: <list name="l"><text>a</text> <list name="l2"/></list><list>$l2 <text>
 expect: { shows: a b }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4332"
         reason: "the empty list stays a list of maths: e0076"
         fails:
             - "after the load: shows"
@@ -5825,7 +5825,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
+        ref: "#4631"
         reason: "no error"
         fails:
             - "after the load: shows"
@@ -7300,7 +7300,8 @@ expectedFailures:
 `<indexOf>` the place of the target among the items, both counted from 1. A target that has no
 place gives `0`: for `<indexOf>`, one that isn't among the items; for `<searchSorted>`, one that
 takes no part in the ordering, such as a symbol among numbers. A `<searchSorted>` target written in
-the DoenetML that can never have a place is a warning at load, at `target`.
+the DoenetML that can never have a place is a warning at load, at `target`. A target that doesn't parse
+(TYPES-2.6) has only that warning: having no place follows from the one cause (DIAGNOSTICS-2.4).
 
 **Examples.**
 
