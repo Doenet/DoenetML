@@ -638,6 +638,29 @@ spec! {
         expect { "a.credit" = 1 }
     }
 
+    // An award's own caseInsensitiveMatch, over its answer's
+    // (reference/award.mdx).
+    case "caseInsensitiveMatch on an award of a text answer" {
+        doenet r#"<answer name="a" type="text"><award>tTkLp</award></answer>
+                  <answer name="b" type="text"><award caseInsensitiveMatch>ttklp</award></answer>
+                  <answer name="c" type="text" caseInsensitiveMatch><award caseInsensitiveMatch="false">ttklp</award></answer>"#;
+        request { "a[1].value" = "ttklp", "b[1].value" = "TTKLP", "c[1].value" = "TTKLP" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        expect { "a.credit" = 0, "b.credit" = 1, "c.credit" = 0 }
+        request { "a[1].value" = "tTkLp" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+        diagnostics []
+    }
+
+    // A math answer's match without regard to case is not modelled.
+    case "caseInsensitiveMatch on an award of a math answer is refused" {
+        doenet r#"<answer name="c"><award caseInsensitiveMatch>x^2</award></answer>"#;
+        diagnostics ["cells-unsupported"]
+    }
+
     case "a when may compare a text input with text" {
         doenet r#"<textInput name="ti"/>
                   <answer name="a"><award><when>$ti = rain</when></award></answer>"#;

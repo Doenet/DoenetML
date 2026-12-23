@@ -7,7 +7,7 @@
 
 use super::{PlanCtx, Planner, Planning};
 use crate::compile::*;
-use crate::components::{AttrKind, ChildrenKind};
+use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
 
 /// Planning, copies: `extend` with a prop path, container copies, clones, and
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
@@ -453,6 +453,30 @@ impl<'a> Planning<'a> {
             .counted
             .is_some_and(|c| matches!(c.counter, crate::components::Counter::Figures));
         if extend.is_some() && own_attrs.is_empty() && !has_children && bare && !own_number {
+            self.plan_bare_copy(t, e);
+            return Ok(());
+        }
+        // An extend that writes only `fixed` or `fixLocation`, as true,
+        // and no children: a bare copy, held (#4557). It is its referent
+        // again, so it follows it; its hold copies what it aliases
+        // (`holds`), so a change through it is refused, and one to its
+        // referent is not. Its flags are constants, which a copy built
+        // whole from its referent keeps: so only where no reference names
+        // the flag, which none could then set (ATTRIBUTES-2.4).
+        if extend.is_some_and(|p| self.extend_referent(t, p).is_some())
+            && !has_children
+            && bare
+            && !own_number
+            && !own_attrs.is_empty()
+            && own_attrs.iter().all(|o| {
+                (o.eq_ignore_ascii_case("fixed") || o.eq_ignore_ascii_case("fixLocation"))
+                    && self.rd.attr_flag(el, o)
+                    && HOLD_PROPS
+                        .iter()
+                        .position(|h| h.eq_ignore_ascii_case(o))
+                        .is_some_and(|k| !self.flags_named[k])
+            })
+        {
             self.plan_bare_copy(t, e);
             return Ok(());
         }

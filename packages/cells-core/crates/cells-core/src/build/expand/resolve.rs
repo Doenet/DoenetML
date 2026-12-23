@@ -31,9 +31,16 @@ impl<'c> Builder<'c> {
                 // One math whose tuple is known only as the document runs
                 // (a math input, an entry an input chooses): its entry
                 // `j + 1` as a number, the blank past its entries (#3444).
-                if let &[slot] = targets.as_slice()
-                    && let Some(expr) = self.math_target(slot)
-                {
+                // A text is the math it writes, parsed in the tick, as a
+                // `<point>` reads it (CORE-REQUESTS row 152).
+                let one = match *targets.as_slice() {
+                    [slot] if self.value_type(slot) == ValueType::Text => {
+                        Some(self.op_slot(OpSpec::Sym(SymKind::TextAsMath), &[slot], scope))
+                    }
+                    [slot] => self.math_target(slot),
+                    _ => None,
+                };
+                if let Some(expr) = one {
                     let k = self.const_slot(f64::from(j) + 1.0);
                     let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, k], scope);
                     self.typed_slots.push((s, ValueType::Math));
@@ -49,6 +56,17 @@ impl<'c> Builder<'c> {
                     });
                 }
                 targets[j as usize]
+            }
+            Arg::Ref(p, Sel::Dims) => {
+                let targets = self.resolve_ref(p, scope, Some(2))?;
+                // One math whose tuple is known only as the document runs:
+                // its count, as the template graph has it.
+                if let &[slot] = targets.as_slice()
+                    && let Some(expr) = self.math_target(slot)
+                {
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Count), &[expr], scope));
+                }
+                self.const_slot(targets.len() as f64)
             }
             Arg::Ref(p, Sel::Item(i, j)) => {
                 let items = self.resolve_items(p, scope)?;

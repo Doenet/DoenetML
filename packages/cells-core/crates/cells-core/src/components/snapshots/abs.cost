@@ -7,3 +7,4 @@ a copy shares its value: cells 8 · essential 0 · constant 8 · instrs 0 · com
 over a constant it evaluates; over a number literal it stays numeric: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
 a math reading it over an expression reads its expression: cells 26 · essential 6 · constant 12 · instrs 8 · components 5
 it reads back as a math: cells 19 · essential 0 · constant 19 · instrs 0 · components 10
+its shape reads back as a math's: cells 28 · essential 0 · constant 28 · instrs 0 · components 12

@@ -73,6 +73,53 @@ impl Echo {
     }
 }
 
+/// The row of a shape of a math ([`MATH_SHAPED`]) named `name`.
+const fn shape_row(
+    of: &'static [ComponentType],
+    name: &'static str,
+    kind: SymKind,
+    args: &'static [&'static str],
+) -> Derived {
+    Derived {
+        of,
+        name,
+        spec: OpSpec::Sym(kind),
+        args,
+        echo: None,
+        up: None,
+    }
+}
+
+/// A math, then its number where it is lowered to one.
+const SHAPE_ARGS: &[&str] = &["expr", "value"];
+
+/// What holds one math whose shape a reference reads: a `<math>`, a math
+/// input and the operators over math.
+const MATH_SHAPED: &[ComponentType] = &[
+    ComponentType::MathInput,
+    ComponentType::Math,
+    ComponentType::Abs,
+    ComponentType::Ceil,
+    ComponentType::ConvertSetToList,
+    ComponentType::Count,
+    ComponentType::ExtractMath,
+    ComponentType::Floor,
+    ComponentType::Gcd,
+    ComponentType::Lcm,
+    ComponentType::Max,
+    ComponentType::Mean,
+    ComponentType::Median,
+    ComponentType::Min,
+    ComponentType::Mod,
+    ComponentType::Product,
+    ComponentType::Round,
+    ComponentType::SetSmallToZero,
+    ComponentType::Sign,
+    ComponentType::StandardDeviation,
+    ComponentType::Sum,
+    ComponentType::Variance,
+];
+
 /// The row of an echo of `of` named `name`.
 const fn echo(of: &'static [ComponentType], name: &'static str, default: &'static str) -> Derived {
     Derived {
@@ -536,50 +583,52 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(&[ComponentType::Point], "controlOrder", "0"),
     echo(&[ComponentType::Number], "renderAsMath", "false"),
     echo_choice(&[ComponentType::Number], "positionFromAnchor", POSITIONS),
-    // A math's size read as a matrix's (#2987): rows and columns of the
-    // value it holds, a tuple a column, anything else 1 by 1.
-    Derived {
-        of: &[ComponentType::Math],
-        name: "numRows",
-        spec: OpSpec::Sym(SymKind::MatrixSize {
+    echo_choice(&[ComponentType::Math], "positionFromAnchor", POSITIONS),
+    // A math's shape, as the current core's `mathVectorMatrixStateVariables`
+    // reads it (#2987, #2996): its entries as a list (a tuple's or a
+    // vector's, a list itself, anything else one item); how many; it as a matrix (a tuple a column, anything else
+    // 1 by 1), its rows and columns, and its size. On a `<math>`, a math
+    // input and the operators over math; one lowered to a number is that
+    // number's.
+    shape_row(MATH_SHAPED, "list", SymKind::EntriesList, SHAPE_ARGS),
+    shape_row(MATH_SHAPED, "numListItems", SymKind::Count, &["expr"]),
+    shape_row(MATH_SHAPED, "matrix", SymKind::AsMatrix, SHAPE_ARGS),
+    shape_row(
+        MATH_SHAPED,
+        "rows",
+        SymKind::MatrixLines { cols: false },
+        SHAPE_ARGS,
+    ),
+    shape_row(
+        MATH_SHAPED,
+        "columns",
+        SymKind::MatrixLines { cols: true },
+        SHAPE_ARGS,
+    ),
+    shape_row(
+        MATH_SHAPED,
+        "matrixSize",
+        SymKind::MatrixSizeList,
+        &["expr"],
+    ),
+    shape_row(
+        MATH_SHAPED,
+        "numRows",
+        SymKind::MatrixSize {
             cols: false,
             remembers: false,
-        }),
-        args: &["expr"],
-        echo: None,
-        up: None,
-    },
-    Derived {
-        of: &[ComponentType::Math],
-        name: "numColumns",
-        spec: OpSpec::Sym(SymKind::MatrixSize {
+        },
+        &["expr"],
+    ),
+    shape_row(
+        MATH_SHAPED,
+        "numColumns",
+        SymKind::MatrixSize {
             cols: true,
             remembers: false,
-        }),
-        args: &["expr"],
-        echo: None,
-        up: None,
-    },
-    echo_choice(&[ComponentType::Math], "positionFromAnchor", POSITIONS),
-    // A math input's entries as a list: a tuple's or a vector's, a list
-    // itself, anything else one item (#2996).
-    Derived {
-        of: &[ComponentType::MathInput],
-        name: "list",
-        spec: OpSpec::Sym(SymKind::EntriesList),
-        args: &["expr"],
-        echo: None,
-        up: None,
-    },
-    // A math input's value as a matrix, and its size (#2996).
-    Derived {
-        of: &[ComponentType::MathInput],
-        name: "matrix",
-        spec: OpSpec::Sym(SymKind::AsMatrix),
-        args: &["expr"],
-        echo: None,
-        up: None,
-    },
+        },
+        &["expr"],
+    ),
     // A matrix's rows and columns (CORE-REQUESTS row 73): `$A.rows[1]`
     // a matrix of one row, `$A.columns[2][2]` an entry ([`matrix_line`]).
     Derived {
@@ -594,37 +643,6 @@ pub(crate) const DERIVED: &[Derived] = &[
         of: &[ComponentType::Matrix],
         name: "columns",
         spec: OpSpec::Sym(SymKind::MatrixLines { cols: true }),
-        args: &["expr"],
-        echo: None,
-        up: None,
-    },
-    Derived {
-        of: &[ComponentType::MathInput],
-        name: "matrixSize",
-        spec: OpSpec::Sym(SymKind::MatrixSizeList),
-        args: &["expr"],
-        echo: None,
-        up: None,
-    },
-    // A math input's size read as a matrix's, as a math's (#2996).
-    Derived {
-        of: &[ComponentType::MathInput],
-        name: "numRows",
-        spec: OpSpec::Sym(SymKind::MatrixSize {
-            cols: false,
-            remembers: false,
-        }),
-        args: &["expr"],
-        echo: None,
-        up: None,
-    },
-    Derived {
-        of: &[ComponentType::MathInput],
-        name: "numColumns",
-        spec: OpSpec::Sym(SymKind::MatrixSize {
-            cols: true,
-            remembers: false,
-        }),
         args: &["expr"],
         echo: None,
         up: None,
@@ -1015,13 +1033,17 @@ pub(crate) fn echoes_of(ty: ComponentType) -> impl Iterator<Item = (u8, &'static
 /// What derived prop `name` of `ty` holds where its operator says more
 /// than [`super::types`]' `COMMON` does: a test of whether it is a number a
 /// boolean, a number as math a math. None for any other.
-pub(crate) fn derived_type(ty: ComponentType, name: &str) -> Option<ComponentType> {
+pub(crate) fn derived_type(ty: ComponentType, name: &str) -> Option<super::types::PropType> {
+    use super::types::PropType::{Is, ListOf};
     let d = DERIVED
         .iter()
         .find(|d| d.echo.is_none() && !d.of.is_empty() && d.of_type(ty) && d.name == name)?;
     match d.spec {
-        OpSpec::Sym(SymKind::MathIs { .. }) => Some(ComponentType::Boolean),
-        OpSpec::Sym(SymKind::MathNumber) => Some(ComponentType::Math),
+        OpSpec::Sym(SymKind::MathIs { .. }) => Some(Is(ComponentType::Boolean)),
+        OpSpec::Sym(SymKind::MathNumber | SymKind::AsMatrix) => Some(Is(ComponentType::Math)),
+        OpSpec::Sym(SymKind::EntriesList | SymKind::MatrixLines { .. }) => {
+            Some(ListOf(ComponentType::Math))
+        }
         _ => None,
     }
 }
