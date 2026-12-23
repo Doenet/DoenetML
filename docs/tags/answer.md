@@ -5234,8 +5234,8 @@ steps:
     - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "2 1" }] } }
 expectedFailures:
     cells:
-        ref: "#3715"
-        reason: "a collect inside a when is refused, as a select is, and numSubmittedResponses isn't a property (#2991)"
+        ref: "#3668"
+        reason: "a collect inside a when is refused, as one in an answer is, and numSubmittedResponses isn't a property (#2991)"
         fails:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\"><award><when><collect'
             - 'after the load: unexpected error cells-unknown-prop at "$a2.numSubmittedResponses"'
