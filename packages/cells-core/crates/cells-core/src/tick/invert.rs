@@ -731,7 +731,22 @@ impl RequestEngine<'_> {
                         false
                     } else {
                         let engine = &mut *self.sym.engine;
-                        match engine.template_binds(template, Handle::from_value(d)) {
+                        let desired = Handle::from_value(d);
+                        // A tuple that matches only entry by entry writes
+                        // the entries that run backward; a leaf two
+                        // entries bind takes the first (INTERACTION-2.4).
+                        let binds = engine.template_binds(template, desired).or_else(|| {
+                            let entries = engine.template_entry_binds(template, desired)?;
+                            let mut seen = HashSet::default();
+                            let binds: Vec<_> = entries
+                                .into_iter()
+                                .flatten()
+                                .flatten()
+                                .filter(|&(cell, _, _)| seen.insert(cell))
+                                .collect();
+                            (!binds.is_empty()).then_some(binds)
+                        });
+                        match binds {
                             Some(binds) => {
                                 for (cell, math, w) in binds {
                                     let cell = CellIdx::new(cell);

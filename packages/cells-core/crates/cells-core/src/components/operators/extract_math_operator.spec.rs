@@ -13,4 +13,12 @@ spec! {
                   <extractMathOperator name="c"/>"#;
         expect { "c.value" = f64::NAN }
     }
+
+    // Its text and its counts, as a `<text>`'s (#2988).
+    case "its text and counts read back as a text's" {
+        doenet r#"<extractMathOperator name="e"><math>x+y</math></extractMathOperator>
+                  <text name="t">$e.text</text><number name="c" extend="$e.numCharacters"/>
+                  <number name="w" extend="$e.numWords"/><number name="l" extend="$e.numListItems"/>"#;
+        expect { "t.value" = "+", "c.value" = 1, "w.value" = 1, "l.value" = 1 }
+    }
 }

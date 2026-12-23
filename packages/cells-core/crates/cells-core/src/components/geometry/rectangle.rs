@@ -112,7 +112,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ],
         _ => &[],
     };
-    for &(name, _) in ignored.iter().filter(|(_, on)| *on) {
+    // Only what the element writes itself: one an extend takes from its
+    // referent is no attribute written here.
+    let written: Vec<&str> = ignored
+        .iter()
+        .filter(|&&(name, on)| on && ctx.written_attr_nodes(name).is_some())
+        .map(|&(name, _)| name)
+        .collect();
+    for name in written {
         ctx.warn_at_attribute(
             name,
             "cells-ignored-attribute",
@@ -153,12 +160,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             (Some(v), Some(c)) => {
                 let [px, py] = wiring.hidden_point_of(v, attr::vertices, 0);
                 let [cx, cy] = wiring.hidden_point_of(c, attr::center, 0);
-                ([px, py, cx, cy], PairBy::Mirror)
+                ([px, py, cx, cy], PairBy::CornerMirror)
             }
             (Some(v), None) => {
                 let [px, py] = wiring.hidden_point_of(v, attr::vertices, 0);
                 let [w, h] = size(&mut wiring);
-                ([px, py, w, h], PairBy::Offset)
+                ([px, py, w, h], PairBy::Corner)
             }
             (None, Some(c)) => {
                 let [cx, cy] = wiring.hidden_point_of(c, attr::center, 0);
@@ -174,10 +181,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 )
                 .map(|w| wiring.hidden_wire(w));
                 let [w, h] = size(&mut wiring);
-                ([px, py, w, h], PairBy::Offset)
+                ([px, py, w, h], PairBy::Corner)
             }
         };
-        if by == PairBy::Mirror {
+        if by == PairBy::CornerMirror {
             let ports = wiring.hidden_vector(VecOp::Pair { by, dim: 2 }, p.to_vec());
             [ports[0], ports[1], ports[2], ports[3]]
         } else {

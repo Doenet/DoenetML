@@ -157,8 +157,12 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
             "preserveLastChoice",
         ],
     ),
-    // How an award or a when compares, over its answer (`compare_attrs`).
-    ("award", &["matchPartial"]),
+    // How an award or a when compares, over its answer (`compare_attrs`),
+    // and how an award reads its content (`math_read_over`).
+    (
+        "award",
+        &["matchPartial", "splitSymbols", "parseScientificNotation"],
+    ),
     ("when", &["matchPartial"]),
     (
         "aside",
