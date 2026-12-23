@@ -65,3 +65,20 @@ fn a_select_boxed_by_the_cycle_keeps_its_variants_info() {
         .collect();
     assert_eq!(codes, ["doenet-e0005", "doenet-i0023"]);
 }
+
+#[test]
+fn a_cycle_through_a_copy_of_a_group_is_marked_where_its_original_is_written() {
+    let doc = load(
+        r#"$g<section name="s"><p name="p">hi</p></section><group name="g"><conditionalContent condition="$s.sectionNumber = 2"><section/></conditionalContent></group>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-e0005")
+        .collect();
+    assert_eq!(errors.len(), 1);
+    // At the reference the condition writes, the section shown.
+    let shown = doc.resolve_path("p").map(|c| doc.rendered_text(c));
+    assert_eq!(shown.as_deref(), Some("hi"));
+}
