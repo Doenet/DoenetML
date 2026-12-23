@@ -44,8 +44,8 @@
 //! | `PolygonMeasures{n}`     | n vertices → perimeter and area       | none: a polygon's measures are not set by a request                  | none              |
 //! | `Attract`                | (P, Q, t) → Q when P is within t of   | projection: the requested point written to P, attracted when read    | P                 |
 //! |                          | it, else P                            |                                                                      |                   |
-//! | `SegmentPolar`           | (P, m, L, t) → the two ends: P at t   | an end alone translates; the second end sets m and L from the ends,  | P, m, L           |
-//! |                          | along them, L·dir(m) apart            | P the point at t                                                     |                   |
+//! | `SegmentPolar`           | (P, m, L, t) → the two ends: P at t   | the ends asked, the other held, set m and L from the ends, P the     | P, m, L           |
+//! |                          | along them, L·dir(m) apart            | point at t                                                           |                   |
 //! | `SegmentMirror`          | (A, M, t) → A and the end that puts M | each end asked moves, the other held: A the first, M the point at t  | A, M              |
 //! |                          | at t along them                       |                                                                      |                   |
 //! | `SegmentMeasures`        | (P1, P2) → the slope and length       | slope: turn about the midpoint, the length kept; length: scale about | P1, P2            |
@@ -362,10 +362,11 @@ pub enum VecOp {
     /// Inputs (px, py, m, L, t); outputs a segment's two ends, `P - t L
     /// dir(m)` and `P + (1 - t) L dir(m)`: `P` the point at `t` along it
     /// (an end, or a midpoint), `m` its slope and `L` its signed length
-    /// (`dir(m)` points right, up or down when vertical). A request on the
-    /// first end alone translates it; one on the second writes the slope
-    /// and signed length the asked ends have, and `P` where it sits on
-    /// them, as the current core's `<lineSegment slope length>` does.
+    /// (`dir(m)` points right, up or down when vertical). A request on
+    /// either end or both, an end not asked held where it is (#3369),
+    /// writes the slope and signed length the ends have, and `P` where it
+    /// sits on them, as the current core's `<lineSegment slope length>`
+    /// does.
     SegmentPolar,
     /// Inputs (ax, ay, mx, my, t); outputs a segment's two ends, `A` and
     /// `A + (M - A) / t`, so `M` is the point at `t` along it, as the
@@ -3125,16 +3126,12 @@ impl VecOp {
             }
             VecOp::SegmentPolar => {
                 let t = inp[4];
+                // One end asked alone holds the other where it is, as the
+                // current core's segment does (#3369).
                 let (e1, e2) = ([want(0), want(1)], [want(2), want(3)]);
-                let next = if desired[2].is_none() && desired[3].is_none() {
-                    // The first end alone: the segment translates.
-                    let [x1, y1, ..] = segment_polar(&inp[..5]);
-                    [inp[0] + e1[0] - x1, inp[1] + e1[1] - y1, inp[2], inp[3]]
-                } else {
-                    let (m, l) = slope_and_signed_length(e1, e2, inp[2]);
-                    let p = [e1[0] + t * (e2[0] - e1[0]), e1[1] + t * (e2[1] - e1[1])];
-                    [p[0], p[1], m, l]
-                };
+                let (m, l) = slope_and_signed_length(e1, e2, inp[2]);
+                let p = [e1[0] + t * (e2[0] - e1[0]), e1[1] + t * (e2[1] - e1[1])];
+                let next = [p[0], p[1], m, l];
                 if !next[0].is_finite() || !next[1].is_finite() || next[3].is_nan() {
                     return false;
                 }
