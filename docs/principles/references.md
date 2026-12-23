@@ -3367,7 +3367,7 @@ doenetML: |
 expect: { shows: "1|0 = -x + y|2 x|2|1" }
 expectedFailures:
     cells:
-        ref: "#2866"
+        ref: "#4614"
         reason: "a label has no text property"
         fails:
             - "after the load: shows"
