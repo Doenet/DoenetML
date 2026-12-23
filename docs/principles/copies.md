@@ -402,11 +402,6 @@ expectedFailures:
         reason: "with a copy in the document, the last submission is saved after the save returns, so the reload right after it loses it"
         fails:
             - "after step 12 (reload): $sec4.r[1].ans.submittedResponse is"
-    cells:
-        ref: "#3015, #4645"
-        reason: "a copy of a section holding a copy of the repeat is refused; in the copy of sec1 the repeat doesn't follow the copy's own n, so typing into its second answer throws"
-        fails:
-            - 'after step 8 (typeMath): Error: "sec3.r[2].ans" does not resolve'
 ```
 
 ```yaml case
