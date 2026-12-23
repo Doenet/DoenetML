@@ -286,7 +286,10 @@ fn a_letters_select_from_sequence_beside_a_text_is_a_text() {
         doc.diagnostics()
     );
     let q = doc.rendered_text(doc.resolve_path("q").unwrap());
-    assert!(q == "red" || (q.len() == 1 && ("a"..="g").contains(&q.as_str())), "{q}");
+    assert!(
+        q == "red" || (q.len() == 1 && ("a"..="g").contains(&q.as_str())),
+        "{q}"
+    );
     let r = doc.rendered_text(doc.resolve_path("r").unwrap());
     assert!(["a", "b", "c"].contains(&r.as_str()), "{r}");
 }

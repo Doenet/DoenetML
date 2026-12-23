@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 99,
-            "computed": 1247,
+            "attribute echo": 98,
+            "computed": 1227,
             "meta": 64,
-            "style": 293
+            "style": 291
         },
-        "missing_properties": 1703,
+        "missing_properties": 1680,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
-        "refused_attributes": 1088,
+        "refused_attributes": 1067,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -133,11 +133,9 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 26,
-            "missing": {
-                "computed": ["label"]
-            },
+            "missing": {},
             "properties": 25,
-            "refused": ["disabled", "maskLabel"]
+            "refused": ["disabled"]
         },
         "animateFromSequence": {
             "attributes": 17,
@@ -396,7 +394,6 @@
             "attributes": 22,
             "missing": {
                 "computed": [
-                    "label",
                     "numDimensions",
                     "variables",
                     "equation",
@@ -429,7 +426,7 @@
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled", "alwaysVisible"],
+            "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "binCounts": {
@@ -529,19 +526,14 @@
                 "attribute echo": ["displayDigitsForCreditAchieved"],
                 "computed": [
                     "submitLabel",
-                    "showCorrectness",
                     "label",
                     "numSubmittedResponses",
                     "shortDescription"
-                ],
-                "style": ["colorCorrectness"]
+                ]
             },
             "properties": 37,
             "refused": [
-                "showCorrectness",
-                "colorCorrectness",
                 "disableAfterCorrect",
-                "submitLabel",
                 "displayDigitsForResponses",
                 "displayDigitsForCreditAchieved"
             ]
@@ -745,12 +737,7 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": [
-                    "label",
-                    "hideOffGraphIndicator",
-                    "parMax",
-                    "parMin"
-                ],
+                "computed": ["hideOffGraphIndicator", "parMax", "parMin"],
                 "meta": ["draggable"],
                 "style": [
                     "styleDescription",
@@ -762,7 +749,6 @@
             "properties": 43,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "flipFunction",
                 "numDiscretizationPoints",
                 "periodic",
@@ -906,7 +892,6 @@
             "attributes": 40,
             "missing": {
                 "computed": [
-                    "label",
                     "preserveSimilarity",
                     "allowDilation",
                     "verticesDraggable",
@@ -954,13 +939,7 @@
         "column": {
             "attributes": 11,
             "missing": {
-                "attribute echo": [
-                    "colNum",
-                    "width",
-                    "hAlign",
-                    "topBorder",
-                    "endBorder"
-                ]
+                "attribute echo": ["colNum", "hAlign", "topBorder", "endBorder"]
             },
             "properties": 12,
             "refused": []
@@ -1223,7 +1202,6 @@
             ],
             "refused": [
                 "disabled",
-                "maskLabel",
                 "draggable",
                 "numDiscretizationPoints",
                 "periodic",
@@ -1406,7 +1384,6 @@
             "attributes": 30,
             "missing": {
                 "computed": [
-                    "label",
                     "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
@@ -1443,7 +1420,6 @@
             "attributes": 35,
             "missing": {
                 "computed": [
-                    "label",
                     "numDimensions",
                     "hiddenControls",
                     "extrapolateBackwardMode",
@@ -1482,7 +1458,6 @@
             "attributes": 26,
             "missing": {
                 "computed": [
-                    "label",
                     "numDimensions",
                     "variables",
                     "coeffVar1",
@@ -1511,7 +1486,6 @@
             "attributes": 30,
             "missing": {
                 "computed": [
-                    "label",
                     "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
@@ -2277,7 +2251,7 @@
         "label": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "hasLatex", "text", "latex"],
+                "computed": ["hasLatex", "text", "latex"],
                 "meta": ["draggable"],
                 "style": [
                     "textColor",
@@ -2286,7 +2260,7 @@
                 ]
             },
             "properties": 19,
-            "refused": ["maskLabel"]
+            "refused": []
         },
         "latex": {
             "attributes": 11,
@@ -2397,7 +2371,7 @@
                 ]
             },
             "properties": 36,
-            "refused": ["disabled", "maskLabel", "draggable"]
+            "refused": ["disabled", "draggable"]
         },
         "lineSegment": {
             "attributes": 28,
@@ -2407,7 +2381,6 @@
             "properties": 30,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "addControls",
                 "showCoordsWhenDragging",
                 "controlOrder"
@@ -2495,19 +2468,14 @@
             "missing": {
                 "computed": [
                     "submitLabel",
-                    "showCorrectness",
                     "label",
                     "numSubmittedResponses",
                     "shortDescription"
-                ],
-                "style": ["colorCorrectness"]
+                ]
             },
             "properties": 37,
             "refused": [
-                "showCorrectness",
-                "colorCorrectness",
                 "disableAfterCorrect",
-                "submitLabel",
                 "displayDigitsForResponses",
                 "displayDigitsForCreditAchieved"
             ]
@@ -3125,7 +3093,7 @@
         "parabola": {
             "attributes": 30,
             "missing": {
-                "computed": ["label", "parMax", "parMin", "throughPoints"],
+                "computed": ["parMax", "parMin", "throughPoints"],
                 "meta": ["draggable"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
@@ -3322,7 +3290,6 @@
             "properties": 38,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "addControls",
                 "hideOffGraphIndicator",
                 "controlOrder"
@@ -3336,7 +3303,6 @@
             "attributes": 38,
             "missing": {
                 "computed": [
-                    "label",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions",
@@ -3352,7 +3318,6 @@
             "properties": 40,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "showCoordsWhenDragging",
                 "rotationHandleVertices",
                 "addControls",
@@ -3363,7 +3328,6 @@
             "attributes": 32,
             "missing": {
                 "computed": [
-                    "label",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions"
@@ -3373,7 +3337,6 @@
             "properties": 33,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "showCoordsWhenDragging",
                 "rotationHandleVertices"
             ]
@@ -3536,7 +3499,7 @@
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 25,
-            "refused": ["disabled", "maskLabel", "draggable"]
+            "refused": ["disabled", "draggable"]
         },
         "rectangle": {
             "attribute_errors": [
@@ -3546,7 +3509,6 @@
             "attributes": 41,
             "missing": {
                 "computed": [
-                    "label",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions",
@@ -3562,7 +3524,6 @@
             "properties": 42,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "showCoordsWhenDragging",
                 "rigid",
                 "preserveSimilarity",
@@ -3594,7 +3555,6 @@
             ],
             "attributes": 15,
             "missing": {
-                "computed": ["label"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 15,
@@ -3607,7 +3567,6 @@
             ],
             "attributes": 15,
             "missing": {
-                "computed": ["label"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 16,
@@ -3615,9 +3574,7 @@
         },
         "regionHalfPlane": {
             "attributes": 13,
-            "missing": {
-                "computed": ["label"]
-            },
+            "missing": {},
             "properties": 15,
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
@@ -3629,7 +3586,6 @@
             "attributes": 47,
             "missing": {
                 "computed": [
-                    "label",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions",
@@ -3646,7 +3602,6 @@
             "properties": 45,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "showCoordsWhenDragging",
                 "rigid",
                 "rotationHandleVertices",
@@ -4565,7 +4520,6 @@
             "attributes": 38,
             "missing": {
                 "computed": [
-                    "label",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions",
@@ -4581,7 +4535,6 @@
             "properties": 40,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "showCoordsWhenDragging",
                 "rotationHandleVertices",
                 "addControls",
@@ -4680,7 +4633,6 @@
             "properties": 40,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "addControls",
                 "displayWithAngleBrackets",
                 "showCoordsWhenDragging",
