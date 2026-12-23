@@ -569,7 +569,7 @@ fn an_element_in_an_index_is_refused_and_one_in_an_argument_is_read() {
     )
     .unwrap();
     let found = errors(&doc);
-    assert!(found.iter().any(|e| e.contains("bad index")), "{found:?}");
+    assert!(found.iter().any(|e| e.contains("names nothing")), "{found:?}");
     for (source, shows) in [
         (
             r#"<function name="f" variables="x">x^2</function>

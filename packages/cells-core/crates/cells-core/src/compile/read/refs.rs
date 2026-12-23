@@ -2577,6 +2577,7 @@ impl<'a> SourceReader<'a> {
         if let Some(plan) = self.index_expr(ar, t, expr) {
             return Ok(plan);
         }
+        let raw = expr;
         let expr = &self.index_nodes(expr)[..];
         let d = self.dast;
         // References, with literals: their sum, which the build reads when
@@ -2630,7 +2631,31 @@ impl<'a> SourceReader<'a> {
         if names_nothing(&chars().collect::<String>()) {
             return Ok(IndexPlan::constant(0));
         }
+        // An index written as a letter (`$l[x]`) names nothing: an error at
+        // the reference, which is a blank (DIAGNOSTICS-2.7).
+        let text: String = chars().collect();
+        if !text.trim().is_empty()
+            && text.trim().chars().all(|c| c.is_alphabetic())
+            && let Some(m) = self.macro_indexed_by(raw)
+        {
+            ar.error_at(m, &Error::BadIndex(d.macro_written(m)));
+            return Ok(IndexPlan::constant(0));
+        }
         Err(Error::BadIndex(display.to_string()))
+    }
+
+    /// The reference whose index is the nodes `expr`, as the DAST holds
+    /// them. Only to place an error: it searches the document.
+    fn macro_indexed_by(&self, expr: &[NodeId]) -> Option<NodeId> {
+        let d = self.dast;
+        NodeId::below(d.len()).find(|&m| {
+            d.kind(m) == NodeKind::Macro
+                && d.macro_parts(m).any(|part| {
+                    d.part_indices(part).any(|ix| {
+                        std::ptr::eq(ix.as_ptr(), expr.as_ptr()) && ix.len() == expr.len()
+                    })
+                })
+        })
     }
 
     /// An index expression: a sum of literal integers and iteration
