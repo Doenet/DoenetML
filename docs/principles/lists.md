@@ -3966,13 +3966,6 @@ expectedFailures:
 name: an `<m>` in a list of maths is its math, as in a `<math>`
 doenetML: <list type="math"><m>x^2</m> 2</list>
 expect: { shows: "x^{2}, 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`<math><m>x^2</m></math>` is cells-unsupported, and the list refuses the `<m>` (`e0076`)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"math\"><m>x^2</m>'
 ```
 
 ```yaml case

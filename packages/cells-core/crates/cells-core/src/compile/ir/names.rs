@@ -25,13 +25,6 @@ pub(in crate::compile) struct NameTable {
     /// The id of each DAST string an element is named by, by string id
     /// (`NO_NAME` for the rest).
     pub(in crate::compile) by_str: Vec<NameId>,
-    /// (template, name scope, name) of every named element: two siblings
-    /// with one name can never be told apart.
-    pub(in crate::compile) siblings: HashSet<(TemplateId, ElemId, NameId)>,
-    /// As `siblings`, for content another document gave (NAMES-1.6): a
-    /// name it shares with a sibling the document wrote is no clash.
-    /// Empty for a document of one source.
-    pub(in crate::compile) sealed_siblings: HashSet<(TemplateId, ElemId, NameId)>,
     /// By (template, edge, name), as `by_scope`, the names of content
     /// another document gave (`copy="doenet:…"`, NAMES-1.6), at the
     /// element of the document around it that holds it: its edge. They

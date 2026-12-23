@@ -476,6 +476,13 @@ impl<'a> SourceReader<'a> {
         // A reference inside content another document gave sees that
         // document's names, and none of the document around it: it reaches
         // no further out than the edge holding it (NAMES-1.6).
+        // Whether the reference is written in the source, in elements
+        // written there all the way up: written beside a copy's clones,
+        // in the copy's own children, it doesn't see them (NAMES-1.4);
+        // in content a copy made or rebuilt, it does.
+        let written =
+            |el: &Elem| el.node != NodeId::NONE && el.source == NodeId::NONE && !el.cloned;
+        let mut in_written = from != ROOT_SCOPE && written(&self.outlined(t).elems[from.index()]);
         loop {
             let tpl = self.outlined(t);
             let mut a = from;
@@ -492,11 +499,17 @@ impl<'a> SourceReader<'a> {
                 // Inside a component, a descendant of its name comes before
                 // it (NAMES-1.2).
                 match names.at_id(t, a, id) {
+                    NameHit::One(e)
+                        if in_written
+                            && a != from
+                            && tpl.elems[e.index()].cloned
+                            && tpl.elems[e.index()].node == NodeId::NONE => {}
                     NameHit::One(e) => return Ok(Some((hops, e))),
                     NameHit::Ambiguous => return Err(()),
                     NameHit::None => {}
                 }
                 if a != ROOT_SCOPE {
+                    in_written &= written(&tpl.elems[a.index()]);
                     let own = tpl.elems[a.index()].name;
                     if own != StrId::NONE && names.id_of(self.dast, own) == Some(id) {
                         return Ok(Some((hops, a)));
@@ -932,7 +945,43 @@ impl<'a> SourceReader<'a> {
                 .lookup_in_doc(t, scope, names[0], doc)?
                 .ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?,
         };
+        // Written in the content of a copy written in the source, beside
+        // the clones the copy holds, a reference doesn't see them: it
+        // looks from outside the copy (NAMES-1.4).
+        let (hops, e0) = {
+            let els = &self.outlined(t).elems;
+            let written = |x: ElemId| {
+                let el = &els[x.index()];
+                el.node != NodeId::NONE && el.source == NodeId::NONE && !el.cloned
+            };
+            if hops == 0
+                && own_child.is_none()
+                && !self.settled.attr_owner.contains_key(&m)
+                && scope != ROOT_SCOPE
+                && written(scope)
+                && els[e0.index()].cloned
+                && els[e0.index()].node == NodeId::NONE
+                && self.names().id_of(d, names[0]).is_some_and(
+                    |id| matches!(self.names().at_id(t, scope, id), NameHit::One(x) if x == e0),
+                )
+            {
+                self.lookup_in_doc(t, els[scope.index()].name_scope, names[0], doc)?
+                    .ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?
+            } else {
+                (hops, e0)
+            }
+        };
         let mut cur_t = self.template_up(t, hops);
+        // A child written in a copy of a repeat doesn't see the iteration
+        // names the copy takes from its source (NAMES-1.4).
+        if self
+            .settled
+            .copy_written
+            .get(&cur_t)
+            .is_some_and(|(macros, src)| macros.contains(&m) && src.contains(&e0))
+        {
+            return Err(Error::UnknownName(d.strings.get(names[0]).into()));
+        }
         drop(g);
         let path = crate::trace::tally("path");
         let mut steps = vec![Step::Elem(e0)];
@@ -1703,7 +1752,7 @@ impl<'a> SourceReader<'a> {
                             let in_handle = |s: PropSel| match s {
                                 PropSel::At(PropAt::Position(_)) => true,
                                 PropSel::Derived { op, .. } => {
-                                    crate::components::derived::matrix_line(op).is_some()
+                                    crate::components::derived::indexed_in_handle(op)
                                 }
                                 _ => false,
                             };
@@ -2611,8 +2660,9 @@ pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: E
 }
 
 /// Whether index `nodes` are an expression the build reads as a number
-/// (`round($s+3)`, `2*$k`, CORE-REQUESTS row 134): text holding a name,
-/// a function or an operator other than `+` and `-`. Outlining makes a
+/// (`round($s+3)`, `2*$k`, CORE-REQUESTS row 134): text holding a
+/// function call or an operator other than `+` and `-`; a bare letter
+/// (`$l[x]`) names nothing (DIAGNOSTICS-2.7). Outlining makes a
 /// hidden `<number>` of each, which the index reads as a cell.
 pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
     let text: String = nodes
@@ -2624,7 +2674,7 @@ pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
     !names_nothing(&text)
         && text
             .chars()
-            .any(|c| c.is_alphabetic() || matches!(c, '(' | ')' | '*' | '/' | '^'))
+            .any(|c| matches!(c, '(' | ')' | '*' | '/' | '^'))
 }
 
 /// Whether index text that is no integer is still a number (`NaN`), so the

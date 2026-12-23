@@ -463,16 +463,6 @@ steps:
           renders:
               v4: { tail: [7, 2], head: [6, -2] }
               v1: { tail: [5, 7], head: [1, 6] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of the tail of a vector written with its displacement keeps the displacement, not the head"
-        fails:
-            - "after step 6 (drag): renders v1: head is"
-            - "after step 6 (drag): renders v3: head is"
-            - "after step 6 (drag): renders v4: head is"
-            - "after step 8 (drag): renders v4: head is"
-            - "after step 8 (drag): renders v1: head is"
 ```
 
 ```yaml case
@@ -1242,18 +1232,6 @@ steps:
               u: { tail: [-1, 7], head: [7, 1] }
               v: { tail: [7, 1], head: [4, -7] }
               w: { tail: [-1, 7], head: [4, -7] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of one end of a vector written with its tail and displacement keeps the displacement, not the other end"
-        fails:
-            - "after step 1 (drag): renders v: head is"
-            - "after step 1 (drag): renders w: head is"
-            - "after step 2 (drag): renders v: head is"
-            - "after step 2 (drag): renders w: head is"
-            - "after step 3 (drag): renders v: head is"
-            - "after step 3 (drag): renders w: head is"
-            - "after step 4 (drag): renders w: head is"
 ```
 
 ```yaml case
@@ -1617,26 +1595,6 @@ steps:
               vhd: { tail: [6, 6], head: [2, 3] }
               hvhd: { coords: [2, 3] }
               dvhd: { coords: [-4, -3] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of one end of a vector not written with both ends keeps the displacement, not the other end"
-        fails:
-            - "after step 1 (drag): renders vt: head is"
-            - "after step 3 (drag): renders vd: head is"
-            - "after step 3 (drag): renders dvd: coords"
-            - "after step 5 (drag): renders vtd: head is"
-            - "after step 5 (drag): renders dvtd: coords"
-            - "after step 12 (drag): renders vhd: tail is"
-            - "after step 12 (drag): renders dvhd: coords"
-            - "after step 18 (drag): renders vhd: tail is"
-            - "after step 22 (drag): renders vt: head is"
-            - "after step 24 (drag): renders vd: head is"
-            - "after step 24 (drag): renders dvd: coords"
-            - "after step 26 (drag): renders vtd: head is"
-            - "after step 26 (drag): renders dvtd: coords"
-            - "after step 33 (drag): renders vhd: tail is"
-            - "after step 33 (drag): renders dvhd: coords"
 ```
 
 ```yaml case
@@ -1969,17 +1927,6 @@ steps:
               td: { tail: [1, 1], head: [5, 7] }
           references:
               - { ref: $td.displacement, value: "(4,6)" }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of one end of a vector written with its displacement keeps the displacement, not the other end"
-        fails:
-            - "after step 1 (drag): renders d: head is"
-            - "after step 1 (drag): $d.displacement is"
-            - "after step 2 (drag): renders td: head is"
-            - "after step 2 (drag): $td.displacement is"
-            - "after step 3 (drag): renders hd: tail is"
-            - "after step 3 (drag): $hd.displacement is"
 ```
 
 ```yaml case
@@ -2029,12 +1976,6 @@ steps:
       expect:
           renders:
               vd: { tail: [-2, 5], head: [-1, 7] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of the tail of a vector written with its displacement keeps the displacement, not the head"
-        fails:
-            - "after step 1 (drag): renders vd: head is"
 ```
 
 ```yaml case
