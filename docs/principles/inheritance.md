@@ -5376,6 +5376,47 @@ expectedFailures:
             - 'after step 3 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
 ```
 
+```yaml case
+principle: INHERITANCE-1.7
+name: an extend of a list is fixed when the list is or where it sits is; a copy has the fixed written on the list, decided over where it sits, in a repeat and in an extend or a copy of a group too
+doenetML: |
+    <booleanInput name="bi"/>
+    <setup>
+        <list name="nl" type="number" fixed="$bi" fixLocation="$bi">1 2</list>
+        <list name="nf" type="number" fixed="false">1 2</list>
+        <list name="ml" type="math" fixed displayDigits="5">1.23456789 2</list>
+    </setup>
+    <p name="pe"><list extend="$nl" name="e"/></p>
+    <p fixed><list extend="$nf" name="ep"/></p>
+    <group fixLocation><list extend="$nf" name="eg"/></group>
+    <p><list copy="$nl" name="cn"/></p>
+    <p fixed><list copy="$nl" name="cp"/></p>
+    <p name="pc"><list copy="$ml" name="c1"/></p>
+    <p fixed="false"><list copy="$ml" name="c2"/></p>
+    <repeat for="1 2" name="r"><list copy="$ml" name="c"/></repeat>
+    <group name="g"><p fixed="false"><list copy="$ml" name="c"/></p></group>
+    <group extend="$g" name="g2"/><group extend="$g2" name="g4"/><group copy="$g" name="g3"/>
+    <p name="v">$e.fixed $e.fixLocation|$ep.fixed $ep.fixLocation|$eg.fixed $eg.fixLocation|$cn.fixed $cn.fixLocation|$cp.fixed $cp.fixLocation|$c1.fixed $c2.fixed|$r[1].c.fixed $r[2].c.fixed $g.c.fixed $g2.c.fixed $g4.c.fixed $g3.c.fixed</p>
+expect:
+    showsOf:
+        - { name: pc, shows: "1.2346, 2" }
+        - { name: v, shows: "false false|true false|false true|false false|false false|true true|true true true true true true" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          showsOf:
+              - { name: v, shows: "true true|true false|false true|true true|true true|true true|true true true true true true" }
+expectedFailures:
+    cells:
+        ref: "#4746"
+        reason: "an extend of a list is not fixed by the fixed paragraph, or the location-fixed group, it sits in"
+        fails:
+            - 'after the load: v shows'
+            - 'after step 1 (setBoolean): v shows'
+```
+
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
 
 **Rule.** This follows from INHERITANCE-1.5. A reference takes its source's *own* `hide`,

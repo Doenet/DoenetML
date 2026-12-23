@@ -5710,6 +5710,92 @@ expectedFailures:
             - 'after the load: no error at "$x"'
 ```
 
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: on a repeat, an index past what a select of several picks, a name the component in the branches doesn't hold, a name after a collection, and a name a branch lacks are each an error at the reference, before and after a reload
+doenetML: |
+    <setup>
+        <text name="y">t</text>
+        <select name="s" numToSelect="2"><option><repeat name="r" for="1 2" valueName="v"><text>a$v</text></repeat></option><option><repeat name="r" for="4 5" valueName="v"><text>b$v</text></repeat></option></select>
+        <section name="sec"><select name="ss" numToSelect="2"><option><repeat name="rq" for="1 2" valueName="v"><text>a$v</text></repeat></option><option><repeat name="rq" for="4 5" valueName="v"><text>b$v</text></repeat></option></select></section><section name="sec2" copy="$sec"/>
+        <conditionalContent name="cx"><case condition="false"><section name="x"><repeat name="rx" for="1 2" valueName="v"><text>a$v</text></repeat></section></case><else><section name="x"><repeat name="rx" for="4 5" valueName="v"><text>b$v</text></repeat></section></else></conditionalContent>
+        <conditionalContent name="cl"><case condition="false"><repeat name="rl" for="1 2" valueName="v"><text>a$v</text></repeat></case><else><math>1</math></else></conditionalContent>
+        <conditionalContent name="cr"><case condition="false"><repeat name="rr" for="1 2" valueName="v"><text>a$v</text></repeat></case><else><repeat name="rr" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent>
+        <option name="o"><text>w</text></option>
+        <select name="su"><option copy="$o"><text>y</text></option><option><text>z</text></option></select>
+    </setup>
+    <p name="q"><repeat extend="$s[3].r"/>|<repeat extend="$sec2.ss[3].rq"/>|<repeat extend="$cx.x.y"/>|<repeat extend="$cr.rr.x.y"/>|<repeat extend="$cl.rl"/>|<repeat extend="$su.rr"/></p>
+    <p name="z">after</p>
+expect:
+    showsOf: [{ name: z, shows: after }]
+    diagnostics: &c7
+        - { level: error, marks: '$s[3].r' }
+        - { level: error, marks: '$sec2.ss[3].rq' }
+        - { level: error, marks: $cx.x.y }
+        - { level: error, marks: $cr.rr.x.y }
+        - { level: error, marks: $cl.rl }
+        - { level: error, marks: $su.rr }
+steps:
+    - { do: reload, expect: { showsOf: [{ name: z, shows: after }], diagnostics: *c7 } }
+expectedFailures:
+    js:
+        ref: "#3906, #2674, #3886, #4744"
+        reason: "an index past the picks and a name or property after a collection are warnings (w0181, w0104, w0200); a name a branch lacks is marked at the repeat; a name no option holds, where an option is a copy with children of its own, is no diagnostic"
+        fails:
+            - 'after the load: no error at "$s[3].r"'
+            - 'after the load: no error at "$sec2.ss[3].rq"'
+            - 'after the load: no error at "$cx.x.y"'
+            - 'after the load: no error at "$cr.rr.x.y"'
+            - 'after the load: no error at "$cl.rl"'
+            - 'after the load: no error at "$su.rr"'
+            - 'after the load: unexpected warning doenet-w0200 at "<repeat extend=\"$cr.rr.x.y\"/>"'
+            - 'after the load: unexpected error doenet-e0093 at "<repeat extend=\"$cl.rl\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "<repeat extend=\"$s[3].r\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
+            - 'after the load: unexpected warning doenet-w0104 at "<repeat extend=\"$cx.x.y\"/>"'
+            - 'after step 1 (reload): no error at "$s[3].r"'
+            - 'after step 1 (reload): no error at "$sec2.ss[3].rq"'
+            - 'after step 1 (reload): no error at "$cx.x.y"'
+            - 'after step 1 (reload): no error at "$cr.rr.x.y"'
+            - 'after step 1 (reload): no error at "$cl.rl"'
+            - 'after step 1 (reload): no error at "$su.rr"'
+            - 'after step 1 (reload): unexpected warning doenet-w0200 at "<repeat extend=\"$cr.rr.x.y\"/>"'
+            - 'after step 1 (reload): unexpected error doenet-e0093 at "<repeat extend=\"$cl.rl\"/>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0181 at "<repeat extend=\"$s[3].r\"/>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0181 at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0104 at "<repeat extend=\"$cx.x.y\"/>"'
+    cells:
+        ref: "#3075, #4742, #4745"
+        reason: "each repeat is refused (cells-banned) at the tag, not an error at the reference; a copy of a section holding a select is refused"
+        fails:
+            - 'after the load: no error at "$s[3].r"'
+            - 'after the load: no error at "$sec2.ss[3].rq"'
+            - 'after the load: no error at "$cx.x.y"'
+            - 'after the load: no error at "$cr.rr.x.y"'
+            - 'after the load: no error at "$cl.rl"'
+            - 'after the load: no error at "$su.rr"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s[3].r\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cx.x.y\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cr.rr.x.y\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$su.rr\"/>"'
+            - 'after step 1 (reload): no error at "$s[3].r"'
+            - 'after step 1 (reload): no error at "$sec2.ss[3].rq"'
+            - 'after step 1 (reload): no error at "$cx.x.y"'
+            - 'after step 1 (reload): no error at "$cr.rr.x.y"'
+            - 'after step 1 (reload): no error at "$cl.rl"'
+            - 'after step 1 (reload): no error at "$su.rr"'
+            - 'after step 1 (reload): unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$s[3].r\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cx.x.y\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cr.rr.x.y\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$su.rr\"/>"'
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with

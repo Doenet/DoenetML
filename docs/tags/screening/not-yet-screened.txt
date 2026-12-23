@@ -32,14 +32,12 @@ copying/extend_references.test.ts
 copying/external_references.test.ts
 copying/group_copy_variants.test.ts
 copying/indexSelectsInstances.test.ts
-copying/list_extend_attributes.test.ts
 copying/never_shows_null.test.ts
 copying/sampler_copies.test.ts
 copying/type_change.test.ts
 copying/type_change_run_time.test.ts
 copying/unlinked copy.test.ts
 copying/unlinked_copy_reload.test.ts
-copying/wrappers_lists_and_counts.test.ts
 diagnostics/attributesThatDoNothing.test.ts
 diagnostics/blanksPerItem.test.ts
 diagnostics/branchCollectionItems.test.ts

@@ -2400,6 +2400,208 @@ expectedFailures:
             - "after step 1 (typeMath): Error"
 ```
 
+```yaml case
+principle: [COPIES-1.9, COPIES-1.1, INHERITANCE-1.7]
+name: a copy of a list, of a copy or an extend of it, or of a group as a list, takes the attributes written on its source, a reference in them followed, and a later change to the source's attribute doesn't reach it
+doenetML: |
+    <booleanInput name="h" prefill="true"/>
+    <setup>
+        <list name="ml" type="math" hide="$h" displayDigits="2">1.2345 2</list>
+        <list name="mf" type="math" hide="$h" fixed displayDigits="2">1.2345 2</list>
+        <point name="P" hide labelIsName>(1,2)</point>
+        <list name="pl" type="point" fixed>(1,2) (3,4)</list>
+        <group name="g"><math hide displayDigits="2">1.2345</math><math>2.3456</math></group>
+        <group name="gh" hide><math>1</math></group>
+        <list name="m5" type="math" hide displayDigits="5" styleNumber="2">1.23456789 2</list>
+        <math name="m" hide displayDigits="5">1.23456789</math>
+    </setup>
+    <p name="pa"><list extend="$ml" name="le"/>|<list copy="$le" name="c"/>|<list extend="$P" name="eP"/>|<list copy="$eP" name="cP"/></p>
+    <p name="pb"><list copy="$mf" name="d"/>|<list copy="$d" name="dd"/>|<list extend="$dd" name="edd"/>|<list copy="$pl" name="cpl"/>|<list copy="$cpl" name="ccpl"/>|<point copy="$ccpl[1]" name="Q"/></p>
+    <p name="pg"><list name="ge">$g</list>|<list copy="$g" name="gc"/>|<list copy="$gc" name="gcc"/>|<list extend="$gh" name="eh"/>|<list copy="$gh" name="ch"/>|<list copy="$ch" name="cch"/></p>
+    <p name="p1"><list copy="$m5" name="k"/>|<list copy="$m5" name="ks" hide="false"/>|<math copy="$m" name="cm"/></p>
+    <booleanInput name="bl"/>
+    <list name="ul" type="math" hide="false">1 2</list><math name="um" hide="false" unordered="$bl">1</math>
+    <list copy="$ul" name="uc"/><math copy="$um" name="ucm"/><list extend="$ul" name="ue"/>
+    <booleanInput name="bh" bindValueTo="$ul.hide"/><booleanInput name="bm" bindValueTo="$um.hide"/>
+    <p name="v">$le.hidden $c.hidden $cP.hidden|$d.hidden $d.fixed $dd.hidden $dd.fixed $edd.hidden $edd.fixed $cpl.fixed $ccpl.fixed $Q.fixed|$ge.hidden $gc.hidden $gcc.hidden $eh.hidden $ch.hidden $cch.hidden|$cm.hidden $k.hidden $k.styleNumber $ks.hidden</p>
+    <p name="u">$ul.hidden $uc.hidden $ue.hidden $um.hidden $ucm.hidden|$um.unordered $ucm.unordered</p>
+expect:
+    showsOf:
+        - { name: pa, shows: "|||" }
+        - { name: p1, shows: "|1.2346, 2|" }
+        - { name: v, shows: "true true true|true true true true true true true true true|false false false true true true|true true 2 false" }
+        - { name: u, shows: "false false false false false|false false" }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect:
+          showsOf:
+              - { name: pa, shows: "1.2, 2|1.2, 2||" }
+              - { name: v, shows: "false false true|false true false true false true true true true|false false false true true true|true true 2 false" }
+    - { do: setBoolean, name: bh, value: true, expect: { showsOf: [{ name: u, shows: "true false true false false|false false" }] } }
+    - { do: setBoolean, name: bm, value: true, expect: { showsOf: [{ name: u, shows: "true false true true false|false false" }] } }
+    - { do: setBoolean, name: bl, value: true, expect: { showsOf: [{ name: u, shows: "true false true true false|true true" }] } }
+expectedFailures:
+    cells:
+        ref: "#2982, #4597, #4747, #4749"
+        reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a point or from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; unordered from a reference on a math is an error (e0090)"
+        fails:
+            - 'after the load: pa shows'
+            - 'after the load: v shows'
+            - 'after the load: u shows'
+            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<list copy=\"$eP\" name=\"cP\"/>"'
+            - 'after the load: unexpected error cells-list-of-lists at "$g"'
+            - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<list copy=\"$ch\" name=\"cch\"/>"'
+            - 'after the load: unexpected error doenet-e0090 at "unordered=\"$bl\""'
+            - 'after the load: unexpected error cells-boxed-referent at "<math copy=\"$um\" name=\"ucm\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$le.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$c.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cP.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$d.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$dd.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$edd.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ge.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$gcc.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$eh.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ch.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cch.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cm.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$k.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$k.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ks.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ul.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$uc.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ue.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$um.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ucm.hidden"'
+            - 'after step 1 (setBoolean): pa shows'
+            - 'after step 1 (setBoolean): v shows'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$eP\" name=\"cP\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-list-of-lists at "$g"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$ch\" name=\"cch\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$bl\""'
+            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<math copy=\"$um\" name=\"ucm\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$le.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$c.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$cP.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$d.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$dd.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$edd.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ge.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$gcc.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$eh.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ch.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$cch.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$cm.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$k.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$k.styleNumber"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ks.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ul.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$uc.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ue.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$um.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ucm.hidden"'
+            - 'after step 2 (setBoolean): u shows'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$eP\" name=\"cP\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-list-of-lists at "$g"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$ch\" name=\"cch\"/>"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$bl\""'
+            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<math copy=\"$um\" name=\"ucm\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$le.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$c.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$cP.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$d.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$dd.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$edd.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ge.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$gcc.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$eh.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ch.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$cch.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$cm.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$k.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$k.styleNumber"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ks.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ul.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$uc.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ue.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$um.hidden"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ucm.hidden"'
+            - 'after step 3 (setBoolean): u shows'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$eP\" name=\"cP\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-list-of-lists at "$g"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$ch\" name=\"cch\"/>"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$bl\""'
+            - 'after step 3 (setBoolean): unexpected error cells-boxed-referent at "<math copy=\"$um\" name=\"ucm\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$le.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$c.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$cP.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$d.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$dd.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$edd.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ge.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$gcc.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$eh.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ch.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$cch.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$cm.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$k.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$k.styleNumber"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ks.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ul.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$uc.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ue.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$um.hidden"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ucm.hidden"'
+            - 'after step 4 (setBoolean): u shows'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$eP\" name=\"cP\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-list-of-lists at "$g"'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$ch\" name=\"cch\"/>"'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$bl\""'
+            - 'after step 4 (setBoolean): unexpected error cells-boxed-referent at "<math copy=\"$um\" name=\"ucm\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$le.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$c.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$cP.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$d.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$dd.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$edd.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ge.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$gcc.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$eh.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ch.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$cch.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$cm.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$k.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$k.styleNumber"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ks.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ul.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$uc.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ue.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$um.hidden"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ucm.hidden"'
+```
+
 ### COPIES-2.2: a copy may make a different tag only between related types, by the same table as an extend
 
 **Rule.** A copy or a `copyWithState` may make a tag other than its source's only between related
