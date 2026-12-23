@@ -1962,6 +1962,10 @@ pub struct PropDef {
     /// planned only in a document that reads a prop of its name: elsewhere
     /// it is the missing value, so no element pays for it (ADR 0127).
     pub derived: bool,
+    /// A flag it takes from where it sits when neither it nor its source
+    /// writes it (a choice input's `inline`, its answer's): a bare extend,
+    /// which sits elsewhere, takes its own, not its source's (#2995).
+    pub sited: bool,
     /// Whether the prop stands for an expression, read in math as the
     /// expression rather than its value: where the expression is, and the
     /// prop whose port says, by being math, that there is one.

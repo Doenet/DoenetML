@@ -308,3 +308,19 @@ fn a_bare_reference_to_a_select_of_text_options_shows_its_pick() {
     assert_eq!(text("b"), pick);
     assert_eq!(text("t"), pick);
 }
+
+/// A bare extend sits elsewhere than its source: an `inline` its source
+/// takes from its answer is not the extend's, and one written on the
+/// source is (#2995).
+#[test]
+fn a_bare_extend_takes_the_inline_written_on_its_source_not_its_answers() {
+    let doc = load(
+        r#"<answer inline><choiceInput name="ci"><choice credit="1">cat</choice><choice>dog</choice></choiceInput></answer>
+        <choiceInput name="cx" extend="$ci"/><choiceInput name="cy" extend="$cx"/>
+        <choiceInput name="d" inline><choice>x</choice></choiceInput><choiceInput name="dx" extend="$d"/>
+        <p name="p">$ci.inline $cx.inline $cy.inline $d.inline $dx.inline</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "true false false true true");
+}
