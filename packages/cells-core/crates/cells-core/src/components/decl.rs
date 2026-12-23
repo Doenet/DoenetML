@@ -1539,6 +1539,11 @@ pub struct Flags {
     /// so what it rounds to can be seen: a `<round>` (the current core's
     /// `displayDigitsDefault: 14`).
     pub shows_rounded_digits: bool,
+    /// An evaluation of it at an input (`$$f(2)`, `<evaluate>`) is a
+    /// number, never its formula with the input put in: a
+    /// `<piecewiseFunction>`, evaluated numerically as the current core's
+    /// (`symbolic` false).
+    pub evaluated_numerically: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).

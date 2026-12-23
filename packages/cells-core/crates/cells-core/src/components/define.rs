@@ -541,6 +541,7 @@ pub(super) const fn definition(
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             shows_rounded_digits: false,
+            evaluated_numerically: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
@@ -886,6 +887,12 @@ impl ComponentDef {
     /// It shows 14 digits by default ([`super::Flags::shows_rounded_digits`]).
     pub(super) const fn shows_rounded_digits(mut self) -> Self {
         self.flags.shows_rounded_digits = true;
+        self
+    }
+
+    /// An evaluation of it is a number ([`super::Flags::evaluated_numerically`]).
+    pub(super) const fn evaluated_numerically(mut self) -> Self {
+        self.flags.evaluated_numerically = true;
         self
     }
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
