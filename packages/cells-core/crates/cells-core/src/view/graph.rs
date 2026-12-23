@@ -971,7 +971,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
 /// `graphDisplay`: its width in pixels and its ratio, as an image's (ADR
 /// 0078); which axes, ticks and tick labels it draws; whether it has a
 /// border and navigation buttons; whether a pan or a zoom is refused
-/// (`fixAxes`); and its grid: `none`, `medium`, `dense`, or its two
+/// (`fixAxes`); which renderer draws it (`renderer`); and its grid: `none`, `medium`, `dense`, or its two
 /// spacings.
 fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let x_spacing = r.num(c, "xGridSpacing");
@@ -989,6 +989,19 @@ fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     for name in ["horizontalAlign", "displayMode"] {
         out.insert(name.into(), r.text(c, name).into());
     }
+    // Which renderer draws it: `prefigure`, which the viewer draws through
+    // PreFigure as `DoenetViewer` does, or `doenet`, the current core's
+    // default, for anything else or nothing written. Read as written (the
+    // prop is made only where a reference reads it, ADR 0127), through
+    // what it extends.
+    let prefigure = r
+        .doc
+        .attr_through(c, "renderer")
+        .is_some_and(|t| t.trim().eq_ignore_ascii_case("prefigure"));
+    out.insert(
+        "renderer".into(),
+        (if prefigure { "prefigure" } else { "doenet" }).into(),
+    );
     for name in [
         "showBorder",
         "showNavigation",

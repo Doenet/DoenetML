@@ -342,6 +342,23 @@ fn a_paragraph_div_graph_or_choice_input_that_leads_a_list_item_says_so() {
     }
 }
 
+/// A graph says which renderer draws it, as written (`doenet` when not),
+/// a graph that extends another its own, and every graph `prefigure` when
+/// the host's flags draw every graph with PreFigure (PreTeXt export).
+#[test]
+fn a_graph_says_which_renderer_draws_it() {
+    let doc = load(
+        r#"<graph name="g"><point>(0,0)</point></graph><graph name="pf" renderer="prefigure" extend="$g" /><graph name="d" renderer="doenet" /><graph name="own" renderer="prefigure" />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let renderer = |name: &str| props(element(&root, &v, &doc, name))["renderer"].clone();
+    assert_eq!(renderer("g"), "doenet");
+    assert_eq!(renderer("own"), "prefigure");
+    assert_eq!(renderer("pf"), "prefigure");
+    assert_eq!(renderer("d"), "doenet");
+}
+
 /// Which child leads a list item turns on which of them hide: hiding the
 /// lead hands the lead to the next, and its element says so again.
 #[test]

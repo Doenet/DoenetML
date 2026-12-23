@@ -2,10 +2,10 @@
  * `prefigure/prefigureAnnotationsAccessibility.cy.js` ported to the prototype viewer on the cells core (#2934):
  * each load is sent to the prototype (`usePrototype`).
  *
- * The prototype has no PreFigure renderer yet (#2925), so a graph with
- * `renderer="prefigure"` asks for no build and each case that needs one
- * is a known failure. The points are still moved with `callAction1`, as in the
- * original: once the renderer exists, drive them through the page.
+ * The prototype draws a graph with `renderer="prefigure"`, and a chart,
+ * through PreFigure (`doenet/prefigure.tsx`, #2925). Its diagram XML is a
+ * stub until the view-to-XML converter lands, so a case that checks what
+ * the XML says, or that it follows the document, is a known failure.
  */
 import { knownFailure } from "./prototype";
 import { installPrefigureBuildIntercept } from "../../support/prefigure";
@@ -16,7 +16,7 @@ describe(
     () => {
         knownFailure(
             "#2925",
-            "the prototype has no PreFigure renderer",
+            "the prototype's PreFigure XML is a stub until the view-to-XML converter lands",
             "sanitizes annotation markup and re-inits diagcess cleanly after a graph update",
             () => {
                 const requestBodies = [];
@@ -75,6 +75,7 @@ describe(
     <annotation ref="$P" text="point summary" />
   </annotations>
 </graph>
+<mathInput name="mi" bindValueTo="$P" />
 `,
                         },
                         "*",
@@ -103,12 +104,11 @@ describe(
                     .should("have.length", 1)
                     .and("contain.text", "diagcess init 1");
 
-                cy.window().then(async (win) => {
-                    await win.callAction1({
-                        actionName: "movePoint",
-                        componentIdx: await win.resolvePath1("P"),
-                        args: { x: 2, y: 1, skippable: true },
-                    });
+                // The original moved P with `callAction1`, which the
+                // prototype has none of: a PreFigure graph has no board to
+                // drag on, so P is moved through an input bound to it.
+                cy.get("#mi textarea").type("{ctrl+a}{backspace}(2,1){enter}", {
+                    force: true,
                 });
 
                 cy.wait("@prefigureBuild");
@@ -137,7 +137,7 @@ describe(
 
         knownFailure(
             "#2925",
-            "the prototype has no PreFigure renderer",
+            "the prototype's PreFigure XML is a stub until the view-to-XML converter lands",
             "does not re-init diagcess when updated graph has no authored annotations",
             () => {
                 const requestBodies = [];
@@ -245,21 +245,17 @@ describe(
             },
         );
 
-        knownFailure(
-            "#2925",
-            "the prototype has no PreFigure renderer",
-            "applies shortDescription and aria-details to a prefigure graph",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("applies shortDescription and aria-details to a prefigure graph", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                installPrefigureBuildIntercept();
+            installPrefigureBuildIntercept();
 
-                cy.window().then((win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+            cy.window().then((win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
 <graph name="prefig" renderer="prefigure">
   <shortDescription>PreFigure graph</shortDescription>
   <description>
@@ -268,30 +264,25 @@ describe(
   <point>(0,0)</point>
 </graph>
 `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#prefig-description")
-                    .should("have.attr", "role", "group")
-                    .and("have.attr", "aria-label", "PreFigure graph")
-                    .and(
-                        "have.attr",
-                        "aria-details",
-                        "prefig-description-content",
-                    );
-
-                cy.get("#prefig-description-content").should(
-                    "contain.text",
-                    "Accessible PreFigure description.",
+                    },
+                    "*",
                 );
-                cy.get("#prefig-container [data-test='Description']").should(
-                    "not.have.attr",
-                    "open",
-                );
-                cy.get("#prefig").find(".svg").should("exist");
-            },
-        );
+            });
+
+            cy.get("#prefig-description")
+                .should("have.attr", "role", "group")
+                .and("have.attr", "aria-label", "PreFigure graph")
+                .and("have.attr", "aria-details", "prefig-description-content");
+
+            cy.get("#prefig-description-content").should(
+                "contain.text",
+                "Accessible PreFigure description.",
+            );
+            cy.get("#prefig-container [data-test='Description']").should(
+                "not.have.attr",
+                "open",
+            );
+            cy.get("#prefig").find(".svg").should("exist");
+        });
     },
 );
