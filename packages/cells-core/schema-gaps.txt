@@ -111,7 +111,6 @@
 *.borderStyleDescription           #2866
 *.buffer                           #2866
 *.caption                          #2866
-*.cells                            #2866
 *.characters                       #2866
 *.choiceMaths                      #2866
 *.circumRadius                     #2866
@@ -1376,8 +1375,6 @@ sortIndices.displayDecimals        #2866
 sortIndices.displayDigits          #2866
 sortIndices.displaySmallAsZero     #2866
 sortIndices.padZeros               #2866
-spreadsheet.height                 #2866
-spreadsheet.rows                   #2866
 sq.text                            #2866
 standardDeviation@assumptions      #2866
 standardDeviation@createIntervals  #2866
@@ -1460,7 +1457,6 @@ sum.text                           #2866
 sum.unordered                      #2866
 sum.x                              #2866
 sum.y                              #2866
-tabular.height                     #2866
 tag.text                           #2866
 tagc.text                          #2866
 tage.text                          #2866

@@ -1004,10 +1004,14 @@ doenetML: |
       <vector extend="$g1.w" name="w"/>
     </graph>
     <graph extend="$g2" name="g3"/>
+    <p name="s"><vector extend="$g3.v" name="v"/> <vector extend="$g3.w" name="w"/></p>
 expect:
     renders:
         g2.v: { tail: [-1, 2], head: [-2, 3] }
         g3.w: { tail: [-4, 7], head: [3, 5] }
+    references:
+        - { ref: $s.v.tail, value: "(-1,2)" }
+        - { ref: $s.w.head, value: "(3,5)" }
 steps:
     - do: drag
       name: g1.v
@@ -1017,6 +1021,20 @@ steps:
           renders:
               g2.v: { tail: [5, -8], head: [4, -7] }
               g3.v: { tail: [5, -8], head: [4, -7] }
+          references:
+              - { ref: $s.v.tail, value: "(5,-8)" }
+              - { ref: $s.v.head, value: "(4,-7)" }
+    - do: drag
+      name: g2.v
+      part: whole
+      to: [[3, 1], [2, 2]]
+      expect:
+          renders:
+              g1.v: { tail: [3, 1], head: [2, 2] }
+              g3.v: { tail: [3, 1], head: [2, 2] }
+          references:
+              - { ref: $s.v.tail, value: "(3,1)" }
+              - { ref: $s.v.head, value: "(2,2)" }
     - do: drag
       name: g3.v
       part: whole
@@ -1026,6 +1044,19 @@ steps:
               g1.v: { tail: [2, 6], head: [1, 7] }
               g2.v: { tail: [2, 6], head: [1, 7] }
     - do: drag
+      name: g1.w
+      part: whole
+      to: [[1, 1], [8, -1]]
+      expect:
+          renders:
+              g1.A: { coords: [1, 1] }
+              g1.B: { coords: [8, -1] }
+              g2.w: { tail: [1, 1], head: [8, -1] }
+              g3.w: { tail: [1, 1], head: [8, -1] }
+          references:
+              - { ref: $s.w.tail, value: "(1,1)" }
+              - { ref: $s.w.head, value: "(8,-1)" }
+    - do: drag
       name: g2.w
       part: whole
       to: [[0, 0], [7, -2]]
@@ -1034,6 +1065,18 @@ steps:
               g1.A: { coords: [0, 0] }
               g1.B: { coords: [7, -2] }
               g3.w: { tail: [0, 0], head: [7, -2] }
+    - do: drag
+      name: g3.w
+      part: whole
+      to: [[-3, -6], [4, -8]]
+      expect:
+          renders:
+              g1.A: { coords: [-3, -6] }
+              g1.B: { coords: [4, -8] }
+              g2.w: { tail: [-3, -6], head: [4, -8] }
+          references:
+              - { ref: $s.w.tail, value: "(-3,-6)" }
+              - { ref: $s.w.head, value: "(4,-8)" }
 ```
 
 ```yaml case
@@ -1078,30 +1121,180 @@ steps:
 ```yaml case
 name: a segment's extend that writes its first endpoint keeps it, and shares the second
 doenetML: |
-    <graph>
+    <graph name="g">
       <lineSegment name="l" endpoints="(-5,9)"/>
       <lineSegment name="m" extend="$l" endpoints="(4,-2)"/>
+      <lineSegment name="n" extend="$m"/>
+      <point name="A" extend="$l.endpoints[1]"/>
+      <point name="B" extend="$n.endpoints[2]"/>
     </graph>
+    <graph name="h" extend="$g"/>
 expect:
     renders:
-        l: { endpoints: [[-5, 9], [0, 0]] }
-        m: { endpoints: [[4, -2], [0, 0]] }
+        g.l: { endpoints: [[-5, 9], [0, 0]] }
+        g.m: { endpoints: [[4, -2], [0, 0]] }
+        g.n: { endpoints: [[4, -2], [0, 0]] }
+        h.n: { endpoints: [[4, -2], [0, 0]] }
 steps:
     - do: drag
-      name: l
+      name: g.l
       part: 2
       to: [-1, -4]
       expect:
           renders:
-              l: { endpoints: [[-5, 9], [-1, -4]] }
-              m: { endpoints: [[4, -2], [-1, -4]] }
+              g.l: { endpoints: [[-5, 9], [-1, -4]] }
+              g.m: { endpoints: [[4, -2], [-1, -4]] }
+              g.n: { endpoints: [[4, -2], [-1, -4]] }
     - do: drag
-      name: m
+      name: g.m
       to: [[5, -1], [0, -3]]
       expect:
           renders:
-              l: { endpoints: [[-5, 9], [0, -3]] }
-              m: { endpoints: [[5, -1], [0, -3]] }
+              g.l: { endpoints: [[-5, 9], [0, -3]] }
+              g.m: { endpoints: [[5, -1], [0, -3]] }
+              g.n: { endpoints: [[5, -1], [0, -3]] }
+    - do: drag
+      name: g.l
+      to: [[-4, 10], [1, -2]]
+      expect:
+          renders:
+              g.l: { endpoints: [[-4, 10], [1, -2]] }
+              g.m: { endpoints: [[5, -1], [1, -2]] }
+              g.n: { endpoints: [[5, -1], [1, -2]] }
+    - do: drag
+      name: g.n
+      part: 1
+      to: [2, 2]
+      expect:
+          renders:
+              g.l: { endpoints: [[-4, 10], [1, -2]] }
+              g.m: { endpoints: [[2, 2], [1, -2]] }
+              g.n: { endpoints: [[2, 2], [1, -2]] }
+    - do: drag
+      name: g.A
+      to: [0, 0]
+      expect:
+          renders:
+              g.l: { endpoints: [[0, 0], [1, -2]] }
+              g.m: { endpoints: [[2, 2], [1, -2]] }
+    - do: drag
+      name: g.B
+      to: [3, 3]
+      expect:
+          renders:
+              g.l: { endpoints: [[0, 0], [3, 3]] }
+              g.m: { endpoints: [[2, 2], [3, 3]] }
+              g.n: { endpoints: [[2, 2], [3, 3]] }
+    - do: drag
+      name: h.m
+      part: 1
+      to: [6, 1]
+      expect:
+          renders:
+              g.l: { endpoints: [[0, 0], [3, 3]] }
+              g.m: { endpoints: [[6, 1], [3, 3]] }
+              h.n: { endpoints: [[6, 1], [3, 3]] }
+    - do: drag
+      name: h.n
+      to: [[7, 2], [4, 4]]
+      expect:
+          renders:
+              g.l: { endpoints: [[0, 0], [4, 4]] }
+              g.m: { endpoints: [[7, 2], [4, 4]] }
+              h.l: { endpoints: [[0, 0], [4, 4]] }
+    - do: drag
+      name: h.B
+      to: [-2, -2]
+      expect:
+          renders:
+              g.l: { endpoints: [[0, 0], [-2, -2]] }
+              g.n: { endpoints: [[7, 2], [-2, -2]] }
+              h.m: { endpoints: [[7, 2], [-2, -2]] }
+```
+
+```yaml case
+name: a triangle's extend that writes some of its vertices keeps them, and shares the rest, in a group and the group's extend
+doenetML: |
+    <group name="g1">
+      <graph>
+        <triangle name="t1"/>
+        <triangle name="t2" extend="$t1" vertices="(3,-2)"/>
+        <triangle name="t3" extend="$t1" vertices="(5,2) (6,-1)"/>
+        <triangle name="t4" extend="$t1" vertices="(9,0) (-4,5) (2,-3)"/>
+      </graph>
+    </group>
+    <group name="g2" extend="$g1"/>
+expect:
+    renders:
+        g2.t1: { vertices: [[0, 1], [1, 0], [0, 0]] }
+        g2.t2: { vertices: [[3, -2], [1, 0], [0, 0]] }
+        g2.t3: { vertices: [[5, 2], [6, -1], [0, 0]] }
+        g2.t4: { vertices: [[9, 0], [-4, 5], [2, -3]] }
+steps:
+    - do: drag
+      name: g1.t1
+      to: [[3, 3], [4, 2], [3, 2]]
+      expect:
+          renders:
+              g2.t1: { vertices: [[3, 3], [4, 2], [3, 2]] }
+              g2.t2: { vertices: [[3, -2], [4, 2], [3, 2]] }
+              g2.t3: { vertices: [[5, 2], [6, -1], [3, 2]] }
+              g2.t4: { vertices: [[9, 0], [-4, 5], [2, -3]] }
+    - do: drag
+      name: g2.t1
+      part: 2
+      to: [-1, -4]
+      expect:
+          renders:
+              g1.t1: { vertices: [[3, 3], [-1, -4], [3, 2]] }
+              g1.t2: { vertices: [[3, -2], [-1, -4], [3, 2]] }
+    - do: drag
+      name: g2.t2
+      to: [[-1, -1], [-5, -3], [-1, 3]]
+      expect:
+          renders:
+              g1.t1: { vertices: [[3, 3], [-5, -3], [-1, 3]] }
+              g1.t2: { vertices: [[-1, -1], [-5, -3], [-1, 3]] }
+              g1.t3: { vertices: [[5, 2], [6, -1], [-1, 3]] }
+    - do: drag
+      name: g1.t3
+      part: 1
+      to: [0, 0]
+      expect:
+          renders:
+              g2.t3: { vertices: [[0, 0], [6, -1], [-1, 3]] }
+              g2.t1: { vertices: [[3, 3], [-5, -3], [-1, 3]] }
+    - do: drag
+      name: g2.t4
+      to: [[2, -8], [-11, -3], [-5, -11]]
+      expect:
+          renders:
+              g1.t4: { vertices: [[2, -8], [-11, -3], [-5, -11]] }
+              g1.t1: { vertices: [[3, 3], [-5, -3], [-1, 3]] }
+    - do: drag
+      name: g2.t3
+      part: 3
+      to: [9, -5]
+      expect:
+          renders:
+              g1.t1: { vertices: [[3, 3], [-5, -3], [9, -5]] }
+              g1.t2: { vertices: [[-1, -1], [-5, -3], [9, -5]] }
+              g1.t3: { vertices: [[0, 0], [6, -1], [9, -5]] }
+    - do: drag
+      name: g1.t3
+      to: [[1, 1], [7, 0], [10, -4]]
+      expect:
+          renders:
+              g2.t1: { vertices: [[3, 3], [-5, -3], [10, -4]] }
+              g2.t3: { vertices: [[1, 1], [7, 0], [10, -4]] }
+    - do: drag
+      name: g1.t4
+      part: 2
+      to: [0, -8]
+      expect:
+          renders:
+              g2.t4: { vertices: [[2, -8], [0, -8], [-5, -11]] }
+              g2.t1: { vertices: [[3, 3], [-5, -3], [10, -4]] }
 ```
 
 ```yaml case
@@ -1134,58 +1327,243 @@ steps:
 ```yaml case
 name: a line's extend that writes its first point keeps it, and shares the second
 doenetML: |
-    <graph>
+    <graph name="g1">
       <line name="l" through="(-5,9)"/>
-      <line name="m" extend="$l" through="(4,-2)"/>
       <point name="B" extend="$l.points[2]"/>
     </graph>
+    <graph name="g2">
+      <line name="m" extend="$g1.l" through="(4,-2)"/>
+      <line name="n" extend="$m"/>
+      <point name="A" extend="$n.points[1]"/>
+      <point name="C" extend="$n.points[2]"/>
+    </graph>
+    <graph name="g3" extend="$g2"/>
 expect:
     renders:
-        l: { points: [[-5, 9], [0, 0]] }
-        m: { points: [[4, -2], [0, 0]] }
+        g1.l: { points: [[-5, 9], [0, 0]] }
+        g2.m: { points: [[4, -2], [0, 0]] }
+        g2.n: { points: [[4, -2], [0, 0]] }
+        g3.m: { points: [[4, -2], [0, 0]] }
+        g3.n: { points: [[4, -2], [0, 0]] }
 steps:
     - do: drag
-      name: B
+      name: g1.B
       to: [-1, -4]
       expect:
           renders:
-              l: { points: [[-5, 9], [-1, -4]] }
-              m: { points: [[4, -2], [-1, -4]] }
+              g1.l: { points: [[-5, 9], [-1, -4]] }
+              g3.n: { points: [[4, -2], [-1, -4]] }
     - do: drag
-      name: m
+      name: g2.m
       to: [[5, -1], [0, -3]]
       expect:
           renders:
-              l: { points: [[-5, 9], [0, -3]] }
-              m: { points: [[5, -1], [0, -3]] }
+              g1.l: { points: [[-5, 9], [0, -3]] }
+              g3.n: { points: [[5, -1], [0, -3]] }
+    # The source dragged whole moves its own first point and the shared second; the
+    # extends keep their first point.
+    - do: drag
+      name: g1.l
+      to: [[-4, 10], [1, -2]]
+      expect:
+          renders:
+              g1.l: { points: [[-4, 10], [1, -2]] }
+              g2.m: { points: [[5, -1], [1, -2]] }
+              g3.n: { points: [[5, -1], [1, -2]] }
+    # A point extending the first point of an extend of the extend, in the graph's
+    # extend, moves the first point the extend writes, and not the source's.
+    - do: drag
+      name: g3.A
+      to: [2, 2]
+      expect:
+          renders:
+              g1.l: { points: [[-4, 10], [1, -2]] }
+              g2.m: { points: [[2, 2], [1, -2]] }
+              g2.n: { points: [[2, 2], [1, -2]] }
+              g3.m: { points: [[2, 2], [1, -2]] }
+    - do: drag
+      name: g3.C
+      to: [3, 0]
+      expect:
+          renders:
+              g1.l: { points: [[-4, 10], [3, 0]] }
+              g2.m: { points: [[2, 2], [3, 0]] }
+    - do: drag
+      name: g3.n
+      to: [[1, 1], [2, -1]]
+      expect:
+          renders:
+              g1.l: { points: [[-4, 10], [2, -1]] }
+              g2.m: { points: [[1, 1], [2, -1]] }
+              g2.n: { points: [[1, 1], [2, -1]] }
+              g3.A: { coords: [1, 1] }
+```
+
+```yaml case
+principle: INTERACTION-1.4
+name: a line through a fixed point, its extend and the extend in an extend of that graph don't move whole; their second point does
+doenetML: |
+    <graph name="g1">
+      <point name="p" hide fixed>(-5,9)</point>
+      <line name="l" through="$p"/>
+      <point name="P1" extend="$l.points[1]"/>
+      <point name="P2" extend="$l.points[2]"/>
+    </graph>
+    <graph name="g2">
+      <line name="l" extend="$g1.l"/>
+      <point name="P1" extend="$l.points[1]"/>
+      <point name="P2" extend="$l.points[2]"/>
+    </graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g3.l: { points: [[-5, 9], [0, 0]] }
+steps:
+    - do: drag
+      name: g1.P1
+      to: [7, -3]
+      expect:
+          renders:
+              g1.l: { points: [[-5, 9], [0, 0]] }
+              g3.l: { points: [[-5, 9], [0, 0]] }
+    - do: drag
+      name: g1.P2
+      to: [-1, -4]
+      expect:
+          renders:
+              g1.l: { points: [[-5, 9], [-1, -4]] }
+              g3.l: { points: [[-5, 9], [-1, -4]] }
+    - do: drag
+      name: g1.l
+      to: [[0, 18], [4, 5]]
+      expect:
+          renders:
+              g1.l: { points: [[-5, 9], [-1, -4]] }
+              g3.l: { points: [[-5, 9], [-1, -4]] }
+    - do: drag
+      name: g3.P1
+      to: [-3, 7]
+      expect:
+          renders:
+              g1.l: { points: [[-5, 9], [-1, -4]] }
+              g2.l: { points: [[-5, 9], [-1, -4]] }
+    - do: drag
+      name: g2.l
+      to: [[-8, 16], [-4, 3]]
+      expect:
+          renders:
+              g1.l: { points: [[-5, 9], [-1, -4]] }
+              g3.l: { points: [[-5, 9], [-1, -4]] }
+    - do: drag
+      name: g3.l
+      to: [[-13, 7], [-9, -6]]
+      expect:
+          renders:
+              g1.l: { points: [[-5, 9], [-1, -4]] }
+              g3.l: { points: [[-5, 9], [-1, -4]] }
+    - do: drag
+      name: g3.P2
+      to: [6, -6]
+      expect:
+          renders:
+              g1.l: { points: [[-5, 9], [6, -6]] }
+              g2.l: { points: [[-5, 9], [6, -6]] }
 ```
 
 ```yaml case
 name: a line written as an equation, its extend in another graph and the extend in an extend of that graph drag together
 doenetML: |
-    <graph name="g1"><line name="l" equation="y = 2x - 4"/></graph>
-    <graph name="g2"><line name="l" extend="$g1.l"/></graph>
+    <graph name="g1">
+      <line name="l" equation="y = 2x - 4"/>
+      <line name="k">y = -x + 1</line>
+    </graph>
+    <graph name="g2">
+      <line name="l" extend="$g1.l"/>
+      <line name="k" extend="$g1.k"/>
+    </graph>
     <graph name="g3" extend="$g2"/>
 expect:
     references:
+        - { ref: $g3.l.equation, value: "y = 2x - 4" }
         - { ref: $g3.l.slope, value: 2 }
         - { ref: $g3.l.coeff0, value: 4 }
+        - { ref: $g3.l.coeffVar1, value: -2 }
+        - { ref: $g3.l.coeffVar2, value: 1 }
+        - { ref: $g3.l.xIntercept, value: 2 }
+        - { ref: $g3.l.yIntercept, value: -4 }
+        - { ref: $g3.l.variables, value: [x, y] }
+        - { ref: $g3.k.equation, value: "y = -x + 1" }
 steps:
     - do: drag
       name: g2.l
       to: [[1.2, -0.6], [1.4, -0.2]]
       expect:
           references:
+              - { ref: $g1.l.equation, value: "y = 2x - 3" }
+              - { ref: $g3.l.equation, value: "y = 2x - 3" }
+              - { ref: $g1.l.slope, value: 2 }
               - { ref: $g1.l.coeff0, value: 3 }
               - { ref: $g3.l.coeff0, value: 3 }
-              - { ref: $g1.l.slope, value: 2 }
+              - { ref: $g1.l.coeffVar1, value: -2 }
+              - { ref: $g1.l.coeffVar2, value: 1 }
+              - { ref: $g1.l.xIntercept, value: 1.5 }
+              - { ref: $g3.l.yIntercept, value: -3 }
     - do: drag
       name: g3.l
       to: [[1.2, 0.4], [1.4, 0.8]]
       expect:
           references:
+              - { ref: $g1.l.equation, value: "y = 2x - 2" }
+              - { ref: $g2.l.equation, value: "y = 2x - 2" }
               - { ref: $g1.l.coeff0, value: 2 }
               - { ref: $g2.l.coeff0, value: 2 }
+              - { ref: $g2.l.xIntercept, value: 1 }
+    - do: drag
+      name: g1.l
+      to: [[1.2, 1.4], [1.4, 1.8]]
+      expect:
+          references:
+              - { ref: $g2.l.equation, value: "y = 2x - 1" }
+              - { ref: $g3.l.equation, value: "y = 2x - 1" }
+              - { ref: $g3.l.slope, value: 2 }
+              - { ref: $g3.l.yIntercept, value: -1 }
+    # The line written with its equation as content drags the same way.
+    - do: drag
+      name: g3.k
+      to: [[0.5, 1.5], [1, 1]]
+      expect:
+          references:
+              - { ref: $g1.k.equation, value: "y = -x + 2" }
+              - { ref: $g2.k.equation, value: "y = -x + 2" }
+              - { ref: $g1.k.slope, value: -1 }
+              - { ref: $g1.k.yIntercept, value: 2 }
+expectedFailures:
+    cells:
+        ref: "#4102, #2999"
+        reason: "the equation has no value, and variables, the intercepts and the coefficients of the variables are unknown properties"
+        fails:
+            - "after the load: $g3.l.equation is"
+            - "after the load: $g3.l.coeffVar1 is"
+            - "after the load: $g3.l.coeffVar2 is"
+            - "after the load: $g3.l.xIntercept is"
+            - "after the load: $g3.l.yIntercept is"
+            - "after the load: $g3.l.variables is"
+            - "after the load: $g3.k.equation is"
+            - "after step 1 (drag): $g1.l.equation is"
+            - "after step 1 (drag): $g3.l.equation is"
+            - "after step 1 (drag): $g1.l.coeffVar1 is"
+            - "after step 1 (drag): $g1.l.coeffVar2 is"
+            - "after step 1 (drag): $g1.l.xIntercept is"
+            - "after step 1 (drag): $g3.l.yIntercept is"
+            - "after step 2 (drag): $g1.l.equation is"
+            - "after step 2 (drag): $g2.l.equation is"
+            - "after step 2 (drag): $g2.l.xIntercept is"
+            - "after step 3 (drag): $g2.l.equation is"
+            - "after step 3 (drag): $g3.l.equation is"
+            - "after step 3 (drag): $g3.l.yIntercept is"
+            - "after step 4 (drag): $g1.k.equation is"
+            - "after step 4 (drag): $g2.k.equation is"
+            - "after step 4 (drag): $g1.k.yIntercept is"
 ```
 
 ```yaml case
@@ -1342,6 +1720,253 @@ steps:
 ```
 
 ```yaml case
+principle: REFERENCES-1.5
+name: each end of a chain of vector extends that write a part dragged, in the graph and in an extend of it
+doenetML: |
+    <graph name="g0">
+      <vector name="v0"/>
+      <vector extend="$v0" head="(3,4)" name="v1"/>
+      <vector extend="$v1" tail="(-1,0)" name="v2"/>
+      <vector extend="$v0" tail="(2,-6)" name="v3"/>
+      <vector extend="$v3" displacement="(-3,4)" name="v4"/>
+      <vector extend="$v0" displacement="(5,-1)" name="v5"/>
+      <vector extend="$v5" head="(6,2)" name="v6"/>
+    </graph>
+    <graph extend="$g0" name="g1"/>
+expect:
+    renders:
+        g1.v6: { tail: [1, 3], head: [6, 2] }
+steps:
+    - do: drag
+      name: g0.v0
+      part: tail
+      to: [3, 5]
+      expect:
+          renders:
+              g0.v0: { tail: [3, 5], head: [1, 0] }
+              g0.v1: { tail: [3, 5], head: [3, 4] }
+              g0.v2: { tail: [-1, 0], head: [3, 4] }
+              g0.v3: { tail: [2, -6], head: [0, -11] }
+              g0.v4: { tail: [2, -6], head: [-1, -2] }
+              g0.v5: { tail: [3, 5], head: [8, 4] }
+              g0.v6: { tail: [1, 3], head: [6, 2] }
+              g1.v0: { tail: [3, 5], head: [1, 0] }
+    - do: drag
+      name: g1.v0
+      part: head
+      to: [-2, 8]
+      expect:
+          renders:
+              g0.v0: { tail: [3, 5], head: [-2, 8] }
+              g0.v1: { tail: [3, 5], head: [3, 4] }
+              g0.v2: { tail: [-1, 0], head: [3, 4] }
+              g0.v3: { tail: [2, -6], head: [-3, -3] }
+              g0.v4: { tail: [2, -6], head: [-1, -2] }
+              g0.v5: { tail: [3, 5], head: [8, 4] }
+              g0.v6: { tail: [1, 3], head: [6, 2] }
+              g1.v0: { tail: [3, 5], head: [-2, 8] }
+    - do: drag
+      name: g0.v1
+      part: head
+      to: [-9, -1]
+      expect:
+          renders:
+              g0.v0: { tail: [3, 5], head: [-2, 8] }
+              g0.v1: { tail: [3, 5], head: [-9, -1] }
+              g0.v2: { tail: [-1, 0], head: [-9, -1] }
+              g0.v3: { tail: [2, -6], head: [-3, -3] }
+              g0.v4: { tail: [2, -6], head: [-1, -2] }
+              g0.v5: { tail: [3, 5], head: [8, 4] }
+              g0.v6: { tail: [1, 3], head: [6, 2] }
+              g1.v1: { tail: [3, 5], head: [-9, -1] }
+    - do: drag
+      name: g1.v1
+      part: tail
+      to: [5, -3]
+      expect:
+          renders:
+              g0.v0: { tail: [5, -3], head: [0, 0] }
+              g0.v1: { tail: [5, -3], head: [-9, -1] }
+              g0.v2: { tail: [-1, 0], head: [-9, -1] }
+              g0.v3: { tail: [2, -6], head: [-3, -3] }
+              g0.v4: { tail: [2, -6], head: [-1, -2] }
+              g0.v5: { tail: [5, -3], head: [10, -4] }
+              g0.v6: { tail: [1, 3], head: [6, 2] }
+              g1.v1: { tail: [5, -3], head: [-9, -1] }
+    - do: drag
+      name: g0.v2
+      part: tail
+      to: [7, 9]
+      expect:
+          renders:
+              g0.v0: { tail: [5, -3], head: [0, 0] }
+              g0.v1: { tail: [5, -3], head: [-9, -1] }
+              g0.v2: { tail: [7, 9], head: [-9, -1] }
+              g0.v3: { tail: [2, -6], head: [-3, -3] }
+              g0.v4: { tail: [2, -6], head: [-1, -2] }
+              g0.v5: { tail: [5, -3], head: [10, -4] }
+              g0.v6: { tail: [1, 3], head: [6, 2] }
+              g1.v2: { tail: [7, 9], head: [-9, -1] }
+    - do: drag
+      name: g1.v2
+      part: head
+      to: [8, 4]
+      expect:
+          renders:
+              g0.v0: { tail: [5, -3], head: [0, 0] }
+              g0.v1: { tail: [5, -3], head: [8, 4] }
+              g0.v2: { tail: [7, 9], head: [8, 4] }
+              g0.v3: { tail: [2, -6], head: [-3, -3] }
+              g0.v4: { tail: [2, -6], head: [-1, -2] }
+              g0.v5: { tail: [5, -3], head: [10, -4] }
+              g0.v6: { tail: [1, 3], head: [6, 2] }
+              g1.v2: { tail: [7, 9], head: [8, 4] }
+    - do: drag
+      name: g0.v3
+      part: head
+      to: [-4, -7]
+      expect:
+          renders:
+              g0.v0: { tail: [5, -3], head: [-1, -4] }
+              g0.v1: { tail: [5, -3], head: [8, 4] }
+              g0.v2: { tail: [7, 9], head: [8, 4] }
+              g0.v3: { tail: [2, -6], head: [-4, -7] }
+              g0.v4: { tail: [2, -6], head: [-1, -2] }
+              g0.v5: { tail: [5, -3], head: [10, -4] }
+              g0.v6: { tail: [1, 3], head: [6, 2] }
+              g1.v3: { tail: [2, -6], head: [-4, -7] }
+    - do: drag
+      name: g1.v3
+      part: tail
+      to: [-6, 2]
+      expect:
+          renders:
+              g0.v0: { tail: [5, -3], head: [7, -12] }
+              g0.v1: { tail: [5, -3], head: [8, 4] }
+              g0.v2: { tail: [7, 9], head: [8, 4] }
+              g0.v3: { tail: [-6, 2], head: [-4, -7] }
+              g0.v4: { tail: [-6, 2], head: [-9, 6] }
+              g0.v5: { tail: [5, -3], head: [10, -4] }
+              g0.v6: { tail: [1, 3], head: [6, 2] }
+              g1.v3: { tail: [-6, 2], head: [-4, -7] }
+    - do: drag
+      name: g0.v4
+      part: tail
+      to: [-2, 3]
+      expect:
+          renders:
+              g0.v0: { tail: [5, -3], head: [7, -12] }
+              g0.v1: { tail: [5, -3], head: [8, 4] }
+              g0.v2: { tail: [7, 9], head: [8, 4] }
+              g0.v3: { tail: [-2, 3], head: [0, -6] }
+              g0.v4: { tail: [-2, 3], head: [-9, 6] }
+              g0.v5: { tail: [5, -3], head: [10, -4] }
+              g0.v6: { tail: [1, 3], head: [6, 2] }
+              g1.v4: { tail: [-2, 3], head: [-9, 6] }
+    - do: drag
+      name: g1.v4
+      part: head
+      to: [2, 0]
+      expect:
+          renders:
+              g0.v0: { tail: [5, -3], head: [7, -12] }
+              g0.v1: { tail: [5, -3], head: [8, 4] }
+              g0.v2: { tail: [7, 9], head: [8, 4] }
+              g0.v3: { tail: [-2, 3], head: [0, -6] }
+              g0.v4: { tail: [-2, 3], head: [2, 0] }
+              g0.v5: { tail: [5, -3], head: [10, -4] }
+              g0.v6: { tail: [1, 3], head: [6, 2] }
+              g1.v4: { tail: [-2, 3], head: [2, 0] }
+    - do: drag
+      name: g0.v5
+      part: head
+      to: [-9, -8]
+      expect:
+          renders:
+              g0.v0: { tail: [5, -3], head: [7, -12] }
+              g0.v1: { tail: [5, -3], head: [8, 4] }
+              g0.v2: { tail: [7, 9], head: [8, 4] }
+              g0.v3: { tail: [-2, 3], head: [0, -6] }
+              g0.v4: { tail: [-2, 3], head: [2, 0] }
+              g0.v5: { tail: [5, -3], head: [-9, -8] }
+              g0.v6: { tail: [20, 7], head: [6, 2] }
+              g1.v5: { tail: [5, -3], head: [-9, -8] }
+    - do: drag
+      name: g1.v5
+      part: tail
+      to: [3, 7]
+      expect:
+          renders:
+              g0.v0: { tail: [3, 7], head: [5, -2] }
+              g0.v1: { tail: [3, 7], head: [8, 4] }
+              g0.v2: { tail: [7, 9], head: [8, 4] }
+              g0.v3: { tail: [-2, 3], head: [0, -6] }
+              g0.v4: { tail: [-2, 3], head: [2, 0] }
+              g0.v5: { tail: [3, 7], head: [-9, -8] }
+              g0.v6: { tail: [18, 17], head: [6, 2] }
+              g1.v5: { tail: [3, 7], head: [-9, -8] }
+    - do: drag
+      name: g0.v6
+      part: tail
+      to: [8, -7]
+      expect:
+          renders:
+              g0.v0: { tail: [3, 7], head: [5, -2] }
+              g0.v1: { tail: [3, 7], head: [8, 4] }
+              g0.v2: { tail: [7, 9], head: [8, 4] }
+              g0.v3: { tail: [-2, 3], head: [0, -6] }
+              g0.v4: { tail: [-2, 3], head: [2, 0] }
+              g0.v5: { tail: [3, 7], head: [1, 16] }
+              g0.v6: { tail: [8, -7], head: [6, 2] }
+              g1.v6: { tail: [8, -7], head: [6, 2] }
+    - do: drag
+      name: g1.v6
+      part: head
+      to: [9, -5]
+      expect:
+          renders:
+              g0.v0: { tail: [3, 7], head: [5, -2] }
+              g0.v1: { tail: [3, 7], head: [8, 4] }
+              g0.v2: { tail: [7, 9], head: [8, 4] }
+              g0.v3: { tail: [-2, 3], head: [0, -6] }
+              g0.v4: { tail: [-2, 3], head: [2, 0] }
+              g0.v5: { tail: [3, 7], head: [4, 9] }
+              g0.v6: { tail: [8, -7], head: [9, -5] }
+              g1.v6: { tail: [8, -7], head: [9, -5] }
+expectedFailures:
+    cells:
+        ref: "#3369"
+        reason: "a drag of one end of a vector not written with both ends keeps the displacement, not the other end"
+        fails:
+            - 'after step 1 (drag): renders g0.v0: head is'
+            - 'after step 1 (drag): renders g0.v3: head is'
+            - 'after step 1 (drag): renders g1.v0: head is'
+            - 'after step 8 (drag): renders g0.v0: head is'
+            - 'after step 8 (drag): renders g0.v3: head is'
+            - 'after step 8 (drag): renders g1.v3: head is'
+            - 'after step 9 (drag): renders g0.v0: head is'
+            - 'after step 9 (drag): renders g0.v3: head is'
+            - 'after step 9 (drag): renders g0.v4: head is'
+            - 'after step 9 (drag): renders g1.v4: head is'
+            - 'after step 10 (drag): renders g0.v0: head is'
+            - 'after step 10 (drag): renders g0.v3: head is'
+            - 'after step 11 (drag): renders g0.v0: head is'
+            - 'after step 11 (drag): renders g0.v3: head is'
+            - 'after step 12 (drag): renders g0.v0: head is'
+            - 'after step 12 (drag): renders g0.v3: head is'
+            - 'after step 12 (drag): renders g0.v5: head is'
+            - 'after step 12 (drag): renders g0.v6: tail is'
+            - 'after step 12 (drag): renders g1.v5: head is'
+            - 'after step 13 (drag): renders g0.v0: head is'
+            - 'after step 13 (drag): renders g0.v3: head is'
+            - 'after step 14 (drag): renders g0.v0: head is'
+            - 'after step 14 (drag): renders g0.v3: head is'
+            - 'after step 14 (drag): renders g0.v5: head is'
+            - 'after step 14 (drag): renders g0.v6: tail is'
+            - 'after step 14 (drag): renders g1.v6: tail is'
+```
+
+```yaml case
 name: along a chain of extends of a boolean each link's own comparison setting wins
 doenetML: |
     <boolean name="b">x+x = 2x</boolean>
@@ -1362,6 +1987,21 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+```
+
+```yaml case
+name: a reference to a label, and an extend, don't take its for, and one written on the extend applies
+doenetML: <setup><label name="l" for="$mi">L</label></setup><p>$l <label extend="$l"/></p><p><label extend="$l" for="$ti"/></p><mathInput name="mi"/><textInput name="ti"/>
+expect: { shows: "L L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
+expectedFailures:
+    cells:
+        ref: "#3982"
+        reason: "for is refused, and a label isn't drawn in a paragraph"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label extend=\"$l\" for=\"$ti\"/>"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
 ```
 
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's

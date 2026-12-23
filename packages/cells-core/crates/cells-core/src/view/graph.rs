@@ -696,10 +696,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     // whether it is hidden from screen readers instead
                     // (`decorative`, false unless written), which the
                     // current core always sends (CORE-REQUESTS 45).
-                    out.insert(
-                        "shortDescription".into(),
-                        short_description(r.doc, c).into(),
-                    );
+                    out.insert("shortDescription".into(), short_description(r, c).into());
                     out.insert(
                         "decorative".into(),
                         r.doc

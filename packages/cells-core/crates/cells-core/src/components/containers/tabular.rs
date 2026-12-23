@@ -48,6 +48,9 @@ pub(crate) mod tabular_tag {
             hide: display,
             // Attributes read back as the current core shows them (ADR 0124).
             width: echo("100%"),
+            // Its `height` as the current core writes a size, blank when
+            // not written.
+            height: by_planner { text, derived },
         }
         presentation { width, height, halign, valign, topBorder, startBorder, bottomBorder, endBorder }
         planner: Plan(plan),
@@ -59,7 +62,15 @@ pub(crate) mod tabular_tag {
             let word = ctx.own_layout_setting(name).unwrap_or(values[0]);
             given_text(ctx, word)
         };
+        // Not read: not made (ADR 0127).
+        let height = if !ctx.reads_prop("height") {
+            Wire::absent()
+        } else {
+            crate::components::containers::table_layout::written_size(ctx, "height")?
+                .unwrap_or_else(|| Wire::from(Source::Leaf(Leaf::GivenText(None))))
+        };
         let planned = Planned {
+            height,
             hAlign: setting(ctx, "hAlign", HALIGNS),
             vAlign: setting(ctx, "vAlign", VALIGNS),
             topBorder: setting(ctx, "topBorder", BORDERS),

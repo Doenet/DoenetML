@@ -20,11 +20,8 @@
         "ref": "#2983, #2982",
         "reason": "no styleNumber prop on a circle, and disabled is unsupported on an updateValue",
         "fails": [
-            "after the load: $circ.styleNumber is",
-            "after the load: unexpected error cells-unknown-prop",
             "after step 1 (click): $circ.styleNumber is",
             "after step 1 (click): $uv.disabled is",
-            "after step 1 (click): unexpected error cells-unknown-prop",
             "unexpected info doenet-w0223 at \"<updateValue \\n  name=\\\"uv\\\"\\n  target=\\\"$circ.styleNumber\\\" \\n  newValue=\\\"2\\\" \\n  disabled=\\\"$circ.styleNumber = 2\\\"\\n>\\n  <label>Change color</label>\\n</updateValue>\""
         ]
     },
@@ -32,10 +29,7 @@
         "ref": "#2983, #3854",
         "reason": "no styleNumber prop; the point does move, but the click adds a warning (w0223) at movePoint",
         "fails": [
-            "after the load: $p.styleNumber is",
-            "after the load: unexpected error cells-unknown-prop",
             "after step 1 (click): $p.styleNumber is",
-            "after step 1 (click): unexpected error cells-unknown-prop",
             "unexpected info doenet-w0223 at \"<updateValue \\n  name=\\\"movePoint\\\" \\n  target=\\\"$p\\\" \\n  newValue=\\\"(5,5)\\\"\\n>\\n  <label>Move point and change color</label>\\n</updateValue>\""
         ]
     },
@@ -50,25 +44,18 @@
     },
     "reference/updateValue.mdx#d33d7d64f7": {
         "ref": "#2983",
-        "reason": "no styleNumber prop: the circle stays red",
+        "reason": "a circle's styleNumber can't be written: the updateValue is warned w0223, and the circle stays red",
         "fails": [
-            "after the load: $circ.styleNumber is",
-            "after the load: unexpected error cells-unknown-prop",
-            "after step 1 (typeMath): $circ.styleNumber is",
-            "after step 1 (typeMath): unexpected error cells-unknown-prop",
             "after step 2 (submit): renders circ: style.lineColor",
             "after step 2 (submit): $circ.styleNumber is",
-            "after step 2 (submit): unexpected error cells-unknown-prop"
+            "after the load: unexpected warning doenet-w0223 at \"<updateValue ",
+            "after step 1 (typeMath): unexpected warning doenet-w0223 at \"<updateValue ",
+            "after step 2 (submit): unexpected warning doenet-w0223 at \"<updateValue "
         ]
     },
     "reference/updateValue.mdx#dbd10c0782": {
         "ref": "#2983, #3293",
         "reason": "no styleNumber prop, and a label's anchor is unsupported",
-        "fails": [
-            "after the load: $p.styleNumber is",
-            "after the load: unexpected error cells-unknown-prop",
-            "after step 1 (click): $p.styleNumber is",
-            "after step 1 (click): unexpected error cells-unknown-prop"
-        ]
+        "fails": ["after step 1 (click): $p.styleNumber is"]
     }
 }
