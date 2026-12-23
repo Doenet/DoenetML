@@ -2082,7 +2082,8 @@ with one type. "Every branch" is each `<case>` and the `<else>` if there is one,
 - **Branches declaring `x` with different types** make `$x` an error at the reference, bare or on
   a tag (REFERENCES-1.2), decided at load. A `<number>` and a `<math>` are one type, the math; a
   `<group>` of one component is that component; a collection's type is "a collection of T", not
-  its tag, so a `<repeat>` of maths and a `<select>` of several maths match. So a reference's type,
+  its tag, so a `<repeat>` of maths and a `<select>` of several maths match. A `<group>` of
+  several components is content, which differs from a collection. So a reference's type,
   and whether a parent takes it as a child, never change with the branch shown.
 - **An index after the choice** (`$cc[2]`) reaches into what is shown only if every branch holds at
   most one component, all of one type; otherwise it is an error at the reference, decided at load.
@@ -2125,7 +2126,8 @@ branch holds a text.
 
 **Status.** Known violations: #2686 (a container reached through a case, `$cc[1].r`), #2851 (a
 `<repeat>` of lists compared by tag), #2796 (an index into branches of different shapes), #3886 (the
-JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag).
+JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag), #4709 (the JavaScript core takes a group of several and a group made from an iteration holding a
+repeat as one type).
 
 **Cases.**
 
@@ -2783,6 +2785,161 @@ expectedFailures:
     reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
     fails:
       - 'after step 1 (load): shows'
+```
+
+```yaml case
+name: "a group of several in one case and a repeat in another differ: the name and an index after it are the every-branch error, whatever is shown"
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math><math>2</math></group></case><else><repeat name="x" for="3 4" valueName="v"><math>$v</math></repeat></else></conditionalContent><p name="p1">$cc.x</p><p name="p2">$cc.x[2]</p>
+expect:
+    showsOf: [{ name: p1, shows: "⟦e0094⟧" }, { name: p2, shows: "⟦e0094⟧" }]
+    diagnostics:
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+        - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: p1, shows: "⟦e0094⟧" }, { name: p2, shows: "⟦e0094⟧" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+              - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf: [{ name: p1, shows: "⟦e0094⟧" }, { name: p2, shows: "⟦e0094⟧" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+              - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group of several in one case and a group made from an iteration holding one repeat in another differ: a group made from the name holds nothing, and an index after it is a blank, whatever is shown and however long the iteration"
+doenetML: |
+    <booleanInput name="b"/>
+    <repeat name="r" for="1 2" valueName="v"><repeat for="7 8 9" valueName="w"><math>$w</math></repeat></repeat>
+    <conditionalContent name="cc">
+      <case condition="$b"><group name="x"><math>a</math><math>b</math></group></case>
+      <else><group name="x" extend="$r[1]"/></else>
+    </conditionalContent>
+    <group name="g" extend="$cc.x"/>
+    <p name="p">[$g[2]]</p>
+expect:
+    showsOf: [{ name: p, shows: "[＿]" }]
+    diagnostics:
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: p, shows: "[＿]" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf: [{ name: p, shows: "[＿]" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: load
+      doenetML: |
+          <booleanInput name="b" />
+          <mathInput name="n" prefill="2" />
+          <repeat name="r" for="1 2" valueName="v"><repeatForSequence length="$n" valueName="w"><math>$w</math></repeatForSequence></repeat>
+          <conditionalContent name="cc">
+            <case condition="$b"><group name="x"><math>a</math><math>b</math><math>c</math></group></case>
+            <else><group name="x" extend="$r[1]"/></else>
+          </conditionalContent>
+          <group name="g" extend="$cc.x"/>
+          <p name="p">[$g[3]]</p>
+      expect:
+          showsOf: [{ name: p, shows: "[＿]" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: p, shows: "[＿]" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf: [{ name: p, shows: "[＿]" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect:
+          showsOf: [{ name: p, shows: "[＿]" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+    js:
+        ref: "#4709"
+        reason: "no error: the index follows the branch shown, 8 or a blank with a warning (w0188)"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$cc.x"'
+            - 'after step 1 (setBoolean): no error at "$cc.x"'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0188 at "$g[2]"'
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): no error at "$cc.x"'
+            - 'after step 2 (setBoolean): unexpected warning doenet-w0188 at "$g[2]"'
+            - 'after step 3 (load): no error at "$cc.x"'
+            - 'after step 4 (setBoolean): no error at "$cc.x"'
+            - 'after step 4 (setBoolean): unexpected warning doenet-w0188 at "$g[3]"'
+            - 'after step 5 (setBoolean): no error at "$cc.x"'
+            - 'after step 5 (setBoolean): unexpected warning doenet-w0188 at "$g[3]"'
+            - 'after step 6 (typeMath): p shows'
+            - 'after step 6 (typeMath): no error at "$cc.x"'
+            - 'after step 6 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
+    cells:
+        ref: "#3811, #4596"
+        reason: "a group made from an iteration, or from a name in branches, is refused (cells-uncopyable-type), and an index after it is cells-not-indexable"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected error cells-not-indexable at "$g[2]"'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): no error at "$cc.x"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$g[2]"'
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): no error at "$cc.x"'
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$g[2]"'
+            - 'after step 3 (load): p shows'
+            - 'after step 3 (load): no error at "$cc.x"'
+            - 'after step 3 (load): unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after step 3 (load): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after step 3 (load): unexpected error cells-not-indexable at "$g[3]"'
+            - 'after step 4 (setBoolean): p shows'
+            - 'after step 4 (setBoolean): no error at "$cc.x"'
+            - 'after step 4 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-not-indexable at "$g[3]"'
+            - 'after step 5 (setBoolean): p shows'
+            - 'after step 5 (setBoolean): no error at "$cc.x"'
+            - 'after step 5 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after step 5 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after step 5 (setBoolean): unexpected error cells-not-indexable at "$g[3]"'
+            - 'after step 6 (typeMath): p shows'
+            - 'after step 6 (typeMath): no error at "$cc.x"'
+            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after step 6 (typeMath): unexpected error cells-not-indexable at "$g[3]"'
 ```
 
 ```yaml case
