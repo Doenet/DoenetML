@@ -361,6 +361,10 @@ impl Planning<'_> {
         let Some(m) = sole.filter(|&m| d.macro_path(m).len() == 1) else {
             return Ok(None);
         };
+        // A select picking several names no one entry (#3668).
+        if self.rd.select_picks(&mut self.ar, t, scope, m).is_some() {
+            return Ok(None);
+        }
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
         if !d.macro_has_index(m) {
             // A bare reference to what holds its values in a list and

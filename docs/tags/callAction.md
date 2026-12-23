@@ -81,15 +81,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3013"
-        reason: "addChildren is refused, with a warning (cells-action-unsupported): a click adds nothing"
+        reason: "an extend of the target is refused: the added children, made by outlining, have no DoenetML to be rebuilt from in a copy (cells-uncopyable-type)"
         fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "<graph name=\"g2\" extend=\"$g\"/>"'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - 'after step 1 (click): unexpected error cells-uncopyable-type at "<graph name=\"g2\" extend=\"$g\"/>"'
             - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - 'after step 2 (click): unexpected error cells-uncopyable-type at "<graph name=\"g2\" extend=\"$g\"/>"'
             - "after step 3 (reload): shows"
-            - 'after step 3 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - 'after step 3 (reload): unexpected error cells-uncopyable-type at "<graph name=\"g2\" extend=\"$g\"/>"'
 ```
 
 ```yaml case
@@ -123,26 +124,6 @@ steps:
       expect:
           showsOf:
               - { name: ps, shows: "(1, 2), (3, 4)" }
-expectedFailures:
-    cells:
-        ref: "#3013"
-        reason: "addChildren is refused, with a warning (cells-action-unsupported): a click adds nothing"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"a1\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"a2\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"a3\"'
-            - "after step 1 (click): sec shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a1\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a2\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a3\"'
-            - "after step 2 (click): t shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a1\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a2\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a3\"'
-            - "after step 3 (click): ps shows"
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a1\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a2\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a3\"'
 ```
 
 ```yaml case
@@ -186,36 +167,6 @@ steps:
       expect:
           showsOf:
               - { name: ps, shows: "(1, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3013"
-        reason: "addChildren and deleteChildren are refused, with a warning (cells-action-unsupported): nothing is added"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
-            - "after step 1 (click): ps shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
-            - "after step 2 (click): ps shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
-            - "after step 3 (click): ps shows"
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
-            - "after step 4 (reload): ps shows"
-            - 'after step 4 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
-            - 'after step 4 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
-            - 'after step 4 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
-            - 'after step 5 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
-            - 'after step 5 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
-            - 'after step 5 (click): unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
-            - 'after step 6 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
-            - 'after step 6 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
-            - 'after step 6 (click): unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
 ```
 
 ```yaml case
@@ -252,22 +203,6 @@ steps:
       name: rs
       expect:
           shows: "«≠b» true 7 true true, true, true, true, true, true, true 3 2 Roll In [graph: point, point, point, point] [graph: point, point, point] (1, 2), (3, 4), (3, 4), (3, 4) (1, 2), (5, 6), (5, 6)"
-expectedFailures:
-    cells:
-        ref: "#3011, #3013, #3822"
-        reason: "resample and addChildren are refused, with a warning at each callAction (cells-action-unsupported): a click draws nothing new and adds nothing; a repeat inside a sum is an error (#3822)"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
-            - "after step 3 (click): shows"
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
 ```
 
 ```yaml case
@@ -293,16 +228,6 @@ steps:
       name: sets[2].rs
       expect:
           shows: "«c» Roll [graph: point, point] «≠b» Roll [graph: point, point]"
-expectedFailures:
-    cells:
-        ref: "#3011, #3013"
-        reason: "resample and addChildren are refused, with a warning at each callAction (cells-action-unsupported): a click draws nothing new and adds nothing"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
 ```
 
 ```yaml case
@@ -335,22 +260,4 @@ steps:
           showsOf:
               - { name: nums, shows: "«c»" }
     - { do: drag, name: P, to: [9, 7], expect: { shows: "[graph: point, point, point] «c»" } }
-expectedFailures:
-    cells:
-        ref: "#3011, #3013"
-        reason: "addChildren and resample are refused, with a warning at each callAction (cells-action-unsupported): nothing is added or drawn again"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - 'after step 1 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - 'after step 2 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - "after step 3 (drag): shows"
-            - 'after step 3 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - "after step 4 (drag): shows"
-            - 'after step 4 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - "after step 5 (drag): shows"
-            - 'after step 5 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - "after step 6 (drag): shows"
-            - 'after step 6 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - "after step 7 (drag): shows"
-            - 'after step 7 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
 ```

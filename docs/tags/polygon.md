@@ -501,19 +501,18 @@ expectedFailures:
         ref: "#3447"
         reason: "an index into vertices gives that vertex's first coordinate, not the vertex"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after the load: unexpected info doenet-i0054 at \"$pg.vertices[$n]\""
-            - "after the load: unexpected info doenet-i0054 at \"$pg.vertices[2][$n]\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$pg.vertices[$n]\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$pg.vertices[2][$n]\""
-            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$pg.vertices[$n]\""
-            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$pg.vertices[2][$n]\""
-            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$pg.vertices[$n]\""
-            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$pg.vertices[2][$n]\""
-            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$pg.vertices[$n]\""
-            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$pg.vertices[2][$n]\""
+            - 'after the load: unexpected info doenet-i0054 at "$pg.vertices[$n]"'
+            - 'after the load: unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[$n]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[$n]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[$n]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[$n]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
+            - "after the load: shows"
+            - "after step 4 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1177,7 +1176,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4142"
-        reason: "b turns about the held vertex, a translation allowTranslation=\"false\" refuses"
+        reason: 'b turns about the held vertex, a translation allowTranslation="false" refuses'
         fails:
             - "after step 2 (drag): renders b: vertices"
 ```
@@ -1356,17 +1355,17 @@ expectedFailures:
         ref: "#4189"
         reason: "allowReflection written as a reference is an error at load: neither polygon is drawn, and each callAction is an error"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - 'after step 1 (click): renders pg: it'
+            - "after step 1 (click): renders pg: it"
             - 'after step 1 (click): no info at "<callAction'
             - 'after step 1 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - 'after step 2 (click): renders r: it'
+            - "after step 2 (click): renders r: it"
             - 'after step 2 (click): no info at "<callAction'
             - 'after step 2 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
             - 'after step 3 (setBoolean): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - 'after step 4 (click): renders pg: it'
+            - "after step 4 (click): renders pg: it"
             - 'after step 4 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - 'after step 5 (click): renders r: it'
+            - "after step 5 (click): renders r: it"
             - 'after step 5 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
 ```

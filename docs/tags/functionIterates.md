@@ -316,15 +316,11 @@ expectedFailures:
         reason: "one variable is read from the two references"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
             - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
             - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
             - "after step 3 (typeMath): p shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
             - "after step 4 (typeMath): p shows"
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+            - 'unexpected error cells-iterates-cannot at "function=\"$f\"'
 ```
 
 ## Read as numbers
@@ -548,7 +544,7 @@ expectedFailures:
         reason: "a point from an iterate is an error, and isn't drawn"
         fails:
             - "after the load: shows"
-            - 'after the load: renders Q: it is not drawn'
+            - "after the load: renders Q: it is not drawn"
             - 'after the load: unexpected error doenet-e0065 at "<point name=\"Q\" extend=\"$fi[1]\"/>"'
 ```
 
@@ -576,17 +572,11 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
-            - 'after the load: unexpected error cells-bad-math at "<functionIterates name=\"gi\"'
             - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<functionIterates name=\"gi\"'
             - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
-            - 'after step 2 (typeMath): unexpected error cells-bad-math at "<functionIterates name=\"gi\"'
             - "after step 3 (typeMath): p shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
-            - 'after step 3 (typeMath): unexpected error cells-bad-math at "<functionIterates name=\"gi\"'
+            - 'unexpected error cells-iterates-cannot at "function=\"$f\"'
+            - 'unexpected error cells-iterates-cannot at "function=\"$g\"'
 ```
 
 ## Attributes
@@ -623,11 +613,6 @@ expectedFailures:
         reason: "no error, and no iterates"
         fails:
             - 'after the load: no error at "<functionIterates name=\"fi\" function=\"$f\" initialValue=\"1\"/>"'
-    cells:
-        ref: "#4299"
-        reason: "no error, and no iterates"
-        fails:
-            - 'after the load: no error at "<functionIterates name=\"fi\" function=\"$f\" initialValue=\"1\"/>"'
 ```
 
 ```yaml case
@@ -653,7 +638,7 @@ expectedFailures:
             - 'after the load: no error at "<functionIterates name=\"fi\" function=\"$f\" initialValue=\"1\" numIterates=\"\"/>"'
     cells:
         ref: "#4299"
-        reason: "an error for the empty value, with no warning, and one blank iterate"
+        reason: "cells-bad-attribute-value for an empty numeric attribute: the shared attribute parser boxes the element, where an empty numIterates is a warning, as if not written"
         fails:
             - 'after the load: p shows "[＿] ＿", expected "[] 0"'
             - 'after the load: no warning at "numIterates=\"\""'
@@ -672,12 +657,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "[2, 4, 8] 3" }
-expectedFailures:
-    cells:
-        ref: "#4299"
-        reason: "the count is floored"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -699,11 +678,6 @@ expectedFailures:
         reason: "no error, and the final iterate is a blank"
         fails:
             - "after the load: p shows"
-            - 'after the load: no error at "numIterates=\"-2\""'
-    cells:
-        ref: "#4299"
-        reason: "no error"
-        fails:
             - 'after the load: no error at "numIterates=\"-2\""'
 ```
 
@@ -764,8 +738,8 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "numIterates=\"$n\""'
     cells:
-        ref: "#4299"
-        reason: "no info"
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after step 1 (typeMath): no info at "numIterates=\"$n\""'
 ```
@@ -792,11 +766,6 @@ expectedFailures:
         reason: "the document does not load"
         fails:
             - "does not load"
-    cells:
-        ref: "#4299"
-        reason: "one blank iterate, not none"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### functionIterates.mismatch: a function whose inputs and outputs differ, or an initial value of another size, gives blank iterates
@@ -828,13 +797,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "function=\"$f\""'
             - 'after the load: unexpected warning doenet-w0056 at "function=\"$f\""'
-    cells:
-        ref: "#4299, #3075"
-        reason: "an error at the whole tag, and one blank iterate"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "function=\"$f\""'
-            - 'after the load: unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
 ```
 
 ```yaml case
@@ -856,13 +818,6 @@ expectedFailures:
         reason: "no error"
         fails:
             - 'after the load: no error at "function=\"$f\""'
-    cells:
-        ref: "#4299, #3075"
-        reason: "an error at the whole tag, and one blank iterate"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "function=\"$f\""'
-            - 'after the load: unexpected error cells-bad-math at "<functionIterates name=\"fi\"'
 ```
 
 ```yaml case
@@ -882,12 +837,6 @@ expectedFailures:
     js:
         ref: "#4292"
         reason: "the function is applied to each entry, with no error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "function=\"$f\""'
-    cells:
-        ref: "#4299"
-        reason: "the iterates are NaN, with no error"
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "function=\"$f\""'
@@ -927,8 +876,8 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
     cells:
-        ref: "#4299"
-        reason: "an initial value of another size gives iterates of blank pairs, not blanks, with no info"
+        ref: "#4299, ADR 0126"
+        reason: "an initial value of another size gives iterates of blank pairs, not blanks (#4299); and no info, an accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5)"
         fails:
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "function=\"$f\""'

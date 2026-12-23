@@ -602,12 +602,8 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         },
     );
 
-    knownFailure(
-        "#3347",
-        "a math input placed in a graph",
-        "mathInput in a graph renders at its anchor, is editable, and binds its value",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("mathInput in a graph renders at its anchor, is editable, and binds its value", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <graph name="g">
         <mathInput name="mi" anchor="(3,4)" positionFromAnchor="upperright" prefill="x" />
     </graph>
@@ -615,34 +611,27 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     <coords extend="$mi.anchor" name="mia" />
     `);
 
-            // The MathQuill field is portaled into the graph (not rendered inline).
-            cy.get("#g").find(".mq-editable-field").should("exist");
-            cy.get("#g").find(".mq-editable-field").should("contain.text", "x");
+        // The MathQuill field is portaled into the graph (not rendered inline).
+        cy.get("#g").find(".mq-editable-field").should("exist");
+        cy.get("#g").find(".mq-editable-field").should("contain.text", "x");
 
-            // Anchored at (3,4).
-            cy.get("#mia").should("have.text", "(3,4)");
-            shouldHaveMathText("#miv", "x");
+        // Anchored at (3,4).
+        cy.get("#mia").should("have.text", "(3,4)");
+        shouldHaveMathText("#miv", "x");
 
-            // Typing into the in-graph field updates the bound <math>.
-            cy.get("#g")
-                .find("textarea")
-                .first()
-                .focus()
-                .type("{end}+1{enter}", { force: true });
+        // Typing into the in-graph field updates the bound <math>.
+        cy.get("#g")
+            .find("textarea")
+            .first()
+            .focus()
+            .type("{end}+1{enter}", { force: true });
 
-            cy.get("#g")
-                .find(".mq-editable-field")
-                .should("contain.text", "x+1");
-            shouldHaveMathText("#miv", "x+1");
-        },
-    );
+        cy.get("#g").find(".mq-editable-field").should("contain.text", "x+1");
+        shouldHaveMathText("#miv", "x+1");
+    });
 
-    knownFailure(
-        "#3347",
-        "a math input placed in a graph",
-        "mathInput in a graph focuses on click and edits, without starting a drag",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("mathInput in a graph focuses on click and edits, without starting a drag", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <graph name="g">
         <mathInput name="mi" anchor="(3,4)" />
     </graph>
@@ -650,22 +639,21 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     <coords extend="$mi.anchor" name="mia" />
     `);
 
-            cy.get("#mia").should("have.text", "(3,4)");
+        cy.get("#mia").should("have.text", "(3,4)");
 
-            // A real click on the field must reach MathQuill and focus its textarea
-            // (id `<name>_input`). This is the regression guard for the bug where a
-            // capture-phase stopPropagation swallowed the click before it reached the
-            // field, so clicking appeared to focus but typing did nothing.
-            cy.get("#g").find(".mq-editable-field").first().click();
-            cy.focused().should("have.attr", "id", "mi_input");
+        // A real click on the field must reach MathQuill and focus its textarea
+        // (id `<name>_input`). This is the regression guard for the bug where a
+        // capture-phase stopPropagation swallowed the click before it reached the
+        // field, so clicking appeared to focus but typing did nothing.
+        cy.get("#g").find(".mq-editable-field").first().click();
+        cy.focused().should("have.attr", "id", "mi_input");
 
-            // Typing then flows through to the bound value, and the click did not
-            // drag the field (its anchor is unchanged).
-            cy.focused().type("2x{enter}", { force: true });
-            shouldHaveMathText("#miv", "2x");
-            cy.get("#mia").should("have.text", "(3,4)");
-        },
-    );
+        // Typing then flows through to the bound value, and the click did not
+        // drag the field (its anchor is unchanged).
+        cy.focused().type("2x{enter}", { force: true });
+        shouldHaveMathText("#miv", "2x");
+        cy.get("#mia").should("have.text", "(3,4)");
+    });
 
     it("mathInput in a graph shows its label beside the field (no grip)", () => {
         postDoenetMLWithMathJaxPrimed(`

@@ -4468,3 +4468,137 @@ fn a_collects_style_number_fills_in_what_an_entrys_source_doesnt_set() {
         ["3", "2"]
     );
 }
+
+/// A point a list of points names by reference keeps its style: its row
+/// takes the named point's `styleNumber` (INHERITANCE-1.7, #2983).
+#[test]
+fn a_point_in_a_list_of_points_keeps_its_style_number() {
+    let doc = load(
+        r#"<point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P (3,4)</list><p name="p">$l[1].styleNumber $l[2].styleNumber</p>"#,
+    )
+    .unwrap();
+    let at = |n: &str| doc.style_number(doc.resolve_path(n).unwrap()).0;
+    assert_eq!((at("l[1]"), at("l[2]")), (2.0, 1.0));
+}
+
+/// A sort, a shuffle and a sortIndices of a collection whose count a value
+/// gives list its live items, a capped list (ADR 0129, amended; #4176).
+#[test]
+fn a_sort_of_a_sequence_whose_length_a_value_gives_follows_its_count() {
+    let text = |n: &str, body: &str| {
+        let doc = load(&format!(
+            r#"<mathInput name="n" prefill="{n}"/><p name="p">{body}</p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    let sort = r#"<sort>3 <sequence length="$n" from="10" step="-4"/></sort>"#;
+    assert_eq!(text("2", sort), "3, 6, 10");
+    assert_eq!(text("4", sort), "-2, 2, 3, 6, 10");
+    assert_eq!(text("0", sort), "3");
+    let mut shuffled: Vec<String> = text("3", r#"<shuffle><sequence length="$n"/></shuffle>"#)
+        .split(", ")
+        .map(String::from)
+        .collect();
+    shuffled.sort();
+    assert_eq!(shuffled, ["1", "2", "3"]);
+    assert_eq!(
+        text(
+            "2",
+            r#"<sortIndices><sequence length="$n" from="9" step="-1"/></sortIndices>"#
+        ),
+        "2, 1"
+    );
+    // Past the cap it lists none rather than some.
+    assert_eq!(text("40", r#"<sort><sequence length="$n"/></sort>"#), "");
+    // Read whole, it is one value of its live entries.
+    let s = r#"<sort name="s">9 <sequence length="$n"/></sort>"#;
+    assert_eq!(
+        text(
+            "3",
+            &format!("{s}|<sum>$s</sum>|<max>$s</max>|$s.numItems|<list>$s 7</list>")
+        ),
+        "1, 2, 3, 9|15|9|4|1, 2, 3, 9, 7"
+    );
+    // A tally, a scan and an indexOf's targets follow it too.
+    assert_eq!(
+        text(
+            "3",
+            r#"<tally name="t"><sequence length="$n"/> 2</tally>|<sum>$t</sum>"#
+        ),
+        "1, 2, 1|4"
+    );
+    assert_eq!(
+        text(
+            "3",
+            r#"<cumulativeSum>5 <sequence length="$n"/></cumulativeSum>"#
+        ),
+        "5, 6, 8, 11"
+    );
+    assert_eq!(
+        text(
+            "4",
+            r#"<differences><sequence length="$n" step="2"/></differences>"#
+        ),
+        "2, 2, 2"
+    );
+    assert_eq!(
+        text(
+            "3",
+            r#"<sequence name="i" from="1" to="$n"/><indexOf target="$i">2</indexOf>"#
+        ),
+        "1, 2, 30, 1, 0"
+    );
+    // An argMax of none is 0, not its first slot.
+    let arg = r#"<argMax><sequence length="$n"/></argMax>|<argMin>4 <sequence length="$n" from="9"/></argMin>"#;
+    assert_eq!(text("3", arg), "3|1");
+    assert_eq!(text("0", arg), "0|1");
+}
+
+/// A typed list holding, written last, a collection whose count a value
+/// gives lists its items as the live entries of a capped list, alone or
+/// beside other items (ADR 0129, amended; #4176).
+#[test]
+fn a_typed_list_with_a_sequence_whose_length_a_value_gives_follows_its_count() {
+    let text = |n: &str, body: &str| {
+        let doc = load(&format!(
+            r#"<mathInput name="n" prefill="{n}"/><p name="p">{body}</p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        text(
+            "3",
+            r#"<list name="l" type="number"><sequence length="$n"/></list>|$l.numItems|<sum>$l</sum>"#
+        ),
+        "1, 2, 3|3|6"
+    );
+    let beside = r#"<list name="l" type="number">1 <sequence length="$n"/></list>|$l.numItems|<sum>$l</sum>"#;
+    assert_eq!(text("3", beside), "1, 1, 2, 3|4|7");
+    assert_eq!(text("0", beside), "1|1|1");
+    assert_eq!(
+        text(
+            "2",
+            r#"<list name="l" type="number">1 <number>$l[1]+1</number> <number>$l[4]</number> <sequence length="$n"/></list>"#
+        ),
+        "1, 2, 1, 1, 2"
+    );
+    assert_eq!(
+        text(
+            "3",
+            r#"<list type="number">7 <repeatForSequence length="$n" valueName="v"><number>$v</number></repeatForSequence></list>"#
+        ),
+        "7, 1, 2, 3"
+    );
+}

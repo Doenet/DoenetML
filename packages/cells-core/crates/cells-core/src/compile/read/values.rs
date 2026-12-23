@@ -184,6 +184,9 @@ impl<'a> SourceReader<'a> {
             return None;
         };
         let plan = &ar.refs[p.index()];
+        if plan.then.is_some() {
+            return ty.value_kind();
+        }
         // An entry two cells wide is a point (an entry of a sort of points,
         // #4313).
         if plan.entries.last().is_some_and(|x| x.width == 2) {

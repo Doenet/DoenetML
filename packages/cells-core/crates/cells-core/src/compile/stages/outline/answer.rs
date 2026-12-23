@@ -63,6 +63,15 @@ impl Outlining<'_> {
             // A linked clone, the same answer again, aliases its original's
             // responses: only the input it shows is cloned.
             let unlinked = map.unlinked;
+            // The values its referent records (ADR 0098) are responses
+            // too: a linked clone shares them as it shares an input's
+            // (#3705).
+            let values: Vec<ElemId> = self
+                .settled
+                .value_responses
+                .get(&(ft, a))
+                .map(|v| v.iter().map(|&(_, r)| r).collect())
+                .unwrap_or_default();
             let made: Vec<ElemId> = self.outlined(ft).elems[a.index()]
                 .children
                 .iter()
@@ -71,6 +80,7 @@ impl Outlining<'_> {
                         if self.outlined(ft).elems[c.index()].node == NodeId::NONE
                             && !self.work.clones.maps[&(t, root)].elems.contains_key(&c)
                             && (unlinked
+                                || values.contains(&c)
                                 || self.outlined(ft).elems[c.index()]
                                     .component_type
                                     .response()
@@ -983,6 +993,14 @@ impl Outlining<'_> {
         }
         let mut kind = None;
         for (m, scope) in macros {
+            // A select picking several, read as its picks (#3668): planned
+            // there, never as one value.
+            if Reader::new(self.dast, &self.settled)
+                .select_picks(&mut self.ar, t, scope, m)
+                .is_some()
+            {
+                return;
+            }
             let Ok(p) =
                 Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m)
             else {

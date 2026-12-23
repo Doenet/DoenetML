@@ -682,8 +682,9 @@ impl<'s, 'a> Types<'s, 'a> {
                     }
                     // Not a list's point, whose coordinates are numbers.
                     if !points
-                        && let Some(crate::components::PropType::Is(ty)) = declared
-                        && crate::components::types::is_a(ty, ComponentType::Math)
+                        && matches!(declared, Some(crate::components::PropType::Is(_)))
+                        && declared.and_then(crate::components::PropType::value_kind)
+                            == Some(crate::compile::api::ValueKind::Math)
                     {
                         return Ok(PortType::Math);
                     }
@@ -991,6 +992,17 @@ impl<'s, 'a> Types<'s, 'a> {
         check: bool,
     ) -> std::result::Result<Cells, Failure> {
         let mut cells = self.port_cells(t, e, p, check)?;
+        // A math's text or LaTeX after its prop (#4417): one text, no port
+        // of the table.
+        if self.seal.ar.refs[p.index()].then.is_some() {
+            if !cells.types.is_empty() {
+                cells.types = vec![PortType::Text];
+            }
+            cells.at.clear();
+            cells.shape = None;
+            cells.mixed = false;
+            return Ok(cells);
+        }
         let entries = &self.seal.ar.refs[p.index()].entries;
         // An entry is one value: a tuple when it is several cells.
         if let Some(last) = entries.last() {

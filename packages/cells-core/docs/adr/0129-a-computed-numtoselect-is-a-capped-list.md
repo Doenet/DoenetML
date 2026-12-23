@@ -2,6 +2,8 @@
 
 Status: implemented 2026-12-22 for `<selectFromSequence>` of numbers,
 `<selectRandomNumbers>` and `<selectPrimeNumbers>` (#3004, #3012).
+Amended 2026-12-23: the list-making operators over a collection whose
+count is a cell (#4176); see "Amendment" below.
 Builds on ADR 0037 (a load-time choice reads constants, and the check
 evaluates them) and ADR 0041 decision 2 (a dynamic sequence is a capped
 list). `<select>` keeps its document-constant `numToSelect`, and the
@@ -87,3 +89,62 @@ a capped list must have a hide sequence (`ElemWiring::finish`).
   literal index with the count's range.
 
 [`MAX_PICKS`]: ../../crates/cells-core/src/components/structure/select_random_numbers.rs
+
+## Amendment: list-making operators over a collection (2026-12-23)
+
+`<sort>`, `<shuffle>`, `<sortIndices>`, `<tally>`, the scans
+(`<cumulativeSum>`, `<cumulativeProduct>`, `<cumulativeMin>`,
+`<cumulativeMax>`, `<differences>`) and an `<indexOf>` or
+`<searchSorted>` with a list `target` read their operands as a list
+whose count the planner knew. A repeat, a structural sequence
+(`<sequence length="$n"/>`, ADR 0041 decision 2) or a collect among
+them has a count that is a cell, so they listed NaN or one entry
+(#4176). They are capped lists too, by the same layout:
+
+- Each such collection among the operands, read whole by a path of
+  names, is [`MAX_LIVE_ITEMS`] (32) references to its items
+  (`live_operands`): `$r[k]`, the missing value past its count.
+- The live length (`numComponents`, which `numItems` aliases) is the
+  other operands' count plus each collection's (`live_count`); NaN, so
+  that no row shows, when a count is past the cap. Rows past it hide
+  (`ElemWiring::set_live`).
+- A sort orders the missing value last, so its live entries come
+  first. A shuffle draws over every slot, then moves the drawn entries
+  that hold a value first, keeping their drawn order. A tally counts a
+  missing value in no category and as no distinct value.
+- A scan is no longer strict in a missing input (ADR 0046): each
+  output is missing from the first missing input in its prefix on, as
+  the current core's are, so the live entries stay.
+- `<sortIndices>`, a scan and an `<indexOf>`'s targets take one such
+  collection, written last, so the live entries are contiguous; any
+  other layout is refused (`cells-unsupported`). A sort, a shuffle and
+  a tally order numbers alone this way; a collection of texts, booleans
+  or points among their operands is refused.
+- An `<indexOf>`, `<argMin>` or `<argMax>` of numbers takes one such
+  collection among its operands, written last, so a position is its
+  operand's: the missing value equals no target and is neither least
+  nor greatest, and an argMin or argMax with no live operand is 0.
+  `<searchSorted>` refuses one, as the missing values would read as out
+  of order.
+- A sort or shuffle of components keeps its order before its hide
+  sequence, where the view reads it (`in_order`).
+- Outlining settles an `<indexOf>` or `<searchSorted>` whose `target`
+  names a repeat or a collect as the list of positions
+  (`settle_index_of_lists`).
+- A typed `<list>` (and `<numberList>`, `<mathList>`, `<textList>`,
+  `<booleanList>`) holding such a collection beside other items, or a
+  structural `<sequence>` alone, settles as its capped list
+  (`CappedNumberList`, ...; `list::capped_of`) and lists the
+  collection's items the same way (`plan_list_as`), its element rows
+  counted so (`element_rows`). It takes one such collection, written
+  last; one before other items stays refused (`cells-unsupported`).
+- Such a list has no count its record tells (`list_len` is None), so a
+  reference to it (`<sum>$s</sum>`, `<list>$s 7</list>`) is one value of
+  its live entries, as a selection's of a computed count is.
+
+Not done: a capped list among such an operator's operands
+(`<sort>$s</sort>` of a capped `$s`) is refused for its arity, not
+read as its live entries. A tally with no categories and no such
+collection still splices at its operands' count.
+
+[`MAX_LIVE_ITEMS`]: ../../crates/cells-core/src/components/operators/sort.rs

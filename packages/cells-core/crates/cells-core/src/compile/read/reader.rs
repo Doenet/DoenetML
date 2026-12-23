@@ -335,6 +335,7 @@ impl Arenas {
         let node = self.refs[p.index()].node;
         self.warn(node, "doenet-w0203", message);
         self.push_ref(RefPlan {
+            then: None,
             hops: 0,
             steps: vec![Step::Nothing],
             prop: None,
@@ -592,6 +593,7 @@ mod tests {
 
     fn plan(hops: u32) -> RefPlan {
         RefPlan {
+            then: None,
             hops,
             steps: vec![Step::Nothing],
             prop: None,

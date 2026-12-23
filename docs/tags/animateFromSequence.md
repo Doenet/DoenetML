@@ -445,23 +445,23 @@ expectedFailures:
         ref: "#4173"
         reason: "no error; the interval stays as written, and it steps every screen frame"
         fails:
-            - 'after the load: dpa shows'
-            - 'after the load: dpb shows'
-            - 'after the load: i shows'
+            - "after the load: dpa shows"
+            - "after the load: dpb shows"
+            - "after the load: i shows"
             - 'after the load: no error at "animationInterval=\"0\""'
             - 'after the load: no error at "animationInterval=\"-100\""'
-            - 'after step 3 (wait): o shows'
-            - 'after step 4 (wait): o shows'
+            - "after step 3 (wait): o shows"
+            - "after step 4 (wait): o shows"
     cells:
         ref: "#4173"
         reason: "no error; the interval stays as written, and it never steps"
         fails:
-            - 'after the load: dpa shows'
-            - 'after the load: dpb shows'
-            - 'after the load: i shows'
+            - "after the load: dpa shows"
+            - "after the load: dpb shows"
+            - "after the load: i shows"
             - 'after the load: no error at "animationInterval=\"0\""'
             - 'after the load: no error at "animationInterval=\"-100\""'
-            - 'after step 4 (wait): o shows'
+            - "after step 4 (wait): o shows"
 ```
 
 ```yaml case
@@ -494,17 +494,17 @@ expectedFailures:
         ref: "#4173"
         reason: "no info; the interval is 0, and it steps every screen frame"
         fails:
-            - 'after the load: i shows'
+            - "after the load: i shows"
             - 'after the load: no info at "animationInterval=\"$mi\""'
-            - 'after step 2 (wait): o shows'
-            - 'after step 3 (wait): o shows'
+            - "after step 2 (wait): o shows"
+            - "after step 3 (wait): o shows"
     cells:
         ref: "#4173"
         reason: "no info; the interval is 0, and it never steps"
         fails:
-            - 'after the load: i shows'
+            - "after the load: i shows"
             - 'after the load: no info at "animationInterval=\"$mi\""'
-            - 'after step 3 (wait): o shows'
+            - "after step 3 (wait): o shows"
 ```
 
 ```yaml case
@@ -531,12 +531,12 @@ expectedFailures:
         ref: "#4174"
         reason: "the change applies to the step under way: shortened, it takes several steps at once; lengthened, the step is late"
         fails:
-            - 'after step 4 (wait): o shows'
-            - 'after step 5 (wait): o shows'
-            - 'after step 6 (wait): o shows'
-            - 'after step 8 (wait): o shows'
-            - 'after step 9 (wait): o shows'
-            - 'after step 10 (wait): o shows'
+            - "after step 4 (wait): o shows"
+            - "after step 5 (wait): o shows"
+            - "after step 6 (wait): o shows"
+            - "after step 8 (wait): o shows"
+            - "after step 9 (wait): o shows"
+            - "after step 10 (wait): o shows"
 ```
 
 ## Its settings

@@ -1095,7 +1095,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = inputs.solution(engine, k as usize);
         }
-        SymKind::OdeLatex { .. } | SymKind::TextLength => unreachable!("text runs in step_sym"),
+        SymKind::OdeLatex { .. } | SymKind::TextLength | SymKind::HasLatex => {
+            unreachable!("text runs in step_sym")
+        }
         SymKind::Join { .. }
         | SymKind::JoinWith { .. }
         | SymKind::Order { .. }
@@ -1743,6 +1745,14 @@ fn run_text(
                 _ => MISSING,
             };
         }
+        SymKind::HasLatex => {
+            let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+            out[0] = if is_missing(v(0)) {
+                0.0
+            } else {
+                f64::from(u8::from(text_ops::label_has_latex(text)))
+            };
+        }
         SymKind::TextLength => {
             out[0] = if is_missing(v(0)) {
                 f64::NAN
@@ -1774,7 +1784,8 @@ fn run_text(
             if let Some(x) = given(v(6)) {
                 d.avoid_scientific_notation = x != 0.0;
             }
-            if let Some(x) = given(v(7)) {
+            // A type whose value is never blank has no `displayBlanks`.
+            if let Some(x) = (inputs.len() > 7).then(|| v(7)).and_then(given) {
                 d.show_blanks = x != 0.0;
             }
             // A math lowered to numbers shows its text as written, its

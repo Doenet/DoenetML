@@ -925,14 +925,6 @@ expect:
         - { ref: $b.draggable, value: false }
         - { ref: $a.labelPosition, value: center }
         - { ref: $b.labelPosition, value: upperleft }
-expectedFailures:
-    cells:
-        ref: "#4162"
-        reason: "draggable is an unsupported attribute: an error at the whole tag, and no property"
-        fails:
-            - "after the load: $a.draggable is"
-            - "after the load: $b.draggable is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"false\""'
 ```
 
 ### line.style-description: its style in words

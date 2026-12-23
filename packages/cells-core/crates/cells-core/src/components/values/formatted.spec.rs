@@ -46,4 +46,14 @@ spec! {
                   <intComma name="c" extend="$b"/>"#;
         expect { "a.value" = 25236501.35, "b.value" = 1234567, "c.value" = 1234567 }
     }
+
+    // An integer's value before rounding when it isn't a number, a
+    // boolean in it 1 or 0, and its typesetting, as a `<number>`'s (#2866).
+    case "an integer's valueOnNaN, convertBoolean and renderAsMath" {
+        doenet r#"<integer name="a" valueOnNaN="7">0/0</integer><integer name="d" valueOnNaN="2.6">x</integer>
+                  <boolean name="bb">true</boolean><integer name="e" convertBoolean>$bb</integer><integer name="c" renderAsMath>3</integer>
+                  <text name="t">$a|$d|$e|$c.renderAsMath</text>"#;
+        expect { "t.value" = "7|3|1|true" }
+        diagnostics []
+    }
 }

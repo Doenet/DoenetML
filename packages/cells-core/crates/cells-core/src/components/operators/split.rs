@@ -83,7 +83,7 @@ pub(crate) mod pieces {
     /// How the piece prop `name` of a referent of type `ty` breaks its
     /// text; None for any other prop.
     pub(crate) fn split_of(ty: ComponentType, name: &str) -> Option<SplitBy> {
-        if !matches!(ty, ComponentType::Text | ComponentType::TextInput) {
+        if !crate::components::derived::TEXT_PIECED.contains(&ty) {
             return None;
         }
         by_name(name)

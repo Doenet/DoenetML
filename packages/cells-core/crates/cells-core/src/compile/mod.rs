@@ -765,7 +765,8 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
             false
         };
         values_read |= reads_values && dast.children(n).iter().any(|&c| held(c));
-        if is_collection(n)
+        // A collection, or a group of one that holds one (#3668).
+        if held(n)
             && let Some(a) = dast.attr_peek(n, "name")
         {
             for &k in dast.attr_children(a) {

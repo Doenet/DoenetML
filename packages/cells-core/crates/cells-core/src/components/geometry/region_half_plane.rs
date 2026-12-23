@@ -30,6 +30,8 @@ component! {
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
     }
+    // A box behind its label, which the renderer draws.
+    presentation { maskLabel }
     constrain_target { ports: [horizontal, boundaryValue, greaterThan], shape: HalfPlane }
     attributes {
         horizontal: Flag(true),

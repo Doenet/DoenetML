@@ -364,11 +364,14 @@ CHOICES-1.8, DIAGNOSTICS-2.7.
 
 **Status.** Known violations: #2674 (an index that can never name anything is a warning, not an
 error), #1499 (an index past the end of a list whose length can change is silent), #2853 (an
-action's target with an index after a property, an index then a property, a vector's value),
-#2854 (a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix
-is a 1×n matrix, not a vector), #4470 (the cells core: in a repeat, an index into a list of points picks by
-the iteration, not by its value), #4572 (the cells core: a `<callAction>` that moves a point, named
-through an extend or a copy too, is a warning, `w0102`).
+action's target with an index after a property, an index then a property, a vector's value), #2854
+(a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix is a 1×n
+matrix, not a vector), #4470 (the cells core: in a repeat, an index into a list of points picks by
+the iteration, not by its value), #4545 (the cells core refuses a second index into nested tuples),
+#4546 (an index after an entry of a list of points is a silent blank), #4547 (an index into one
+value is ignored), #4549 (an entry of a matrix input takes no change), #4551 (an index after an
+answer's one response is refused), #4572 (a `<callAction>` that moves a point, named through an
+extend or a copy too, is a warning, `w0102`).
 
 **Cases.**
 
@@ -393,7 +396,7 @@ steps:
       expect: { shows: "10, 20, 30 [1.5] 20" }
 expectedFailures:
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info at an index from an input, decided at compile and kept"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$l[$i]'
@@ -581,6 +584,871 @@ expect:
 ```
 
 ```yaml case
+name: an index selects a coordinate of a point, a vector or coords, and an entry of a tuple or a vector in a math or an input, after value too
+doenetML: |
+    <setup><point name="P">(3,4)</point><vector name="v">(5,6)</vector><coords name="c">(1,2)</coords><math name="mt">(8,9)</math><math name="mv">⟨8,9⟩</math></setup><mathInput name="x" prefill="(1,2)"/>
+    <p name="p">$P[1]|$v[2]|$c[1]|$mt[2]|$mv[1]|$x[1]</p><p name="q">$P.value[2]|$mt.value[1]|$x.value[2]</p>
+expect: { showsOf: [{ name: p, shows: '3|6|1|9|8|1' }, { name: q, shows: '4|8|2' }] }
+expectedFailures:
+    cells:
+        ref: "#4544"
+        reason: "a point has no value property"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.value[2]"'
+```
+
+```yaml case
+name: two indices select an entry of a matrix, in a `<matrix>`, a math, a math input or a matrix input, after value and matrix too
+principle: math.entries
+doenetML: |
+    <setup><matrix name="M"><row>1 2</row><row>3 4</row></matrix><math name="mm" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math></setup>
+    <mathInput name="xm" prefillLatex="\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}"/><matrixInput name="mi" format="latex" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
+    <p name="p">$M[1][2]|$mm[2][1]|$xm[2][1]|$mi[2][1]</p><p name="q">$M.value[1][2]|$xm.value[2][1]|$mi.value[2][1]|$xm.immediateValue[2][1]</p><p name="r">$M.matrix[2][1]|$mi.matrix[2][1]</p>
+expect: { showsOf: [{ name: p, shows: '2|3|3|3' }, { name: q, shows: '2|3|3|3' }, { name: r, shows: '3|3' }] }
+expectedFailures:
+    cells:
+        ref: "#2965"
+        reason: "a matrix and a matrix input have no matrix property"
+        fails:
+            - "after the load: r shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$M.matrix[2][1]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$mi.matrix[2][1]"'
+```
+
+```yaml case
+name: one index selects a row of a matrix as a vector, in a `<matrix>`, a math, a math input or a matrix input, after value and matrix too
+principle: math.entries
+doenetML: |
+    <setup><matrix name="M"><row>1 2</row><row>3 4</row></matrix><math name="mm" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math></setup>
+    <mathInput name="xm" prefillLatex="\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}"/><matrixInput name="mi" format="latex" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
+    <p name="p"><boolean>$M[1] = ⟨1,2⟩</boolean>|<boolean>$mm[1] = ⟨1,2⟩</boolean>|<boolean>$xm[2] = ⟨3,4⟩</boolean>|<boolean>$mi[1] = ⟨1,2⟩</boolean></p><p name="q"><boolean>$mi.value[1] = ⟨1,2⟩</boolean>|<boolean>$M.matrix[1] = ⟨1,2⟩</boolean>|<boolean>$xm.immediateValue[2] = ⟨3,4⟩</boolean></p>
+expect: { showsOf: [{ name: p, shows: 'true|true|true|true' }, { name: q, shows: 'true|true|true' }] }
+expectedFailures:
+    js:
+        ref: "#3241"
+        reason: "a row is a 1×n matrix, equal to no vector"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+    cells:
+        ref: "#2965"
+        reason: "a matrix has no matrix property"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$M.matrix[1]"'
+```
+
+```yaml case
+name: an index after an index goes on into the entry, as deep as the value has entries
+doenetML: |
+    <setup><math name="tt">((1,2),(3,4))</math><math name="t3">(((1,2),(3,4)),5)</math><math name="t5">(((((1,2),3),4),5),6)</math><math name="tm" format="latex">(\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}, 5)</math></setup>
+    <p name="p">$tt[1]|$tt[1][2]|$tt.value[2][1]|$t3[1][2]|$t3[1][2][1]|$t5[1][1][1][1][2]|$t5[1][1][1][2]</p><p name="q">$tm[1][2][1]|$tm[2]</p>
+expect: { showsOf: [{ name: p, shows: '(1, 2)|2|3|(3, 4)|3|2|3' }, { name: q, shows: '3|5' }] }
+expectedFailures:
+    cells:
+        ref: "#4545"
+        reason: "a second index into a math holding nested tuples is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-not-indexable at "$tt[1][2]"'
+            - 'after the load: unexpected error cells-not-indexable at "$t3[1][2]"'
+            - 'after the load: unexpected error cells-not-indexable at "$t3[1][2][1]"'
+            - 'after the load: unexpected error cells-not-indexable at "$t5[1][1][1][1][2]"'
+            - 'after the load: unexpected error cells-not-indexable at "$t5[1][1][1][2]"'
+```
+
+```yaml case
+name: an index after an entry of a list indexes the entry's value, after value too, and may be read from a number
+principle: LISTS-2.3
+doenetML: |
+    <setup><number name="one">1</number><number name="two">2</number><matrix name="M"><row>1 2</row><row>3 4</row></matrix>
+    <list name="pl" type="point">(3,4) (1,2)</list><list name="vl" type="vector">(1) (2)</list><list name="pk" type="point">(1) (2)</list>
+    <list name="tl" type="math">(1,2) (3,4)</list><list name="tm" type="math">((1,2),(3,4)) 5</list><list name="ml" type="math">$M.value 5</list>
+    <repeatForSequence name="r" length="3" valueName="v"><point>($v, 10$v)</point></repeatForSequence></setup>
+    <p name="p">$pl[2][1]|$pl[2].value[2]|$pl[$two].value[$two]|$r[2][2]</p><p name="k">$vl[2][1]|$vl[2].value[1]|$pk[1][1]</p>
+    <p name="m">$tl[2][1]|$tl[2].value[1]|$tl[2].value[$one]|$tm[1][2]|$tm[1][2][1]|$tm[1].value[2][1]|$ml[1][1][2]|$ml[1][2][1]</p>
+expect: { showsOf: [{ name: p, shows: '1|2|2|20' }, { name: k, shows: '2|2|1' }, { name: m, shows: '3|3|3|(3, 4)|3|3|2|3' }] }
+expectedFailures:
+    cells:
+        ref: "#4544, #4546, #4378, #3445, #2989"
+        reason: "an index after an entry of a list of points is a blank, a value property after one is refused, and a list of vectors or of points of one coordinate is unsupported"
+        fails:
+            - "after the load: p shows"
+            - "after the load: k shows"
+            - "after the load: m shows"
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\"'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$pl[2].value[2]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$pl[$two].value[$two]"'
+            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$vl[2].value[1]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$tl[2].value[1]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$tl[2].value[$one]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
+```
+
+```yaml case
+name: an index after a vector's head, tail or displacement, a math's vector, a minimum, or the coords of a line's point or of an extend, before and after a reload
+principle: PROPERTIES-1.3
+doenetML: |
+    <setup><point name="P">(3,4)</point><point name="Q" extend="$P"/><vector name="v" tail="(1,1)" head="(4,3)"/><list name="pl" type="point">(1,2) (5,6)</list><line name="l" through="(7,8) (9,10)"/><math name="m">(8,9)</math><function name="f">x^2-2x</function></setup>
+    <p name="p">$P.coords[2]|$Q.coords[1]|$pl[2].coords[2]|$m.vector[1]</p><p name="q">$v.head[2]|$v.tail[1]|$v.displacement[1]</p><p name="r">$l.points[1].coords[2]</p><p name="s">$f.minima[1][2]</p>
+expect: { showsOf: [{ name: p, shows: '4|3|6|8' }, { name: q, shows: '3|1|3' }, { name: r, shows: '8' }, { name: s, shows: '-1' }] }
+steps:
+    - { do: reload, expect: { showsOf: [{ name: p, shows: '4|3|6|8' }, { name: q, shows: '3|1|3' }, { name: r, shows: '8' }, { name: s, shows: '-1' }] } }
+expectedFailures:
+    cells:
+        ref: "#2987, #4417"
+        reason: "a math has no vector property, and a property after a property is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: r shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$m.vector[1]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords[2]"'
+            - "after step 1 (reload): p shows"
+            - "after step 1 (reload): r shows"
+            - 'after step 1 (reload): unexpected error cells-unknown-prop at "$m.vector[1]"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "$l.points[1].coords[2]"'
+```
+
+```yaml case
+name: an index after a property is read in an award, a case and a repeat, and is a blank in an iteration past the end
+principle: REPEATS-1.1
+doenetML: |
+    <setup><point name="P">(3,4)</point><list name="pl" type="point">(1,2) (5,6)</list></setup><booleanInput name="bi"/>
+    <answer name="a"><mathInput name="mi"/><award><when>$mi = $P.coords[1]</when></award></answer>
+    <answer name="b"><mathInput name="mj"/><award>$pl[2].coords[1]</award></answer>
+    <p name="c">$a.creditAchieved $b.creditAchieved</p><p name="d"><conditionalContent condition="$bi">$P.coords[1] $pl[2].coords[2]</conditionalContent></p>
+    <p name="r"><repeat for="$pl" valueName="q">$q.coords[2]</repeat></p><p name="s"><repeat for="1 2 3" valueName="i">$P.coords[$i]</repeat></p>
+expect: { showsOf: [{ name: c, shows: '0 0' }, { name: d, shows: '' }, { name: r, shows: '2, 6' }, { name: s, shows: '3, 4, ＿' }] }
+steps:
+    - { do: typeMath, name: mi, value: '3', expect: {} }
+    - { do: typeMath, name: mj, value: '5', expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: c, shows: '1 1' }] } }
+    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: d, shows: '3 6' }] } }
+expectedFailures:
+    cells:
+        ref: "#3825"
+        reason: "a repeat over a list of points is refused"
+        fails:
+            - "after the load: r shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
+            - 'after step 3 (submit): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
+            - 'after step 4 (submit): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
+            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
+```
+
+```yaml case
+name: an index from an input after a property follows the index, and the point as it is dragged
+principle: PROPERTIES-1.1
+doenetML: |
+    <graph><point name="P">(3,4)</point></graph><mathInput name="i" prefill="1"/>
+    <p name="p">$P.coords[$i]|<math extend="$P.coords[2]"/></p>
+expect: { showsOf: [{ name: p, shows: '3|4' }] }
+steps:
+    - { do: typeMath, name: i, value: '2', expect: { showsOf: [{ name: p, shows: '4|4' }] } }
+    - { do: drag, name: P, to: [-1, -2], expect: { showsOf: [{ name: p, shows: '-2|-2' }] } }
+    - { do: typeMath, name: i, value: '1', expect: { showsOf: [{ name: p, shows: '-1|-2' }] } }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and kept; the case expects none"
+        fails:
+            - 'after the load: unexpected info doenet-i0054 at "$P.coords[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$P.coords[$i]"'
+            - 'after step 2 (drag): unexpected info doenet-i0054 at "$P.coords[$i]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$P.coords[$i]"'
+```
+
+```yaml case
+name: a value typed into an input bound to an index after a property changes that coordinate, through an extend and a list's entry too, and is kept through a reload
+principle: INTERACTION-1.2
+doenetML: |
+    <setup><point name="P">(3,4)</point><point name="Q" extend="$P"/><list name="pl" type="point">(1,2) (5,6)</list></setup>
+    <mathInput name="wP" bindValueTo="$P.coords[1]"/><mathInput name="wQ" bindValueTo="$Q.coords[2]"/><mathInput name="wl" bindValueTo="$pl[2].coords[2]"/>
+    <p name="p">$P|$pl</p>
+expect: { showsOf: [{ name: p, shows: '(3,4)|(1,2), (5,6)' }] }
+steps:
+    - { do: typeMath, name: wP, value: '7', expect: { showsOf: [{ name: p, shows: '(7,4)|(1,2), (5,6)' }] } }
+    - { do: typeMath, name: wQ, value: '8', expect: { showsOf: [{ name: p, shows: '(7,8)|(1,2), (5,6)' }] } }
+    - { do: typeMath, name: wl, value: '9', expect: { showsOf: [{ name: p, shows: '(7,8)|(1,2), (5,9)' }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: '(7,8)|(1,2), (5,9)' }] } }
+```
+
+```yaml case
+name: a value typed into an input bound to an entry of a tuple, a matrix or a matrix input changes that entry, at any depth
+principle: INTERACTION-1.2
+doenetML: |
+    <setup><math name="mt">(8,9)</math><math name="tt">((1,2),(3,4))</math><matrix name="M"><row>1 2</row><row>3 4</row></matrix><math name="mm" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math></setup>
+    <matrixInput name="mi" format="latex" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
+    <mathInput name="w1" bindValueTo="$mt[1]"/><mathInput name="w2" bindValueTo="$tt[1][2]"/><mathInput name="w3" bindValueTo="$M[1][2]"/><mathInput name="w4" bindValueTo="$mm[2][2]"/><mathInput name="w5" bindValueTo="$mi[2][1]"/>
+    <p name="p">$mt|$tt</p><p name="q">$M[1][1] $M[1][2] $M[2][1] $M[2][2]|$mm[1][1] $mm[1][2] $mm[2][1] $mm[2][2]|$mi[1][1] $mi[1][2] $mi[2][1] $mi[2][2]</p>
+expect: { showsOf: [{ name: p, shows: '(8, 9)|((1, 2), (3, 4))' }, { name: q, shows: '1 2 3 4|1 2 3 4|1 2 3 4' }] }
+steps:
+    - { do: typeMath, name: w1, value: '6', expect: {} }
+    - { do: typeMath, name: w2, value: '9', expect: { showsOf: [{ name: p, shows: '(6, 9)|((1, 9), (3, 4))' }] } }
+    - { do: typeMath, name: w3, value: '7', expect: {} }
+    - { do: typeMath, name: w4, value: 'x', expect: {} }
+    - { do: typeMath, name: w5, value: '5', expect: { showsOf: [{ name: q, shows: '1 7 3 4|1 2 3 x|1 2 5 4' }] } }
+expectedFailures:
+    cells:
+        ref: "#4545, #4549, #4550"
+        reason: "a second index into nested tuples is refused, an entry of a matrix input takes no change, and a change to a matrix is lost at a reload"
+        fails:
+            - 'after the load: unexpected error cells-not-indexable at "$tt[1][2]"'
+            - 'after step 1 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
+            - 'after step 3 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
+            - 'after step 4 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
+            - "after step 5 (typeMath): q shows"
+            - 'after step 5 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
+            - "after a save and reload"
+```
+
+```yaml case
+name: a drag of a point written from two entries three indices deep, or an entry and a coordinate of a list's entry, changes both
+principle: INTERACTION-1.2
+doenetML: |
+    <setup><math name="t">(((1,2),3),4)</math><list name="a" type="math">(1,2) 3</list><list name="b" type="math">(1,2) 3</list></setup>
+    <graph><point name="P">($t[1][1][1], $t[1][1][2])</point><point name="Q">($a[1][1], $a[1][2])</point><point name="R">($b[1].x, $b[1][2])</point></graph>
+    <p name="p">$t|$a|$b</p>
+expect: { showsOf: [{ name: p, shows: '(((1, 2), 3), 4)|(1, 2), 3|(1, 2), 3' }] }
+steps:
+    - { do: drag, name: P, to: [5, 6], expect: {} }
+    - { do: drag, name: Q, to: [5, 6], expect: {} }
+    - { do: drag, name: R, to: [7, 8], expect: { showsOf: [{ name: p, shows: '(((5, 6), 3), 4)|(5, 6), 3|(7, 8), 3' }] } }
+expectedFailures:
+    cells:
+        ref: "#4545, #4548, #4378, #3462"
+        reason: "an index into nested tuples is refused, only one of two writes to a list entry is kept, and it is lost at a reload"
+        fails:
+            - 'after the load: unexpected error cells-not-indexable at "$t[1][1][1]"'
+            - 'after the load: unexpected error cells-not-indexable at "$t[1][1][2]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$b[1].x"'
+            - 'after step 1 (drag): unexpected error cells-not-indexable at "$t[1][1][1]"'
+            - 'after step 1 (drag): unexpected error cells-not-indexable at "$t[1][1][2]"'
+            - 'after step 1 (drag): unexpected error cells-path-too-deep at "$b[1].x"'
+            - 'after step 2 (drag): unexpected error cells-not-indexable at "$t[1][1][1]"'
+            - 'after step 2 (drag): unexpected error cells-not-indexable at "$t[1][1][2]"'
+            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$b[1].x"'
+            - "after step 3 (drag): p shows"
+            - 'after step 3 (drag): unexpected error cells-not-indexable at "$t[1][1][1]"'
+            - 'after step 3 (drag): unexpected error cells-not-indexable at "$t[1][1][2]"'
+            - 'after step 3 (drag): unexpected error cells-path-too-deep at "$b[1].x"'
+            - "after a save and reload"
+```
+
+```yaml case
+name: a row of a matrix takes a row of its length from an input, in a math, a math input and a list's entry
+principle: [math.entries, INTERACTION-1.2]
+doenetML: |
+    <setup><math name="mm" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><list name="l"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math> 5</list></setup><mathInput name="xm" prefillLatex="\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}"/>
+    <mathInput name="w1" bindValueTo="$mm[1]"/><mathInput name="w2" bindValueTo="$xm[2]"/><mathInput name="w3" bindValueTo="$l[1][2]"/>
+    <p name="p">$mm[1][1] $mm[1][2] $mm[2][1] $mm[2][2]|$xm[1][1] $xm[1][2] $xm[2][1] $xm[2][2]|$l[1][1][1] $l[1][1][2] $l[1][2][1] $l[1][2][2]</p>
+expect: { showsOf: [{ name: p, shows: '1 2 3 4|1 2 3 4|1 2 3 4' }] }
+steps:
+    - { do: typeMath, name: w1, value: '(7,8)', expect: {} }
+    - { do: typeMath, name: w2, value: '(5,6)', expect: {} }
+    - { do: typeMath, name: w3, value: '(7,8)', expect: { showsOf: [{ name: p, shows: '7 8 3 4|1 2 5 6|1 2 7 8' }] } }
+```
+
+```yaml case
+name: a value typed into an input bound to an index into a list's entry changes that part of the entry, after value too
+principle: INTERACTION-1.2
+doenetML: |
+    <setup><number name="one">1</number><list name="tl" type="math">(1,2) (3,4)</list><list name="tm" type="math">((1,2),(3,4)) 5</list><list name="pl" type="point">(1,2) (3,4)</list></setup>
+    <mathInput name="w1" bindValueTo="$tl[1][2]"/><mathInput name="w2" bindValueTo="$tl[2].value[1]"/><mathInput name="w3" bindValueTo="$tm[1].value[2][1]"/><mathInput name="w4" bindValueTo="$pl[2].value[$one]"/>
+    <p name="p">$tl|$tm|$pl</p>
+expect: { showsOf: [{ name: p, shows: '(1, 2), (3, 4)|((1, 2), (3, 4)), 5|(1,2), (3,4)' }] }
+steps:
+    - { do: typeMath, name: w1, value: '9', expect: {} }
+    - { do: typeMath, name: w2, value: '8', expect: {} }
+    - { do: typeMath, name: w3, value: '6', expect: {} }
+    - { do: typeMath, name: w4, value: '8', expect: { showsOf: [{ name: p, shows: '(1, 9), (8, 4)|((1, 2), (6, 4)), 5|(1,2), (8,4)' }] } }
+expectedFailures:
+    cells:
+        ref: "#4378, #4544, #3462"
+        reason: "a value property after an entry is refused, and the changed entry is lost at a reload"
+        fails:
+            - 'after the load: unexpected error cells-path-too-deep at "$tl[2].value[1]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
+            - "after step 4 (typeMath): p shows"
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
+            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
+            - "after a save and reload"
+```
+
+```yaml case
+name: an index into one number, text or coordinate, or one more than a value has, is an error, after value or another property too
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><math name="ms">5</math><number name="n">5</number><text name="t">hi</text><point name="P">(3,4)</point><vector name="v">(5,6)</vector><coords name="c">(1,2)</coords><math name="mt">(8,9)</math><math name="tt">((1,2),(3,4))</math><matrix name="M"><row>1 2</row><row>3 4</row></matrix><math name="mm" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math></setup>
+    <p name="p1">$ms[1]|$ms.value[1]|$n.value[1]|$t[1]</p><p name="p2">$P[1][1]|$P.xs[1][1]|$P.coords[2][1]|$P.x[1]|$P.y[1]|$v[1][1]|$v.displacement[1][1]|$v.x[2]|$c[2][1]</p><p name="p3">$mt[1][1]|$tt[1][2][1]|$M[1][2][3]|$M.matrix[1][2][3]|$mm[1][2][1]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧' }
+        - { name: p2, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧' }
+        - { name: p3, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧' }
+    diagnostics:
+        - { level: error, marks: '$ms[1]' }
+        - { level: error, marks: '$ms.value[1]' }
+        - { level: error, marks: '$n.value[1]' }
+        - { level: error, marks: '$t[1]' }
+        - { level: error, marks: '$P[1][1]' }
+        - { level: error, marks: '$P.xs[1][1]' }
+        - { level: error, marks: '$P.coords[2][1]' }
+        - { level: error, marks: '$P.x[1]' }
+        - { level: error, marks: '$P.y[1]' }
+        - { level: error, marks: '$v[1][1]' }
+        - { level: error, marks: '$v.displacement[1][1]' }
+        - { level: error, marks: '$v.x[2]' }
+        - { level: error, marks: '$c[2][1]' }
+        - { level: error, marks: '$mt[1][1]' }
+        - { level: error, marks: '$tt[1][2][1]' }
+        - { level: error, marks: '$M[1][2][3]' }
+        - { level: error, marks: '$M.matrix[1][2][3]' }
+        - { level: error, marks: '$mm[1][2][1]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - "after the load: p3 shows"
+            - 'after the load: no error at "$ms[1]"'
+            - 'after the load: no error at "$ms.value[1]"'
+            - 'after the load: no error at "$n.value[1]"'
+            - 'after the load: no error at "$t[1]"'
+            - 'after the load: no error at "$P[1][1]"'
+            - 'after the load: no error at "$P.xs[1][1]"'
+            - 'after the load: no error at "$P.coords[2][1]"'
+            - 'after the load: no error at "$P.x[1]"'
+            - 'after the load: no error at "$P.y[1]"'
+            - 'after the load: no error at "$v[1][1]"'
+            - 'after the load: no error at "$v.displacement[1][1]"'
+            - 'after the load: no error at "$v.x[2]"'
+            - 'after the load: no error at "$c[2][1]"'
+            - 'after the load: no error at "$mt[1][1]"'
+            - 'after the load: no error at "$tt[1][2][1]"'
+            - 'after the load: no error at "$M[1][2][3]"'
+            - 'after the load: no error at "$M.matrix[1][2][3]"'
+            - 'after the load: no error at "$mm[1][2][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$ms[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$ms.value[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$n.value[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$t[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$P[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$P.xs[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$P.coords[2][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$P.x[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$P.y[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$v[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$v.displacement[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$v.x[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$c[2][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$mt[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$tt[1][2][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$M[1][2][3]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$M.matrix[1][2][3]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$mm[1][2][1]"'
+    cells:
+        ref: "#4547"
+        reason: "an index too many is ignored or silent"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - "after the load: p3 shows"
+            - 'after the load: no error at "$ms.value[1]"'
+            - 'after the load: no error at "$n.value[1]"'
+            - 'after the load: no error at "$P.x[1]"'
+            - 'after the load: no error at "$P.y[1]"'
+            - 'after the load: no error at "$M[1][2][3]"'
+            - 'after the load: no error at "$mm[1][2][1]"'
+```
+
+```yaml case
+name: an index into one coordinate of a vertex, a line's point or a maximum, or into a cell's text, is an error, as is one after a property the component doesn't have
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><polygon name="g" vertices="(1,2) (3,4) (5,1)"/><line name="l" through="(1,2) (3,4)"/><function name="f">x^3-x</function><spreadsheet name="s"><cell>a</cell><cell>b</cell></spreadsheet><math name="m">(8,9)</math></setup>
+    <p name="p1">$g.vertices[1][2][1]|$l.points[1][2][1]|$f.maxima[1][2][1]</p><p name="p2">$s.cells[1][1][1]</p><p name="p3">$l.coords[1]|$m.tuple[1]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: '⟦⟧|⟦⟧|⟦⟧' }
+        - { name: p2, shows: '⟦⟧' }
+        - { name: p3, shows: '⟦⟧|⟦⟧' }
+    diagnostics:
+        - { level: error, marks: '$g.vertices[1][2][1]' }
+        - { level: error, marks: '$l.points[1][2][1]' }
+        - { level: error, marks: '$f.maxima[1][2][1]' }
+        - { level: error, marks: '$s.cells[1][1][1]' }
+        - { level: error, marks: '$l.coords[1]' }
+        - { level: error, marks: '$m.tuple[1]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - 'after the load: no error at "$g.vertices[1][2][1]"'
+            - 'after the load: no error at "$l.points[1][2][1]"'
+            - 'after the load: no error at "$f.maxima[1][2][1]"'
+            - 'after the load: no error at "$s.cells[1][1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$g.vertices[1][2][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$l.points[1][2][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$f.maxima[1][2][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$s.cells[1][1][1]"'
+    cells:
+        ref: "#4547"
+        reason: "an index into one coordinate of a maximum is ignored"
+        fails:
+            - "after the load: p1 shows"
+            - 'after the load: no error at "$f.maxima[1][2][1]"'
+```
+
+```yaml case
+name: an index into one number, text, boolean or coordinate of a list's entry is an error, as on the item alone
+principle: [DIAGNOSTICS-2.7, LISTS-2.3]
+doenetML: |
+    <setup><list name="nl" type="number">4 5 6</list><list name="tl" type="text">a b c</list><list name="bl" type="boolean">true false</list><list name="ml" type="math">1 (1,2)</list><list name="pl" type="point">(1,2) (3,4)</list></setup>
+    <p name="p1">$nl[2][1]|$tl[2][1]|$bl[1][1]|$ml[1][1]|$ml[2][2][1]</p><p name="p2">$nl[1].value[1]|$pl[1][1][1]|$pl[2].value[1][1]|$pl[2].xs[1][1]|$pl[2].coords[1][1]</p><p name="ok">$nl[2]|$tl[2]|$bl[2]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧' }
+        - { name: p2, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧' }
+        - { name: ok, shows: '5|b|false' }
+    diagnostics:
+        - { level: error, marks: '$nl[2][1]' }
+        - { level: error, marks: '$tl[2][1]' }
+        - { level: error, marks: '$bl[1][1]' }
+        - { level: error, marks: '$ml[1][1]' }
+        - { level: error, marks: '$ml[2][2][1]' }
+        - { level: error, marks: '$nl[1].value[1]' }
+        - { level: error, marks: '$pl[1][1][1]' }
+        - { level: error, marks: '$pl[2].value[1][1]' }
+        - { level: error, marks: '$pl[2].xs[1][1]' }
+        - { level: error, marks: '$pl[2].coords[1][1]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - 'after the load: no error at "$nl[2][1]"'
+            - 'after the load: no error at "$tl[2][1]"'
+            - 'after the load: no error at "$bl[1][1]"'
+            - 'after the load: no error at "$ml[1][1]"'
+            - 'after the load: no error at "$ml[2][2][1]"'
+            - 'after the load: no error at "$nl[1].value[1]"'
+            - 'after the load: no error at "$pl[1][1][1]"'
+            - 'after the load: no error at "$pl[2].value[1][1]"'
+            - 'after the load: no error at "$pl[2].xs[1][1]"'
+            - 'after the load: no error at "$pl[2].coords[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$pl[2].coords[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$nl[2][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$tl[2][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$bl[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$ml[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$ml[2][2][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$nl[1].value[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$pl[1][1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$pl[2].value[1][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$pl[2].xs[1][1]"'
+    cells:
+        ref: "#3816, #4546"
+        reason: "an index into one number or text of a list gives it, and one into a coordinate is a silent blank"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - 'after the load: no error at "$nl[2][1]"'
+            - 'after the load: no error at "$tl[2][1]"'
+            - 'after the load: no error at "$bl[1][1]"'
+            - 'after the load: no error at "$ml[1][1]"'
+            - 'after the load: no error at "$ml[2][2][1]"'
+            - 'after the load: no error at "$pl[1][1][1]"'
+```
+
+```yaml case
+name: a literal index past the last entry of a value, at any depth and after a property, is an error
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><point name="P">(3,4)</point><math name="mt">(8,9)</math><math name="tt">((1,2),(3,4))</math><matrix name="M"><row>1 2</row><row>3 4</row></matrix><list name="tl" type="math">(1,2) (3,4)</list><list name="pl" type="point">(1,2) (3,4)</list></setup>
+    <p name="p1">$P[3]|$P.coords[3]|$mt[3]|$tt[1][3]|$M[3]|$M[1][3]</p><p name="p2">$tl[2][3]|$pl[2].xs[3]|$pl[3].coords[1]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧' }
+        - { name: p2, shows: '⟦⟧|⟦⟧|⟦⟧' }
+    diagnostics:
+        - { level: error, marks: '$P[3]' }
+        - { level: error, marks: '$P.coords[3]' }
+        - { level: error, marks: '$mt[3]' }
+        - { level: error, marks: '$tt[1][3]' }
+        - { level: error, marks: '$M[3]' }
+        - { level: error, marks: '$M[1][3]' }
+        - { level: error, marks: '$tl[2][3]' }
+        - { level: error, marks: '$pl[2].xs[3]' }
+        - { level: error, marks: '$pl[3].coords[1]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - 'after the load: no error at "$P[3]"'
+            - 'after the load: no error at "$P.coords[3]"'
+            - 'after the load: no error at "$mt[3]"'
+            - 'after the load: no error at "$tt[1][3]"'
+            - 'after the load: no error at "$M[3]"'
+            - 'after the load: no error at "$M[1][3]"'
+            - 'after the load: no error at "$tl[2][3]"'
+            - 'after the load: no error at "$pl[2].xs[3]"'
+            - 'after the load: no error at "$pl[3].coords[1]"'
+    cells:
+        ref: "#3075, #3496"
+        reason: "an index past the end of a matrix, a property or a list entry is a silent blank"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - 'after the load: no error at "$P.coords[3]"'
+            - 'after the load: no error at "$M[3]"'
+            - 'after the load: no error at "$M[1][3]"'
+            - 'after the load: no error at "$tl[2][3]"'
+            - 'after the load: no error at "$pl[3].coords[1]"'
+            - 'after the load: no error at "$P[3]"'
+            - 'after the load: no error at "$pl[2].xs[3]"'
+```
+
+```yaml case
+name: a literal index below 1 is an error, into a value, a row, a property or a list's entry
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><point name="P">(3,4)</point><math name="mt">(8,9)</math><number name="n">5</number><text name="t">hi</text><matrix name="M"><row>1 2</row><row>3 4</row></matrix><list name="tl" type="math">(1,2) (3,4)</list><list name="pl" type="point">(1,2) (3,4)</list></setup>
+    <p name="p1">$mt[0]|$n[0]|$t[0]|$M[0]|$M[1][0]|$P.coords[0]</p><p name="p2">$tl[1][0]|$tl[1].value[0]|$pl[1].xs[0]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧' }
+        - { name: p2, shows: '⟦⟧|⟦⟧|⟦⟧' }
+    diagnostics:
+        - { level: error, marks: '$mt[0]' }
+        - { level: error, marks: '$n[0]' }
+        - { level: error, marks: '$t[0]' }
+        - { level: error, marks: '$M[0]' }
+        - { level: error, marks: '$M[1][0]' }
+        - { level: error, marks: '$P.coords[0]' }
+        - { level: error, marks: '$tl[1][0]' }
+        - { level: error, marks: '$tl[1].value[0]' }
+        - { level: error, marks: '$pl[1].xs[0]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - 'after the load: no error at "$M[1][0]"'
+            - 'after the load: no error at "$P.coords[0]"'
+            - 'after the load: no error at "$tl[1][0]"'
+            - 'after the load: no error at "$tl[1].value[0]"'
+            - 'after the load: no error at "$pl[1].xs[0]"'
+            - 'after the load: unexpected warning doenet-w0104 at "$P.coords[0]"'
+            - 'after the load: unexpected warning doenet-w0104 at "$pl[1].xs[0]"'
+            - 'after the load: unexpected warning doenet-w0104 at "$M[1][0]"'
+            - 'after the load: unexpected warning doenet-w0104 at "$tl[1][0]"'
+            - 'after the load: unexpected warning doenet-w0104 at "$tl[1].value[0]"'
+    cells:
+        ref: "#4552"
+        reason: "the box of a bad index in a path follows the paragraph, a blank in its place"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+```
+
+```yaml case
+name: a set of real numbers has no entries, so an index into one, or into an input's, is an error
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><subsetOfReals name="s">(0,1)</subsetOfReals></setup><subsetOfRealsInput name="i" prefill="(0,1)"/>
+    <p name="p1">$s[1]</p><p name="p2">$i.subsetValue[1]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: '⟦⟧' }
+        - { name: p2, shows: '⟦⟧' }
+    diagnostics:
+        - { level: error, marks: '$s[1]' }
+        - { level: error, marks: '$i.subsetValue[1]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - 'after the load: no error at "$s[1]"'
+            - 'after the load: no error at "$i.subsetValue[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$s[1]"'
+            - 'after the load: unexpected info doenet-w0100 at "$i.subsetValue[1]"'
+    cells:
+        ref: "#4547"
+        reason: "an index into a set gives the set, with no diagnostic"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - 'after the load: no error at "$s[1]"'
+            - 'after the load: no error at "$i.subsetValue[1]"'
+```
+
+```yaml case
+name: an input bound to an index that names nothing in a value is an error at the reference, and an entry in it changes nothing
+principle: [INTERACTION-1.1, DIAGNOSTICS-2.7]
+doenetML: |
+    <setup><math name="tt">((1,2),(3,4))</math><point name="P">(3,4)</point><line name="l" through="(1,2) (3,4)"/><list name="nl" type="number">4 5 6</list><list name="tl" type="text">a b c</list><list name="ml" type="math">(1,2) 5</list></setup>
+    <mathInput name="w1" bindValueTo="$tt[1][3]"/><mathInput name="w2" bindValueTo="$P[1][1]"/><mathInput name="w3" bindValueTo="$P.x[1]"/><mathInput name="w4" bindValueTo="$l.points[1][2][1]"/><mathInput name="w5" bindValueTo="$nl[2][1]"/><textInput name="w6" bindValueTo="$tl[2][1]"/><mathInput name="w7" bindValueTo="$ml[1][3]"/><mathInput name="free" bindValueTo="$tt[1][2]"/>
+    <p name="p">$tt|$P|$l.points[1]|$nl|$tl|$ml</p>
+expect:
+    showsOf:
+        - { name: p, shows: '((1, 2), (3, 4))|(3,4)|(1,2)|4, 5, 6|a, b, c|(1, 2), 5' }
+        - { name: w4, shows: '[]' }
+        - { name: free, shows: '[2]' }
+    diagnostics: &d
+        - { level: error, marks: '$tt[1][3]' }
+        - { level: error, marks: '$P[1][1]' }
+        - { level: error, marks: '$P.x[1]' }
+        - { level: error, marks: '$l.points[1][2][1]' }
+        - { level: error, marks: '$nl[2][1]' }
+        - { level: error, marks: '$tl[2][1]' }
+        - { level: error, marks: '$ml[1][3]' }
+steps:
+    - { do: typeMath, name: w1, value: '7', expect: {} }
+    - { do: typeMath, name: w2, value: '7', expect: {} }
+    - { do: typeMath, name: w3, value: '7', expect: {} }
+    - { do: typeMath, name: w4, value: '7', expect: {} }
+    - { do: typeMath, name: w5, value: '7', expect: {} }
+    - { do: typeText, name: w6, value: z, expect: {} }
+    - { do: typeMath, name: w7, value: '7', expect: { showsOf: [{ name: p, shows: '((1, 2), (3, 4))|(3,4)|(1,2)|4, 5, 6|a, b, c|(1, 2), 5' }], diagnostics: *d } }
+    - { do: typeMath, name: free, value: '9', expect: { showsOf: [{ name: p, shows: '((1, 9), (3, 4))|(3,4)|(1,2)|4, 5, 6|a, b, c|(1, 2), 5' }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - 'after the load: no error at "$tt[1][3]"'
+            - 'after the load: no error at "$P[1][1]"'
+            - 'after the load: no error at "$P.x[1]"'
+            - 'after the load: no error at "$l.points[1][2][1]"'
+            - 'after the load: no error at "$nl[2][1]"'
+            - 'after the load: no error at "$tl[2][1]"'
+            - 'after the load: no error at "$ml[1][3]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$P[1][1]"'
+            - 'after the load: unexpected info doenet-w0100 at "$P.x[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$l.points[1][2][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$tl[2][1]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$P[1][1]"'
+            - 'after step 1 (typeMath): unexpected info doenet-w0100 at "$P.x[1]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$l.points[1][2][1]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$tl[2][1]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$P[1][1]"'
+            - 'after step 2 (typeMath): unexpected info doenet-w0100 at "$P.x[1]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$l.points[1][2][1]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$tl[2][1]"'
+            - 'after step 3 (typeMath): unexpected warning doenet-w0100 at "$P[1][1]"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0100 at "$P.x[1]"'
+            - 'after step 3 (typeMath): unexpected warning doenet-w0100 at "$l.points[1][2][1]"'
+            - 'after step 3 (typeMath): unexpected warning doenet-w0100 at "$tl[2][1]"'
+            - 'after step 4 (typeMath): unexpected warning doenet-w0100 at "$P[1][1]"'
+            - 'after step 4 (typeMath): unexpected info doenet-w0100 at "$P.x[1]"'
+            - 'after step 4 (typeMath): unexpected warning doenet-w0100 at "$l.points[1][2][1]"'
+            - 'after step 4 (typeMath): unexpected warning doenet-w0100 at "$tl[2][1]"'
+            - 'after step 5 (typeMath): unexpected warning doenet-w0100 at "$P[1][1]"'
+            - 'after step 5 (typeMath): unexpected info doenet-w0100 at "$P.x[1]"'
+            - 'after step 5 (typeMath): unexpected warning doenet-w0100 at "$l.points[1][2][1]"'
+            - 'after step 5 (typeMath): unexpected warning doenet-w0100 at "$tl[2][1]"'
+            - 'after step 6 (typeText): unexpected warning doenet-w0100 at "$P[1][1]"'
+            - 'after step 6 (typeText): unexpected info doenet-w0100 at "$P.x[1]"'
+            - 'after step 6 (typeText): unexpected warning doenet-w0100 at "$l.points[1][2][1]"'
+            - 'after step 6 (typeText): unexpected warning doenet-w0100 at "$tl[2][1]"'
+            - 'after step 7 (typeMath): no error at "$tt[1][3]"'
+            - 'after step 7 (typeMath): no error at "$P[1][1]"'
+            - 'after step 7 (typeMath): no error at "$P.x[1]"'
+            - 'after step 7 (typeMath): no error at "$l.points[1][2][1]"'
+            - 'after step 7 (typeMath): no error at "$nl[2][1]"'
+            - 'after step 7 (typeMath): no error at "$tl[2][1]"'
+            - 'after step 7 (typeMath): no error at "$ml[1][3]"'
+            - 'after step 7 (typeMath): unexpected warning doenet-w0100 at "$P[1][1]"'
+            - 'after step 7 (typeMath): unexpected info doenet-w0100 at "$P.x[1]"'
+            - 'after step 7 (typeMath): unexpected warning doenet-w0100 at "$l.points[1][2][1]"'
+            - 'after step 7 (typeMath): unexpected warning doenet-w0100 at "$tl[2][1]"'
+            - 'after step 8 (typeMath): no error at "$tt[1][3]"'
+            - 'after step 8 (typeMath): no error at "$P[1][1]"'
+            - 'after step 8 (typeMath): no error at "$P.x[1]"'
+            - 'after step 8 (typeMath): no error at "$l.points[1][2][1]"'
+            - 'after step 8 (typeMath): no error at "$nl[2][1]"'
+            - 'after step 8 (typeMath): no error at "$tl[2][1]"'
+            - 'after step 8 (typeMath): no error at "$ml[1][3]"'
+            - 'after step 8 (typeMath): unexpected warning doenet-w0100 at "$P[1][1]"'
+            - 'after step 8 (typeMath): unexpected info doenet-w0100 at "$P.x[1]"'
+            - 'after step 8 (typeMath): unexpected warning doenet-w0100 at "$l.points[1][2][1]"'
+            - 'after step 8 (typeMath): unexpected warning doenet-w0100 at "$tl[2][1]"'
+    cells:
+        ref: "#4545, #4547, #3816, #3462"
+        reason: "an index into one number is ignored, so an entry changes it, and a second index into nested tuples is refused"
+        fails:
+            - "after the load: free shows"
+            - 'after the load: no error at "$P.x[1]"'
+            - 'after the load: no error at "$nl[2][1]"'
+            - 'after the load: no error at "$tl[2][1]"'
+            - 'after the load: no error at "$ml[1][3]"'
+            - 'after the load: unexpected error cells-not-indexable at "$tt[1][2]"'
+            - 'after step 1 (typeMath): unexpected error cells-not-indexable at "$tt[1][3]"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
+            - 'after step 1 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
+            - 'after step 2 (typeMath): unexpected error cells-not-indexable at "$tt[1][3]"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
+            - 'after step 2 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
+            - 'after step 3 (typeMath): unexpected error cells-not-indexable at "$tt[1][3]"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
+            - 'after step 3 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
+            - 'after step 4 (typeMath): unexpected error cells-not-indexable at "$tt[1][3]"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
+            - 'after step 4 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
+            - 'after step 5 (typeMath): unexpected error cells-not-indexable at "$tt[1][3]"'
+            - 'after step 5 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
+            - 'after step 5 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
+            - 'after step 5 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
+            - 'after step 6 (typeText): unexpected error cells-not-indexable at "$tt[1][3]"'
+            - 'after step 6 (typeText): unexpected error cells-path-too-deep at "$P[1][1]"'
+            - 'after step 6 (typeText): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
+            - 'after step 6 (typeText): unexpected error cells-not-indexable at "$tt[1][2]"'
+            - "after step 7 (typeMath): p shows"
+            - 'after step 7 (typeMath): no error at "$P.x[1]"'
+            - 'after step 7 (typeMath): no error at "$nl[2][1]"'
+            - 'after step 7 (typeMath): no error at "$tl[2][1]"'
+            - 'after step 7 (typeMath): no error at "$ml[1][3]"'
+            - 'after step 7 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
+            - "after step 8 (typeMath): p shows"
+            - 'after step 8 (typeMath): no error at "$P.x[1]"'
+            - 'after step 8 (typeMath): no error at "$nl[2][1]"'
+            - 'after step 8 (typeMath): no error at "$tl[2][1]"'
+            - 'after step 8 (typeMath): no error at "$ml[1][3]"'
+            - 'after step 8 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
+            - "after a save and reload"
+```
+
+```yaml case
+name: an index follows an input's value as its entries change, by the input and by a math that reads it
+doenetML: |
+    <mathInput name="a" prefill="(1,2)"/><setup><math name="m">$a</math></setup><p name="p">$m[2]|$a[2]</p>
+expect: { showsOf: [{ name: p, shows: '2|2' }] }
+steps:
+    - { do: typeMath, name: a, value: '(3,4,5)', expect: { showsOf: [{ name: p, shows: '4|4' }] } }
+    - { do: typeMath, name: a, value: '((1,2),(3,4))', expect: { showsOf: [{ name: p, shows: '(3, 4)|(3, 4)' }] } }
+```
+
+```yaml case
+name: two indices on a spreadsheet, or one after a function reference's $$, name nothing, with a warning that says to use its cells
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="2"><row><cell>a</cell><cell>b</cell></row></spreadsheet>
+    <p name="p">$s[1][2]|$$s[1]</p><p name="q">$s.cells[1][2]</p>
+expect:
+    showsOf:
+        - { name: p, shows: '＿|＿' }
+        - { name: q, shows: 'b' }
+    diagnostics:
+        - { level: warning, marks: '$s[1][2]' }
+        - { level: warning, marks: '$$s[1]' }
+expectedFailures:
+    cells:
+        ref: "#4138, #3367"
+        reason: "an index on a spreadsheet is an error, and it has no cells property"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no warning at "$s[1][2]"'
+            - 'after the load: no warning at "$$s[1]"'
+            - 'after the load: unexpected error cells-not-indexable at "$s[1][2]"'
+            - 'after the load: unexpected error cells-not-indexable at "$$s[1]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cells[1][2]"'
+```
+
+```yaml case
+name: an index after a property that is a list selects its entry, of a math or of a list's entry
+doenetML: |
+    <setup><math name="m" format="latex">\begin{bmatrix}1 & 2 & 3\\4 & 5 & 6\end{bmatrix}</math><list name="ml">x y</list></setup><p>$m.matrixSize[2]|$ml[1].functionSymbols[1]</p>
+expect: { shows: '3|f' }
+expectedFailures:
+    cells:
+        ref: "#2987, #4469, #4378"
+        reason: "a math has no matrixSize or functionSymbols property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$m.matrixSize[2]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$ml[1].functionSymbols[1]"'
+```
+
+```yaml case
+name: an index after a choice input's value selects an entry of the math chosen, and one after a text chosen is an error
+principle: TYPES-2.1
+doenetML: |
+    <choiceInput name="ci" preselectChoice="1"><choice><math>(7,8)</math></choice><choice><math>(5,6)</math></choice></choiceInput><choiceInput name="ct" preselectChoice="1"><choice>a</choice><choice>b</choice></choiceInput>
+    <p name="p">$ci.selectedValue[1]|$ci.selectedValue[2]|<math extend="$ci.selectedValue[2]"/></p><p name="q">$ct.selectedValue[1]</p>
+expect:
+    showsOf:
+        - { name: p, shows: '7|8|8' }
+        - { name: q, shows: '⟦⟧' }
+    diagnostics: &d
+        - { level: error, marks: '$ct.selectedValue[1]' }
+steps:
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: p, shows: '5|6|6' }], diagnostics: *d } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: '5|6|6' }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$ct.selectedValue[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$ct.selectedValue[1]"'
+            - 'after step 1 (choose): no error at "$ct.selectedValue[1]"'
+            - 'after step 1 (choose): unexpected warning doenet-w0100 at "$ct.selectedValue[1]"'
+            - 'after step 2 (reload): no error at "$ct.selectedValue[1]"'
+            - 'after step 2 (reload): unexpected warning doenet-w0100 at "$ct.selectedValue[1]"'
+    cells:
+        ref: "#3731, #4547"
+        reason: "the value of a choice input of maths is a text, and an index into a text gives it, with no error"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no error at "$ct.selectedValue[1]"'
+            - "after step 1 (choose): p shows"
+            - 'after step 1 (choose): no error at "$ct.selectedValue[1]"'
+            - "after step 2 (reload): p shows"
+            - 'after step 2 (reload): no error at "$ct.selectedValue[1]"'
+```
+
+```yaml case
 name: a callAction's target through an extend or a copy names the component in it, with no diagnostic
 doenetML: |
     <number name="n">0</number>
@@ -604,7 +1472,6 @@ expectedFailures:
             - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca1\" target=\"$p1.Q\"'
             - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca2\" target=\"$s.p2.Q\"'
 ```
-
 ```yaml case
 name: an index from an input picks a list's entry in a number and a math, directly or through a formula, rounded
 doenetML: |
@@ -664,6 +1531,21 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0054 at "$P.xs[$i]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$P.xs[$i]"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$P.xs[$i]"'
+```
+
+```yaml case
+name: a row of a matrix refuses a number, or a row of another length, typed into an input bound to it (pinned; no principle states it)
+principle: [math.entries, INTERACTION-1.2]
+doenetML: |
+    <setup><math name="mm" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><list name="l"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math> 5</list></setup><mathInput name="w1" bindValueTo="$mm[1]"/><mathInput name="w2" bindValueTo="$mm[2]"/><mathInput name="w3" bindValueTo="$l[1][1]"/>
+    <p name="p">$mm[1][1] $mm[1][2] $mm[2][1] $mm[2][2]|$l[1][1][1] $l[1][1][2] $l[1][2][1] $l[1][2][2]</p><p name="q"><boolean>$w1 = $mm[1]</boolean> <boolean>$w2 = $mm[2]</boolean> <boolean>$w3 = $l[1][1]</boolean></p>
+expect: { showsOf: [{ name: p, shows: '1 2 3 4|1 2 3 4' }, { name: q, shows: 'true true true' }] }
+steps:
+    - { do: typeMath, name: w1, value: '(7,8,9)', expect: { showsOf: [{ name: p, shows: '1 2 3 4|1 2 3 4' }, { name: q, shows: 'true true true' }] } }
+    - { do: typeMath, name: w2, value: '5', expect: { showsOf: [{ name: p, shows: '1 2 3 4|1 2 3 4' }, { name: q, shows: 'true true true' }] } }
+    - { do: typeMath, name: w3, value: '9', expect: { showsOf: [{ name: p, shows: '1 2 3 4|1 2 3 4' }, { name: q, shows: 'true true true' }] } }
+    - { do: typeMath, name: w3, value: '(1,2,3)', expect: { showsOf: [{ name: p, shows: '1 2 3 4|1 2 3 4' }, { name: q, shows: 'true true true' }] } }
+    - { do: typeMath, name: w2, value: '(5,6)', expect: { showsOf: [{ name: p, shows: '1 2 5 6|1 2 3 4' }, { name: q, shows: 'true true true' }] } }
 ```
 
 ---
@@ -728,13 +1610,13 @@ expectedFailures:
         ref: "#3816, #3462"
         reason: "an index into a scalar entry gives the scalar, c, with no error, and the coordinate typed in is lost on reload"
         fails:
-            - 'after the load: p1 shows'
+            - "after the load: p1 shows"
             - 'after the load: no error at "$ml[2][1]"'
             - 'after the load: unexpected info doenet-i0054 at "$tl[2][$k]"'
-            - 'after step 1 (typeMath): p1 shows'
+            - "after step 1 (typeMath): p1 shows"
             - 'after step 1 (typeMath): no error at "$ml[2][1]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$tl[2][$k]"'
-            - 'after step 2 (typeMath): p1 shows'
+            - "after step 2 (typeMath): p1 shows"
             - 'after step 2 (typeMath): no error at "$ml[2][1]"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$tl[2][$k]"'
 ```
@@ -1777,9 +2659,9 @@ expectedFailures:
         ref: "#3822, #4176"
         reason: "a sequence whose length is a value, and a repeat, written in a list are each an error at the list (cells-no-default-prop)"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "$s[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"s\" type=\"number\"><number>1</number><sequence length=\"$k\"/><number>$s[1]+5</number>'
@@ -1836,22 +2718,13 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
     cells:
-        ref: "#4176"
-        reason: "a sequence whose length is a value, written in a list, is an error at the list (cells-no-default-prop)"
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
         fails:
-            - 'after the load: shows'
             - 'after the load: no info at "$l[4]"'
             - 'after the load: no info at "$t[4]"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
 ```
 
 ```yaml case
@@ -1966,9 +2839,9 @@ expectedFailures:
         ref: "#3445"
         reason: "a list of vectors is unsupported: an error, and the list shows nothing"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case

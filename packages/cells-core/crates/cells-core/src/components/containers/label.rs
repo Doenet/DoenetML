@@ -22,6 +22,14 @@ component! {
     default_prop: value,
     props {
         value: by_planner { text },
+        // Its text with an `<m>`'s or a `<math>`'s math written as text
+        // (`x²`), and with it as LaTeX (#4614); made only where read
+        // (ADR 0127).
+        text: by_planner { text, derived },
+        latex: by_planner { text, derived },
+        // Whether its text holds LaTeX in `\(` and `\)`, as the view
+        // draws it (#2866).
+        hasLatex: computed(OpSpec::Sym(crate::program::SymKind::HasLatex), [value]) { derived },
         // Attributes read back as the current core shows them (ADR 0124).
         maskLabel: echo("false"),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
@@ -67,14 +75,32 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // `<text>`'s is (INHERITANCE-2.1).
     if let Some(id) = ctx.sole_literal_text() {
         let value = Wire::given_text(GivenId::Children(0), id);
-        wiring.set_planned(Planned { value });
+        // Its text, as text or LaTeX, is its value, and a change to
+        // either sets it.
+        let same = |ctx: &PlanCtx<'_, '_>, name| match ctx.reads_prop(name) {
+            true => Wire::from(Source::own(Props::PORTS.value)),
+            false => Wire::absent(),
+        };
+        let (text, latex) = (same(ctx, "text"), same(ctx, "latex"));
+        wiring.set_planned(Planned { value, text, latex });
         return Ok(wiring);
     }
     let value = match ctx.children_shown(&mut wiring)? {
         Some(source) => Wire::from(source),
         None => Wire::absent(),
     };
-    wiring.set_planned(Planned { value });
+    let mut as_text = |ctx: &mut PlanCtx<'_, '_>, latex: bool| -> Result<Wire> {
+        if !ctx.reads_prop(if latex { "latex" } else { "text" }) {
+            return Ok(Wire::absent());
+        }
+        Ok(match ctx.children_as_text(&mut wiring, latex)? {
+            Some(source) => Wire::from(source),
+            None => Wire::absent(),
+        })
+    };
+    let text = as_text(ctx, false)?;
+    let latex = as_text(ctx, true)?;
+    wiring.set_planned(Planned { value, text, latex });
     Ok(wiring)
 }
 

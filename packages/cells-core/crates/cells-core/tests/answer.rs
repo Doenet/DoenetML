@@ -1286,3 +1286,129 @@ fn a_reference_to_an_answer_in_a_copied_section_is_typed_as_its_original() {
     doc.act(a, "submitAnswer", &[]);
     assert_eq!(common::v(&doc, "ny", "value"), 4.0);
 }
+
+/// A select picking several, named whole or written in an answer, is the
+/// list of its picks, in order; the input the answer makes takes a list
+/// (#3668).
+#[test]
+fn a_select_of_several_picks_is_their_list() {
+    for content in [
+        r#"<setup><select name="sel" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></setup><answer name="a">$sel</answer>"#,
+        r#"<answer name="a"><select name="sel" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></answer>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"{content}<p name="c">$a.creditAchieved</p><math name="m">($sel)</math>"#
+        ))
+        .unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let order = doc.rendered_text(doc.resolve_path("m").unwrap());
+        let typed = order
+            .trim_start_matches('(')
+            .trim_end_matches(')')
+            .to_string();
+        let input = inputs(&doc, "a")[0];
+        let h = doc.parse_math_for(input, &typed).unwrap();
+        doc.act(input, "updateImmediateValue", &[h]);
+        doc.act(input, "updateValue", &[]);
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("c").unwrap()),
+            "1",
+            "{content}"
+        );
+    }
+}
+
+/// A select of text options, a group of a list, a conditional of a list
+/// and a named group of a collect, each named whole as an answer's
+/// content, are lists: the input the answer makes takes one (#3668).
+#[test]
+fn composites_holding_a_list_are_lists_as_answer_content() {
+    let setup = r#"<setup><select name="s2"><option>1, 2</option><option>1, 2</option></select><group name="g1"><list>1 2</list></group><boolean name="b">true</boolean><conditionalContent name="c"><case condition="$b"><list>1 2</list></case></conditionalContent><p name="p"><math>1</math><math>2</math></p><group name="g3"><collect componentType="math" from="$p"/></group></setup>"#;
+    for content in ["$s2", "$g1", "$c", "$g3"] {
+        let mut doc = load(&format!(
+            r#"{setup}<answer name="a">{content}</answer><p name="cr">$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let input = inputs(&doc, "a")[0];
+        let h = doc.parse_math_for(input, "1, 2").unwrap();
+        doc.act(input, "updateImmediateValue", &[h]);
+        doc.act(input, "updateValue", &[]);
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("cr").unwrap()),
+            "1",
+            "{content}"
+        );
+    }
+}
+
+/// An award holding a list of maths, a sequence or a select of one whose
+/// option is a list warns that it is one entry (`doenet-w0221`); a select
+/// of booleans or a list of texts does not (#3668).
+#[test]
+fn a_list_in_an_award_warns_only_when_it_holds_maths() {
+    let setup = r#"<setup><p name="p"><math>1</math><math>2</math></p></setup>"#;
+    for (award, warns) in [
+        (r#"<collect componentType="math" from="$p"/>"#, true),
+        (r#"<sequence length="2"/>"#, true),
+        (
+            r#"<select><option><list>1 2</list></option></select>"#,
+            true,
+        ),
+        (r#"<list type="text">a b</list>"#, false),
+        (
+            r#"<select><option><boolean>true</boolean></option><option><boolean>false</boolean></option></select>"#,
+            false,
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"{setup}<answer name="a"><mathInput/><award>{award}</award></answer>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            doc.diagnostics().iter().any(|d| d.code == "doenet-w0221"),
+            warns,
+            "{award}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}
+
+/// A copy of an answer whose award records a value it names
+/// (`referencesAreResponses` naming no input), and the answer in an
+/// extend of a section holding one, record it at their own submit:
+/// their `submittedResponse` is the value (#3705).
+#[test]
+fn a_copied_or_extended_answer_records_the_value_its_award_names() {
+    let base = r#"<number name="k">4</number><mathInput name="m"/>"#;
+    let award = r#"<award referencesAreResponses="$k"><when>$k = $m</when></award>"#;
+    for (src, who) in [
+        (
+            format!(
+                r#"{base}<answer name="a">{award}</answer><answer name="b" copy="$a"/><number name="nx">$b.submittedResponse</number>"#
+            ),
+            "b",
+        ),
+        (
+            format!(
+                r#"{base}<setup><section name="s"><answer name="a">{award}</answer></section></setup><section name="s2" extend="$s"/><number name="nx">$s2.a.submittedResponse</number>"#
+            ),
+            "s2.a",
+        ),
+    ] {
+        let mut doc = load(&src).unwrap();
+        let a = doc.resolve_path(who).unwrap();
+        assert!(common::v(&doc, "nx", "value").is_nan(), "{who}");
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::v(&doc, "nx", "value"), 4.0, "{who}");
+    }
+}

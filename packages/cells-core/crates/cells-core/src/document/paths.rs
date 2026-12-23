@@ -228,13 +228,27 @@ impl Built {
     /// How many parents up from `c` the component `from` is: 0 for the
     /// document (`None`) only when nothing nearer is, `usize::MAX` when
     /// `from` is not an ancestor of `c` (a path through a reference).
+    /// A plain `<group>` (not a copy of one) names nothing it holds, as
+    /// DoenetViewer has it (`p1.n1` of a number in a group `grp` in a
+    /// paragraph `p1`): a path through one counts as through the
+    /// document, and its ancestors are counted past it.
     fn ancestor_distance(&self, c: CompIdx, from: Option<CompIdx>) -> usize {
         let Some(from) = from else {
             return usize::MAX - 1;
         };
+        if self.plain_group(from) {
+            return usize::MAX - 1;
+        }
         std::iter::successors(self.parent(c), |&p| self.parent(p))
+            .filter(|&p| p == from || !self.plain_group(p))
             .position(|p| p == from)
             .unwrap_or(usize::MAX)
+    }
+
+    /// Whether `x` is a `<group>` written as one, holding what it holds,
+    /// not a copy of another.
+    fn plain_group(&self, x: CompIdx) -> bool {
+        self.component_type(x).plays(Role::Group) && !self.is_copy(x)
     }
 
     /// The names a step from `at` may take, in document order: of the
@@ -342,7 +356,11 @@ impl Built {
                                 comps
                                     .iter()
                                     .find_map(|&c| self.find_in_scope(Some(c), name, look))
-                            })?
+                            })
+                            // The iteration's value or index by the name the
+                            // repeat gives it (`r[1].v` of valueName="v"),
+                            // which the iteration holds but shows nothing of.
+                            .or_else(|| self.iteration_item(repeat, scope, name, look))?
                     }
                     (scope, None) => self.find_in_scope(scope, name, look)?,
                     (None, Some(_)) => unreachable!("an iteration always follows a repeat"),
@@ -388,24 +406,17 @@ impl Built {
                     ct if ct.plays(Role::Refused) => return None,
                     _ => {
                         // A collect among them, or a bare copy of one, is
-                        // what it gathers (`<group>$col</group>`, lists.md).
+                        // what it gathers (`<group>$col</group>`, lists.md);
+                        // a bare copy of a group (`$g`), what it holds.
                         let mut items = Vec::new();
-                        for ch in self.children(c) {
-                            let Child::Component(cc) = ch else { continue };
-                            if !(look.keep)(cc) {
-                                continue;
-                            }
-                            if !self.component_type(c).gathers()
-                                && self.component_type(cc).gathers()
-                            {
-                                items.extend(
-                                    self.component_children(cc)
-                                        .into_iter()
-                                        .filter(|&g| (look.keep)(g)),
-                                );
-                            } else {
-                                items.push(cc);
-                            }
+                        if self.component_type(c).gathers() {
+                            items.extend(
+                                self.component_children(c)
+                                    .into_iter()
+                                    .filter(|&g| (look.keep)(g)),
+                            );
+                        } else {
+                            self.indexed_items(c, look, &mut items, 0);
                         }
                         cur = items.into_iter().nth(k.checked_sub(1)?);
                     }
@@ -501,6 +512,51 @@ impl Built {
             at = parent;
         }
         self.find_in_scope(None, name, look)
+    }
+
+    /// The components an index into `c` counts, in order: its children,
+    /// a collect among them, or a bare copy of a group, read as what it
+    /// gathers or holds (`<group>$col</group>`, `<group>$g</group>`).
+    fn indexed_items(&self, c: CompIdx, look: Lookup<'_>, out: &mut Vec<CompIdx>, depth: u32) {
+        for cc in self.component_children(c) {
+            if !(look.keep)(cc) {
+                continue;
+            }
+            let ty = self.component_type(cc);
+            if depth < 16 && (ty.gathers() || (ty.plays(Role::Group) && self.is_copy(cc))) {
+                self.indexed_items(cc, look, out, depth + 1);
+            } else {
+                out.push(cc);
+            }
+        }
+    }
+
+    /// The component named `name` that iteration `scope` of `repeat`
+    /// makes and shows nothing of: its value or its index, by the name the
+    /// repeat's `valueName` or `indexName` gives it.
+    fn iteration_item(
+        &self,
+        repeat: CompIdx,
+        scope: ScopeId,
+        name: &str,
+        look: Lookup<'_>,
+    ) -> Option<CompIdx> {
+        let item = CompIdx::below(self.components.len()).find(|&c| {
+            self.components.scope[c.index()] == scope
+                && self.parent(c) == Some(repeat)
+                && self.name(c) == Some(name)
+                && (look.keep)(c)
+        })?;
+        // The item shows nothing itself: a bare copy of it in the
+        // iteration (`$v`) is what shows it and what a reader works, as
+        // the current core's value is (repeats.md, a copy of an item).
+        let copy = CompIdx::below(self.components.len()).find(|&c| {
+            c != item
+                && self.components.referent(c) == Some(item)
+                && self.components.scope[c.index()] == scope
+                && (look.keep)(c)
+        });
+        Some(copy.unwrap_or(item))
     }
 
     /// The components one iteration of a repeat (or one pick of a select)

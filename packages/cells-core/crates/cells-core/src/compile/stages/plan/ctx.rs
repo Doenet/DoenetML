@@ -126,14 +126,38 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `<q>` that between its quotes, a character itself). None when an
     /// element child has no value to join and is no such tag (an `<m>`).
     pub(crate) fn children_joined(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
-        self.children_joined_as(wiring, false)
+        self.children_joined_as(wiring, Joined::Plain)
     }
 
     /// [`children_joined`](Self::children_joined), an element child as it
     /// shows in a label's text (INHERITANCE-1.9): `<em>` its children's
     /// text, an `<m>` of written text that LaTeX in `\(` and `\)`.
     pub(crate) fn children_shown(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
-        self.children_joined_as(wiring, true)
+        self.children_joined_as(wiring, Joined::Shown)
+    }
+
+    /// A label's children as plain text (`latex` false) or as LaTeX:
+    /// as [`children_shown`](Self::children_shown) joins them, but an
+    /// element child with a `text` (a `latex`) its own, an `<m>` or a
+    /// `<math>` its math so written (#4614).
+    pub(crate) fn children_as_text(
+        &mut self,
+        wiring: &mut ElemWiring,
+        latex: bool,
+    ) -> Result<Option<Source>> {
+        self.children_joined_as(wiring, Joined::Text { latex })
+    }
+
+    /// A reference to element child `k`'s prop `name`, if its type has one.
+    fn child_prop(&mut self, k: ElemId, name: &str) -> Option<RefId> {
+        let ty = self.p.rd.own_row(self.t, k).component_type;
+        let sel = ty.resolve_prop(name)?;
+        Some(self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            Some(crate::compile::ir::RefProp::of(ty, sel)),
+            RefDisplay::Spelled("(a child)".into()),
+        )))
     }
 
     /// Element `k` as it shows in a label's text: an `<m>` written as text
@@ -166,7 +190,7 @@ impl<'a> PlanCtx<'_, 'a> {
     fn children_joined_as(
         &mut self,
         wiring: &mut ElemWiring,
-        shown: bool,
+        mode: Joined,
     ) -> Result<Option<Source>> {
         let (t, e) = (self.t, self.e);
         let d = self.p.rd.dast;
@@ -184,7 +208,14 @@ impl<'a> PlanCtx<'_, 'a> {
                     let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
                     self.joined_ref(wiring, p)
                 }
-                Child::Elem(k) if shown => match self.label_shown(k, wiring)? {
+                Child::Elem(k)
+                    if let Joined::Text { latex } = mode
+                        && let Some(p) =
+                            self.child_prop(k, if latex { "latex" } else { "text" }) =>
+                {
+                    self.joined_ref(wiring, p)
+                }
+                Child::Elem(k) if mode != Joined::Plain => match self.label_shown(k, wiring)? {
                     Some(source) => source,
                     None => return Ok(None),
                 },
@@ -311,6 +342,7 @@ impl<'a> PlanCtx<'_, 'a> {
                             .plays(Role::Group)
                             && {
                                 let p = self.p.ar.push_ref(RefPlan {
+                                    then: None,
                                     hops: 0,
                                     steps: vec![Step::Elem(k)],
                                     prop: None,
@@ -1316,6 +1348,12 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// The element's reference to the count of the children it adds to
+    /// its target, an adder with a static target's (ADR 0138).
+    pub(crate) fn added_count_ref(&self) -> Option<RefId> {
+        self.p.rd.added_count_ref(self.t, self.e)
+    }
+
     /// Bare reference `p`, an action's target, to a wrapper of one (or a
     /// conditional content of cases of one each) as a reference to the
     /// component it stands for (ACTIONS-1.6, LISTS-2.4); None for any other.
@@ -2278,6 +2316,33 @@ impl<'a> PlanCtx<'_, 'a> {
             )
         })?;
         self.ref_prop(p, ty.prop_defs()[pi].name)
+    }
+
+    /// A reference to item `k` (1-based) of the collection `p` names by a
+    /// path of names alone, read whole: `$r[k]` of a repeat (a structural
+    /// sequence among them), `$c[k]` of a collect; the missing value past
+    /// its count. None for anything else.
+    pub(crate) fn item_ref(&mut self, p: RefId, k: usize) -> Option<RefId> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = r.steps.last() else {
+            return None;
+        };
+        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        let index = IndexPlan::constant(k as i64);
+        let step = match self.p.rd.referent_row(rt, x).body {
+            Body::Repeat { .. } => Step::Iter(index),
+            Body::Collect { .. } => Step::Item(Collection::Gathered, index),
+            _ => return None,
+        };
+        let mut plan = r.clone();
+        plan.steps.push(step);
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// Reference `p` naming the element itself, without the prop it
@@ -3499,6 +3564,7 @@ impl Planning<'_> {
                 return Some(None);
             };
             let plan = RefPlan {
+                then: None,
                 hops,
                 steps: vec![Step::Elem(ae)],
                 prop: Some(prop),
@@ -3672,4 +3738,15 @@ pub(crate) struct ChoiceRun {
     pub(crate) end: usize,
     /// Each choice's literal text.
     pub(crate) texts: Vec<Option<String>>,
+}
+
+/// How [`PlanCtx::children_joined_as`] reads an element child.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Joined {
+    /// As its value joins.
+    Plain,
+    /// As it shows in a label's text.
+    Shown,
+    /// Its `text`, or its `latex`, where it has one, else as shown.
+    Text { latex: bool },
 }

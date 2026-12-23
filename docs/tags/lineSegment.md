@@ -931,14 +931,13 @@ expectedFailures:
         ref: "#3447"
         reason: "an index into endpoints gives that endpoint's first coordinate, not the endpoint"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after the load: unexpected info doenet-i0054 at \"$l.endpoints[$n]\""
-            - "after the load: unexpected info doenet-i0054 at \"$l.endpoints[2][$n]\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l.endpoints[$n]\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l.endpoints[2][$n]\""
-            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$l.endpoints[$n]\""
-            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$l.endpoints[2][$n]\""
+            - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[$n]"'
+            - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[$n]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[$n]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
+            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -988,12 +987,6 @@ expect:
     references:
         - { ref: $a.showCoordsWhenDragging, value: true }
         - { ref: $b.showCoordsWhenDragging, value: false }
-expectedFailures:
-    cells:
-        ref: "#2985"
-        reason: "showCoordsWhenDragging is an unsupported attribute, an error at the whole tag, and no property"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "showCoordsWhenDragging=\"false\""'
 ```
 
 ### lineSegment.style-description: its style in words
