@@ -747,8 +747,11 @@ describe("what a viewer is sent under exam flags (#3307)", () => {
         });
 
         it("keeps the flag when no other variant or name can be loaded", async () => {
+            // The first draw loads the source and its reverse; every
+            // re-check, in another variant or under another name, fails.
+            let loads = 0;
             const firstOnly: Loader = async (dast, variant) => {
-                if (variant !== 1) throw Error("not loaded");
+                if (++loads > 2) throw Error("not loaded");
                 return asWritten(dast, variant);
             };
             expect(
