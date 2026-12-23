@@ -42,6 +42,11 @@ component! {
         numTrials: by_planner,
         probability: by_planner,
         // Attributes read back as the current core shows them (ADR 0124).
+        // The range of a uniform distribution, as the current core reads
+        // it back: a description of the distribution as a whole (LISTS-2.3).
+        from: echo("0"),
+        to: echo("1"),
+        step: echo("1"),
         r#type: echo_choice(&["uniform", "discreteuniform=discreteUniform", "gaussian", "lognormal=logNormal", "normalmixture=normalMixture", "hypergeometric", "binomial", "poisson"]),
     }
     list {

@@ -56,7 +56,8 @@ component! {
         /// to an entry lands on the operand it shows.
         "shuffle" => Order::Drawn,
     }
-    flags: [copyable],
+    // `numValues`, an older count name, names nothing (LISTS-2.3).
+    flags: [copyable, no_num_values],
     default_prop: values,
     props {
         numComponents: list_len { rendered },

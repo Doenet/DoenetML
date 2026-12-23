@@ -1010,6 +1010,7 @@ impl<'a> Outlining<'a> {
                             || self.rd().is_owned_input(n)
                             || (joins && d.kind(n) == NodeKind::Element)
                             || self.rd().is_value_element(component_type, n)
+                            || self.rd().is_value_choice(component_type, el, n)
                             || self.rd().is_spliced_element(component_type, n)
                     })
                     .collect();
@@ -1021,7 +1022,7 @@ impl<'a> Outlining<'a> {
                 if !presentational.is_empty() || !member_values.is_empty() {
                     let mut kids =
                         self.add_children(t, Some(e), child_scope, &presentational, false);
-                    let mut values = self.value_kids(t, component_type, &kids);
+                    let mut values = self.value_kids(t, component_type, el, &kids);
                     let members = self.add_children(t, Some(e), child_scope, &member_values, false);
                     values.extend(members.iter().cloned());
                     kids.extend(members);
@@ -1093,16 +1094,24 @@ impl<'a> Outlining<'a> {
     /// The elements among `kids`, children of an element of type `owner`,
     /// written where it reads a value (ADR 0113), and those a `<group>`
     /// among them holds, which is its content there (PLACEMENT-1.1).
-    fn value_kids(&self, t: TemplateId, owner: ComponentType, kids: &[Child]) -> Vec<Child> {
+    fn value_kids(
+        &self,
+        t: TemplateId,
+        owner: ComponentType,
+        owner_node: NodeId,
+        kids: &[Child],
+    ) -> Vec<Child> {
         let mut out = Vec::new();
         for k in kids {
             let Child::Elem(x) = *k else { continue };
             let el = &self.outlined(t).elems[x.index()];
-            if self.rd().is_value_element(owner, el.node) {
+            if self.rd().is_value_element(owner, el.node)
+                || self.rd().is_value_choice(owner, owner_node, el.node)
+            {
                 out.push(Child::Elem(x));
             } else if el.component_type.plays(Role::Group) {
                 let children = el.children.clone();
-                out.extend(self.value_kids(t, owner, &children));
+                out.extend(self.value_kids(t, owner, NodeId::NONE, &children));
             }
         }
         out
