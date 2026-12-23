@@ -726,13 +726,13 @@ expectedFailures:
             - "after step 2 (typeMath): q shows"
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].coords.latex"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
-            - "after the load: unexpected info doenet-i0054 at \"$l.points[$pn].xs[$cn]\""
+            - 'after the load: unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
             - "after the load: unexpected info doenet-i0054 at \"<math name=\\\"m\\\" extend=\\\"$l.points[$pn].coords\\\"/>\""
             - "after the load: unexpected info doenet-i0054 at \"<math extend=\\\"$l.points[2].xs[$pn]\\\"/>\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l.points[$pn].xs[$cn]\""
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
             - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<math name=\\\"m\\\" extend=\\\"$l.points[$pn].coords\\\"/>\""
             - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$l.points[2].xs[$pn]\\\"/>\""
-            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$l.points[$pn].xs[$cn]\""
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
             - "after step 2 (typeMath): unexpected info doenet-i0054 at \"<math name=\\\"m\\\" extend=\\\"$l.points[$pn].coords\\\"/>\""
             - "after step 2 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$l.points[2].xs[$pn]\\\"/>\""
 ```

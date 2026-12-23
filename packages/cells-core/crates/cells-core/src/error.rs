@@ -419,6 +419,12 @@ pub enum Error {
     /// written). Never empty; it reads as its first.
     #[error("{}", .0[0])]
     Several(Vec<Error>),
+    /// A `<functionIterates>` that can make no iterates (no `numIterates`,
+    /// no `function`), or whose function and initial value disagree in
+    /// size (#4299): it is built all the same, with no iterates or blank
+    /// ones (DIAGNOSTICS-2.8).
+    #[error("{0}")]
+    IteratesCannot(String),
     /// `error`, about attribute `attr` of the element it is reported at:
     /// a viewer marks that attribute (DIAGNOSTICS-1.1). Its code and its
     /// message are `error`'s.

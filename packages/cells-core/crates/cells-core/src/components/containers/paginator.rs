@@ -99,6 +99,15 @@ pub(crate) mod controls {
         props {
             currentPage: by_planner { rendered },
             numPages: by_planner { rendered },
+            // The buttons' labels, read back: as written, else the
+            // host's words in the document's language, else the current
+            // core's English; and whether its own `disabled` disables it,
+            // what an enclosing one does aside (`disabledDirectly`). Made
+            // only where read (ADR 0127).
+            previousLabel: by_planner { text, derived },
+            nextLabel: by_planner { text, derived },
+            pageLabel: by_planner { text, derived },
+            disabledDirectly: by_planner { derived, boolean },
         }
         presentation { previousLabel, nextLabel, pageLabel }
         attributes {
@@ -125,11 +134,53 @@ pub(crate) mod controls {
             ),
             None => (Wire::constant(1.0), Wire::constant(1.0)),
         };
+        let disabled_directly = match ctx.reads_prop("disabledDirectly") {
+            true => match (
+                ctx.written_attr_nodes("disabled"),
+                ctx.written_attr_text("disabled"),
+            ) {
+                (None, _) => Wire::constant(0.0),
+                (Some(_), Some(text)) => {
+                    Wire::constant(f64::from(!text.trim().eq_ignore_ascii_case("false")))
+                }
+                (Some(_), None) => {
+                    return Err(Error::Unsupported(
+                        "<paginatorControls disabledDirectly> of a `disabled` written with a reference"
+                            .into(),
+                    ));
+                }
+            },
+            false => Wire::absent(),
+        };
         wiring.set_planned(Planned {
             currentPage: current,
             numPages: pages,
+            previousLabel: label(ctx, "previousLabel", "paginator-previous", "Previous")?,
+            nextLabel: label(ctx, "nextLabel", "paginator-next", "Next")?,
+            pageLabel: label(ctx, "pageLabel", "paginator-page", "Page")?,
+            disabledDirectly: disabled_directly,
         });
         Ok(wiring)
+    }
+
+    /// Its label `name` where a reference reads it: as written, else the
+    /// host's word for message `id`, else `english`, as the current core's
+    /// localized default.
+    fn label(ctx: &mut PlanCtx<'_, '_>, name: &str, id: &str, english: &str) -> Result<Wire> {
+        if !ctx.reads_prop(name) {
+            return Ok(Wire::absent());
+        }
+        let text = match (ctx.written_attr_nodes(name), ctx.written_attr_text(name)) {
+            (None, _) => ctx.host_word(id).unwrap_or_else(|| english.into()),
+            (Some(_), Some(text)) => text,
+            (Some(_), None) => {
+                return Err(Error::Unsupported(format!(
+                    "<paginatorControls {name}> written with a reference, read back"
+                )));
+            }
+        };
+        let id = ctx.intern(&text);
+        Ok(Source::Leaf(Leaf::GivenText(Some(id))).into())
     }
 
     /// `setPage`: its paginator's, with the page asked for.
