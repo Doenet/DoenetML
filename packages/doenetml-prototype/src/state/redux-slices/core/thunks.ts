@@ -20,7 +20,9 @@ import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 import {
+    holdStateSaves,
     receiveStateReport,
+    releaseStateSaveHold,
     requestSolutionView,
     sendEvent,
 } from "../../../host";
@@ -182,6 +184,30 @@ export const coreThunks = {
                 );
                 if (isStaleLoad(instance, generation)) return;
                 await worker.initialize({ flags, ...attempt });
+                // A saved state another core or release wrote is refused, and
+                // the document starts fresh (#1944): known once the worker
+                // has it, before the load's first report, which would replace
+                // the saved work for good, so the reports are held from here
+                // (#2759). Each load finds it again; one that restores, or has
+                // no state, ends a hold raised for it.
+                // The cells worker's (`CellsCoreWorker.stateRestore`), not
+                // in the shared worker interface.
+                const restore = await (
+                    worker as unknown as {
+                        stateRestore?: () => Promise<string>;
+                    }
+                ).stateRestore?.();
+                if (isStaleLoad(instance, generation)) return;
+                if (restore === "otherCore" || restore === "otherRelease") {
+                    const held = flags.allowSaveState !== false;
+                    if (held) holdStateSaves(instance, "refused");
+                    dispatch(
+                        _coreReducerActions._setSavedStateRefused({ held }),
+                    );
+                } else {
+                    releaseStateSaveHold(instance, "refused");
+                    dispatch(_coreReducerActions._setSavedStateRefused(null));
+                }
                 // A report supersedes the mirror of what the throttle held
                 // back before it; a new mirror replaces the last. Both are
                 // kept back while the saves are held (`receiveStateReport`).
