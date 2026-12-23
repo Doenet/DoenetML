@@ -312,6 +312,13 @@ pub enum AttrKind {
     /// Text that is no length is none, with an error at the attribute
     /// (`cells-bad-size`).
     Length,
+    /// A [`Choice`](AttrKind::Choice) as written, or one reference, read
+    /// as the document runs (a graph's `size`, ATTRIBUTES-1.2,
+    /// CORE-REQUESTS row 142): [`OrRef`].
+    ChoiceOrRef(&'static [&'static str]),
+    /// A [`Length`](AttrKind::Length) as written, or one reference (a
+    /// graph's `width`): [`OrRef`].
+    LengthOrRef,
     /// Math text, kept as the nodes it is written in for the planner to
     /// parse as it needs (a line's equation).
     Math,
@@ -329,6 +336,18 @@ pub enum AttrKind {
     /// presses the element (`triggerWith="$a $b"`, ADR 0042). The compile
     /// records them on the element's plan and the build resolves them.
     After(Event),
+}
+
+/// An attribute that is a literal or one reference
+/// ([`AttrKind::ChoiceOrRef`], [`AttrKind::LengthOrRef`]): the literal
+/// read as its kind reads it, or the reference, for the planner to read
+/// as the document runs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum OrRef<T> {
+    /// The literal, read as its kind reads it.
+    Literal(T),
+    /// The one reference written.
+    Ref(crate::compile::ir::RefId),
 }
 
 /// A length written as the current core's `<componentSize>` reads it

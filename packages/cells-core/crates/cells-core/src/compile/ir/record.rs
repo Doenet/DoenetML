@@ -367,6 +367,32 @@ impl Record {
         }
     }
 
+    /// A `ChoiceOrRef`: the choice written, or the reference.
+    pub(crate) fn choice_or_ref(
+        &self,
+        attr: Attr,
+    ) -> Option<crate::components::OrRef<&'static str>> {
+        use crate::components::OrRef;
+        match self.get(attr) {
+            AttrValue::Choice(c) => Some(OrRef::Literal(c)),
+            AttrValue::Ref(p) => Some(OrRef::Ref(*p)),
+            _ => None,
+        }
+    }
+
+    /// A `LengthOrRef`: the length written, or the reference.
+    pub(crate) fn length_or_ref(
+        &self,
+        attr: Attr,
+    ) -> Option<crate::components::OrRef<crate::components::Length>> {
+        use crate::components::OrRef;
+        match self.get(attr) {
+            AttrValue::Length(l) => Some(OrRef::Literal(*l)),
+            AttrValue::Ref(p) => Some(OrRef::Ref(*p)),
+            _ => None,
+        }
+    }
+
     pub(crate) fn math(&self, attr: Attr) -> Option<Box<[NodeId]>> {
         match self.get(attr) {
             AttrValue::Math(nodes) => Some(nodes.clone()),
@@ -1649,7 +1675,18 @@ impl Reader<'_> {
                     default
                 }))
             }
-            AttrKind::Choice(choices) => {
+            // One reference, for the planner to read as the document runs;
+            // an expression is refused (ATTRIBUTES-1.2).
+            AttrKind::ChoiceOrRef(_) | AttrKind::LengthOrRef if self.attr_text(a).is_none() => {
+                let m = self.single_macro(a).ok_or_else(|| {
+                    Error::Unsupported(format!(
+                        "'{}' written as an expression: write it in a named <text> or <math> and reference it",
+                        decl.name
+                    ))
+                })?;
+                AttrValue::Ref(self.plan_ref(ar, t, scope, m)?)
+            }
+            AttrKind::Choice(choices) | AttrKind::ChoiceOrRef(choices) => {
                 let text = self.attr_text(a).unwrap_or_default();
                 let written = text.trim().to_ascii_lowercase();
                 match choices.iter().find(|&&c| c == written) {
@@ -1660,7 +1697,7 @@ impl Reader<'_> {
                     }
                 }
             }
-            AttrKind::Length => {
+            AttrKind::Length | AttrKind::LengthOrRef => {
                 let text = self.attr_text(a).unwrap_or_default();
                 match crate::components::Length::parse(&text) {
                     Some(l) => AttrValue::Length(l),
