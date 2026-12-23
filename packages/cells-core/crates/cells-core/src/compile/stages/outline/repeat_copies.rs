@@ -368,7 +368,7 @@ impl Outlining<'_> {
         let base = self.ar.refs[p.index()].clone();
         if base.steps.iter().any(|s| match s {
             Step::Iter(ix) | Step::Item(_, ix) => {
-                ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(_)))
+                ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
             }
             _ => false,
         }) {

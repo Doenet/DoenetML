@@ -1513,12 +1513,11 @@ expect:
     showsOf: [{ name: counts, shows: "4 2 2 2 3 2 3" }]
 expectedFailures:
     cells:
-        ref: "#3445, #3846, #3003"
-        reason: "a list of vectors is unsupported, a collect of paragraphs is refused, and a collect has no numItems"
+        ref: "#3445"
+        reason: "a list of vectors is unsupported"
         fails:
             - "after the load: counts shows"
             - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"cpp\"'
 ```
 
 ```yaml case
@@ -1574,11 +1573,8 @@ expectedFailures:
         reason: "a collection has no disabled"
         fails:
             - "after the load: p3 shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$pl.disabled"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.disabled"'
             - 'after the load: unexpected error cells-banned at "$s.disabled"'
             - 'after the load: unexpected error doenet-w0104 at "$cc.disabled"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.disabled"'
 ```
 
 ```yaml case
@@ -5172,27 +5168,12 @@ expect: { shows: "5.00, 3.00, 2.00" }
 name: an entry's hide is its source's; hidden counts the list
 doenetML: <list name="l"><math hide>x</math><math>y</math></list><p>$l[1].hide $l[1].hidden $l[2].hidden</p>
 expect: { shows: y true true false }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$l[1].hide is the entry's own, but there is no hidden property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l[2].hidden"'
 ```
 
 ```yaml case
 name: a hidden list doesn't set its entries' hide
 doenetML: <list name="l" hide><math>x</math><math>y</math></list><p>$l[1].hide $l[1].hidden</p>
 expect: { shows: false true }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$l[1].hide is the entry's own, but there is no hidden property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l[1].hidden"'
 ```
 
 ```yaml case

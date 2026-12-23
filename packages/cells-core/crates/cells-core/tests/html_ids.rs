@@ -54,6 +54,34 @@ fn a_name_in_two_scopes_is_reached_through_each() {
     assert_eq!(html_id(&doc, &v, &root, "s").as_deref(), Some("s"));
 }
 
+/// Of two shortest paths, the one through the nearest named ancestor, as
+/// the current core names it: `prob1.ol`, not `exercises.ol` around it
+/// (CORE-REQUESTS row 114, #3960).
+#[test]
+fn a_name_is_reached_through_its_nearest_named_ancestor() {
+    let doc = load(
+        r#"<problem name="aProb"><ol name="ol"><li>a</li></ol></problem>
+<exercises name="exercises">
+  <problem name="prob1"><ol name="ol"><li>b</li></ol></problem>
+  <problem extend="$aProb" name="aProbb"/>
+</exercises>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        html_id(&doc, &v, &root, "prob1.ol").as_deref(),
+        Some("prob1.ol")
+    );
+    assert_eq!(
+        html_id(&doc, &v, &root, "aProb.ol").as_deref(),
+        Some("aProb.ol")
+    );
+    assert_eq!(
+        html_id(&doc, &v, &root, "aProbb.ol").as_deref(),
+        Some("aProbb.ol")
+    );
+}
+
 #[test]
 fn a_repeat_item_is_named_by_its_iteration_and_place() {
     let doc =

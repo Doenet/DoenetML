@@ -454,6 +454,9 @@ component_types! {
     /// A `<repeatForSequence>` of letters or math, its values counted
     /// when compiled (ADR 0074).
     RepeatForTypedSequence => structure::repeat_for_typed_sequence::DEFINITION,
+    /// A `<repeatForSequence>` of numbers whose `exclude` follows a value,
+    /// its count a structural cell (#3003).
+    RepeatForStructuralSequence => values::structural_sequence::REPEAT_FOR,
     /// `<men>`: a displayed equation, numbered (ADR 0044, amended).
     NumberedEquation => containers::numbered_equation::DEFINITION,
     /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
@@ -492,6 +495,12 @@ component_types! {
     MatchResponse => inputs::matching::response::DEFINITION,
     /// `<match>`: premises and their response, in a `<matching>`.
     Match => inputs::matching::group::DEFINITION,
+    /// `<cardSort>`: cards a student sorts into piles.
+    CardSort => inputs::card_sort::DEFINITION,
+    /// `<card>` in a `<cardSort>`.
+    Card => inputs::card_sort::card::DEFINITION,
+    /// `<pile>`: cards that belong together, in a `<cardSort>`.
+    Pile => inputs::card_sort::pile::DEFINITION,
     /// `<pretzel>`: problems a student numbers back into order.
     Pretzel => inputs::pretzel::DEFINITION,
     /// `_pretzelArranger`: what the parser wraps a `<pretzel>`'s children in.
@@ -887,6 +896,8 @@ impl ComponentType {
             {
                 Some(Role::BooleanValue)
             }
+            // A flag read up the tree (ADR 0133).
+            PropSel::Derived { op, .. } if derived::up_of(op).is_some() => Some(Role::BooleanValue),
             // A flag echoed where a reference reads it (ADR 0124, 0127).
             PropSel::Derived { op, .. }
                 if derived::echo_of(op).is_some_and(|e| {
@@ -1596,7 +1607,9 @@ impl ComponentType {
             SelectFromSequence => VariantDecl::Sequence,
             Group => VariantDecl::Product,
             Section => VariantDecl::Section,
-            RepeatFor | RepeatForTypedSequence => VariantDecl::Repeat,
+            RepeatFor | RepeatForTypedSequence | RepeatForStructuralSequence => {
+                VariantDecl::Repeat
+            }
             Shuffle => VariantDecl::Shuffle,
             SelectRandomNumbers => VariantDecl::Uncounted(UncountedStops::DiscreteNumToSelect),
             SampleRandomNumbers => VariantDecl::Sampler,
