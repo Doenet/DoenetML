@@ -4298,31 +4298,34 @@ expect:
 ```yaml case
 name: a list of one where one value is read is a blank, with a warning, and false as a boolean's content
 doenetML: |
-    <setup><list name="one" type="number">7</list><list name="oneM" type="math">x</list><list name="oneT" type="text">hello</list><list name="oneB" type="boolean">true</list><list name="nl" type="number">1 2 3 4 5 6 7 8</list></setup><p><math>2 $one</math>; <number>$one + 1</number>; <math>$oneM^2</math>; <text>$oneT there</text>; <boolean>$oneB</boolean>; <math displayDigits="$one">1.23456789</math>; $nl[$one]</p>
+    <setup><list name="one" type="number">7</list><list name="oneN" type="number">7</list><list name="oneD" type="number">7</list><list name="oneI" type="number">7</list><list name="oneM" type="math">x</list><list name="oneT" type="text">hello</list><list name="oneB" type="boolean">true</list><list name="nl" type="number">1 2 3 4 5 6 7 8</list></setup><p><math>2 $one</math>; <number>$oneN + 1</number>; <math>$oneM^2</math>; <text>$oneT there</text>; <boolean>$oneB</boolean>; <math displayDigits="$oneD">1.23456789</math>; $nl[$oneI]</p>
 expect:
     shows: "2 ＿; ＿; ＿^{2}; hello there; false; 1.23456789; ＿"
     diagnostics:
         - { level: warning, marks: $one }
-        - { level: warning, marks: $one }
+        - { level: warning, marks: $oneN }
         - { level: warning, marks: $oneM }
         - { level: warning, marks: $oneB }
-        - { level: warning, marks: $one }
-        - { level: warning, marks: $one }
+        - { level: warning, marks: $oneD }
+        - { level: warning, marks: $oneI }
 expectedFailures:
     js:
         ref: "#2747"
         reason: "a number from it is NaN, and a boolean, an attribute and an index read it as its entry, with no warning"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$one"'
             - 'after the load: no warning at "$oneB"'
+            - 'after the load: no warning at "$oneD"'
+            - 'after the load: no warning at "$oneI"'
     cells:
         ref: "#4458"
         reason: "a number, a boolean, an attribute and an index read it as its entry, with no warning"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$one"'
+            - 'after the load: no warning at "$oneN"'
             - 'after the load: no warning at "$oneB"'
+            - 'after the load: no warning at "$oneD"'
+            - 'after the load: no warning at "$oneI"'
 ```
 
 ```yaml case
@@ -4356,14 +4359,14 @@ expectedFailures:
 ```yaml case
 name: a list operator with no results is a blank in a math and a number, nothing in a text, and 0 in a sum, with a warning there
 doenetML: |
-    <setup><list name="nl">10 20 30</list><list name="none"/><indexOf name="empty" target="$none">$nl</indexOf></setup>
-    <p><math>$empty</math>|<math>$empty + 1</math>|<text>$empty</text>|<number>$empty</number>|<sum>$empty</sum>|<sum>$empty 5</sum>|[$empty]</p>
+    <setup><list name="nl">10 20 30</list><list name="none"/><indexOf name="empty" target="$none">$nl</indexOf><indexOf name="emptyA" target="$none">$nl</indexOf><indexOf name="emptyN" target="$none">$nl</indexOf></setup>
+    <p><math>$empty</math>|<math>$emptyA + 1</math>|<text>$empty</text>|<number>$emptyN</number>|<sum>$empty</sum>|<sum>$empty 5</sum>|[$empty]</p>
 expect:
     shows: "＿|＿ + 1||＿|0|5|[]"
     diagnostics:
         - { level: warning, marks: $empty, code: doenet-w0203 }
-        - { level: warning, marks: $empty, code: doenet-w0203 }
-        - { level: warning, marks: $empty, code: doenet-w0203 }
+        - { level: warning, marks: $emptyA, code: doenet-w0203 }
+        - { level: warning, marks: $emptyN, code: doenet-w0203 }
         - { level: warning, marks: <sum>$empty</sum> }
 expectedFailures:
     js:
@@ -4371,7 +4374,7 @@ expectedFailures:
         reason: "a number of the empty list is NaN with no warning, and a sum of it is a blank with no warning"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$empty"'
+            - 'after the load: no warning at "$emptyN"'
             - 'after the load: no warning at "<sum>$empty</sum>"'
     cells:
         ref: "#3984, #4458, #4235"
@@ -4379,6 +4382,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$empty"'
+            - 'after the load: no warning at "$emptyA"'
+            - 'after the load: no warning at "$emptyN"'
             - 'after the load: no warning at "<sum>$empty</sum>"'
 ```
 

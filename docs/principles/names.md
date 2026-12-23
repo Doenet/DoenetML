@@ -1145,8 +1145,8 @@ renders (DIAGNOSTICS-2.5). What a reference reads:
   `bindValueTo`);
 - an index into a list reads the entry it names, and, to find its place, the children before it
   whose count of entries can vary (a sequence, a list, a repeat); a child that is one entry whatever
-  its value (a value tag, a reference to a property or to an entry, an index from a value, a math
-  input) isn't read for that. So an entry may read another entry of its own list, before or after
+  its value (a value tag, a reference to a property of one value or to an entry, an index from a
+  value, a math input) isn't read for that. So an entry may read another entry of its own list, before or after
   it;
 - a section's number reads what decides how many sections come before it.
 
@@ -1692,7 +1692,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a reference to a property is one entry, so an entry after it may read it
+name: a reference to a property of one value is one entry, so an entry after it may read it
 doenetML: |
     <mathInput name="mi" prefill="3"/><point name="P">($mi, 4)</point><text name="s">hi</text>
     <p><list name="L" type="number">$P.x <number>$L[1]+1</number></list> <list name="T" type="text">$s.value <text>$T[1]</text></list></p>
