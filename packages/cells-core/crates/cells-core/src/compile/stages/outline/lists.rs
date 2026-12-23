@@ -496,10 +496,23 @@ impl Outlining<'_> {
         // A repeat or a collect written in it makes as many items as it
         // makes when built (#4176): a list of components, read as its
         // values where a value is read (ADR 0041 decision 5).
-        let collection = el.children.iter().any(|c| {
-            matches!(c, Child::Elem(k)
-                if matches!(self.outlined(t).elems[k.index()].body, Body::Repeat { .. } | Body::Collect { .. }))
-        });
+        // Text written beside it is entries a list of components doesn't
+        // hold: then it stays the typed list.
+        let text_beside = el.node != NodeId::NONE
+            && self
+                .dast
+                .children(el.node)
+                .iter()
+                .any(|&n| match self.dast.kind(n) {
+                    NodeKind::Text => !self.dast.str(n).trim().is_empty(),
+                    NodeKind::Macro => true,
+                    _ => false,
+                });
+        let collection = !text_beside
+            && el.children.iter().any(|c| {
+                matches!(c, Child::Elem(k)
+                    if matches!(self.outlined(t).elems[k.index()].body, Body::Repeat { .. } | Body::Collect { .. }))
+            });
         if collection
             && items
                 .iter()

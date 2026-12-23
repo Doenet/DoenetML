@@ -83,10 +83,9 @@ expect: { shows: "(2, 3)" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "unsupported: a <repeat> inside math"
+        reason: "a <repeat> in a math is the list of its items: in brackets, not yet a tuple"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>(<repeat for=\"2 3\"'
 ```
 
 ```yaml case
