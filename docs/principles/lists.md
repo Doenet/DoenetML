@@ -5424,6 +5424,21 @@ doenetML: |
 expect: { shows: "x, hello world x, hello world|x, hello world x, hello world x, hello world 2 2 2 2 2|hello world|hello world|hello world|hello world" }
 ```
 
+```yaml case
+name: an operator's operands are split by the list rule, and two references side by side are two operands
+doenetML: |
+    <setup><number name="a">3</number><number name="b">4</number></setup>
+    <p><sum simplify>1 + 1, 3</sum>|<sum>1 2 3</sum>|<sum>$a$b, 1</sum>|<max simplify>1 + 5, 3</max>|<and>1 < 2, 3 > 2</and></p>
+expect: { shows: "5|6|8|6|true" }
+expectedFailures:
+    cells:
+        ref: "#4726"
+        reason: "two references side by side are one operand, their product, and comparisons in an <and>'s text are refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<and>1 < 2, 3 > 2</and>"'
+```
+
 ### LISTS-1.7: a math is one value; several values are a `<list>`
 
 **Rule.** A `<math>` holds one value. Text read as one value (the content of `<math>`, `<number>`
