@@ -910,11 +910,9 @@ steps:
     - { do: typeMath, name: mc2, value: "xy", expect: { showsOf: [{ name: mi, shows: "[x y]" }, { name: mc, shows: "[x y]" }, { name: p, shows: "x y|x y - 1|x y|x y|x y" }] } }
 expectedFailures:
     cells:
-        ref: "#3821, #3627"
-        reason: "an entry doesn't reach a math nested in the bound one; the core API's edit of a bound input doesn't reach the core (the bridge's side: the core holds and draws an edit it is sent), so the box shows the value"
+        ref: "#3821"
+        reason: "an entry doesn't reach a math nested in the bound one, so the box shows the value"
         fails:
-            - "after step 1 (editMath): mi shows"
-            - "after step 1 (editMath): mi2 shows"
             - "after step 2 (typeMath): mi shows"
             - "after step 2 (typeMath): mi2 shows"
             - "after step 2 (typeMath): mc shows"

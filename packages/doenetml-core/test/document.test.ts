@@ -557,6 +557,35 @@ describe("property requests", () => {
         doc.dispose();
     });
 
+    // An input bound to a math that is constant (a formula with nothing to
+    // change it) takes what is typed as its edit, as any math input does;
+    // only one bound to a number has none (#3627).
+    it("takes a typed edit into an input bound to a constant formula", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<math name="m" simplify>1+<math>3x</math></math><mathInput name="mi" bindValueTo="$m"/><number name="n">1</number><mathInput name="mn" bindValueTo="$n"/>`,
+        });
+        const mi = idOf(doc, "mi");
+        doc.request([
+            { component: mi, prop: "immediateValue", value: { latex: "xy" } },
+        ]);
+        expect(doc.readProperties(mi, ["value", "immediateValue"])).toEqual({
+            value: "3 x + 1",
+            immediateValue: "x y",
+        });
+        const mn = idOf(doc, "mn");
+        expect(
+            doc.request([
+                {
+                    component: mn,
+                    prop: "immediateValue",
+                    value: { latex: "5" },
+                },
+            ]).stateChanged,
+        ).toBe(false);
+        doc.dispose();
+    });
+
     it("takes a math as the LaTeX a math input's editor holds", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
