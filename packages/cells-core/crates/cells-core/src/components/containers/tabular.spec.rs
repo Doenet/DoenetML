@@ -98,4 +98,13 @@ spec! {
         expect { "a.hAlign" = "start", "b.hAlign" = "end", "c.hAlign" = "center", "t.numColumns" = 3 }
         diagnostics["cells-attribute-ignored", "cells-attribute-ignored"]
     }
+
+    // Its height as the current core writes a size, blank when not
+    // written; its width, 100% unless written.
+    case "a tabular's height and width read back as written" {
+        doenet r#"<tabular name="a" height="50%" width="80%"><row><cell>x</cell></row></tabular>
+                  <tabular name="b"><row><cell>y</cell></row></tabular>
+                  <text name="t">$a.height|$a.width|$b.height|$b.width</text>"#;
+        expect { "t.value" = "50%|80%||100%" }
+    }
 }
