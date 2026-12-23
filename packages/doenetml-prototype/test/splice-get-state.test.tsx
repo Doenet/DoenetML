@@ -197,7 +197,9 @@ describe("SPLICE.getState", () => {
             score: 0.5,
             state: { coreKind: "cells", state: "s" },
         });
-        expect(posted).toHaveLength(1);
+        // The reporter holds a report until the source's cid is known
+        // (cidStamper), which `await reporter(...)` doesn't wait for.
+        await vi.waitFor(() => expect(posted).toHaveLength(1));
         expect(posted[0].state).toEqual({
             coreKind: "cells",
             state: "s",
