@@ -872,3 +872,41 @@ fn a_written_credit_is_saved() {
     assert_eq!(again.value("aw", "credit"), Some(0.3));
     assert_eq!(again.value("c", "credit"), Some(0.5));
 }
+
+/// A point can't be made from a text response, decided at load
+/// (TYPES-2.2): `$a.currentResponses.ti` is re-planned once the answer's
+/// responses are made, as the text it is.
+#[test]
+fn a_point_of_a_text_response_is_refused() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer><point extend="$a.currentResponses.ti"/><text name="t" extend="$a.currentResponses.ti"/>"#,
+    )
+    .unwrap();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(
+        codes.iter().filter(|c| **c == "doenet-e0065").count(),
+        1,
+        "{codes:?}"
+    );
+    assert!(!codes.iter().any(|c| c.starts_with("cells")), "{codes:?}");
+}
+
+/// An answer holding a list math input and a choice input that selects
+/// several loads (#3746: the core once stopped at load, an index out of
+/// bounds in the build), and so does one whose when reads the math input.
+#[test]
+fn an_answer_of_a_list_input_and_a_select_multiple_input_loads() {
+    for src in [
+        r#"<answer name="a"><mathInput name="mi" list/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput><award><when>true</when></award></answer><p>[$a.submittedResponses.mi]</p>"#,
+        r#"<answer name="a"><mathInput name="mi"/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput><award><when>$mi = x</when></award></answer><p>$a.submittedResponses.mi | $a.submittedResponses.ci</p>"#,
+    ] {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells")),
+            "{:?}",
+            doc.diagnostics()
+        );
+    }
+}
