@@ -789,6 +789,14 @@ pub(crate) const UNIQUE_VARIANTS_PAGE: &str =
 /// withReplacement, from, step), counted.
 type SequenceCount = (u64, Vec<u64>, u32, bool, f64, f64);
 
+/// Whether `code` is an info that a selection's variants can't be counted
+/// (CHOICES-2.10): about the document's variants, not the element's
+/// validity, so a box keeps it beside its error, as the current core
+/// gives both (#4346).
+pub(in crate::compile) fn is_variant_stop(code: &str) -> bool {
+    Stop::CODES.contains(&code)
+}
+
 /// What stops the count of a selection's unique variants (CHOICES-2.10):
 /// the info's code, as the current core's, and the attribute that stops
 /// it, by name.
@@ -1077,6 +1085,24 @@ impl<'a> Analysis<'a> {
         }
         let d = self.rd.dast;
         use VariantDecl as V;
+        // A select boxed for an error (a cycle through its count, #4346)
+        // still can't count its selections when they are given by no
+        // literal: the info is the current core's, beside the error
+        // (CHOICES-2.10).
+        if el.component_type.plays(Role::Refused)
+            && ComponentType::from_tag(d.str(n)).and_then(ComponentType::creates_variants)
+                == Some(V::Select)
+        {
+            let not_literal = |name: &str| {
+                d.attr_peek(n, name)
+                    .is_some_and(|a| self.rd.attr_text(a).is_none())
+            };
+            if not_literal("numToSelect") {
+                self.stop_info(n, Stop::not_literal("numToSelect"));
+            } else if not_literal("withReplacement") {
+                self.stop_info(n, Stop::not_literal("withReplacement"));
+            }
+        }
         // What its type is to the variants: its definition says (ADR 0038).
         let Some(decl) = el.component_type.creates_variants() else {
             // An element with a control is a variant component, of the

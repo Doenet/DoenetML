@@ -267,7 +267,13 @@ impl Boxes<'_> {
             return;
         }
         self.drop_errors_on(&dead);
-        warnings.retain(|d| !d.node.is_some_and(|n| boxes.contains(&n)));
+        // A variants info is the document's, not the element's: kept here,
+        // and dropped by the compile's loop from a box no cycle made
+        // (`plan_and_check`, #4346).
+        warnings.retain(|d| {
+            d.node.is_none_or(|n| !boxes.contains(&n))
+                || crate::compile::variants::is_variant_stop(d.code)
+        });
     }
 
     /// Makes `e` a box in boxing's table: an `_error` element with no

@@ -657,34 +657,46 @@ impl<'a> SourceReader<'a> {
 
     /// The component `name` names in what element `e` of template `t`
     /// extends, where `e` is a copy of a value that holds no components of
-    /// its own (not a container copy, whose children are clones) and the
-    /// original is in the same template.
+    /// its own (not a container copy, whose children are clones): through
+    /// a copy of a copy too, to the first that holds it, in whichever
+    /// template that is (#4437); for a clone of one (in a copy of a
+    /// paragraph holding it), through its original.
     fn extended_child_named(
         &self,
         ar: &Arenas,
         t: TemplateId,
         e: ElemId,
         name: StrId,
-    ) -> Result<Option<ElemId>> {
-        let el = self.elem(t, e);
-        if el.cloned || !el.children.is_empty() {
-            return Ok(None);
+    ) -> Result<Option<(TemplateId, ElemId)>> {
+        let (mut t, mut e) = (t, e);
+        // Each hop is to another element: a chain no longer than the
+        // elements of every template, and a cycle is refused elsewhere.
+        for _ in 0..self.settled.templates.len().max(1) * 64 {
+            if !self.elem(t, e).children.is_empty() {
+                return Ok(None);
+            }
+            let Some((ot, oe)) = self.extended_original(ar, t, e)? else {
+                return Ok(None);
+            };
+            if let Some(child) = self.child_named(ot, oe, name)? {
+                return Ok(Some((ot, child)));
+            }
+            (t, e) = (ot, oe);
         }
-        match self.extended_original(ar, t, e)? {
-            Some(oe) => self.child_named(t, oe, name),
-            None => Ok(None),
-        }
+        Ok(None)
     }
 
-    /// What element `e` of template `t` extends, where that is in the
-    /// same template and is not `e`.
-    fn extended_original(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Result<Option<ElemId>> {
+    /// What element `e` of template `t` extends (a clone, its original),
+    /// as its template and element, where that is not `e`.
+    fn extended_original(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Result<Option<(TemplateId, ElemId)>> {
         let el = self.elem(t, e);
         let original = match el.extend {
-            Some(p) => self
-                .static_target(ar, t, p)
-                .filter(|&(ot, _)| ot == t)
-                .map(|(_, oe)| oe),
+            Some(p) => self.static_target(ar, t, p),
             // Not wired yet (outlining plans references before it wires
             // extends): the name the attribute is written with.
             None => {
@@ -703,11 +715,23 @@ impl<'a> SourceReader<'a> {
                     0
                 };
                 self.lookup_in_doc(t, el.name_scope, d.macro_path(m)[0], doc)?
-                    .filter(|&(hops, _)| hops == 0)
-                    .map(|(_, oe)| oe)
+                    .map(|(hops, oe)| (self.template_up(t, hops), oe))
             }
         };
-        Ok(original.filter(|&oe| oe != e))
+        Ok(original.filter(|&o| o != (t, e)))
+    }
+
+    /// How many templates up from `t` template `up` is, when it is `t` or
+    /// one `t` is nested in.
+    fn hops_to(&self, mut t: TemplateId, up: TemplateId) -> Option<u32> {
+        let mut hops = 0;
+        loop {
+            if t == up {
+                return Some(hops);
+            }
+            t = self.outlined(t).parent?.0;
+            hops += 1;
+        }
     }
 
     /// The `<label>` child of what element `e` of template `t` extends,
@@ -731,7 +755,10 @@ impl<'a> SourceReader<'a> {
             {
                 return None;
             }
-            let oe = self.extended_original(ar, t, e).ok()??;
+            let (ot, oe) = self.extended_original(ar, t, e).ok()??;
+            if ot != t {
+                return None;
+            }
             if let Some(child) = self.prop_child(t, oe, "label") {
                 return Some(child);
             }
@@ -1960,13 +1987,32 @@ impl<'a> SourceReader<'a> {
                         // component of that name in what it extends, in
                         // the same template, whose value the copy shows
                         // (#3163).
+                        // Through a copy of a copy, and from an iteration to
+                        // an original outside it, whose component is the
+                        // same in every iteration: the reference starts
+                        // there (#4437). Not after an index, which may name
+                        // an iteration that isn't there: the component is
+                        // then missing, not the original's.
                         At::Elem(e)
-                            if let Some(child) = (!after_iface)
+                            if let Some((ct, child)) = (!after_iface)
                                 .then(|| self.extended_child_named(ar, cur_t, e, names[i]))
                                 .transpose()?
-                                .flatten() =>
+                                .flatten()
+                                .filter(|&(ct, _)| {
+                                    ct == cur_t
+                                        || (entries.is_empty()
+                                            && prop.is_none()
+                                            && steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                                            && self.hops_to(t, ct).is_some())
+                                }) =>
                         {
-                            steps.push(Step::Elem(child));
+                            if ct == cur_t {
+                                steps.push(Step::Elem(child));
+                            } else {
+                                hops = self.hops_to(t, ct).expect("filtered");
+                                steps = vec![Step::Elem(child)];
+                                cur_t = ct;
+                            }
                             at = At::Elem(child);
                         }
                         // `$P.label` of a type with no `label` prop: its
