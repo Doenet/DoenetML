@@ -60,9 +60,9 @@ steps:
 name: numbers, an expression with a numerical value, an exact fraction and a product are rounded by value, and an extend keeps the rounding
 doenetML: |
     <p><round name="r1">55.3252326</round> <round name="r2" numDecimals="1">55.3252326</round> <round name="r3" numDigits="3">55.3252326</round> <round name="r4" numDecimals="3">0.5555</round> <round name="r5" numDigits="5">0.555555</round> <round name="r6">0.5</round></p>
-    <p><round name="r7">log(31)</round> <round name="r" numDecimals="2">log(31)</round> <round name="r8" numDigits="4">log(31)</round> <round name="r9" numDigits="3">log(31) exp(3) <number>sin(2)</number></round> <round name="r10" numDecimals="-6"><math>exp(20) pi</math></round> <round name="t" numDecimals="3">1/3</round> <round name="u" numDigits="4">2/7</round> <round name="r11" numDigits="3"><math>sin(55.3252326 x)</math></round> <round name="er" extend="$r"/></p>
+    <p><round name="r7">log(31)</round> <round name="r" numDecimals="2">log(31)</round> <round name="r8" numDigits="4">log(31)</round> <round name="r9" numDigits="3">log(31) exp(3) <number>sin(2)</number></round> <round name="r10" numDecimals="-6"><math>exp(20) pi</math></round> <round name="t" numDecimals="3">1/3</round> <round name="u" numDigits="4">2/7</round> <round name="r11" numDigits="3"><math>sin(55.3252326 x)</math></round> <round name="er" extend="$r"/> <round name="e1" extend="$r1"/> <round name="e9" extend="$r9"/></p>
 expect:
-    shows: "55 55.3 55.3 0.556 0.55556 1 3 3.43 3.434 62.7 1524000000 0.333 0.2857 \\sin(55.3 x) 3.43"
+    shows: "55 55.3 55.3 0.556 0.55556 1 3 3.43 3.434 62.7 1524000000 0.333 0.2857 \\sin(55.3 x) 3.43 55 62.7"
     references:
         - { ref: $r1, value: 55 }
         - { ref: $r2, value: 55.3 }
@@ -80,6 +80,8 @@ expect:
         - { ref: $r11, value: "sin(55.3 x)" }
         - { ref: $r11.value, value: "sin(55.3 x)" }
         - { ref: $er, value: 3.43 }
+        - { ref: $e1, value: 55 }
+        - { ref: $e9, value: 62.7 }
 expectedFailures:
     cells:
         ref: "#4677"
