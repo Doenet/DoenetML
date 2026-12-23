@@ -200,12 +200,10 @@ expect: { shows: "|«a»||«b»| |«a»||«b»|" }
 expectedFailures:
     cells:
         ref: "#3893"
-        reason: "an extend of a <select> is cells-banned"
+        reason: "the extend shows the same picks, but a selection nested in a pick draws again: a follower's pick contents are not linked to the source's yet (ADR 0139, decision 3)"
         fails:
             - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-banned at "<select extend=\"$o\"/>"'
             - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-banned at "<select extend=\"$o\"/>"'
 ```
 
 ```yaml case

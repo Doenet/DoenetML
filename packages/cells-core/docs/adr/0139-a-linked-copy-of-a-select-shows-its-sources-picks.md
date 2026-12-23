@@ -1,6 +1,6 @@
 # A linked copy of a select shows its source's picks
 
-Status: in progress 2026-12-23 (`compile/stages/outline/choice.rs`
+Status: partly implemented 2026-12-23 (`compile/stages/outline/choice.rs`
 `rebuild_choice_extend`, `compile/stages/outline/copies.rs`
 `clone_children`, `compile/stages/plan/mod.rs`, `build/expand/choice.rs`
 `expand_choice`). Builds on ADR 0128 (a rebuilt repeat that shows its
@@ -67,10 +67,24 @@ The markers this decides, at the time of writing:
 
 ## Consequences
 
-- An extend of a select, an extend of that extend, and an extend or a bare
-  copy of a `<p>` holding selects show the same picks as the source, at
-  every variant.
-- A bare `$s` of a select of several shows copies of each of its picks:
-  pending (step 2 of the implementation).
+- An extend of a select, an extend of that extend, a copyWithState of a
+  select, and an extend or a bare copy of a `<p>` holding selects show the
+  same picks as the source, at every variant. The clone in a copied
+  container is the follower `clone_children` makes (bc78c5492); a select
+  written with `extend`, `copy` or `copyWithState` goes through
+  `rebuild_choice_extend`, which now takes a select too: a one-pick
+  select's `$s`, which reads as its pick, is made again as the whole
+  select, and it follows unless it is a `copy`.
+- A bare `$s` of a select of several, written as content, is an element
+  where the reference stands, made again the same way (`choice_ref`), and
+  names the whole select (`Arenas::whole_select`): it shows copies of each
+  of its picks. Read as a value, `$s` of a select of several still needs an
+  index, or is the list of its picks where that is read (06ecc2ece).
+- A copyWithState that adds options would draw again: still `doenet-e0069`
+  (COPIES-1.3).
+- A follower whose picks hold what a reader changes or what draws is
+  refused (`refuse_stateful_extends`), until its pick contents are linked
+  (decision 3). That linking is the same step a rebuilt conditional's cases
+  need (#3868, stream 3).
 - A follower in a repeat's iteration under an extend of the repeat follows
   the source's select in the iteration of the same position: pending.

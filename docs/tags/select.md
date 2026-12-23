@@ -105,14 +105,6 @@ doenetML: |
     <select name="s" numToSelect="2"><option><p>1</p></option><option><p>2</p></option></select>
     <section>$s</section>
 expect: { shows: "«a» «b» «a» «b»" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare $s of a select of several is refused (cells-banned: it needs an index)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'unexpected error cells-banned at "$s"'
 ```
 
 ```yaml case

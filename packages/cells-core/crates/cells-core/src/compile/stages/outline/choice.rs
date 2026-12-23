@@ -522,7 +522,8 @@ impl Outlining<'_> {
     }
 
     /// The extend a bare `$ref` child `id` makes when it names a reactive
-    /// choice (no prop, no index): an element of the choice's type where
+    /// choice or a select of several (no prop, no index): an element of
+    /// the choice's type where
     /// the reference stands, its node the reference's, with the plan.
     fn choice_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<(ElemId, RefId)> {
         let site = self
@@ -540,9 +541,12 @@ impl Outlining<'_> {
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
         let n = self.ar.refs.len();
+        // A select of several named bare is shown again whole (ADR 0139).
+        self.ar.whole_select = true;
         let p = Reader::new(self.dast, &self.settled)
             .plan_ref_naming(&mut self.ar, t, scope, m)
             .ok();
+        self.ar.whole_select = false;
         let target = p.and_then(|p| {
             let plan = &self.ar.refs[p.index()];
             if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
@@ -553,9 +557,13 @@ impl Outlining<'_> {
             let Body::Choice(cid) = el.body else {
                 return None;
             };
-            // A `<group>` is looked through, never rebuilt.
-            (self.settled.choices[cid.index()].reactive && !el.component_type.plays(Role::Group))
-                .then_some((p, el.component_type))
+            // A `<group>` is looked through, never rebuilt. A select of
+            // several is shown again with its picks (ADR 0139); one of one
+            // stands in as its pick.
+            let def = &self.settled.choices[cid.index()];
+            ((def.reactive || def.num_to_select != Some(1))
+                && !el.component_type.plays(Role::Group))
+            .then_some((p, el.component_type))
         });
         let Some((p, component_type)) = target else {
             self.ar.truncate_refs(n);
