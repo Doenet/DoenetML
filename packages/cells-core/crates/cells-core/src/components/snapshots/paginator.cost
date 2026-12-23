@@ -5,3 +5,4 @@ an input bound to the page turns it, held to the pages: cells 29 · essential 6 
 a button calls setPage with its number: cells 24 · essential 1 · constant 19 · instrs 4 · components 10
 controls naming no paginator show one page of one: cells 15 · essential 1 · constant 14 · instrs 0 · components 4
 refused: a repeat among its pages: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+its labels and disabledDirectly: cells 24 · essential 1 · constant 21 · instrs 2 · components 7

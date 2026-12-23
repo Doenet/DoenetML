@@ -415,7 +415,8 @@ on):
   - a template with substitutions, as a loop's test has: its source between the backticks,
     `${…}` kept as written;
   - a variable (an identifier), as in `for (const name of names) it(name, …)`: its name as
-    written, so the row's Test is `name`;
+    written, so the row's Test is `name`, also where it is written with a type
+    (`name as string`);
   - an `it.each(table)(name, …)` (or `test.each`, `it.skip.each`, `test.for`, or with a tagged
     template table): one row for the whole `each`, whose name is `name` as written, a string with
     its `%s` or `$var` placeholders, or a template as above;

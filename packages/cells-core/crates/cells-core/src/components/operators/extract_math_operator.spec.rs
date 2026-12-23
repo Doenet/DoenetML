@@ -21,4 +21,13 @@ spec! {
                   <number name="w" extend="$e.numWords"/><number name="l" extend="$e.numListItems"/>"#;
         expect { "t.value" = "+", "c.value" = 1, "w.value" = 1, "l.value" = 1 }
     }
+
+    // Its text's pieces, and its text read as math and that math's number,
+    // as a `<text>`'s (#2866).
+    case "its pieces, math and number" {
+        doenet r#"<extractMathOperator name="e"><math>a+b</math></extractMathOperator>
+                  <text name="t">[$e.characters][$e.math][$e.number]</text>"#;
+        expect { "t.value" = "[+][+][NaN]" }
+        diagnostics []
+    }
 }

@@ -228,13 +228,27 @@ impl Built {
     /// How many parents up from `c` the component `from` is: 0 for the
     /// document (`None`) only when nothing nearer is, `usize::MAX` when
     /// `from` is not an ancestor of `c` (a path through a reference).
+    /// A plain `<group>` (not a copy of one) names nothing it holds, as
+    /// DoenetViewer has it (`p1.n1` of a number in a group `grp` in a
+    /// paragraph `p1`): a path through one counts as through the
+    /// document, and its ancestors are counted past it.
     fn ancestor_distance(&self, c: CompIdx, from: Option<CompIdx>) -> usize {
         let Some(from) = from else {
             return usize::MAX - 1;
         };
+        if self.plain_group(from) {
+            return usize::MAX - 1;
+        }
         std::iter::successors(self.parent(c), |&p| self.parent(p))
+            .filter(|&p| p == from || !self.plain_group(p))
             .position(|p| p == from)
             .unwrap_or(usize::MAX)
+    }
+
+    /// Whether `x` is a `<group>` written as one, holding what it holds,
+    /// not a copy of another.
+    fn plain_group(&self, x: CompIdx) -> bool {
+        self.component_type(x).plays(Role::Group) && !self.is_copy(x)
     }
 
     /// The names a step from `at` may take, in document order: of the

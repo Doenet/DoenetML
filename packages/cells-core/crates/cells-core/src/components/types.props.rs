@@ -604,6 +604,8 @@ impl ComponentType {
             PretzelProblem => &[("isDistractor", Is(Boolean)), ("response", Is(Text))],
             PretzelResponse => &[("value", Is(Text))],
             Image => &[
+                ("licenseNames", Is(Text)),
+                ("licenseUrls", Is(Text)),
                 ("size", Is(Text)),
                 ("width", Is(Number)),
                 ("rotate", Is(Number)),
@@ -814,14 +816,23 @@ impl ComponentType {
             ],
             Boolean => &[("value", Is(Boolean))],
             When => &[("value", Is(Boolean)), ("fractionSatisfied", Is(Number))],
-            Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
+            Pluralize => &[
+                ("value", Is(Text)),
+                ("basedOnNumber", Is(Number)),
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+            ],
             // A part of a math and its top operator (ADR 0104).
             ExtractMath => &[
                 ("value", Is(Math)),
                 ("operandNumber", Is(Number)),
                 ("argumentNumber", Is(Number)),
             ],
-            ExtractMathOperator => &[("value", Is(Text))],
+            ExtractMathOperator => &[
+                ("value", Is(Text)),
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+            ],
             // math-operators group
             SolveEquations => &[
                 ("solutions", Is(Math)),
@@ -1214,7 +1225,13 @@ impl ComponentType {
                 ("nextControlPoints", ListOf(Point)),
             ],
             PointListEntry => &[],
-            ClampFunction | WrapFunctionPeriodic | PiecewiseFunction => &[],
+            PiecewiseFunction => &[],
+            // How its function evaluates, as a `<function>`'s (#2866).
+            ClampFunction | WrapFunctionPeriodic => &[
+                ("symbolic", Is(Boolean)),
+                ("numInputs", Is(Integer)),
+                ("numOutputs", Is(Integer)),
+            ],
             // A field's function and lattice (ADR 0092).
             SlopeField | VectorField => &[
                 ("haveFunction", Is(Boolean)),
@@ -1255,6 +1272,7 @@ impl ComponentType {
             Collect => &[("values", Is(Math))],
             RepeatFor => &[("values", Is(Math)), ("products", Is(Math))],
             Case => &[("active", Is(Boolean))],
+            AddedChildren => &[("numAdded", Is(Integer))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
                 ("to", Is(Number)),
@@ -1271,7 +1289,7 @@ impl ComponentType {
             ],
             FunctionIterates => &[
                 ("numIterates", Is(Integer)),
-                ("numIteratesFloor", Is(Integer)),
+                ("numIteratesRounded", Is(Integer)),
                 ("numIteratesClamped", Is(Integer)),
                 ("initialValue", Is(Math)),
                 ("initialEntry1", Is(Number)),
@@ -1438,7 +1456,14 @@ impl ComponentType {
                 ("pageStored", Is(Number)),
                 ("atMostLast", Is(Number)),
             ],
-            PaginatorControls => &[("numPages", Is(Integer)), ("currentPage", Is(Integer))],
+            PaginatorControls => &[
+                ("numPages", Is(Integer)),
+                ("currentPage", Is(Integer)),
+                ("previousLabel", Is(Text)),
+                ("nextLabel", Is(Text)),
+                ("pageLabel", Is(Text)),
+                ("disabledDirectly", Is(Boolean)),
+            ],
             AnimateFromSequence => &[
                 ("value", ByElement),
                 ("selectedIndex", Is(Integer)),
