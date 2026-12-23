@@ -282,6 +282,72 @@ expectedFailures:
 ```
 
 ```yaml case
+name: asList on a repeat, on an extend of it, through a reference to it and on an extend of its paragraph, is still read
+doenetML: |
+    <p name="p1"><repeat name="d" for="1 2 3" valueName="v"><number>$v^2</number></repeat></p>
+    <p name="p2"><repeat name="nc" asList="false" for="1 2 3" valueName="v"><number>$v^2</number></repeat></p>
+    <p>$d</p><p>$nc</p>
+    <p><repeat extend="$d" asList="false"/></p><p><repeat extend="$nc" asList/></p>
+    <p extend="$p2"/>
+    <p name="p3"><repeat name="two" asList="false" for="1 2" valueName="v"><number>$v^2</number> x</repeat></p><p>$two</p>
+expect:
+    shows: "1, 4, 9 149 1, 4, 9 149 149 1, 4, 9 149 1 x4 x 1 x4 x"
+    diagnostics:
+        - { level: warning, marks: asList="false" }
+        - { level: warning, marks: asList="false" }
+        - { level: warning, marks: asList="false" }
+        - { level: warning, marks: asList }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'after the load: no warning at "asList'
+    cells:
+        ref: "#2957, #4643"
+        reason: "the deprecation warning marks the whole tag, not the attribute; an extend of the paragraph shows the iterations with commas"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "asList'
+            - "after the load: unexpected warning doenet-w0108"
+```
+
+```yaml case
+name: asList on a repeatForSequence of several components, on an extend of it, through a reference to it and on an extend of its paragraph, is still read
+doenetML: |
+    <p><repeatForSequence to="2" valueName="v"><number>$v^2</number> <math>x</math></repeatForSequence></p>
+    <p name="p1"><repeatForSequence name="nc" to="3" valueName="v" asList="false"><number>$v^2</number> x</repeatForSequence></p>
+    <p name="p2"><repeatForSequence name="wc" to="3" valueName="v" asList><number>$v^2</number> <math>x</math></repeatForSequence></p>
+    <p name="p3">$nc</p>
+    <p>$wc</p>
+    <p><repeatForSequence extend="$wc" asList="false"/></p>
+    <p><repeatForSequence extend="$nc" asList="true"/></p>
+    <p extend="$p1"/>
+    <p extend="$p3"/>
+expect:
+    shows: "1 x, 4 x 1 x4 x9 x 1 x, 4 x, 9 x 1 x4 x9 x 1 x, 4 x, 9 x 1 x4 x9 x 1 x, 4 x, 9 x 1 x4 x9 x 1 x4 x9 x"
+    diagnostics:
+        - { level: warning, marks: asList="false" }
+        - { level: warning, marks: asList }
+        - { level: warning, marks: asList="false" }
+        - { level: warning, marks: asList="true" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'after the load: no warning at "asList'
+    cells:
+        ref: "#2957, #3015"
+        reason: "the deprecation warning marks the whole tag, not the attribute; an extend of a paragraph holding a bare reference to the repeat is refused: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "asList'
+            - "after the load: unexpected warning doenet-w0108"
+            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p3\"/>"'
+```
+
+```yaml case
 name: a select's picks show with nothing between them under displayWithCommas="false"
 doenetML: <p><select numToSelect="2" type="number">5 5</select></p><p><select numToSelect="2" type="number" displayWithCommas="false">5 5</select></p>
 expect: { shows: "5, 5 5 5" }
@@ -316,6 +382,32 @@ expectedFailures:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
             - 'unexpected error cells-banned at "<select extend=\"$s\" displayWithCommas=\"false\"/>"'
+```
+
+```yaml case
+name: asList false on an extend of a select of several is still read, with a deprecation warning
+variants: [1, 2]
+doenetML: |
+    <p><select name="s" numToSelect="3" type="number">175 176 177 178 179 180 181</select></p>
+    <p><select extend="$s" asList="false"/></p>
+expect:
+    shows: "«a», «b», «c» «a» «b» «c»"
+    diagnostics:
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'no warning at "asList=\"false\""'
+    cells:
+        ref: "#3893"
+        reason: "an extend of a <select> is refused (cells-banned)"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - 'no warning at "asList=\"false\""'
+            - 'unexpected error cells-banned at "<select extend=\"$s\" asList=\"false\"/>"'
 ```
 
 ```yaml case
@@ -543,6 +635,20 @@ expectedFailures:
     cells:
         ref: "#3808"
         reason: "a line outside a graph shows its equation as 0 = y - 1, not as written"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: lines and angles a repeat writes in a paragraph keep their commas
+doenetML: |
+    <p><repeat for="1 2 3" valueName="v"><line>y=$v</line></repeat></p>
+    <p><repeat for="1 2 3" valueName="v"><angle>$v</angle></repeat></p>
+expect: { shows: "y = 1, y = 2, y = 3 1, 2, 3" }
+expectedFailures:
+    cells:
+        ref: "#3808"
+        reason: "a line outside a graph shows its equation rearranged, 0 = y - 1"
         fails:
             - "after the load: shows"
 ```
@@ -1719,8 +1825,13 @@ name or property after a collection free for the collection's own.
 | `<tally name="t">1 3 1</tally><p>$t.categories</p>`                                                             | shows `2, 1 1, 3`                                                                                 |
 | `<list name="l"><point name="P">(1,2)</point><point>(3,4)</point></list><p>$l.P.x</p>`                          | shows `(1, 2), (3, 4) 1`                                                                          |
 
-**Exceptions.** A target of an action is named the same way: ACTIONS-1.4. A one-shown thing
-reaches what it shows: CHOICES-1.8.
+**Exceptions.**
+
+- A list a property makes (`$P.xs`) has no `hide`, `fixed` or `disabled` of its own: asking for one
+  names nothing, an error at the reference that suggests the component's (`$P.hide`). A `<list>`
+  made from it (`<list extend="$P.xs"/>`) has its own, as any tag does.
+- A target of an action is named the same way: ACTIONS-1.4.
+- A one-shown thing reaches what it shows: CHOICES-1.8.
 
 **Related.** LISTS-1.3, LISTS-2.4, NAMES-1.3, NAMES-1.4, DIAGNOSTICS-2.7.
 
@@ -2369,6 +2480,50 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an index after a property of a list, or after its value, names nothing, as the property alone does
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><list name="pl" type="point">(1,2) (3,4)</list><list name="l" type="math">1 2</list><list name="tl" type="math">(1,2) (3,4)</list></setup>
+    <p name="p1">$pl.coords[1]|$pl.xs[1]|$l.value[2]|$pl.value[2].x|$tl.value[2][1]|$pl.value[2][1][1]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧' }
+    diagnostics:
+        - { level: error, marks: '$pl.coords[1]' }
+        - { level: error, marks: '$pl.xs[1]' }
+        - { level: error, marks: '$l.value[2]' }
+        - { level: error, marks: '$pl.value[2].x' }
+        - { level: error, marks: '$tl.value[2][1]' }
+        - { level: error, marks: '$pl.value[2][1][1]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "each is an error, but shows a blank, not an error box"
+        fails:
+            - "after the load: p1 shows"
+```
+
+```yaml case
+name: a list a property makes has no hide, fixed or disabled of its own
+principle: [PROPERTIES-1.1]
+doenetML: |
+    <graph><point name="P" hide>(1,2)</point></graph><p>$P.xs.hide</p><p>$P.xs.fixed</p><p>$P.xs.disabled</p>
+expect:
+    diagnostics: [{ level: error, marks: $P.xs.hide }, { level: error, marks: $P.xs.fixed }, { level: error, marks: $P.xs.disabled }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "each is a warning, not an error, and shows a blank"
+        fails:
+            - 'after the load: no error at "$P.xs.hide"'
+            - 'after the load: no error at "$P.xs.fixed"'
+            - 'after the load: no error at "$P.xs.disabled"'
+            - 'after the load: unexpected warning doenet-w0200 at "$P.xs.hide"'
+            - 'after the load: unexpected warning doenet-w0200 at "$P.xs.fixed"'
+            - 'after the load: unexpected warning doenet-w0200 at "$P.xs.disabled"'
+```
+
+```yaml case
 name: an entry's text is the entry's
 doenetML: <list name="bl" type="boolean">true true false</list><p><text>$bl</text>|$bl[3].text</p>
 expect: { shows: "true, true, false true, true, false|false" }
@@ -2735,7 +2890,6 @@ expectedFailures:
             - 'after the load: no error at "$s[1].bogus"'
             - 'after the load: unexpected warning doenet-w0104 at "$s[1].bogus"'
 ```
-
 ```yaml case
 name: a name after a property that is a list is an error, on a line, a polygon, a point, a point in a repeat and a collected one
 doenetML: |
@@ -3218,6 +3372,27 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an index after a group holding one number is an index into the number, an error reported once
+principle: NAMES-1.3
+doenetML: |
+    <setup><group name="g"><math>5</math></group></setup>
+    <p name="p1">$g[2]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: '⟦⟧' }
+    diagnostics:
+        - { level: error, marks: '$g[2]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - "after the load: p1 shows"
+            - 'after the load: no error at "$g[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$g[2]"'
+```
+
+```yaml case
 principle: [DIAGNOSTICS-2.7, PLACEMENT-1.1, INHERITANCE-2.4]
 name: a hidden child of a group shown with commas isn't drawn, by reference too; an index after the group is an error, and in a math it is its content
 doenetML: <p><group name="l" asList><number hide>1</number><number>2</number></group></p><p>$l</p><p>$l[1] $l[2]</p><p><math>$l</math></p>
@@ -3247,7 +3422,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0108 at "<group name=\"l\" asList><number hide>1</number><number>2</'
             - 'after the load: unexpected error cells-no-default-prop at "<math>$l</math>"'
 ```
-
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
 
 **Rule.** The items of a `<list>`, a `<sort>` and a `<shuffle>` (and of every tag that computes
@@ -3746,6 +3920,19 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"t\">$g $h</sort>"'
             - 'after the load: no error at "<sort>$w</sort>" quoting'
             - 'after the load: unexpected error cells-no-default-prop at "<sort>$w</sort>"'
+```
+
+```yaml case
+principle: REPEATS-2.1
+name: a repeat over a sort goes over its sorted items, references among them by their values, and over a group holding a group of one list, the list
+doenetML: |
+    <math name="a">3</math><math name="b">1</math>
+    <setup><sort name="s1"><list>6 4</list><math>5</math></sort><sort name="s2"><math>0</math><sequence length="3"/></sort><sort name="s3"><math>$a</math><math>$b</math><math>5</math></sort><group name="g"><group><list>4 5</list></group></group></setup>
+    <p><repeat for="$s1" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
+    <p><repeat for="$s2" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
+    <p><repeat for="$s3" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
+    <p><repeat for="$g" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
+expect: { shows: "3 1 (1,4), (2,5), (3,6) (1,0), (2,1), (3,2), (4,3) (1,1), (2,3), (3,5) (1,4), (2,5)" }
 ```
 
 ```yaml case
@@ -4898,6 +5085,38 @@ expect:
 ```
 
 ```yaml case
+name: a repeat, a selection of several or a group holding a repeat in a number is a type mismatch, as in a math
+principle: VALUES-2.8
+doenetML: |
+    <setup><repeat name="r" for="1 2"><line through="(0,0) (1,2)"/></repeat><select name="s" numToSelect="2"><option><line through="(0,0) (1,2)"/></option><option><line through="(0,0) (1,2)"/></option></select><repeat name="q" for="1 2" valueName="v"><number>$v</number></repeat><group name="g"><repeat for="1"><line through="(0,0) (1,2)"/></repeat></group></setup>
+    <p><number>$r</number>|<number>$s</number>|<number>$q</number>|<number>$g</number></p>
+expect: { shows: "＿|＿|＿|＿", diagnostics: [{ level: warning, marks: $r }, { level: warning, marks: $s }, { level: warning, marks: $q }, { level: warning, marks: $g }] }
+expectedFailures:
+    js:
+        ref: "#2747"
+        reason: "NaN, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$r"'
+            - 'after the load: no warning at "$s"'
+            - 'after the load: no warning at "$q"'
+            - 'after the load: no warning at "$g"'
+    cells:
+        ref: "#3015, #3796"
+        reason: "a reference to a repeat, a selection of several or a group in a number is an error, with an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$r"'
+            - 'after the load: no warning at "$s"'
+            - 'after the load: no warning at "$q"'
+            - 'after the load: no warning at "$g"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$r</number>"'
+            - 'after the load: unexpected error cells-banned at "<number>$s</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$q</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
+```
+
+```yaml case
 name: a list of one where one value is read is a blank, with a warning, and false as a boolean's content
 doenetML: |
     <setup><list name="one" type="number">7</list><list name="oneN" type="number">7</list><list name="oneD" type="number">7</list><list name="oneI" type="number">7</list><list name="oneM" type="math">x</list><list name="oneT" type="text">hello</list><list name="oneB" type="boolean">true</list><list name="nl" type="number">1 2 3 4 5 6 7 8</list></setup><p><math>2 $one</math>; <number>$oneN + 1</number>; <math>$oneM^2</math>; <text>$oneT there</text>; <boolean>$oneB</boolean>; <math displayDigits="$oneD">1.23456789</math>; $nl[$oneI]</p>
@@ -5006,7 +5225,6 @@ doenetML: |
     <setup><convertSetToList name="lm">{1, 2, 3}</convertSetToList><list name="alone" type="math">$lm</list><list name="aloneN" type="number">$lm</list></setup><p>$alone | $alone[1] | $alone.numItems | $aloneN.numItems</p>
 expect: { shows: "1, 2, 3 | 1, 2, 3 | 1 | 1" }
 ```
-
 ```yaml case
 name: a reference to a math written with a comma is one blank entry, and a math with commas inside brackets is one entry
 doenetML: |
@@ -5995,13 +6213,12 @@ REFERENCES-1.6, REFERENCES-1.9, DIAGNOSTICS-2.8.
 **Status.** Known violations: #2825 (a tag with an attribute in error shows no error box), #3263
 (`<point>`, `<vector>` and `<interval>` read an `<atom>`, an `<m>` or a line as one coordinate, so
 their lists refuse one, `e0076`, where it is to be a blank with a warning), #3075 (the cells core:
-`type` on an extend is no error), #3254 (the
-JavaScript core leaves a vector, and a point written in the list, out of a list of texts, as out
-of a `<text>`), #3163 (the cells core: a point from a math input or a text, an entry's
-`styleNumber`, a boolean among maths shown as `NaN`, a blank among booleans shown as `＿`, a group
-in a list of values, a property after an index, a `<label>` written among texts, a `<line>` or an
-`<m>` among maths, an `<atom>`, a `<line>` or an `<m>` among booleans, an extend that shows only its
-own entries).
+`type` on an extend is no error), #3254 (the JavaScript core leaves a vector, and a point written in
+the list, out of a list of texts, as out of a `<text>`), #3163 (the cells core: a point from a math
+input or a text, an entry's `styleNumber`, a group in a list of values, a property after an index, a `<label>` written
+among texts, a `<line>` or an `<m>` among maths, an `<atom>`, a `<line>` or an `<m>` among booleans,
+an extend that shows only its own entries), #4509 (the JavaScript core reads a list of texts among a
+list of booleans, or of booleans among one of maths, as one blank).
 
 **Cases.**
 
@@ -6639,6 +6856,53 @@ expectedFailures:
             - "after the load: renders Ps[2]: it does not resolve"
 ```
 
+```yaml case
+name: a text, or a list of texts, in a list of booleans is a blank with a warning, as in a `<boolean>`
+principle: VALUES-1.4
+doenetML: |
+    <setup><text name="t">true</text><list name="tl" type="text">true false</list></setup>
+    <p name="p"><list type="boolean">true false $t</list></p><p name="q"><list type="boolean">$tl true</list></p>
+expect:
+    showsOf: [{ name: p, shows: "true, false, false" }, { name: q, shows: "false, false, true" }]
+    diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $tl }]
+expectedFailures:
+    js:
+        ref: "#4509"
+        reason: "a list of texts among the items is one blank entry, not each of its texts"
+        fails:
+            - "after the load: q shows"
+```
+
+```yaml case
+name: a list of booleans copied from a list of texts is an error, before and after a reload
+principle: [COPIES-2.2, REFERENCES-2.2, DIAGNOSTICS-2.6]
+doenetML: <setup><list name="s" type="text">true</list></setup><p name="p"><list type="boolean" copy="$s"/></p>
+expect: { shows: "⟦⟧", diagnostics: [{ level: error, marks: <list type="boolean" copy="$s"/>, quotes: [$s] }] }
+steps:
+    - { do: reload, expect: { shows: "⟦⟧", diagnostics: [{ level: error, marks: <list type="boolean" copy="$s"/>, quotes: [$s] }] } }
+```
+
+```yaml case
+name: lists of numbers and of texts read a list of maths, and a list of maths a list of texts
+doenetML: |
+    <setup><list name="ml" type="math">1/2 2</list><list name="tl" type="text">a b</list></setup>
+    <p><list type="number">$ml</list></p><p><list type="text">$ml</list></p><p><list type="math">$tl</list></p>
+expect: { shows: "0.5, 2 1/2, 2 a, b" }
+```
+
+```yaml case
+name: children written in a list's extend are read as beside the reference in a list, a boolean in a list of maths a blank with one warning
+principle: [REFERENCES-1.9, VALUES-1.4]
+doenetML: |
+    <setup><boolean name="b">true</boolean><math name="c">3</math><number name="n">1</number>
+    <list name="ml" type="math">1 2</list><list name="bl" type="boolean">true</list></setup>
+    <p name="p"><list extend="$ml">$c</list></p><p name="q"><list type="math">$ml $c</list></p>
+    <p name="r"><list extend="$ml">$b</list></p><p name="s"><list extend="$bl">$n</list></p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2, 3" }, { name: q, shows: "1, 2, 3" }, { name: r, shows: "1, 2, ＿" }, { name: s, shows: "true, false" }]
+    diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }]
+```
+
 ### LISTS-2.9: a list in brackets is its items written there
 
 **Rule.** In a math, `($l)` is a tuple of the list's items, `[$l]` an array, `{$l}` a set and
@@ -6748,6 +7012,66 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "<repeatForSequence from=\"2\"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<math>(<repeatForSequence'
+```
+
+```yaml case
+name: a repeat of points in brackets over a sequence whose length and step come from inputs, and a repeatForSequence of them, are a blank while either is blank
+doenetML: |
+    <mathInput name="k"/><mathInput name="st"/>
+    <setup><sequence name="s" from="2" length="$k" step="$st"/></setup>
+    <math>(<repeat for="$s" valueName="n"><point>($n, 2$n)</point></repeat>)</math>
+    <math>(<repeatForSequence from="2" length="$k" step="$st" valueName="n"><point>($n, 2$n)</point></repeatForSequence>)</math>
+expect:
+    shows: "[] [] ＿ ＿"
+    diagnostics:
+        - { level: info, marks: length="$k" }
+        - { level: info, marks: length="$k" }
+        - { level: info, marks: step="$st" }
+        - { level: info, marks: step="$st" }
+        - { level: info, marks: '<repeat for="$s" valueName="n"><point>($n, 2$n)</point></repeat>' }
+        - { level: info, marks: '<repeatForSequence from="2" length="$k" step="$st" valueName="n"><point>($n, 2$n)</point></repeatForSequence>' }
+steps:
+    - do: typeMath
+      name: k
+      value: "3"
+      expect:
+          shows: "[3] [] ＿ ＿"
+          diagnostics:
+              - { level: info, marks: step="$st" }
+              - { level: info, marks: step="$st" }
+              - { level: info, marks: '<repeat for="$s" valueName="n"><point>($n, 2$n)</point></repeat>' }
+              - { level: info, marks: '<repeatForSequence from="2" length="$k" step="$st" valueName="n"><point>($n, 2$n)</point></repeatForSequence>' }
+    - { do: typeMath, name: st, value: "1", expect: { shows: "[3] [1] ((2,4),(3,6),(4,8)) ((2,4),(3,6),(4,8))" } }
+    - { do: typeMath, name: st, value: "0.5", expect: { shows: "[3] [0.5] ((2,4),(2.5,5),(3,6)) ((2,4),(2.5,5),(3,6))" } }
+    - { do: typeMath, name: st, value: "-3", expect: { shows: "[3] [-3] ((2,4),(-1,-2),(-4,-8)) ((2,4),(-1,-2),(-4,-8))" } }
+    - do: typeMath
+      name: st
+      value: ""
+      expect:
+          shows: "[3] [] ＿ ＿"
+          diagnostics:
+              - { level: info, marks: step="$st" }
+              - { level: info, marks: step="$st" }
+              - { level: info, marks: '<repeat for="$s" valueName="n"><point>($n, 2$n)</point></repeat>' }
+              - { level: info, marks: '<repeatForSequence from="2" length="$k" step="$st" valueName="n"><point>($n, 2$n)</point></repeatForSequence>' }
+expectedFailures:
+    js:
+        ref: "#3797"
+        reason: "a sequence's info for a parameter invalid for now marks the whole tag (i0012, i0013), and stays once the parameter is valid"
+        fails:
+            - 'no info at "length=\"$k\""'
+            - 'no info at "step=\"$st\""'
+            - "unexpected info doenet-i0012"
+            - "unexpected info doenet-i0013"
+            - "unexpected info doenet-i0064"
+    cells:
+        ref: "#3796, #3798"
+        reason: "a repeat inside a math is refused: an error box; and a sequence's parameter invalid for now gives no info"
+        fails:
+            - "shows"
+            - 'unexpected error cells-unsupported at "<math>(<repeat for='
+            - 'unexpected error cells-unsupported at "<math>(<repeatForSequence from='
+            - "no info at"
 ```
 
 ```yaml case
@@ -7583,8 +7907,9 @@ expect: { shows: "0" }
 ### LISTS-1.4: a list entry stands for the component it came from
 
 **Rule.** An entry of a list, a `<collect>`, a `<sort>` or a `<shuffle>` stands for the component
-it came from: its value, its label, `fixed`, `draggable`, its display settings, its own `styleNumber`
-and its own `hide` (LISTS-1.5). A property of a component, such as `$line.point1`, is a value, not
+it came from: its value, its label, `fixed`, `draggable`, its display settings (a display setting
+the list writes decides over what the value brings, but not over one written on the item itself,
+LISTS-1.5), its own `styleNumber` and its own `hide` (LISTS-1.5). A property of a component, such as `$line.point1`, is a value, not
 a component, so it has no label of its own (PROPERTIES-1.1).
 
 **Examples.**
@@ -7830,6 +8155,26 @@ steps:
 ```
 
 ```yaml case
+name: a point with a label and a style, named by an index in another list of points, is read there as the point
+doenetML: |
+    <setup><list type="point" name="pts"><point styleNumber="3"><label>A</label>(1,2)</point> (3,4)</list><list type="point" name="pl">(0,0) $pts[$i]</list></setup><mathInput name="i" prefill="1"/><p>$pts[$i]|$pl|$pl[2].coords</p>
+expect: { shows: "[1] (1,2)|(0,0), (1,2)|(1,2)" }
+steps:
+    - { do: typeMath, name: i, value: "2", expect: { shows: "[2] (3,4)|(0,0), (3,4)|(3,4)" } }
+expectedFailures:
+    cells:
+        ref: "#4568, #3949"
+        reason: "a bare reference to an entry of a list of points at an index from an input is refused; and the info at an index from an input, decided at compile and kept (#3949)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "$pts[$i]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$pts[$i]"'
+            - 'after the load: unexpected info doenet-i0054 at "$pts[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$pts[$i]"'
+```
+
+```yaml case
 name: a sorted or shuffled point has its source's fixed
 doenetML: <p><sort name="s"><point fixed>(3,4)</point><point>(1,2)</point></sort> <shuffle name="h"><point fixed>(3,4)</point></shuffle></p><p>$s[1].fixed $s[2].fixed $h[1].fixed</p>
 expect: { shows: "(1, 2), (3, 4) (3, 4) false true true" }
@@ -7862,7 +8207,6 @@ expectedFailures:
             - "after step 1 (typeMath): pi shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math name=\"m\" copy=\"$l[1]\"/>"'
 ```
-
 ### LISTS-2.6: a list entry is a target as the component it came from is
 
 **Rule.** A list entry such as `$l[2]` stands for the component it came from as a target too: of
@@ -7891,11 +8235,21 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
    list (INHERITANCE-2.4). `$l` placed elsewhere keeps an entry hidden when its source is hidden.
 3. **Properties are values and include hidden entries:** `numItems`, an index, and `$l[k].text`.
 4. **A copy hides the same entries as its source** (COPIES-1.1).
-5. **A list's own attributes act on its entries as a container's do** (INHERITANCE-1.5): they fill
-   in what an entry's source doesn't set, and never override or clear it. `hide="false"` on a list
-   doesn't reveal entries whose sources are hidden; an entry's own `styleNumber` and display
-   settings win, and the list's apply where the source sets none. To override many entries, write
-   an extend of each.
+5. **A list's own attributes act on its entries.** For the **display settings** (`displayDigits`,
+   `displayDecimals`, `padZeros`, …), what is written closest to where the value is shown wins: an
+   entry's come from the first of these that applies: (1) what is written on the item in the list,
+   an extend written there included; (2) what is written on the list; (3) what the value brings with
+   it: its source's written setting, or a tag's own digits (what a `<round>` rounds to, a math
+   input's 10 digits); (4) what is written on a container around the list (INHERITANCE-1.8); (5)
+   the usual default. So with `<number name="n" displayDigits="5">3.14159265</number>`,
+   `<list displayDigits="3">$n <number displayDigits="5">3.14159265</number> <number extend="$n" displayDigits="4"/></list>`
+   shows `3.14, 3.1416, 3.142`. An extend or a copy of a whole list that writes a display setting
+   is a list writing it: the items written in the source list keep their own. This order is for
+   the display settings only. For every other attribute (`styleNumber`, `fixed`, `hide`, …), a
+   list's own act as a container's do (INHERITANCE-1.5): they fill in what an entry's source
+   doesn't set, and never override or clear it. `hide="false"` on a list doesn't reveal entries
+   whose sources are hidden; an entry's own `styleNumber` wins, and the list's applies where the
+   source sets none. To override many entries, write an extend of each.
 6. **A tag that reads its children while ignoring its own hiding** (a `<choice>`'s text, the
    child an `<li>` leads with, a `<chart>`'s series) counts a child exactly when it would be drawn
    if the tag were shown, counting everything between them, the list included.
@@ -7909,13 +8263,18 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
 | `<list name="l"><math hide>x</math><math>y</math></list><p>$l</p><math>($l)</math>`                                                        | shows `y y (x, y)`         |
 | `<collect componentType="math" from="$g" hide="false"/><group name="g"><math hide>x</math><math>y</math></group>`                          | shows `y y`                |
 | `<list name="l" styleNumber="2"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[2].styleNumber</p>` | shows `(1, 2), (3, 4) 3 2` |
+| `<number name="n" displayDigits="5">3.14159265</number><p><list displayDigits="3">$n <number displayDigits="5">3.14159265</number> <number extend="$n" displayDigits="4"/></list></p>` | shows `3.1416 3.14, 3.1416, 3.142` |
+| `<p><list><round numDecimals="4">3.14159265</round></list> <list displayDigits="2"><round numDecimals="4">3.14159265</round></list></p>` | shows `3.1416 3.1` |
 
 **Why.** `hide` on an entry means what it means on any component, and every list is one family.
 
 **Related.** LISTS-2.7, LISTS-1.4, INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2.
 
-**Status.** Known violations: #3831 (the JavaScript core: a collect's display settings override an
-entry's own), #3851 (the cells core: a collect's own settings don't fill in its entries'), #4283
+**Status.** Known violations: #4657 (the JavaScript core: a list's usual default digits win over
+the digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` takes no display settings), #4658 (the
+cells core: a list's usual default digits win over what an entry's value brings, an extend written
+in a list keeps its source's settings over the list's, and a sort's or shuffle's settings win over
+an item written in it), #3851 (the cells core: a collect's own settings don't fill in its entries'), #4283
 (both cores: an extend's display settings override an entry's own), #4277 (the cells core: a list of
 maths doesn't give its display settings to its entries), #4278 (the cells core: a hidden list shows
 through a reference in another list, and an extend of a list shows its hidden entry).
@@ -8043,7 +8402,7 @@ expectedFailures:
 
 ```yaml case
 principle: INHERITANCE-1.8
-name: "a collect's display settings fill in what its entries' sources don't set"
+name: "a collect shows its entries as their sources do, and the display settings it writes decide over theirs"
 doenetML: |
     <section name="s">
       <math displayDigits="2">3.14159265</math>
@@ -8055,16 +8414,11 @@ doenetML: |
     <p><collect componentType="number" from="$s" /></p>
     <p><collect componentType="math" from="$s" displayDigits="5" /></p>
 expect:
-    shows: "3.1 2.72 1.2 3.1, 2.72 1.2 3.1, 2.7183"
+    shows: "3.1 2.72 1.2 3.1, 2.72 1.2 3.1416, 2.7183"
 expectedFailures:
-    js:
-        ref: "#3831"
-        reason: "the collect's displayDigits overrides the one its source writes: 3.1416"
-        fails:
-            - "after the load: shows"
     cells:
         ref: "#3851"
-        reason: "the collect's displayDigits isn't given to an entry whose source sets none: 2.72"
+        reason: "the collect's displayDigits isn't given to its entries: 3.1, 2.72"
         fails:
             - "after the load: shows"
 ```
@@ -8148,7 +8502,7 @@ expectedFailures:
 
 ```yaml case
 principle: INHERITANCE-1.8
-name: a list's display settings fill in what an entry written in it, or a referenced entry's source, doesn't set
+name: an entry written in a list keeps its own display settings, and the list's decide over those a referenced entry's source writes
 doenetML: |
     <math name="a" displayDigits="5">1.41421356</math>
     <p name="pl"><list type="math" displayDigits="2">3.14159265 <math displayDigits="6">2.718281828</math> <math padZeros>1</math></list></p>
@@ -8157,20 +8511,130 @@ doenetML: |
 expect:
     showsOf:
         - { name: pl, shows: "3.1, 2.71828, 1.0" }
-        - { name: pr, shows: "1.4142" }
+        - { name: pr, shows: "1.4" }
         - { name: pn, shows: "1.4142" }
 expectedFailures:
-    js:
-        ref: "#4442"
-        reason: "the list's displayDigits override those the referenced math writes: 1.4"
-        fails:
-            - "after the load: pr shows"
     cells:
-        ref: "#4277"
-        reason: "the list's pieces and both references are shown unrounded"
+        ref: "#4658"
+        reason: "with no setting on the list, its usual default digits win over the five the referenced math writes: 1.41"
         fails:
-            - "after the load: pr shows"
             - "after the load: pn shows"
+```
+
+```yaml case
+principle: INHERITANCE-1.8
+name: in a list, an item's own display settings win, then the list's, then those its value's source writes
+doenetML: |
+    <number displayDigits="5" name="n">3.14159265</number>
+    <p name="p"><list displayDigits="3">$n <number displayDigits="5">3.14159265</number> <number extend="$n" displayDigits="4"/></list></p>
+    <p name="q"><list displayDigits="3"><number extend="$n"/></list></p>
+expect:
+    showsOf:
+        - { name: p, shows: "3.14, 3.1416, 3.142" }
+        - { name: q, shows: "3.14" }
+expectedFailures:
+    cells:
+        ref: "#4658"
+        reason: "an extend written in the list with no setting of its own keeps its source's displayDigits over the list's: 3.1416"
+        fails:
+            - "after the load: q shows"
+```
+
+```yaml case
+principle: [INHERITANCE-1.8, VALUES-2.1]
+name: in a list writing no display setting, a round and a math input's value show their own digits; a list's displayDigits decides over them
+doenetML: |
+    <mathInput name="mi" prefill="3.14159265"/>
+    <p name="a"><list><round numDecimals="4">3.14159265</round> $mi</list></p>
+    <p name="b"><list type="number"><round numDecimals="4">3.14159265</round> $mi</list></p>
+    <p name="c"><list type="math"><round numDecimals="4">3.14159265</round> $mi</list></p>
+    <p name="d"><list displayDigits="2"><round numDecimals="4">3.14159265</round> $mi</list></p>
+    <p name="e"><list type="number" displayDigits="2"><round numDecimals="4">3.14159265</round> $mi</list></p>
+    <p name="f"><list type="math" displayDigits="2"><round numDecimals="4">3.14159265</round> $mi</list></p>
+expect:
+    showsOf:
+        - { name: a, shows: "3.1416, 3.14159265" }
+        - { name: b, shows: "3.1416, 3.14159265" }
+        - { name: c, shows: "3.1416, 3.14159265" }
+        - { name: d, shows: "3.1, 3.1" }
+        - { name: e, shows: "3.1, 3.1" }
+        - { name: f, shows: "3.1, 3.1" }
+expectedFailures:
+    js:
+        ref: "#4657"
+        reason: "the list's usual default digits win over the round's and the math input's own: 3.14, 3.14"
+        fails:
+            - "after the load: a shows"
+            - "after the load: b shows"
+            - "after the load: c shows"
+    cells:
+        ref: "#4658"
+        reason: "the list's usual default digits win over the round's and the math input's own: 3.14, 3.14"
+        fails:
+            - "after the load: a shows"
+            - "after the load: b shows"
+            - "after the load: c shows"
+```
+
+```yaml case
+name: a mathList reading a repeat of rounds, an extend of it or two of its entries shows each round's digits
+doenetML: |
+    <list type="number" name="l">1 2 -3</list>
+    <p name="p"><repeat name="r" for="$l" valueName="v"><round numDecimals="10">$v/7</round></repeat></p>
+    <p name="p3"><mathList>$r</mathList></p>
+    <p name="p4"><mathList extend="$r" /></p>
+    <p name="p5"><mathList>$r[1] $r[2]</mathList></p>
+expect:
+    showsOf:
+        - { name: p3, shows: "0.1428571429, 0.2857142857, -0.4285714286" }
+        - { name: p4, shows: "0.1428571429, 0.2857142857, -0.4285714286" }
+        - { name: p5, shows: "0.1428571429, 0.2857142857" }
+    diagnostics:
+        - { level: warning, marks: "<mathList>$r</mathList>", code: doenet-w0267 }
+        - { level: warning, marks: '<mathList extend="$r" />', code: doenet-w0267 }
+        - { level: warning, marks: "<mathList>$r[1] $r[2]</mathList>", code: doenet-w0267 }
+expectedFailures:
+    js:
+        ref: "#4657"
+        reason: "the mathList's usual default digits win over each round's own: 0.143, 0.286, -0.429"
+        fails:
+            - "after the load: p3 shows"
+            - "after the load: p4 shows"
+            - "after the load: p5 shows"
+    cells:
+        ref: "#4658, #3015"
+        reason: "a bare reference to a repeat and an extend of a repeat are refused; two of its entries show the mathList's usual default digits"
+        fails:
+            - "after the load: p3 shows"
+            - "after the load: p4 shows"
+            - "after the load: p5 shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<mathList>$r</mathList>"'
+            - 'after the load: unexpected error doenet-e0065 at "<mathList extend=\"$r\" />"'
+```
+
+```yaml case
+name: a sort's and a shuffle's display settings decide over those an entry's source writes, and an item written in them keeps its own
+doenetML: |
+    <number displayDigits="5" name="n">3.14159265</number>
+    <p name="s"><sort displayDigits="3">$n <number displayDigits="5">2.718281828</number> 1.41421356</sort></p>
+    <p name="h"><shuffle displayDigits="3">$n</shuffle></p>
+expect:
+    showsOf:
+        - { name: s, shows: "1.41, 2.7183, 3.14" }
+        - { name: h, shows: "3.14" }
+expectedFailures:
+    js:
+        ref: "#4657"
+        reason: "displayDigits is an invalid attribute on a <sort> and a <shuffle>: $n shows its source's 3.1416"
+        fails:
+            - "after the load: s shows"
+            - "after the load: h shows"
+            - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"3\""'
+    cells:
+        ref: "#4658"
+        reason: "the sort's displayDigits wins over the one written on the number in it: 2.72"
+        fails:
+            - "after the load: s shows"
 ```
 
 ```yaml case

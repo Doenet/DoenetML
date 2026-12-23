@@ -17,9 +17,6 @@ chemistry/ion.test.ts
 chemistry/ionicCompound.test.ts
 chemistry/orbitalDiagram.test.ts
 conformance/collections.test.ts
-copying/blank_is_one_value.test.ts
-copying/boolean_number_mix.test.ts
-copying/branch_names.test.ts
 copying/collections_keep_their_kind.test.ts
 copying/container_copy_variants.test.ts
 copying/context_attributes.test.ts
@@ -37,19 +34,13 @@ copying/extend_references.test.ts
 copying/external_references.test.ts
 copying/group_copy_variants.test.ts
 copying/indexSelectsInstances.test.ts
-copying/index_into_value.test.ts
 copying/list_extend_attributes.test.ts
-copying/missing_values.test.ts
 copying/never_shows_null.test.ts
-copying/one_shown_thing.test.ts
-copying/references_to_hidden.test.ts
 copying/sampler_copies.test.ts
 copying/type_change.test.ts
 copying/type_change_run_time.test.ts
 copying/unlinked copy.test.ts
 copying/unlinked_copy_reload.test.ts
-copying/value_pairs.test.ts
-copying/value_pairs_leftovers.test.ts
 copying/wrappers_lists_and_counts.test.ts
 diagnostics/attributesThatDoNothing.test.ts
 diagnostics/blanksPerItem.test.ts
@@ -143,7 +134,6 @@ tagSpecific/fractioninput.test.ts
 tagSpecific/functionAndListLeftovers.test.ts
 tagSpecific/functionTag.test.ts
 tagSpecific/functionoperators.test.ts
-tagSpecific/indexAfterProperty.test.ts
 tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
@@ -178,9 +168,7 @@ tagSpecific/solveequations.test.ts
 tagSpecific/split.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
-tagSpecific/unenteredEdits.test.ts
 tagSpecific/when.test.ts
-tagSpecific/withheldContent.test.ts
 utils/cardSort.test.ts
 utils/collectionsAtLoad.test.ts
 utils/componentKinds.test.ts
@@ -192,10 +180,7 @@ utils/repeatTemplate.test.ts
 utils/rootNames.test.ts
 utils/sourceLocation.test.ts
 utils/statePersistence.test.ts
-utils/statePersistenceContents.test.ts
-utils/statePersistenceKeying.test.ts
 utils/statePersistenceRace.test.ts
-utils/statePersistenceShadows.test.ts
 utils/statePersistenceTimers.test.ts
 utils/validCombinations.test.ts
 utils/valueFunctions.test.ts

@@ -148,11 +148,33 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a letters from that stops being letters shows nothing, and the iterations come back
+name: an exclude from an input, blank at the load or not a number, excludes nothing, and each iteration's input follows its value
+doenetML: |
+    <mathInput name="ex"/>
+    <p><repeatForSequence from="1" to="3" exclude="$ex" valueName="v"><mathInput prefill="$v"/></repeatForSequence></p>
+expect: { shows: "[] [1], [2], [3]" }
+steps:
+    - { do: typeMath, name: ex, value: "x", expect: { shows: "[x] [1], [2], [3]" } }
+    - { do: typeMath, name: ex, value: "2", expect: { shows: "[2] [1], [3]" } }
+    - { do: typeMath, name: ex, value: "3", expect: { shows: "[3] [1], [2]" } }
+    - { do: typeMath, name: ex, value: "", expect: { shows: "[] [1], [2], [3]" } }
+expectedFailures:
+    cells:
+        ref: "#3003, #3602"
+        reason: "exclude on a <repeatForSequence> is refused (cells-unsupported-attribute), and a prefill naming the value is refused: error boxes"
+        fails:
+            - "shows"
+            - 'unexpected error cells-unsupported-attribute at "<repeatForSequence from=\"1\" to=\"3\" exclude='
+            - 'unexpected error cells-unsupported at "<mathInput prefill=\"$v\"/>"'
+```
+
+```yaml case
+name: a letters from that stops being letters shows nothing, and the iterations come back, of one component or of several
 doenetML: |
     <textInput name="tIn" prefill="a"/>
     <p><repeatForSequence type="letters" from="$tIn" length="3" valueName="v"><text>$v</text></repeatForSequence></p>
-expect: { shows: "[a] a, b, c" }
+    <p><repeatForSequence type="letters" from="$tIn" length="3" valueName="v"><text>$v</text><text>!</text></repeatForSequence></p>
+expect: { shows: "[a] a, b, c a!, b!, c!" }
 steps:
     - do: typeText
       name: tIn
@@ -161,10 +183,11 @@ steps:
           shows: "[1]"
           diagnostics:
               - { level: info, marks: from="$tIn" }
+              - { level: info, marks: from="$tIn" }
     - do: typeText
       name: tIn
       value: "x"
-      expect: { shows: "[x] x, y, z" }
+      expect: { shows: "[x] x, y, z x!, y!, z!" }
 expectedFailures:
     js:
         ref: "#3797"
@@ -187,25 +210,35 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a letters from whose case alone changes is followed, the exclude without regard to case
+name: a letters from whose case alone changes is followed, the exclude without regard to case, with an exclude and without
 doenetML: |
     <textInput name="start" prefill="a"/>
-    <p><repeatForSequence type="letters" from="$start" length="3" exclude="b" valueName="v"><text>$v</text></repeatForSequence></p>
-expect: { shows: "[a] a, c" }
+    <p><repeatForSequence name="r" type="letters" from="$start" length="3" exclude="b" valueName="v"><text>$v</text></repeatForSequence></p>
+    <p><repeatForSequence name="r2" type="letters" from="$start" length="2" valueName="v"><text>$v</text></repeatForSequence></p>
+    <p>$r[1].v $r[2].v $r2[1].v $r2[2].v</p>
+expect: { shows: "[a] a, c a, b a c a b" }
 steps:
     - do: typeText
       name: start
       value: A
-      expect: { shows: "[A] A, C" }
+      expect: { shows: "[A] A, C A, B A C A B" }
 expectedFailures:
     cells:
         ref: "#3793"
-        reason: "a letters sequence whose from follows a value is refused: an error box"
+        reason: "a letters sequence whose from follows a value is refused: an error box, and an info at each reference into it"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$start\"'
+            - 'after the load: unexpected error cells-unsupported at "<repeatForSequence name='
+            - 'after the load: unexpected info doenet-i0054 at "$r[1].v"'
+            - 'after the load: unexpected info doenet-i0054 at "$r[2].v"'
+            - 'after the load: unexpected info doenet-i0054 at "$r2[1].v"'
+            - 'after the load: unexpected info doenet-i0054 at "$r2[2].v"'
             - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$start\"'
+            - 'after step 1 (typeText): unexpected error cells-unsupported at "<repeatForSequence name='
+            - 'after step 1 (typeText): unexpected info doenet-i0054 at "$r[1].v"'
+            - 'after step 1 (typeText): unexpected info doenet-i0054 at "$r[2].v"'
+            - 'after step 1 (typeText): unexpected info doenet-i0054 at "$r2[1].v"'
+            - 'after step 1 (typeText): unexpected info doenet-i0054 at "$r2[2].v"'
 ```
 
 ```yaml case
@@ -231,23 +264,19 @@ a value that changes, the iterations are shown again once it is false: as many a
 values then, with their values then.
 
 ```yaml case
-name: hide hides every iteration, and they show again as they are now
+name: hide hides every iteration, and they show again as they are now, hidden from the load too
 doenetML: |
-    <booleanInput name="h" />
+    <booleanInput name="h" /><booleanInput name="h2" prefill="true" />
     <mathInput name="n" prefill="2" />
     <p>r: <repeatForSequence hide="$h" length="$n" valueName="a">hi$a</repeatForSequence></p>
-expect: { shows: "[false] [2] r: hi1, hi2" }
+    <p>q: <repeatForSequence hide="$h2" length="$n" valueName="a">ho$a</repeatForSequence></p>
+expect: { shows: "[false] [true] [2] r: hi1, hi2 q:" }
 steps:
-    - do: setBoolean
-      name: h
-      value: true
-      expect: { shows: "[true] [2] r:" }
-    - do: typeMath
-      name: n
-      value: "3"
-      expect: { shows: "[true] [3] r:" }
-    - do: setBoolean
-      name: h
-      value: false
-      expect: { shows: "[false] [3] r: hi1, hi2, hi3" }
+    - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [true] [2] r: q:" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[true] [true] [3] r: q:" } }
+    - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [true] [3] r: hi1, hi2, hi3 q:" } }
+    - { do: setBoolean, name: h2, value: false, expect: { shows: "[false] [false] [3] r: hi1, hi2, hi3 q: ho1, ho2, ho3" } }
+    - { do: setBoolean, name: h2, value: true, expect: { shows: "[false] [true] [3] r: hi1, hi2, hi3 q:" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[false] [true] [1] r: hi1 q:" } }
+    - { do: setBoolean, name: h2, value: false, expect: { shows: "[false] [false] [1] r: hi1 q: ho1" } }
 ```

@@ -48,7 +48,7 @@ info while a value decides it (DIAGNOSTICS-2.2).
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p><math extend="$nothing"/></p><p>a</p>` | shows an error box, then `a`; an error at `$nothing` (today `e0104`) |
+| `<p><math extend="$nothing"/></p><p>a</p>` | shows `＿`, then an error box, then `a`; an error at `$nothing` (today `e0104`) |
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<math>` (today `i0054`). Type `1` in `i`: `1, 2 [1] 1`, and no info |
 | `<list name="l" type="number">1 2</list><mathInput name="i" prefill="3"/><p><number extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<number>` |
 | `<repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat><mathInput name="i" prefill="3"/><p extend="$r[$i]">note</p><p>end</p>` | shows `1 2 [3] ＿ end`, with an info at the `<p>`. Type `1` in `i`: `1 2 [1] 1note end` |
@@ -62,7 +62,8 @@ info while a value decides it (DIAGNOSTICS-2.2).
 - An entry that has no value yet but can be written (`<text extend="$ci.selectedValue"/>` before a
   choice, `<feedback extend="$aw.feedback"/>`) is linked to the entry, so a write reaches it, and is
   not missing; the bare `$ci.selectedValue` is `＿`.
-- A `<group>` or list made from what is missing: it holds nothing (VALUES-1.2).
+- A `<group>` or list made from what is missing: it holds nothing (VALUES-1.2). A `<group>` or
+  `<list>` made from a reference in error holds nothing too (DIAGNOSTICS-2.7).
 - Which pairs of types are allowed: REFERENCES-2.2.
 
 **Why.** An author who writes `<math>` needs to know it is a math. A value that is sometimes missing
@@ -72,8 +73,10 @@ is still of its type, so presence needn't be guaranteed for the type to be.
 DIAGNOSTICS-2.7, CHOICES-1.5.
 
 **Status.** Known violations: #3235 (the JavaScript core's flat document names a missing tag by its
-type, with `<T/>`'s value; a missing label reads `""`; a few missing tags made through a `<group>`
-or a repeat's iteration lack their info).
+type, with `<T/>`'s value; a missing label reads `""`; a few missing tags made through a `<group>`,
+a repeat's iteration or a name in a case not shown lack their info), #4473 (the JavaScript core: a `<text>` holding a
+coordinate of a missing point shows 0), #4523 (the JavaScript core: a number from a
+conditionalContent of texts is `NaN` once its case changes).
 
 **Cases.**
 
@@ -81,13 +84,13 @@ or a repeat's iteration lack their info).
 name: a tag whose referent can never be found is an error at the reference
 doenetML: <p><math extend="$nothing"/></p><p>a</p>
 expect:
-    shows: ⟦e0104⟧ a
+    shows: ＿ ⟦e0104⟧ a
     diagnostics:
         - { level: error, marks: $nothing, code: doenet-e0104 }
 expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "a blank and the box, the error not marked as the bare one's"
+    js:
+        ref: "#2674"
+        reason: "a box in place of the math, not the math as `＿` with its box after it"
         fails:
             - "after the load: shows"
 ```
@@ -261,6 +264,124 @@ expect:
         - { level: info, marks: '<math extend="$l[$i]" hide/>', code: doenet-i0054 }
 ```
 
+```yaml case
+name: each kind of tag made from what a case holds is missing, with an info, while the case isn't shown, unlike the tag written empty
+doenetML: |
+    <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math name="m">1</math><number name="n">2</number><text name="t">a</text><boolean name="B">true</boolean><point name="P">(3,4)</point></case></conditionalContent></setup>
+    <p name="e">[<text/>][<number/>][<boolean/>][<point/>]</p>
+    <p name="p">$cc.m|$cc.n|$cc.t|$cc.B|$cc.P</p><p name="q"><math extend="$cc.m"/>|<number extend="$cc.n"/>|<text extend="$cc.t"/>|<math extend="$cc.n"/>|<text extend="$cc.n"/>|<number extend="$cc.n.value"/>|<math extend="$cc.P.x"/></p><p name="r"><boolean extend="$cc.B"/></p><p name="s"><point extend="$cc.P"/></p>
+expect: { showsOf: [{ name: e, shows: "[][NaN][false][(0, 0)]" }, { name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "＿|＿|＿|＿|＿|＿|＿" }, { name: r, shows: "false" }, { name: s, shows: "＿" }], diagnostics: [{ level: info, marks: '<math extend="$cc.m"/>' }, { level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<math extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.n"/>' }, { level: info, marks: '<number extend="$cc.n.value"/>' }, { level: info, marks: '<math extend="$cc.P.x"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<point extend="$cc.P"/>' }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1|2|a|true|(3, 4)" }, { name: q, shows: "1|2|a|2|2|2|3" }, { name: r, shows: "true" }, { name: s, shows: "(3, 4)" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "＿|＿|＿|＿|＿|＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$cc.m"/>' }, { level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<math extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.n"/>' }, { level: info, marks: '<number extend="$cc.n.value"/>' }, { level: info, marks: '<math extend="$cc.P.x"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<point extend="$cc.P"/>' }] } }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows a missing number as NaN, a missing text as nothing and a missing point as (0, 0), and a tag made from a name in a case not shown has no info"
+        fails:
+            - "after the load: q shows"
+            - "after the load: s shows"
+            - 'after the load: no info at "<math extend=\"$cc.m\"/>"'
+            - 'after the load: no info at "<number extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<text extend=\"$cc.t\"/>"'
+            - 'after the load: no info at "<math extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<text extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<number extend=\"$cc.n.value\"/>"'
+            - 'after the load: no info at "<math extend=\"$cc.P.x\"/>"'
+            - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
+            - 'after the load: no info at "<point extend=\"$cc.P\"/>"'
+            - "after step 2 (setBoolean): q shows"
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.m\"/>"'
+            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.t\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n.value\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.P.x\"/>"'
+            - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
+            - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
+    cells:
+        ref: "#3075, #4455, #4592"
+        reason: "a tag made from a name in a conditionalContent with no else has no info; a missing boolean is a blank, not false, and a missing point (＿, ＿)"
+        fails:
+            - "after the load: r shows"
+            - "after the load: s shows"
+            - 'after the load: no info at "<math extend=\"$cc.m\"/>"'
+            - 'after the load: no info at "<number extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<text extend=\"$cc.t\"/>"'
+            - 'after the load: no info at "<math extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<text extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<number extend=\"$cc.n.value\"/>"'
+            - 'after the load: no info at "<math extend=\"$cc.P.x\"/>"'
+            - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
+            - 'after the load: no info at "<point extend=\"$cc.P\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.m\"/>"'
+            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.t\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n.value\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.P.x\"/>"'
+            - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
+            - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
+            - "after the load: p shows"
+            - "after step 2 (setBoolean): p shows"
+```
+
+```yaml case
+name: each kind of tag extending or copying what names nothing is one error, at the reference, whatever it adds
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <p name="p">[<math extend="$nothing">+1</math>][<text extend="$nothing">hi</text>][<mathInput extend="$nothing"/>][<number extend="$nothing"/>][<boolean extend="$nothing"/>][<point extend="$nothing"/>][<group extend="$nothing">hi</group>][<math copy="$nothing"/>]</p>
+expect: { diagnostics: [{ level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }] }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "the copy has a second error, at the tag"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$nothing\"/>"'
+```
+
+```yaml case
+name: a missing point's coordinate is a blank in a paragraph, a math and a text
+doenetML: |
+    <mathInput name="mi" prefill="x"/><graph name="g"><point name="P" extend="$mi"/><point name="R">(1,2)</point></graph><p name="p">$P|$P.x|<math>$P.x+1</math>|<text>$P.x</text></p>
+expect: { showsOf: [{ name: p, shows: "＿|＿|＿+1|＿" }], diagnostics: [{ level: info, marks: '<point name="P" extend="$mi"/>' }] }
+expectedFailures:
+    js:
+        ref: "#3235, #4473"
+        reason: "the flat document shows the missing point as (0, 0), and a text holding its coordinate shows 0"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#4480"
+        reason: "a point from a math input is refused"
+        fails:
+            - 'after the load: no info at "<point name=\"P\" extend=\"$mi\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point name=\"P\" extend=\"$mi\"/>"'
+```
+
+```yaml case
+name: a tag made from the choice of a choice input shows a blank before a choice, and the choice after
+principle: VALUES-2.3
+doenetML: |
+    <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="p">[<text extend="$ci.selectedValue"/>][$ci.selectedValue]</p>
+expect: { showsOf: [{ name: p, shows: "[＿][＿]" }] }
+steps:
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: p, shows: "[b][b]" }] } }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows the tag as an empty text"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#3722"
+        reason: "with nothing chosen, selectedValue is an empty text, not a blank"
+        fails:
+            - "after the load: p shows"
+```
+
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added
 
 **Rule.** `$x` means `<T extend="$x"/>`, where T is the tag `$x` stands for: x's own tag, or an
@@ -272,7 +393,7 @@ once it has any of these it is no longer the bare form.
 | Written | Result |
 |---|---|
 | `<math name="m">x</math><p>$m</p><p><math extend="$m"/></p>` | shows `x x x` |
-| `<p>$nothing</p><p><math extend="$nothing"/></p>` | shows two error boxes; an error at each `$nothing` |
+| `<p>$nothing</p><p><math extend="$nothing"/></p>` | shows an error box, then `＿` and an error box; an error at each `$nothing` |
 | `<mathInput name="mi" prefill="x"/><p>$mi <math extend="$mi"/></p>` | shows `[x] x x`. Type `y` in `mi`: `[y] y y` |
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p>$l[$i]</p>` | shows `1, 2 [3] ＿`, with an info at `$l[$i]`. Type `1` in `i`: `1, 2 [1] 1` |
 | `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><p>$c</p>` | shows `a`, then an error box; an error at `$c` (today `e0061`) |
@@ -280,6 +401,9 @@ once it has any of these it is no longer the bare form.
 **Exceptions.**
 - A `<case>`, `<else>` or `<option>` can't be extended, bare `$c` included: REFERENCES-1.9.
 - A name alone already changes the click identity: REFERENCES-2.3.
+- A reference in error: a tag of one component is made without it and shows `＿`, then its error
+  box, where the bare form is the box alone; a `<group>` or `<list>` holds nothing
+  (DIAGNOSTICS-2.7).
 
 **Why.** Authors write `$x` all the time; it must mean the one thing they can also write out.
 
@@ -297,18 +421,24 @@ expect: { shows: x x x }
 
 ```yaml case
 name: with no referent, the bare form and the tag report the same error
-doenetML: <p>$nothing</p><p><math extend="$nothing"/></p>
+doenetML: <p>$nothing</p>
 expect:
-    shows: ⟦e0104⟧ ⟦e0104⟧
+    shows: ⟦e0104⟧
     diagnostics:
         - { level: error, marks: $nothing, code: doenet-e0104 }
-        - { level: error, marks: $nothing, code: doenet-e0104 }
+steps:
+    - do: load
+      doenetML: <p><math extend="$nothing"/></p>
+      expect:
+          shows: ＿ ⟦e0104⟧
+          diagnostics:
+              - { level: error, marks: $nothing, code: doenet-e0104 }
 expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the tag shows a blank beside its box"
+    js:
+        ref: "#2674"
+        reason: "a box in place of the math, not the math as `＿` with its box after it"
         fails:
-            - "after the load: shows"
+            - "after step 1 (load): shows"
 ```
 
 ```yaml case
@@ -441,6 +571,27 @@ steps:
       expect: { shows: "[1] 1 1 1" }
 ```
 
+```yaml case
+name: a reference to a repeat whose iterations name their own parts, and an extend of a paragraph holding the reference, follow its length
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <p><repeatForSequence name="r" from="3" length="$n" valueName="v" indexName="j"><math simplify><number extend="$v" name="b"/> + <number extend="$j" name="i"/> + $a + <math name="q">z</math> + $q + $b + $i</math> and <math>x</math></repeatForSequence></p>
+    <math name="a">x</math>
+    <p name="p2">$r</p>
+    <p extend="$p2"/>
+expect: { shows: "[1] x + 2 z + 8 and x x x + 2 z + 8 and x x + 2 z + 8 and x" }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] x + 2 z + 8 and x, x + 2 z + 12 and x x x + 2 z + 8 and x, x + 2 z + 12 and x x + 2 z + 8 and x, x + 2 z + 12 and x" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] x + 2 z + 8 and x x x + 2 z + 8 and x x + 2 z + 8 and x" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a paragraph holding a bare reference to the repeat is refused: an error box"
+        fails:
+            - "shows"
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
+```
+
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
 
 **Rule.** One meaning per place:
@@ -493,16 +644,17 @@ steps:
 **Related.** REFERENCES-1.2, REFERENCES-1.11, LISTS-2.4, LISTS-2.5, LISTS-2.11, LISTS-2.9,
 LISTS-1.7, VALUES-1.4, ANSWERS-1.2, ANSWERS-2.2, INHERITANCE-2.4.
 
-**Status.** Open: #3192, #3311 (whether a mismatch decided at load is an error). Known
-violations: #2727 (a `<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the
-linked input for `$g` where it should read its value; a wrapper of one isn't typed at load as its
-input's value; a wrapper of several is read, not a mismatch, in an attribute that takes
-one value, and also as an item of a list that is read for its value (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`, #4190); what a wrapper
-holds is counted as the document runs; a wrapper of one input in a `<sort>` is sorted as a linked
-input), #3015 (the cells core: a bare reference to a group is an error, and an extend of one in a math or a
-number is nothing, in a text or a boolean an error), #3163 (the cells core: a list holding a group of several, read where a value is read, and a
-wrapper of one input in a list or a sort, are an error for another reason, at the tag that reads
-it).
+**Status.** Open: #3192, #3311 (whether a mismatch decided at load is an error), #4514 (the cells
+core: a property of the one component a wrapper holds is unknown). Known violations: #2727 (a
+`<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the linked input for `$g`
+where it should read its value; a wrapper of one isn't typed at load as its input's value; a wrapper
+of several is read, not a mismatch, in an attribute that takes one value, and also as an item of a
+list that is read for its value (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`, #4190); what
+a wrapper holds is counted as the document runs; a wrapper of one input in a `<sort>` is sorted as a
+linked input), #3015 (the cells core: a bare reference to a group is an error, and an extend of one
+in a math or a number is nothing, in a text or a boolean an error), #3163 (the cells core: a list
+holding a group of several, read where a value is read, and a wrapper of one input in a list or a
+sort, are an error for another reason, at the tag that reads it).
 
 **Cases.**
 
@@ -728,6 +880,22 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<point name=\"P\" x=\"$g\" y=\"1\"/>"'
             - 'after the load: unexpected error cells-no-default-prop at "<mathInput prefill=\"$g\"/>"'
             - 'after the load: unexpected error cells-no-default-prop at "<number displayDigits=\"$n\">1.23456789</number>"'
+```
+
+```yaml case
+name: a group of one math, or a conditionalContent showing one, is its value in a number and a math, and a group of a line and a math is shown by reference
+doenetML: |
+    <setup><group name="g"><math>2</math></group><conditionalContent name="cc"><case condition="true"><math>3</math></case></conditionalContent><group name="g2"><point>(1,2)</point><math>1</math></group></setup>
+    <p><number>$g</number>|<math>$g+1</math>|<number>$cc</number></p><p>$g2</p>
+expect: { shows: "2|2 + 1|3 (1, 2)1" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a group or a conditionalContent in a number is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$cc</number>"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
@@ -1585,31 +1753,14 @@ steps:
               - { ref: $g1.k.yIntercept, value: 2 }
 expectedFailures:
     cells:
-        ref: "#4102, #2999"
-        reason: "the equation has no value, and variables, the intercepts and the coefficients of the variables are unknown properties"
+        ref: "#2999"
+        reason: "variables and the coefficients of the variables have no value"
         fails:
-            - "after the load: $g3.l.equation is"
             - "after the load: $g3.l.coeffVar1 is"
             - "after the load: $g3.l.coeffVar2 is"
-            - "after the load: $g3.l.xIntercept is"
-            - "after the load: $g3.l.yIntercept is"
             - "after the load: $g3.l.variables is"
-            - "after the load: $g3.k.equation is"
-            - "after step 1 (drag): $g1.l.equation is"
-            - "after step 1 (drag): $g3.l.equation is"
             - "after step 1 (drag): $g1.l.coeffVar1 is"
             - "after step 1 (drag): $g1.l.coeffVar2 is"
-            - "after step 1 (drag): $g1.l.xIntercept is"
-            - "after step 1 (drag): $g3.l.yIntercept is"
-            - "after step 2 (drag): $g1.l.equation is"
-            - "after step 2 (drag): $g2.l.equation is"
-            - "after step 2 (drag): $g2.l.xIntercept is"
-            - "after step 3 (drag): $g2.l.equation is"
-            - "after step 3 (drag): $g3.l.equation is"
-            - "after step 3 (drag): $g3.l.yIntercept is"
-            - "after step 4 (drag): $g1.k.equation is"
-            - "after step 4 (drag): $g2.k.equation is"
-            - "after step 4 (drag): $g1.k.yIntercept is"
 ```
 
 ```yaml case
@@ -1680,7 +1831,10 @@ INHERITANCE-1.9. On a copy: COPIES-1.9.
 
 **Related.** REFERENCES-2.5, REFERENCES-1.9, COPIES-1.9, INHERITANCE-1.9, INHERITANCE-2.4.
 
-**Status.** Holds.
+**Status.** Known violations: #2845 (the JavaScript core: `displayWithCommas` isn't a name yet, so an
+extend of a repeat can't write it), #3369 (the cells core: a drag of one end of a vector not
+written with both ends keeps the displacement, not the other end), #4649 (the cells core: a `<label for>` in a
+`<setup>` labels its input, so it isn't reported).
 
 **Cases.**
 
@@ -2041,8 +2195,8 @@ doenetML: <setup><label name="l" for="$mi">L</label></setup><p>$l <label extend=
 expect: { shows: "L L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "for is refused, and a label isn't drawn in a paragraph"
+        ref: "#4649"
+        reason: "the label in the <setup> still labels the input, so it isn't reported"
         fails:
             - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
@@ -2367,7 +2521,8 @@ makes its content, through a copy or an index into what a case shows), #3075 (th
 on a `<list>`'s extend is no error), #2701 (the JavaScript core: rows written inside a
 `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its source's), #4132 (the
 JavaScript core: an extended solution or collapsible section shares its source's `open`), #4133 (the
-cells core: an extended hint or solution shares it).
+cells core: an extended hint or solution shares it), #4517 (the cells core refuses an extend of a
+`<matrixInput>`), #4518 (and takes text inside the extend of a slider).
 
 **Cases.**
 
@@ -2567,6 +2722,36 @@ steps:
 ```
 
 ```yaml case
+principle: REFERENCES-1.3
+name: a repeatForSequence whose from, to and length are inputs, its extend, a reference to that and extends of extends of its paragraph follow it from no values
+doenetML: |
+    <p name="p1"><repeatForSequence name="r" from="$from" to="$to" length="$count" valueName="n"><math simplify>$n^2</math></repeatForSequence></p>
+    <mathInput name="from" prefill="1"/><mathInput name="to" prefill="2"/><mathInput name="count" prefill="0"/>
+    <p><repeatForSequence extend="$r" name="r2"/></p>
+    <p>$r2</p>
+    <p extend="$p1" name="p4"/>
+    <p extend="$p4" name="p5"/>
+    <p extend="$p5"/>
+expect: { shows: "[1] [2] [0]" }
+steps:
+    - { do: typeMath, name: count, value: "1", expect: { shows: "1 [1] [2] [1] 1 1 1 1 1" } }
+    - { do: typeMath, name: count, value: "0", expect: { shows: "[1] [2] [0]" } }
+    - { do: typeMath, name: count, value: "2", expect: { shows: "1, 4 [1] [2] [2] 1, 4 1, 4 1, 4 1, 4 1, 4" } }
+    - { do: typeMath, name: from, value: "3", expect: {} }
+    - { do: typeMath, name: to, value: "5", expect: { shows: "9, 25 [3] [5] [2] 9, 25 9, 25 9, 25 9, 25 9, 25" } }
+    - { do: typeMath, name: count, value: "0", expect: { shows: "[3] [5] [0]" } }
+    - { do: typeMath, name: count, value: "3", expect: { shows: "9, 16, 25 [3] [5] [3] 9, 16, 25 9, 16, 25 9, 16, 25 9, 16, 25 9, 16, 25" } }
+expectedFailures:
+    cells:
+        ref: "#3015, #3793"
+        reason: "an extend of an extend of a paragraph holding the repeat is refused, and the next extend names it (error boxes); to is ignored, so from 3 to 5 in 2 shows 9, 16"
+        fails:
+            - "shows"
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p4\" name=\"p5\"/>"'
+            - 'unexpected error cells-boxed-referent at "<p extend=\"$p5\"/>"'
+```
+
+```yaml case
 name: extends of two repeats that read each other follow them from no items
 doenetML: |
     <setup><sequence name="s" from="1" to="2" length="$count"/></setup>
@@ -2586,6 +2771,86 @@ steps:
               - { ref: "$c1[2].P", value: "(-2,2)" }
               - { ref: "$c2[1].P", value: "(1,-1)" }
     - { do: typeMath, name: count, value: "0", expect: { shows: "[graph:] [0] [graph:]" } }
+```
+
+```yaml case
+name: two repeatForSequences that read each other, their extends, extends of those and an extend of their graph follow them from no values
+doenetML: |
+    <graph name="g1"><repeatForSequence name="r1" from="$from" to="$to" length="$count" valueName="n"><point name="P">(-$n, $n($r2[1].P.x))</point></repeatForSequence><repeatForSequence name="r2" from="$from" to="$to" length="$count" valueName="n"><point name="P">($n, $n($r1[1].P.x))</point></repeatForSequence></graph>
+    <mathInput name="from" prefill="1"/><mathInput name="to" prefill="2"/><mathInput name="count" prefill="0"/>
+    <graph><repeatForSequence name="c1" extend="$r1"/><repeatForSequence name="c2" extend="$r2"/></graph>
+    <graph><repeatForSequence name="d1" extend="$c1"/><repeatForSequence name="d2" extend="$c2"/></graph>
+    <graph extend="$g1" name="g4"/>
+expect:
+    shows: "[graph:] [1] [2] [0] [graph:] [graph:] [graph:]"
+    diagnostics:
+        - { level: info, marks: "$r2[1].P.x" }
+        - { level: info, marks: "$r1[1].P.x" }
+steps:
+    - do: typeMath
+      name: count
+      value: "1"
+      expect:
+          shows: "[graph: point, point] [1] [2] [1] [graph: point, point] [graph: point, point] [graph: point, point]"
+          references:
+              - { ref: "$r1[1].P", value: "(-1,1)" }
+              - { ref: "$c2[1].P", value: "(1,-1)" }
+              - { ref: "$d1[1].P", value: "(-1,1)" }
+              - { ref: "$g4.r2[1].P", value: "(1,-1)" }
+    - do: typeMath
+      name: count
+      value: "0"
+      expect:
+          shows: "[graph:] [1] [2] [0] [graph:] [graph:] [graph:]"
+          diagnostics:
+              - { level: info, marks: "$r2[1].P.x" }
+              - { level: info, marks: "$r1[1].P.x" }
+    - { do: typeMath, name: count, value: "2", expect: { references: [{ ref: "$r1[2].P", value: "(-2,2)" }, { ref: "$d2[2].P", value: "(2,-2)" }] } }
+    - { do: typeMath, name: from, value: "3", expect: {} }
+    - do: typeMath
+      name: to
+      value: "5"
+      expect:
+          shows: "[graph: point, point, point, point] [3] [5] [2] [graph: point, point, point, point] [graph: point, point, point, point] [graph: point, point, point, point]"
+          references:
+              - { ref: "$r1[2].P", value: "(-5,15)" }
+              - { ref: "$r2[1].P", value: "(3,-9)" }
+              - { ref: "$c1[2].P", value: "(-5,15)" }
+              - { ref: "$d2[2].P", value: "(5,-15)" }
+              - { ref: "$g4.r1[2].P", value: "(-5,15)" }
+    - do: typeMath
+      name: count
+      value: "0"
+      expect:
+          shows: "[graph:] [3] [5] [0] [graph:] [graph:] [graph:]"
+          diagnostics:
+              - { level: info, marks: "$r2[1].P.x" }
+              - { level: info, marks: "$r1[1].P.x" }
+    - do: typeMath
+      name: count
+      value: "3"
+      expect:
+          references:
+              - { ref: "$r1[2].P", value: "(-4,12)" }
+              - { ref: "$d1[3].P", value: "(-5,15)" }
+              - { ref: "$c2[3].P", value: "(5,-15)" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "no info: an index past an end that can change is silent"
+        fails:
+            - 'no info at "$r2[1].P.x"'
+            - 'no info at "$r1[1].P.x"'
+    cells:
+        ref: "#3949, #3793, #4646"
+        reason: "the infos stay once the repeats have items; to is ignored, so from 3 to 5 in 2 gives 3, 4; $g4.r1 names the second repeat's points"
+        fails:
+            - 'unexpected info doenet-i0054 at "$r2[1].P.x"'
+            - 'unexpected info doenet-i0054 at "$r1[1].P.x"'
+            - "after step 5 (typeMath): $r1[2].P is"
+            - "after step 5 (typeMath): $c1[2].P is"
+            - "after step 5 (typeMath): $d2[2].P is"
+            - "after step 5 (typeMath): $g4.r1[2].P is"
 ```
 
 ```yaml case
@@ -2627,6 +2892,64 @@ expect:
     shows: "1, 2 ⟦e0057⟧"
     diagnostics:
         - { level: error, marks: <repeat extend="$r"><math>9</math></repeat>, code: doenet-e0057 }
+```
+
+```yaml case
+name: children inside the extend of a math, a boolean, a slider or a test of a value are an error that names what it extends
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <setup><math name="m">x</math><boolean name="b">true</boolean><slider name="s"/><isNumber name="a">5</isNumber><isInteger name="e">5</isInteger><isBetween name="c" limits="0 2">5</isBetween><matchesPattern name="d" pattern="x">x</matchesPattern><hasSameFactoring name="f"><math>x</math><math>x</math></hasSameFactoring></setup>
+    <div name="p"><math extend="$m">y</math>|<boolean extend="$b">= false</boolean>|<slider extend="$s">x</slider>|<isNumber extend="$a">x</isNumber>|<isInteger extend="$e">x</isInteger>|<isBetween extend="$c">x</isBetween>|<matchesPattern extend="$d">y</matchesPattern>|<hasSameFactoring extend="$f">x</hasSameFactoring></div>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: <math extend="$m">y</math>, quotes: [$m] }
+        - { level: error, marks: <boolean extend="$b">= false</boolean>, quotes: [$b] }
+        - { level: error, marks: <slider extend="$s">x</slider>, quotes: [$s] }
+        - { level: error, marks: <isNumber extend="$a">x</isNumber>, quotes: [$a] }
+        - { level: error, marks: <isInteger extend="$e">x</isInteger>, quotes: [$e] }
+        - { level: error, marks: <isBetween extend="$c">x</isBetween>, quotes: [$c] }
+        - { level: error, marks: <matchesPattern extend="$d">y</matchesPattern>, quotes: [$d] }
+        - { level: error, marks: <hasSameFactoring extend="$f">x</hasSameFactoring>, quotes: [$f] }
+expectedFailures:
+    cells:
+        ref: "#4518"
+        reason: "the extend of the slider and of the hasSameFactoring is no error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<slider extend=\"$s\">x</slider>" quoting ["$s"]'
+            - 'after the load: no error at "<hasSameFactoring extend=\"$f\">x</hasSameFactoring>" quoting ["$f"]'
+```
+
+```yaml case
+name: text inside the extend of a code editor or a subset of the reals input is an error
+doenetML: <codeEditor name="c"/><codeEditor extend="$c">x</codeEditor><subsetOfRealsInput name="r"/><subsetOfRealsInput extend="$r">x</subsetOfRealsInput>
+expect:
+    diagnostics:
+        - { level: error, marks: <codeEditor extend="$c">x</codeEditor>, quotes: [$c] }
+        - { level: error, marks: <subsetOfRealsInput extend="$r">x</subsetOfRealsInput>, quotes: [$r] }
+expectedFailures:
+    cells:
+        ref: "#4518"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "<codeEditor extend=\"$c\">x</codeEditor>" quoting ["$c"]'
+            - 'after the load: no error at "<subsetOfRealsInput extend=\"$r\">x</subsetOfRealsInput>" quoting ["$r"]'
+```
+
+```yaml case
+name: a label written inside a matrix input's extend is the extend's own
+principle: REFERENCES-1.7
+doenetML: <matrixInput name="mi"><label>A</label></matrixInput><matrixInput name="m2" extend="$mi"><label>L</label></matrixInput><p name="p">$mi.label $m2.label</p>
+expect: { showsOf: [{ name: p, shows: "A L" }] }
+expectedFailures:
+    cells:
+        ref: "#4517"
+        reason: "an extend of a matrix input is refused, and it has no label property"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-banned at "<matrixInput name=\"m2\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$mi.label"'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
@@ -3106,10 +3429,13 @@ TYPES-2.1, VALUES-1.4, LISTS-1.3, CHOICES-1.5.
 **Status.** Known violations: #2727 (a wrapper of one input is typed at load as the input, not its
 value), #2646 (a composite holding a reference whose type the DoenetML doesn't decide still gets
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
-judged), #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's
-categories shows a tag name), #4457 (the cells core refuses a tag made from a `<conditionalContent>`
-with no `<else>`), #4654 (the cells core refuses an atom or an ion in a `<math>`, and a `<math>`
-made from one).
+judged), #4480 (the cells core refuses a point or a vector from a math input), #4494 (and an
+integer), #4511 (the cells core refuses a math from a function, and a math or a text from an `<m>`),
+#4515 (and makes an angle from coords or a tuple), #4520 (and refuses a number copied from a text),
+#4522 (the JavaScript core makes a number from a list of one entry),
+#4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's categories shows a
+tag name), #4457 (the cells core refuses a tag made from a `<conditionalContent>` with no `<else>`),
+#4654 (the cells core refuses an atom or an ion in a `<math>`, and a `<math>` made from one).
 
 **Cases.**
 
@@ -3287,6 +3613,22 @@ expect:
     shows: 1, 2 ⟦e0064⟧
     diagnostics:
         - { level: error, marks: <math extend="$s"/>, code: doenet-e0064 }
+```
+
+```yaml case
+name: a feedback from an answer's feedbacks, which can be several, is an error
+doenetML: |
+    <answer name="ans"><mathInput name="mi"/><award feedbackText="good"><math>x</math></award></answer>
+    <feedback extend="$ans.feedbacks" name="f"/>
+expect:
+    diagnostics:
+        - { level: error, marks: '<feedback extend="$ans.feedbacks" name="f"/>' }
+expectedFailures:
+    js:
+        ref: "#4526"
+        reason: "no error: the feedback shows the first of the answer's feedbacks"
+        fails:
+            - 'no error at "<feedback extend=\"$ans.feedbacks\" name=\"f\"/>"'
 ```
 
 ```yaml case
@@ -3508,6 +3850,469 @@ expectedFailures:
             - 'after the load: unexpected error cells-boxed-referent at "<p>$m1.text|$m2.text</p>"'
 ```
 
+```yaml case
+name: a math or a text from what a component stands in as, a function's formula, an m's math or text, and a label's text
+doenetML: |
+    <setup><m name="e">x^2</m><label name="lb">hi</label><function name="f">x^2</function></setup>
+    <p name="f1"><math extend="$f"/></p><p name="m1"><math extend="$e"/></p><p name="m2"><text extend="$e"/></p><p name="l1"><text extend="$lb"/></p>
+expect: { showsOf: [{ name: f1, shows: "x^{2}" }, { name: m1, shows: "x^{2}" }, { name: m2, shows: "x²" }, { name: l1, shows: hi }] }
+expectedFailures:
+    cells:
+        ref: "#4511"
+        reason: "a math from a function, and a math or a text from an m, are refused"
+        fails:
+            - "after the load: f1 shows"
+            - "after the load: m1 shows"
+            - "after the load: m2 shows"
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$f\"/>"'
+            - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$e\"/>"'
+            - 'after the load: unexpected error doenet-e0063 at "<text extend=\"$e\"/>"'
+```
+
+```yaml case
+name: a text from an ion is its name, and a number or a boolean from one is an error
+doenetML: |
+    <setup><ion name="i" symbol="Na"/></setup>
+    <p name="p"><text extend="$i"/>|<text>$i</text>|<number>$i.charge</number></p><p name="q"><number extend="$i"/>|<boolean extend="$i"/></p>
+expect:
+    showsOf: [{ name: p, shows: "Sodium|Sodium|1" }, { name: q, shows: "⟦e0065⟧|⟦e0065⟧" }]
+    diagnostics: [{ level: error, marks: <number extend="$i"/> }, { level: error, marks: <boolean extend="$i"/> }]
+expectedFailures:
+    cells:
+        ref: "#4512"
+        reason: "a reference to an ion in a text is a blank, not its name"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected warning doenet-w0203 at "$i"'
+```
+
+```yaml case
+name: a text from a line or a function, a number from a label or an me, a math from a label, and a boolean from a label or a choice input of texts are errors, before and after a reload
+principle: [VALUES-1.4, DIAGNOSTICS-2.6]
+doenetML: |
+    <setup><line name="l" through="(0,0) (1,1)"/><function name="f">x^2</function><label name="lb">2</label><me name="e">2</me></setup>
+    <choiceInput name="ci" preselectChoice="1"><choice>true</choice><choice>false</choice></choiceInput>
+    <p name="p"><text extend="$l"/>|<text extend="$f"/>|<number extend="$lb"/>|<number extend="$e"/>|<math extend="$lb"/>|<boolean extend="$lb"/>|<boolean extend="$ci"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics: &d
+        - { level: error, marks: <text extend="$l"/>, quotes: [$l] }
+        - { level: error, marks: <text extend="$f"/>, quotes: [$f] }
+        - { level: error, marks: <number extend="$lb"/>, quotes: [$lb] }
+        - { level: error, marks: <number extend="$e"/>, quotes: [$e] }
+        - { level: error, marks: <math extend="$lb"/>, quotes: [$lb] }
+        - { level: error, marks: <boolean extend="$lb"/>, quotes: [$lb] }
+        - { level: error, marks: <boolean extend="$ci"/>, quotes: [$ci] }
+steps:
+    - do: reload
+      expect:
+          showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+          diagnostics: *d
+```
+
+```yaml case
+name: the property that is meant works where the component can't be read
+doenetML: |
+    <setup><line name="l" through="(0,0) (1,1)"/><function name="f">2x</function><label name="lb">2</label><point name="P">(1,2)<label>$l.slope</label></point></setup>
+    <p><number>$l.slope</number>|<text>$l.equation</text>|<text>$f.formula</text>|<number>$lb.text</number>|$P.label</p>
+expect: { shows: "1|0 = -x + y|2 x|2|1" }
+expectedFailures:
+    cells:
+        ref: "#4614"
+        reason: "a label has no text property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$lb.text"'
+```
+
+```yaml case
+name: in a value tag's content, a line, a function, a label or an m a tag can't read is a blank with a warning, written there or by reference
+principle: VALUES-1.3
+doenetML: |
+    <setup><line name="l" through="(0,0) (1,1)"/><function name="f">x^2</function><label name="lb">x</label><m name="e">x</m></setup>
+    <p name="n"><number>$l</number>|<number><line through="(0,0) (1,1)"/></number>|<number>$f</number></p>
+    <p name="m"><math>$lb</math></p><p name="b"><boolean>$l</boolean>|<boolean>$e</boolean></p>
+expect:
+    showsOf: [{ name: n, shows: "＿|＿|＿" }, { name: m, shows: "＿" }, { name: b, shows: "false|false" }]
+    diagnostics:
+        - { level: warning, marks: $l }
+        - { level: warning, marks: '<line through="(0,0) (1,1)"/>' }
+        - { level: warning, marks: $f }
+        - { level: warning, marks: $lb }
+        - { level: warning, marks: $l }
+        - { level: warning, marks: $e }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "a number is NaN, not a blank, and the warnings of the booleans mark the whole <boolean>"
+        fails:
+            - "after the load: n shows"
+            - 'after the load: no warning at "$l"'
+            - 'after the load: no warning at "$e"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$l</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
+    cells:
+        ref: "#4513"
+        reason: "a line, an m or a function is an error box or NaN with no warning, and a label is read as a math"
+        fails:
+            - "after the load: n shows"
+            - "after the load: m shows"
+            - "after the load: b shows"
+            - 'after the load: no warning at "$l"'
+            - 'after the load: no warning at "<line through=\"(0,0) (1,1)\"/>"'
+            - 'after the load: no warning at "$f"'
+            - 'after the load: no warning at "$lb"'
+            - 'after the load: no warning at "$e"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$l</number>"'
+            - 'after the load: unexpected error cells-unsupported at "<number><line through=\"(0,0) (1,1)\"/></number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$l</boolean>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$e</boolean>"'
+```
+
+```yaml case
+name: an ion in a number or a boolean is a blank with a warning
+principle: VALUES-1.3
+doenetML: <setup><ion name="i" symbol="Na"/></setup><p name="p"><number>$i</number>|<boolean>$i</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "＿|false" }]
+    diagnostics: [{ level: warning, marks: $i }, { level: warning, marks: $i }]
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the number is NaN, not a blank, and the warning of the boolean marks the whole <boolean>"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "$i"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$i</boolean>"'
+    cells:
+        ref: "#4513"
+        reason: "each is an error, with an error box"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "$i"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$i</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$i</boolean>"'
+```
+
+```yaml case
+name: a line reached through a case, a group, a selection or an iteration is a blank in a number, with a warning, and its slope is read
+doenetML: |
+    <setup><conditionalContent name="cc"><case condition="true"><line through="(0,0) (1,2)"/></case></conditionalContent>
+    <group name="g"><line through="(0,0) (1,2)"/></group><select name="s"><option><line through="(0,0) (1,2)"/></option></select>
+    <repeat name="r" for="1 2"><line through="(0,0) (1,2)"/></repeat></setup>
+    <p name="n"><number>$cc</number>|<number>$g</number>|<number>$s</number>|<number>$r[1]</number></p>
+    <p name="v"><number>$cc.slope</number>|<number>$g.slope</number>|<number>$s.slope</number>|<number>$r[1].slope</number></p>
+expect:
+    showsOf: [{ name: n, shows: "＿|＿|＿|＿" }, { name: v, shows: "2|2|2|2" }]
+    diagnostics:
+        - { level: warning, marks: $cc }
+        - { level: warning, marks: $g }
+        - { level: warning, marks: $s }
+        - { level: warning, marks: "$r[1]" }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the numbers are NaN, not blanks"
+        fails:
+            - "after the load: n shows"
+    cells:
+        ref: "#4513, #4514"
+        reason: "the line is an error, not a warning, and its slope an unknown property"
+        fails:
+            - "after the load: n shows"
+            - "after the load: v shows"
+            - 'after the load: no warning at "$cc"'
+            - 'after the load: no warning at "$g"'
+            - 'after the load: no warning at "$s"'
+            - 'after the load: no warning at "$r[1]"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$cc</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$s</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$r[1]</number>"'
+            - 'after the load: unexpected error doenet-w0104 at "$cc.slope"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g.slope"'
+            - 'after the load: unexpected error doenet-w0104 at "$s.slope"'
+            - 'after the load: unexpected error doenet-w0104 at "$r[1].slope"'
+```
+
+```yaml case
+name: a label shown by a conditionalContent is a text, a type mix in a boolean
+principle: VALUES-1.4
+doenetML: <setup><conditionalContent name="cc"><case condition="true"><label>true</label></case></conditionalContent></setup><p><boolean>$cc</boolean>|<boolean>$cc = true</boolean></p>
+expect: { shows: "false|true", diagnostics: [{ level: warning, marks: $cc }] }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole <boolean>"
+        fails:
+            - 'after the load: no warning at "$cc"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$cc</boolean>"'
+    cells:
+        ref: "#4513"
+        reason: "a reference to the conditionalContent is an error in each boolean"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$cc"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<boolean>$cc</boolean>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$cc = true</boolean>"'
+```
+
+```yaml case
+name: a value tag's content reads what a component stands in as
+doenetML: |
+    <setup><line name="l" through="(0,0) (1,1)"/><m name="e">x</m><label name="lb">hi</label><angle name="a" radians="1"/><point name="P">(1,2)</point></setup>
+    <p><math>$l</math>|<math>$e</math>|<text>$e</text>|<text>$lb</text>|<number>$a</number>|<text>$P</text></p>
+expect: { shows: "0 = -x + y|x|x|hi|1|(1, 2)" }
+expectedFailures:
+    cells:
+        ref: "#4166, #4267"
+        reason: "a line or an m where a math is read is an error, and an m in a text a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<math>$l</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>$e</math>"'
+            - 'after the load: unexpected warning doenet-w0203 at "$e"'
+```
+
+```yaml case
+name: an angle from a math, a number, a text, a math input, a coordinate or an angle has that measure and follows it, and a number or a text from an angle has its measure
+doenetML: |
+    <setup><math name="m">pi/2</math><number name="n">1</number><text name="t">2</text><text name="word">hello</text><point name="P">(3,4)</point><angle name="A">pi/3</angle></setup><mathInput name="mi" prefill="1"/>
+    <setup><angle name="a1" extend="$m"/><angle name="a2" extend="$n"/><angle name="a3" extend="$t"/><angle name="a4" extend="$mi"/><angle name="a5" extend="$P.x"/><angle name="a6" extend="$A"/><angle name="a7"><math>pi</math></angle><angle name="a8" extend="$word"/></setup>
+    <p name="p">$a1.degrees|$a2.radians|$a3.radians|$a4.radians|$a5.radians|$a6.radians|$a7.radians</p>
+    <p name="w"><boolean>$a8.radians = <math extend="$word"/></boolean></p>
+    <p name="q"><number extend="$a2"/>|<text extend="$a2"/></p>
+expect: { showsOf: [{ name: p, shows: '90|1|2|1|3|\frac{\pi}{3}|\pi' }, { name: w, shows: "true" }, { name: q, shows: "1|1" }] }
+steps:
+    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: '90|1|2|2|3|\frac{\pi}{3}|\pi' }] } }
+```
+
+```yaml case
+name: an angle from a vector, coords, a matrix or a line, or a copy of a point as one, is an error, and a reference to it a blank, before and after a reload
+principle: [COPIES-2.2, DIAGNOSTICS-2.6]
+doenetML: |
+    <setup><point name="P">(1,2)</point><vector name="v">(1,2)</vector><coords name="c">(1,2)</coords><matrix name="M"><row>1 2</row></matrix><line name="l">y=x</line></setup>
+    <p name="p"><angle name="a" copy="$P"/>|<angle extend="$v"/>|<angle extend="$c"/>|<angle extend="$M"/>|<angle extend="$l"/></p><p name="q">$a</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "＿" }]
+    diagnostics: &a
+        - { level: error, marks: <angle name="a" copy="$P"/> }
+        - { level: error, marks: <angle extend="$v"/> }
+        - { level: error, marks: <angle extend="$c"/> }
+        - { level: error, marks: <angle extend="$M"/> }
+        - { level: error, marks: <angle extend="$l"/> }
+steps:
+    - { do: reload, expect: { showsOf: [{ name: q, shows: "＿" }], diagnostics: *a } }
+expectedFailures:
+    cells:
+        ref: "#4515"
+        reason: "an angle from coords or a matrix is made, with no error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<angle extend=\"$c\"/>"'
+            - 'after the load: no error at "<angle extend=\"$M\"/>"'
+            - 'after step 1 (reload): no error at "<angle extend=\"$c\"/>"'
+            - 'after step 1 (reload): no error at "<angle extend=\"$M\"/>"'
+```
+
+```yaml case
+name: an angle from a point in a case not shown is an error at load
+principle: DIAGNOSTICS-1.1
+doenetML: |
+    <booleanInput name="bi"/><setup><point name="P">(1,2)</point></setup><conditionalContent><case condition="$bi"><angle extend="$P"/></case></conditionalContent>
+expect: { diagnostics: [{ level: error, marks: <angle extend="$P"/> }] }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "[true] ⟦e0065⟧", diagnostics: [{ level: error, marks: <angle extend="$P"/> }] } }
+```
+
+```yaml case
+name: an angle from a math or a text whose value is a tuple, a vector or an interval is missing, with an info
+principle: REFERENCES-1.1
+doenetML: |
+    <setup><math name="m1">⟨1,2⟩</math><math name="m2">(1,2)</math><math name="m3" createIntervals>(1,2]</math><text name="t">(1,2)</text></setup>
+    <p><angle extend="$m1"/>|<angle extend="$m2"/>|<angle extend="$m3"/>|<angle extend="$t"/></p>
+expect:
+    shows: "＿|＿|＿|＿"
+    diagnostics:
+        - { level: info, marks: <angle extend="$m1"/> }
+        - { level: info, marks: <angle extend="$m2"/> }
+        - { level: info, marks: <angle extend="$m3"/> }
+        - { level: info, marks: <angle extend="$t"/> }
+expectedFailures:
+    cells:
+        ref: "#4515"
+        reason: "the angle holds the tuple, the vector or the interval, with no info"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "<angle extend=\"$m1\"/>"'
+            - 'after the load: no info at "<angle extend=\"$m2\"/>"'
+            - 'after the load: no info at "<angle extend=\"$m3\"/>"'
+            - 'after the load: no info at "<angle extend=\"$t\"/>"'
+```
+
+```yaml case
+name: a number from a text holding a spelling a number doesn't read, or only spaces, is missing, with an info
+principle: [VALUES-2.8, REFERENCES-1.1]
+doenetML: |
+    <setup><text name="a">1e3</text><text name="b">   </text><text name="c">0x10</text><text name="d">3</text></setup>
+    <p name="p"><number extend="$a"/>|<number extend="$b"/>|<number extend="$c"/></p><p name="q"><number extend="$d"/></p>
+expect:
+    showsOf: [{ name: p, shows: "＿|＿|＿" }, { name: q, shows: "3" }]
+    diagnostics: [{ level: info, marks: <number extend="$a"/> }, { level: info, marks: <number extend="$b"/> }, { level: info, marks: <number extend="$c"/> }]
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows a missing number as NaN"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#3075"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<number extend=\"$a\"/>"'
+            - 'after the load: no info at "<number extend=\"$b\"/>"'
+            - 'after the load: no info at "<number extend=\"$c\"/>"'
+```
+
+```yaml case
+name: a number from a text that is LaTeX reads it as LaTeX
+principle: VALUES-2.7
+doenetML: |
+    <setup><text name="t" isLatex>\frac{1}{2}</text><math name="m">1/4</math></setup>
+    <p name="p"><number extend="$t"/></p><p name="q"><number extend="$m.latex"/></p>
+expect: { showsOf: [{ name: p, shows: "0.5" }, { name: q, shows: "0.25" }] }
+expectedFailures:
+    cells:
+        ref: "#4336"
+        reason: "a number made from a text ignores its isLatex, and is a blank"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+```
+
+```yaml case
+name: a number from a latex tag reads it as LaTeX, and is missing for one that isn't a number
+principle: VALUES-2.7
+doenetML: <setup><latex name="a">2^{3}</latex><latex name="b">hello</latex></setup><p><number extend="$a"/>|<number extend="$b"/></p>
+expect: { shows: "8|＿", diagnostics: [{ level: info, marks: <number extend="$b"/> }] }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows a missing number as NaN"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4516"
+        reason: "a latex tag is not read as a value"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "<number extend=\"$b\"/>"'
+            - 'after the load: unexpected error doenet-e0063 at "<number extend=\"$a\"/>"'
+            - 'after the load: unexpected error doenet-e0063 at "<number extend=\"$b\"/>"'
+```
+
+```yaml case
+name: a number from a text input, or from the one text a case or a group holds, follows it, through a reload
+principle: REFERENCES-1.4
+doenetML: |
+    <textInput name="ti" prefill="5"/><setup><conditionalContent name="cc"><else><text>$ti</text></else></conditionalContent><group name="g"><text>$ti</text></group></setup>
+    <p><number extend="$ti"/>|<number extend="$cc"/>|<number extend="$g"/></p>
+expect: { shows: "[5] 5|5|5" }
+steps:
+    - { do: typeText, name: ti, value: "7", expect: { shows: "[7] 7|7|7" } }
+    - { do: reload, expect: { shows: "[7] 7|7|7" } }
+```
+
+```yaml case
+name: a choice, boolean or math input from a value of another type, or from a point, is an error, before and after a reload
+principle: DIAGNOSTICS-2.6
+doenetML: |
+    <setup><number name="n">2</number><math name="m">x</math><text name="t">hi</text><boolean name="b">true</boolean><point name="P">(1,2)</point></setup>
+    <p name="p"><choiceInput extend="$t"/>|<booleanInput extend="$n"/>|<booleanInput extend="$m"/>|<booleanInput extend="$t"/>|<mathInput extend="$b"/>|<booleanInput extend="$P"/>|<mathInput extend="$P"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    diagnostics: &d
+        - { level: error, marks: <choiceInput extend="$t"/>, quotes: [$t] }
+        - { level: error, marks: <booleanInput extend="$n"/>, quotes: [$n] }
+        - { level: error, marks: <booleanInput extend="$m"/>, quotes: [$m] }
+        - { level: error, marks: <booleanInput extend="$t"/>, quotes: [$t] }
+        - { level: error, marks: <mathInput extend="$b"/>, quotes: [$b] }
+        - { level: error, marks: <booleanInput extend="$P"/>, quotes: [$P] }
+        - { level: error, marks: <mathInput extend="$P"/>, quotes: [$P] }
+steps:
+    - { do: reload, expect: { diagnostics: *d } }
+```
+
+```yaml case
+name: a matrix input from a value is an error
+doenetML: <setup><boolean name="b">true</boolean></setup><matrixInput extend="$b"/>
+expect: { shows: "⟦⟧", diagnostics: [{ level: error, marks: <matrixInput extend="$b"/>, quotes: [$b] }] }
+steps:
+    - { do: reload, expect: { shows: "⟦⟧", diagnostics: [{ level: error, marks: <matrixInput extend="$b"/>, quotes: [$b] }] } }
+expectedFailures:
+    cells:
+        ref: "#4517"
+        reason: "the error is that an extend of a matrix input is not allowed, and does not quote $b"
+        fails:
+            - 'after the load: no error at "<matrixInput extend=\"$b\"/>" quoting ["$b"]'
+            - 'after the load: unexpected error cells-banned at "<matrixInput extend=\"$b\"/>"'
+            - 'after step 1 (reload): no error at "<matrixInput extend=\"$b\"/>" quoting ["$b"]'
+            - 'after step 1 (reload): unexpected error cells-banned at "<matrixInput extend=\"$b\"/>"'
+```
+
+```yaml case
+name: a number from a list is an error, even of one entry
+principle: LISTS-1.3
+doenetML: <setup><list name="tl" type="text">5</list></setup><p><number extend="$tl"/></p>
+expect: { shows: "⟦⟧", diagnostics: [{ level: error, marks: <number extend="$tl"/> }] }
+expectedFailures:
+    js:
+        ref: "#4522"
+        reason: "the number is made from the one entry, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<number extend=\"$tl\"/>"'
+```
+
+```yaml case
+name: a number from a conditionalContent of texts follows the case shown
+principle: REFERENCES-1.1
+doenetML: |
+    <textInput name="c" prefill="a"/><setup><conditionalContent name="cc"><case condition="$c = a"><text>5</text></case><else><text>2</text></else></conditionalContent></setup><p name="p"><number extend="$cc"/></p>
+expect: { showsOf: [{ name: p, shows: "5" }] }
+steps:
+    - { do: typeText, name: c, value: b, expect: { showsOf: [{ name: p, shows: "2" }] } }
+    - { do: typeText, name: c, value: a, expect: { showsOf: [{ name: p, shows: "5" }] } }
+expectedFailures:
+    js:
+        ref: "#4523"
+        reason: "the number is NaN once the case changes, and stays so when it changes back"
+        fails:
+            - "after step 1 (typeText): p shows"
+            - "after step 2 (typeText): p shows"
+```
+
+```yaml case
+name: a math or a number from a boolean or a boolean input, and a boolean from a number, a math or a label, are errors, by extend and by copy
+principle: [COPIES-2.2, VALUES-1.4]
+doenetML: |
+    <setup><boolean name="b">true</boolean><number name="n">2</number><math name="m">x</math><label name="lb">true</label><text name="t" extend="$b"/></setup><booleanInput name="bi"/>
+    <p name="p"><number copy="$b"/>|<math extend="$bi"/>|<number extend="$bi"/>|<boolean copy="$n"/>|<boolean extend="$m"/>|<boolean copy="$m"/>|<boolean copy="$lb"/>|<boolean extend="$t"/></p><p name="q">$t|<text copy="$lb"/></p>
+expect:
+    showsOf:
+        - { name: p, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧' }
+        - { name: q, shows: 'true|true' }
+    diagnostics:
+        - { level: error, marks: '<number copy="$b"/>' }
+        - { level: error, marks: '<math extend="$bi"/>' }
+        - { level: error, marks: '<number extend="$bi"/>' }
+        - { level: error, marks: '<boolean copy="$n"/>' }
+        - { level: error, marks: '<boolean extend="$m"/>' }
+        - { level: error, marks: '<boolean copy="$m"/>' }
+        - { level: error, marks: '<boolean copy="$lb"/>' }
+        - { level: error, marks: '<boolean extend="$t"/>' }
+```
+
 ---
 
 ## References inside an extend
@@ -3669,6 +4474,55 @@ steps:
           references:
               - { ref: "$d1.r[1].ans.creditAchieved", value: 1 }
               - { ref: "$d2.r[1].ans.creditAchieved", value: 1 }
+```
+
+```yaml case
+name: an extend of a repeat of answers, and an extend of what holds that extend, share their state, right and wrong, through a reload
+doenetML: |
+    <div name="d1"><mathInput name="n" prefill="1"/><repeatForSequence valueName="v" length="$n" name="r"><answer name="ans">2$v</answer></repeatForSequence></div>
+    <div name="d2"><repeatForSequence extend="$d1.r" name="r"/></div>
+    <div name="d3" extend="$d2"/>
+expect: { shows: "[1] [answer] [answer] [answer]" }
+steps:
+    - { do: typeMath, name: "d2.r[1].ans", value: "3", expect: {} }
+    - do: submit
+      name: d2.r[1].ans
+      expect:
+          references:
+              - { ref: "$d1.r[1].ans.creditAchieved", value: 0 }
+              - { ref: "$d3.r[1].ans.creditAchieved", value: 0 }
+              - { ref: "$d1.r[1].ans.submittedResponse", value: 3 }
+    - { do: typeMath, name: "d2.r[1].ans", value: "2", expect: {} }
+    - do: submit
+      name: d2.r[1].ans
+      expect:
+          references:
+              - { ref: "$d1.r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$d3.r[1].ans.creditAchieved", value: 1 }
+    - { do: typeMath, name: d1.n, value: "2", expect: { shows: "[2] [answer], [answer] [answer], [answer] [answer], [answer]" } }
+    - { do: typeMath, name: "d3.r[2].ans", value: "4", expect: {} }
+    - do: submit
+      name: d3.r[2].ans
+      expect:
+          references:
+              - { ref: "$d1.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$d2.r[2].ans.creditAchieved", value: 1 }
+    - do: reload
+      expect:
+          shows: "[2] [answer], [answer] [answer], [answer] [answer], [answer]"
+          references:
+              - { ref: "$d1.r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$d2.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$d3.r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$d3.r[2].ans.submittedResponse", value: 4 }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of what holds an extend of the repeat is refused, and the extend's answer has no input: typing into it throws"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "<div name=\"d3\" extend=\"$d2\"/>"'
+            - 'after step 1 (typeMath): Error: the answer "d2.r[1].ans" has no input'
 ```
 
 ### REFERENCES-2.4: an extend follows the source's definition; an extend of a property takes its value

@@ -301,34 +301,65 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a copy of a repeat and a copy of a section holding it each keep their own answers
+name: a copy of a repeat, a copy of a section holding it and a copy of that copy each keep their own right and wrong answers, through a reload
 doenetML: |
     <section name="sec1"><mathInput name="n" prefill="1" /><setup><sequence name="s" length="$n"/></setup><repeat for="$s" valueName="v" name="r"><answer name="ans">2$v</answer></repeat></section>
     <section name="sec2"><repeat copy="$sec1.r" name="r" /></section>
     <section name="sec3" copy="$sec1" />
-    <p>$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved</p>
-expect: { shows: "[1] [answer] [answer] [1] [answer] 0 0 0" }
+    <section name="sec4" copy="$sec2" />
+    <p>$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved $sec4.r[1].ans.creditAchieved</p>
+expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 0 0 0 0" }
 steps:
     - { do: typeMath, name: "sec1.r[1].ans", value: "2", expect: {} }
-    - { do: submit, name: "sec1.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] 1 0 0" } }
+    - { do: submit, name: "sec1.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 0 0" } }
+    - { do: typeMath, name: "sec2.r[1].ans", value: "12", expect: {} }
+    - { do: submit, name: "sec2.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 0 0" } }
     - { do: typeMath, name: "sec3.r[1].ans", value: "2", expect: {} }
-    - { do: submit, name: "sec3.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] 1 0 1" } }
-    - { do: typeMath, name: sec3.n, value: "2", expect: { shows: "[1] [answer] [answer] [2] [answer], [answer] 1 0 1" } }
-    - { do: reload, expect: { shows: "[1] [answer] [answer] [2] [answer], [answer] 1 0 1" } }
+    - { do: submit, name: "sec3.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 1 0" } }
+    - { do: typeMath, name: "sec4.r[1].ans", value: "32", expect: {} }
+    - { do: submit, name: "sec4.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 1 0" } }
+    - { do: typeMath, name: sec1.n, value: "2", expect: { shows: "[2] [answer], [answer] [answer], [answer] [1] [answer] [answer], [answer] 1 0 1 0" } }
+    - { do: typeMath, name: sec3.n, value: "2", expect: { shows: "[2] [answer], [answer] [answer], [answer] [2] [answer], [answer] [answer], [answer] 1 0 1 0" } }
+    - { do: typeMath, name: "sec2.r[2].ans", value: "4", expect: {} }
+    - do: submit
+      name: "sec2.r[2].ans"
+      expect:
+          references:
+              - { ref: "$sec2.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$sec1.r[2].ans.creditAchieved", value: 0 }
+              - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
+    - { do: typeMath, name: "sec4.r[2].ans", value: "14", expect: {} }
+    - do: submit
+      name: "sec4.r[2].ans"
+      expect:
+          references:
+              - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
+              - { ref: "$sec2.r[2].ans.creditAchieved", value: 1 }
+    - do: reload
+      expect:
+          shows: "[2] [answer], [answer] [answer], [answer] [2] [answer], [answer] [answer], [answer] 1 0 1 0"
+          references:
+              - { ref: "$sec2.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
+              - { ref: "$sec4.r[2].ans.submittedResponse", value: 14 }
+              - { ref: "$sec2.r[1].ans.submittedResponse", value: 12 }
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a copy of a repeat is cells-banned, and a section copy holding a sequence uncopyable: typing into sec3's answer throws"
+        reason: "a section copy holding a sequence, or a repeat, is uncopyable: typing into sec3's answer throws"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-uncopyable-type at "<section name=\"sec3\"'
-            - 'unexpected error cells-unknown-prop at "$sec3.r[1].ans.creditAchieved"'
             - "after step 2 (submit): shows"
-            - 'after step 3 (typeMath): Error: "sec3.r[1].ans" does not resolve'
+            - "after step 4 (submit): shows"
+            - 'unexpected error cells-uncopyable-type at "<section name=\"sec3\"'
+            - 'unexpected error cells-uncopyable-type at "<section name=\"sec4\"'
+            - 'unexpected error cells-unknown-prop at "$sec3.r[1].ans.creditAchieved"'
+            - 'unexpected error cells-unknown-prop at "$sec4.r[1].ans.creditAchieved"'
+            - 'after step 5 (typeMath): Error: "sec3.r[1].ans" does not resolve'
 ```
 
 ```yaml case
-name: a copy of a repeat of answers has answers of its own, and reads the same values
+name: a copy of a repeat of answers has answers of its own, right and wrong, and reads the same values
 doenetML: |
     <mathInput name="n" prefill="1" />
     <repeatForSequence length="$n" name="r" valueName="v"><answer name="ans">2$v</answer></repeatForSequence>
@@ -345,10 +376,76 @@ steps:
           references:
               - { ref: "$r[1].ans.creditAchieved", value: 1 }
               - { ref: "$r2[1].ans.creditAchieved", value: 0 }
+    - { do: typeMath, name: "r2[1].ans", value: "3", expect: {} }
+    - do: submit
+      name: r2[1].ans
+      expect:
+          references:
+              - { ref: "$r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$r2[1].ans.creditAchieved", value: 0 }
     - do: typeMath
       name: n
       value: "2"
       expect: { shows: "[2] [answer], [answer] [answer], [answer]" }
+    - { do: typeMath, name: "r[2].ans", value: "4", expect: {} }
+    - do: submit
+      name: r[2].ans
+      expect:
+          references:
+              - { ref: "$r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$r2[2].ans.creditAchieved", value: 0 }
+    - { do: typeMath, name: "r2[2].ans", value: "6", expect: {} }
+    - do: submit
+      name: r2[2].ans
+      expect:
+          references:
+              - { ref: "$r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$r2[2].ans.creditAchieved", value: 0 }
+```
+
+```yaml case
+name: copies of a repeatForSequence of answers, of a section holding it and of a copy of the repeat each keep their own answers, through a reload
+doenetML: |
+    <section name="sec1"><mathInput name="n" prefill="1"/><repeatForSequence valueName="v" length="$n" name="r"><answer name="ans">2$v</answer></repeatForSequence></section>
+    <section name="sec2"><repeatForSequence copy="$sec1.r" name="r"/></section>
+    <section name="sec3" copy="$sec1"/>
+    <section name="sec4" copy="$sec2"/>
+    <p name="c">$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved $sec4.r[1].ans.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0 0 0 0" }] }
+steps:
+    - { do: typeMath, name: "sec1.r[1].ans", value: "2", expect: {} }
+    - { do: submit, name: "sec1.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 0 0 0" }] } }
+    - { do: typeMath, name: "sec2.r[1].ans", value: "2", expect: {} }
+    - { do: submit, name: "sec2.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 1 0 0" }] } }
+    - { do: typeMath, name: "sec3.r[1].ans", value: "22", expect: {} }
+    - { do: submit, name: "sec3.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 1 0 0" }] } }
+    - { do: typeMath, name: sec3.n, value: "2", expect: {} }
+    - { do: typeMath, name: "sec3.r[2].ans", value: "4", expect: {} }
+    - { do: submit, name: "sec3.r[2].ans", expect: { references: [{ ref: "$sec3.r[2].ans.creditAchieved", value: 1 }] } }
+    - { do: typeMath, name: "sec4.r[1].ans", value: "12", expect: {} }
+    - { do: submit, name: "sec4.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 1 0 0" }] } }
+    - do: reload
+      expect:
+          showsOf: [{ name: c, shows: "1 1 0 0" }]
+          references:
+              - { ref: "$sec4.r[1].ans.submittedResponse", value: 12 }
+              - { ref: "$sec3.r[1].ans.submittedResponse", value: 22 }
+              - { ref: "$sec3.r[2].ans.creditAchieved", value: 1 }
+expectedFailures:
+    js:
+        ref: "#4628"
+        reason: "with a copy in the document, the last submission is saved after the save returns, so the reload right after it loses it"
+        fails:
+            - "after step 12 (reload): $sec4.r[1].ans.submittedResponse is"
+    cells:
+        ref: "#3015, #4645"
+        reason: "a copy of a section holding a copy of the repeat is refused; in the copy of sec1 the repeat doesn't follow the copy's own n, so typing into its second answer throws"
+        fails:
+            - "c shows"
+            - 'unexpected error cells-uncopyable-type at "<section name=\"sec4\" copy=\"$sec2\"/>"'
+            - 'unexpected error cells-unknown-prop at "$sec4.r[1].ans.creditAchieved"'
+            - 'after step 8 (typeMath): Error: "sec3.r[2].ans" does not resolve'
+            - "after a save and reload: "
 ```
 
 ```yaml case
@@ -1291,7 +1388,8 @@ where it lands: a copy is the source's DoenetML with its names still meaning wha
 
 **Related.** COPIES-1.4, COPIES-1.7, REFERENCES-1.8, NAMES-1.5.
 
-**Status.** Holds.
+**Status.** Known violations: #4474 (the JavaScript core: a copy of a number made while it is a blank
+doesn't follow what it reads), #3210 (and shows `NaN`).
 
 **Cases.**
 
@@ -1305,6 +1403,36 @@ expect: { shows: 1 1 2 1 }
 name: an outside referent is kept where two names would make it ambiguous
 doenetML: <section name="A"><number name="n">1</number><group name="g"><p>$n</p></group></section><section name="U"><group copy="$A.g"/></section><section><number name="n">2</number></section>
 expect: { shows: 1 1 1 2 }
+```
+
+```yaml case
+name: a copy made while its source is a blank follows what the source reads once there is a value, and a copy of the source's value stays a blank
+principle: COPIES-1.5
+doenetML: |
+    <mathInput name="mi"/><setup><number name="j">$mi</number><math name="m">$mi</math><number name="k">$mi+1</number><point name="P">($mi,2)</point></setup>
+    <p name="p"><number copy="$j"/>|<number copy="$k"/></p><p name="q"><math copy="$m"/>|<point copy="$P"/></p><p name="r"><number copy="$j.value"/></p>
+expect: { showsOf: [{ name: p, shows: "＿|＿" }, { name: q, shows: "＿|(＿,2)" }, { name: r, shows: "＿" }] }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: p, shows: "7|8" }, { name: q, shows: "7|(7,2)" }, { name: r, shows: "＿" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "7|8" }, { name: q, shows: "7|(7,2)" }, { name: r, shows: "＿" }] } }
+expectedFailures:
+    js:
+        ref: "#4474, #3210"
+        reason: "a copy of a number made while it is a blank stays NaN"
+        fails:
+            - "after the load: p shows"
+            - "after the load: r shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): r shows"
+            - "after step 2 (reload): p shows"
+            - "after step 2 (reload): r shows"
+    cells:
+        ref: "#4477"
+        reason: "a number copied from a blank value is NaN"
+        fails:
+            - "after the load: r shows"
+            - "after step 1 (typeMath): r shows"
+            - "after step 2 (reload): r shows"
 ```
 
 ```yaml case
@@ -1495,7 +1623,7 @@ a reference in it keeps its referent (COPIES-1.6).
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
 **Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value), #3982 (the cells core doesn't draw a label in a paragraph), #4418 (the cells core: a copy of
+value), #4477 (the cells core: a number copied from a blank is `NaN`), #4418 (the cells core: a copy of
 a tag made from a property keeps following it).
 
 **Cases.**
@@ -1586,6 +1714,26 @@ steps:
 ```
 
 ```yaml case
+name: a copy of an input's value holds it as the input changes, and a copy of a text as a number follows what the text holds
+principle: [COPIES-2.2, COPIES-1.6]
+doenetML: <textInput name="ti" prefill="3"/><setup><text name="t">$ti</text></setup><p><number copy="$ti.value"/>|<number copy="$t"/></p>
+expect: { shows: "[3] 3|3" }
+steps:
+    - { do: typeText, name: ti, value: "5", expect: { shows: "[5] 3|5" } }
+expectedFailures:
+    cells:
+        ref: "#4520"
+        reason: "a copy of a text, or of its value, as a number is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<number copy=\"$ti.value\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<number copy=\"$t\"/>"'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-unsupported at "<number copy=\"$ti.value\"/>"'
+            - 'after step 1 (typeText): unexpected error cells-unsupported at "<number copy=\"$t\"/>"'
+```
+
+```yaml case
 name: a copy or an extend of a property that is a list takes the display settings it writes, and one writing none the component's
 doenetML: |
     <point name="P" displayDigits="2">(1.23456, 2.34567)</point>
@@ -1602,7 +1750,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<list type=\"number\" copy=\"$P.xs\" displayDigits=\"3\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" copy=\"$P.xs\"/>"'
 ```
-
 ```yaml case
 name: a copy of a tag made from a property keeps the display settings the tag showed, taken from the source or its default, as the source changes
 principle: [PROPERTIES-1.1, COPIES-2.1]
@@ -1721,7 +1868,7 @@ written on the copy applies.
 
 **Related.** REFERENCES-1.5, COPIES-1.1, COPIES-2.3, INHERITANCE-1.7.
 
-**Status.** Known violation: #3982 (the cells core refuses `for`).
+**Status.** Known violation: #4649 (the cells core: a `<label for>` in a `<setup>` labels its input, so it isn't reported).
 
 **Cases.**
 
@@ -1754,8 +1901,8 @@ doenetML: <setup><label name="l" for="$mi">L</label></setup><p><label copy="$l"/
 expect: { shows: "L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "for is refused, and a label isn't drawn in a paragraph"
+        ref: "#4649"
+        reason: "the label in the <setup> still labels the input, so it isn't reported"
         fails:
             - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
@@ -1792,8 +1939,11 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 **Related.** REFERENCES-1.6, REFERENCES-1.7, COPIES-1.11, COPIES-1.1, LISTS-1.8.
 
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
-blank with no message), #4426 (the cells core doesn't add a `<choice>` written in a copy of a
-`<choiceInput>`).
+blank with no message), #4479 (the cells core: content on a copy of a point doesn't replace its `x`,
+`y`, `xs` or `coords`), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
+error), #4521 (the cells core ignores content in a copy of a property), #4543 (and drops the
+source's `convertBoolean`), #4426 (and a `<choice>` written in a copy of a `<choiceInput>` isn't
+added).
 
 **Cases.**
 
@@ -1849,6 +1999,152 @@ doenetML: |
     <p><repeatForSequence copy="$rN"><text>x</text></repeatForSequence></p>
     <p><repeatForSequence copy="$r1"><text>y</text></repeatForSequence></p>
 expect: { shows: "1, 2 7, 7 1x, 2x 7x, 7x 1xy, 2xy" }
+```
+
+```yaml case
+name: content written on a copy replaces the x, y, xs, coords or displacement of its source, and an attribute written on the copy comes before it
+principle: VALUES-2.6
+doenetML: |
+    <graph><point name="S" x="1" y="2"/><point name="Q" xs="1 2"/><point name="R" coords="(1,2)"/><vector name="V" x="1" y="2"/><vector name="W" xs="1 2"/><vector name="D" displacement="(1,2)"/><point name="A" copy="$S">(3,4)</point><point name="B" copy="$Q">(3,4)</point><point name="C" copy="$R">(3,4)</point><vector name="E" copy="$V">(3,4)</vector><vector name="F" copy="$W"><point>(3,4)</point></vector><vector name="G" copy="$D">(3,4)</vector><point name="H" copy="$S" x="9">(3,4)</point><vector name="I" copy="$V" y="9">(3,4)</vector></graph><p name="p">$A|$B|$C|$E|$F|$G|$H|$I</p>
+expect: { showsOf: [{ name: p, shows: "(3,4)|(3,4)|(3,4)|(3,4)|(3,4)|(3,4)|(9,4)|(3,9)" }] }
+expectedFailures:
+    cells:
+        ref: "#4479"
+        reason: "the x, y, xs, coords or displacement of the source is kept, with a warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"A\"'
+            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"B\"'
+            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"H\"'
+            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"E\"'
+            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"F\"'
+            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"G\"'
+            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"I\"'
+```
+
+```yaml case
+name: an attribute written on a copy comes before the content written on it, with a warning, though its source was given by content
+principle: VALUES-2.6
+doenetML: |
+    <graph><point name="S">(1,2)</point><point name="T"><math>(1,2)</math></point><vector name="V">(1,2)</vector><vector name="W"><math>(1,2)</math></vector>
+    <point name="A" copy="$S" xs="7 8">(3,4)</point><point name="B" copy="$T" coords="(7,8)">(3,4)</point><vector name="C" copy="$V" xs="7 8">(3,4)</vector><vector name="D" copy="$W" displacement="(7,8)">(3,4)</vector></graph><p name="p">$A|$B|$C|$D</p>
+expect: { showsOf: [{ name: p, shows: "(7,8)|(7,8)|(7,8)|(7,8)" }], diagnostics: [{ level: warning, marks: '<point name="A" copy="$S" xs="7 8">(3,4)</point>' }, { level: warning, marks: '<point name="B" copy="$T" coords="(7,8)">(3,4)</point>' }, { level: warning, marks: '<vector name="C" copy="$V" xs="7 8">(3,4)</vector>' }, { level: warning, marks: '<vector name="D" copy="$W" displacement="(7,8)">(3,4)</vector>' }] }
+```
+
+```yaml case
+name: content written on a copy of a property that is a point or a vector replaces its value
+principle: COPIES-1.5
+doenetML: |
+    <graph><vector name="V">(1,2)</vector><polygon name="pg" vertices="(1,2) (3,4) (5,1)"/><point name="A" copy="$V.head">(7,8)</point><point name="B" copy="$pg.vertices[1]">(7,8)</point><vector name="C" copy="$V.displacement">(7,8)</vector><point name="D" copy="$V.head" x="9">(7,8)</point><point name="E" copyWithState="$V.head">(7,8)</point><point name="F" copy="$V.head"><label>L</label></point></graph><p name="p">$A|$B|$C|$D|$E|$F</p>
+expect: { showsOf: [{ name: p, shows: "(7,8)|(7,8)|(7,8)|(9,8)|(7,8)|(1,2)" }] }
+expectedFailures:
+    cells:
+        ref: "#4358"
+        reason: "a copy of a property that is a point is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\"'
+            - 'after the load: unexpected error cells-unsupported at "<vector name=\"C\"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"D\"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"E\"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"F\"'
+```
+
+```yaml case
+name: content written in a copy of a number, a math, a text, a boolean or a function replaces what it held, and the source keeps its own
+doenetML: |
+    <setup><number name="n">2</number><math name="m">x+1</math><text name="t">hi</text><boolean name="b">true</boolean><function name="f">x^2</function></setup>
+    <p><number copy="$n">5</number>|<math copy="$m">y</math>|<text copy="$t">there</text>|<boolean copy="$b">false</boolean></p>
+    <p>$n|$m|$t|$b</p><setup><function name="g" copy="$f">x^3</function></setup><p>$g.formula $f.formula</p>
+expect: { shows: "5|y|there|false 2|x + 1|hi|true x^{3} x^{2}" }
+```
+
+```yaml case
+name: entries written in a copy of a list come after the source's, with the source's display settings
+principle: [LISTS-1.8, REFERENCES-1.5]
+doenetML: <setup><list name="ml" type="math">1 2</list><list name="nl" type="number" displayDigits="2">1.2345 2</list></setup><p><list copy="$ml">3</list></p><p><list copy="$nl">7.123</list></p><p>$ml</p>
+expect: { shows: "1, 2, 3 1.2, 2, 7.1 1, 2" }
+```
+
+```yaml case
+name: coordinates written in a copy of a point replace the source's, a math's too, and the label stays unless one is written
+principle: COPIES-1.11
+doenetML: |
+    <graph><point name="P"><label>A</label>(1,2)</point><point name="Q"><math>(1,2)</math></point>
+    <point name="a" copy="$P">(3,4)</point><point name="b" copy="$P"><label>C</label>(5,6)</point><point name="c" copy="$Q">(3,4)</point><point name="d" copy="$Q"><math>(5,6)</math></point></graph>
+expect:
+    renders:
+        a: { coords: [3, 4], label: A }
+        b: { coords: [5, 6], label: C }
+        c: { coords: [3, 4] }
+        d: { coords: [5, 6] }
+        P: { coords: [1, 2], label: A }
+```
+
+```yaml case
+name: a constraint written in a copy of a point leaves its coordinates, and coordinates written in one leave its constraint
+principle: COPIES-1.1
+doenetML: |
+    <graph><point name="P">(1.2,3.4)</point><point name="Q">(1.2,3.4)<constrainToGrid/></point>
+    <point name="a" copy="$P"><constrainToGrid/></point><point name="b" copyWithState="$P"><constrainToGrid/></point><point name="c" copy="$P">(5.3,6.2)<constrainToGrid/></point><point name="d" copy="$Q">(5.3,6.2)</point></graph>
+expect: { renders: { a: { coords: [1, 3] }, b: { coords: [1, 3] }, c: { coords: [5, 6] }, d: { coords: [5, 6] }, P: { coords: [1.2, 3.4] } } }
+steps:
+    - { do: drag, name: a, to: [4.4, 7.6], expect: { renders: { a: { coords: [4, 8] }, P: { coords: [1.2, 3.4] } } } }
+```
+
+```yaml case
+name: a constraint written in a copy of a list of points applies to each
+doenetML: <graph><list type="point" name="pl">(1.2,3.4) (5.1,6.2)</list><list name="plg" copy="$pl"><constrainToGrid/></list></graph><p name="p">$plg</p>
+expect: { showsOf: [{ name: p, shows: "(1, 3), (5, 6)" }] }
+expectedFailures:
+    js:
+        ref: "#4519"
+        reason: "the constraint is counted as an item, and the copy is an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"plg\"'
+    cells:
+        ref: "#4632"
+        reason: "the points are constrained, but a warning says the constraint is an invalid child"
+        fails:
+            - 'after the load: unexpected warning doenet-w0107 at "<list name=\"plg\"'
+```
+
+```yaml case
+name: a paragraph written in a copy of a section comes after the source's, whose title it keeps, and an action in a copy of a triggerSet runs with the source's
+doenetML: |
+    <section name="s"><title>T</title><p>one</p></section><section name="sc" copy="$s"><p>two</p></section>
+    <setup><number name="n">1</number><number name="m">1</number></setup>
+    <triggerSet name="ts"><updateValue target="$n" newValue="$n+1"/></triggerSet><triggerSet name="ts2" copy="$ts"><updateValue target="$m" newValue="$m+1"/></triggerSet>
+    <p name="p">$sc.title $n $m</p>
+expect: { showsOf: [{ name: s, shows: "T one" }, { name: sc, shows: "T one two" }, { name: p, shows: "T 1 1" }] }
+steps:
+    - { do: click, name: ts2, expect: { showsOf: [{ name: p, shows: "T 2 2" }] } }
+    - { do: click, name: ts, expect: { showsOf: [{ name: p, shows: "T 3 2" }] } }
+```
+
+```yaml case
+name: a value typed into a copy that has content of its own stays its own, through a reload
+principle: [COPIES-1.1, SAVING-2.1]
+doenetML: <number name="n">2</number> <number name="c" copy="$n">5</number> <mathInput name="mi" bindValueTo="$c"/>
+expect: { shows: "2 5 [5]" }
+steps:
+    - { do: typeMath, name: mi, value: "8", expect: { shows: "2 8 [8]" } }
+    - { do: reload, expect: { shows: "2 8 [8]" } }
+```
+
+```yaml case
+name: content written in a copy of a property replaces the value it held
+principle: COPIES-1.5
+doenetML: <setup><line name="l" through="(0,0) (1,2)"/></setup><p><number copy="$l.slope"/>|<number copy="$l.slope">5</number>|$l.slope</p>
+expect: { shows: "2|5|2" }
+expectedFailures:
+    cells:
+        ref: "#4521"
+        reason: "the content written is ignored: 2"
+        fails:
+            - "after the load: shows"
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
