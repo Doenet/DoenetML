@@ -47,7 +47,7 @@
 *@feedbackText                     #2866
 *@hideOffGraphIndicators           #2866
 *@includeErrorInNumberExponents    #2866
-*@isLatex                          #2866
+intComma@isLatex                   #2866  a number here, the current core's text (formatted.rs)
 *@legend                           #2866
 *@legendPosition                   #2866
 *@markers                          #2866
@@ -58,9 +58,7 @@
 *@numPeriodicSetMatchesRequired    #2866
 *@numSignErrorsMatched             #2866
 *@periodic                         #2866
-*@referencesAreFunctionSymbols     #2866
 *@referencesAreResponses           #2866
-*@renderMode                       #2866
 *@rotationHandleVertices           #2866
 *@showCoordsWhenDragging           #2866
 *@simplifyOnCompare                #2866
@@ -106,7 +104,8 @@
 *.feedbackCodes                    #2866
 *.fractionSatisfiedIfSubmit        #2866
 *.fs                               #2866
-*.functionSymbols                  #2866
+fractionInput.functionSymbols      #2866
+matrixInput.functionSymbols        #2866
 *.gapWidth                         #2866
 *.hasAuthorAnnotations             #2866
 *.hiddenControls                   #2866
@@ -214,12 +213,6 @@ case.isResponse                    #2866  ADR 0017: a case's name names no compo
 ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866
-chart@bins                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart.categories                   #2866  parked: chart geometry, with the PreFigure drawing port
 chart.xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
@@ -458,19 +451,8 @@ pretzel@showCorrectness            #2866
 product@assumptions                #2866
 product@createIntervals            #2866
 product@createVectors              #2866
-rectangle@allowReflection          #2866
-rectangle@allowRotation            #2866
 ref.text                           #2866
 regionHalfPlane@applyStyleToLabel  #2866
-regularPolygon@allowDilation       #2866
-regularPolygon@allowReflection     #2866
-regularPolygon@allowRotation       #2866
-regularPolygon@allowTranslation    #2866
-regularPolygon@minShrink           #2866
-regularPolygon@rigid               #2866
-regularPolygon@rotateAround        #2866
-regularPolygon@rotationCenter      #2866
-regularPolygon@rotationVertex      #2866
 regularPolygon.vertices            #2866
 repeat@indexName                   #2866
 repeat@type                        #2866

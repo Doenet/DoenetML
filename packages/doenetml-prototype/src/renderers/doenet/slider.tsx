@@ -270,12 +270,14 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                                 : "any"
                     }
                     value={itemValues ? positionOf(index) : shown}
-                    list={labels.length > 0 ? ticksId : undefined}
+                    list={ticksId}
                     disabled={disabled}
                     {...ariaProps(labelProps)}
                     onChange={(e) => change(moveTo(Number(e.target.value)))}
                 />
-                {labels.length > 0 ? (
+                {/* Drawn unless its ticks are hidden, as `DoenetViewer`'s,
+                    with no labels too (a range with none to show). */}
+                {showTicks !== false ? (
                     <datalist
                         id={ticksId}
                         style={{

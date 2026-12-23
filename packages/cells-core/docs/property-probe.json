@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 51,
-            "computed": 206,
+            "attribute echo": 53,
+            "computed": 203,
             "meta": 6,
             "style": 9
         },
-        "missing_properties": 272,
+        "missing_properties": 271,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 534,
+        "refused_attributes": 517,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -369,7 +369,6 @@
                     "xLabel",
                     "yLabel",
                     "hasAuthorAnnotations",
-                    "categories",
                     "showLegend",
                     "xMin",
                     "xMax",
@@ -383,13 +382,8 @@
             "properties": 38,
             "refused": [
                 "disabled",
-                "bins",
                 "legend",
                 "legendPosition",
-                "xMin",
-                "xMax",
-                "yMin",
-                "yMax",
                 "displayValues",
                 "markers"
             ]
@@ -686,19 +680,7 @@
             ],
             "attributes": 34,
             "missing": {
-                "computed": [
-                    "hiddenControls",
-                    "extrapolateBackwardMode",
-                    "extrapolateForwardMode",
-                    "fs",
-                    "numXCriticalPoints",
-                    "xCriticalPoints",
-                    "numYCriticalPoints",
-                    "yCriticalPoints",
-                    "numCurvatureChangePoints",
-                    "curvatureChangePoints",
-                    "f"
-                ]
+                "computed": ["fs", "f"]
             },
             "properties": 47,
             "property_errors": [
@@ -731,6 +713,10 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
+                    "simplify",
+                    "expand",
+                    "latex",
+                    "text",
                     "minimumLocations",
                     "minimumValues",
                     "maximumLocations",
@@ -994,7 +980,9 @@
         },
         "fractionInput": {
             "attributes": 23,
-            "missing": {},
+            "missing": {
+                "attribute echo": ["functionSymbols"]
+            },
             "properties": 31,
             "refused": []
         },
@@ -1003,6 +991,10 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
+                    "simplify",
+                    "expand",
+                    "latex",
+                    "text",
                     "minimumLocations",
                     "minimumValues",
                     "maximumLocations",
@@ -1350,6 +1342,7 @@
         "matrixInput": {
             "attributes": 26,
             "missing": {
+                "attribute echo": ["functionSymbols"],
                 "computed": ["columns", "rows"]
             },
             "properties": 34,
@@ -1661,6 +1654,9 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
+                    "simplify",
+                    "expand",
+                    "latex",
                     "text",
                     "minimumLocations",
                     "minimumValues",
@@ -1806,15 +1802,11 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 41,
-            "missing": {
-                "computed": ["preserveSimilarity", "allowDilation"]
-            },
+            "missing": {},
             "properties": 42,
             "refused": [
                 "disabled",
                 "rotationHandleVertices",
-                "allowRotation",
-                "allowReflection",
                 "addControls",
                 "controlOrder"
             ]
@@ -1859,25 +1851,9 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 47,
-            "missing": {
-                "computed": ["preserveSimilarity", "allowDilation"]
-            },
+            "missing": {},
             "properties": 45,
-            "refused": [
-                "disabled",
-                "rigid",
-                "rotationHandleVertices",
-                "rotateAround",
-                "rotationCenter",
-                "rotationVertex",
-                "allowRotation",
-                "allowTranslation",
-                "allowDilation",
-                "minShrink",
-                "allowReflection",
-                "addControls",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "addControls", "controlOrder"]
         },
         "repeat": {
             "attributes": 9,
