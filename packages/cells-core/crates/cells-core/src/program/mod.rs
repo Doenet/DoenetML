@@ -803,6 +803,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None => engine.num(v(1)).to_value(),
             };
         }
+        SymKind::AsWritten => {
+            out[0] = match handle(v(0)).or_else(|| handle(v(1))) {
+                Some(h) => h.to_value(),
+                None if is_missing(v(2)) => MISSING,
+                None => engine.num(v(2)).to_value(),
+            };
+        }
         SymKind::MathIs { numeric } => {
             let yes = match handle(v(0)) {
                 Some(h) if numeric => engine.evaluate(h, None).is_finite(),
@@ -901,7 +908,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             }
         }
         SymKind::Compare { opts } => {
-            out[0] = match (handle(v(0)), handle(v(1))) {
+            // A side with no expression (an empty input) is a blank where
+            // blanks match (`matchBlanks`), as the current core reads one.
+            let side = |engine: &mut Engine, x: f64| match handle(x) {
+                None if opts.match_blanks && x.is_nan() => Some(engine.blank()),
+                h => h,
+            };
+            out[0] = match (side(engine, v(0)), side(engine, v(1))) {
                 (Some(a), Some(b)) => engine.compare(a, b, opts),
                 _ => 0.0,
             }

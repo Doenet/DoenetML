@@ -1166,12 +1166,6 @@ steps:
     - { do: typeMath, name: ms, value: "\\{1\\}", expect: { showsOf: [{ name: p, shows: "true|false|true|false|false|true|false|false" }] } }
     - { do: typeMath, name: mx, value: "3", expect: {} }
     - { do: typeMath, name: ms, value: "\\{3\\}", expect: { showsOf: [{ name: p, shows: "false|true|false|true|true|false|true|true" }] } }
-expectedFailures:
-    cells:
-        ref: "#4495"
-        reason: "under matchBlanks an empty input equals another input's blank, but not a ＿ written alone"
-        fails:
-            - "after the load: m shows"
 ```
 
 ```yaml case

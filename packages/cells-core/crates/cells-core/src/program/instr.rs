@@ -392,6 +392,11 @@ pub enum SymKind {
     /// (`$m.number`, #3646): a real number, `a + b i` for a complex one,
     /// NaN where it has none; a math lowered to numbers its value.
     MathNumber,
+    /// Inputs (written, expression, value): a math as written, what a
+    /// comparison as written reads (`symbolicEquality`, #3471): its text
+    /// as written where it is lowered to numbers (`-$n` as `-(-5)`), else
+    /// its expression, else its value as a number.
+    AsWritten,
     /// Inputs (expression, value): whether a math is a number as it
     /// stands (`isNumber`), or, `numeric`, whether it evaluates to a real
     /// number (`isNumeric`; #3646), 1 or 0. A math lowered to numbers is
@@ -1520,6 +1525,7 @@ impl SymKind {
                 | SymKind::LineEquation { .. }
                 | SymKind::NumberAsMath { .. }
                 | SymKind::MathNumber
+                | SymKind::AsWritten
                 | SymKind::MaskList
                 | SymKind::Extrema { .. }
                 | SymKind::MergeExtrema
@@ -1694,6 +1700,7 @@ impl OpSpec {
                 | SymKind::MaskList,
             ) => 1,
             OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
+            OpSpec::Sym(SymKind::AsWritten) => 3,
             OpSpec::Sym(SymKind::LineEquation { coeffs }) => {
                 if *coeffs {
                     9
@@ -2096,6 +2103,7 @@ mod arity {
             OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
             OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
             OpSpec::Sym(SymKind::MathNumber),
+            OpSpec::Sym(SymKind::AsWritten),
             OpSpec::Sym(SymKind::MathIs { numeric: false }),
             OpSpec::Sym(SymKind::MaskList),
             OpSpec::Sym(SymKind::Letters),
@@ -2365,13 +2373,14 @@ mod arity {
                     SymKind::Normalize { .. } => 119,
                     SymKind::HasLatex => 120,
                     SymKind::Coordinate => 121,
+                    SymKind::AsWritten => 122,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 150;
+    const N_TAGS: usize = 151;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
