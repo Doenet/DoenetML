@@ -1948,8 +1948,8 @@ expectedFailures:
 
 **Rule.** A diagnostic marks the text that causes it: a reference, also one inside an `extend` or
 `copy` attribute; an attribute; or the tag. A cycle is marked at each reference on it. An error is
-reported once, at its cause. A reference to a component in error, or a copy of content holding
-one, shows the blank or the error box again but reports nothing more.
+reported once, at its cause. A reference to a component in error shows a blank (DIAGNOSTICS-2.5),
+and a copy of content holding one shows the error box again; neither reports anything more.
 
 **Examples.**
 | Written | Result |
@@ -1966,7 +1966,8 @@ one, shows the blank or the error box again but reports nothing more.
 `extend="$cc.x"` at the tag, not at the reference), #3903 (a select with no options is no error at
 the select; both cores report at the references into it instead, bare and through groups holding
 it), #4671 (the cells core reports a name a branch declares as a `<collect>` with no `componentType`
-again at the reference), #3872 (the JavaScript core: that collect is a warning). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
+again at the reference, and shows that error's box there, not a blank), #3872 (the JavaScript core:
+that collect is a warning, and a reference to it shows nothing). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
 blank does to it).
 
 **Cases.**
@@ -2124,7 +2125,7 @@ doenetML: |
     <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><collect name="x" from="$g"/></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
 expect:
     showsOf:
-        - { name: p, shows: "⟦⟧" }
+        - { name: p, shows: "＿" }
     diagnostics:
         - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
 steps:
@@ -2133,7 +2134,7 @@ steps:
           <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><collect name="x" from="$g"/></case><else><collect name="x" from="$g"/></else></conditionalContent><p name="p">$cc.x</p>
       expect:
           showsOf:
-              - { name: p, shows: "⟦⟧" }
+              - { name: p, shows: "＿" }
           diagnostics:
               - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
               - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
@@ -2142,23 +2143,19 @@ steps:
           <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><conditionalContent><case condition="true"><conditionalContent><case condition="true"><collect name="x" from="$g"/></case><else><list name="x" type="text">a</list></else></conditionalContent></case><else><list name="x" type="text">b</list></else></conditionalContent></case><else><list name="x" type="text">c</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
           showsOf:
-              - { name: p, shows: "⟦⟧" }
+              - { name: p, shows: "＿" }
           diagnostics:
               - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><collect name="x" from="$g"/></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x.numItems</p>
       expect:
-          showsOf:
-              - { name: p, shows: "0" }
           diagnostics:
               - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><repeat name="x" for="$q" valueName="v" type="math">$v</repeat></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
-          showsOf:
-              - { name: p, shows: "" }
           diagnostics:
               - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
     - do: load
@@ -2177,32 +2174,24 @@ steps:
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><repeat name="x" for="$q" valueName="v">$v</repeat></case><else><list name="x" type="text">a b</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
-          showsOf:
-              - { name: p, shows: "" }
           diagnostics:
               - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><sort name="x">$q</sort></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
-          showsOf:
-              - { name: p, shows: "" }
           diagnostics:
               - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><select name="x" numToSelect="2"><option>$q</option><option>$q</option></select></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
-          showsOf:
-              - { name: p, shows: "" }
           diagnostics:
               - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><conditionalContent><case condition="true"><repeat name="x" for="$q" valueName="v">$v</repeat></case><else><list name="x" type="text">a</list></else></conditionalContent></case><else><list name="x" type="text">b</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
-          showsOf:
-              - { name: p, shows: "" }
           diagnostics:
               - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
     - do: load
@@ -2213,10 +2202,18 @@ steps:
               - { name: p, shows: "＿, ＿" }
           diagnostics:
               - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><collect name="x" from="$g"/><p name="p">[$x]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[＿]" }
+          diagnostics:
+              - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
 expectedFailures:
     js:
         ref: "#3872, #4683"
-        reason: "a collect with no componentType is a warning (w0252), not an error, with no box for it or a reference to it, and a collection reading it in a branch adds a warning that its type can't be read (w0224), with one at $q[1]"
+        reason: "a collect with no componentType is a warning (w0252), not an error, with no box, and a reference to it shows nothing, not a blank, in a branch or not; a collection reading it in a branch adds a warning that its type can't be read (w0224), with one at $q[1]"
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "<collect name=\"x\" from=\"$g\"/>"'
@@ -2251,28 +2248,28 @@ expectedFailures:
             - 'after step 11 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
             - "after step 11 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Give the `<repeat>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type."
             - 'after step 11 (load): unexpected warning doenet-w0181 at "$q[1]": `$q[1]`: the `<collect>` has no items.'
+            - 'after step 12 (load): p shows'
+            - 'after step 12 (load): no error at "<collect name=\"x\" from=\"$g\"/>"'
+            - 'after step 12 (load): unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
     cells:
         ref: "#4671, #3847"
-        reason: "the reference to the name is reported again (e0094 against the collect in error, or cells-unsupported for a collect in both branches) and shows an error box, also where the case shows a count, nothing or blanks; a repeat over the collect, and an index into it, are refused"
+        reason: "the reference to the name is reported again (e0094 against the collect in error, or cells-unsupported for a collect in both branches) and shows that error's box, not a blank, also where the case shows blanks; a repeat over the collect, and an index into it, are refused"
         fails:
+            - 'after the load: p shows'
             - "after the load: unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after step 1 (load): p shows'
             - "after step 1 (load): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <collect> in a branch interface ('x')"
+            - 'after step 2 (load): p shows'
             - "after step 2 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - 'after step 3 (load): p shows'
             - "after step 3 (load): unexpected error doenet-e0094 at \"$cc.x.numItems\": 'x' changes type with the branch of 'cc': 'x' is"
-            - 'after step 4 (load): p shows'
             - "after step 4 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\" type=\\\"math\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
             - "after step 4 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
             - "after step 5 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
             - "after step 6 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - 'after step 7 (load): p shows'
             - "after step 7 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
             - "after step 7 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - 'after step 8 (load): p shows'
             - "after step 8 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - 'after step 9 (load): p shows'
             - "after step 9 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - 'after step 10 (load): p shows'
             - "after step 10 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
             - "after step 10 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
             - 'after step 11 (load): p shows'
