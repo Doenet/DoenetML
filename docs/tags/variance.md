@@ -84,14 +84,6 @@ expect:
         - { ref: $v.isNumber, value: true }
         - { ref: $n.isNumber, value: true }
         - { ref: $ev.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a variance has no isNumber"
-        fails:
-            - "after the load: $v.isNumber is"
-            - "after the load: $n.isNumber is"
-            - "after the load: $ev.isNumber is"
 ```
 
 ```yaml case
@@ -103,13 +95,6 @@ expect:
     references:
         - { ref: $w.isNumber, value: true }
         - { ref: $wp.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a variance has no isNumber"
-        fails:
-            - "after the load: $w.isNumber is"
-            - "after the load: $wp.isNumber is"
 ```
 
 ```yaml case
@@ -131,10 +116,4 @@ expect:
         - { ref: $ev, value: 4.916666666666667 }
         - { ref: $eph, value: 833.25 }
         - { ref: $epv.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a variance has no isNumber"
-        fails:
-            - "after the load: $epv.isNumber is"
 ```

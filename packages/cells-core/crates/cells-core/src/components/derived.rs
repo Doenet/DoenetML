@@ -302,6 +302,40 @@ const NUMBER_SHOWN: &[&str] = &[
     "displayBlanks",
 ];
 
+/// The functions of one variable a formula makes, simplified `full` by
+/// default.
+const FORMULA_FUNCTIONS: &[ComponentType] = &[
+    ComponentType::Function,
+    ComponentType::Derivative,
+    ComponentType::PiecewiseFunction,
+];
+
+/// A function's `simplify` levels, `full` first: its default, and what a
+/// value it does not know is (`curve::post_code`).
+const FUNCTION_SIMPLIFY: &[&str] = &[
+    "full",
+    "none",
+    "numbers",
+    "numberspreserveorder=numbersPreserveOrder",
+    "normalizeorder=normalizeOrder",
+    "true=full",
+    "false=none",
+    "=full",
+];
+
+/// A function's formula and display settings, as `SymKind::MathText`
+/// reads them: no value but its formula.
+const FORMULA_SHOWN: &[&str] = &[
+    "expr",
+    "expr",
+    "displayDigits",
+    "displayDecimals",
+    "displaySmallAsZero",
+    "padZeros",
+    "avoidScientificNotation",
+    "displayBlanks",
+];
+
 /// A math's value and display settings, as `SymKind::MathText` reads them.
 const MATH_SHOWN: &[&str] = &[
     "expr",
@@ -773,6 +807,33 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: None,
     },
+    // A function's formula as text and LaTeX, shown as a `<math>`'s; a
+    // piecewise function's LaTeX, its cases (the current core's text of
+    // one is blank).
+    Derived {
+        of: &[ComponentType::Function, ComponentType::Derivative],
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: false,
+            rounded: false,
+        }),
+        args: FORMULA_SHOWN,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: FORMULA_FUNCTIONS,
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: false,
+            rounded: false,
+        }),
+        args: FORMULA_SHOWN,
+        echo: None,
+        up: None,
+    },
     // A `<round>`'s, which shows 14 digits where no setting says.
     Derived {
         of: &[ComponentType::Round],
@@ -1183,9 +1244,9 @@ pub(crate) const DERIVED: &[Derived] = &[
     // the types whose planner does not plan them: each row on every type
     // it lists. A list, a size or a math (`functionSymbols`,
     // `assumptions`, `width`) is no echo.
-    // The function symbols the operators over math and a math input
-    // read their text with (`over_math::reading`, `math_input`), as
-    // written, else `f, g`.
+    // The function symbols the operators over math and the math, fraction
+    // and matrix inputs read their text with (`over_math::reading`,
+    // `math_input`, `boxes_reading`), as written, else `f, g`.
     echo_words(
         &[
             ComponentType::Abs,
@@ -1207,10 +1268,16 @@ pub(crate) const DERIVED: &[Derived] = &[
             ComponentType::Variance,
             ComponentType::StandardDeviation,
             ComponentType::MathInput,
+            ComponentType::FractionInput,
+            ComponentType::MatrixInput,
         ],
         "functionSymbols",
         "f, g",
     ),
+    // How a function's formula is simplified and whether expanded (as
+    // `curve::post_code` reads them): `full` unless written otherwise.
+    echo_choice(FORMULA_FUNCTIONS, "simplify", FUNCTION_SIMPLIFY),
+    echo(FORMULA_FUNCTIONS, "expand", "false"),
     // The other types the current core makes maths of, which read their
     // text with the current core's default function symbols (#2866):
     // what is written, else `f, g`.
