@@ -166,6 +166,19 @@ fn a_plain_math_input_bound_to_a_list_is_bound_to_a_blank() {
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1, 2");
 }
 
+/// A select of one (a `<selectFromSequence>` with no `numToSelect`) names
+/// one value: a plain math input bound to it is bound to that value, with
+/// no warning.
+#[test]
+fn a_plain_math_input_bound_to_a_select_of_one_is_bound_to_it() {
+    let doc = load(
+        r#"<p><selectFromSequence name="b" from="6" to="6"/></p><mathInput name="mb"><label>b</label>$b</mathInput><p name="p">$mb</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "6");
+}
+
 /// A point or a polyline vertex read from an entry past an empty list's
 /// end is a blank, as on the current core, which draws nothing and says
 /// nothing: no arity error (CORE-REQUESTS row 174).

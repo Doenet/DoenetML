@@ -638,6 +638,28 @@ impl Emit<'_> {
         }
         self.x.components.prop_base = prop_base;
         self.x.components.prop_cells = prop_cells;
+        // The echoes planned in ports of no table, which the view reads
+        // by component (ADR 0124).
+        let echoes = &self.x.compiled.plans.echoes;
+        if !echoes.is_empty() {
+            let nodes: crate::fx::HashSet<NodeId> = echoes.keys().map(|&(n, _)| n).collect();
+            let slots = self.x.slots();
+            let mut echo_cells = crate::fx::HashMap::default();
+            for c in CompIdx::below(n_comps) {
+                let node = self.x.components.dast_node[c.index()];
+                if !nodes.contains(&node) {
+                    continue;
+                }
+                let ty = self.x.components.component_type[c.index()];
+                for (op, _) in crate::components::derived::echoes_of(ty) {
+                    if let Some(&port) = echoes.get(&(node, op)) {
+                        let cell = slot_to_cell[slots.slot(c, port.index()).index()];
+                        echo_cells.insert((c, op), cell);
+                    }
+                }
+            }
+            self.x.components.echo_cells = echo_cells;
+        }
         // The next session: this build's scopes and what is still parked;
         // the value store is shared, since the build only read it.
         let session = Session {

@@ -61,7 +61,9 @@ every document.
    `math_expressions::simplify`d as the current core's `.simplify()`,
    and stored, a new symbolic number of a new expression, never an
    input's bits. The engine keeps one handle per distinct expression,
-   so repeated values reuse theirs. Arithmetic a `<number>` computes
+   so repeated values reuse theirs: a long run of changes over the same
+   values doesn't grow it, and each new value is one expression, never
+   reclaimed (`tests/symbolic_growth.rs`). Arithmetic a `<number>` computes
    stays NaN, as the current core's `<number>` of a math is.
    A pair run backward (a drag of a vector) leaves a symbolic coordinate
    as it is: a symbolic number asked for counts as not asked, and an

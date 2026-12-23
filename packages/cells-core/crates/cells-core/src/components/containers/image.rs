@@ -126,7 +126,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         rotate: Wire::attr(attr::rotate, attrs.rotate)
             .unwrap_or_else(|| Wire::given_by(attr::rotate, 0.0)),
         source,
-        aspectRatio: Wire::attr(attr::aspectRatio, attrs.aspectRatio).unwrap_or_else(Wire::absent),
+        // Not written, a blank a write can set and clear (#4555), as the
+        // current core's: an input bound to it gives it a value.
+        aspectRatio: Wire::attr(attr::aspectRatio, attrs.aspectRatio)
+            .unwrap_or_else(|| Wire::given_by(attr::aspectRatio, crate::program::MISSING)),
         licenseNames: license_list(ctx, "licenseNames")?,
         licenseUrls: license_list(ctx, "licenseUrls")?,
     });

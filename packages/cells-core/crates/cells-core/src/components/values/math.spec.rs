@@ -27,6 +27,23 @@ spec! {
         expect { "mp.expr" = "3 x y", "ms.expr" = "2 x", "raw.expr" = "x * 3 y" }
     }
 
+    // #2984: a setting a reference names reads the type's default where
+    // nothing gives it, as the current core's; a sole child's still
+    // holds (`<math>$w</math>`).
+    case "a display setting not given reads as its type's default" {
+        doenet r#"<math name="b">x</math><mathInput name="mi"/><round name="r">1.234</round>
+                  <math name="e" displayDecimals="4">x</math>
+                  <math name="w" displayDigits="5">1.23456789</math><math name="c">$w</math>
+                  <number name="d1">$b.displayDigits</number><number name="d2">$b.displayDecimals</number>
+                  <number name="d3">$b.displaySmallAsZero</number><number name="d4">$mi.displayDigits</number>
+                  <number name="d5">$mi.displaySmallAsZero</number><number name="d6">$r.displayDigits</number>
+                  <number name="d7">$e.displayDigits</number><number name="d8">$c.displayDigits</number>"#;
+        expect {
+            "d1.value" = 3, "d2.value" = 2, "d3.value" = 1e-14, "d4.value" = 10,
+            "d5.value" = 0, "d6.value" = 14, "d7.value" = 3, "d8.value" = 5,
+        }
+    }
+
     case "the minus sign is a minus" {
         doenet r#"<number name="n">−2+5</number><math name="m">x−1</math><number name="v">$m</number>"#;
         expect { "n.value" = 3 }

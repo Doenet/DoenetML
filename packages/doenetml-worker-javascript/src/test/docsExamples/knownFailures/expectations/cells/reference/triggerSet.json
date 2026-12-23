@@ -1,9 +1,4 @@
 {
-    "reference/triggerSet.mdx#46aa0b040a": {
-        "ref": "#2984",
-        "reason": "no label property from labelIsName",
-        "fails": ["after the load: $changeStuff.label is"]
-    },
     "reference/triggerSet.mdx#8ca10dafb1": {
         "ref": "#4102, #2983",
         "reason": "a line's equation has no value and can never take a change, and a circle has no styleNumber property; and its styleNumber, now read, can't take an updateValue's change (doenet-w0223)",
@@ -25,15 +20,6 @@
             "after step 1 (click): shows",
             "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,5)\\\"\"",
             "unexpected info doenet-w0223 at \"<updateValue \\n      target=\\\"$circ.styleNumber\\\" \\n      newValue=\\\"$circ.styleNumber + 1\\\"\\n    />\""
-        ]
-    },
-    "reference/triggerSet.mdx#ce15d44aab": {
-        "ref": "#4110",
-        "reason": "anchor is an unsupported attribute on a triggerSet: an error box, and no anchor property",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$trigger.anchor\"",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,5)\\\"\""
         ]
     },
     "reference/triggerSet.mdx#fd2c036658": {

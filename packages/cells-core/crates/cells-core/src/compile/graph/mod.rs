@@ -862,6 +862,11 @@ impl<'c> Stamp<'c> {
         while let Some((c, in_graph, sticky)) = stack.pop() {
             let ty = self.component_type(c);
             match ty.renders() {
+                // One the view reads for its parent: placed, its parts not.
+                Renders::Never if ty.def().flags.read_by_view => {
+                    placed.insert(c, (true, sticky));
+                    continue;
+                }
                 Renders::Never => continue,
                 Renders::InGraph | Renders::InGraphAlone if !in_graph => {
                     if ty.def().flags.value_in_text {

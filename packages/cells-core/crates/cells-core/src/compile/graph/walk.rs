@@ -688,6 +688,41 @@ impl<'c> Stamp<'c> {
             }
             return (vec![Some(node)], label);
         }
+        // A number display setting a reference names (`$m.displayDigits`),
+        // where its referent leaves it not given,
+        // reads as the type's default, as the current core's (#2984). The
+        // settings a reader takes from a sole child or a function
+        // (`ref_setting`), a plan the compile spells, read it not given,
+        // to go on down the chain.
+        if let Some(RefProp {
+            of,
+            sel: PropSel::At(PropAt::Position(i)),
+        }) = prop
+            && !self.c.plans.refs[p.index()].is_spelled()
+            && self.c.plans.refs[p.index()].entries.is_empty()
+            && let Some(default) = crate::components::display_default(of, i)
+        {
+            // An absent setting (none written, none taken) has no node:
+            // on a component, the default itself.
+            let on_component = matches!(at, At::Comp(_));
+            let (nodes, label) = self.targets_of(at, prop, label, t, expected);
+            let nodes = nodes
+                .into_iter()
+                .map(|n| {
+                    let d = self.constant(default);
+                    match n {
+                        Some(n) => {
+                            let s = self.op(t, OpSpec::NanTo, vec![n, d]);
+                            self.label(s, n, &label);
+                            Some(s)
+                        }
+                        None if on_component => Some(d),
+                        None => None,
+                    }
+                })
+                .collect();
+            return (nodes, Label::new());
+        }
         let entries = &self.c.plans.refs[p.index()].entries;
         if entries.is_empty() || matches!(at, At::Missing) {
             return self.targets_of(at, prop, label, t, expected);

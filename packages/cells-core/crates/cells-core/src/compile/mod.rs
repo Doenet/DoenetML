@@ -894,6 +894,45 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
             break;
         }
     }
+    // A position against an anchor, or whether a drag moves what is
+    // drawn there, written as a reference (`positionFromAnchor="$pos"`,
+    // `draggable="$d"`) is drawn as its echo holds it, which the view
+    // reads: written so, it is read.
+    let referenced = |name: &str| {
+        (0..dast.len())
+            .map(crate::dast::NodeId::from_index)
+            .any(|n| {
+                dast.kind(n) == crate::dast::NodeKind::Element
+                    && dast.attr_peek(n, name).is_some_and(|a| {
+                        dast.attr_children(a)
+                            .iter()
+                            .any(|&k| dast.kind(k) == crate::dast::NodeKind::Macro)
+                    })
+            })
+    };
+    for setting in ["positionFromAnchor", "draggable"] {
+        if let Some(&name) = all.iter().find(|&&a| a == setting)
+            && !read.contains(&name)
+            && referenced(name)
+        {
+            read.push(name);
+        }
+    }
+    // What the view reads for its parent (a short description) is its
+    // children's text, an `<m>`'s or a math's (CORE-REQUESTS row 181).
+    let by_view = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            dast.kind(n) == crate::dast::NodeKind::Element
+                && ComponentType::from_tag(dast.str(n))
+                    .is_some_and(|ty| ty.def().flags.read_by_view)
+        });
+    if by_view
+        && let Some(&name) = all.iter().find(|&&a| a == "text")
+        && !read.contains(&name)
+    {
+        read.push(name);
+    }
     // A sort by a prop compares each component's prop of that name (a
     // sort of paragraphs by their `text`, LISTS-2.5).
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
