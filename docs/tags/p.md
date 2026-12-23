@@ -24,13 +24,6 @@ expect: { shows: "One two 3 four [] six Five" }
 name: a paragraph's text is its content's text
 doenetML: <p name="p1">Hello <em>there</em></p><p>[$p1.text]</p>
 expect: { shows: "Hello there [Hello there]" }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "a <p> has no text property: an error at the reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$p1.text"'
 ```
 
 ```yaml case

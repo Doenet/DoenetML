@@ -7,13 +7,16 @@
     "compilerOptions": {
         "composite": false,
         "incremental": false,
-        "noEmit": true
+        "noEmit": true,
+        // The tests use `Array.prototype.at`.
+        "lib": ["ES2022", "DOM", "DOM.Iterable"]
     },
     "include": [
         "**/*.test.*ts",
+        "**/*.test.tsx",
         "../src/**/*.ts",
         "../src/**/*.tsx",
         "./**/*.ts",
-        "react-to-xast.test.tsx"
+        "./**/*.tsx"
     ]
 }

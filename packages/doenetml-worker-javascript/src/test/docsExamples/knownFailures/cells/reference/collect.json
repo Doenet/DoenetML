@@ -1,0 +1,22 @@
+{
+    "reference/collect.mdx#072c6f0eb2": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'c' has no prop 'radius'"
+    },
+    "reference/collect.mdx#40f693b6eb": {
+        "ref": "#3015",
+        "reason": "cells-uncopyable-type: cannot copy a <collect>"
+    },
+    "reference/collect.mdx#5190814fcb": {
+        "ref": "#3015",
+        "reason": "cells-uncopyable-type: cannot copy a <collect>"
+    },
+    "reference/collect.mdx#6773163b59": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/collect.mdx#f6d58b6179": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it"
+    }
+}

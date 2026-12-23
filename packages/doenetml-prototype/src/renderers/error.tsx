@@ -1,37 +1,79 @@
 import React from "react";
 import type { DastError } from "@doenet/parser";
+import { useT } from "../i18n";
 import "./error.css";
 
-/** An error as a box, inline so that it can stand in a paragraph in place
- * of what it is about, and the children an error that keeps them shows
- * after its message; one with no message of its own shows only those. */
+/** `DoenetViewer`'s error box (`_error.tsx`'s `ErrorMessageBox`). */
+const ERROR_STYLE: React.CSSProperties = {
+    backgroundColor: "var(--lightRed)",
+    color: "var(--canvasText)",
+    textAlign: "center",
+    borderWidth: 3,
+    borderStyle: "solid",
+    borderColor: "var(--mainRed)",
+};
+
+/** An error as `DoenetViewer` draws it: a box with its message and the
+ * source line it was found on, then the children an error that keeps them
+ * shows; one with no message of its own shows only those. A warning (a
+ * change the core refused, the document unchanged, #3042) is the
+ * prototype's own: an inline box, announced politely. */
 export function DastErrorComponent({
     errorNode,
     children,
+    htmlId,
 }: {
     errorNode: DastError;
     children?: React.ReactNode;
+    /** The box's id, on its outer `div` as `DoenetViewer` puts it. */
+    htmlId?: string;
 }) {
-    // A warning (a change the core refused, the document unchanged) is
-    // shown as one, and announced politely.
-    const warning = errorNode.error_type === "warning";
-    const className = warning ? "dast-error dast-warning" : "dast-error";
-    const role = warning ? "status" : "alert";
-    if (!children) {
+    const t = useT();
+    if (errorNode.error_type === "warning") {
         return (
-            <span className={className} role={role}>
-                {errorNode.message}
-            </span>
+            <>
+                <span className="dast-error dast-warning" role="status">
+                    {errorNode.message}
+                </span>
+                {children}
+            </>
+        );
+    }
+    if (!errorNode.message) {
+        return <>{children}</>;
+    }
+    const start = errorNode.position?.start?.line;
+    const end = errorNode.position?.end?.line ?? start;
+    let found: string | null = null;
+    if (start != null) {
+        const args = {
+            span: start === end ? "line" : "lines",
+            startLine: String(start),
+            endLine: String(end),
+        };
+        found = t(
+            "error-found-at",
+            args,
+            start === end
+                ? `Found on line ${start}.`
+                : `Found on lines ${start}–${end}.`,
         );
     }
     return (
-        <>
-            {errorNode.message ? (
-                <span className={className} role={role}>
-                    {errorNode.message}
-                </span>
-            ) : null}
+        <div id={htmlId}>
+            {/* No class, as `DoenetViewer`'s; marked for tests and styles
+                by a data attribute, which changes nothing it draws. */}
+            <div data-doenet-error="" style={ERROR_STYLE}>
+                <b>{t("error-heading", undefined, "Error")}</b>
+                {`: ${errorNode.message}`}
+                {found != null ? (
+                    <>
+                        <br />
+                        <em>{found}</em>
+                    </>
+                ) : null}
+            </div>
             {children}
-        </>
+        </div>
     );
 }

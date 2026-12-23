@@ -129,7 +129,30 @@ describe("a graph object's label", () => {
         expect(labelPlacement("line", "lowerright")).toMatchObject({
             position: "lrt",
         });
+        // A curve's, as DoenetViewer's curve renderer: at its upper right
+        // by default, anchored at its right.
+        expect(labelPlacement("curve", undefined)).toMatchObject({
+            position: "urt",
+            offset: [-5, -10],
+            anchorX: "right",
+        });
+        expect(labelPlacement("curve", "lowerLeft")).toMatchObject({
+            position: "llft",
+            offset: [5, 10],
+            anchorX: "left",
+        });
         expect(labelPlacement("shape", "anything").position).toBeUndefined();
+    });
+
+    test("a circle's or region's sits at JSXGraph's label offset, a polygon's at none", () => {
+        // DoenetViewer leaves JSXGraph's offsets: [10, 10] for a circle and
+        // a curve, 0 for a polygon and an angle.
+        expect(labelPlacement("outline", undefined)).toEqual({
+            offset: [10, 10],
+            anchorX: "left",
+            anchorY: "middle",
+        });
+        expect(labelPlacement("shape", undefined).offset).toEqual([0, 0]);
     });
 });
 

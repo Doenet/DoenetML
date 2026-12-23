@@ -1,0 +1,22 @@
+{
+    "reference/triggerSet.mdx#522806ed1a": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
+    },
+    "reference/triggerSet.mdx#8ca10dafb1": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
+    },
+    "reference/triggerSet.mdx#c8f77e57e2": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
+    },
+    "reference/triggerSet.mdx#ce15d44aab": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
+    },
+    "reference/triggerSet.mdx#fd2c036658": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
+    }
+}

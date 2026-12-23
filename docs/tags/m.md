@@ -34,15 +34,6 @@ expect: { shows: "3 4 5 \\div 2, \\frac{1}{2} \\approx 0.5, 50\\% \\mathrm{kg}, 
 name: latex is the LaTeX drawn, and text its text
 doenetML: <m name="a">\frac{1}{2} \cdot 50\%</m><m name="b">x^2+y</m><p>{$a.latex} {$b.latex} {$b.text}</p>
 expect: { shows: "\\frac{1}{2} 50\\% x^2+y {\\frac{1}{2} \\cdot 50\\%} {x^2+y} {x² + y}" }
-expectedFailures:
-    cells:
-        ref: "#4266"
-        reason: "an m has no latex or text property: an error box at each reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.text"'
 ```
 
 ```yaml case
@@ -210,21 +201,6 @@ expect:
         - { ref: $e.text, value: β s }
         - { ref: $dl, value: "\\notag \\beta s" }
         - { ref: $d.text, value: β s }
-expectedFailures:
-    cells:
-        ref: "#4266"
-        reason: "an m, an me and an md have no latex or text property: an error box at each reference"
-        fails:
-            - "after the load: shows"
-            - "after the load: $al is"
-            - "after the load: $a.text is"
-            - "after the load: $el is"
-            - "after the load: $e.text is"
-            - "after the load: $dl is"
-            - "after the load: $d.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.latex"'
 ```
 
 ```yaml case
@@ -289,41 +265,18 @@ doenetML: <m name="a">x = <mathInput name="mi"/></m><p>{$a.latex}</p>
 expect: { shows: "x = ＿ {x = \\underline{\\hspace{2em}}}" }
 steps:
     - { do: typeMath, name: mi, value: "5", expect: { shows: "x = 5 {x = 5}" } }
-expectedFailures:
-    cells:
-        ref: "#4266"
-        reason: "an m has no latex property: an error box at the reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$a.latex"'
 ```
 
 ```yaml case
 name: the latex holds a reference's value and a prefilled input's value
 doenetML: <number name="n">3</number><m name="a">x = $n</m><m name="b">y = <textInput name="ti" prefill="abc"/></m><p>{$a.latex} {$b.latex}</p>
 expect: { shows: "3 x = 3 y = abc {x = 3} {y = abc}" }
-expectedFailures:
-    cells:
-        ref: "#4266"
-        reason: "an m has no latex property: an error box at each reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.latex"'
 ```
 
 ```yaml case
 name: an empty text input is a blank too
 doenetML: <m>x = <textInput/> + 3</m>
 expect: { shows: "x = ＿ + 3" }
-expectedFailures:
-    cells:
-        ref: "#4272"
-        reason: "the empty text input leaves \\text{} instead of a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -333,17 +286,6 @@ expect: { shows: "y = ＿x = ＿ + 3 {x = \\underline{\\hspace{2em}} + 3}" }
 steps:
     - { do: typeText, name: ti, value: "abc", expect: { shows: "y = abcx = ＿ + 3 {x = \\underline{\\hspace{2em}} + 3}" } }
     - { do: typeText, name: tb, value: "y^2", expect: { shows: "y = abcx = y^2 + 3 {x = y^2 + 3}" } }
-expectedFailures:
-    cells:
-        ref: "#4272, #4266"
-        reason: "the empty text input leaves \\text{}, and the filled one is wrapped in \\text{} (#4272); an m has no latex property: an error box at the reference (#4266)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$b.latex"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$b.latex"'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$b.latex"'
 ```
 
 ```yaml case
@@ -352,15 +294,6 @@ doenetML: <m name="a">x = <mathInput name="mi"/></m><p>{$a.latex}</p>
 expect: { shows: "x = ＿ {x = \\underline{\\hspace{2em}}}" }
 steps:
     - { do: typeMath, name: mi, value: "\\sqrt{2}", expect: { shows: "x = \\sqrt{2} {x = \\sqrt{2}}" } }
-expectedFailures:
-    cells:
-        ref: "#4266"
-        reason: "an m has no latex property: an error box at the reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$a.latex"'
 ```
 
 ```yaml case

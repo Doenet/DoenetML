@@ -31,6 +31,7 @@ mod list_items;
 mod load;
 mod outputs;
 mod paths;
+pub use paths::RootPath;
 mod request;
 mod sections;
 mod state;
@@ -126,6 +127,9 @@ pub struct Built {
     interactive: Vec<u64>,
     /// One bit per interactive cell whose requests are refused.
     refused: Vec<u64>,
+    /// Each interactive cell of a component that may be disabled, with
+    /// that component's `disabled` cell, by cell (ADR 0122).
+    disabled_by: Vec<(CellIdx, CellIdx)>,
     /// Which cells the document computes.
     live: crate::build::Live,
     /// The components something other than a student presses (ADR 0042),
@@ -155,6 +159,9 @@ impl std::ops::Deref for Document {
 pub struct Loaded {
     /// The source's literal attributes, for a renderer.
     pub literal_attrs: Arc<crate::dast::LiteralAttrs>,
+    /// The answers whose implicit input takes a list (ANSWERS-1.8), by
+    /// node.
+    pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
     /// The document as compiled at load, which every rebuild stamps. Kept
     /// only by a document with a repeat, since one without never rebuilds.
     pub compiled: Option<Arc<crate::compile::Compiled>>,
@@ -228,6 +235,7 @@ impl Built {
             sticky: Vec::new(),
             interactive: Vec::new(),
             refused: Vec::new(),
+            disabled_by: Vec::new(),
             live,
             pressed: Vec::new(),
             watches: std::sync::OnceLock::new(),
@@ -237,6 +245,7 @@ impl Built {
         built.sticky = built.sticky_tables();
         built.interactive = built.interactive_bits();
         built.refused = built.refused_bits();
+        built.disabled_by = built.disabled_inputs();
         built.pressed = built.pressed_components();
         built
     }
@@ -313,6 +322,7 @@ impl Loaded {
     pub(crate) fn of(compiled: Arc<crate::compile::Compiled>) -> Self {
         Loaded {
             literal_attrs: Arc::default(),
+            list_answers: compiled.plans.list_answers.clone(),
             keys: compiled.plans.keys.clone(),
             structural_depth: compiled.plans.structural_depth,
             version: compiled.plans.version,
@@ -330,7 +340,11 @@ impl Loaded {
                     .collect(),
             ),
             source_docs: compiled.dast.source_docs().to_vec(),
-            compiled: compiled.plans.has_repeats().then_some(compiled),
+            // Kept to build again: a count may change, or a reload may
+            // bring back the seed its free samplers drew from (#3908).
+            compiled: (compiled.plans.has_repeats()
+                || !compiled.plans.variants.free_draws.is_empty())
+            .then_some(compiled),
         }
     }
 }
@@ -387,9 +401,7 @@ impl Document {
         input: CompIdx,
         text: &str,
     ) -> std::result::Result<f64, String> {
-        let list = self
-            .attr_text(input, "list")
-            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"));
+        let list = self.takes_list(input);
         let keep = !self.splits_symbols(input);
         if keep && !list {
             if crate::components::one_value::comma_outside_brackets(text) {
@@ -430,10 +442,15 @@ impl Document {
             doc.attr_text(input, name)
                 .map(|v| v.split_whitespace().map(str::to_string).collect::<Vec<_>>())
         };
-        let list = self
-            .attr_text(input, "list")
-            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"));
-        let scientific = flag(self, "parseScientificNotation");
+        let list = self.takes_list(input);
+        // Its own `parseScientificNotation`, else its answer's (#2986).
+        let scientific = match self.attr_text(input, "parseScientificNotation") {
+            Some(_) => flag(self, "parseScientificNotation"),
+            None => std::iter::successors(self.parent(input), |&p| self.parent(p))
+                .find(|&p| self.component_type(p).takes_submissions())
+                .and_then(|a| self.attr_text(a, "parseScientificNotation"))
+                .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false")),
+        };
         let removed =
             latex_input::remove_strings(latex, &words(self, "removeStrings").unwrap_or_default());
         let normalized = latex_input::normalize(&removed, flag(self, "unionFromU"));
@@ -452,6 +469,24 @@ impl Document {
             ));
         }
         Ok(h.to_value())
+    }
+
+    /// Whether math input `input` takes a list (LISTS-1.7): a `<mathInput
+    /// list>`, or the input an answer whose content is a list made
+    /// (ANSWERS-1.8).
+    pub fn takes_list(&self, input: CompIdx) -> bool {
+        if self
+            .attr_text(input, "list")
+            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
+        {
+            return true;
+        }
+        self.components.dast_node[input.index()] == crate::dast::NodeId::NONE
+            && self.parent(input).is_some_and(|a| {
+                self.loaded
+                    .list_answers
+                    .contains(&self.components.dast_node[a.index()])
+            })
     }
 
     /// Whether what is typed into math input `input` has its multi-letter
@@ -538,6 +573,20 @@ impl Document {
         }
     }
 
+    /// The expression math cell `cell` holds as a saved state keeps it
+    /// ([`crate::sym::Engine::saved_form`]): its text, or its tree where
+    /// text can't say it; `scratch` reads the text back.
+    pub(crate) fn saved_math(
+        &self,
+        cell: CellIdx,
+        scratch: &mut crate::sym::Engine,
+    ) -> serde_json::Value {
+        match self.math_at(cell) {
+            MathAt::Expr(h) => self.math.engine.saved_form(h, scratch),
+            _ => serde_json::Value::String(self.math_text(cell)),
+        }
+    }
+
     /// The expression a math cell holds, as text; empty when blank, `＿` when
     /// missing.
     pub fn math_text(&self, cell: CellIdx) -> String {
@@ -586,6 +635,16 @@ impl Document {
             MathAt::Missing => crate::document::table::BLANK.into(),
             MathAt::Nothing => String::new(),
             MathAt::Expr(h) => self.math.engine.display_text(h, display),
+        }
+    }
+
+    /// [`Self::display_text`], its scripts written with `_` and `^`: what
+    /// a math input's box shows of a value (#3630).
+    pub fn display_plain_text(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
+        match self.math_at(cell) {
+            MathAt::Missing => crate::document::table::BLANK.into(),
+            MathAt::Nothing => String::new(),
+            MathAt::Expr(h) => self.math.engine.display_plain_text(h, display),
         }
     }
 

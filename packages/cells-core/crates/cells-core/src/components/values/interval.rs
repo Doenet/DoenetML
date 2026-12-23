@@ -20,6 +20,18 @@ component! {
         // Set by the builder from its children, as a math's are.
         expr: children { rendered, expr_of: expr },
         value: children { rendered, expr_of: expr },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        format: echo_choice(&["text", "latex"]),
+        simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+        expand: echo("false"),
+        renderMode: echo_choice(&["inline", "display"]),
+        createVectors: echo("false"),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        displayBlanks: echo("true"),
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         ..anchor
     }
     attributes {

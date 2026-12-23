@@ -110,7 +110,11 @@ Object.assign(globalThis, ConvertFunctions);
  * file has tests. They compete for the same thread from then on, and the tests at the
  * end of a file slow down until they run out of time.
  */
-let converter: ConvertFunctions.DoenetMLToPretext | undefined;
+const converters: Partial<
+    Record<"cells" | "javascript", ConvertFunctions.DoenetMLToPretext>
+> = {};
 
-(globalThis as any).sharedConverter = () =>
-    (converter ??= new ConvertFunctions.DoenetMLToPretext());
+/** One shared converter per core (`RunThroughCore`'s `core`). */
+(globalThis as any).sharedConverter = (
+    core: "cells" | "javascript" = "cells",
+) => (converters[core] ??= new ConvertFunctions.DoenetMLToPretext({ core }));

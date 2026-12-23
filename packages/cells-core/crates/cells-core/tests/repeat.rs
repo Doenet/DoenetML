@@ -132,9 +132,10 @@ fn a_forward_lag_is_a_cycle_and_a_dynamic_index_is_rejected() {
     cells_core::testing::test_utils::load_cycle(
         r#"<repeatForSequence name="r" length="2" indexName="i"><number name="x">-$r[$i+1].y</number><number name="y">-$r[$i-1].x</number></repeatForSequence>"#,
     );
-    // A cell plus a literal is no index the core plans.
+    // A cell subtracted is no index the core plans (a sum is, row 8 of
+    // the viewer's core requests).
     let (code, m) = load_error(
-        r#"<numberInput name="k" value="1"/><point name="p" x="3" y="4"/><number>$p[$k+1]</number>"#,
+        r#"<numberInput name="k" value="1"/><point name="p" x="3" y="4"/><number>$p[2-$k]</number>"#,
     );
     assert_eq!(code, "cells-dynamic-index", "{m}");
 }
@@ -516,5 +517,20 @@ fn a_component_a_cell_chooses_reads_as_its_value() {
     let cell = doc.cell("n", "expr").unwrap();
     doc.request(&[Request { cell, value: h }]);
     assert_eq!(doc.rendered_text(p), "c!");
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// A repeat over a collect of inputs (`<repeat for="$c">`): each
+/// iteration's stand-in reads its input's props through the collect, where
+/// the walk names no one element, and holds a text prop (a `label`) as a
+/// text, as its type declares (CORE-REQUESTS row 25).
+#[test]
+fn a_repeat_over_a_collect_of_inputs_holds_their_texts_as_texts() {
+    let doc = load(
+        r#"<repeatForSequence length="2" valueName="i" name="r"><mathInput name="v" prefill="$i"/></repeatForSequence>
+           <setup><collect from="$r" componentType="mathInput" name="c"/></setup>
+           <repeat for="$c" valueName="input" name="q"><math>$input.value</math></repeat>"#,
+    )
+    .unwrap();
     assert_eq!(reference::check(&doc), None);
 }

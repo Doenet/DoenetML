@@ -366,15 +366,6 @@ expect:
     references:
         - { ref: $a.renderAsMath, value: true }
         - { ref: $b.renderAsMath, value: false }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "renderAsMath is an unsupported attribute, and a number has no renderAsMath property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $a.renderAsMath is"
-            - "after the load: $b.renderAsMath is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number name=\"a\" renderAsMath'
 ```
 
 ## Properties
@@ -401,22 +392,6 @@ expect:
         - { ref: $n.math, value: 0.0000000000000050234 }
         - { ref: $m.text, value: "2.500" }
         - { ref: $z.text, value: "NaN" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a number has no text, latex or math property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $n.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$n.latex"'
-            - "after the load: $n.math is"
-            - "after the load: $m.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.latex"'
-            - "after the load: $z.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$n.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$n.math"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.math"'
 ```
 
 ## When it has no number
@@ -461,19 +436,6 @@ expectedFailures:
         reason: "a number computed from a blank input is NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2987"
-        reason: "valueOnNaN is an unsupported attribute"
-        fails:
-            - "after the load: shows"
-            - "after the load: $a is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<number'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<number'
 ```
 
 ```yaml case
@@ -489,13 +451,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<number valueOnNaN=\"7\">8/</number>"'
-    cells:
-        ref: "#2987"
-        reason: "valueOnNaN is an unsupported attribute: a blank"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"7\">8/</number>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"7\">8/2</number>"'
 ```
 
 ```yaml case
@@ -519,14 +474,10 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
     cells:
         ref: "#2987"
-        reason: "valueOnNaN is an unsupported attribute: NaN, and the input is empty"
+        reason: "a number with no children takes no change: the input snaps back to 5"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number name=\"n\"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number name=\"n\"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<number name=\"n\"'
 ```
 
 ```yaml case
@@ -543,23 +494,12 @@ expectedFailures:
         ref: "#2987, #3821"
         reason: "valueOnNaN is an unsupported attribute, and an entry doesn't reach a number written inside"
         fails:
-            - "after the load: p shows"
-            - "after the load: mo shows"
-            - "after the load: mi shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number name=\"o\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"5\"/>"'
             - "after step 1 (typeMath): p shows"
             - "after step 1 (typeMath): mn shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number name=\"o\"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"5\"/>"'
             - "after step 2 (typeMath): p shows"
             - "after step 2 (typeMath): mo shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<number name=\"o\"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"5\"/>"'
             - "after step 3 (typeMath): p shows"
             - "after step 3 (typeMath): mi shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<number name=\"o\"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"5\"/>"'
 ```
 
 ```yaml case
@@ -567,13 +507,6 @@ name: a counted boolean added to a letter is no number, replaced by valueOnNaN
 principle: number.content
 doenetML: <setup><boolean name="b">true</boolean></setup><p><number convertBoolean>$b+y</number>|<number convertBoolean valueOnNaN="9">$b+y</number></p>
 expect: { shows: "NaN|9" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "valueOnNaN is an unsupported attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number convertBoolean valueOnNaN=\"9\">$b+y</number>"'
 ```
 
 ### number.convert-boolean: a number that counts one boolean writes 1 or 0 back as true or false
@@ -727,11 +660,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3508"
-        reason: "a number's anchor, positionFromAnchor and draggable have no value"
+        reason: "a number's anchor and draggable have no value"
         fails:
             - "after the load: $n.anchor is"
             - "after the load: $k.anchor is"
-            - "after the load: $n.positionFromAnchor is"
             - "after the load: $n.draggable is"
             - "after the load: $k.draggable is"
             - "after the load: $i.anchor is"

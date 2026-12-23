@@ -473,6 +473,13 @@ section's planner reads its name and title template there. The
 diagnostics and the version comparison are about the source and plan
 without them, and a locale change is a new load.
 
+`HostSettings` also holds the host's `showCorrectness` flag
+(`LoadOptions::show_correctness`, decided 2026-12-21): with it false, no
+answer or container shows correctness, whatever its author writes, and a
+reference to `showCorrectness` reads false (answer.show-correctness). The
+diagnostics and the version comparison plan without it too, and a change
+of the flag is a new load.
+
 ## Amendment: a compile is not kept across loads, 2026-12-15
 
 For a short time each source's compile was kept for its next load in

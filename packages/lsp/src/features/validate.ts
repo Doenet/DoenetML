@@ -20,7 +20,8 @@ import {
 } from "@doenet/lsp-tools";
 import { doenetSchema } from "@doenet/static-assets/schema";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import { getRustCore } from "../rust-core";
+import { getRustCore, type SpawnedRustCore } from "../rust-core";
+import { getCellsResolver } from "../cells-core";
 
 const TAKES_INDEX_COMPONENT_TYPES: ReadonlySet<string> = new Set(
     doenetSchema.elements
@@ -120,9 +121,29 @@ export function addValidationSupport(
             info.rustState = "initializing";
             const capturedInfo = info;
             capturedInfo.rustReady = (async () => {
-                let spawned: Awaited<ReturnType<typeof getRustCore>> = null;
+                let spawned: SpawnedRustCore | null = null;
                 try {
-                    spawned = await getRustCore(config.doenetWorkerUrl);
+                    // The cells core, through the core API, when the host
+                    // gives its WebAssembly; otherwise the worker of
+                    // `doenetWorkerUrl`.
+                    if (config.cellsWasmUrl) {
+                        const resolver = await getCellsResolver(
+                            config.cellsWasmUrl,
+                        );
+                        if (resolver) {
+                            spawned = {
+                                core: resolver,
+                                terminate: () => resolver.dispose(),
+                            };
+                            capturedInfo.coreDiagnostics = () =>
+                                resolver.analyzedSource() ===
+                                capturedInfo.autoCompleter.sourceObj.source
+                                    ? resolver.diagnostics()
+                                    : [];
+                        }
+                    } else {
+                        spawned = await getRustCore(config.doenetWorkerUrl);
+                    }
                     const currentInfo = documentInfo.get(uri);
                     // Document was closed (or replaced) while we were spawning
                     // the worker — release it and bail.
@@ -132,6 +153,7 @@ export function addValidationSupport(
                     }
                     if (!spawned) {
                         capturedInfo.rustState = "unavailable";
+                        capturedInfo.coreDiagnostics = undefined;
                         return;
                     }
                     // One adapter per document keeps rust-side state aligned
@@ -156,6 +178,7 @@ export function addValidationSupport(
                     }
                 } catch (error) {
                     spawned?.terminate();
+                    capturedInfo.coreDiagnostics = undefined;
                     console.warn(
                         "Rust autocomplete unavailable; completions disabled for this document.",
                         error,
@@ -176,6 +199,15 @@ export function addValidationSupport(
         // adapter logs and disables itself on a sync failure — so awaiting it
         // here just keeps the handler ordered.
         await rustSync;
+
+        // The cells core's diagnostics are of the source it last analyzed,
+        // which the sync just brought up to date: send them.
+        if (rustSync && info.coreDiagnostics) {
+            const latestDocument = documents.get(uri);
+            if (latestDocument) {
+                await validateTextDocument(latestDocument);
+            }
+        }
     });
 
     // Release per-document validation/autocomplete state when a document closes.
@@ -238,6 +270,34 @@ export function addValidationSupport(
 
         const schemaErrors = await info.autoCompleter.getSchemaViolations();
         diagnostics.push(...schemaErrors);
+
+        // What the cells core finds wrong with the source, as a load would
+        // report it: its errors and warnings. (Info and accessibility notes
+        // are the editor's to show, behind its own toggles.)
+        for (const record of info.coreDiagnostics?.() ?? []) {
+            if (record.type !== "error" && record.type !== "warning") {
+                continue;
+            }
+            diagnostics.push({
+                message: record.message,
+                severity:
+                    record.type === "error"
+                        ? DiagnosticSeverity.Error
+                        : DiagnosticSeverity.Warning,
+                range: {
+                    start: textDocument.positionAt(
+                        record.position?.start?.offset ?? 0,
+                    ),
+                    end: textDocument.positionAt(
+                        record.position?.end?.offset ?? 0,
+                    ),
+                },
+                ...(record.code === undefined ? {} : { code: record.code }),
+                ...(record.args === undefined
+                    ? {}
+                    : { data: { args: record.args } }),
+            });
+        }
 
         // Dedupe within each severity+range pair before sending. Two
         // records collapse when they agree on their message, or — for

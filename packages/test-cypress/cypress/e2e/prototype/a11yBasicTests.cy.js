@@ -5,9 +5,12 @@
  * `.doenet-document`, where `DoenetViewer`'s is `.doenet-viewer`. A case
  * that fails for a recorded reason is a known failure naming its issue.
  *
- * Not ported: the virtual keyboard case (the prototype has none, #2928),
- * the two DoenetEditor cases (the editor stays on DoenetViewer, #2919) and
- * the math input preview's error case, which reads the core's state.
+ * The math input preview's error case types the unparseable LaTeX the
+ * original sent with `callAction1`.
+ *
+ * The two DoenetEditor cases check that the editor is drawn, since the viewer
+ * alone passes axe: the runner draws the prototype's editor for showEditor
+ * (#2919).
  */
 import { knownFailure } from "./prototype";
 describe(
@@ -211,16 +214,12 @@ describe(
         // pass is what confirms the fieldset is still named for assistive technology
         // without one. The last list here puts an input in an `<li>`, the shape
         // where the `<legend>` was doing visible damage.
-        knownFailure(
-            "#3960",
-            "a choice input in a list item draws no label element",
-            "Lists",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("Lists", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
                     <ol>
                         <li>apple</li>
                         <li><p>banana</p></li>
@@ -254,22 +253,21 @@ describe(
                         </choiceInput></li>
                     </ol>
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get(".doenet-document").should("contain.text", "apple");
-                // Positively, so a stale id would fail here rather than make the
-                // `not.exist` below pass for the wrong reason.
-                cy.get("#ciInLi > div#ciInLi-label").should("exist");
-                cy.get("#ciInLi > legend").should("not.exist");
+            cy.get(".doenet-document").should("contain.text", "apple");
+            // Positively, so a stale id would fail here rather than make the
+            // `not.exist` below pass for the wrong reason.
+            cy.get("#ciInLi > div#ciInLi-label").should("exist");
+            cy.get("#ciInLi > legend").should("not.exist");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("Images", () => {
             cy.window().then(async (win) => {
@@ -544,16 +542,12 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2927",
-            "axe finds a serious violation on the prototype",
-            "answers with external labels",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("answers with external labels", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
         <p name="p"><label for="$a1">1+1=</label></p>
         <p><answer name="a1">2</answer></p>
 
@@ -609,18 +603,17 @@ describe(
         <p><answer name="a10" type="boolean">true</answer></p>
 
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#p").should("be.visible");
+            cy.get("#p").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("inputs with labels", () => {
             cy.window().then(async (win) => {
@@ -680,16 +673,12 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2927",
-            "axe finds serious violations on the prototype",
-            "inputs with external labels",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("inputs with external labels", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
         <p name="p"><label for="$mi">1+1=</label></p>
         <p><mathInput name="mi"/></p>
 
@@ -730,29 +719,24 @@ describe(
         <p><fractionInput name="frac"/></p>
 
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#p").should("be.visible");
+            cy.get("#p").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
-        knownFailure(
-            "#2927",
-            "axe finds serious violations on the prototype",
-            "inputs with descriptions",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("inputs with descriptions", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p name="p"><mathInput><shortDescription>1+1</shortDescription></mathInput></p>
     <p><textInput><shortDescription>hello</shortDescription></textInput></p>
     <p><textInput expanded><shortDescription>now</shortDescription></textInput></p>
@@ -789,29 +773,24 @@ describe(
     <p><fractionInput><shortDescription>A fraction</shortDescription></fractionInput></p>
 
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#p").should("be.visible");
+            cy.get("#p").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
-        knownFailure(
-            "#2927",
-            "axe finds a serious violation on the prototype",
-            "inline choice input menu with selected items",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("inline choice input menu with selected items", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p>
         <choiceInput inline name="ci1"><shortDescription>Favorite fruit</shortDescription>
             <choice>apple 
@@ -849,29 +828,28 @@ describe(
 
 
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get(`#ci1`).click();
-                getOpenInlineChoiceMenu().within(() => {
-                    cy.contains("apple").click({ force: true });
-                });
-                cy.get(`#ci1`).click();
+            cy.get(`#ci1`).click();
+            getOpenInlineChoiceMenu().within(() => {
+                cy.contains("apple").click({ force: true });
+            });
+            cy.get(`#ci1`).click();
 
-                // Hover over the banana option
-                getOpenInlineChoiceMenu()
-                    .contains("banana")
-                    .parent()
-                    .parent()
-                    .trigger("mouseover");
+            // Hover over the banana option
+            getOpenInlineChoiceMenu()
+                .contains("banana")
+                .parent()
+                .parent()
+                .trigger("mouseover");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("check work buttons", () => {
             cy.window().then(async (win) => {
@@ -966,16 +944,12 @@ describe(
             });
         });
 
-        knownFailure(
-            "#3350",
-            "a ref button doesn't show its target",
-            "refs",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("refs", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <problem name="prob1">
         <title>A problem</title>
 
@@ -988,18 +962,17 @@ describe(
         <p>See <ref to="$prob1" createButton> first problem</ref>.</p>
     </problem>
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#prob1").should("be.visible");
+            cy.get("#prob1").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("slider", () => {
             cy.window().then(async (win) => {
@@ -1164,36 +1137,28 @@ describe(
             });
         });
 
-        knownFailure(
-            "#3350",
-            "a footnote isn't drawn as DoenetViewer draws it",
-            "footnotes",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("footnotes", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p name="p">This is some text with a footnote.<footnote name="fn1">This is the footnote text.</footnote></p>
     <p>Another footnote here.<footnote>Second footnote text.</footnote></p>
   `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#p").should("be.visible");
-                cy.get("#fn1").click();
-                cy.get("#fn1").should(
-                    "contain.text",
-                    "This is the footnote text.",
+                    },
+                    "*",
                 );
+            });
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.get("#p").should("be.visible");
+            cy.get("#fn1").click();
+            cy.get("#fn1").should("contain.text", "This is the footnote text.");
+
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("pretzel", () => {
             cy.window().then(async (win) => {
@@ -1233,34 +1198,29 @@ describe(
             });
         });
 
-        knownFailure(
-            "#3349",
-            "the prototype has no matching",
-            "matching",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("matching", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <matching name="m">
         <label>Match each event with its year</label>
         <match><premise>Louisiana Purchase</premise><response>1803</response></match>
         <match><response>1776</response></match>
     </matching>
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#m").should("be.visible");
+            cy.get("#m").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         knownFailure(
             "#3349",
@@ -1315,65 +1275,57 @@ describe(
             },
         );
 
-        knownFailure(
-            "#3960",
-            "a feedback has no html id",
-            "feedback, solution, hint",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
-    <problem name="prob1">
-        <answer name="ans"><label>What is 2+2?</label>4</answer>
-        <feedback name="feedback1" condition="$ans = 4">Good job!</feedback>
-        <hint>Think about pairs.</hint>
-        <solution>The solution is 4 because 2 plus 2 equals 4.</solution>
-    </problem>
+        it("feedback, solution, hint", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+<problem name="prob1">
+    <answer name="ans"><label>What is 2+2?</label>4</answer>
+    <feedback name="feedback1" condition="$ans = 4">Good job!</feedback>
+    <hint>Think about pairs.</hint>
+    <solution>The solution is 4 because 2 plus 2 equals 4.</solution>
+</problem>
 
-    <problem name="prob2">
-        <answer name="ans2"><label>What is 3+3?</label>6</answer>
+<problem name="prob2">
+    <answer name="ans2"><label>What is 3+3?</label>6</answer>
 
-        <hint name="hint2">
-            <title>Clever hint</title>
-            <p>Remember your addition.</p>
-        </hint>
+    <hint name="hint2">
+        <title>Clever hint</title>
+        <p>Remember your addition.</p>
+    </hint>
 
-        <solution name="solution2">
-            <p>The solution is 6 because 3 plus 3 equals 6.</p>
-        </solution>
+    <solution name="solution2">
+        <p>The solution is 6 because 3 plus 3 equals 6.</p>
+    </solution>
 
-    </problem>
+</problem>
   `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#prob1").should("be.visible");
-
-                cy.get("#ans textarea").type("4{enter}", { force: true });
-
-                cy.get("#feedback1").should("contain.text", "Good job!");
-
-                cy.get("#hint2").click();
-                cy.get("#hint2").should(
-                    "contain.text",
-                    "Remember your addition.",
+                    },
+                    "*",
                 );
+            });
 
-                cy.get("#solution2").click();
-                cy.get("#solution2").should(
-                    "contain.text",
-                    "The solution is 6 because 3 plus 3 equals 6.",
-                );
+            cy.get("#prob1").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    // onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.get("#ans textarea").type("4{enter}", { force: true });
+
+            cy.get("#feedback1").should("contain.text", "Good job!");
+
+            cy.get("#hint2").click();
+            cy.get("#hint2").should("contain.text", "Remember your addition.");
+
+            cy.get("#solution2").click();
+            cy.get("#solution2").should(
+                "contain.text",
+                "The solution is 6 because 3 plus 3 equals 6.",
+            );
+
+            cy.checkAccessibility([".doenet-document"], {
+                // onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("sideBySide", () => {
             cy.window().then(async (win) => {
@@ -1462,50 +1414,41 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2927",
-            "axe finds a serious violation on the prototype",
-            "paginator",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
-    <paginatorControls paginator="$paginator1" />
-    <paginator name="paginator1">
-        <section name="section1">
-            <title>Section 1</title>
-            <p>Content of section 1.</p>
-        </section>
-        <section>
-            <title>Section 2</title>
-            <p>Content of section 2.</p>
-        </section>
-    </paginator>
-    `,
-                        },
-                        "*",
-                    );
-                });
+        it("paginator", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+<paginatorControls paginator="$paginator1" />
+<paginator name="paginator1">
+    <section name="section1">
+        <title>Section 1</title>
+        <p>Content of section 1.</p>
+    </section>
+    <section>
+        <title>Section 2</title>
+        <p>Content of section 2.</p>
+    </section>
+</paginator>
+`,
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#section1").should("contain.text", "Section 1");
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.get("#section1").should("contain.text", "Section 1");
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
-        knownFailure(
-            "#2927",
-            "axe finds a serious violation on the prototype",
-            "buttons",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("buttons", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <math name="x">0</math>
 
     <p name="p">
@@ -1517,18 +1460,17 @@ describe(
         <updateValue target="$x" newValue="$x+1" styleNumber="6"><label>Increment x</label></updateValue>
     </p>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#p").should("be.visible");
+            cy.get("#p").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("text color contrast", () => {
             cy.window().then(async (win) => {
@@ -1593,6 +1535,81 @@ describe(
             },
         );
 
+        it("DoenetEditor", () => {
+            cy.get("#testRunner_toggleControls").click();
+            cy.get("#testRunner_showEditor").click();
+            cy.wait(100);
+            cy.get("#testRunner_toggleControls").click();
+
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+        <title>Example Test Content</title>
+
+        <math name="x">5</math>
+        <p>The value of x is: $x.value </p>
+
+        <!-- Commented out -->
+
+        Invalid closing tag: </section>
+
+        Missing closing tag: <section>
+        <invalidTag />
+    `,
+                    },
+                    "*",
+                );
+            });
+
+            cy.get("#x").should("be.visible");
+            // the editor beside the viewer
+            cy.get(".cm-editor").should("be.visible");
+
+            cy.checkAccessibility(null, {
+                // onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
+
+        it("DoenetEditor - read only", () => {
+            cy.get("#testRunner_toggleControls").click();
+            cy.get("#testRunner_showEditor").click();
+            cy.get("#testRunner_readOnly").click();
+            cy.wait(100);
+            cy.get("#testRunner_toggleControls").click();
+
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+        <title>Example Test Content</title>
+
+        <math name="x">5</math>
+        <p>The value of x is: $x.value </p>
+
+        <!-- Commented out -->
+
+        Invalid closing tag: </section>
+
+        Missing closing tag: <section>
+        <invalidTag />
+    `,
+                    },
+                    "*",
+                );
+            });
+
+            cy.get("#x").should("be.visible");
+            // the editor beside the viewer
+            cy.get(".cm-editor").should("be.visible");
+
+            cy.checkAccessibility(null, {
+                // onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
+
         it("Inputs with labelPosition pass accessibility checks", () => {
             cy.window().then(async (win) => {
                 win.postMessage(
@@ -1644,6 +1661,65 @@ describe(
                     "be.visible",
                 );
                 cy.get("#mi-preview .MathJax").should("exist");
+
+                cy.checkAccessibility([".doenet-document"], {
+                    onlyWarnImpacts: ["moderate", "minor"],
+                });
+            },
+        );
+
+        it("Virtual keyboard passes accessibility tests", () => {
+            // Makes sure keyboard passes basic tests, like color contrast
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+<title>Let's test the keyboard</title>       
+<p name="p">Hello!</p>
+  `,
+                    },
+                    "*",
+                );
+            });
+
+            cy.get("#p").should("contain.text", "Hello!");
+
+            cy.checkAccessibility(null, {
+                // onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
+
+        knownFailure(
+            "#2928",
+            "the prototype math input has no preview",
+            "MathInput preview open with error message passes accessibility checks",
+            () => {
+                // The original sent the raw LaTeX `\frac{1` with `callAction1`;
+                // here a fraction with no denominator is typed.
+                cy.window().then(async (win) => {
+                    win.postMessage(
+                        {
+                            usePrototype: true,
+                            doenetML: `
+    <p><mathInput name="mi" showPreview /></p>
+                    `,
+                        },
+                        "*",
+                    );
+                });
+
+                cy.get("#mi textarea").type("1/", { force: true });
+
+                cy.wait(600);
+                cy.get("#mi [data-test='MathInput Preview']").should(
+                    "be.visible",
+                );
+                cy.get("#mi-preview .MathJax").should("not.exist");
+                cy.get("#mi-preview").should(
+                    "contain.text",
+                    "Invalid expression:",
+                );
 
                 cy.checkAccessibility([".doenet-document"], {
                     onlyWarnImpacts: ["moderate", "minor"],

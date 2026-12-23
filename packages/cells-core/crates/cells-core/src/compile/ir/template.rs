@@ -123,9 +123,28 @@ pub(crate) struct Elem {
     /// it, read as a reference to it is, and never among the children it
     /// draws.
     pub(crate) value: bool,
+    /// For a repeat rebuilt from another's DoenetML (COPIES-1.10: a copy of
+    /// a repeat, `copy="$r"` or a bare `$r`), that repeat's node: its body
+    /// is outlined from that node's children, and an attribute the element
+    /// does not write is read from it ([`Elem::attr_node`]). `NONE`
+    /// otherwise.
+    pub(crate) source: NodeId,
 }
 
 impl Elem {
+    /// The node attribute `attr` of the element is read from: its own,
+    /// unless it does not write it and it is rebuilt from a repeat's
+    /// DoenetML ([`Elem::source`]), then that repeat's.
+    pub(crate) fn attr_node(&self, dast: &Dast, attr: &str) -> NodeId {
+        if self.source != NodeId::NONE
+            && (self.node == NodeId::NONE || dast.attr_peek(self.node, attr).is_none())
+        {
+            self.source
+        } else {
+            self.node
+        }
+    }
+
     /// This element as its box: an `_error` element
     /// with its node and name, and no props, children, body or extend.
     pub(crate) fn as_box(&self) -> Elem {
@@ -138,6 +157,7 @@ impl Elem {
             extend: None,
             cloned: self.cloned,
             copy: self.copy,
+            source: self.source,
             planned_as: self.planned_as,
             body: Body::Plain,
             clones_pending: false,
@@ -191,6 +211,12 @@ pub(crate) struct ElemPlan {
     /// `<shuffle>` of components, which are its children, written or
     /// copied (LISTS-2.5).
     pub(crate) keeps_children: bool,
+    /// What a bare reference to it reads as, where its tag doesn't say:
+    /// an answer's submitted response, typed by its kind (#4016). With
+    /// `several_responses`, a bare reference is refused instead.
+    pub(crate) reads_as: Option<crate::components::ComponentType>,
+    /// An answer with more than one response (`doenet-e0102`).
+    pub(crate) several_responses: bool,
 }
 
 impl ElemPlan {
@@ -213,6 +239,8 @@ impl ElemPlan {
         links: Vec::new(),
         entry_elems: Vec::new(),
         keeps_children: false,
+        reads_as: None,
+        several_responses: false,
     };
 
     /// How many of the element's ports are public, for an element of
@@ -310,6 +338,10 @@ pub(crate) struct Outlined {
     /// The reference sites that stand in this template (a core API
     /// `showReference`, ADR 0120).
     pub(crate) sites: Vec<SiteEntry>,
+    /// The elements their parent supersedes (REFERENCES-1.7): of a child
+    /// it uses only one of, each but the last written. Read as if not
+    /// there by what reads that child (`$P.label`, a planner, the view).
+    pub(crate) superseded: std::collections::HashSet<ElemId>,
 }
 
 /// What boxing and planning make of a template's elements, parallel to

@@ -44,13 +44,6 @@ doenetML: <solution name="sol"><p>s</p></solution><p>[$sol.open]</p>
 expect: { shows: "[false]" }
 steps:
     - { do: open, name: sol, expect: { shows: "s [true]" } }
-expectedFailures:
-    cells:
-        ref: "#4085"
-        reason: "the open property shows as 0 or 1"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (open): shows"
 ```
 
 ```yaml case
@@ -63,14 +56,6 @@ expect:
 steps:
     - { do: open, name: sol, expect: { shows: "[true]", renders: { sol: { open: true } } } }
     - { do: close, name: sol, expect: { shows: "[false]", renders: { sol: { open: false } } } }
-expectedFailures:
-    cells:
-        ref: "#4085"
-        reason: "the open property shows as 0 or 1"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (open): shows"
-            - "after step 2 (close): shows"
 ```
 
 ### solution.display-mode: the host's display mode opens every solution, or draws none

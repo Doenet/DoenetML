@@ -201,6 +201,17 @@ pub(crate) fn operands_up_to(
 /// one instruction.
 pub(crate) const MAX_REDUCED: usize = (MAX_VEC_IN - 1) * (MAX_VEC_IN - 1);
 
+/// Warns that an operator over its items has none written (#4235,
+/// DIAGNOSTICS-2.2): a `<sum/>` is 0, a `<mean/>` the blank.
+pub(crate) fn no_items_written(ctx: &mut PlanCtx<'_, '_>) {
+    let tag = ctx.component_type().tag().to_string();
+    ctx.warn_with(
+        "doenet-w0268",
+        &format!("<{tag}> has no items to compute from."),
+        &[("component", tag.clone())],
+    );
+}
+
 /// The reduction `op` of `args`, after `head` (a variance's population):
 /// one instruction when they fit in one, else, for a sum, a product, a
 /// least, a greatest, a mean, a variance or a standard deviation, in chunks
@@ -388,6 +399,17 @@ pub(crate) mod set_small_to_zero {
             expr: by_planner { rendered, expr_of: expr },
             threshold: by_planner,
             value: by_planner { rendered, expr_of: expr },
+            // Attributes read back as the current core shows them (ADR 0124).
+            format: echo_choice(&["text", "latex"]),
+            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            expand: echo("false"),
+            renderMode: echo_choice(&["inline", "display"]),
+            createVectors: echo("false"),
+            createIntervals: echo("false"),
+            splitSymbols: echo("true"),
+            parseScientificNotation: echo("false"),
+            displayBlanks: echo("true"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         attributes {
@@ -404,7 +426,7 @@ pub(crate) mod set_small_to_zero {
         let attrs = Attrs::of(ctx.record());
         let (threshold, post) = match attrs.threshold {
             Some(s) => {
-                let post = over_math::literal(&s).map(|v| Post::SmallToZero(v.to_bits()));
+                let post = s.literal().map(|v| Post::SmallToZero(v.to_bits()));
                 (Wire::scalar(s, GivenId::Attr(attr::threshold, 0)), post)
             }
             None => (
@@ -445,6 +467,17 @@ pub(crate) mod wrap_number_periodic {
             lowerValue: attr(0.0),
             upperValue: attr(1.0),
             value: computed(OpSpec::Vec(VecOp::Wrap), [operand, lowerValue, upperValue]) { rendered },
+            // Attributes read back as the current core shows them (ADR 0124).
+            format: echo_choice(&["text", "latex"]),
+            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            expand: echo("false"),
+            renderMode: echo_choice(&["inline", "display"]),
+            createVectors: echo("false"),
+            createIntervals: echo("false"),
+            splitSymbols: echo("true"),
+            parseScientificNotation: echo("false"),
+            displayBlanks: echo("true"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         children: Value,
@@ -463,7 +496,20 @@ pub(crate) mod is_integer {
         value: Boolean,
         props {
             operand: children,
-            value: computed(OpSpec::IsInteger, [operand]) { rendered },
+            value: computed(OpSpec::IsInteger, [operand]) { rendered, boolean },
+            // Attributes read back as the current core shows them (ADR 0124).
+            symbolicEquality: echo("false"),
+            expandOnCompare: echo("false"),
+            simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+            unorderedCompare: echo("false"),
+            matchByExactPositions: echo("false"),
+            allowedErrorInNumbers: echo("0"),
+            includeErrorInNumberExponents: echo("false"),
+            allowedErrorIsAbsolute: echo("false"),
+            numSignErrorsMatched: echo("0"),
+            numPeriodicSetMatchesRequired: echo("3"),
+            caseInsensitiveMatch: echo("false"),
+            matchBlanks: echo("false"),
         }
         children: Value,
         planner: Props,
@@ -481,7 +527,20 @@ pub(crate) mod is_number {
         value: Boolean,
         props {
             operand: children,
-            value: computed(OpSpec::IsFinite, [operand]) { rendered },
+            value: computed(OpSpec::IsFinite, [operand]) { rendered, boolean },
+            // Attributes read back as the current core shows them (ADR 0124).
+            symbolicEquality: echo("false"),
+            expandOnCompare: echo("false"),
+            simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+            unorderedCompare: echo("false"),
+            matchByExactPositions: echo("false"),
+            allowedErrorInNumbers: echo("0"),
+            includeErrorInNumberExponents: echo("false"),
+            allowedErrorIsAbsolute: echo("false"),
+            numSignErrorsMatched: echo("0"),
+            numPeriodicSetMatchesRequired: echo("3"),
+            caseInsensitiveMatch: echo("false"),
+            matchBlanks: echo("false"),
         }
         children: Value,
         planner: Props,

@@ -85,12 +85,12 @@ spec! {
         diagnostics["doenet-i0023"]
     }
 
-    // A count computed from a value is refused: it would be read before
-    // any value is computed.
-    case "numToSelect from a computed value is refused" {
+    // A count computed from a value is a capped list's live length (ADR
+    // 0129): a constant of its scope, which the check makes sure of.
+    case "numToSelect from a computed value draws as many" {
         doenet r#"<number name="k">3</number><number name="j">$k + 1</number>
                   <selectFromSequence name="s" from="1" to="9" numToSelect="$j"/>"#;
-        diagnostics["cells-banned"]
+        expect { "s.numItems" = 4, "s.number5" = crate::program::MISSING }
     }
 
     case "a parameter from a constant" {
@@ -160,5 +160,44 @@ spec! {
     case "coprime beside excludeCombinations or on letters is ignored, with a warning (ADR 0079)" {
         doenet r#"<selectFromSequence name="s" type="letters" from="a" to="b" numToSelect="2" coprime/>"#;
         diagnostics["doenet-w0051"]
+    }
+
+    // A numToSelect read from elsewhere: a capped list whose live length
+    // is the count (ADR 0129).
+    case "a numToSelect from another selection draws as many" {
+        doenet r#"<selectFromSequence name="n" from="2" to="2"/><selectFromSequence name="s" from="1" to="10" numToSelect="$n"/>"#;
+        expect { "s.numItems" = 2, "s.number3" = crate::program::MISSING }
+    }
+
+    case "a numToSelect past the cap is refused" {
+        doenet r#"<selectFromSequence name="n" from="40" to="40"/><selectFromSequence name="s" from="1" to="100" numToSelect="$n"/>"#;
+        diagnostics["cells-choice-domain"]
+    }
+
+    case "a numToSelect past what the sequence holds is refused" {
+        doenet r#"<selectFromSequence name="n" from="1" to="4"/><selectFromSequence name="s" from="1" to="3" numToSelect="$n"/>"#;
+        diagnostics["cells-choice-domain"]
+    }
+
+    case "coprime beside one number drawn does nothing, a warning at it (#3933)" {
+        doenet r#"<selectFromSequence name="s" from="4" to="8" step="4" coprime/>"#;
+        diagnostics["cells-coprime-one"]
+    }
+
+    // A capped list read whole is its live entries (ADR 0041 decision 2):
+    // one entry is that entry.
+    case "a computed numToSelect of one read whole in math is its one value" {
+        doenet r#"<selectFromSequence name="one" from="1" to="1"/><selectFromSequence name="d" from="5" to="5" numToSelect="$one"/><math name="m">$d+1</math><boolean name="b">$d = $d[1]</boolean>"#;
+        expect { "m.expr" = "5 + 1", "b.value" = 1 }
+    }
+
+    case "a computed numToSelect of two read whole in math is a list of two" {
+        doenet r#"<selectFromSequence name="two" from="2" to="2"/><selectFromSequence name="c" from="5" to="6" sort numToSelect="$two"/><math name="m">$c</math>"#;
+        expect { "m.expr" = "5, 6" }
+    }
+
+    case "a selection of letters read whole in a comparison is its letter" {
+        doenet r#"<selectFromSequence type="letters" name="l" from="a" to="a"/><boolean name="b">$l = a</boolean>"#;
+        expect { "b.value" = 1 }
     }
 }

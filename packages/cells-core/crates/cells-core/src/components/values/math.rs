@@ -6,6 +6,19 @@ use crate::components::{ComponentType, Settle};
 use crate::error::{Error, Result};
 use crate::program::{Post, SymKind};
 
+/// What a math's `simplify` takes (ADR 0095), as the current core shows
+/// it: `full` written bare or `true`, `none` written `false`.
+pub(crate) const SIMPLIFY: &[&str] = &[
+    "none",
+    "full",
+    "numbers",
+    "numberspreserveorder=numbersPreserveOrder",
+    "normalizeorder=normalizeOrder",
+    "true=full",
+    "false=none",
+    "=full",
+];
+
 component! {
     /// A math, and a `<coords>`, a math whose tuples are vectors.
     tags {
@@ -39,6 +52,10 @@ component! {
         // Both of a math's props are set by the builder from its children.
         expr: children { rendered, expr_of: expr },
         value: children { rendered, expr_of: expr },
+        // What it shows where it is lowered to numbers: its text as
+        // written, `$n + 1` as `3 + 1` (#3471); NaN where `expr` is the
+        // math it shows.
+        written: by_planner { private, rendered },
         // How many entries its value holds (ADR 0041, inside the handle).
         numDimensions: computed(OpSpec::Sym(SymKind::Count), [expr]),
         // How its value shows (ADR 0058).
@@ -48,6 +65,29 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: display,
+        // Its text and its LaTeX, rounded and written as its display
+        // settings ask (#2987).
+        text: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false }),
+            [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks, written]
+        ) { text, derived },
+        latex: computed(
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false }),
+            [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks, written]
+        ) { text, derived },
+        // Its value as a number, as math, and whether it is a number as it
+        // stands or evaluates to a real one: derived (#3646, ADR 0127).
+        number: computed(OpSpec::Sym(SymKind::MathNumber), [expr, value]) {
+            derived, expr_of: number
+        },
+        isNumber: computed(OpSpec::Sym(SymKind::MathIs { numeric: false }), [expr, value]) {
+            boolean, derived
+        },
+        isNumeric: computed(OpSpec::Sym(SymKind::MathIs { numeric: true }), [expr, value]) {
+            boolean, derived
+        },
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
@@ -55,7 +95,21 @@ component! {
         // math that is (planned as a display setting is: a sole child's,
         // ADR 0104); not given (NaN) otherwise.
         unordered: display,
+        // Its attributes, read back as the current core shows them (ADR
+        // 0124): a flag on or off, a keyword among its values.
+        expand: echo("false"),
+        createVectors: echo("false"),
+        createIntervals: echo("false"),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        simplify: echo_choice(crate::components::values::math::SIMPLIFY),
+        format: echo_choice(&["text", "latex"]),
+        renderMode: echo_choice(&["inline", "display"]),
         ..anchor
+    }
+    combined_props {
+        // Where it is drawn in a graph (#2987).
+        anchor: [anchorX, anchorY],
     }
     attributes {
         expand: On,
@@ -80,16 +134,14 @@ component! {
         assumptions: Math,
         // Its value when it would be `＿` (VALUES-2.5).
         valueOnBlank: Math,
+        // How it is typeset, `inline` or `display` (#2986): the renderer
+        // reads it, and its echo shows it.
+        renderMode: Text,
     }
     // Parsed as the type outlining settled (`compile/stages/parse.rs`), not here.
     children: Math,
     planner: Plan(plan),
 }
-
-/// The position of `expr`: the engine handle of the expression; NaN when numeric.
-pub const EXPR: usize = Props::AT.expr;
-/// The position of `value`: the expression's numeric value.
-pub const VALUE: usize = Props::AT.value;
 
 /// A math's props: its expression, with `post` applied, and its value.
 pub(crate) fn props_of(id: ExprId, post: Post) -> Vec<Source> {
@@ -128,14 +180,65 @@ fn coords_settled(_: &[Token]) -> ComponentType {
     ComponentType::Coords
 }
 
+/// Whether a lowered math of type `ty`, whose text is `id`, keeps its
+/// expression made from its leaves whatever its value (VALUES-1.1, #3471):
+/// a `<math>` shows what is written, `$n + 1` as `3 + 1`, not the number
+/// its value is. A lone reference shows its value, and so does text an
+/// evaluation was inlined into (`$$f(1)` shows `11`, as an `<evaluate>`
+/// would); any other type with a math's props (an `<interval>`), only
+/// while its value is missing (ADR 0046).
+pub(crate) fn shows_written(
+    ty: ComponentType,
+    plans: &crate::compile::ir::Plans,
+    id: ExprId,
+) -> bool {
+    use crate::compile::ir::expr::Expr;
+    fn inlines(plans: &crate::compile::ir::Plans, id: ExprId) -> bool {
+        match plans.arena.get(id) {
+            Expr::Cell(p) => plans.inlined_refs.contains(p),
+            Expr::Num(_) | Expr::Sym(_) => false,
+            Expr::Add(a, b)
+            | Expr::Sub(a, b)
+            | Expr::Mul(a, b)
+            | Expr::Div(a, b)
+            | Expr::Pow(a, b) => inlines(plans, *a) || inlines(plans, *b),
+            Expr::Neg(a) => inlines(plans, *a),
+            Expr::Call(_, args)
+            | Expr::Operator(args)
+            | Expr::Shape(args)
+            | Expr::Written(args) => args.iter().any(|&a| inlines(plans, a)),
+        }
+    }
+    matches!(
+        ty,
+        ComponentType::Math | ComponentType::Coords | ComponentType::RightHandSide
+    ) && !matches!(plans.arena.get(id), Expr::Cell(_))
+        && (plans.inlined_refs.is_empty() || !inlines(plans, id))
+}
+
 /// The wiring of a type whose props are a math's (`expr`, `value`), as a
 /// math's: an `<interval>`'s.
 pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemWiring {
     let mut wiring = ElemWiring::of(ty);
-    wiring.set_planned(Planned {
-        expr: Source::Flow(Flow::MathHandle(id, post)).into(),
-        value: Source::Flow(Flow::MathValue(id)).into(),
-    });
+    let at = Props::PORTS;
+    let mut planned = vec![
+        (
+            at.expr,
+            Wire::from(Source::Flow(Flow::MathHandle(id, post))),
+        ),
+        (at.value, Wire::from(Source::Flow(Flow::MathValue(id)))),
+    ];
+    // Another type's props are a math's `expr` and `value` alone.
+    if matches!(
+        ty,
+        ComponentType::Math | ComponentType::Coords | ComponentType::RightHandSide
+    ) {
+        planned.push((
+            at.written,
+            Wire::from(Source::Flow(Flow::MathWritten(id, post))),
+        ));
+    }
+    wiring.set_planned(planned);
     wiring
 }
 
@@ -195,6 +298,8 @@ fn assuming(
             vec![held, assumed],
         ),
         value: Source::Flow(Flow::MathValue(id)).into(),
+        // Symbolic: it shows its `expr`.
+        written: Wire::absent(),
     });
     Ok(wiring)
 }
@@ -217,11 +322,10 @@ pub(crate) fn level_post(simplify: Option<&str>, expand: bool) -> Result<Post> {
     use crate::program::Simplify;
     let level = match simplify {
         None => Simplify::None,
-        Some(text) => crate::program::simplify_level(text).ok_or_else(|| {
-            Error::Unsupported(format!(
-                "simplify=\"{}\": not none, full, numbers, numbersPreserveOrder or normalizeOrder",
-                text.trim()
-            ))
+        Some(text) => crate::program::simplify_level(text).ok_or_else(|| Error::BadKeyword {
+            attr: "simplify".into(),
+            text: text.trim().into(),
+            allowed: "none, full, numbers, numbersPreserveOrder or normalizeOrder".into(),
         })?,
     };
     Ok(match level {
@@ -273,6 +377,8 @@ fn with_entry_cells(
     wiring.set_planned(Planned {
         expr: Wire::computed(OpSpec::Sym(SymKind::Tuple { n: n8, kinds: 0 }), ports),
         value: Source::value_of(at.expr, at.expr).into(),
+        // It shows its `expr`, the tuple.
+        written: Wire::absent(),
     });
     Ok(wiring)
 }
@@ -284,13 +390,37 @@ fn with_entry_cells(
 fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let coords = kind == MathKind::Coords;
+    // A renderMode that is no mode is an error at it, and the math is
+    // typeset as if it were not written (math.render-mode,
+    // DIAGNOSTICS-2.8).
+    let attrs = Attrs::of(ctx.record());
+    if let Some(mode) = attrs.renderMode.as_deref()
+        && !matches!(
+            mode.trim().to_ascii_lowercase().as_str(),
+            "inline" | "display"
+        )
+    {
+        ctx.error_not_boxing(&Error::BadKeyword {
+            attr: "renderMode".into(),
+            text: mode.trim().into(),
+            allowed: "inline or display".into(),
+        });
+    }
     Ok(match ctx.parsed_math()? {
         ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries)?,
         ParsedMath::Expr(id) => {
-            let attrs = Attrs::of(ctx.record());
             // Tuples made vectors and pairs made intervals before the rest
             // (ADR 0041, decision 8).
-            let post = level_post(attrs.simplify.as_deref(), attrs.expand)?;
+            // A keyword simplify does not take is an error at it, and the
+            // math is made as if simplify were not written (DIAGNOSTICS-2.8).
+            let simplify = match level_post(attrs.simplify.as_deref(), attrs.expand) {
+                Ok(_) => attrs.simplify.as_deref(),
+                Err(error) => {
+                    ctx.error_not_boxing(&error);
+                    None
+                }
+            };
+            let post = level_post(simplify, attrs.expand)?;
             let shapes = (attrs.createVectors || coords, attrs.createIntervals);
             let full = matches!(
                 attrs
@@ -299,10 +429,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
                     .and_then(crate::program::simplify_level),
                 Some(crate::program::Simplify::Full)
             );
-            let wiring = match &attrs.assumptions {
+            let mut wiring = match &attrs.assumptions {
                 Some(nodes) if full => assuming(ctx, ty, id, nodes, attrs.expand, shapes)?,
                 _ => wiring_of_type(ty, id, post.with_shapes(shapes.0, shapes.1)),
             };
+            // A literal number is one as it stands, though the build lowers
+            // it to a number with no expression (#3646).
+            if ctx
+                .source_text(&Source::math(id))
+                .is_some_and(|t| t.trim().parse::<f64>().is_ok())
+            {
+                wiring.set_planned([(Props::PORTS.isNumber, Wire::constant(1.0))]);
+            }
             match &attrs.valueOnBlank {
                 Some(nodes) => on_blank(ctx, wiring, id, nodes)?,
                 None => wiring,

@@ -12,6 +12,7 @@
 import "../src/index";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+    listenForFlushState,
     reportScoreAndState,
     requestSolutionView,
     sendEvent,
@@ -48,6 +49,41 @@ describe("the prototype's host API", () => {
     let store: DoenetStore;
     beforeEach(() => {
         store = createDoenetStore({ host: HOST });
+    });
+
+    it("answers SPLICE.flushState once the worker has reported its state (#3996)", async () => {
+        const flushState = vi.fn(async () => true);
+        store.instance.worker = { flushState } as any;
+        const stop = listenForFlushState(store.instance);
+        const posted = postedMessages();
+        const ask = (origin: string) =>
+            window.dispatchEvent(
+                new MessageEvent("message", {
+                    data: { subject: "SPLICE.flushState", message_id: "m1" },
+                    origin,
+                }),
+            );
+
+        ask("https://elsewhere.example");
+        ask(window.location.origin);
+        await vi.waitFor(() => expect(posted.messages).toHaveLength(1));
+        expect(flushState).toHaveBeenCalledTimes(1);
+        expect(posted.messages[0]).toEqual({
+            subject: "SPLICE.flushState.response",
+            activity_id: "act",
+            doc_id: "doc",
+            message_id: "m1",
+            success: true,
+            hadState: true,
+        });
+
+        // No worker: nothing to report, and the host may go on.
+        store.instance.worker = undefined;
+        ask(window.location.origin);
+        await vi.waitFor(() => expect(posted.messages).toHaveLength(2));
+        expect(posted.messages[1].hadState).toBe(false);
+        stop();
+        posted.stop();
     });
 
     it("hands a report to reportScoreAndStateCallback, with the attempt's ids", () => {
@@ -220,12 +256,14 @@ describe("the prototype's host API", () => {
             setIsInErrorState,
             initializedCallback,
         };
-        vi.spyOn(console, "warn").mockImplementation(() => {});
+        vi.spyOn(console, "error").mockImplementation(() => {});
 
         await store.dispatch(coreThunks.retrieveDast());
 
         expect(setIsInErrorState).toHaveBeenCalledWith(true);
         expect(initializedCallback).not.toHaveBeenCalled();
+        // What failed, for the page to show in place of the document.
+        expect(store.getState().core.loadError).toBe("no load");
     });
 
     /** A worker whose `setSource` and `returnDast` fail while `fail` says. */
@@ -277,12 +315,14 @@ describe("the prototype's host API", () => {
         await load(1);
         expect(setIsInErrorState.mock.calls).toEqual([[true]]);
         expect(store.getState().core.inErrorState).toBe(true);
+        expect(store.getState().core.loadError).toBe("no load");
 
         // Another attempt, which loads, as `DoenetViewer` does.
         fail.returnDast = false;
         await load(2);
         expect(setIsInErrorState.mock.calls).toEqual([[true], [false]]);
         expect(store.getState().core.inErrorState).toBe(false);
+        expect(store.getState().core.loadError).toBe(null);
 
         // A reload with no error before it tells the host nothing.
         await load(3);
@@ -297,6 +337,7 @@ describe("the prototype's host API", () => {
         await load(1);
         expect(setIsInErrorState.mock.calls).toEqual([[true]]);
         expect(store.getState().core.inErrorState).toBe(true);
+        expect(store.getState().core.loadError).toBe("no source");
     });
 
     it("tells the host once a load when the load fails (coreStartFailedCallback)", async () => {
@@ -325,6 +366,50 @@ describe("the prototype's host API", () => {
         await load(3);
         expect(coreStartFailedCallback).toHaveBeenCalledTimes(2);
         expect(initializedCallback).toHaveBeenCalledTimes(1);
+    });
+
+    it("replaces the diagnostics with none of the source that failed (#3998)", async () => {
+        const fail = { setSource: false, returnDast: false };
+        failingWorker(fail);
+        const setDiagnosticsCallback = vi.fn();
+        const documentStructureCallback = vi.fn();
+        store.instance.host = {
+            ...HOST,
+            setDiagnosticsCallback,
+            documentStructureCallback,
+        };
+        const loadSource = (source: string) =>
+            store.dispatch(
+                dastActions.setSourceAndStartWorker({
+                    source,
+                    flags: defaultFlags,
+                }),
+            );
+
+        await loadSource("<p>loads</p>");
+        expect(setDiagnosticsCallback.mock.calls).toEqual([
+            [[], "<p>loads</p>"],
+        ]);
+
+        // The editor shows none of the previous source's against this one,
+        // and gets no structure to save, as with `DocViewer`.
+        documentStructureCallback.mockClear();
+        fail.returnDast = true;
+        await loadSource("<p>fails</p>");
+        expect(setDiagnosticsCallback.mock.calls[1]).toEqual([
+            [],
+            "<p>fails</p>",
+        ]);
+        expect(documentStructureCallback).not.toHaveBeenCalled();
+
+        // Once a load, as `coreStartFailedCallback`.
+        fail.setSource = true;
+        await loadSource("<p>fails again</p>");
+        expect(setDiagnosticsCallback.mock.calls[2]).toEqual([
+            [],
+            "<p>fails again</p>",
+        ]);
+        expect(setDiagnosticsCallback).toHaveBeenCalledTimes(3);
     });
 
     it("tells the host when the worker cannot be created", async () => {

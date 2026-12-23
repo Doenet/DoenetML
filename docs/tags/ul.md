@@ -56,13 +56,6 @@ expect:
         b: { marker: "◦" }
         c: { marker: "▪" }
         d: { marker: "•" }
-expectedFailures:
-    cells:
-        ref: "#4126"
-        reason: "every level is a disc"
-        fails:
-            - "after the load: renders b: marker"
-            - "after the load: renders c: marker"
 ```
 
 ```yaml case

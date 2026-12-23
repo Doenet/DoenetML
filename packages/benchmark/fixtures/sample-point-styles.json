@@ -1,0 +1,23 @@
+{
+    "name": "sample-point-styles",
+    "tier": "sample",
+    "mechanism": "graph: six labeled points in the six styles",
+    "source": {
+        "file": "sample-point-styles.doenet"
+    },
+    "steps": [
+        {
+            "action": "movePoint",
+            "target": "P1",
+            "x": -4,
+            "y": 4
+        },
+        {
+            "action": "movePoint",
+            "target": "P1",
+            "x": -3,
+            "y": 3
+        }
+    ],
+    "notes": "From packages/docs-nextra/content/reference/point.mdx, the example at line 211. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}

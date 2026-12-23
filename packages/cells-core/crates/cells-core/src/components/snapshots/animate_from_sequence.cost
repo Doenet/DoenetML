@@ -4,11 +4,11 @@ far behind the clock, it takes one step and goes on from now: cells 23 · essent
 starts from the value nearest its target's: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
 a mode that runs once stops at the end, and starts over from it: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
 decreasing, and oscillating turns at each end: cells 38 · essential 10 · constant 18 · instrs 10 · components 5
-steps a point's coordinate: cells 37 · essential 10 · constant 22 · instrs 5 · components 4
+steps a point's coordinate: cells 40 · essential 10 · constant 25 · instrs 5 · components 4
 with allowAdjustmentsWhileRunning, steps from its target's value: cells 36 · essential 9 · constant 17 · instrs 10 · components 5
 letters step a text: cells 25 · essential 5 · constant 13 · instrs 7 · components 4
 excludes values: cells 25 · essential 5 · constant 15 · instrs 5 · components 3
 with no target it steps its own value: cells 23 · essential 4 · constant 14 · instrs 5 · components 2
-steps a math: cells 23 · essential 5 · constant 13 · instrs 5 · components 3
+steps a math: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
 refused: math: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 hidden, it still animates: cells 23 · essential 5 · constant 13 · instrs 5 · components 3

@@ -41,7 +41,7 @@ mod vector_math;
 mod written;
 
 pub(in crate::compile) use super::ir::expr::spelled;
-pub(in crate::compile) use answer::AwardForm;
+pub(in crate::compile) use answer::{AnswerType, AwardForm, ValueKey};
 pub(in crate::compile) use flat_path::Place;
 pub(in crate::compile) use maths::{boolean_as_number, not_a_boolean};
 pub(in crate::compile) use reader::{Arenas, Reader, SourceReader};

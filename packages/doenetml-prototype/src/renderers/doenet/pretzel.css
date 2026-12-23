@@ -1,49 +1,211 @@
+/* The current viewer's `pretzel.css`, under the prototype's document
+ * class. */
 .doenet-document {
-    .pretzel {
-        margin: 0.5em 0;
+    .pretzel1 {
+        grid-area: area1;
+    }
+    .pretzel2 {
+        grid-area: area2;
+    }
+    .pretzel3 {
+        grid-area: area3;
+    }
+    .pretzel4 {
+        grid-area: area4;
+    }
+    .pretzel5 {
+        grid-area: area5;
+    }
+    .pretzel6 {
+        grid-area: area6;
+    }
+    .pretzel7 {
+        grid-area: area7;
+    }
+    .pretzel8 {
+        grid-area: area8;
+    }
+    .pretzel9 {
+        grid-area: area9;
+    }
+    .pretzel10 {
+        grid-area: area10;
+    }
+    .pretzel11 {
+        grid-area: area11;
+    }
+    .pretzel12 {
+        grid-area: area12;
+    }
 
-        /* Up to `--pretzel-columns` problems a row, fewer where each
-         * would be narrower than 14em, as the current viewer's grid
-         * steps down with the width it has. */
-        .pretzel-grid {
-            display: grid;
-            grid-template-columns: repeat(
-                auto-fill,
-                minmax(max(14em, calc(100% / var(--pretzel-columns))), 1fr)
-            );
-            border-top: 1px solid black;
-            border-left: 1px solid black;
-            margin-bottom: 10px;
+    .pretzelProblem {
+        border: 1px solid var(--canvasText);
+        /* padding: 5px; */
+    }
+
+    .pretzelAnswer {
+        padding: 10px;
+        background-color: var(--revealButtonSurface);
+    }
+
+    .pretzelInputStatement {
+        display: flex;
+        padding: 10px;
+        gap: 10px;
+    }
+
+    .pretzelWrapper {
+        display: grid;
+        gap: 0px;
+        /* Both sides, so the pair is the same either way round. */
+        border-inline: 1px solid var(--canvasText);
+    }
+
+    .pretzelWrapperTop {
+        border-top: 1px solid var(--canvasText);
+    }
+
+    .pretzelWrapperBottom {
+        border-bottom: 1px solid var(--canvasText);
+        margin-bottom: 10px;
+    }
+
+    .pretzelWrapper1 {
+        grid-template-columns: 100%;
+        grid-template-areas:
+            "area1"
+            "area2"
+            "area3"
+            "area4"
+            "area5"
+            "area6"
+            "area7"
+            "area8"
+            "area9"
+            "area10"
+            "area11"
+            "area12";
+    }
+
+    .pretzelWrapper2 {
+        grid-template-columns: 100%;
+        grid-template-areas:
+            "area1"
+            "area2"
+            "area3"
+            "area4"
+            "area5"
+            "area6"
+            "area7"
+            "area8"
+            "area9"
+            "area10"
+            "area11"
+            "area12";
+    }
+
+    @container (width >= 600px) {
+        .pretzelWrapper2 {
+            grid-template-columns: 50% 50%;
+            grid-template-areas:
+                "area1 area2"
+                "area3 area4"
+                "area5 area6"
+                "area7 area8"
+                "area9 area10"
+                "area11 area12";
         }
+    }
 
-        .pretzel-problem {
-            border-right: 1px solid black;
-            border-bottom: 1px solid black;
+    .pretzelWrapper3 {
+        grid-template-columns: 100%;
+        grid-template-areas:
+            "area1"
+            "area2"
+            "area3"
+            "area4"
+            "area5"
+            "area6"
+            "area7"
+            "area8"
+            "area9"
+            "area10"
+            "area11"
+            "area12";
+    }
+
+    @container (width >= 500px) {
+        .pretzelWrapper3 {
+            grid-template-columns: 50% 50%;
+            grid-template-areas:
+                "area1 area2"
+                "area3 area4"
+                "area5 area6"
+                "area7 area8"
+                "area9 area10"
+                "area11 area12";
         }
+    }
 
-        .pretzel-answer {
-            padding: 10px;
-            background-color: #eee;
+    @container (width >= 750px) {
+        .pretzelWrapper3 {
+            grid-template-columns: 33.3333% 33.3333% 33.3333%;
+            grid-template-areas:
+                "area1 area2 area3"
+                "area4 area5 area6"
+                "area7 area8 area9"
+                "area10 area11 area12";
         }
+    }
 
-        .pretzel-input-statement {
-            display: flex;
-            align-items: baseline;
-            padding: 10px;
-            gap: 10px;
+    .pretzelWrapper4 {
+        grid-template-columns: 100%;
+        grid-template-areas:
+            "area1"
+            "area2"
+            "area3"
+            "area4"
+            "area5"
+            "area6"
+            "area7"
+            "area8"
+            "area9"
+            "area10"
+            "area11"
+            "area12";
+    }
+
+    @container (width >= 400px) {
+        .pretzelWrapper4 {
+            grid-template-columns: 50% 50%;
+            grid-template-areas:
+                "area1 area2"
+                "area3 area4"
+                "area5 area6"
+                "area7 area8"
+                "area9 area10"
+                "area11 area12";
         }
+    }
 
-        .pretzel-response {
-            @apply border-black border-2 px-1 py-0.5;
-            width: 3em;
-            &:disabled {
-                @apply bg-gray-100 text-gray-500;
-            }
+    @container (width >= 600px) {
+        .pretzelWrapper4 {
+            grid-template-columns: 33.3333% 33.3333% 33.3333%;
+            grid-template-areas:
+                "area1 area2 area3"
+                "area4 area5 area6"
+                "area7 area8 area9"
+                "area10 area11 area12";
         }
+    }
 
-        .pretzel-statement {
-            flex: 1;
-            min-width: 0;
+    @container (width >= 800px) {
+        .pretzelWrapper4 {
+            grid-template-columns: 25% 25% 25% 25%;
+            grid-template-areas:
+                "area1 area2 area3 area4"
+                "area5 area6 area7 area8"
+                "area9 area10 area11 area12";
         }
     }
 }

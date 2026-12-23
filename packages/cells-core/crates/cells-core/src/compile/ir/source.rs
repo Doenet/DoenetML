@@ -29,7 +29,7 @@ pub(crate) enum Sel {
     Whole,
     Coord(u8),
     Item(u8, u8),
-    Port(u8),
+    Port(u16),
 }
 
 /// A value not given (yet): an attribute's default when it has no value
@@ -150,6 +150,11 @@ pub(crate) enum Flow {
     /// without cell leaves, an alias of a lone math leaf, else an
     /// `Instantiate` instruction over the leaves.
     SymExpr(ExprId, Post),
+    /// A `<math>`'s expression as written (#3471), which it shows: its
+    /// `expr`, aliased, where the type pass makes that math; where the
+    /// math is lowered to numbers, the text made from its leaves, a
+    /// number leaf as the number, which nothing but the display reads.
+    MathWritten(ExprId, Post),
     /// The value of an operator whose kind the type pass decides (ADR
     /// 0043): an `Evaluate` of its own port `expr` when that port is math,
     /// else an alias of its own port `numeric`, the operator over numbers.
@@ -197,12 +202,21 @@ impl Flow {
                 | Flow::MathHandle(..)
                 | Flow::MathValue(_)
                 | Flow::SymExpr(..)
+                | Flow::MathWritten(..)
                 | Flow::MathEntry(_)
         )
     }
 }
 
 impl Source {
+    /// The number a planned value is as written: a literal's.
+    pub(crate) fn literal(&self) -> Option<f64> {
+        match self {
+            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
+            _ => None,
+        }
+    }
+
     /// Whether a constant this plan gives is a document constant: one made
     /// from the source alone, the same in every instance of its template
     /// slot.
@@ -217,7 +231,11 @@ impl Source {
     /// Port `k` of the element `p` names, whatever prop it is: a copy's
     /// port aliasing its referent's.
     pub(crate) fn port_of(p: RefId, k: usize) -> Self {
-        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Port(byte(k)))))
+        // An element holds at most `limits::MAX_PORTS` ports, well within a u16.
+        Source::Flow(Flow::Alias(Arg::Ref(
+            p,
+            Sel::Port(u16::try_from(k).unwrap_or(u16::MAX)),
+        )))
     }
 
     /// A given value.
@@ -417,6 +435,7 @@ mod tests {
             (Flow::MathHandle(expr, Post::None), true),
             (Flow::MathValue(expr), true),
             (Flow::SymExpr(expr, Post::None), true),
+            (Flow::MathWritten(expr, Post::None), true),
             (Flow::MathEntry(expr), true),
         ];
         for (flow, document) in flows {

@@ -1,0 +1,7 @@
+<!-- from docs/reference/column_matrix.mdx:70 -->
+<matrix name="A">
+  <column functionSymbols="v x">x(t) v(t) a(t)</column>
+  <column>x(t) v(t) a(t)</column>
+</matrix>
+<p>Column 1 uses <attr>functionSymbols</attr> = $A.columns[1]</p>
+<p>Column 2 does not use this attribute = $A.columns[2]</p>

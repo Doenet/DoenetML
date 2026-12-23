@@ -129,13 +129,6 @@ expectedFailures:
 name: a copy written in a setup is shown by a reference, and its attribute read
 doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>[$n]</p></module><module name="c" copy="$m" n="3"/></setup><p>{$c.n}</p>$c
 expect: { shows: "{3} [3]" }
-expectedFailures:
-    cells:
-        ref: "#4257"
-        reason: "a bare reference to a module is an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$c"'
 ```
 
 ```yaml case
@@ -488,12 +481,6 @@ expectedFailures:
 name: a list replaces the default, and is read through the copy
 doenetML: <setup><module name="m"><moduleAttributes><list type="number" name="vals">1 2</list></moduleAttributes><p>[$vals]</p></module></setup><module name="c" copy="$m" vals="3 4 5"/><p>{$c.vals} {$c.vals[2]}</p>
 expect: { shows: "[3, 4, 5] {3, 4, 5} {4}" }
-expectedFailures:
-    cells:
-        ref: "#4206"
-        reason: "the supplied list is appended to the default"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -516,12 +503,6 @@ expect:
     shows: "[7] [z]"
     diagnostics:
         - { level: warning, marks: <numberList name="nl">1 2</numberList> }
-expectedFailures:
-    cells:
-        ref: "#4206"
-        reason: "the supplied list is appended to the default"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

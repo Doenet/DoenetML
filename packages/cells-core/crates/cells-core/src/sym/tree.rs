@@ -62,6 +62,17 @@ pub enum Tree<L> {
     Apply(String, Box<Tree<L>>),
     /// A named function applied to several arguments: `min(x, y)`.
     Call(String, Vec<Tree<L>>),
+    /// A cell's value applied as a function (`$f(x)` with
+    /// `referencesAreFunctionSymbols="$f"`, #2986): `h(x)` where the cell
+    /// holds `h`.
+    ApplyCell {
+        /// The cell whose value is the function.
+        cell: L,
+        /// Whether the cell holds an expression handle rather than a number.
+        math: bool,
+        /// Its arguments.
+        args: Vec<Tree<L>>,
+    },
     /// A value with entries (ADR 0041, decision 8): a list, tuple, vector,
     /// interval, set or matrix, its entries in order (a matrix's by row).
     Shape(Shape, Vec<Tree<L>>),
@@ -104,51 +115,6 @@ pub enum Shape {
 }
 
 impl<L: Copy> Tree<L> {
-    /// The same tree over other leaves: `f` maps each leaf, given whether
-    /// it is a math leaf, to its new leaf and kind.
-    pub fn try_map_leaves<M, E>(
-        &self,
-        f: &mut impl FnMut(L, bool) -> Result<(M, bool), E>,
-    ) -> Result<Tree<M>, E> {
-        let one = |t: &Tree<L>, f: &mut _| t.try_map_leaves(f).map(Box::new);
-        Ok(match self {
-            Tree::Num(v) => Tree::Num(*v),
-            Tree::Sym(s) => Tree::Sym(s.clone()),
-            Tree::Written(s) => Tree::Written(s.clone()),
-            Tree::Cell { cell, math } => {
-                let (cell, math) = f(*cell, *math)?;
-                Tree::Cell { cell, math }
-            }
-            Tree::Add(ts) => Tree::Add(
-                ts.iter()
-                    .map(|t| t.try_map_leaves(f))
-                    .collect::<Result<_, _>>()?,
-            ),
-            Tree::Mul(ts) => Tree::Mul(
-                ts.iter()
-                    .map(|t| t.try_map_leaves(f))
-                    .collect::<Result<_, _>>()?,
-            ),
-            Tree::Sub(a, b) => Tree::Sub(one(a, f)?, one(b, f)?),
-            Tree::Div(a, b) => Tree::Div(one(a, f)?, one(b, f)?),
-            Tree::Pow(a, b) => Tree::Pow(one(a, f)?, one(b, f)?),
-            Tree::Neg(a) => Tree::Neg(one(a, f)?),
-            Tree::Apply(name, a) => Tree::Apply(name.clone(), one(a, f)?),
-            Tree::Call(name, ts) => Tree::Call(
-                name.clone(),
-                ts.iter()
-                    .map(|t| t.try_map_leaves(f))
-                    .collect::<Result<_, _>>()?,
-            ),
-            Tree::Shape(head, ts) => Tree::Shape(
-                *head,
-                ts.iter()
-                    .map(|t| t.try_map_leaves(f))
-                    .collect::<Result<_, _>>()?,
-            ),
-        })
-    }
-
     /// The same tree with each leaf replaced by the tree `f` makes of it,
     /// given whether it is a math leaf: a reference that names several
     /// cells is a tuple or a list of them (ADR 0089).
@@ -175,7 +141,32 @@ impl<L: Copy> Tree<L> {
             Tree::Neg(a) => Tree::Neg(one(a, f)?),
             Tree::Apply(name, a) => Tree::Apply(name.clone(), one(a, f)?),
             Tree::Call(name, ts) => Tree::Call(name.clone(), all(ts, f)?),
-            Tree::Shape(head, ts) => Tree::Shape(*head, all(ts, f)?),
+            // The head stays a leaf where it is one; a symbol it expands to
+            // is that function; anything else multiplies, as text reads it.
+            Tree::ApplyCell { cell, math, args } => {
+                let args = all(args, f)?;
+                match f(*cell, *math)? {
+                    Tree::Cell { cell, math } => Tree::ApplyCell { cell, math, args },
+                    Tree::Sym(name) => Tree::Call(name, args),
+                    head => Tree::Mul(std::iter::once(head).chain(args).collect()),
+                }
+            }
+            // A leaf that is a list, inside a value with entries, is its
+            // entries there (LISTS-1.7): `($l, 7)` is `(1, 2, 7)`.
+            Tree::Shape(head, ts) => {
+                let mut entries = Vec::with_capacity(ts.len());
+                for t in ts {
+                    match (t, t.try_expand_leaves(f)?) {
+                        (Tree::Cell { .. }, Tree::Shape(Shape::List, items))
+                            if *head != Shape::List =>
+                        {
+                            entries.extend(items)
+                        }
+                        (_, entry) => entries.push(entry),
+                    }
+                }
+                Tree::Shape(*head, entries)
+            }
         })
     }
 
@@ -200,7 +191,7 @@ impl<L: Copy> Tree<L> {
     /// The same tree with each leaf mapped by `f`, keeping its kind.
     pub fn map_leaves<M>(&self, mut f: impl FnMut(L) -> M) -> Tree<M> {
         let r: Result<_, std::convert::Infallible> =
-            self.try_map_leaves(&mut |l, math| Ok((f(l), math)));
+            self.try_expand_leaves(&mut |l, math| Ok(Tree::Cell { cell: f(l), math }));
         match r {
             Ok(t) => t,
         }
@@ -211,6 +202,10 @@ impl<L: Copy> Tree<L> {
         match self {
             Tree::Num(_) | Tree::Sym(_) | Tree::Written(_) => {}
             Tree::Cell { cell, math } => f(*cell, *math),
+            Tree::ApplyCell { cell, math, args } => {
+                f(*cell, *math);
+                args.iter().for_each(|t| t.for_each_leaf(f))
+            }
             Tree::Add(ts) | Tree::Mul(ts) | Tree::Call(_, ts) | Tree::Shape(_, ts) => {
                 ts.iter().for_each(|t| t.for_each_leaf(f))
             }

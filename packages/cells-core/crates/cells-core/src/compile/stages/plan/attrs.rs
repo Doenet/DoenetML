@@ -198,8 +198,17 @@ impl<'a> Planning<'a> {
                             )?;
                             self.read_at_site(site, v)
                         }
-                        None => Source::own(Port::table(alias as usize)),
+                        // Under `extend`, the referent's port, as any
+                        // prop without its attribute (ADR 0032): its
+                        // attribute, else its alias.
+                        None => match extend {
+                            Some(p) if !unlinked => Source::port_of(p, pi),
+                            _ => Source::own(Port::table(alias as usize)),
+                        },
                     }
+                }
+                (None, PropFrom::Computed { .. }) if crate::compile::unread_derived(def) => {
+                    Source::absent()
                 }
                 (None, PropFrom::Computed { op, args }) => Source::from_def(op, &args),
                 (None, PropFrom::Children) => match &children.value {
@@ -227,9 +236,24 @@ impl<'a> Planning<'a> {
                         None => default(def.default, pi),
                     },
                     _ => {
+                        // A type that declares `parseScientificNotation`
+                        // (`<number>`) reads `1E3` as one number where it
+                        // is on (VALUES-2.8, ADR 0104), at the nearest site
+                        // that writes it.
+                        let scientific = component_type
+                            .def()
+                            .attributes
+                            .iter()
+                            .any(|a| a.name == "parseScientificNotation")
+                            && site_attr(d, &sites, "parseScientificNotation").is_some_and(
+                                |(si, _)| {
+                                    self.rd.attr_on(sites[si].node, "parseScientificNotation")
+                                },
+                            );
                         let site = &sites[child_site];
-                        let source =
-                            self.plan_value_children(site.t, site.e, site.scope, &children)?;
+                        let source = self.plan_value_children(
+                            site.t, site.e, site.scope, &children, scientific,
+                        )?;
                         let source = self.read_at_site(site, source);
                         self.read_as_number(t, component_type, pi, source, &mut hidden)
                     }
@@ -287,34 +311,44 @@ impl<'a> Planning<'a> {
                 source
             };
             // `valueOnBlank` (VALUES-2.5): the value, unless it would be
-            // `＿`. A request writes through as before (INTERACTION-1.1).
-            let source = match (def.from, site_attr(d, &sites, "valueOnBlank")) {
-                (PropFrom::Children, Some((si, a)))
-                    if component_type
+            // `＿`; then `valueOnNaN` (#2987): the value, unless it isn't a
+            // number. A request writes through as before (INTERACTION-1.1).
+            let mut source = source;
+            for (name, op) in [
+                ("valueOnBlank", OpSpec::BlankTo),
+                ("valueOnNaN", OpSpec::NanTo),
+            ] {
+                // Read only where the type declares it: elsewhere it is
+                // refused.
+                if def.from != PropFrom::Children
+                    || !component_type
                         .def()
                         .attributes
                         .iter()
-                        .any(|k| k.name == "valueOnBlank") =>
+                        .any(|k| k.name == name)
                 {
-                    let site = &sites[si];
-                    let on_blank = self.rd.plan_value(
-                        &mut self.ar,
-                        site.t,
-                        site.scope,
-                        "valueOnBlank",
-                        d.attr_children(a),
-                        None,
-                    )?;
-                    let on_blank = self.read_at_site(site, on_blank);
-                    let n = component_type.prop_defs().len();
-                    let held = Port::table(n + hidden.len());
-                    hidden.push(source);
-                    let fallback = Port::table(n + hidden.len());
-                    hidden.push(on_blank);
-                    Source::computed(OpSpec::BlankTo, vec![held, fallback])
+                    continue;
                 }
-                _ => source,
-            };
+                let Some((si, a)) = site_attr(d, &sites, name) else {
+                    continue;
+                };
+                let site = &sites[si];
+                let fallback = self.rd.plan_value(
+                    &mut self.ar,
+                    site.t,
+                    site.scope,
+                    name,
+                    d.attr_children(a),
+                    None,
+                )?;
+                let fallback = self.read_at_site(site, fallback);
+                let n = component_type.prop_defs().len();
+                let held = Port::table(n + hidden.len());
+                hidden.push(source);
+                let fallback_port = Port::table(n + hidden.len());
+                hidden.push(fallback);
+                source = Source::computed(op, vec![held, fallback_port]);
+            }
             props[Port::table(pi)] = Some(source);
         }
         let mut props = props.finish();
@@ -432,6 +466,7 @@ impl<'a> Planning<'a> {
         e: ElemId,
         scope: ElemId,
         v: &ValueChildren,
+        scientific: bool,
     ) -> Result<Source> {
         // A `<number>` reads a boolean only where the author asks for 1 or
         // 0 (`convertBoolean`, VALUES-1.4); elsewhere a boolean is a type mix.
@@ -467,7 +502,13 @@ impl<'a> Planning<'a> {
             // Not a single literal or reference: math text.
             _ => {
                 let was = std::mem::replace(&mut self.ar.booleans_in_math, convert_boolean);
-                let r = self.rd.plan_math(&mut self.ar, t, scope, &v.nodes);
+                let r = if scientific {
+                    self.rd
+                        .scientific_math_text(&v.nodes)
+                        .and_then(|mt| self.rd.parse_math_text(&mut self.ar, t, scope, &mt))
+                } else {
+                    self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)
+                };
                 self.ar.booleans_in_math = was;
                 match r {
                     // The author's math that doesn't parse is a warning,

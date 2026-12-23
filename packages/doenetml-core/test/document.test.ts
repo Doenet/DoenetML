@@ -352,7 +352,10 @@ describe("property requests", () => {
             idOf(doc, p),
         );
         expect(names(element(doc, mi).data.writable)).toContain("value");
-        expect(element(doc, m).data.writable).toEqual([]);
+        // A math's value is computed from what is written; only where it
+        // is drawn in a graph, its anchor, takes a request, as on the
+        // JavaScript core.
+        expect(names(element(doc, m).data.writable)).toEqual(["anchor"]);
         const result = doc.request([
             { component: mi, prop: "value", value: "x+1" },
             { component: ti, prop: "value", value: "hello" },
@@ -423,6 +426,31 @@ describe("property requests", () => {
                 .refusedChanges,
         ).toEqual([{ component: mi, prop: "value", reason: "readOnly" }]);
         expect(doc.submit().ok).toBe(false);
+        doc.dispose();
+    });
+
+    it("works out writable after a tick only for what the tick touched, not the whole document", () => {
+        const doc = core.createDocument();
+        const points = Array.from(
+            { length: 30 },
+            (_, i) => `<point name="p${i}">(${i},0)</point>`,
+        ).join("");
+        doc.load({
+            source: `<textInput name="t"/><graph>${points}</graph>`,
+        });
+        const t = idOf(doc, "t");
+        const cells = doc as unknown as {
+            _writable: (...args: unknown[]) => unknown;
+        };
+        const writable = cells._writable.bind(doc);
+        const asked: unknown[] = [];
+        cells._writable = (bridge: unknown, c: unknown) => {
+            asked.push(c);
+            return writable(bridge, c);
+        };
+        doc.request([{ component: t, prop: "immediateValue", value: "a" }]);
+        // The text input's own, at most: none of the points it left alone.
+        expect(asked.length).toBeLessThanOrEqual(1);
         doc.dispose();
     });
 
@@ -1001,19 +1029,24 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
         doc.dispose();
     });
 
-    it("lists no widget edit on a read-only document", () => {
+    it("lists no widget edit on a read-only document but a reader's navigation", () => {
         const doc = core.createDocument();
         doc.load({
-            source: `<textInput name="ti"/><paginator name="pg"><page>a</page></paginator>`,
+            source: `<textInput name="ti"/><paginator name="pg"><page>a</page><page>b</page></paginator>`,
             flags: { readOnly: true },
         });
         const [ti, pg] = ["ti", "pg"].map((n) => idOf(doc, n));
         expect(writable(doc, ti)).toEqual([]);
-        expect(writable(doc, pg)).toEqual([]);
+        // Turning a page changes no work (CORE-REQUESTS row 78).
+        expect(writable(doc, pg)).toEqual(["currentPage"]);
         expect(
-            doc.request([{ component: pg, prop: "currentPage", value: 1 }])
+            doc.request([{ component: pg, prop: "currentPage", value: 2 }])
                 .refusedChanges,
-        ).toEqual([{ component: pg, prop: "currentPage", reason: "readOnly" }]);
+        ).toEqual([]);
+        expect(
+            doc.request([{ component: ti, prop: "value", value: "x" }])
+                .refusedChanges,
+        ).toEqual([{ component: ti, prop: "value", reason: "readOnly" }]);
         doc.dispose();
     });
 });
@@ -1123,6 +1156,140 @@ describe("verbs and credit", () => {
         return r.component.component;
     }
 
+    // A matching's premise and response named by their places shown, the
+    // core's `setMatch` by their places written (#3349). Where it renders,
+    // the orders are computed when its renderer reads them.
+    it("sets and clears a matching's matches by the places the renderer names", () => {
+        const source = (
+            shuffle: boolean,
+        ) => `<matching name="m" shuffleOrder="${shuffle}">
+<match><premise>A</premise><response>1</response></match>
+<match><premise>B</premise><response>2</response></match>
+<match><premise>C</premise><response>3</response></match>
+<match><premise>D</premise><response>4</response></match>
+</matching>`;
+        const open = (shuffle: boolean) => {
+            const doc = core.createDocument({ render: false });
+            doc.load({ source: source(shuffle) });
+            const m = idOf(doc, "m");
+            const send = (
+                actionName: string,
+                args: Record<string, unknown> = {},
+            ) => doc._rendererAction({ componentIdx: m, actionName, args });
+            const read = (name: string) =>
+                doc.readProperties(m, [name])[name] as unknown;
+            // The matches, as the core keeps them: a premise's responses as
+            // the bits of its entry.
+            const matches = () => {
+                const bridge = (doc as any)._bridge;
+                const c = bridge._componentById.get(m);
+                return Array.from(
+                    bridge.core.prop_cells(c, "matchState") as Uint32Array,
+                ).map((cell) => bridge.table.value(cell));
+            };
+            return { doc, send, read, matches };
+        };
+        {
+            const { doc, send, matches } = open(false);
+            send("setMatch", {
+                premiseSlot: 2,
+                responseSlot: 3,
+                matched: true,
+            });
+            send("setMatch", { premiseSlot: 1, responseSlot: 1 });
+            // Premise 2 to response 3, premise 1 to response 1, as bits.
+            expect(matches()).toEqual([1, 4, 0, 0]);
+            send("setMatch", {
+                premiseSlot: 2,
+                responseSlot: 3,
+                matched: false,
+            });
+            expect(matches()).toEqual([1, 0, 0, 0]);
+            // A place out of range, or a card sort's pile, changes nothing.
+            send("setMatch", { premiseSlot: 5, responseSlot: 1 });
+            send("setMatch", { premiseSlot: 3, pile: "new", matched: true });
+            expect(matches()).toEqual([1, 0, 0, 0]);
+            send("clearMatches");
+            expect(matches()).toEqual([0, 0, 0, 0]);
+            doc.dispose();
+        }
+        {
+            // Shuffled: the slot shown is read back as the place written.
+            const { doc, send, read, matches } = open(true);
+            const premises = read("premiseOrder") as number[];
+            const responses = String((read("responseOrder") as string[])[0])
+                .split(",")
+                .map(Number);
+            send("setMatch", { premiseSlot: 1, responseSlot: 4 });
+            const expected = [0, 0, 0, 0];
+            expected[premises[0] - 1] = 1 << (responses[3] - 1);
+            expect(matches()).toEqual(expected);
+            doc.dispose();
+        }
+    });
+
+    it("gives each error box the position its diagnostic has, though two say the same", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<text name="s">a</text>
+<graph><point name="P" extend="$s"/>
+<point name="Q" extend="$s"/></graph>`,
+        });
+        const boxes = Object.values(doc.getFlatDast().elements).filter(
+            (e) => e.type === "error",
+        );
+        expect(boxes).toHaveLength(2);
+        const positions = new Set(
+            doc
+                .getDiagnostics()
+                .flatMap((d) =>
+                    d.position ? [JSON.stringify(d.position)] : [],
+                ),
+        );
+        for (const box of boxes) {
+            expect(box.type === "error" && box.data.position).toBeTruthy();
+            if (box.type !== "error") continue;
+            expect(positions).toContain(JSON.stringify(box.data.position));
+            // The view's index of the diagnostic goes no further.
+            expect(box.data).not.toHaveProperty("diagnostic");
+        }
+        const lines = boxes.map(
+            (b) => b.type === "error" && b.data.position?.start.line,
+        );
+        expect(lines.sort()).toEqual([2, 3]);
+        doc.dispose();
+    });
+
+    it("gives each answer its path and position, and refuses a name several components bear", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<repeatForSequence name="r" length="3" valueName="v"><group name="g"><answer name="a"><mathInput name="mi" /><award><when>$mi = $v</when></award></answer></group></repeatForSequence>
+<p><mathInput name="dup" /></p><p><mathInput name="dup" /></p>`,
+        });
+        const answers = doc.getAnswers();
+        expect(answers.map((x) => x.path)).toEqual([
+            "r[1].a",
+            "r[2].a",
+            "r[3].a",
+        ]);
+        for (const answer of answers) {
+            const resolved = doc.resolvePath(answer.path!);
+            expect(resolved.status).toBe("resolved");
+            if (resolved.status === "resolved") {
+                expect(resolved.component.component).toBe(answer.component);
+            }
+            // Each made from the one written: its position.
+            expect(answer.position?.start).toMatchObject({ line: 1 });
+        }
+        // A bare name reaches nothing a repeat makes, and two of a name
+        // are not unique (NAMES-1.2).
+        expect(doc.resolvePath("a")).toEqual({ status: "notUnique" });
+        expect(doc.resolvePath("dup")).toEqual({ status: "notUnique" });
+        expect(doc.resolvePath("r[4].a")).toEqual({ status: "notFound" });
+        expect(doc.resolvePath("nothing")).toEqual({ status: "notFound" });
+        doc.dispose();
+    });
+
     it("submits an answer, reporting what it submitted and its credit", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
@@ -1144,11 +1311,14 @@ describe("verbs and credit", () => {
                 component: a,
                 answerNumber: 1,
                 name: "a",
+                rootName: "a",
                 creditAchieved: 1,
                 numSubmissions: 1,
                 submitted: {
                     response: [["+", "x", 1]],
                     responseText: ["x + 1"],
+                    // Named by the path a field of the responses reaches it by.
+                    responseSources: ["mi"],
                     componentTypes: ["math"],
                 },
             },
@@ -1158,6 +1328,11 @@ describe("verbs and credit", () => {
                 component: a,
                 answerNumber: 1,
                 name: "a",
+                rootName: "a",
+                path: "a",
+                position: expect.objectContaining({
+                    start: expect.objectContaining({ line: 1, column: 1 }),
+                }),
                 creditAchieved: 1,
                 numSubmissions: 1,
             },

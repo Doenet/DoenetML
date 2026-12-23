@@ -149,6 +149,13 @@ impl Graph for Cells<'_> {
 
     /// A flag that is a constant and set holds the cell for good, as the
     /// program has it: a given value no input writes among them.
+    fn joint(&self, node: GraphNode) -> bool {
+        matches!(
+            &self.g.defs[node.index()],
+            Def::Op(op, _) if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Constrain { .. })))
+        )
+    }
+
     fn held_always(&self, cell: GraphNode) -> bool {
         self.d
             .flags(cell)
@@ -168,8 +175,17 @@ pub(crate) fn refuse_warnings(
     let mut asked = Vec::new();
     let mut owner: Vec<(usize, usize, usize)> = Vec::new();
     let mut is_asked = vec![false; g.nodes.len()];
+    let cells = Cells::new(g, d);
     for (ci, comp) in g.comps.iter().enumerate() {
         let (ty, np) = (comp.component_type, comp.n_public as usize);
+        // A reader asks nothing of an input disabled for good (ADR 0122).
+        let disabled = ty
+            .disabled_prop()
+            .filter(|&hp| hp < comp.n_ports as usize)
+            .is_some_and(|hp| cells.constant(d.cell_of(comp.base.offset(hp))) == Some(1.0));
+        if disabled {
+            continue;
+        }
         for pi in 0..np {
             let cell = d.cell_of(comp.base.offset(pi));
             if !is_asked[cell.index()] && ty.is_interactive_prop(np, pi) {
@@ -196,7 +212,6 @@ pub(crate) fn refuse_warnings(
             }
         }
     }
-    let cells = Cells::new(g, d);
     let findings = refuse::analyze(&cells, &asked);
     // The findings come in the order of `asked`.
     let mut at = 0;
@@ -252,11 +267,24 @@ pub(crate) fn refuse_warnings(
             }
             None => (format!("<{}>", ty.tag()), None),
         };
+        // A choice input's place chosen: what its binding writes
+        // (choiceInput.bind), warned at its `bindValueTo`.
+        let on_index = matches!(
+            ty.response(),
+            Some(crate::components::ResponseKind::Index(i)) if i == pi
+        );
         // Only an input is bound by the author to what it changes (#3178).
         // One held by its own `fixed` or `fixLocation`, written on it or
         // on a container around it, or written `disabled`, takes nothing a
         // reader enters by the author's choice: no warning.
-        if matches!(finding, Finding::Nowhere) {
+        // A binding that can never write: nothing it reaches takes a
+        // change, or it is computed with no way back (a power, a
+        // comparison). Warned at an input only (#3178); a drag through
+        // such a value is ordinary (a coordinate written as a formula).
+        if matches!(
+            finding,
+            Finding::Nowhere | Finding::Unwritable { drops: true }
+        ) {
             let disabled = node.is_some_and(|n| {
                 c.dast.attr_peek(n, "disabled").is_some_and(|a| {
                     c.dast
@@ -269,13 +297,13 @@ pub(crate) fn refuse_warnings(
             let on_value = ty
                 .default_prop()
                 .is_some_and(|name| comp.prop_name(pi).as_deref() == Some(name));
-            if ty.response().is_none() || !on_value || own_hold || disabled {
+            if ty.response().is_none() || !(on_value || on_index) || own_hold || disabled {
                 continue;
             }
         }
         let prop = match comp.prop_name(pi) {
             Some(name) => format!("{who}.{name}"),
-            None => who,
+            None => who.clone(),
         };
         warnings.push(match finding {
             Finding::Twice { source } => Diagnostic::warning(
@@ -286,30 +314,43 @@ pub(crate) fn refuse_warnings(
                     slot_label(g, c, d.def(source))
                 ),
             ),
-            Finding::Nowhere => {
+            Finding::Nowhere | Finding::Unwritable { drops: true } => {
                 // The reference the element is bound to, as written, which
                 // the message quotes.
+                // Its `bindValueTo`, else the reference that is its content.
                 let quoted = node
                     .and_then(|n| {
-                        c.dast
-                            .children(n)
+                        let d = c.dast;
+                        let bound = d.attr_peek(n, "bindValueTo").map(|a| d.attr_children(a));
+                        bound
+                            .unwrap_or(d.children(n))
                             .iter()
                             .copied()
-                            .find(|&k| c.dast.kind(k) == crate::dast::NodeKind::Macro)
+                            .find(|&k| d.kind(k) == crate::dast::NodeKind::Macro)
                     })
-                    .map(|m| format!("`${}` ", c.dast.macro_written(m)))
+                    .map(|m| {
+                        let written = c.dast.macro_written(m);
+                        match written_as(c.dast, &written) {
+                            Some(text) => format!("`${written}`, written as `{text}`, "),
+                            None => format!("`${written}` "),
+                        }
+                    })
                     .unwrap_or_default();
-                Diagnostic::warning(
+                let mut warning = Diagnostic::warning(
                     "cells-request-lands-nowhere",
                     node,
                     format!(
-                        "a change to '{prop}' can never land: what it is bound to, {quoted}reaches only values that are fixed or computed with no way back, so a change is undone"
+                        "a change to '{prop}' can never land: what it is bound to, {quoted}reaches only values that are fixed or computed with no way back (a power, a comparison), so a change is undone; to change the value, bind to something that can change, and to only show it, make '{who}' disabled or fixed"
                     ),
-                )
+                );
+                if on_index && node.is_some_and(|n| c.dast.attr_peek(n, "bindValueTo").is_some()) {
+                    warning.attribute = Some("bindValueTo".to_string());
+                }
+                warning
             }
             // Nothing written and nothing dropped: no inverse to report.
             Finding::Unwritable { drops: false } => continue,
-            Finding::Drops | Finding::Unwritable { drops: true } => Diagnostic::info(
+            Finding::Drops => Diagnostic::info(
                 "cells-request-meets-no-inverse",
                 node,
                 format!(
@@ -378,4 +419,44 @@ pub(crate) fn written_maths(
         }
     }
     written
+}
+
+/// What attribute `name.attr` of the element named `name` is written as
+/// (`$p.hide` of `<p name="p" hide="$a or $b">`: `$a or $b`), for a warning
+/// that quotes why the value can't change (DIAGNOSTICS-2.3, #3178). None
+/// when `written` is not one name and an attribute, or no one element has
+/// the name.
+fn written_as(d: &crate::dast::Dast, written: &str) -> Option<String> {
+    use crate::dast::{NodeId, NodeKind};
+    let (name, attr) = written.split_once('.')?;
+    if attr.contains(['.', '[']) || name.contains('[') {
+        return None;
+    }
+    let named = |n: NodeId| {
+        d.kind(n) == NodeKind::Element
+            && d.attr_peek(n, "name").is_some_and(|a| {
+                d.attr_children(a)
+                    .iter()
+                    .map(|&k| d.str(k))
+                    .collect::<String>()
+                    .trim()
+                    == name
+            })
+    };
+    let mut hits = NodeId::below(d.len()).filter(|&n| named(n));
+    let el = hits.next()?;
+    if hits.next().is_some() {
+        return None;
+    }
+    let a = d.attr_peek(el, attr)?;
+    let text: String = d
+        .attr_children(a)
+        .iter()
+        .map(|&k| match d.kind(k) {
+            NodeKind::Macro => format!("${}", d.macro_written(k)),
+            _ => d.str(k).to_string(),
+        })
+        .collect();
+    let text = text.trim().to_string();
+    (!text.is_empty()).then_some(text)
 }

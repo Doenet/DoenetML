@@ -1,0 +1,26 @@
+{
+    "name": "sample-matches-pattern",
+    "tier": "sample",
+    "mechanism": "an answer awarded by matchesPattern",
+    "source": {
+        "file": "sample-matches-pattern.doenet"
+    },
+    "steps": [
+        {
+            "action": "updateValue",
+            "target": "mi",
+            "value": "2x"
+        },
+        {
+            "action": "submitAnswer",
+            "target": "ans1"
+        }
+    ],
+    "keys": [
+        {
+            "target": "mi",
+            "keys": ["2", "x", "Enter", "Backspace", "Backspace", "Enter"]
+        }
+    ],
+    "notes": "From packages/docs-nextra/content/reference/matchesPattern.mdx, the example at line 53. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}

@@ -29,7 +29,8 @@
  * (`styleOverrides`), and that step is the core's `setStyleOverrides`.
  *
  * On the cells core, each variant ends with a save and reload round trip
- * (`roundTrip`, exit criterion 4): the state saved after the last step,
+ * (`roundTrip`, exit criterion 4): the state saved after the last step
+ * taken (the last before one that threw, if one did),
  * loaded into a new core, gives the same flat DAST and saves the same
  * state again. An edit typed and not entered is entered at the reload
  * (SAVING-2.4), so a variant that ends with one is compared after its
@@ -1101,8 +1102,15 @@ export async function roundTrip(
     const [was, now] = [drawnTree(before), drawnTree(after)];
     const difference = firstDifference(was, now, "the document");
     if (difference) failures.push(`${when}: ${difference}`);
+    // Whether the save was made by a submission (`onSubmission`) says what
+    // made the report, not what the document holds: a reload made by no
+    // submission saves it false.
+    const state = (s: unknown) =>
+        s && typeof s === "object"
+            ? JSON.stringify({ ...(s as object), onSubmission: undefined })
+            : JSON.stringify(s);
     const again = await core.serializeState();
-    if (JSON.stringify(again) !== JSON.stringify(savedState)) {
+    if (state(again) !== state(savedState)) {
         failures.push(
             `${when}: it saves ${JSON.stringify(again)}, was saved as ${JSON.stringify(savedState)}`,
         );
@@ -1131,12 +1139,22 @@ function drawnTree(flat: HeadlessFlatDast): Drawn[] {
             return [
                 {
                     element: e.name,
-                    props: e.data.props,
+                    props: withoutIds(e.data.props),
                     children: walk(e.children ?? []),
                 },
             ];
         });
     return walk(flat.children ?? []);
+}
+
+/** `props` without those that hold another element's id (a label's
+ * `labelElementId`), which a reload may number anew, as it does the
+ * elements' own. */
+function withoutIds(props: unknown): unknown {
+    if (!props || typeof props !== "object") return props;
+    return Object.fromEntries(
+        Object.entries(props).filter(([key]) => !key.endsWith("ElementId")),
+    );
 }
 
 /** Where `now` first differs from `was`, both drawn at `where`, or null. */
@@ -1651,9 +1669,6 @@ export async function runCase(
                 failures.push(`after the load${v}: ${e}`);
                 continue;
             }
-            // Whether every step was taken, so the round trip starts from
-            // the state the case ends in.
-            let completed = true;
             // The inputs that may hold an edit typed and not entered,
             // which a reload enters (SAVING-2.4): the round trip leaves
             // them first. Leaving one with no edit changes nothing.
@@ -1718,7 +1733,6 @@ export async function runCase(
                     }
                 } catch (e) {
                     failures.push(`${when}: ${e}`);
-                    completed = false;
                     break;
                 }
                 failures.push(
@@ -1732,7 +1746,11 @@ export async function runCase(
                     )),
                 );
             }
-            if (completed && coreName === "cells") {
+            // The round trip starts from the state the case ends in, or,
+            // when a step threw, the state after the last step taken: a
+            // step that can't be taken leaves what came before it to save
+            // (exit criterion 4).
+            if (coreName === "cells") {
                 const when = `after a save and reload${v}`;
                 try {
                     const savedState = await core.serializeState();

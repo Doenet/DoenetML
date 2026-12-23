@@ -1,0 +1,221 @@
+// @vitest-environment jsdom
+/**
+ * The Doenet virtual keyboard drives the prototype's math input as it does
+ * `DoenetViewer`'s (#2928): the keys go to the input that has focus, the
+ * keyboard's Enter commits and submits, a blurred input takes no keys, and
+ * on a touch device the device's own keyboard stays down until the reader
+ * closes the tray. The keys come from an external keyboard here
+ * (`externalVirtualKeyboardProvided`), as `keyboard` messages, which is
+ * the path that needs no tray.
+ */
+import "../src/index";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { Provider } from "react-redux";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MathInput } from "../src/renderers/doenet/math-input";
+import { AnswerSubmitContext } from "../src/renderers/doenet/_input-credit";
+import { coreActions } from "../src/state/redux-slices/core";
+import {
+    LEGACY_TRAY_RECLAIM_WINDOW_MS,
+    WithVirtualKeyboard,
+    claimsVirtualKeyboardKeys,
+    type KeyCommand,
+    type VirtualKeyboardHub,
+} from "../src/viewer/virtual-keyboard";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+function stubPointer(coarse: boolean) {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: query.includes("coarse") ? coarse : false,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+    }));
+}
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    document.body.innerHTML = "";
+});
+
+/** A math input under an external keyboard, with a store that records the
+ * actions it is sent. */
+async function mount({ submit }: { submit?: () => void } = {}) {
+    const actions: any[] = [];
+    vi.spyOn(coreActions, "dispatchAction").mockImplementation(
+        (action: any) => {
+            actions.push(action);
+            return { type: "test/action" } as any;
+        },
+    );
+    const store = {
+        getState: () => ({ global: { renderingOnServer: false } }),
+        subscribe: () => () => {},
+        dispatch: () => Promise.resolve(),
+    } as any;
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const node = {
+        type: "element",
+        name: "mathInput",
+        attributes: {},
+        children: [],
+        data: {
+            id: 4,
+            props: {
+                text: "",
+                latex: "",
+                label: "",
+                labelHasLatex: false,
+                labelPosition: "start",
+                shortDescription: "the answer",
+            },
+        },
+    } as any;
+    await act(() =>
+        root.render(
+            <Provider store={store}>
+                <WithVirtualKeyboard
+                    addVirtualKeyboard={true}
+                    externalVirtualKeyboardProvided={true}
+                >
+                    <AnswerSubmitContext.Provider value={submit ?? null}>
+                        <MathInput node={node} htmlId="mi" ancestors="" />
+                    </AnswerSubmitContext.Provider>
+                    <button id="elsewhere">elsewhere</button>
+                </WithVirtualKeyboard>
+            </Provider>,
+        ),
+    );
+    const textarea = container.querySelector("textarea")!;
+    const field = container.querySelector<HTMLElement>(
+        "#mi .mq-editable-field",
+    )!;
+    const keys = (keyCommands: KeyCommand[]) =>
+        act(() => {
+            window.dispatchEvent(
+                new MessageEvent("message", {
+                    data: { subject: "keyboard", keyCommands },
+                    source: window.parent,
+                }),
+            );
+        });
+    return { root, textarea, field, keys, actions };
+}
+
+const latexOf = (field: HTMLElement) =>
+    (field.querySelector(".mq-root-block")?.textContent ?? "").replace(
+        // MathQuill's cursor.
+        /\u200b/g,
+        "",
+    );
+
+describe("the virtual keyboard in the prototype", () => {
+    it("types into the math input that has focus", async () => {
+        const { root, textarea, field, keys, actions } = await mount();
+        await keys([{ type: "write", command: "y" }]);
+        // No input has focus: the keys go nowhere.
+        expect(latexOf(field)).toBe("");
+        await act(() => textarea.focus());
+        await keys([
+            { type: "write", command: "x" },
+            { type: "cmd", command: "+" },
+            { type: "type", command: "2" },
+        ]);
+        expect(latexOf(field)).toBe("x+2");
+        await act(() =>
+            document.querySelector<HTMLElement>("#elsewhere")!.focus(),
+        );
+        // Leaving commits what was typed; the keys then go nowhere. (The
+        // field then shows the core's value again, which this test's core
+        // never changes.)
+        expect(actions).toContainEqual(
+            expect.objectContaining({
+                actionName: "updateValue",
+                args: { text: expect.stringMatching(/^x ?\+ ?2$/) },
+            }),
+        );
+        await keys([{ type: "write", command: "z" }]);
+        expect(latexOf(field)).not.toContain("z");
+        await act(() => root.unmount());
+    });
+
+    it("commits and submits on the keyboard's Enter", async () => {
+        const submit = vi.fn();
+        const { root, textarea, keys, actions } = await mount({ submit });
+        await act(() => textarea.focus());
+        await keys([
+            { type: "write", command: "x" },
+            { type: "keystroke", command: "Enter" },
+        ]);
+        expect(submit).toHaveBeenCalledTimes(1);
+        expect(actions).toContainEqual(
+            expect.objectContaining({
+                actionName: "updateValue",
+                args: { text: "x" },
+            }),
+        );
+        await act(() => root.unmount());
+    });
+
+    it("keeps a touch device's own keyboard down until the tray is closed", async () => {
+        stubPointer(true);
+        const { root, textarea, keys } = await mount();
+        expect(textarea.inputMode).toBe("none");
+        await keys([{ type: "keyboardChoice", command: "system" }]);
+        expect(textarea.inputMode).toBe("text");
+        await keys([{ type: "keyboardChoice", command: "virtual" }]);
+        expect(textarea.inputMode).toBe("none");
+        await act(() => root.unmount());
+    });
+
+    it("leaves a desktop's keyboard alone", async () => {
+        stubPointer(false);
+        const { root, textarea } = await mount();
+        expect(textarea.inputMode).toBe("text");
+        await act(() => root.unmount());
+    });
+});
+
+describe("an old tray's presses", () => {
+    const input = document.createElement("span");
+    const hub = (
+        announced: boolean,
+        releasedAt: number | null,
+    ): VirtualKeyboardHub =>
+        ({
+            focused: { current: null },
+            legacy: {
+                current: {
+                    announced,
+                    release: releasedAt === null ? null : { input, releasedAt },
+                },
+            },
+        }) as any;
+
+    it("reach the input they blurred, only just after", () => {
+        expect(claimsVirtualKeyboardKeys(hub(true, 1000), input, 1100)).toBe(
+            true,
+        );
+        expect(
+            claimsVirtualKeyboardKeys(
+                hub(true, 1000),
+                input,
+                1000 + LEGACY_TRAY_RECLAIM_WINDOW_MS,
+            ),
+        ).toBe(false);
+        // Not from a current tray, which never announces itself.
+        expect(claimsVirtualKeyboardKeys(hub(false, 1000), input, 1100)).toBe(
+            false,
+        );
+        expect(claimsVirtualKeyboardKeys(hub(true, null), input, 1100)).toBe(
+            false,
+        );
+    });
+});

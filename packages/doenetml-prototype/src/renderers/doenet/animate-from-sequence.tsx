@@ -1,8 +1,6 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCoreAction } from "./_core-action";
 
 type AnimateFromSequenceData = {
     props: {
@@ -27,7 +25,7 @@ const DEFAULT_INTERVAL = 1000;
 export const AnimateFromSequence: BasicComponent<AnimateFromSequenceData> = ({
     node,
 }) => {
-    const dispatch = useAppDispatch();
+    const send = useCoreAction(node.name, node.data.id);
     const { animationOn, animationInterval } = node.data.props;
     const interval =
         Number.isFinite(animationInterval) && animationInterval > 0
@@ -38,17 +36,11 @@ export const AnimateFromSequence: BasicComponent<AnimateFromSequenceData> = ({
         if (!animationOn) return;
         let stopped = false;
         let timer: ReturnType<typeof setTimeout> | undefined;
-        const action: Action = {
-            component: node.name,
-            componentIdx: node.data.id,
-            actionName: "advanceAnimation",
-            args: {},
-        };
         const step = () => {
             timer = setTimeout(async () => {
                 if (stopped) return;
                 try {
-                    await dispatch(coreActions.dispatchAction(action));
+                    await send("advanceAnimation");
                 } finally {
                     if (!stopped) step();
                 }
@@ -59,7 +51,7 @@ export const AnimateFromSequence: BasicComponent<AnimateFromSequenceData> = ({
             stopped = true;
             clearTimeout(timer);
         };
-    }, [animationOn, interval, dispatch, node.name, node.data.id]);
+    }, [animationOn, interval, send]);
 
     return null;
 };

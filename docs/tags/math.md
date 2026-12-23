@@ -97,12 +97,6 @@ expect: { shows: "＿|＿|＿" }
 name: a number written inside is an operand, not evaluated
 doenetML: <p><math>sin(<number>4</number>)</math>|<math>2<number>4</number></math></p>
 expect: { shows: '\sin(4)|2 4' }
-expectedFailures:
-    cells:
-        ref: "#3820"
-        reason: "a math holding a <number> is evaluated: -0.757 and 8"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -117,13 +111,6 @@ name: a point of one coordinate in a math is a number
 principle: VALUES-1.1
 doenetML: <setup><point name="P">3</point></setup><p><math simplify>2 + $P</math></p>
 expect: { shows: "5" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point of one coordinate is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">3</point>"'
 ```
 
 ```yaml case
@@ -135,14 +122,6 @@ expect:
     references:
         - { ref: $f.text, value: "-3/4" }
         - { ref: $g.text, value: "-3/4" }
-expectedFailures:
-    cells:
-        ref: "#4318, #2987"
-        reason: "a fraction with a reference to a number is evaluated, and a math has no text property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $f.text is"
-            - "after the load: $g.text is"
 ```
 
 ```yaml case
@@ -347,13 +326,6 @@ expect:
     references:
         - { ref: $m.format, value: latex }
         - { ref: $n.format, value: text }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no format property"
-        fails:
-            - "after the load: $m.format is"
-            - "after the load: $n.format is"
 ```
 
 ```yaml case
@@ -455,13 +427,6 @@ doenetML: |
     <math name="f">h</math>
     <p><math>$f(x)</math>|<math referencesAreFunctionSymbols="$f">$f(x)</math></p>
 expect: { shows: "h h x|h(x)" }
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "referencesAreFunctionSymbols is an unsupported attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math referencesAreFunctionSymbols'
 ```
 
 ```yaml case
@@ -481,26 +446,15 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#2986"
-        reason: "referencesAreFunctionSymbols is an unsupported attribute"
+        reason: "an extend writing referencesAreFunctionSymbols keeps its referent's reading of the content: h x and h(x) as they were"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math name=\"g\" referencesAreFunctionSymbols'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math extend=\"$m\" referencesAreFunctionSymbols'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math extend=\"$g\" referencesAreFunctionSymbols'
 ```
 
 ```yaml case
 name: a reference not listed in referencesAreFunctionSymbols is not a function
 doenetML: <setup><math name="f">h</math><math name="x">t</math></setup><p><math referencesAreFunctionSymbols="$f">$f($x)</math>|<math referencesAreFunctionSymbols="$f">$x($f)</math></p>
 expect: { shows: "h(t)|t h" }
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "referencesAreFunctionSymbols is an unsupported attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math referencesAreFunctionSymbols=\"$f\">$f($x)</math>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math referencesAreFunctionSymbols=\"$f\">$x($f)</math>"'
 ```
 
 ### math.scientific-notation: `parseScientificNotation` reads `2E3` as 2000
@@ -625,12 +579,6 @@ expect:
 name: -0 is shown as written, and simplified is 0
 doenetML: <p><math>-0</math>|<math simplify>-0</math>|<math>0 - - 0</math>|<math simplify>0 - -0</math>|<math>-0+x</math></p>
 expect: { shows: "-0|0|0 - -0|0|-0 + x" }
-expectedFailures:
-    cells:
-        ref: "#3479"
-        reason: "a lone -0 is shown 0"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -639,12 +587,6 @@ doenetML: |
     <math name="t">(1,2)</math><math name="v" createVectors>(1,2)</math><math name="o" createIntervals>(1,2)</math><math name="c" createIntervals>[1,2]</math>
     <p><boolean>$t = $v</boolean>|<boolean>$t = $o</boolean>|<boolean>$v = $o</boolean>|<boolean>$o = $c</boolean>|<boolean>$v = ⟨1,2⟩</boolean>|<boolean>$o = (1,2)</boolean>|<boolean>$v = $t</boolean>|<boolean>$o = $v</boolean>|<boolean>$c = $v</boolean></p>
 expect: { shows: "( 1, 2 ) ( 1, 2 ) ( 1, 2 ) [ 1, 2 ] true|true|false|false|true|true|true|false|false" }
-expectedFailures:
-    cells:
-        ref: "#3483"
-        reason: "a vector equals an open interval: true"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -653,12 +595,6 @@ doenetML: |
     <math name="t">(a,b)</math><math name="v" createVectors>(c,d)</math><math name="i" createIntervals>(e,f)</math>
     <p><math simplify>$t+$v</math>|<math simplify>$t+$i</math>|<math simplify>3$i</math>|<math simplify>$i+$i</math></p>
 expect: { shows: "( a, b ) ( c, d ) ( e, f ) ( a + c, b + d )|( a, b ) + ( e, f )|3 ( e, f )|2 ( e, f )" }
-expectedFailures:
-    cells:
-        ref: "#3483"
-        reason: "an interval is added and scaled entry by entry: ( a + e, b + f )"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -685,12 +621,6 @@ doenetML: |
     <setup><math name="w" createVectors>(c,d)</math><math name="v">⟨p,q⟩</math><math name="i" createIntervals>(e,f)</math></setup>
     <p><math simplify>$i m</math>|<math expand>m$i</math>|<math simplify>$w+$i</math>|<math simplify>$v+$i</math></p>
 expect: { shows: 'm (e, f)|m (e, f)|(c, d) + (e, f)|\langle p, q \rangle + (e, f)' }
-expectedFailures:
-    cells:
-        ref: "#3483"
-        reason: "an interval is added and scaled entry by entry"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -721,12 +651,6 @@ doenetML: |
     <p><math simplify>1/((-1)(-0))</math>|<math simplify>-1/((-1)(-0))</math>|<math simplify>-1/((0)(-1))</math>|<math simplify>1/((-1)(0))</math></p>
     <p><math>-6/-0</math>|<math>4 - <math>-0</math></math>|<math>0 + -0</math></p>
 expect: { shows: '\infty|-\infty|\infty|-\infty -\frac{6}{-0}|4 - -0|0 - 0' }
-expectedFailures:
-    cells:
-        ref: "#4319"
-        reason: "a -0 math inside a math is dropped"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -753,12 +677,6 @@ doenetML: |
     <p><boolean>$i3 = $v3</boolean>|<boolean>$nv = $ni</boolean>|<boolean>$nt = $ni</boolean>|<boolean>$nt = $nv</boolean></p>
     <p><math simplify createVectors createIntervals>2(1,2)</math>|<math simplify createVectors createIntervals>2[1,2]</math>|<math simplify createIntervals>2(1,2,3)</math></p>
 expect: { shows: "true|false|true|false (1, 2]|[1, 2)|true|false|false|false|false true|true|false|false|false|false true|false|true|true (2, 4)|2 [1, 2]|(2, 4, 6)" }
-expectedFailures:
-    cells:
-        ref: "#3483"
-        reason: "a vector equals an open interval: true"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1348,16 +1266,6 @@ expect:
         - { ref: $m1.renderMode, value: display }
         - { ref: $m2.renderMode, value: display }
         - { ref: $m3.renderMode, value: inline }
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "renderMode is an unsupported attribute"
-        fails:
-            - "after the load: $m1.renderMode is"
-            - "after the load: $m2.renderMode is"
-            - "after the load: $m3.renderMode is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math name=\"m1\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math name=\"m2\"'
 ```
 
 ```yaml case
@@ -1377,13 +1285,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "renderMode=\"bananas\""'
             - "after the load: unexpected info doenet-i0048 at"
-    cells:
-        ref: "#2986"
-        reason: "renderMode is an unsupported attribute: the error is at the whole tag"
-        fails:
-            - "after the load: $m.renderMode is"
-            - 'after the load: no error at "renderMode=\"bananas\""'
-            - "after the load: unexpected error cells-unsupported-attribute at"
 ```
 
 ## Properties
@@ -1411,17 +1312,6 @@ expect:
         - { ref: $f.text, value: 2/3 - 3 x/4 }
         - { ref: $r.text, value: "62.100" }
         - { ref: $r.latex, value: "62.100" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no latex or text property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $m.text is"
-            - "after the load: $f.text is"
-            - "after the load: $r.text is"
-            - "after the load: $r.latex is"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.latex"'
 ```
 
 ```yaml case
@@ -1442,19 +1332,6 @@ steps:
           shows: '2 x_{1} y_{23} + z_{456} - a_{7 + 8 - 90} a_{2} - b^{2}'
           references:
               - { ref: $m3.text, value: a₂ - b² }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no text property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $m1.text is"
-            - "after the load: $m3.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$m3.text"'
-            - "after step 1 (click): shows"
-            - "after step 1 (click): $m3.text is"
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$m3.text"'
-            - "after step 1 (click): unexpected warning doenet-w0223 at"
 ```
 
 ```yaml case
@@ -1467,14 +1344,6 @@ expect:
         - { ref: $q.text, value: "162.10 * 10⁻³" }
         - { ref: $s.text, value: "1.3000 x + 4.0000 π" }
         - { ref: $m.text, value: "2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no text property"
-        fails:
-            - "after the load: $q.text is"
-            - "after the load: $s.text is"
-            - "after the load: $m.text is"
 ```
 
 ### math.number: `number`, `isNumber` and `isNumeric`
@@ -1501,22 +1370,6 @@ expect:
         - { ref: $c.isNumber, value: false }
         - { ref: $n.isNumeric, value: true }
         - { ref: $s.isNumeric, value: false }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no number, isNumber or isNumeric property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $n.number is"
-            - "after the load: $k.number is"
-            - "after the load: $n.isNumber is"
-            - "after the load: $k.isNumber is"
-            - "after the load: $s.isNumber is"
-            - "after the load: $c.isNumber is"
-            - "after the load: $n.isNumeric is"
-            - "after the load: $s.isNumeric is"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.number"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.number"'
 ```
 
 ```yaml case
@@ -1529,21 +1382,6 @@ steps:
     - { do: reload, expect: { shows: "5 x [5 x] NaN" } }
     - { do: typeMath, name: i, value: "5", expect: { shows: "5 [5] 5" } }
     - { do: reload, expect: { shows: "5 [5] 5" } }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no number property"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.number"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m.number"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected error cells-unknown-prop at "$m.number"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$m.number"'
-            - "after step 4 (reload): shows"
-            - 'after step 4 (reload): unexpected error cells-unknown-prop at "$m.number"'
 ```
 
 ```yaml case
@@ -1551,13 +1389,6 @@ name: the number of a math, and a number or a math that reads it, keep its displ
 principle: [VALUES-2.1, INHERITANCE-1.8]
 doenetML: <math name="m" displayDigits="5" padZeros>62.1</math><p name="p"><number extend="$m.number"/>|<number>$m</number>|<math extend="$m.value"/>|<math>$m</math></p>
 expect: { showsOf: [{ name: p, shows: "62.100|62.100|62.100|62.100" }] }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no number property"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.number"'
 ```
 
 ### math.entries: a tuple's entries and a matrix's rows
@@ -1585,15 +1416,6 @@ expect:
         - { ref: $m.z, value: c }
         - { ref: $v.numDimensions, value: 2 }
         - { ref: "$v[2]", value: q }
-expectedFailures:
-    cells:
-        ref: "#3474"
-        reason: "a reference to an entry of a math reads no value"
-        fails:
-            - "after the load: $m[2] is"
-            - "after the load: $m.x is"
-            - "after the load: $m.z is"
-            - "after the load: $v[2] is"
 ```
 
 ```yaml case
@@ -1609,16 +1431,6 @@ expect:
         - { ref: "$M[2][1]", value: 3 }
         - { ref: "$A[1][2]", value: 8 }
         - { ref: "$C[2][1]", value: 8 }
-expectedFailures:
-    cells:
-        ref: "#2987, #3474"
-        reason: "a math has no numRows or numColumns, and a reference to an entry reads no value"
-        fails:
-            - "after the load: $M.numRows is"
-            - "after the load: $M.numColumns is"
-            - "after the load: $M[2][1] is"
-            - "after the load: $A[1][2] is"
-            - "after the load: $C[2][1] is"
 ```
 
 ```yaml case
@@ -1634,11 +1446,6 @@ expectedFailures:
     js:
         ref: "#3241"
         reason: "a row is a 1×n matrix, equal to neither a tuple nor a vector: false|false|false|false"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#3241"
-        reason: "a row is a tuple, so it equals an interval: true"
         fails:
             - "after the load: shows"
 ```
@@ -1766,10 +1573,7 @@ expectedFailures:
         ref: "#3475"
         reason: "unordered is a number, 1, 0 or NaN"
         fails:
-            - "after the load: $u.unordered is"
             - "after the load: $o.unordered is"
-            - "after the load: $o2.unordered is"
-            - "after the load: $u2.unordered is"
 ```
 
 ```yaml case
@@ -1878,14 +1682,6 @@ expect:
         - { ref: $m.anchor, value: "(3,4)" }
         - { ref: $n.anchor, value: "(0,0)" }
         - { ref: $m.positionFromAnchor, value: left }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no anchor or positionFromAnchor property"
-        fails:
-            - "after the load: $m.anchor is"
-            - "after the load: $n.anchor is"
-            - "after the load: $m.positionFromAnchor is"
 ```
 
 ```yaml case
@@ -1962,9 +1758,6 @@ expectedFailures:
             - "after the load: $im.anchor is"
             - "after the load: $tm.anchor is"
             - 'after the load: no info at "anchor=\"$ai\""'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math name=\"m\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<text name=\"t\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - 'after the load: unexpected error cells-arity-mismatch at "<m name=\"tm\"'
             - "after step 1 (typeMath): $m.anchor is"
@@ -1983,9 +1776,6 @@ expectedFailures:
             - "after step 2 (typeMath): $im.anchor is"
             - "after step 2 (typeMath): $tm.anchor is"
             - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<math name=\"m\"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<label name=\"l\"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<m name=\"tm\"'
 ```

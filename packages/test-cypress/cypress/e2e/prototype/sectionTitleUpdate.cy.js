@@ -9,14 +9,13 @@
  * update path once left `xrefLabel.label` set to the full title text, so after
  * typing the header duplicated as "My cool section hi My cool section hi".
  *
- * The prototype renders the section header in an `h2` inside `.division`.
+ * The prototype renders the section header as `DoenetViewer` does: an `h2`
+ * with the section's id and `_title`.
  */
 
-const inputSelector = ".doenet-document .text-input input";
-// The section header is an h1..h6 depending on division depth, so match any
-// heading in the division. A section is sent as a "division" element, so the
-// rendered class is .division, not .section.
-const headerSelector = ".doenet-document .division :is(h1, h2, h3, h4, h5, h6)";
+const inputSelector = ".doenet-document input.text-input";
+// The section's heading, as `DoenetViewer` names it.
+const headerSelector = ".doenet-document #fun_title";
 
 function loadPrototype(doenetML) {
     cy.window().then((win) => {

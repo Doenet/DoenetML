@@ -53,13 +53,14 @@ pub(crate) mod repeat_for_sequence {
         ///
         /// A NaN count means zero iterations.
         tags: ["repeatForSequence"],
+        flags: [rebuilt_on_copy],
         structure: Repeat { count: count },
         item: Number(item),
         props {
             from: attr(1.0),
             to: attr(NO_VALUE),
             step: attr(1.0),
-            maxNumber: attr(10_000.0),
+            maxNumber: attr(f64::INFINITY),
             span: computed(OpSpec::Sub, [to, from]),
             spanSteps: computed(OpSpec::Div, [span, step]),
             spanStepsEps: computed(OpSpec::Add, [spanSteps, (1.0 + 1e-10)]),
@@ -118,7 +119,4 @@ pub mod case {
         }
         owner: ConditionalContent,
     }
-
-    /// The position of `active`: 1 while the branch is the chosen one.
-    pub const ACTIVE: usize = Props::AT.active;
 }

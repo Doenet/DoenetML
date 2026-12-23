@@ -40,12 +40,6 @@ expect:
     shows: "[graph:]"
     renders:
         g: { shortDescription: A parabola }
-expectedFailures:
-    cells:
-        ref: "#3345"
-        reason: "the graph is sent no short description"
-        fails:
-            - "after the load: renders g: shortDescription"
 ```
 
 ```yaml case
@@ -96,12 +90,7 @@ expectedFailures:
         ref: "#2927"
         reason: "an input's own short description is sent empty"
         fails:
-            - "after the load: renders ti: shortDescription"
-            - "after the load: renders mi: shortDescription"
-            - "after the load: renders bi: shortDescription"
-            - "after the load: renders ci: shortDescription"
             - "after the load: renders mx: shortDescription"
-            - "after the load: renders fi: shortDescription"
 ```
 
 ```yaml case
@@ -145,11 +134,6 @@ expectedFailures:
             - "after the load: renders s2: shortDescription"
             - 'after the load: unexpected warning doenet-w0107 at "<slider name=\"s\" from=\"0\" to=\"5\"><shortDescription>Speed</shortDescription></slider>"'
             - 'after the load: no accessibility level 1 at "<slider"'
-    cells:
-        ref: "#2927"
-        reason: "the slider's own short description is sent empty"
-        fails:
-            - "after the load: renders s: shortDescription"
 ```
 
 ## What it holds
@@ -199,13 +183,6 @@ steps:
       expect:
           renders:
               g: { shortDescription: A dog here }
-expectedFailures:
-    cells:
-        ref: "#3345"
-        reason: "the graph is sent no short description"
-        fails:
-            - "after the load: renders g: shortDescription"
-            - "after step 1 (typeText): renders g: shortDescription"
 ```
 
 ```yaml case
@@ -226,15 +203,6 @@ steps:
           renders:
               ti: { shortDescription: A dog here }
               mi: { shortDescription: A dog here }
-expectedFailures:
-    cells:
-        ref: "#2927"
-        reason: "an input's own short description is sent empty"
-        fails:
-            - "after the load: renders ti: shortDescription"
-            - "after the load: renders mi: shortDescription"
-            - "after step 1 (typeText): renders ti: shortDescription"
-            - "after step 1 (typeText): renders mi: shortDescription"
 ```
 
 ```yaml case
@@ -351,12 +319,6 @@ expect:
         i: { shortDescription: second }
         a: { shortDescription: second }
         ti: { shortDescription: second }
-expectedFailures:
-    cells:
-        ref: "#2927"
-        reason: "the text input's own short description is sent empty"
-        fails:
-            - "after the load: renders ti: shortDescription"
 ```
 
 ```yaml case
@@ -366,12 +328,6 @@ doenetML: <graph name="g"><shortDescription>first</shortDescription><shortDescri
 expect:
     renders:
         g: { shortDescription: second }
-expectedFailures:
-    cells:
-        ref: "#3345"
-        reason: "the graph is sent no short description"
-        fails:
-            - "after the load: renders g: shortDescription"
 ```
 
 ### shortDescription.empty: an empty short description names nothing
@@ -396,12 +352,6 @@ expect:
         a: { shortDescription: "" }
         ti: { shortDescription: "" }
         free: { shortDescription: full }
-expectedFailures:
-    cells:
-        ref: "#2927"
-        reason: "an input's own short description is sent empty, so the text input's empty one isn't told apart"
-        fails:
-            - "after the load: renders free: shortDescription"
 ```
 
 ```yaml case
@@ -410,12 +360,6 @@ doenetML: <graph name="g"><shortDescription>full</shortDescription><shortDescrip
 expect:
     renders:
         g: { shortDescription: "" }
-expectedFailures:
-    cells:
-        ref: "#3345"
-        reason: "the graph is sent no short description"
-        fails:
-            - "after the load: renders g: shortDescription"
 ```
 
 ## Copies
@@ -466,15 +410,6 @@ expect:
         e: { shortDescription: B }
         c: { shortDescription: C }
         n: { shortDescription: A }
-expectedFailures:
-    cells:
-        ref: "#3345"
-        reason: "a graph is sent no short description"
-        fails:
-            - "after the load: renders g: shortDescription"
-            - "after the load: renders e: shortDescription"
-            - "after the load: renders c: shortDescription"
-            - "after the load: renders n: shortDescription"
 ```
 
 ```yaml case
@@ -498,10 +433,6 @@ expectedFailures:
         ref: "#2927"
         reason: "an input's own short description is sent empty"
         fails:
-            - "after the load: renders t: shortDescription"
-            - "after the load: renders e: shortDescription"
-            - "after the load: renders m: shortDescription"
-            - "after the load: renders c: shortDescription"
             - "after the load: renders n: shortDescription"
 ```
 
@@ -524,14 +455,6 @@ expectedFailures:
         fails:
             - "after the load: renders e: shortDescription"
             - "after the load: renders c: shortDescription"
-    cells:
-        ref: "#3015"
-        reason: "an extend or a copy of an answer is refused: an error in its place"
-        fails:
-            - "after the load: renders e: it is not drawn"
-            - "after the load: renders c: it is not drawn"
-            - 'after the load: unexpected error cells-banned at "<answer name=\"e\" extend=\"$a\"><shortDescription>B</shortDescription></answer>"'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"c\" copy=\"$a\"><shortDescription>C</shortDescription></answer>"'
 ```
 
 ```yaml case
@@ -544,13 +467,6 @@ expect:
     renders:
         a: { shortDescription: A }
         n: { shortDescription: A }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of an answer is refused: an error in its place"
-        fails:
-            - "after the load: renders n: it is not drawn"
-            - 'after the load: unexpected error cells-banned at "<answer name=\"n\" extend=\"$a\"/>"'
 ```
 
 ## Property
@@ -579,14 +495,6 @@ name: the short description of a graph and an image with none is empty
 doenetML: <graph name="g"/><image name="i" source="a.png"/><p>[$g.shortDescription][$i.shortDescription]</p>
 expect:
     shows: "[graph:] [][]"
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "the property is unknown when none is written: an error box for each"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g.shortDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$i.shortDescription"'
 ```
 
 ```yaml case
@@ -640,7 +548,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: renders g: shortDescription"
-            - "after the load: renders h: shortDescription"
             - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<graph"'
 ```
 
@@ -770,10 +677,7 @@ expectedFailures:
         ref: "#4219"
         reason: "each box is sent an empty short description; and the input's own is sent empty (#2927)"
         fails:
-            - "after the load: renders mx: boxesNamed"
-            - "after the load: renders fi: boxesNamed"
             - "after the load: renders mx: shortDescription"
-            - "after the load: renders fi: shortDescription"
 ```
 
 ## Attributes
@@ -861,13 +765,6 @@ expect:
     references:
         - { ref: $i.decorative, value: true }
         - { ref: $j.decorative, value: false }
-expectedFailures:
-    cells:
-        ref: "#4220"
-        reason: "$i.decorative is a number, 1 or 0"
-        fails:
-            - "after the load: $i.decorative is"
-            - "after the load: $j.decorative is"
 ```
 
 ```yaml case
@@ -889,8 +786,6 @@ expectedFailures:
         reason: "decorative is refused on a graph: an error, and no decorative property"
         fails:
             - "after the load: renders g: decorative"
-            - "after the load: $g.decorative is"
-            - "after the load: $h.decorative is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<graph name=\"g\" decorative/>"'
 ```
 
@@ -913,7 +808,5 @@ expectedFailures:
         reason: "decorative is refused on a chart: an error, and no decorative property"
         fails:
             - "after the load: renders c: decorative"
-            - "after the load: $c.decorative is"
-            - "after the load: $d.decorative is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<chart name=\"c\" type=\"bar\" decorative><number>1</number></chart>"'
 ```

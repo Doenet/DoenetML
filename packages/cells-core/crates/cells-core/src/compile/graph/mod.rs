@@ -1010,7 +1010,9 @@ impl<'c> Stamp<'c> {
                 // The flags that hold it: nothing holds a made case (ADR
                 // 0087).
                 for k in 0..crate::components::HOLD_PROPS.len() {
-                    let at = Role::Case.ty().hold_prop(k).expect("a case has props");
+                    let Some(at) = Role::Case.ty().hold_prop(k) else {
+                        continue;
+                    };
                     let flag = self.slot(Comp::Made(case), at);
                     self.set(flag, Def::Const(Some(0.0)));
                 }
@@ -1045,11 +1047,44 @@ impl<'c> Stamp<'c> {
                 .iter()
                 .zip(elems)
                 .filter(|&(&b, &m)| !self.c.plans.templates[b.index()].is_dead(m))
-                .map(|(&b, &m)| Comp::Elem(b, m))
+                .flat_map(|(&b, &m)| self.picked_members(b, m))
                 .collect();
             let w = self.stand_in(*component_type, t, members, Comp::Elem(t, e));
             self.iface.insert((cid, u), w);
         }
+    }
+
+    /// What element `m` of template `b` is as a member of a branch
+    /// interface: itself, or, for a `<select>` that picks one or a
+    /// `<conditionalContent>`, the one component each of
+    /// its options holds or cases shows, any of which it may stand for
+    /// (CHOICES-1.5).
+    fn picked_members(&self, b: TemplateId, m: ElemId) -> Vec<Comp> {
+        let row = self.c.plans.templates[b.index()].row(m);
+        if let Body::Choice(cid) = row.body {
+            let def = &self.c.plans.choices[cid.index()];
+            let one_each = def.reactive || def.num_to_select == Some(1);
+            if one_each {
+                let ones: Option<Vec<Comp>> = def
+                    .branches
+                    .iter()
+                    .map(|&o| match self.root_children(o)[..] {
+                        [c @ Comp::Elem(..)] => Some(c),
+                        _ => None,
+                    })
+                    .collect();
+                if let Some(ones) = ones {
+                    return ones
+                        .into_iter()
+                        .flat_map(|c| match c {
+                            Comp::Elem(t, x) => self.picked_members(t, x),
+                            other => vec![other],
+                        })
+                        .collect();
+                }
+            }
+        }
+        vec![Comp::Elem(b, m)]
     }
 
     /// A stand-in of `component_type` in template `t` for `members`, with
@@ -1349,7 +1384,7 @@ impl<'c> Stamp<'c> {
                         // but shows its expression while its value is
                         // missing (ADR 0046).
                         let value = self.g.port(t, e, vp);
-                        self.blank_source(*id, *post, t, value)
+                        self.blank_source(*id, *post, t, Some(value))
                     } else {
                         Def::Const(Some(f64::NAN))
                     }
@@ -1374,6 +1409,21 @@ impl<'c> Stamp<'c> {
                     }
                 }
                 Flow::SymExpr(id, post) => self.sym_source(*id, *post, t),
+                // A lowered math's text as written, which it shows (#3471),
+                // as a build makes it; a symbolic one shows its `expr`.
+                Flow::MathWritten(id, post) => {
+                    if !self.is_symbolic(Comp::Elem(t, e))
+                        && crate::components::values::math::shows_written(
+                            self.component_type(Comp::Elem(t, e)),
+                            self.c.plans,
+                            *id,
+                        )
+                    {
+                        self.blank_source(*id, *post, t, None)
+                    } else {
+                        Def::Const(Some(f64::NAN))
+                    }
+                }
                 // A tuple's entry: as the build places it.
                 Flow::MathEntry(id) => {
                     if self.port_type(t, e, pi) == PortType::Math {
@@ -1802,14 +1852,18 @@ impl<'c> Stamp<'c> {
     pub(super) fn sel_slots(&self, c: Comp, sel: PropSel) -> Option<Vec<Option<GraphNode>>> {
         let at = match sel {
             PropSel::Parts { .. } => {
+                let used = self
+                    .component_type(c)
+                    .parts_used(sel, crate::aggregate::AggregateTree::plan_props(self, c));
                 return Some(
-                    sel.parts()
+                    sel.parts()[..used]
                         .iter()
                         .map(|&i| Some(self.slot(c, i as usize)))
                         .collect(),
                 );
             }
-            PropSel::TableList => return None,
+            // Made where the reference is resolved (ADR 0127).
+            PropSel::TableList | PropSel::Derived { .. } => return None,
             PropSel::At(at) => at,
         };
         let n = self.n_public(c);

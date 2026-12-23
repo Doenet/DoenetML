@@ -4,17 +4,32 @@ use crate::components::define::*;
 
 component! {
     /// `<when>` inside an `<award>`: `value` is 1 while its condition holds,
-    /// read against the answer's submitted responses. Planned with its answer.
+    /// read against the answer's submitted responses. Planned with its
+    /// answer. One no award holds is a boolean, its condition read from
+    /// the values it names as they are; a bare reference to it is that
+    /// boolean (ANSWERS-1.3).
     tags: ["when"],
-    flags: [owned],
+    flags: [owned, copyable],
     renders: Never,
     roles: [When],
+    value: Boolean,
     default_prop: value,
     props {
         value: by_planner,
+        // Attributes read back as the current core shows them (ADR 0124).
+        symbolicEquality: echo("false"),
+        expandOnCompare: echo("false"),
+        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+        unorderedCompare: echo("false"),
+        matchByExactPositions: echo("false"),
+        allowedErrorInNumbers: echo("0"),
+        includeErrorInNumberExponents: echo("false"),
+        allowedErrorIsAbsolute: echo("false"),
+        numSignErrorsMatched: echo("0"),
+        numPeriodicSetMatchesRequired: echo("3"),
+        caseInsensitiveMatch: echo("false"),
+        matchBlanks: echo("false"),
+        matchPartial: echo("false"),
     }
     owner: Award,
 }
-
-/// The position of `value`: 1 while its condition holds.
-pub const VALUE: usize = Props::AT.value;

@@ -134,10 +134,10 @@ steps:
       expect: { shows: "1, 2, 3 [2] 2" }
 expectedFailures:
     cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index from an input out of range reports nothing"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after the load: no info at "$l[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ### DIAGNOSTICS-1.2: every error shows as an error box
@@ -596,18 +596,6 @@ expect:
         - { level: 1, marks: "<choiceInput", code: doenet-a0003 }
         - { level: 1, marks: "<matrixInput", code: doenet-a0003 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "for is refused on a label: an error at each, and the inputs it names are reported"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$tiLabeled\">Your name</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ciLabeled\">Pick one</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$miLabeled\">Matrix A</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$tiInGraph\">A</label>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<choiceInput"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<matrixInput"'
 ```
 
 ```yaml case
@@ -624,7 +612,6 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused on a label (an error), and an answer's own input with no name isn't reported (#4246)"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ansLabeled\">1+1=</label>"'
             - 'after the load: no accessibility level 1 at "<answer"'
 ```
 
@@ -645,8 +632,6 @@ expectedFailures:
         reason: "for is refused on a label: an error, and no warning; the answer is refused (two text inputs)"
         fails:
             - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ans\">Prompt</label>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\" handGraded><textInput name=\"first\"/><textInput name=\"second\"/></answer>"'
 ```
 
 ```yaml case
@@ -953,14 +938,6 @@ expectedFailures:
         reason: "a label written after its input doesn't count"
         fails:
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
-    cells:
-        ref: "#3982"
-        reason: "for is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$a\">Your name</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$b\">Your age</label>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput": For accessibility, `<mathInput>` must have a short description or a label.'
 ```
 
 ## Levels
@@ -1070,13 +1047,6 @@ expect:
           marks: <repeat extend="$r1" for="3 4"/>
           quotes: [<repeat>, $r1]
           code: doenet-e0056
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the message doesn't quote the reference `$r1`"
-        fails:
-            - 'after the load: no error at "<repeat extend=\"$r1\" for=\"3 4\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r1\" for=\"3 4\"/>"'
 ```
 
 ```yaml case
@@ -1131,14 +1101,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3075"
-        reason: "an error at the `<conditionalContent>`, where the principle says an info at the reference"
+        reason: "a collect from a section in a branch interface isn't supported: an error at the collect, where the principle says an info"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "<collect from=\"$cc.S\" componentType='
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
+            - 'after the load: unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
             - 'after step 2 (setBoolean): no info at "<collect from=\"$cc.S\" componentType='
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
 ```
 
 ```yaml case
@@ -1148,14 +1118,6 @@ expect:
     shows: a
     diagnostics:
         - { level: warning, marks: <section><constrainToGrid/></section>, code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <constrainToGrid> outside a <point> is an error (cells-unsupported), a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<section><constrainToGrid/></section>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainToGrid/>"'
 ```
 
 ```yaml case
@@ -1167,14 +1129,6 @@ expect:
         - level: warning
           marks: <section><group><constrainToGrid/></group></section>
           code: doenet-w0107
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <constrainToGrid> outside a <point> is an error (cells-unsupported), a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<section><group><constrainToGrid/></'
-            - 'after the load: unexpected error cells-unsupported at "<constrainToGrid/>"'
 ```
 
 ```yaml case
@@ -1454,11 +1408,10 @@ steps:
               - { level: info, marks: "$l[$i]", code: doenet-w0104 }
 expectedFailures:
     cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index from an input out of range reports nothing"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after the load: no info at "$l[$i]"'
-            - 'after step 2 (typeMath): no info at "$l[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ```yaml case
@@ -1470,13 +1423,6 @@ expect:
         - { level: error, marks: standardDeviation="-1" }
 expectedFailures:
     js:
-        ref: "#3938, #3074"
-        reason: "a warning at the tag, not an error at the attribute, and the sample shows NaN"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "standardDeviation=\"-1\""'
-            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"'
-    cells:
         ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and the sample shows NaN"
         fails:
@@ -1502,11 +1448,9 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "ADR 0037"
-        reason: "a load-time choice reads constants: an error, not an info"
+        reason: "no info for parameters an input makes invalid"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<sampleRandomNumbers type=\"gaussian\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<sampleRandomNumbers type=\"gaussian\"'
+            - 'after the load: no info at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -2078,12 +2022,6 @@ steps:
               - { level: error, marks: '<math name="m">1, 2</math>', code: doenet-e0098 }
               - { level: error, marks: '<number name="n">1, 2</number>', code: doenet-e0098 }
               - { level: error, marks: '<math>3, 4</math>', code: doenet-e0098 }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a reference to a number in error is boxed, not missing, and the answer records no value"
-        fails:
-            - "after step 2 (submit): $a.submittedResponse is"
 ```
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
@@ -2242,11 +2180,10 @@ steps:
               - { level: info, marks: "$l[$i]", code: doenet-w0104 }
 expectedFailures:
     cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index from an input out of range reports nothing"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after step 1 (typeMath): no info at "$l[$i]"'
-            - 'after step 2 (reload): no info at "$l[$i]"'
+            - 'after the load: unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ```yaml case
@@ -2271,13 +2208,10 @@ steps:
 expectedFailures:
     cells:
         ref: "ADR 0037"
-        reason: "a load-time choice reads constants: an error, not an info"
+        reason: "no info for parameters an input makes invalid"
         fails:
-            - 'after the load: unexpected error cells-choice-not-constant at "<sampleRandomNumbers type=\"gaussian\"'
-            - 'after step 1 (typeMath): no info at "<sampleRandomNumbers type=\"gaussian\"'
-            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers type=\"gaussian\"'
-            - 'after step 2 (reload): no info at "<sampleRandomNumbers type=\"gaussian\"'
-            - 'after step 2 (reload): unexpected error cells-choice-not-constant at "<sampleRandomNumbers type=\"gaussian\"'
+            - 'after step 1 (typeMath): no info at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"'
+            - 'after step 2 (reload): no info at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -2418,13 +2352,6 @@ doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition=
 expect:
     diagnostics:
         - { level: error, marks: $cc.x, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §3, §4.1"
-        reason: "marked at the `<conditionalContent>`, not the reference"
-        fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
 ```
 
 ```yaml case
@@ -2433,13 +2360,6 @@ doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition=
 expect:
     diagnostics:
         - { level: error, marks: $cc.x, code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §3, §4.1"
-        reason: "marked at the `<conditionalContent>`, not the reference"
-        fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
 ```
 
 ```yaml case
@@ -2467,11 +2387,6 @@ expect:
 expectedFailures:
     js:
         ref: "#1499"
-        reason: "no info: an index past an end that can change is silent"
-        fails:
-            - 'after the load: no info at "$r[3]"'
-    cells:
-        ref: "#3075"
         reason: "no info: an index past an end that can change is silent"
         fails:
             - 'after the load: no info at "$r[3]"'
@@ -2667,17 +2582,12 @@ expectedFailures:
             - 'after step 1 (click): no error at "$P.xs[3]"'
     cells:
         ref: "#2989"
-        reason: "a point has no xs: an error at both references that doesn't quote $P.xs[3], and py changes nothing"
+        reason: "an index past a point's dimension reads its blank third coordinate: no error at $P.xs[3]"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$P.xs[3]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[3]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "$P.xs[3]"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[3]"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"py\"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
@@ -2791,12 +2701,6 @@ expectedFailures:
         reason: "no box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "the keyword's error is marked at the whole tag"
-        fails:
-            - 'after the load: no error at "type=\"banana\""'
-            - 'after the load: unexpected error doenet-e0099 at "<list type=\"banana\">1 2</list>"'
 ```
 
 ```yaml case
@@ -2859,13 +2763,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "simplify=\"banana\""'
             - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"banana\">x+x</math>"'
-    cells:
-        ref: "#3075"
-        reason: "the math is boxed, not made without the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "simplify=\"banana\""'
-            - 'after the load: unexpected error cells-unsupported at "<math simplify=\"banana\">x+x</math>"'
 ```
 
 ```yaml case

@@ -17,7 +17,7 @@ component! {
     /// expression it names. `numRows`, `numColumns` and `matrixSize` are
     /// its size.
     tags: ["matrix"],
-    flags: [copyable],
+    flags: [copyable, no_num_values, matrix],
     text: Math(expr, value),
     child_types { row: MatrixRow, column: MatrixColumn }
     extend_value: Expr(extended),
@@ -29,10 +29,23 @@ component! {
         numColumns: by_planner { rendered },
         anchorX: anchor(0),
         anchorY: anchor(1),
+        // Attributes read back as the current core shows them (ADR 0124).
+        format: echo_choice(&["text", "latex"]),
+        simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+        expand: echo("false"),
+        renderMode: echo_choice(&["inline", "display"]),
+        createVectors: echo("false"),
+        createIntervals: echo("false"),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        displayBlanks: echo("true"),
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
     }
     combined_props {
         matrixSize: [numRows, numColumns],
     }
+    // Of several `<math>` children, the last (REFERENCES-1.7).
+    read_once { Label, ShortDescription, Math }
     attributes {
         numRows: Value,
         numColumns: Value,
@@ -43,50 +56,24 @@ component! {
     planner: Plan(plan),
 }
 
-/// One row of a matrix (`<row>` under a `<matrix>`): its entries, as a
-/// `<mathList>`'s.
-pub(crate) mod row {
+/// One row or column of a matrix (`<row>` or `<column>` under a
+/// `<matrix>`): its entries, as a `<mathList>`'s.
+pub(crate) mod line {
     use super::*;
 
     component! {
-        /// `<row>` under a `<matrix>`: a list of entries, one per piece
-        /// of its text and per reference, as a `<mathList>`'s.
-        tags: ["matrixRow"],
-        flags: [copyable, internal],
-        default_prop: maths,
-        props {
-            numComponents: by_planner,
-            text: by_planner { text },
+        /// A list of entries, one per piece of its text and per
+        /// reference, as a `<mathList>`'s.
+        tags {
+            /// `<row>` under a `<matrix>`.
+            "matrixRow",
+            /// `<column>` under a `<matrix>`.
+            "matrixColumn",
         }
-        list {
-            names: [maths, values],
-            item: math,
-            values: math of Math, entries: children,
-        }
-        children: List,
-        planner: Plan(plan),
-    }
-
-    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-        let attrs = Attrs::of(ctx.record());
-        let (mut wiring, n) = super::super::plan_list(ctx, attrs.children, f64::INFINITY)?;
-        wiring.set_planned(Planned {
-            numComponents: Wire::constant(n as f64),
-            text: super::super::joined_entries(&wiring, n, false).into(),
-        });
-        Ok(wiring)
-    }
-}
-
-/// One column of a matrix (`<column>` under a `<matrix>`): its entries,
-/// as a `<mathList>`'s.
-pub(crate) mod column {
-    use super::*;
-
-    component! {
-        /// `<column>` under a `<matrix>`: a list of entries, as a row's.
-        tags: ["matrixColumn"],
-        flags: [copyable, internal],
+        flags: [copyable, internal, no_num_values],
+        // A `<cell>` in it is one entry, a math, as in a tabular's row
+        // (#3241).
+        child_types { cell: Math }
         default_prop: maths,
         props {
             numComponents: by_planner,
@@ -145,6 +132,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut maths = 0;
     for piece in attrs.children {
         let kind = match &piece {
+            // A `<math>` the matrix supersedes is not read.
+            ListPiece::Element(p) if ctx.superseded_ref(*p) => continue,
             ListPiece::Element(p) => ctx.reference_type(*p)?,
             _ => None,
         };
@@ -169,21 +158,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         simplify: attrs.simplify,
     };
     // A `<math>` beside rows or columns is ignored; of several `<math>`
-    // children and nothing else, the last is used (REFERENCES-1.7). Each
-    // is a warning (`doenet-w0194`).
+    // children, the last is used (REFERENCES-1.7). Each is a warning
+    // (`doenet-w0194`).
     if maths > 0 && !(rows.is_empty() && columns.is_empty()) {
         ctx.warn_with(
             "doenet-w0194",
             "A <math> written beside the <row> or <column> children of a <matrix> is ignored: the rows or columns give the matrix its entries.",
             &[("reason", "rows".into())],
         );
-    } else if maths > 1 && maths == others.len() {
+    } else if ctx.supersedes(crate::components::ComponentType::Math) {
         ctx.warn_with(
             "doenet-w0194",
             "A <matrix> uses one <math> child, the last one written, so the others are ignored. To make one expression from several, write it in one <math>.",
             &[("reason", "several".into())],
         );
-        others.drain(..maths - 1);
     }
     let mut wiring = ElemWiring::of(ctx.component_type());
     // One reference alone, with no row or column: the expression it

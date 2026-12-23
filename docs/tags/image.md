@@ -49,12 +49,6 @@ expect:
     shows: ""
     renders:
         i: { description: Long, shortDescription: d }
-expectedFailures:
-    cells:
-        ref: "#4134"
-        reason: "no description is sent for the image"
-        fails:
-            - "after the load: renders i: description"
 ```
 
 ## License

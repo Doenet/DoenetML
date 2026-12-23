@@ -1,0 +1,10 @@
+{
+    "name": "sample-math-list",
+    "tier": "sample",
+    "mechanism": "text: a list of math and its simplified forms (first render only)",
+    "source": {
+        "file": "sample-math-list.doenet"
+    },
+    "steps": [],
+    "notes": "From packages/docs-nextra/content/reference/math.mdx, the example at line 71. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}

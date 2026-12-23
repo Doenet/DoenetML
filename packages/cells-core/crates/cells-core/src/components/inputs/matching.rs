@@ -1,0 +1,665 @@
+//! `<matching>`: a matching problem. A student matches each `<premise>`
+//! to one response (or, with `allowMultipleMatches`, several) among the
+//! `<response>`s. A `<match>` groups premises with the response they
+//! match; a premise's `matches` names its correct responses too.
+//!
+//! What a student matched is the matching's own state: per premise, in
+//! the order written, a mask of the responses (bit `r - 1` for response
+//! `r`, in the order written), `matchState`, which `setMatch` and
+//! `clearMatches` write. The order the premises and the responses are
+//! shown in is drawn at load (`shuffleOrder`), and a renderer names them
+//! by their place shown, which the actions read back. Like an
+//! `<answer>`, a matching is a scored item: its `submitAnswer` takes the
+//! credit the matches earn ([`Reduction::MatchingCredit`]) and records
+//! them.
+
+use crate::compile::api::*;
+use crate::compile::ir::ElemId;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::document::ActionView;
+use crate::error::{Error, Result};
+use crate::limits::byte;
+use crate::program::{Reduction, SymKind, VecOp};
+use crate::tick::Request;
+
+/// The most responses of a `<matching>`: a premise's matches are a mask
+/// held exactly by one number.
+pub(crate) const MAX_RESPONSES: usize = 52;
+
+/// The most premises of a `<matching>`: its credit reads three cells a
+/// premise, of at most [`crate::limits::MAX_VEC_IN`].
+pub(crate) const MAX_PREMISES: usize = crate::limits::MAX_VEC_IN / 3;
+
+component! {
+    /// `<matching>`: premises a student matches to responses (see the
+    /// module). `premiseOrder` is, for each place shown, the premise shown
+    /// there (from 1, in the order written); `responseOrder`, a list, the
+    /// same of the responses. `currentResponses` is, for each premise in
+    /// the order written, the list of the responses it is matched to (by
+    /// their place written), and `submittedResponses` those last
+    /// submitted. `creditAchievedIfSubmit` is the credit the matches earn;
+    /// `credit` what the last submit took of it (0 when hand graded).
+    tags: ["matching"],
+    flags: [container, worked],
+    scored: Item(credit, weight, justSubmitted, handGraded, responded),
+    child_types { response: MatchResponse }
+    submit: Copies(creditAchievedIfSubmit, credit),
+    sequence: [premiseOrder, matchState, currentResponses, submittedResponses]
+        written [matchState, submittedResponses],
+    props {
+        numPremises: by_planner,
+        numResponses: by_planner { read_by_action },
+        // Rendered: a renderer names a response by its place shown, which
+        // the bridge reads back through it (#3349).
+        responseOrder: by_planner { rendered },
+        allowMultipleMatches: by_planner { boolean, rendered, read_by_action },
+        shuffleOrder: by_planner { boolean },
+        matchPartial: by_planner { boolean },
+        showItemFeedback: by_planner { boolean },
+        // The places shown of the premises to check after a submission,
+        // and how many (#3349).
+        itemFeedback: by_planner { rendered },
+        numItemFeedback: by_planner { rendered },
+        premisesLabel: by_planner { text, rendered },
+        responsesLabel: by_planner { text, rendered },
+        creditAchievedIfSubmit: by_planner { read_by_action },
+        credit: by_planner { written_by_action, rendered, score },
+        weight: by_planner,
+        numSubmissions: by_planner { written_by_action, rendered, read_by_action },
+        numIncorrectSubmissions: by_planner { written_by_action, read_by_action },
+        justSubmitted: by_planner { written_by_action, rendered, read_by_action, boolean },
+        responseHasBeenSubmitted: by_planner { written_by_action, boolean },
+        maxNumAttempts: by_planner { infinite },
+        numAttemptsLeft: by_planner { rendered, infinite },
+        disabled: by_planner { rendered, read_by_action, boolean },
+        handGraded: by_planner { boolean, read_by_action },
+        responded: by_planner { boolean },
+    }
+    alternate_names {
+        // The current core's name for `credit`.
+        creditAchieved: credit,
+    }
+    attributes {
+        matchPartial: Bool(true),
+        shuffleOrder: Bool(true),
+        allowMultipleMatches: Bool(false),
+        showItemFeedback: Bool(false),
+        premisesLabel: Text,
+        responsesLabel: Text,
+        weight: Value,
+        maxNumAttempts: Value,
+        disabled: Flag(false),
+        handGraded: Flag(false),
+    }
+    actions { submitAnswer: submit, setMatch: set_match, clearMatches: clear_matches }
+    params {
+        CREDIT,
+        NUM_SUBMISSIONS,
+        NUM_INCORRECT_SUBMISSIONS,
+        JUST_SUBMITTED,
+        RESPONSE_HAS_BEEN_SUBMITTED,
+    }
+    planner: Plan(plan),
+}
+
+/// `<premise>`: an item a student matches, its content shown.
+pub(crate) mod premise {
+    use crate::components::define::*;
+
+    component! {
+        /// A premise of a `<matching>`: content, and the responses
+        /// `matches` names as its correct ones. Planned with its
+        /// matching, which reads `matches`; `hide` takes it out of the
+        /// problem.
+        tags: ["premise"],
+        flags: [container],
+        props {
+            hide: display,
+        }
+        attributes {
+            matches: Entries,
+        }
+    }
+}
+
+/// `<response>`: what a premise is matched to, its content shown.
+pub(crate) mod response {
+    use crate::components::define::*;
+
+    component! {
+        /// A response of a `<matching>`: content; `hide` takes it out of
+        /// the problem. Written `<response>` in a `<matching>` or a
+        /// `<match>`, whose `child_types` say so.
+        tags: ["matchResponse"],
+        flags: [container, internal],
+        props {
+            hide: display,
+        }
+    }
+}
+
+/// `<match>`: premises and the response they match, written together.
+pub(crate) mod group {
+    use crate::components::define::*;
+
+    component! {
+        /// Premises and the one response they match, in a `<matching>`:
+        /// looked through, its items the matching's. A response past its
+        /// first is a distractor.
+        tags: ["match"],
+        flags: [container],
+        structure: Transparent,
+        child_types { response: MatchResponse }
+        props {
+            hide: display,
+        }
+    }
+}
+
+/// What one item (a premise or a response) is to its matching.
+struct Item {
+    /// Its ports.
+    inner: Inner,
+    /// The `<match>` it is in, by place, if any.
+    group: Option<usize>,
+    /// For a premise, the references its `matches` names.
+    matches: Vec<RefId>,
+    /// Its element, which a premise's `matches` names.
+    elem: Option<ElemId>,
+}
+
+/// Its premises and responses, read through the `<match>`es; their correct
+/// matches; the orders they are shown in, drawn at load; the student's
+/// matches; and their credit.
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let through = |ty| ty == ComponentType::Match;
+    let reached = ctx.children_through(through);
+    let mut premises: Vec<Item> = Vec::new();
+    let mut responses: Vec<Item> = Vec::new();
+    let mut wrappers = 0;
+    for r in &reached {
+        if through(r.ty) {
+            wrappers += 1;
+            continue;
+        }
+        let group = r.within.filter(|_| r.depth > 0);
+        let _ = wrappers;
+        if r.ty == ComponentType::Premise {
+            let matches = r
+                .record
+                .as_ref()
+                .map(|rec| premise::Attrs::of(rec).matches.clone())
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|piece| match piece {
+                    ListPiece::Reference(p) => Some(p),
+                    _ => None,
+                })
+                .collect();
+            premises.push(Item {
+                inner: r.inner,
+                group,
+                matches,
+                elem: None,
+            });
+        } else if r.ty == ComponentType::MatchResponse {
+            responses.push(Item {
+                inner: r.inner,
+                group,
+                matches: Vec::new(),
+                elem: Some(r.inner.elem()),
+            });
+        }
+    }
+    let (n, m) = (premises.len(), responses.len());
+    if n > MAX_PREMISES || m > MAX_RESPONSES {
+        return Err(Error::Unsupported(format!(
+            "<matching> of more than {MAX_PREMISES} premises or {MAX_RESPONSES} responses"
+        )));
+    }
+    if n == 0 {
+        ctx.warn("doenet-w0242", "A `<matching>` has no `<premise>`.");
+    }
+    if m == 0 {
+        ctx.warn("doenet-w0228", "A `<matching>` has no `<response>`.");
+    }
+
+    // A `<match>`'s response: its first; any other is a distractor.
+    let mut group_response: Vec<(usize, usize)> = Vec::new();
+    let mut extra = false;
+    for (k, r) in responses.iter().enumerate() {
+        if let Some(g) = r.group {
+            if group_response.iter().any(|&(gg, _)| gg == g) {
+                extra = true;
+            } else {
+                group_response.push((g, k));
+            }
+        }
+    }
+    if extra {
+        ctx.warn(
+            "doenet-w0231",
+            "A `<match>` has more than one `<response>`: those after the first are distractors.",
+        );
+    }
+    // Each premise's correct responses, as a mask.
+    let mut correct: Vec<u64> = Vec::with_capacity(n);
+    for p in &premises {
+        let mut mask = 0u64;
+        if let Some(g) = p.group
+            && let Some(&(_, k)) = group_response.iter().find(|&&(gg, _)| gg == g)
+        {
+            mask |= 1 << k;
+        }
+        let mut unknown = false;
+        for &q in &p.matches {
+            match ctx
+                .target_elem(q)
+                .and_then(|x| responses.iter().position(|r| r.elem == Some(x)))
+            {
+                Some(k) => mask |= 1 << k,
+                None => unknown = true,
+            }
+        }
+        if unknown {
+            ctx.warn(
+                "doenet-w0229",
+                "A `<premise>`'s `matches` names something that is no `<response>` of its `<matching>`.",
+            );
+        }
+        if mask.count_ones() > 1 && !attrs.allowMultipleMatches {
+            ctx.warn(
+                "doenet-w0230",
+                "A `<premise>` has more than one correct response, but `allowMultipleMatches` is not set: only the first is correct.",
+            );
+            mask &= mask.wrapping_neg();
+        }
+        correct.push(mask);
+    }
+
+    let mut wiring = ElemWiring::with_list(ComponentType::Matching, n);
+
+    // The orders shown, each shuffled when `shuffleOrder` says: by the
+    // element's one draw, the responses by a second number made from it.
+    let shuffled = attrs.shuffleOrder && (n > 1 || m > 1);
+    let draws = shuffled.then(|| {
+        let draw = wiring.draw(DrawOn {
+            attrs: &[attr::shuffleOrder],
+            children: true,
+            resample: None,
+        });
+        let scaled = wiring.hidden(Source::computed_k(OpSpec::Mul, draw, 7919.0));
+        let whole = wiring.hidden(Source::computed(OpSpec::Floor, vec![scaled]));
+        let second = wiring.hidden(Source::computed(OpSpec::Sub, vec![scaled, whole]));
+        (draw, second)
+    });
+    let order = |wiring: &mut ElemWiring, count: usize, draw: Option<Port>| -> Vec<Port> {
+        let places: Vec<Port> = (1..=count)
+            .map(|k| wiring.hidden(Source::constant(k as f64)))
+            .collect();
+        match draw {
+            Some(draw) if count > 1 => {
+                let mut args = vec![draw];
+                args.extend(places);
+                wiring.hidden_vector(VecOp::Shuffle { n: byte(count) }, args)
+            }
+            _ => places,
+        }
+    };
+    let premise_order = order(&mut wiring, n, draws.map(|d| d.0));
+    let response_order = order(&mut wiring, m, draws.map(|d| d.1));
+
+    // Whether each item takes part: not hidden.
+    let hide_of = |item: &Item, port: Port| item.inner.port(port);
+    let premise_active: Vec<Port> = premises
+        .iter()
+        .map(|p| {
+            // Not given is not hidden.
+            let hide = wiring.hidden(hide_of(p, premise::Props::PORTS.hide));
+            let hidden = wiring.hidden(Source::computed_k(OpSpec::NanTo, hide, 0.0));
+            wiring.hidden(Source::op(
+                OpSpec::Sub,
+                vec![Arg::Const(1.0), Arg::Own(hidden)],
+            ))
+        })
+        .collect();
+
+    // The student's matches, and the credit they earn.
+    let at = Props::PORTS;
+    let masks: Vec<Wire> = (0..n).map(|_| Source::given(0.0).into()).collect();
+    wiring.set_sequence("matchState", masks);
+    let mask_ports = wiring.sequence_ports("matchState");
+    let mut credit_args = Vec::with_capacity(3 * n);
+    for k in 0..n {
+        credit_args.push(mask_ports[k]);
+        credit_args.push(wiring.hidden(Source::constant(correct[k] as f64)));
+        credit_args.push(premise_active[k]);
+    }
+    let credit_if_submit: Wire = if n == 0 {
+        Wire::constant(0.0)
+    } else {
+        Source::vector(
+            VecOp::Reduce {
+                op: Reduction::MatchingCredit {
+                    partial: attrs.matchPartial,
+                },
+                n: byte(3 * n),
+            },
+            credit_args,
+        )
+        .into()
+    };
+    let current: Vec<Wire> = mask_ports
+        .iter()
+        .map(|&p| Source::computed(OpSpec::Sym(SymKind::MaskList), vec![p]).into())
+        .collect();
+    let empty = wiring.hidden(Source::constant(0.0));
+    let submitted: Vec<Wire> = (0..n)
+        .map(|_| Source::computed(OpSpec::Sym(SymKind::MaskList), vec![empty]).into())
+        .collect();
+    wiring.set_sequence(
+        "premiseOrder",
+        premise_order.iter().copied().map(Wire::own).collect(),
+    );
+    wiring.set_sequence("currentResponses", current);
+    wiring.set_sequence("submittedResponses", submitted);
+
+    // The responses' order, a list.
+    let response_list: Wire = if m == 0 {
+        Wire::absent()
+    } else {
+        let as_math: Vec<Port> = response_order
+            .iter()
+            .map(|&p| {
+                wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::NumberAsMath),
+                    vec![p],
+                ))
+            })
+            .collect();
+        Source::computed(
+            OpSpec::Sym(SymKind::ListOf {
+                n: byte(m),
+                kinds: 0,
+            }),
+            as_math,
+        )
+        .into()
+    };
+    // Its attempts left: its own, or, under a section-wide check work,
+    // the container's (ADR 0097).
+    let less = wiring.hidden(Source::computed(
+        OpSpec::Sub,
+        vec![at.maxNumAttempts, at.numSubmissions],
+    ));
+    let own_left = Source::computed_k(OpSpec::Max, less, 0.0);
+    let under = ctx.check_work_ancestor("suppressAnswerSubmitButtons");
+    let left = ctx.check_work_ancestor("numAttemptsLeft");
+    let num_attempts_left = match (under, left) {
+        (Some(under), Some(left)) => {
+            let own = wiring.hidden(own_left);
+            let left = wiring.hidden(left);
+            let under = wiring.hidden(under);
+            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, under, 1.0));
+            Source::vector(VecOp::Choose { n: 2 }, vec![pick, own, left])
+        }
+        _ => own_left,
+    };
+    let out_of_attempts = wiring.hidden(Source::computed_k(OpSpec::Lt, at.numAttemptsLeft, 1.0));
+    let disabled_attr = wiring.hidden_wire(Wire::scalar(
+        attrs.disabled,
+        GivenId::Attr(attr::disabled, 0),
+    ));
+    let hand_graded = match attrs.handGraded {
+        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => v != 0.0,
+        _ => {
+            return Err(Error::Unsupported(
+                "<matching handGraded> must be a literal: it decides how the matching is scored"
+                    .into(),
+            ));
+        }
+    };
+    let text = |ctx: &mut PlanCtx<'_, '_>, t: &str| -> Wire {
+        let id = ctx.intern(t);
+        Source::Leaf(Leaf::GivenText(Some(id))).into()
+    };
+    let (item_feedback, num_item_feedback) = item_feedback(
+        ctx,
+        &mut wiring,
+        ItemFeedbackOf {
+            show: attrs.showItemFeedback && !hand_graded,
+            masks: &mask_ports,
+            correct: &correct,
+            active: &premise_active,
+            order: draws.is_some().then_some(premise_order.as_slice()),
+            empty,
+        },
+    );
+    let bool_wire = |b: bool| Wire::constant(if b { 1.0 } else { 0.0 });
+    wiring.set_planned(Planned {
+        numPremises: Wire::constant(n as f64),
+        numResponses: Wire::constant(m as f64),
+        responseOrder: response_list,
+        allowMultipleMatches: bool_wire(attrs.allowMultipleMatches),
+        shuffleOrder: bool_wire(attrs.shuffleOrder),
+        matchPartial: bool_wire(attrs.matchPartial),
+        showItemFeedback: bool_wire(attrs.showItemFeedback),
+        itemFeedback: item_feedback,
+        numItemFeedback: num_item_feedback,
+        premisesLabel: text(ctx, attrs.premisesLabel.as_deref().unwrap_or("Items")),
+        responsesLabel: text(ctx, attrs.responsesLabel.as_deref().unwrap_or("Matches")),
+        creditAchievedIfSubmit: credit_if_submit,
+        weight: attrs.weight.unwrap_or(Source::given(1.0)).into(),
+        maxNumAttempts: attrs
+            .maxNumAttempts
+            .unwrap_or(Source::constant(f64::INFINITY))
+            .into(),
+        credit: Wire::param(param::CREDIT, 0.0),
+        numSubmissions: Wire::param(param::NUM_SUBMISSIONS, 0.0),
+        numIncorrectSubmissions: Wire::param(param::NUM_INCORRECT_SUBMISSIONS, 0.0),
+        justSubmitted: Wire::param(param::JUST_SUBMITTED, 0.0),
+        responseHasBeenSubmitted: Wire::param(param::RESPONSE_HAS_BEEN_SUBMITTED, 0.0),
+        numAttemptsLeft: num_attempts_left.into(),
+        disabled: Source::computed(OpSpec::Max, vec![disabled_attr, out_of_attempts]).into(),
+        handGraded: bool_wire(hand_graded),
+        responded: Wire::own(at.responseHasBeenSubmitted),
+    });
+    Ok(wiring)
+}
+
+/// What a matching's item feedback is made of.
+struct ItemFeedbackOf<'a> {
+    /// `showItemFeedback`, and not hand graded.
+    show: bool,
+    /// Each premise's matches, a mask, in the order written.
+    masks: &'a [Port],
+    /// Each premise's correct matches, a mask.
+    correct: &'a [u64],
+    /// Whether each premise takes part.
+    active: &'a [Port],
+    /// The premise shown at each place, when the order is drawn.
+    order: Option<&'a [Port]>,
+    /// A constant 0.
+    empty: Port,
+}
+
+/// A matching's item feedback (#3349), as the current core's: the places
+/// shown of the premises matched to other than their correct responses,
+/// a list, and how many. Empty unless `showItemFeedback`, correctness
+/// shown, not hand graded, submitted, and nothing changed since
+/// (`justSubmitted`). The matches are then the submitted ones. A
+/// premise matched to nothing is never marked, which would tell a
+/// distractor.
+fn item_feedback(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    of: ItemFeedbackOf<'_>,
+) -> (Wire, Wire) {
+    let empty_list =
+        || -> Wire { Source::computed(OpSpec::Sym(SymKind::MaskList), vec![of.empty]).into() };
+    let n = of.masks.len();
+    if !of.show || n == 0 {
+        return (empty_list(), Wire::constant(0.0));
+    }
+    let shows = ctx.shows_correctness();
+    if matches!(shows, Source::Leaf(Leaf::Const(v)) if v == 0.0) {
+        return (empty_list(), Wire::constant(0.0));
+    }
+    let at = Props::PORTS;
+    // Whether each premise, in the order written, is to be checked.
+    let check: Vec<Port> = (0..n)
+        .map(|k| {
+            let mask = of.masks[k];
+            let right = wiring.hidden(Source::computed_k(OpSpec::Eq, mask, of.correct[k] as f64));
+            let wrong = wiring.hidden(Source::computed(OpSpec::Not, vec![right]));
+            let matched = wiring.hidden(Source::op(
+                OpSpec::Lt,
+                vec![Arg::Const(0.0), Arg::Own(mask)],
+            ));
+            let both = wiring.hidden(Source::computed(OpSpec::Mul, vec![wrong, matched]));
+            wiring.hidden(Source::computed(OpSpec::Mul, vec![both, of.active[k]]))
+        })
+        .collect();
+    // Whether the premise shown at each place is: bit `s` of a mask for
+    // place `s + 1`.
+    let mut mask = None;
+    let mut count = None;
+    for s in 0..n {
+        let flag = match of.order {
+            Some(order) => {
+                let mut args = vec![order[s]];
+                args.extend(check.iter().copied());
+                wiring.hidden(Source::computed(
+                    OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+                    args,
+                ))
+            }
+            None => check[s],
+        };
+        let bit = wiring.hidden(Source::computed_k(OpSpec::Mul, flag, (1u64 << s) as f64));
+        let add = |acc: Option<Port>, p: Port, wiring: &mut ElemWiring| {
+            Some(match acc {
+                None => p,
+                Some(a) => wiring.hidden(Source::computed(OpSpec::Add, vec![a, p])),
+            })
+        };
+        mask = add(mask, bit, wiring);
+        count = add(count, flag, wiring);
+    }
+    let (Some(mask), Some(count)) = (mask, count) else {
+        unreachable!("a premise");
+    };
+    // Shown only while correctness is, just after a submission.
+    let shows = wiring.hidden(shows);
+    let submitted = wiring.hidden(Source::op(
+        OpSpec::Lt,
+        vec![Arg::Const(0.0), Arg::Own(at.numSubmissions)],
+    ));
+    let just = wiring.hidden(Source::computed(
+        OpSpec::Mul,
+        vec![submitted, at.justSubmitted],
+    ));
+    let gate = wiring.hidden(Source::computed(OpSpec::Mul, vec![shows, just]));
+    let gated = wiring.hidden(Source::computed(OpSpec::Mul, vec![mask, gate]));
+    (
+        Source::computed(OpSpec::Sym(SymKind::MaskList), vec![gated]).into(),
+        Source::computed(OpSpec::Mul, vec![count, gate]).into(),
+    )
+}
+
+/// The named sequences, by place.
+const MATCH_STATE: usize = 1;
+const CURRENT_RESPONSES: usize = 2;
+const SUBMITTED_RESPONSES: usize = 3;
+
+/// `setMatch(premise, response, matched)`: match (`matched` 1, the
+/// default) or unmatch premise `premise` to response `response`, each by
+/// its place written, from 1; without `allowMultipleMatches`, a match
+/// replaces the premise's. A renderer names them by their places shown,
+/// which the bridge reads back through `premiseOrder` and
+/// `responseOrder`, so no renderer learns the order written. Nothing for
+/// an index out of range, a disabled matching, or a request that changes
+/// nothing.
+fn set_match(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
+    let at = Props::AT;
+    if view.value(at.disabled) == 1.0 {
+        return Vec::new();
+    }
+    let masks = view.sequence(MATCH_STATE);
+    let index = |x: Option<&f64>, n: usize| -> Option<usize> {
+        let x = *x?;
+        (x.fract() == 0.0 && x >= 1.0 && x <= n as f64).then(|| x as usize - 1)
+    };
+    let m = view.value(at.numResponses) as usize;
+    let (Some(premise), Some(response)) = (index(args.first(), masks.len()), index(args.get(1), m))
+    else {
+        return Vec::new();
+    };
+    let matched = args.get(2).is_none_or(|&x| x != 0.0);
+    let current = masks[premise] as u64;
+    let bit = 1u64 << response;
+    let next = if matched {
+        if current & bit != 0 {
+            return Vec::new();
+        }
+        if view.value(at.allowMultipleMatches) == 1.0 {
+            current | bit
+        } else {
+            bit
+        }
+    } else {
+        if current & bit == 0 {
+            return Vec::new();
+        }
+        current & !bit
+    };
+    vec![view.request_sequence(MATCH_STATE, premise, next as f64)]
+}
+
+/// `clearMatches`: every premise matched to nothing.
+fn clear_matches(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
+    if view.value(Props::AT.disabled) == 1.0 {
+        return Vec::new();
+    }
+    view.sequence(MATCH_STATE)
+        .iter()
+        .enumerate()
+        .filter(|&(_, &m)| m != 0.0)
+        .map(|(k, _)| view.request_sequence(MATCH_STATE, k, 0.0))
+        .collect()
+}
+
+/// `submitAnswer`: with an attempt left and not disabled, takes the
+/// credit the matches earn (0 when hand graded) and records them,
+/// counting the submission, and the incorrect ones, as the current core.
+fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
+    let at = Props::AT;
+    if view.value(at.disabled) == 1.0 {
+        return Vec::new();
+    }
+    let credit = if view.value(at.handGraded) == 1.0 {
+        0.0
+    } else {
+        view.value(at.creditAchievedIfSubmit)
+    };
+    let mut requests = vec![
+        view.request(at.credit, credit),
+        view.request(at.responseHasBeenSubmitted, 1.0),
+    ];
+    requests.extend(view.copy_sequence(CURRENT_RESPONSES, SUBMITTED_RESPONSES));
+    requests.push(view.request(at.justSubmitted, 1.0));
+    requests.push(view.request(at.numSubmissions, view.value(at.numSubmissions) + 1.0));
+    if credit < 1.0 {
+        requests.push(view.request(
+            at.numIncorrectSubmissions,
+            view.value(at.numIncorrectSubmissions) + 1.0,
+        ));
+    }
+    requests
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "matching.spec.rs"]
+mod spec;

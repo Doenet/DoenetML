@@ -1,0 +1,12 @@
+<!-- from docs/reference/problem.mdx:115 -->
+<section boxed>
+  <problem>
+    <p>This problem is nested inside a section. The default number does not include the parent number.</p>
+  </problem>
+</section>
+
+<section boxed>
+  <problem includeParentNumber="true">
+    <p>This exercise is nested inside a section. Rendering of the parent section number has been included.</p>
+  </problem>
+</section>

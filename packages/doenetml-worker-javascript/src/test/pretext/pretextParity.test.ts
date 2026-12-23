@@ -3,7 +3,8 @@
  * docs example, exported from the current core's flat DAST and from the
  * core API's (`fromApiFlatDast`), gives the same PreTeXt. The renderers are
  * ported to the API's flat DAST one difference at a time; the examples
- * that still differ are listed in `knownDifferences.json`, each with the
+ * that still differ are listed in `knownDifferences/`, one JSON file per
+ * docs page, each with the
  * first element that differs, and the list is enforced both ways: an
  * example not listed must give the same PreTeXt, and one listed must
  * still differ (remove it once it doesn't). Generated ids are compared by
@@ -21,6 +22,7 @@ import { renderFlatDastToPretext } from "../../../../doenetml-to-pretext/src/uti
 import { fromApiFlatDast } from "../../../../doenetml-to-pretext/src/utils/pretext/api-flat-dast";
 import { loadCore, type DoenetCore } from "../../../../doenetml-core/src";
 import { headlessFactory } from "../utils/headless-cores";
+import { loadPages, writePages } from "../docsExamples/knownFailures/load";
 import {
     docsFiles,
     exampleKey,
@@ -28,7 +30,9 @@ import {
 } from "../docsExamples/docsExamples";
 
 const packages = path.resolve(import.meta.dirname, "../../../..");
-const LIST = path.join(import.meta.dirname, "knownDifferences.json");
+/** One JSON file per docs page (`../docsExamples/knownFailures/load.ts`),
+ * so changes to different pages don't touch the same lines. */
+const LIST = path.join(import.meta.dirname, "knownDifferences");
 const UPDATE = process.env.PRETEXT_PARITY_UPDATE === "1";
 
 /** The flags PreTeXt export runs a document with. */
@@ -45,7 +49,7 @@ type Difference = { first: string };
 
 const known: Record<string, Difference> = UPDATE
     ? {}
-    : JSON.parse(fs.readFileSync(LIST, "utf8"));
+    : loadPages<Difference>(LIST);
 const found: Record<string, Difference> = {};
 
 /** `xml` with its generated ids (`doenet-id-<element id>`) numbered in
@@ -123,10 +127,7 @@ async function api(): Promise<DoenetCore> {
 
 afterAll(() => {
     if (UPDATE) {
-        const sorted = Object.fromEntries(
-            Object.entries(found).sort(([a], [b]) => a.localeCompare(b)),
-        );
-        fs.writeFileSync(LIST, JSON.stringify(sorted, null, 4) + "\n");
+        writePages(LIST, found);
     }
 });
 
@@ -167,7 +168,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 if (known[key]) {
                     expect(
                         current,
-                        `${key} gives the same PreTeXt through the API now: remove it from knownDifferences.json`,
+                        `${key} gives the same PreTeXt through the API now: remove it from knownDifferences/`,
                     ).not.toBe(throughApi);
                 } else {
                     expect(throughApi, key).toBe(current);

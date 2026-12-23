@@ -5,6 +5,7 @@
      added to the core is added here, with its renderer. -->
 <variantControl numVariants="2" />
 <setup>
+    <option name="vocabOption"><text>held for an option copy</text></option>
     <number name="n">3</number>
     <text name="t">dog</text>
     <boolean name="b">true</boolean>
@@ -163,7 +164,7 @@
     <p>
         <repeatForSequence from="1" to="3" valueName="v">$v</repeatForSequence>
         <repeat for="$it.iterates" valueName="w">$w</repeat>
-        <asList><number>1</number><number>2</number></asList>
+        <group displayWithCommas><number>1</number><number>2</number></group>
         <group><text>g</text></group>
     </p>
     <summaryStatistics statisticsToDisplay="mean median count">2 4 9</summaryStatistics>
@@ -353,6 +354,14 @@
     <problem><statement>2+1</statement><answer>3</answer></problem>
     <problem isDistractor><statement>2+2</statement><answer>5</answer></problem>
 </pretzel>
+
+<!-- matching viewer group -->
+<matching>
+    <label>Match each to its square.</label>
+    <match><premise>2</premise><response>4</response></match>
+    <match><premise>3</premise><response>9</response></match>
+    <match><response>8</response></match>
+</matching>
 
 <!-- parsons viewer group -->
 <parsons name="pz"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>

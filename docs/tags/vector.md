@@ -132,13 +132,6 @@ expectedFailures:
         reason: "with its displacement written, the vector shows the displacement"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates: three are an error, cells-bad-math"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at'
-            - 'after the load: unexpected error cells-bad-math at'
 ```
 
 ```yaml case
@@ -162,12 +155,10 @@ expectedFailures:
         fails:
             - 'after the load: shows'
     cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates: three are an error, cells-bad-math"
+        ref: "#3327"
+        reason: "a tail that is an array, [1,2], gives no warning"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at'
-            - 'after the load: unexpected error cells-bad-math at'
+            - "after the load: no warning at"
 ```
 
 ```yaml case
@@ -542,16 +533,6 @@ expect:
         - { ref: $a.head, value: 1 }
         - { ref: $a.tail, value: 0 }
         - { ref: $b.numDimensions, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates: one or three are an error, cells-bad-math"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: $a.head is'
-            - 'after the load: $a.tail is'
-            - 'after the load: $b.numDimensions is'
-            - 'after the load: unexpected error cells-bad-math at'
 ```
 
 ```yaml case
@@ -2265,16 +2246,6 @@ steps:
       expect:
           references:
               - { ref: $w.x, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates: z is refused, and one coordinate is an error, cells-bad-math"
-        fails:
-            - '$v.displacement is'
-            - 'unexpected error cells-unsupported-attribute at'
-            - 'unexpected error cells-bad-math at'
-            - '$w.x is'
-            - 'after step 2 (drag): Error: no drag for a <_error>'
 ```
 
 
@@ -2649,17 +2620,6 @@ expect:
         - { ref: $v.y, value: 9 }
         - { ref: $v.z, value: 11 }
         - { ref: $v.numDimensions, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates and no numDimensions property: three are an error, cells-bad-math"
-        fails:
-            - 'after the load: $u.numDimensions is'
-            - 'after the load: $v.x is'
-            - 'after the load: $v.y is'
-            - 'after the load: $v.z is'
-            - 'after the load: $v.numDimensions is'
-            - 'after the load: unexpected error cells-bad-math at'
 ```
 
 ```yaml case
@@ -2669,13 +2629,6 @@ expect:
     references:
         - { ref: "$v.xs[1]", value: 4 }
         - { ref: "$v.xs[2]", value: 5 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a vector has no xs property"
-        fails:
-            - 'after the load: $v.xs[1] is'
-            - 'after the load: $v.xs[2] is'
 ```
 
 ```yaml case
@@ -2697,16 +2650,6 @@ steps:
               v: { tail: [1, 1], head: [6, 5] }
           references:
               - { ref: $v.displacement, value: "(5,4)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a vector has no xs property: an error box, and the updateValue changes nothing"
-        fails:
-            - 'after the load: shows'
-            - 'cells-unknown-prop at'
-            - 'after step 1 (click): renders v: head is'
-            - 'after step 1 (click): $v.displacement is'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at'
 ```
 
 ```yaml case
@@ -3050,13 +2993,6 @@ doenetML: |
     </graph>
 expect:
     shows: "[graph: vector, point, vector]"
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide on a vector is unsupported, so the vector is drawn"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at'
 ```
 
 ### vector.not-numbers: a vector whose parts aren't numbers shows its math and isn't drawn
@@ -3086,12 +3022,10 @@ expect:
         s: { tail: [0, 0], head: [null, 1] }
 expectedFailures:
     cells:
-        ref: "#3441, #2989"
-        reason: "a coordinate that isn't a number is NaN, and a tail or head of one coordinate is an error, cells-bad-math"
+        ref: "#3441"
+        reason: "a coordinate that isn't a number is NaN"
         fails:
             - "after the load: p shows"
-            - "after the load: renders v: it is not drawn"
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"v\" tail=\"B\" head=\"A\"/>"'
 ```
 
 ### vector.style: a vector is drawn as a line in its style

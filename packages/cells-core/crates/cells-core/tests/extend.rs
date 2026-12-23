@@ -335,11 +335,12 @@ fn an_index_into_a_later_collect_is_planned_as_an_earlier_one() {
     }
 }
 
-/// A container copy whose referent holds a `<collect>` is refused
-/// whichever comes first; the collect is known as one once planned.
+/// A container copy whose referent holds a `<collect>` gathers what it
+/// does, whichever comes first: its collect is made again where its clone
+/// stands (ADR 0128, #3868).
 #[test]
-fn a_copied_collect_is_refused_whichever_comes_first() {
-    let repeat = r#"<repeatForSequence name="r" length="2"><point/></repeatForSequence>"#;
+fn a_copied_collect_gathers_whichever_comes_first() {
+    let repeat = r#"<repeatForSequence name="r" length="2" valueName="v"><point x="$v"/></repeatForSequence>"#;
     let g = r#"<graph name="g"><collect name="c" from="$r" componentType="point"/></graph>"#;
     let copy = r#"<graph name="g2" extend="$g"/>"#;
     for source in [format!("{repeat}{g}{copy}"), format!("{repeat}{copy}{g}")] {
@@ -350,7 +351,8 @@ fn a_copied_collect_is_refused_whichever_comes_first() {
             .filter(|d| d.kind == DiagnosticKind::Error)
             .map(|d| d.code)
             .collect();
-        assert_eq!(codes, ["cells-uncopyable-type"], "{source}");
+        assert!(codes.is_empty(), "{source}: {codes:?}");
+        assert_eq!(v(&doc, "g2.c[2]", "x"), 2.0, "{source}");
     }
 }
 
@@ -370,7 +372,7 @@ fn a_copy_of_a_later_container_copy_has_its_clones() {
 /// A bare reference to a container element is a copy of it, as an
 /// `extend` of it is: its children are clones of the referent's, which
 /// follow it, and no name reaches them, so the originals' names stay
-/// unambiguous. A reference to a composite stays refused.
+/// unambiguous. A group referred to where it is shown is copied too.
 #[test]
 fn a_bare_reference_to_a_container_is_a_copy_of_it() {
     let doc = load(
@@ -412,12 +414,14 @@ fn a_bare_reference_to_a_container_is_a_copy_of_it() {
     assert_eq!(v(&doc, "n1", "value"), 1.0);
     assert_eq!(v(&doc, "m", "value"), 2.0);
 
-    let err = load(r#"<group name="g"><number>1</number></group> $g"#).unwrap();
+    // A bare reference to a group in the document shows what it shows
+    // (REFERENCES-1.2), as one inside a container does.
+    let doc = load(r#"<group name="g"><number>1</number></group> $g"#).unwrap();
     assert!(
-        err.diagnostics()
+        !doc.diagnostics()
             .iter()
             .any(|d| d.kind == DiagnosticKind::Error),
-        "a bare reference to a group stays refused"
+        "a bare reference to a group in the document is a copy of it"
     );
 }
 
@@ -700,4 +704,60 @@ fn a_copy_of_a_prop_shows_by_its_owners_settings() {
     assert_eq!(text("v"), "(2.63535, 113); (2.58107, 510.524)");
     // A reference to the prop in text likewise.
     assert_eq!(text("r"), "1234.6; (12.35, 0.1235); 1234.57");
+}
+
+/// An extend of an action is a new button (ACTIONS-2.2): what presses its
+/// referent does not press it, whether it writes nothing of its own or
+/// something; a click on it acts.
+#[test]
+fn an_extend_of_an_action_takes_no_trigger() {
+    for own in ["", " name=\"x\" disabled=\"false\""] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"><label>b</label></booleanInput><number name="n">1</number>
+<updateValue name="uv" triggerWhen="$b" target="$n" newValue="$n+1"><label>u</label></updateValue>
+<updateValue name="uv2" extend="$uv"{own}><label>v</label></updateValue>"#
+        ))
+        .unwrap();
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(v(&doc, "n", "value"), 2.0, "{own}");
+        let uv2 = doc.resolve_path("uv2").unwrap();
+        doc.act(uv2, "trigger", &[]);
+        assert_eq!(v(&doc, "n", "value"), 3.0, "{own}");
+    }
+}
+
+/// An action in a case not shown doesn't act, though what it is chained to
+/// does (ACTIONS-1.1); and a click on a fixed component presses nothing
+/// (INHERITANCE-1.1). The flag is read as a renderer reads it, which keeps
+/// it live.
+#[test]
+fn an_action_not_shown_or_on_a_fixed_click_does_nothing() {
+    let mut doc = load(
+        r#"<booleanInput name="show" prefill="true"><label>s</label></booleanInput><number name="n">1</number>
+<updateValue name="a" target="$n" newValue="$n+1"><label>a</label></updateValue>
+<conditionalContent><case condition="$show"><updateValue triggerWith="$a" target="$n" newValue="$n+10"><label>b</label></updateValue></case></conditionalContent>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "trigger", &[]);
+    assert_eq!(v(&doc, "n", "value"), 12.0);
+    set(&mut doc, "show", "value", 0.0);
+    doc.act(a, "trigger", &[]);
+    assert_eq!(v(&doc, "n", "value"), 13.0);
+
+    let mut doc = load(
+        r#"<graph><point name="P" fixed>(1,2)</point><point name="Q">(3,4)</point></graph>
+<number name="n">0</number><updateValue triggerWhenObjectsClicked="$P" target="$n" newValue="$n+1"><label>u</label></updateValue>
+<number name="m">0</number><updateValue triggerWhenObjectsClicked="$Q" target="$m" newValue="$m+1"><label>w</label></updateValue>
+<p>$P.fixed</p>"#,
+    )
+    .unwrap();
+    let (p, q) = (
+        doc.resolve_path("P").unwrap(),
+        doc.resolve_path("Q").unwrap(),
+    );
+    assert!(!doc.click_target(p) && doc.click_target(q));
+    doc.act(p, "pointClicked", &[]);
+    doc.act(q, "pointClicked", &[]);
+    assert_eq!((v(&doc, "n", "value"), v(&doc, "m", "value")), (0.0, 1.0));
 }

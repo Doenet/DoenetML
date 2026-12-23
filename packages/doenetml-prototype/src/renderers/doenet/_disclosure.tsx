@@ -1,0 +1,69 @@
+import React from "react";
+import { useChromeLangDir, useT } from "../../i18n";
+import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
+
+/**
+ * The control that opens and closes a disclosure (a collapsible section or
+ * aside, a hint, a solution), drawn as `DoenetViewer`'s `DisclosureButton`:
+ * a native `<button type="button">`, so Enter and Space fire its `click`
+ * and it is a tab stop of its own (`tabIndex` 0, for Safari). Its state is
+ * `aria-expanded`; `aria-controls` names `contentId` only while the content
+ * is drawn. MathJax makes each expression it typesets a tab stop, which
+ * inside a button would be a second stop on the same control, so typeset
+ * math in it is kept out of the tab order (#2927).
+ */
+export function DisclosureButton({
+    open,
+    contentId,
+    children,
+    ...rest
+}: {
+    open: boolean;
+    contentId: string | undefined;
+    children: React.ReactNode;
+} & Omit<
+    React.ButtonHTMLAttributes<HTMLButtonElement>,
+    "type" | "aria-expanded" | "aria-controls"
+> &
+    Record<`data-${string}`, string>) {
+    const ref = React.useRef<HTMLButtonElement>(null);
+    useMathJaxOutOfTabOrder(ref);
+    return (
+        <button
+            ref={ref}
+            type="button"
+            tabIndex={0}
+            aria-expanded={open}
+            aria-controls={open ? contentId : undefined}
+            {...rest}
+        >
+            {children}
+        </button>
+    );
+}
+
+/**
+ * The words after a disclosure's heading, "(click to open)" or "(click to
+ * close)", as `DoenetViewer`'s `clickToToggleLabel`. They are hidden from
+ * the button's name, which its `aria-expanded` already gives, unless
+ * `inName` (a heading with no other text).
+ */
+export function ClickToToggle({
+    open,
+    inName = false,
+}: {
+    open: boolean;
+    inName?: boolean;
+}) {
+    const t = useT();
+    // The reader's language, re-declared where its direction differs
+    // from the document's (#2930), as `DoenetViewer`'s does.
+    const chromeLangDir = useChromeLangDir();
+    return (
+        <span {...chromeLangDir} aria-hidden={inName ? undefined : "true"}>
+            {open
+                ? t("collapsible-click-to-close", undefined, "(click to close)")
+                : t("collapsible-click-to-open", undefined, "(click to open)")}
+        </span>
+    );
+}

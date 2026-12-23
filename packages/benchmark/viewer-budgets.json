@@ -1,0 +1,11 @@
+{
+    "note": "Criterion 6: the cells viewer no slower than the JS viewer. The 8 ms tolerance on drag, action, key and Enter covers the Enter gap on homework and lesson (+2 to +6 ms) and textbook's bridge cost; it drops to 0 once those gaps close.",
+    "kinds": {
+        "first render": { "max_ratio": 1.0, "tolerance_ms": 0, "min_ms": 100 },
+        "drag": { "max_ratio": 1.0, "tolerance_ms": 8, "min_ms": 8 },
+        "action": { "max_ratio": 1.0, "tolerance_ms": 8, "min_ms": 8 },
+        "key": { "max_ratio": 1.0, "tolerance_ms": 8, "min_ms": 8 },
+        "Enter": { "max_ratio": 1.0, "tolerance_ms": 8, "min_ms": 8 }
+    },
+    "bundle_brotli_bytes": 3417500
+}

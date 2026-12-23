@@ -26,7 +26,7 @@ component! {
     /// `readOnly`, `renderedName`, `staticName`) are presentation a
     /// renderer reads; the core runs no DoenetML it holds.
     tags: ["codeEditor"],
-    flags: [copyable, source_content],
+    flags: [copyable, source_content, worked],
     reads_as: Text,
     text: Text(value),
     extend_value: Scalar(value),
@@ -38,14 +38,18 @@ component! {
         // string id), which `updateImmediateValue` writes.
         immediateEdit: by_planner { private, text, written_by_action },
         immediateBase: by_planner { private, written_by_action },
-        valueChanged: by_planner { interactive },
-        immediateValueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
+        immediateValueChanged: by_planner { interactive, boolean },
         // Where the results panel sits, and which tab opens first, as the
         // current core reads them (lower-cased, the first when invalid).
         resultsLocation: choice(&["bottom", "start", "end"]) { rendered },
         initialOpenTab: choice(&[
             "first", "none", "errors", "warnings", "info", "accessibility", "responses", "help",
         ]) { rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        showResults: echo("false"),
+        showFormatter: echo("false"),
+        readOnly: echo("false"),
         // The text it starts with, as written (`prefill`, empty without).
         prefill: by_planner { text },
     }
@@ -61,7 +65,7 @@ component! {
         bindValueTo: Ref,
     }
     actions {
-        updateImmediateValue: update_immediate_value,
+        updateImmediateValue: update_immediate_value [Edit],
         updateValue: update_value,
     }
     params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE }

@@ -241,9 +241,13 @@ impl Reader<'_> {
         if !el.cloned {
             return Some(s);
         }
-        let original = self.plan_elem_target(ar, t, el.extend?)?;
-        let held_by = self.plan_elem_target(ar, t, elems[s.index()].extend?)?;
-        (original != e && self.module_holding(ar, t, original) == Some(held_by)).then_some(s)
+        // The originals may be in an outer template: a copy in an
+        // iteration of a module outside it (#3801).
+        let (ot, original) = self.static_target(ar, t, el.extend?)?;
+        let held_by = self.static_target(ar, t, elems[s.index()].extend?)?;
+        ((ot, original) != (t, e)
+            && self.module_holding(ar, ot, original).map(|h| (ot, h)) == Some(held_by))
+        .then_some(s)
     }
 
     /// Whether element `e` is a named child of a `<moduleAttributes>`
@@ -267,8 +271,10 @@ impl Reader<'_> {
         el.cloned
             && el
                 .extend
-                .and_then(|p| self.plan_elem_target(ar, t, p))
-                .is_some_and(|original| original != e && self.declares_module_attr(ar, t, original))
+                .and_then(|p| self.static_target(ar, t, p))
+                .is_some_and(|(ot, original)| {
+                    (ot, original) != (t, e) && self.declares_module_attr(ar, ot, original)
+                })
     }
 }
 

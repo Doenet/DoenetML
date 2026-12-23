@@ -1,0 +1,57 @@
+{
+    "reference/polygon.mdx#1668e9ee10": {
+        "ref": "#3075",
+        "reason": "no info for the blank to",
+        "fails": ["after the load: no info at \"<repeatForSequence "]
+    },
+    "reference/polygon.mdx#72767038ae": {
+        "ref": "#4065",
+        "reason": "reflectPolygon isn't an action of a polygon (a warning at each callAction, at the load and at each click), so a click reflects nothing",
+        "fails": [
+            "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly1\\\"",
+            "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly2\\\"",
+            "after step 2 (click): renders poly1: vertices is"
+        ]
+    },
+    "reference/polygon.mdx#819587e7bd": {
+        "ref": "#3013, #3847, #4110",
+        "reason": "addChildren and deleteChildren do nothing, a collect can't be read as the polygon's vertices, and anchor is refused on a callAction",
+        "fails": [
+            "after the load: $poly.numVertices is",
+            "after the load: unexpected error cells-unsupported-attribute at \"<callAction name=\\\"add\\\"",
+            "after the load: unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
+            "after the load: unexpected error cells-unsupported-attribute at \"<callAction name=\\\"delete\\\"",
+            "after the load: unexpected warning cells-action-unsupported at \"<callAction name=\\\"delete\\\"",
+            "after the load: unexpected error cells-no-default-prop at \"<polygon name=\\\"poly\\\"",
+            "after step 1 (click): $poly.numVertices is",
+            "after step 1 (click): unexpected error cells-unsupported-attribute at \"<callAction name=\\\"add\\\"",
+            "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
+            "after step 1 (click): unexpected error cells-unsupported-attribute at \"<callAction name=\\\"delete\\\"",
+            "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"delete\\\"",
+            "after step 1 (click): unexpected error cells-no-default-prop at \"<polygon name=\\\"poly\\\"",
+            "after step 2 (click): $poly.numVertices is",
+            "after step 2 (click): unexpected error cells-unsupported-attribute at \"<callAction name=\\\"add\\\"",
+            "after step 2 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
+            "after step 2 (click): unexpected error cells-unsupported-attribute at \"<callAction name=\\\"delete\\\"",
+            "after step 2 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"delete\\\"",
+            "after step 2 (click): unexpected error cells-no-default-prop at \"<polygon name=\\\"poly\\\"",
+            "after step 3 (click): $poly.numVertices is",
+            "after step 3 (click): unexpected error cells-unsupported-attribute at \"<callAction name=\\\"add\\\"",
+            "after step 3 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
+            "after step 3 (click): unexpected error cells-unsupported-attribute at \"<callAction name=\\\"delete\\\"",
+            "after step 3 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"delete\\\"",
+            "after step 3 (click): unexpected error cells-no-default-prop at \"<polygon name=\\\"poly\\\""
+        ]
+    },
+    "reference/polygon.mdx#ef266b7977": {
+        "ref": "#2983",
+        "reason": "the style descriptions are unknown properties",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unknown-prop at \"$poly1.styleDescription\"",
+            "after the load: unexpected error cells-unknown-prop at \"$poly1.styleDescriptionWithNoun\"",
+            "after the load: unexpected error cells-unknown-prop at \"$poly1.fillStyleDescription\"",
+            "after the load: unexpected error cells-unknown-prop at \"$poly1.borderStyleDescription\""
+        ]
+    }
+}

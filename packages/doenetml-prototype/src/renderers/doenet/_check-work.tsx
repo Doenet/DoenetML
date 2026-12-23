@@ -1,17 +1,22 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
+// The icons `DoenetViewer`'s check-work button draws, so the two look the
+// same (FontAwesome's own CSS keeps them inline beside the text).
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { IconProp } from "@fortawesome/fontawesome-svg-core";
 import {
-    FaCheck,
-    FaCloud,
-    FaLevelDownAlt,
-    FaSpinner,
-    FaTimes,
-} from "react-icons/fa";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+    faCheck,
+    faCloud,
+    faLevelDownAlt,
+    faSpinner,
+    faTimes,
+} from "@fortawesome/free-solid-svg-icons";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import { suffixedId } from "../utils";
-import "./_check-work.css";
+import { useContentT, type Translator } from "../../i18n";
+// `DoenetViewer`'s own stylesheet for the button, so the two can't drift.
+import "../../../../doenetml/src/Viewer/renderers/utils/checkWork.css";
+import { useCoreAction } from "./_core-action";
 
 /** What the cells bridge sends of a container's section-wide check work
  * (ADR 0097), when it has any. */
@@ -139,6 +144,10 @@ export function CheckWorkButton({
     pending: boolean;
     onSubmit: () => void;
 }) {
+    // The document's language, not the reader's: the button's resting label
+    // is the document's word (`submitLabel`), and what it says afterwards
+    // answers to the same language, as in `DoenetViewer` (`useContentT`).
+    const t = useContentT();
     const buttonDisabled = Boolean(disabled) || noAttemptsLeft(numAttemptsLeft);
 
     let kind: string;
@@ -150,47 +159,68 @@ export function CheckWorkButton({
     let otherLabel: string | undefined;
     if (pending) {
         kind = "pending";
-        icon = <FaSpinner className="check-work-spin" />;
-        text = showCorrectness ? "Checking..." : "Submitting...";
-        liveLabel = showCorrectness ? "Checking answer" : "Submitting answer";
+        icon = <FontAwesomeIcon icon={faSpinner as IconProp} spin={true} />;
+        text = showCorrectness
+            ? t("answer-checking", undefined, "Checking...")
+            : t("answer-submitting", undefined, "Submitting...");
+        liveLabel = showCorrectness
+            ? t("answer-checking-status", undefined, "Checking answer")
+            : t("answer-submitting-status", undefined, "Submitting answer");
     } else if (state === "unvalidated") {
         kind = "unvalidated";
-        icon = <FaLevelDownAlt style={{ transform: "rotate(90deg)" }} />;
+        icon = (
+            <FontAwesomeIcon
+                icon={faLevelDownAlt as IconProp}
+                transform={{ rotate: 90 }}
+                title={label}
+            />
+        );
         text = label;
         otherLabel = label;
     } else if (!showCorrectness) {
         kind = "response-saved";
-        icon = <FaCloud />;
-        text = liveLabel = "Response Saved";
+        text = liveLabel = t(
+            "answer-response-saved",
+            undefined,
+            "Response Saved",
+        );
+        icon = <FontAwesomeIcon icon={faCloud as IconProp} title={text} />;
     } else if (state === "correct") {
         kind = "correct";
-        icon = <FaCheck />;
-        text = liveLabel = "Correct";
+        text = liveLabel = t("answer-correct", undefined, "Correct");
+        icon = <FontAwesomeIcon icon={faCheck as IconProp} title={text} />;
     } else if (state === "incorrect") {
         kind = "incorrect";
-        icon = <FaTimes />;
-        text = liveLabel = "Incorrect";
+        text = liveLabel = t("answer-incorrect", undefined, "Incorrect");
+        icon = <FontAwesomeIcon icon={faTimes as IconProp} title={text} />;
     } else {
         kind = "partialcorrect";
         const percent = Math.round(creditOf(creditAchieved) * 100);
         icon = null;
-        text = liveLabel = `${percent}% Correct`;
+        text = liveLabel = t(
+            "answer-percent-correct",
+            { percent },
+            `${percent}% Correct`,
+        );
         if (!showText) {
-            text = `${percent} %`;
+            text = t("answer-percent-short", { percent }, `${percent} %`);
         }
     }
 
     const attempts = noAttemptsLeft(numAttemptsLeft)
-        ? "no attempts remaining"
+        ? t("attempts-remaining", { count: 0 }, "no attempts remaining")
         : typeof numAttemptsLeft === "number" &&
             Number.isFinite(numAttemptsLeft)
-          ? `${numAttemptsLeft} attempt${numAttemptsLeft === 1 ? "" : "s"} remaining`
+          ? t(
+                "attempts-remaining",
+                { count: numAttemptsLeft },
+                `${numAttemptsLeft} attempt${numAttemptsLeft === 1 ? "" : "s"} remaining`,
+            )
           : null;
 
     return (
         <>
             <button
-                type="button"
                 className={`check-work check-work-${kind}`}
                 id={id}
                 tabIndex={buttonDisabled ? -1 : 0}
@@ -215,15 +245,24 @@ export function CheckWorkButton({
                 </span>
             </button>
             {attempts ? (
-                <span
-                    className="attempts-remaining"
-                    data-test="attempts-remaining"
-                >
-                    ({attempts})
-                </span>
+                <span data-test="attempts-remaining">({attempts})</span>
             ) : null}
         </>
     );
+}
+
+/**
+ * A check-work button's label when the core sent none: the document's word
+ * (`answer-submit-label*` in the `content` catalogs). Pass the document's
+ * translator (`useContentT`).
+ */
+export function defaultSubmitLabel(
+    t: Translator,
+    showCorrectness: boolean,
+): string {
+    return showCorrectness
+        ? t("answer-submit-label", undefined, "Check Work")
+        : t("answer-submit-label-no-correctness", undefined, "Submit Response");
 }
 
 /**
@@ -235,57 +274,60 @@ export function CheckWorkButton({
 export function SubmitAllButton({
     node,
     htmlId,
+    unwrapped = false,
 }: {
     node: { name: string; data: { id: number; props: CheckWorkProps } };
     htmlId?: string;
+    /** Draw the button alone, without the block around it: a list and a
+     * list item end with it on their own last line, as `DoenetViewer`'s
+     * `list.tsx` draws it. */
+    unwrapped?: boolean;
 }) {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction(node.name, node.data.id);
+    const tContent = useContentT();
     const {
         createSubmitAllButton,
         justSubmitted,
         creditAchieved,
-        numSubmissions,
         numAttemptsLeft,
         submitLabel,
         submitLabelNoCorrectness,
         showCorrectness = true,
     } = node.data.props;
-    const submit = React.useCallback(() => {
-        const action: Action = {
-            component: node.name,
-            componentIdx: node.data.id,
-            actionName: "submitAllAnswers",
-            args: {},
-        };
-        return dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, node.name, node.data.id]);
+    const submit = React.useCallback(() => send("submitAllAnswers"), [send]);
     const { pending, submitWithPending } = useSubmitWithPending(submit);
     if (!createSubmitAllButton || onServer) {
         return null;
     }
-    return (
-        <div className="section-check-work">
-            <CheckWorkButton
-                id={suffixedId(htmlId, "_button")}
-                state={validationState({
-                    justSubmitted: justSubmitted && (numSubmissions ?? 0) > 0,
-                    numAttemptsLeft,
-                    creditAchieved,
-                })}
-                creditAchieved={creditAchieved}
-                showCorrectness={showCorrectness}
-                label={
-                    (showCorrectness
-                        ? submitLabel
-                        : submitLabelNoCorrectness) ??
-                    (showCorrectness ? "Check Work" : "Submit Response")
-                }
-                showText={true}
-                numAttemptsLeft={numAttemptsLeft}
-                pending={pending}
-                onSubmit={submitWithPending}
-            />
-        </div>
+    const button = (
+        <CheckWorkButton
+            id={suffixedId(htmlId, "_button")}
+            // As `DoenetViewer`'s `calculateValidationState`: a container's
+            // answers all just submitted validate its button, though it was
+            // never pressed (`documentWideCheckWork` turned on after they were
+            // submitted, CORE-REQUESTS row 53).
+            state={validationState({
+                justSubmitted,
+                numAttemptsLeft,
+                creditAchieved,
+            })}
+            creditAchieved={creditAchieved}
+            showCorrectness={showCorrectness}
+            label={
+                (showCorrectness ? submitLabel : submitLabelNoCorrectness) ??
+                defaultSubmitLabel(tContent, showCorrectness)
+            }
+            showText={true}
+            numAttemptsLeft={numAttemptsLeft}
+            pending={pending}
+            onSubmit={submitWithPending}
+        />
+    );
+    return unwrapped ? (
+        button
+    ) : (
+        // As `DoenetViewer`'s `section.tsx`: a plain div, with no class.
+        <div>{button}</div>
     );
 }

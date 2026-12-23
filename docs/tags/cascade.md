@@ -32,12 +32,6 @@ expect:
     shows: "first [answer]"
     renders:
         s2: { heading: Section 2 }
-expectedFailures:
-    cells:
-        ref: "#4090"
-        reason: "the heading always shows the word and number with a period: Section 2."
-        fails:
-            - "after the load: renders s2: heading"
 steps:
     - { do: typeMath, name: mi, value: y, expect: { shows: "first [answer]" } }
     - { do: submit, name: q1, expect: { shows: "first [answer]" } }

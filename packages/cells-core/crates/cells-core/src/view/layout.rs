@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::document::{Child, CompIdx, Document};
 
 use super::kinds::{TRANSPARENT, is};
-use super::read::is_tag;
+use super::read::{flag, is_tag};
 
 /// A size as written: a number, and whether its unit is absolute.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -74,7 +74,7 @@ fn size_number(size: Option<Size>) -> Option<f64> {
 
 /// The component children of `c`, looked through those that stand as
 /// their children.
-fn child_components(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
+pub(super) fn child_components(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
     let mut out = Vec::new();
     for child in doc.children(c) {
         if let Child::Component(k) = child {
@@ -104,12 +104,7 @@ fn parent_of_type(doc: &Document, c: CompIdx, tag: &str) -> Option<CompIdx> {
     None
 }
 
-const VALIGNS: &[&str] = &["top", "middle", "bottom"];
-const HALIGNS: &[&str] = &["start", "center", "end", "justify"];
-const BORDERS: &[&str] = &["none", "minor", "medium", "major"];
-
-/// The largest `colSpan` a cell has, as HTML clamps `colspan`.
-const MAX_COLSPAN: usize = 1000;
+use crate::components::containers::table_layout::{self, BORDERS, HALIGNS, VALIGNS};
 
 /// What a side-by-side or an sbsGroup resolves to. Widths and margins are
 /// percents of the row.
@@ -317,16 +312,16 @@ fn tabular_setting(
     vocabulary(&doc.attr_through(t?, name)?, values, None)
 }
 
-/// A row's or a cell's setting as written: its value, or `fallback` when
-/// it is no value of the vocabulary; none when not written.
+/// A row's or a cell's setting as written and valid, or none: one that is
+/// no value of the vocabulary is read as not written (DIAGNOSTICS-2.8).
 fn own_setting(
     doc: &Document,
     c: Option<CompIdx>,
     name: &str,
     values: &[&str],
-    fallback: &str,
+    _default: &str,
 ) -> Option<String> {
-    vocabulary(&doc.attr_through(c?, name)?, values, Some(fallback))
+    vocabulary(&doc.attr_through(c?, name)?, values, None)
 }
 
 /// One `<column>`'s settings: each none when not written (or no value).
@@ -362,24 +357,40 @@ fn column_layout(doc: &Document, col: CompIdx) -> ColumnSpec {
     }
 }
 
-/// The settings of each `<column>` of tabular `t`, in order.
+/// The settings each column of tabular `t` takes from its `<column>`s, by
+/// column (from 0): each `<column>` lands at its `colNum`, else one past
+/// the one before it, and of two at one column the later wins a setting
+/// both write (`tabular.column-placement`).
 fn column_attributes(doc: &Document, t: CompIdx) -> Vec<ColumnSpec> {
-    child_components(doc, t)
+    let columns: Vec<CompIdx> = child_components(doc, t)
         .into_iter()
         .filter(|&k| is_tag(doc, k, "column"))
-        .map(|k| column_layout(doc, k))
-        .collect()
+        .collect();
+    let landed = table_layout::place_columns(
+        columns
+            .iter()
+            .map(|&k| table_layout::col_num(doc.attr_through(k, "colNum").as_deref())),
+    );
+    let mut out: Vec<ColumnSpec> = Vec::new();
+    for (k, at) in columns.into_iter().zip(landed) {
+        let Some(at) = at else { continue };
+        if out.len() < at {
+            out.resize(at, ColumnSpec::default());
+        }
+        let spec = column_layout(doc, k);
+        let to = &mut out[at - 1];
+        to.width = spec.width.or(to.width);
+        to.halign = spec.halign.or(to.halign.take());
+        to.top_border = spec.top_border.or(to.top_border.take());
+        to.end_border = spec.end_border.or(to.end_border.take());
+    }
+    out
 }
 
-/// How many columns a cell covers: a whole number from 1 to `MAX_COLSPAN`.
+/// How many columns a cell covers: its `colSpan` rounded, from 1 to 1000
+/// (`tabular.num-columns`).
 fn col_span_of(doc: &Document, cell: CompIdx) -> usize {
-    let Some(text) = doc.attr_through(cell, "colSpan") else {
-        return 1;
-    };
-    match text.trim().parse::<f64>() {
-        Ok(n) if n.fract() == 0.0 && n > 0.0 => (n as usize).min(MAX_COLSPAN),
-        _ => 1,
-    }
+    table_layout::col_span(doc.attr_through(cell, "colSpan").as_deref())
 }
 
 fn cells_of(doc: &Document, row: CompIdx) -> Vec<CompIdx> {
@@ -401,8 +412,8 @@ fn row_columns(doc: &Document, row: CompIdx) -> (Vec<usize>, usize) {
     (starts, next)
 }
 
-/// A tabular's columns: its `<column>`s, or the furthest a row reaches,
-/// whichever is more.
+/// A tabular's columns: the furthest column a `<column>` lands at or a
+/// row reaches, whichever is more.
 fn num_columns(doc: &Document, t: CompIdx) -> usize {
     let mut n = column_attributes(doc, t).len();
     for k in child_components(doc, t) {
@@ -415,17 +426,21 @@ fn num_columns(doc: &Document, t: CompIdx) -> usize {
 
 /// A tabular's column settings, one per column; none without a `<column>`.
 fn column_specs(doc: &Document, t: CompIdx) -> Vec<ColumnSpec> {
-    let cols = column_attributes(doc, t);
-    if cols.is_empty() {
+    let has_column = child_components(doc, t)
+        .into_iter()
+        .any(|k| is_tag(doc, k, "column"));
+    if !has_column {
         return Vec::new();
     }
+    let cols = column_attributes(doc, t);
     let n = num_columns(doc, t);
     (0..n)
         .map(|i| cols.get(i).cloned().unwrap_or_default())
         .collect()
 }
 
-/// What a tabular draws itself: its size, top border and columns.
+/// What a tabular draws itself: its size, top border and columns, and how
+/// it leads a list item.
 pub(crate) fn tabular_props(doc: &Document, t: CompIdx) -> Vec<(&'static str, Value)> {
     let width = doc
         .attr_through(t, "width")
@@ -444,12 +459,48 @@ pub(crate) fn tabular_props(doc: &Document, t: CompIdx) -> Vec<(&'static str, Va
                 .unwrap_or_else(|| "none".into())
                 .into(),
         ),
+        // Its own alignment and borders, each as written or its default,
+        // as the current core sends them, so the PreTeXt export writes
+        // each on the element that set it (the cells carry them resolved).
+        (
+            "hAlign",
+            tabular_setting(doc, Some(t), "halign", HALIGNS)
+                .unwrap_or_else(|| "start".into())
+                .into(),
+        ),
+        (
+            "vAlign",
+            tabular_setting(doc, Some(t), "valign", VALIGNS)
+                .unwrap_or_else(|| "middle".into())
+                .into(),
+        ),
+        (
+            "startBorder",
+            tabular_setting(doc, Some(t), "startBorder", BORDERS)
+                .unwrap_or_else(|| "none".into())
+                .into(),
+        ),
+        (
+            "bottomBorder",
+            tabular_setting(doc, Some(t), "bottomBorder", BORDERS)
+                .unwrap_or_else(|| "none".into())
+                .into(),
+        ),
+        (
+            "endBorder",
+            tabular_setting(doc, Some(t), "endBorder", BORDERS)
+                .unwrap_or_else(|| "none".into())
+                .into(),
+        ),
         ("numColumns", num_columns(doc, t).into()),
         (
             "columnSpecs",
             column_specs(doc, t).iter().map(ColumnSpec::json).collect(),
         ),
     ]
+    .into_iter()
+    .chain(list_item_lead(doc, t))
+    .collect()
 }
 
 /// A row's start border and vertical alignment: its own, else its
@@ -467,6 +518,14 @@ pub(crate) fn row_props(doc: &Document, row: CompIdx) -> Vec<(&'static str, Valu
             "startBorder",
             setting("startBorder", BORDERS, "none").into(),
         ),
+        // Its alignment and bottom border, its own else its tabular's, and
+        // whether it is a header row, as the current core sends them.
+        ("hAlign", setting("halign", HALIGNS, "start").into()),
+        (
+            "bottomBorder",
+            setting("bottomBorder", BORDERS, "none").into(),
+        ),
+        ("header", row_header(doc, row).into()),
         // The renderer's names: `vAlign`, and `center` for the middle.
         (
             "vAlign",
@@ -517,19 +576,56 @@ pub(crate) fn cell_props(doc: &Document, cell: CompIdx) -> Vec<(&'static str, Va
         ("bottomBorder", bottom_border.into()),
         ("endBorder", end_border.into()),
         ("colspan", col_span.into()),
+        // The column it starts in, for the side padding its renderer
+        // shrinks with its columns' width; none outside a row.
+        ("columnIndex", column_index.map_or(Value::Null, Value::from)),
         ("hAlign", halign.into()),
         ("header", row.is_some_and(|r| row_header(doc, r)).into()),
     ]
+    .into_iter()
+    .chain(prefilled_text(doc, cell))
+    .collect()
 }
 
-/// A side-by-side's widths, margins, gap and alignments.
+/// The text a cell with no children of its own is prefilled with (its
+/// `prefill`, as written), as the current core's `text`: an exporter
+/// prints it in the cell's place.
+fn prefilled_text(doc: &Document, cell: CompIdx) -> Option<(&'static str, Value)> {
+    if doc.children(cell).next().is_some() {
+        return None;
+    }
+    doc.attr_text(cell, "prefill")
+        .map(|text| ("text", text.into()))
+}
+
+/// A side-by-side's widths, margins, gap and alignments, and how it leads
+/// a list item.
 pub(crate) fn side_by_side_props(doc: &Document, c: CompIdx) -> Vec<(&'static str, Value)> {
     let l = side_by_side_layout(doc, c);
-    vec![
+    let mut props = vec![
         ("widths", l.widths.into()),
         ("margins", l.margins.into()),
         ("gapWidth", l.gap_width.into()),
         ("valigns", l.valigns.into()),
+    ];
+    props.extend(list_item_lead(doc, c));
+    props
+}
+
+/// Whether a block leads a list item, drawn beside the item's number
+/// (`renderInlineForListItem`), and where it asks the number to sit
+/// (`listItemInlineAlignment`: `flex-start`, `baseline` or `none`), as
+/// `document/list_items.rs` works them out.
+pub(crate) fn list_item_lead(doc: &Document, c: CompIdx) -> [(&'static str, Value); 2] {
+    [
+        (
+            "renderInlineForListItem",
+            doc.renders_inline_for_list_item(c).into(),
+        ),
+        (
+            "listItemInlineAlignment",
+            doc.list_item_inline_alignment(c).into(),
+        ),
     ]
 }
 
@@ -562,4 +658,287 @@ mod tests {
         let (w, m, g) = fit_panels(2, &[Some(30.0), Some(30.0)], &[Some(5.0), Some(5.0)]);
         assert_eq!((w, m, g), (vec![30.0, 30.0], vec![5.0, 5.0], 20.0));
     }
+}
+
+/// A 1-based place as an author writes it, a number or a column's
+/// letters (`B`, `AA`), as a 0-based index; none when not written or no
+/// place (the current core's `normalizeIndex`).
+fn place_index(text: Option<String>) -> Option<i64> {
+    let text = text?;
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    if let Ok(n) = text.parse::<f64>() {
+        return (n.is_finite() && n.fract() == 0.0).then(|| n as i64 - 1);
+    }
+    if !text.chars().all(|ch| ch.is_ascii_alphabetic()) {
+        return None;
+    }
+    let n = text.to_ascii_uppercase().bytes().fold(0i64, |n, b| {
+        n.saturating_mul(26).saturating_add((b - b'A' + 1) as i64)
+    });
+    Some(n - 1)
+}
+
+/// The component children of `c`, looked through those that stand as
+/// their children, but not through a `<cellBlock>`, which places what it
+/// holds from its own place.
+fn grid_children(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
+    let mut out = Vec::new();
+    for child in doc.children(c) {
+        if let Child::Component(k) = child {
+            if is(doc.component_type(k), TRANSPARENT) && !is_tag(doc, k, "cellBlock") {
+                out.extend(grid_children(doc, k));
+            } else {
+                out.push(k);
+            }
+        }
+    }
+    out
+}
+
+/// Where a spreadsheet's cells land: each cell with its 0-based row and
+/// column, by the current core's rule (`determineCellMapping`): a cell
+/// after the one before it, a row below the one before it, a column
+/// right of the one before it, a cell block at its own place, each moved
+/// by its `rowNum` and `colNum`. A later cell in a place takes it.
+#[derive(Default)]
+struct Grid {
+    at: std::collections::BTreeMap<(i64, i64), CompIdx>,
+    max_row: i64,
+    max_col: i64,
+}
+
+impl Grid {
+    fn put(&mut self, cell: CompIdx, row: i64, col: i64) {
+        if !(0..MAX_GRID).contains(&row) || !(0..MAX_GRID).contains(&col) {
+            return;
+        }
+        self.at.insert((row, col), cell);
+        self.max_row = self.max_row.max(row);
+        self.max_col = self.max_col.max(col);
+    }
+
+    /// Place `children`, offset to `(row0, col0)`; the furthest column
+    /// placed.
+    fn place(&mut self, doc: &Document, children: &[CompIdx], row0: i64, col0: i64) -> i64 {
+        let (mut next_row, mut next_col, mut next_col_bare) = (row0, col0, col0);
+        let (mut next_row_comp, mut next_col_comp) = (row0, col0);
+        let mut max_col = col0;
+        let place = |k: CompIdx, name: &str| place_index(doc.attr_through(k, name));
+        for &k in children {
+            if is_tag(doc, k, "cell") {
+                let (row, col) = match (place(k, "rowNum"), place(k, "colNum")) {
+                    (None, None) => (next_row, next_col_bare),
+                    (None, Some(c)) => (next_row, c + col0),
+                    (Some(r), None) => (r + row0, next_col),
+                    (Some(r), Some(c)) => (r + row0, c + col0),
+                };
+                self.put(k, row, col);
+                max_col = max_col.max(col);
+                next_row = row;
+                next_col = col;
+                next_col_bare = col + 1;
+            } else if is_tag(doc, k, "row") {
+                let row = place(k, "rowNum").map_or(next_row_comp, |r| r + row0);
+                let mut col_next = col0;
+                for cell in grid_children(doc, k) {
+                    if !is_tag(doc, cell, "cell") {
+                        continue;
+                    }
+                    let col = place(cell, "colNum").map_or(col_next, |c| c + col0);
+                    self.put(cell, row, col);
+                    max_col = max_col.max(col);
+                    col_next = col + 1;
+                }
+                next_row_comp = row + 1;
+                next_row = row + 1;
+                next_col = col0;
+                next_col_bare = col0;
+            } else if is_tag(doc, k, "column") {
+                let col = place(k, "colNum").map_or(next_col_comp, |c| c + col0);
+                let mut row_next = row0;
+                for cell in grid_children(doc, k) {
+                    if !is_tag(doc, cell, "cell") {
+                        continue;
+                    }
+                    let row = place(cell, "rowNum").map_or(row_next, |r| r + row0);
+                    self.put(cell, row, col);
+                    max_col = max_col.max(col);
+                    row_next = row + 1;
+                }
+                next_col_comp = col + 1;
+                next_row = row0;
+                next_col = col + 1;
+                next_col_bare = next_col;
+            } else if is_tag(doc, k, "cellBlock") {
+                let (row, col) = match (place(k, "rowNum"), place(k, "colNum")) {
+                    (None, None) => (next_row, next_col_bare),
+                    (None, Some(c)) => (next_row, c + col0),
+                    (Some(r), None) => (r + row0, next_col),
+                    (Some(r), Some(c)) => (r + row0, c + col0),
+                };
+                let inner = grid_children(doc, k);
+                let furthest = self.place(doc, &inner, row, col);
+                max_col = max_col.max(furthest);
+                next_row = row;
+                next_col = col;
+                next_col_bare = furthest + 1;
+            }
+        }
+        max_col
+    }
+}
+
+/// The furthest row or column a spreadsheet places a cell at, as the
+/// current core bounds a tabular's columns (`table_layout::MAX_COLUMNS`).
+const MAX_GRID: i64 = 1000;
+
+/// A list of 1-based numbers as written (`hiddenRows="1 2"`).
+fn number_list(text: Option<String>) -> Vec<Value> {
+    text.unwrap_or_default()
+        .split(|ch: char| ch.is_whitespace() || ch == ',')
+        .filter_map(|t| t.trim().parse::<f64>().ok())
+        .filter(|n| n.is_finite())
+        .map(Value::from)
+        .collect()
+}
+
+/// What the current core sends a spreadsheet's renderer: its cells' text,
+/// row by row, at least `minNumRows` by `minNumColumns` (4 by 4 unless
+/// written); which cells are in a header row; its headers, hidden rows
+/// and columns, and its `<column>`s' widths, all as written.
+pub(crate) fn spreadsheet_props(
+    r: &mut super::read::Reader<'_>,
+    s: CompIdx,
+) -> Vec<(&'static str, Value)> {
+    let doc = r.doc;
+    let mut grid = Grid::default();
+    let children = grid_children(doc, s);
+    grid.place(doc, &children, 0, 0);
+    // Its `<column>`s' widths, at the columns their cells land at.
+    let mut widths: Vec<Value> = Vec::new();
+    let mut next = 0;
+    for k in &children {
+        if !is_tag(doc, *k, "column") {
+            continue;
+        }
+        let col = place_index(doc.attr_through(*k, "colNum")).unwrap_or(next);
+        next = col + 1;
+        if !(0..MAX_GRID).contains(&col) {
+            continue;
+        }
+        let col = col as usize;
+        if widths.len() <= col {
+            widths.resize(col + 1, Value::Null);
+        }
+        if let Some(size) = doc
+            .attr_through(*k, "width")
+            .and_then(|w| parse_size(&w))
+            .filter(|w| w.size > 0.0)
+        {
+            widths[col] = size.json();
+        }
+    }
+    let least = |name: &str| {
+        doc.attr_through(s, name)
+            .and_then(|t| t.trim().parse::<f64>().ok())
+            .filter(|n| n.is_finite())
+            .map_or(4, |n| n.max(0.0).ceil() as usize)
+    };
+    let placed_rows = if grid.at.is_empty() {
+        0
+    } else {
+        grid.max_row as usize + 1
+    };
+    let placed_cols = if grid.at.is_empty() {
+        0
+    } else {
+        grid.max_col as usize + 1
+    };
+    let num_rows = least("minNumRows").max(placed_rows);
+    let num_cols = least("minNumColumns").max(placed_cols).max(widths.len());
+    let mut cells = vec![vec![Value::from(""); num_cols]; num_rows];
+    let mut in_header = vec![vec![Value::Bool(false); num_cols]; num_rows];
+    let mut fixed = vec![vec![Value::Bool(false); num_cols]; num_rows];
+    for (&(row, col), &cell) in &grid.at {
+        let (row, col) = (row as usize, col as usize);
+        super::inputs::record_all(r, cell);
+        let text = if doc.children(cell).next().is_none() {
+            doc.attr_text(cell, "prefill").unwrap_or_default()
+        } else {
+            doc.rendered_text(cell)
+        };
+        cells[row][col] = text.trim().into();
+        in_header[row][col] = parent_of_type(doc, cell, "row")
+            .is_some_and(|row| row_header(doc, row))
+            .into();
+        // Fixed as written on the cell or its row (INHERITANCE-1.1).
+        fixed[row][col] = (flag(doc, cell, "fixed")
+            || parent_of_type(doc, cell, "row").is_some_and(|row| flag(doc, row, "fixed")))
+        .into();
+    }
+    // How many rows and columns stay in view as it scrolls: a whole
+    // number, 0 or more, 0 unless written (the current core's integer,
+    // clamped).
+    let pinned = |name: &str| {
+        doc.attr_through(s, name)
+            .and_then(|t| t.trim().parse::<f64>().ok())
+            .filter(|n| n.is_finite())
+            .map_or(0, |n| n.round().max(0.0) as usize)
+    };
+    // As tall as written, else 40px and 23px a row, as the current core's
+    // `Spreadsheet.js` sizes it.
+    let height = doc
+        .attr_through(s, "height")
+        .and_then(|h| parse_size(&h))
+        .unwrap_or(Size {
+            size: 40.0 + 23.0 * num_rows as f64,
+            is_absolute: true,
+        });
+    let on = |name: &str| {
+        doc.attr_through(s, name)
+            .is_none_or(|t| !t.trim().eq_ignore_ascii_case("false"))
+    };
+    vec![
+        (
+            "cells",
+            cells
+                .into_iter()
+                .map(Value::from)
+                .collect::<Vec<_>>()
+                .into(),
+        ),
+        (
+            "cellsInHeader",
+            in_header
+                .into_iter()
+                .map(Value::from)
+                .collect::<Vec<_>>()
+                .into(),
+        ),
+        (
+            "cellsFixed",
+            fixed
+                .into_iter()
+                .map(Value::from)
+                .collect::<Vec<_>>()
+                .into(),
+        ),
+        ("height", height.json()),
+        ("fixedRowsTop", pinned("fixedRowsTop").into()),
+        ("fixedColumnsLeft", pinned("fixedColumnsLeft").into()),
+        ("columnHeaders", on("columnHeaders").into()),
+        ("rowHeaders", on("rowHeaders").into()),
+        (
+            "hiddenRows",
+            number_list(doc.attr_through(s, "hiddenRows")).into(),
+        ),
+        (
+            "hiddenColumns",
+            number_list(doc.attr_through(s, "hiddenColumns")).into(),
+        ),
+        ("columnWidths", widths.into()),
+    ]
 }
