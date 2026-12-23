@@ -2422,11 +2422,6 @@ expectedFailures:
             - 'after the load: no error at "$c.styleNumber"'
             - 'after the load: unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
             - 'after the load: unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<p>$c[2].value|$c[2].text|$c[2].latex|$c[2].number|$c[$i].value|$c[5].text</p>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<p>$c[2].displayDigits $c[2].fixed $c[2].hidden $c[2].isNumber $c[2].styleNumber $c[2].anchor</p>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<text>$c[2].text</text>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>$s[$i].text</text></p>"'
             - 'after the load: unexpected error cells-unknown-prop at "$ev.number"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "$c[5].text"'
@@ -2436,11 +2431,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no error at "$c.styleNumber"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].value|$c[2].text|$c[2].latex|$c[2].number|$c[$i].value|$c[5].text</p>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].displayDigits $c[2].fixed $c[2].hidden $c[2].isNumber $c[2].styleNumber $c[2].anchor</p>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<text>$c[2].text</text>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>$s[$i].text</text></p>"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "$c[5].text"'
@@ -2450,11 +2440,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no error at "$c.styleNumber"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].value|$c[2].text|$c[2].latex|$c[2].number|$c[$i].value|$c[5].text</p>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].displayDigits $c[2].fixed $c[2].hidden $c[2].isNumber $c[2].styleNumber $c[2].anchor</p>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<text>$c[2].text</text>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>$s[$i].text</text></p>"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): no info at "$c[5].text"'
@@ -2464,11 +2449,6 @@ expectedFailures:
             - 'after step 3 (typeMath): no error at "$c.styleNumber"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].value|$c[2].text|$c[2].latex|$c[2].number|$c[$i].value|$c[5].text</p>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].displayDigits $c[2].fixed $c[2].hidden $c[2].isNumber $c[2].styleNumber $c[2].anchor</p>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<text>$c[2].text</text>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>$s[$i].text</text></p>"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
             - "after step 4 (typeMath): shows"
             - 'after step 4 (typeMath): no info at "$c[2].value"'
@@ -2492,11 +2472,6 @@ expectedFailures:
             - 'after step 4 (typeMath): no error at "$c.styleNumber"'
             - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
             - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
-            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].value|$c[2].text|$c[2].latex|$c[2].number|$c[$i].value|$c[5].text</p>"'
-            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].displayDigits $c[2].fixed $c[2].hidden $c[2].isNumber $c[2].styleNumber $c[2].anchor</p>"'
-            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<text>$c[2].text</text>"'
-            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
-            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>$s[$i].text</text></p>"'
             - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
 ```
 
@@ -5662,7 +5637,6 @@ expectedFailures:
             - 'after the load: ptl shows'
             - 'after the load: no error'
             - 'after the load: unexpected error cells-no-default-prop'
-            - 'after the load: unexpected error cells-boxed-referent at "<textInput name=\"tt\" bindValueTo=\"$tl[2]\"/>"'
             - 'after step 1 (typeText)'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"tr\" type=\"text\">x <repeat for=\"u v\" valueName=\"w\"><text>$w</text> q</repeat>'
 ```
@@ -6762,7 +6736,6 @@ expectedFailures:
             - 'after the load: $ch15.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m1[1]|$m1|$g1|$m1[1].hide $m1[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m2[1]|$m2|$g2|$m2[1].hide $m2[1].hidden</p>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<p>$m3[1]|$m3|$g3|$m3[1].hide $m3[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m4[1]|$m4|$g4|$m4[1].hide $m4[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m5[1]|$m5|$g5|$m5[1].hide $m5[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m6[1]|$m6|$g6|$m6[1].hide $m6[1].hidden</p>"'
@@ -6772,9 +6745,8 @@ expectedFailures:
             - 'after the load: unexpected error cells-list-of-lists at "<group hide><numberList>1</numberList></group>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m14[1]|$m14|$g14|$m14[1].hide $m14[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m15[1]|$m15|$g15|$m15[1].hide $m15[1].hidden</p>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<choiceInput><choice name=\"ch3\"><textList><collect hide componentType=\"text\" from=\"$s\"/>'
-            - 'after the load: unexpected error cells-boxed-referent at "<p>3: <textList name=\"m3\"><collect hide componentType=\"text\" from=\"$s\"/> r</textList></p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m9[1]|$m9|$g9|$m9[1].hide $m9[1].hidden</p>"'
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput><choice name=\"ch3\"><textList><collect hide componentType=\"text\" from=\"$s\"/>'
 ```
 
 ```yaml case

@@ -796,17 +796,13 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "maxNumber=\"$n\""'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
 ```
 
 ```yaml case

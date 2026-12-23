@@ -7,10 +7,7 @@
     "reference/mathInput.mdx#3fe5105af5": {
         "ref": "#3630, #3557",
         "reason": "the box shows the prefill in text notation; a blank in a prefill is a warning",
-        "fails": [
-            "after the load: shows",
-            "unexpected warning cells-bad-math at \"<mathInput name=\\\"userInput\\\" prefill=\\\"x^() sin()\\\""
-        ]
+        "fails": ["after the load: shows"]
     },
     "reference/mathInput.mdx#4efac63c51": {
         "ref": "#2996",
@@ -33,7 +30,7 @@
     },
     "reference/mathInput.mdx#638a603142": {
         "ref": "#3630",
-        "reason": "a blank's latex is \uff3f where the JS core shows nothing, and the box shows the value as text, not its LaTeX",
+        "reason": "a blank's latex is ＿ where the JS core shows nothing, and the box shows the value as text, not its LaTeX",
         "fails": [
             "after the load: shows",
             "after step 1 (editMath): shows",

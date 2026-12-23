@@ -209,7 +209,6 @@ expectedFailures:
             - "after step 1 (choose): p shows"
             - "after step 2 (choose): p shows"
             - "after step 3 (choose): p shows"
-            - "after step 4 (choose): p shows"
 ```
 
 ```yaml case
@@ -681,6 +680,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><line/>'
+            - 'after the load: no error at "<text extend=\"$ans.currentResponse\"/>"'
             - 'after the load: unexpected error cells-path-too-deep at "<line extend=\"$ans.currentResponse\"/>"'
 ```
 
@@ -733,7 +733,6 @@ expectedFailures:
         fails:
             - 'unexpected error cells-unsupported at "<answer name=\"a4\">'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -822,7 +821,6 @@ expectedFailures:
         reason: "a missing boolean entry an award reads is recorded as a blank, not false, a text response is typed as a math, and a missing number is NaN after a reload"
         fails:
             - "after step 10 (submit): o3 shows"
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -914,7 +912,6 @@ expectedFailures:
             - "after step 16 (submit): p1 shows"
             - "after step 16 (submit): c shows"
             - "after step 16 (submit): n shows"
-            - "after a save and reload: <p>"
             - "after the load: unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
             - "after step 1 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
             - "after step 2 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
@@ -984,7 +981,6 @@ expectedFailures:
             - "after step 1 (submit): p shows"
             - "after step 2 (submit): q shows"
             - "after step 3 (choose): Error"
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case

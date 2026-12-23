@@ -337,23 +337,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#3699"
-        reason: "no chain of comparisons parses"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-bad-math at "<boolean>3 > 2 > 1</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>3 > 1 > 2</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 = 1 = 1</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 = 1 = 2</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 != 2 != 1</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 != 2 != 2</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 != 1 = 1</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>0 &lt; $m &lt;= 2</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 &lt; 3 > 2</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 &lt;= $m = 2</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>0 &lt; <math/> &lt; 3</boolean>"'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ### boolean.compare-text: a text compares as text, exactly

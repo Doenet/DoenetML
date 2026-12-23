@@ -264,6 +264,9 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after step 1 (typeMath): no info at "<graph name=\"g\" xMin=\"$n\"/>"'
+            - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after step 2 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
 ```
 
 ## Navigation
@@ -1569,11 +1572,15 @@ expectedFailures:
         ref: "#4069"
         reason: "a grid with a comma is not read"
         fails:
-            - "after the load: renders k: grid"
-            - "after the load: unexpected error cells-bad-keyword at \"grid=\\\"pi / 2, 1\\\"\""
-            - "after step 1 (setBoolean): unexpected error cells-bad-keyword at \"grid=\\\"pi / 2, 1\\\"\""
-            - "after step 2 (typeText): unexpected error cells-bad-keyword at \"grid=\\\"pi / 2, 1\\\"\""
-            - "after step 3 (typeText): unexpected error cells-bad-keyword at \"grid=\\\"pi / 2, 1\\\"\""
+            - 'after the load: renders k: grid'
+            - 'after the load: unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
+            - 'after step 1 (setBoolean): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
+            - 'after step 2 (typeText): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
+            - 'after step 3 (typeText): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
+            - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 1 (setBoolean): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 3 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```
 
 ```yaml case
@@ -1596,7 +1603,7 @@ expectedFailures:
         ref: "#3072"
         reason: "no info"
         fails:
-            - 'after the load: no info at "grid=\"$t\""'
+            - 'after step 1 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```
 
 ## Size

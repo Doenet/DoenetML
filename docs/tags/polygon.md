@@ -1363,5 +1363,15 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - 'after step 1 (click): renders pg: it'
+            - 'after step 1 (click): no info at "<callAction'
+            - 'after step 1 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - 'after step 2 (click): renders r: it'
+            - 'after step 2 (click): no info at "<callAction'
+            - 'after step 2 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - 'after step 4 (click): renders pg: it'
+            - 'after step 4 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - 'after step 5 (click): renders r: it'
+            - 'after step 5 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
 ```

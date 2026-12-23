@@ -1211,12 +1211,8 @@ expectedFailures:
         ref: "#4437, #4438"
         reason: "$c.h is an unknown property, and a value typed into the source reaches the copy"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$c.h"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c.h"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$c.h"'
 ```
 
 ```yaml case

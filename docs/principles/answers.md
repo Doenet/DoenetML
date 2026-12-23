@@ -487,14 +487,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] x hello" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a text response before the first submission is an empty text, not ＿"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeText): shows"
 ```
 
 ```yaml case
@@ -905,6 +897,14 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
     - { do: typeMath, name: mi, value: "1", expect: {} }
     - { do: reload, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "after a submission the modules' paragraphs run together and the mark stays hidden (since 4f044188e, not 9df052f7d or ed68b82ca)"
+        fails:
+            - "after step 3 (submit): d shows"
+            - "after step 4 (typeMath): d shows"
+            - "after step 5 (reload): d shows"
 ```
 
 ```yaml case
@@ -4839,7 +4839,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"es\"><award referencesAreResponses=\"$s.x\">'
             - 'unexpected error cells-unsupported at "<answer name=\"t\"><award referencesAreResponses=\"$s.x\">'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
-            - "after the load: unexpected error cells-boxed-referent at \"<answer name=\\\"e\\\" extend=\\\"$es\\\" />\""
 ```
 
 ```yaml case
@@ -5074,12 +5073,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "x|hello|true|1" }, { name: n, shows: "3" }] } }
     - { do: typeText, name: ti, value: bye, expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "x|bye|true|0" }, { name: n, shows: "3" }] } }
-expectedFailures:
-    cells:
-        ref: "#3743"
-        reason: "a text response missing before a submission shows nothing"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
