@@ -349,8 +349,14 @@ pub enum SymKind {
     /// The number in input 0 as an expression: what a choice's stand-in
     /// for a math reads from a case whose math is lowered, or a number
     /// (ADR 0076 §5), so a math leaf reading it has the number; the
-    /// missing value stays missing. One-way.
-    NumberAsMath,
+    /// missing value stays missing; a sort's number operand among maths
+    /// (#3859). Its inverse writes the number the expression written
+    /// evaluates to, and drops one that evaluates to none, when `writes`.
+    NumberAsMath {
+        /// Whether a request writes its number; a number read as math
+        /// elsewhere is one-way.
+        writes: bool,
+    },
     /// Inputs (expression, value): a math's value as a number, as math
     /// (`$m.number`, #3646): a real number, `a + b i` for a complex one,
     /// NaN where it has none; a math lowered to numbers its value.
@@ -704,6 +710,14 @@ pub enum SymKind {
     /// as [`SymKind::AsMatrix`] reads it: a math input's `matrixSize`
     /// (#2996). One-way.
     MatrixSizeList,
+    /// Input 0 a math read as [`SymKind::AsMatrix`] reads it: the list of
+    /// its rows, each a matrix of one row, or with `cols` of its columns,
+    /// each a matrix of one column: a matrix's `rows` and `columns`
+    /// (CORE-REQUESTS row 73). One-way.
+    MatrixLines {
+        /// Its columns, not its rows.
+        cols: bool,
+    },
     /// Input 0 a math: the tuple of a numeric square matrix's eigenvalues
     /// and its eigenvectors, each a list ([`crate::sym::eigen`]), both
     /// empty for anything else: an `<eigenDecomposition>`.
@@ -1172,6 +1186,8 @@ impl SymKind {
             }
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
+            // A number read as math writes the number it evaluates to.
+            SymKind::NumberAsMath { writes: true } => 1,
             // A `<matrix>` of its entries writes each (ADR 0060).
             SymKind::Instantiate {
                 post: Post::Matrix { .. },
@@ -1298,7 +1314,7 @@ impl SymKind {
                 | SymKind::ListItem
                 | SymKind::ListAtMost { .. }
                 | SymKind::LineEquation
-                | SymKind::NumberAsMath
+                | SymKind::NumberAsMath { .. }
                 | SymKind::MathNumber
                 | SymKind::MaskList
                 | SymKind::Extrema { .. }
@@ -1332,6 +1348,7 @@ impl SymKind {
                 | SymKind::EntriesList
                 | SymKind::AsMatrix
                 | SymKind::MatrixSizeList
+                | SymKind::MatrixLines { .. }
                 | SymKind::Eigen
                 // Its first output, the matches.
                 | SymKind::MatchPattern { .. }
@@ -1462,7 +1479,7 @@ impl OpSpec {
                 | SymKind::Count
                 | SymKind::ListCount
                 | SymKind::ListAtMost { .. }
-                | SymKind::NumberAsMath
+                | SymKind::NumberAsMath { .. }
                 | SymKind::MaskList,
             ) => 1,
             OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
@@ -1540,6 +1557,7 @@ impl OpSpec {
                 | SymKind::EntriesList
                 | SymKind::AsMatrix
                 | SymKind::MatrixSizeList
+                | SymKind::MatrixLines { .. }
                 | SymKind::Eigen,
             ) => 1,
             OpSpec::Sym(SymKind::MatchPattern { .. }) => 4,
@@ -1831,7 +1849,7 @@ mod arity {
             OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::LineEquation),
-            OpSpec::Sym(SymKind::NumberAsMath),
+            OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
             OpSpec::Sym(SymKind::MathNumber),
             OpSpec::Sym(SymKind::MathIs { numeric: false }),
             OpSpec::Sym(SymKind::MaskList),
@@ -1868,6 +1886,7 @@ mod arity {
             OpSpec::Sym(SymKind::EntriesList),
             OpSpec::Sym(SymKind::AsMatrix),
             OpSpec::Sym(SymKind::MatrixSizeList),
+            OpSpec::Sym(SymKind::MatrixLines { cols: false }),
             OpSpec::Sym(SymKind::Eigen),
             OpSpec::Sym(SymKind::MatchPattern {
                 opts: crate::sym::PatternOpts::default(),
@@ -2033,7 +2052,7 @@ mod arity {
                     SymKind::SimplifyAssuming { .. } => 66,
                     SymKind::TextChoice { .. } => 67,
                     SymKind::LineEquation => 68,
-                    SymKind::NumberAsMath => 69,
+                    SymKind::NumberAsMath { .. } => 69,
                     SymKind::SetRelation { .. } => 70,
                     SymKind::IsBlank => 71,
                     SymKind::TextOnBlank => 72,
@@ -2075,13 +2094,14 @@ mod arity {
                     SymKind::TextListEquals { .. } => 106,
                     SymKind::SizeText { .. } => 107,
                     SymKind::SequenceTerm => 108,
+                    SymKind::MatrixLines { .. } => 110,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 138;
+    const N_TAGS: usize = 139;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

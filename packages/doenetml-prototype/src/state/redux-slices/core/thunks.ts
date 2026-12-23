@@ -402,6 +402,61 @@ export const coreThunks = {
             }
             await refreshDiagnostics(instance, worker);
         },
+
+    /**
+     * Submit every answer of the document, as the host's
+     * `SPLICE.submitAllAnswers` asks (`listenForSubmitAllAnswers`), and
+     * resolve with whether it succeeded, as `DocViewer`'s `callAction` on
+     * its document: `false` when there is no document loaded, or the action
+     * failed. The updates go in the store as a renderer's action's do.
+     */
+    submitAllAnswers:
+        () =>
+        async (
+            dispatch: AppDispatch,
+            getState: () => RootState,
+            instance: DoenetInstance,
+        ): Promise<boolean> => {
+            const worker = instance.worker;
+            const root = getState().dast.flatDastRoot;
+            const documentId = root.children
+                .map((child) =>
+                    typeof child === "object" && "id" in child
+                        ? child.id
+                        : undefined,
+                )
+                .find((id) => {
+                    const element =
+                        id === undefined ? undefined : root.elements[id];
+                    return (
+                        element !== undefined &&
+                        "name" in element &&
+                        element.name === "document"
+                    );
+                });
+            if (worker == null || documentId === undefined) return false;
+            try {
+                const updates = await worker.dispatchAction({
+                    component: "document",
+                    componentIdx: documentId,
+                    actionName: "submitAllAnswers",
+                    args: {},
+                });
+                if (Object.keys(updates.payload).length > 0) {
+                    dispatch(
+                        _dastReducerActions.processElementUpdates(
+                            updates.payload,
+                        ),
+                    );
+                }
+            } catch (e) {
+                enterErrorState(dispatch, instance);
+                console.warn("Error while submitting all answers", e);
+                return false;
+            }
+            await refreshDiagnostics(instance, worker);
+            return true;
+        },
 };
 
 /**

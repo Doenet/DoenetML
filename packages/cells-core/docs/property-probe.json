@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 100,
-            "computed": 1259,
+            "attribute echo": 99,
+            "computed": 1247,
             "meta": 64,
             "style": 293
         },
-        "missing_properties": 1716,
+        "missing_properties": 1703,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
-        "refused_attributes": 1099,
+        "refused_attributes": 1088,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -317,11 +317,6 @@
                 "colorAnswersSeparately",
                 "submitLabel",
                 "displayDigitsForCreditAchieved",
-                "includeAutoName",
-                "includeAutoNumber",
-                "noAutoTitle",
-                "includeAutoNameIfNoTitle",
-                "includeAutoNumberIfNoTitle",
                 "asList",
                 "level",
                 "completedColorRequiresCredit"
@@ -487,7 +482,7 @@
         "booleanInput": {
             "attributes": 15,
             "missing": {
-                "computed": ["shortDescription", "focused", "anchor", "text"],
+                "computed": ["shortDescription", "focused", "anchor"],
                 "meta": ["draggable"]
             },
             "properties": 20,
@@ -518,9 +513,7 @@
         },
         "caption": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -1772,7 +1765,7 @@
         "footnote": {
             "attributes": 6,
             "missing": {
-                "computed": ["text", "footnoteTag"]
+                "computed": ["footnoteTag"]
             },
             "properties": 9,
             "refused": []
@@ -2472,7 +2465,7 @@
             "attributes": 8,
             "missing": {},
             "properties": 3,
-            "refused": ["rendered", "asList"]
+            "refused": []
         },
         "matchesPattern": {
             "attributes": 26,
@@ -2588,8 +2581,6 @@
                     "vector",
                     "list",
                     "matrix",
-                    "rows",
-                    "columns",
                     "x",
                     "y",
                     "z",
@@ -2632,7 +2623,6 @@
                     "padZeros",
                     "avoidScientificNotation",
                     "text",
-                    "matrix",
                     "columns",
                     "rows"
                 ]
@@ -3396,9 +3386,7 @@
         },
         "premise": {
             "attributes": 7,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -3500,8 +3488,7 @@
                     "weight",
                     "aggregateScores",
                     "creditAchieved",
-                    "percentCreditAchieved",
-                    "title"
+                    "percentCreditAchieved"
                 ],
                 "style": ["colorCorrectness", "completedColorRequiresCredit"]
             },
@@ -3516,12 +3503,8 @@
                 "colorAnswersSeparately",
                 "submitLabel",
                 "displayDigitsForCreditAchieved",
-                "includeAutoName",
-                "noAutoTitle",
-                "includeAutoNameIfNoTitle",
                 "asList",
                 "level",
-                "renameTo",
                 "completedColorRequiresCredit"
             ]
         },
@@ -4470,7 +4453,7 @@
         "tabular": {
             "attributes": 14,
             "missing": {
-                "attribute echo": ["width", "height"]
+                "attribute echo": ["height"]
             },
             "properties": 16,
             "refused": []
@@ -4551,7 +4534,6 @@
                     "shortDescription",
                     "focused",
                     "anchor",
-                    "text",
                     "words",
                     "characters",
                     "list"
@@ -4571,9 +4553,7 @@
         },
         "title": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 9,
             "refused": []
         },
@@ -4871,7 +4851,7 @@
         "xLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "hasLatex", "text", "latex"],
+                "computed": ["anchor", "hasLatex", "latex"],
                 "meta": ["draggable"],
                 "style": [
                     "textColor",
@@ -4914,7 +4894,7 @@
         "yLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "hasLatex", "text", "latex"],
+                "computed": ["anchor", "hasLatex", "latex"],
                 "meta": ["draggable"],
                 "style": [
                     "textColor",
