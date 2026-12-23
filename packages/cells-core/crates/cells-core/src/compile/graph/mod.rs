@@ -190,6 +190,15 @@ pub(crate) struct TemplateOp {
     /// A lowered math's expression, made only while its value, the
     /// operator's first input before the leaves, is missing (ADR 0046).
     pub(crate) blank: bool,
+    /// The text is one reference alone: it writes nothing through.
+    pub(crate) lone: bool,
+}
+
+impl TemplateOp {
+    /// Whether a request on its value writes its leaves.
+    pub(crate) fn writes_through(&self) -> bool {
+        self.post.writes_through(self.blank || self.lone)
+    }
 }
 
 /// Where a math value a node holds comes from, which the compile has no
