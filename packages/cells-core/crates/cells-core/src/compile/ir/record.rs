@@ -1906,7 +1906,7 @@ impl Reader<'_> {
             // through (INTERACTION-1.3, CORE-REQUESTS row 168).
             AttrKind::Ref
                 if decl.name == "bindValueTo"
-                    && d.str(node) == "mathInput"
+                    && matches!(d.str(node), "mathInput" | "slider")
                     && self.attr_text(a).is_none()
                     && self.single_macro(a).is_none() =>
             {
