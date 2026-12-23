@@ -176,9 +176,7 @@ tagSpecific/split.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
 tagSpecific/textPiecesAreMaths.test.ts
-tagSpecific/unenteredEdits.test.ts
 tagSpecific/when.test.ts
-tagSpecific/withheldContent.test.ts
 utils/cardSort.test.ts
 utils/collectionsAtLoad.test.ts
 utils/componentKinds.test.ts
@@ -190,10 +188,7 @@ utils/repeatTemplate.test.ts
 utils/rootNames.test.ts
 utils/sourceLocation.test.ts
 utils/statePersistence.test.ts
-utils/statePersistenceContents.test.ts
-utils/statePersistenceKeying.test.ts
 utils/statePersistenceRace.test.ts
-utils/statePersistenceShadows.test.ts
 utils/statePersistenceTimers.test.ts
 utils/validCombinations.test.ts
 utils/valueFunctions.test.ts
