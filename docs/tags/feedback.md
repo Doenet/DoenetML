@@ -1254,7 +1254,7 @@ expectedFailures:
         fails:
             - "does not load: Error: Cannot read properties of undefined (reading 'createAttributesObject')"
     cells:
-        ref: "#2991"
+        ref: "#4640"
         reason: "a choice's feedbacks is one text, not a list"
         fails:
             - "after the load: p shows"
