@@ -590,7 +590,28 @@
         },
         "lock-eeb4a11fe0": {
             "origin": "cypress/EditorViewer/editorViewer.cy.js:238",
-            "known": []
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": null,
+                    "note": "spec-correct: docs/principles/diagnostics.md DIAGNOSTICS-2.8 (an invalid length is made as if not written, so the sequence has its default 10 values; spec wins over DoenetViewer, maintainer's rule; CORE-REQUESTS row 81)"
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": null,
+                    "note": "spec-correct: docs/principles/diagnostics.md DIAGNOSTICS-2.8 (an invalid length is made as if not written, so the sequence has its default 10 values; spec wins over DoenetViewer, maintainer's rule; CORE-REQUESTS row 81)"
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": null,
+                    "note": "spec-correct: docs/principles/diagnostics.md DIAGNOSTICS-2.8 (an invalid length is made as if not written, so the sequence has its default 10 values; spec wins over DoenetViewer, maintainer's rule; CORE-REQUESTS row 81)"
+                },
+                {
+                    "diff": "pixels",
+                    "issue": null,
+                    "note": "spec-correct: docs/principles/diagnostics.md DIAGNOSTICS-2.8 (an invalid length is made as if not written, so the sequence has its default 10 values; spec wins over DoenetViewer, maintainer's rule; CORE-REQUESTS row 81)"
+                }
+            ]
         },
         "lock-f1597c66a7": {
             "origin": "docs/reference/equilibriumLine.mdx:63",
