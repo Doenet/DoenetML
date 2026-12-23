@@ -427,7 +427,8 @@ const EXPECTED_REQUESTS = [
     // A textInput's typing and entering are core actions (#3277), not
     // requests on its value.
     "slider.value",
-    "choiceInput.selectedIndex",
+    // A choice is the core's action (`updateSelectedIndices`, #3726), not
+    // a request on its selected index.
     "hint.open",
     "solution.open",
     "section.openState",

@@ -411,25 +411,21 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         }),
     },
     choiceInput: {
-        // Of an input that selects several, the core's action sets each
-        // choice's flag (ADR 0077, amended) and marks it changed.
-        updateSelectedIndices: (t, c, { selectedIndices }) =>
-            t.value(cellOf(t, c, "selectMultiple")) === 1
-                ? {
+        // The core's action sets the choice, or each choice's flag of an
+        // input that selects several (ADR 0077, amended), refuses a
+        // disabled choice, and marks it changed. The choice it has, chosen
+        // again, is no change and fires nothing (#3726).
+        updateSelectedIndices: (t, c, { selectedIndices }) => {
+            const places = (selectedIndices as unknown[]).map(Number);
+            return chosenAgain(t, c, places)
+                ? { kind: "none" }
+                : {
                       kind: "act",
                       component: c,
                       action: "updateSelectedIndices",
-                      args: (selectedIndices as unknown[]).map(Number),
-                  }
-                : {
-                      kind: "request",
-                      pairs: [
-                          [
-                              cellOf(t, c, "selectedIndex"),
-                              selectedIndices[0] ?? 0,
-                          ],
-                      ],
-                  },
+                      args: places,
+                  };
+        },
     },
     line: { moveLine },
     // A whole-segment drag sends both endpoints; an endpoint's drag, one.
@@ -1311,6 +1307,20 @@ export function resolveRendererAction(
             : undefined);
     if (!resolver) return null;
     return withValueChanged(table, component, resolver(table, component, args));
+}
+
+/** Whether `places` (from 1, as shown) are the one choice that choice
+ * input `c` has already, chosen again. */
+export function chosenAgain(
+    table: CellsTable,
+    c: number,
+    places: number[],
+): boolean {
+    return (
+        table.value(cellOf(table, c, "selectMultiple")) !== 1 &&
+        places.length === 1 &&
+        places[0] === table.value(cellOf(table, c, "selectedIndex"))
+    );
 }
 
 /** A student's write to an input marks it changed (ADR 0094): the
