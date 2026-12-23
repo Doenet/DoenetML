@@ -190,6 +190,50 @@ impl Seal<'_> {
                     }
                 }
             }
+            // A port that only aliases, through a loop of references with
+            // no value anywhere on it (`<text name="t">$t</text>`), holds
+            // no value of a type: the cycle is refused after sealing
+            // (`doenet-e0005`). The ports whose every read is such a port,
+            // as a greatest fixpoint over the aliases.
+            let mut seedless: Vec<Vec<bool>> = owner
+                .iter()
+                .enumerate()
+                .map(|(t, by_slot)| {
+                    by_slot
+                        .iter()
+                        .map(|&(e, pi)| {
+                            e != ElemId::NONE
+                                && matches!(
+                                    self.view(TemplateId::new(t as u32)).plan(e).props[pi],
+                                    Source::Flow(Flow::Alias(Arg::Ref(..)))
+                                )
+                        })
+                        .collect()
+                })
+                .collect();
+            let mut changed = true;
+            while changed {
+                changed = false;
+                for t in self.template_ids() {
+                    for slot in 0..seedless[t.index()].len() {
+                        if !seedless[t.index()][slot] {
+                            continue;
+                        }
+                        let r = &reads[t.index()][slot];
+                        if r.is_empty()
+                            || r.iter().any(|&(rt, rs)| !seedless[rt.index()][rs.index()])
+                        {
+                            seedless[t.index()][slot] = false;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            for (m, s) in missing.iter_mut().zip(&seedless) {
+                for (m, &s) in m.iter_mut().zip(s) {
+                    *m |= s;
+                }
+            }
             missing
         };
         // An extend of a choice itself, not of its one component (no
@@ -223,6 +267,27 @@ impl Seal<'_> {
                 Some(Body::Choice(_))
             )
         };
+        // A reference to an element boxed after it was planned (a cell
+        // with a reference in a layout attribute, ADR 0089) reads the
+        // missing value, as any reference to a box does.
+        #[cfg(debug_assertions)]
+        let names_box = |t: TemplateId, p: RefId| -> bool {
+            let plan = &self.ar.refs[p.index()];
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                return false;
+            };
+            if !plan.entries.is_empty() || plan.steps.iter().any(|s| !matches!(s, Step::Elem(_))) {
+                return false;
+            }
+            let mut rt = t;
+            for _ in 0..plan.hops {
+                match self.templates[rt.index()].parent {
+                    Some((up, _)) => rt = up,
+                    None => return false,
+                }
+            }
+            x.index() < self.templates[rt.index()].elems.len() && self.view(rt).is_box(x)
+        };
         #[cfg(debug_assertions)]
         for t in self.template_ids() {
             let tpl = self.view(t);
@@ -241,7 +306,7 @@ impl Seal<'_> {
                     let missing = match &tpl.plan(e).props[pi] {
                         Source::Leaf(Leaf::Const(_)) => true,
                         Source::Flow(Flow::Alias(Arg::Ref(p, _))) => {
-                            self.ar.refs[p.index()].names_nothing()
+                            self.ar.refs[p.index()].names_nothing() || names_box(t, *p)
                         }
                         _ => false,
                     };
@@ -270,11 +335,11 @@ impl Seal<'_> {
     /// of an element under another that failed, which is not there once
     /// that one is a box. A box reports nothing of what is under it.
     fn outermost(&self, failed: Vec<((TemplateId, ElemId), Failure)>) -> Vec<Failure> {
-        let mut under: HashSet<(TemplateId, ElemId)> = HashSet::new();
+        let mut under: HashSet<(TemplateId, ElemId)> = HashSet::default();
         for &((t, e), _) in &failed {
             under.extend(subtree(self.templates, t, e).into_iter().skip(1));
         }
-        let mut nodes = HashSet::new();
+        let mut nodes = HashSet::default();
         failed
             .into_iter()
             .filter(|(at, f)| !under.contains(at) && f.node.is_none_or(|n| nodes.insert(n)))
@@ -1249,7 +1314,7 @@ impl<'s, 'a> Types<'s, 'a> {
             return (out, varies);
         };
         let Target { at, .. } = self.walk(t, from);
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         let roots: Vec<(TemplateId, Option<ElemId>, bool)> = match at {
             Walk::Elems(es) => es.into_iter().map(|(t, e)| (t, Some(e), false)).collect(),
             Walk::Scope(ts) => ts.into_iter().map(|t| (t, None, true)).collect(),

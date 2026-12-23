@@ -5,7 +5,9 @@
  * examples (`docs-nextra/content/reference/sum.mdx`) with
  * `renderDoenetViewerToContainer` and `renderDoenetEditorToContainer`, as
  * `@doenet/standalone` draws them; the host's own elements keep the
- * browser's styles.
+ * browser's styles. The editor is `@doenet/doenetml`'s around the
+ * prototype's viewer, from a chunk loaded when one is drawn, and its
+ * handle's calls reach it.
  */
 
 /** The DoenetML of each `doenet-*` example in an MDX page. */
@@ -64,6 +66,19 @@ describe(
                 "Sum = 28.4",
             );
             cy.get("#viewer .doenet-viewer").should("have.length", 1);
+
+            // A page that only shows documents loads no editor.
+            cy.window().then((win) => {
+                const loaded = win.performance
+                    .getEntriesByType("resource")
+                    .map((e) => e.name);
+                expect(
+                    loaded.filter((url) =>
+                        /\/editor-[^/]*\.(js|css)$/.test(url),
+                    ),
+                ).to.deep.eq([]);
+            });
+            cy.get("link[data-doenet-editor-stylesheet]").should("not.exist");
         });
 
         it("draws a docs example in the editor, with its viewer beside it", () => {
@@ -78,6 +93,46 @@ describe(
                 "Sum = 28.4",
             );
             cy.get("#editor .cm-content").should("contain.text", "numList");
+            // The legacy editor's, around the prototype's viewer: its
+            // diagnostics panel, styled by its own stylesheet, which a page
+            // that only shows documents never loads.
+            cy.get("#editor .diagnostics-response-tabs-container").should(
+                "exist",
+            );
+            cy.get("link[data-doenet-editor-stylesheet]").should("exist");
+        });
+
+        it("hands back the editor's handle, whose calls wait for the editor", () => {
+            cy.get("link[data-doenet-editor-stylesheet]").should("not.exist");
+            cy.window().then((win) => {
+                const container = win.document.getElementById("editor");
+                const handle = win.renderDoenetEditorToContainer(
+                    container,
+                    examples[1],
+                );
+                // Before the editor's chunk has loaded.
+                handle.openDiagnosticsTab("accessibility");
+                // A repeat call draws in place, with the same handle.
+                expect(
+                    win.renderDoenetEditorToContainer(container, examples[1]),
+                ).to.eq(handle);
+                cy.wrap(handle).as("handle");
+            });
+            cy.get("#editor .diagnostics-response-tabs-container").should(
+                "have.class",
+                "is-open",
+            );
+            cy.get('#editor [id="accessibility"][role="tab"]').should(
+                "have.attr",
+                "aria-selected",
+                "true",
+            );
+            cy.get("@handle").then((handle) => handle.closeDiagnosticsPanel());
+            cy.get("#editor .diagnostics-response-tabs-container").should(
+                "not.have.class",
+                "is-open",
+            );
+            cy.get("#editor .doenet-viewer").should("have.length", 1);
         });
     },
 );

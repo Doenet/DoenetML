@@ -100,9 +100,4 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<yLabel name=\"yl\">height</yLabel>"'
-    cells:
-        ref: "#4061"
-        reason: "a yLabel outside a graph gives no warning"
-        fails:
-            - 'after the load: no warning at "<yLabel name=\"yl\">height</yLabel>"'
 ```

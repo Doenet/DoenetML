@@ -42,7 +42,8 @@ impl Built {
     /// every step of a held-back gated type is hidden. A message is shown
     /// only while it is the one chosen for the gap: a gated type's own,
     /// the next after the last step shown, or a held-back step's own,
-    /// when that step is the next held back. Anything else is shown.
+    /// when that step is the next held back; a message anywhere else is
+    /// hidden. Anything else is shown.
     pub fn revealed(&self, c: CompIdx) -> Revealed {
         self.revealed_in(c, &mut Vec::new())
     }
@@ -97,8 +98,10 @@ impl Built {
         let Some(gate) = ty.message_of() else {
             return Revealed::Shown;
         };
+        // A message anywhere but directly in a gated type or in a step of
+        // one serves nothing, and is not drawn (cascadeMessage.placement).
         if !gate.headed.contains(&self.component_type(owner)) {
-            return Revealed::Shown;
+            return Revealed::Hidden;
         }
         let chosen = self.owner(owner).is_some_and(|around| {
             self.component_type(around).step_gate().is_some_and(|g| {

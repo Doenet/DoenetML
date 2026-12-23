@@ -16,7 +16,7 @@
 //! them would keep every one of them for the session. The input holds its
 //! current text beside an id of its own, which a keystroke replaces.
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 
 use crate::build::{ScopeId, TemplateSlot};
 use crate::dast::{StrId, StringTable};
@@ -66,7 +66,7 @@ impl Texts<'_> {
     fn index(&mut self) -> &mut HashMap<String, StrId> {
         let strings = &*self.strings;
         self.interned.get_or_insert_with(|| {
-            let mut ids = HashMap::new();
+            let mut ids = HashMap::default();
             for i in StrId::below(strings.len()).rev() {
                 ids.insert(strings.get(i).to_string(), i);
             }
@@ -90,7 +90,7 @@ impl Texts<'_> {
         };
         let strings = &mut *self.strings;
         let ids = self.interned.get_or_insert_with(|| {
-            let mut ids = HashMap::new();
+            let mut ids = HashMap::default();
             for i in StrId::below(strings.len()).rev() {
                 ids.insert(strings.get(i).to_string(), i);
             }

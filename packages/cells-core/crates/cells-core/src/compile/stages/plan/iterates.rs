@@ -885,7 +885,7 @@ impl<'a> Planning<'a> {
         let mut hidden = vec![Source::Leaf(Leaf::Scope(ScopeConst::IterIndex))];
         let mut props = Vec::with_capacity(n_table);
         for (i, def) in defs.iter().enumerate() {
-            if matches!(def.from, PropFrom::Hold) {
+            if matches!(def.from, PropFrom::Hold | PropFrom::Style) {
                 props.push(Source::absent());
                 continue;
             }

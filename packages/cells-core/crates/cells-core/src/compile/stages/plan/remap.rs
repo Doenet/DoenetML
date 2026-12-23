@@ -42,8 +42,8 @@ impl<'a> Remap<'a> {
             rd,
             steps,
             graph: None,
-            refs: HashMap::new(),
-            exprs: HashMap::new(),
+            refs: HashMap::default(),
+            exprs: HashMap::default(),
         }
     }
 
@@ -498,7 +498,7 @@ impl Planning<'_> {
             return;
         }
         // Each row `w`'s planning wrote, and the clone it goes to.
-        let mut clone_of: HashMap<ElemId, ElemId> = HashMap::from([(w, ne)]);
+        let mut clone_of: HashMap<ElemId, ElemId> = HashMap::from_iter([(w, ne)]);
         for &x in &under[1..] {
             if let Some(y) = remap.elem(&mut self.ar, x) {
                 clone_of.insert(x, y);
@@ -524,6 +524,17 @@ impl Planning<'_> {
             self.tables[t.index()].plans[to.index()] = plan;
             if let Some(given) = given {
                 self.planned.given.insert((t, to), given);
+            }
+            // Its style number is where it sits, not where its original
+            // does (INHERITANCE-1.7, ADR 0126): planned again.
+            let ty = self.rd.own_row(t, to).component_type;
+            if let Some(pi) = ty.style_prop().filter(|_| ty.style_is_trailing())
+                && let Some(slot) = self.tables[t.index()].plans[to.index()].props.get_mut(pi)
+            {
+                *slot = Source::absent();
+                if let Err(error) = self.plan_style_number(t, to) {
+                    self.box_in_place(t, to, error);
+                }
             }
         }
         for mut share in shares {

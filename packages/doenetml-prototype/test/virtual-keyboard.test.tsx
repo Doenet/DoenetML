@@ -132,14 +132,18 @@ describe("the virtual keyboard in the prototype", () => {
         await act(() =>
             document.querySelector<HTMLElement>("#elsewhere")!.focus(),
         );
-        // Leaving commits what was typed; the keys then go nowhere. (The
+        // Leaving commits what was typed, as the LaTeX typed then an
+        // entry (CORE-REQUESTS row 65); the keys then go nowhere. (The
         // field then shows the core's value again, which this test's core
         // never changes.)
         expect(actions).toContainEqual(
             expect.objectContaining({
-                actionName: "updateValue",
-                args: { text: expect.stringMatching(/^x ?\+ ?2$/) },
+                actionName: "updateRawValue",
+                args: { rawRendererValue: "x+2" },
             }),
+        );
+        expect(actions).toContainEqual(
+            expect.objectContaining({ actionName: "updateValue", args: {} }),
         );
         await keys([{ type: "write", command: "z" }]);
         expect(latexOf(field)).not.toContain("z");
@@ -155,11 +159,15 @@ describe("the virtual keyboard in the prototype", () => {
             { type: "keystroke", command: "Enter" },
         ]);
         expect(submit).toHaveBeenCalledTimes(1);
+        // Entered as typed: the LaTeX, then an entry (row 65).
         expect(actions).toContainEqual(
             expect.objectContaining({
-                actionName: "updateValue",
-                args: { text: "x" },
+                actionName: "updateRawValue",
+                args: { rawRendererValue: "x" },
             }),
+        );
+        expect(actions).toContainEqual(
+            expect.objectContaining({ actionName: "updateValue", args: {} }),
         );
         await act(() => root.unmount());
     });

@@ -21,7 +21,7 @@ spec! {
     case "an invalid setting is its default, with a warning" {
         doenet r#"<image name="i" size="huge" horizontalAlign="up" decorative />"#;
         expect { "i.width" = 425 }
-        diagnostics["cells-invalid-attribute-value", "cells-invalid-attribute-value"]
+        diagnostics["cells-bad-keyword", "cells-bad-keyword"]
     }
 
     case "its rotation follows a value" {
@@ -48,14 +48,14 @@ spec! {
         doenet r#"<image name="invalid" size="invalid" decorative />
                   <image name="bad" width="bad" decorative />"#;
         expect { "invalid.size" = "medium", "bad.size" = "medium" }
-        diagnostics["cells-invalid-attribute-value", "cells-invalid-attribute-value"]
+        diagnostics["cells-bad-keyword", "cells-bad-size"]
     }
 
     case "a width that is no size warns, as an invalid size does" {
         doenet r#"<image name="bad" width="bad" decorative />
                   <image name="small" size="small" width="1.2.3" decorative />"#;
         expect { "bad.size" = "medium", "bad.width" = 425, "small.size" = "small" }
-        diagnostics["cells-invalid-attribute-value", "cells-invalid-attribute-value"]
+        diagnostics["cells-bad-size", "cells-bad-size"]
     }
 
     case "alignment and display take their defaults when invalid" {
@@ -67,7 +67,7 @@ spec! {
             "left.horizontalAlign" = "left", "left.displayMode" = "inline",
             "invalid.horizontalAlign" = "center", "invalid.displayMode" = "block",
         }
-        diagnostics["cells-invalid-attribute-value", "cells-invalid-attribute-value"]
+        diagnostics["cells-bad-keyword", "cells-bad-keyword"]
     }
 
     // Settings typed as choices (ADR 0089): a reference to text is read

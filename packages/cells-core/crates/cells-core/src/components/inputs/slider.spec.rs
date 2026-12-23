@@ -18,6 +18,18 @@ spec! {
         expect { "s.value" = 7, "s.index" = 2 }
     }
 
+    // CORE-REQUESTS row 113, docs/tags/slider.md.
+    case "a from, a to or a step that is blank or not a number is read as not written" {
+        doenet r#"<mathInput name="f"><label>f</label></mathInput><mathInput name="b"><label>b</label></mathInput>
+                  <mathInput name="st" prefill="x"><label>st</label></mathInput>
+                  <slider name="s" from="$f" initialValue="4"><label>s</label></slider>
+                  <slider name="t" to="$b" initialValue="4"><label>t</label></slider>
+                  <slider name="u" step="$st" initialValue="4"><label>u</label></slider>"#;
+        expect { "s.value" = 4, "s.from" = 0, "t.value" = 4, "t.to" = 10, "u.value" = 4, "u.step" = 1 }
+        request { "b.expr" = "3" }
+        expect { "t.value" = 3, "t.to" = 3 }
+    }
+
     case "starts at initialValue" {
         doenet r#"<slider name="s" from="0" to="10" step="1" initialValue="3"/>"#;
         expect { "s.value" = 3, "s.index" = 3, "s.maxIndex" = 10 }

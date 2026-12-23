@@ -702,35 +702,35 @@ impl<'c> Builder<'c> {
             pending: Vec::new(),
             collects: Vec::new(),
             pointlists: Vec::new(),
-            collected: HashMap::new(),
+            collected: HashMap::default(),
             choice_insts: Vec::new(),
-            comp_choice: HashMap::new(),
-            stand_ins: HashMap::new(),
-            shown_stand_ins: HashMap::new(),
+            comp_choice: HashMap::default(),
+            stand_ins: HashMap::default(),
+            shown_stand_ins: HashMap::default(),
             missing: None,
-            derived: HashMap::new(),
-            consts: HashMap::new(),
+            derived: HashMap::default(),
+            consts: HashMap::default(),
             holds: Vec::new(),
             seeds: Vec::new(),
-            seed_entries: HashMap::new(),
-            copied_seeds: HashSet::new(),
+            seed_entries: HashMap::default(),
+            copied_seeds: HashSet::default(),
             copy_makes: Vec::new(),
             arena: Arena::default(),
             root: CompIdx::new(0),
             counts,
             slot_scope: ChunkVec::with_chunks_for(slots),
             scope_repeat: Vec::new(),
-            follows_counts: HashSet::new(),
-            step_gates: HashMap::new(),
+            follows_counts: HashSet::default(),
+            step_gates: HashMap::default(),
             counted_slots: Vec::new(),
             author_ops: Vec::new(),
             share_math: false,
-            instantiated: HashMap::new(),
-            lowered: HashMap::new(),
+            instantiated: HashMap::default(),
+            lowered: HashMap::default(),
             failed_node: None,
             iterations: 0,
-            desired: HashMap::new(),
-            section_index: HashMap::new(),
+            desired: HashMap::default(),
+            section_index: HashMap::default(),
         }
     }
 
@@ -1498,7 +1498,7 @@ impl<'c> Builder<'c> {
     fn hold_all(&mut self) -> Result<()> {
         // Per held component: each flag's slot and the table ports it
         // spares.
-        let mut held: HashMap<CompIdx, Vec<(SlotId, Vec<u16>)>> = HashMap::new();
+        let mut held: HashMap<CompIdx, Vec<(SlotId, Vec<u16>)>> = HashMap::default();
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
             let c = self.compiled.plans;
@@ -1539,7 +1539,7 @@ impl<'c> Builder<'c> {
                 || (flags_of.contains_key(&owner) && flags_of.get(&owner) == flags_of.get(&comp))
         };
         // One copy per copied slot and set of flags.
-        let mut copies: HashMap<(SlotId, Vec<SlotId>), SlotId> = HashMap::new();
+        let mut copies: HashMap<(SlotId, Vec<SlotId>), SlotId> = HashMap::default();
         for s in SlotId::below(self.sources.len()) {
             let comp = self.slot_comp[s.index()];
             let Some(by) = held.get(&comp) else {
@@ -1744,18 +1744,27 @@ impl<'c> Builder<'c> {
                     },
                     None => self.value_type(targets[0]),
                 };
+                // A number its type declares a math (a circle's radius, a
+                // list operator's entry) shows as a math of it, as the
+                // current core makes one (CORE-REQUESTS row 117).
+                let as_math = held == ValueType::Number && prop.of.declares_math(prop.sel);
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
                     None if boolean => Role::BooleanValue.ty(),
                     None if held == ValueType::Text => Role::TextValue.ty(),
-                    None if held == ValueType::Math => Role::MathValue.ty(),
+                    None if held == ValueType::Math || as_math => Role::MathValue.ty(),
                     None => Role::Value.ty(),
                 };
                 let value = component_type.scalar_prop().expect("a value");
                 self.components.component_type[idx.index()] = component_type;
                 self.allocate_value_slots(idx, component_type);
                 let s = self.slot(idx, value);
-                self.set_source(s, BuiltSource::Alias(targets[0]));
+                let source = if as_math && component_type == Role::MathValue.ty() {
+                    self.op_source(OpSpec::Sym(SymKind::NumberAsMath), &[targets[0]])
+                } else {
+                    BuiltSource::Alias(targets[0])
+                };
+                self.set_source(s, source);
                 // An answer's credit shows the digits the answer asks
                 // (`displayDigitsForCreditAchieved`, #3760).
                 if let Some((answer, digits)) = credit_digits
@@ -2000,8 +2009,16 @@ impl<'c> Builder<'c> {
         self.allocate_slots(idx, n);
         for pi in 0..n {
             let s = self.slot(idx, pi);
-            let source = BuiltSource::Alias(self.slot(referent, pi));
-            self.set_source(s, source);
+            let from = self.slot(referent, pi);
+            // A math or a text the referent holds, held as such past what
+            // its template types (a list copy's entries, read through a
+            // conditional's interface: "0, 1" for "1, 2").
+            if pi >= component_type.prop_defs().len()
+                && let kind @ (ValueType::Math | ValueType::Text) = self.value_type(from)
+            {
+                self.typed_slots.push((s, kind));
+            }
+            self.set_source(s, BuiltSource::Alias(from));
         }
     }
 
