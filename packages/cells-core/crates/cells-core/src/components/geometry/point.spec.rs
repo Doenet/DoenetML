@@ -70,6 +70,19 @@ spec! {
         expect { "P.x" = -2, "P.y" = 7 }
     }
 
+    // #3380: a repeat of objects written in the constraint, its count
+    // following a value: each iteration's object a target, none while it
+    // has none.
+    case "constrained to the lines of a repeat whose count follows an input" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line equation="y=$v"/></repeatForSequence></constrainTo></point></graph>
+                  <mathInput name="n" prefill="0"/>"#;
+        expect { "P.y" = 2.9 }
+        request { "n.value" = 2 }
+        expect { "P.y" = 2 }
+        request { "n.value" = 0 }
+        expect { "P.y" = 2.9 }
+    }
+
     // A target that stands for points (a repeat of them) constrains the
     // point to the nearest of its points.
     case "constrained to the points of a repeat, the nearest of them" {
@@ -367,5 +380,27 @@ spec! {
         expect { "A.coords" = (-1, -2, 3) }
         request { "C.x" = 3, "C.y" = 4 }
         expect { "C.coords" = (3, 4, 7) }
+    }
+
+    // `layer` reads back as the current core makes it: a graphical
+    // object's an integer, 0 by default and where it is no number, rounded,
+    // a reference's followed; a legend's 1 by default; a value's a number.
+    // Planned only where read (ADR 0127).
+    case "a graphical object's layer reads back" {
+        doenet r#"<graph>
+                    <point name="A" layer="2.6"/><point name="B"/>
+                    <line name="l" layer="abc" through="(1,2) (3,4)"/>
+                    <circle name="c" layer="$n.value"/><point name="P" copy="$A"/>
+                    <legend name="lg"><label>a</label></legend><math name="m" layer="2.6">x</math>
+                  </graph>
+                  <mathInput name="n" prefill="1.5"/>
+                  <number name="a">$A.layer</number><number name="b">$B.layer</number>
+                  <number name="lv">$l.layer</number><number name="cv">$c.layer</number>
+                  <number name="p">$P.layer</number><number name="lgv">$lg.layer</number>
+                  <number name="mv">$m.layer</number>"#;
+        expect { "a.value" = 3, "b.value" = 0, "lv.value" = 0, "cv.value" = 2, "p.value" = 3,
+                 "lgv.value" = 1, "mv.value" = 2.6 }
+        request { "n.value" = -2.5 }
+        expect { "cv.value" = -2 }
     }
 }

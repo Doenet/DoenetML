@@ -212,6 +212,8 @@ export class CellsDocument implements DoenetDocument {
     _force: ForceFlags = {};
     _attempt: Attempt = {};
     _locale: LocaleData | undefined;
+    /** The reader's style overrides, as JSON (`setStyleOverrides`). */
+    _styleOverrides: string | undefined;
     _variantIndex = DEFAULT_VARIANT;
     _externals: Record<string, string> = {};
     /** The core's generation the document was loaded under. */
@@ -431,6 +433,27 @@ export class CellsDocument implements DoenetDocument {
         // The core's words are an input of its compile, so a new locale is
         // a new load, at the state the document is in.
         return this._reload(bridge.core.save_state());
+    }
+
+    setStyleOverrides(overrides: unknown | null): CallResult {
+        if (this._fatal) return this._fatal;
+        this._styleOverrides =
+            overrides == null ? undefined : JSON.stringify(overrides);
+        // Before a load, the load draws with them.
+        if (!this._bridge) {
+            return {
+                ok: true,
+                requests: [],
+                stateChanged: false,
+                refusedChanges: [],
+                diagnostics: [],
+            };
+        }
+        const bridge = this._loaded();
+        const failed = this._run(() =>
+            bridge.core.set_style_overrides(this._styleOverrides),
+        );
+        return failed ?? this._result();
     }
 
     setVariant(variantIndex: number): CallResult {
@@ -1592,6 +1615,9 @@ export class CellsDocument implements DoenetDocument {
         this._generation = this._core.generation();
         bridge.words = words.bridge;
         this._applyFlags(bridge);
+        if (this._styleOverrides !== undefined) {
+            bridge.core.set_style_overrides(this._styleOverrides);
+        }
         // The flat DAST is the core's own (ADR 0120, step 5): it withholds
         // what the display flags hide, so a change of them reloads.
         if (this._render) this._enableView(bridge);

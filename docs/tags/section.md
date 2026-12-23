@@ -68,7 +68,7 @@ expectedFailures:
         reason: "level is refused: an error, and the heading is depth 1"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<section name=\"s\" level=\"3\"><p>x</p></section>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "level=\"3\""'
 ```
 
 ## Number

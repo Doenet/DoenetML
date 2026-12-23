@@ -17,11 +17,13 @@
             "value": "0.1"
         }
     ],
+    "load_wait": "plot",
     "keys": [
         {
             "target": "a",
-            "keys": ["Backspace", "3", "Enter"]
+            "keys": ["Backspace", "3", "Enter"],
+            "open": "Advanced options"
         }
     ],
-    "notes": "The JS core's slow-document fixture (its perf README), kept as its author wrote it. Typing a new infection rate recomputes every iterate, point and cell; the JS harness drags the unnamed initial point instead, which a manifest cannot name."
+    "notes": "The JS core's slow-document fixture (its perf README), kept as its author wrote it. Typing a new infection rate recomputes every iterate, point and cell; the JS harness drags the unnamed initial point instead, which a manifest cannot name. Its infection rate is in a closed aside, drawn only once opened, so the load waits for the graph (`load_wait`) and its key opens the aside first (`open`)."
 }

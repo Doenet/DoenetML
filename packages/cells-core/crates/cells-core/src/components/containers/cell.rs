@@ -5,7 +5,7 @@ use super::table_layout;
 use super::tabular::given_text;
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::program::{Post, SymKind};
 
 component! {
@@ -22,6 +22,9 @@ component! {
     flags: [container],
     props {
         text: by_planner { text },
+        // The text a `prefill` of references shows, which the view sends
+        // for a cell that holds nothing; else the blank, a constant.
+        prefillText: by_planner { text, rendered, private },
         math: by_planner,
         number: by_planner,
         inHeader: by_planner { boolean },
@@ -64,6 +67,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // extend="$s.cells[2][1]"/>`) holds that place's text, not typed over.
     let place = ctx.place_text();
     let typed_over = typed_over && place.is_none();
+    let mut read_text = false;
     let (text, nodes) = if let Some(p) = place {
         (Wire::from(Source::reference(p)), Vec::new())
     } else if let Some(id) = literal {
@@ -73,6 +77,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .children_joined(&mut wiring)?
             .unwrap_or(Source::Leaf(Leaf::GivenText(None)));
         (Wire::from(text), content)
+    } else if let Some(text) = prefill_text(ctx, &mut wiring)? {
+        // A spreadsheet's cell is typed over from its prefill, a text
+        // given once; one that follows references is not made yet.
+        if typed {
+            return Err(Error::Unsupported(
+                "a reference in a spreadsheet cell's `prefill`".into(),
+            ));
+        }
+        // A `prefill` that holds references (`prefill="$t1"`): the text
+        // they show, a text attribute as the current core's; its math is
+        // read from that text.
+        read_text = true;
+        (Wire::from(text), Vec::new())
     } else {
         // Nothing written inside: its `prefill`, as written, if any.
         let prefill = ctx.written_attr_text("prefill").unwrap_or_default();
@@ -92,7 +109,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx.content_math(&nodes)
     };
     let (math, number) = match math {
-        _ if typed_over || place.is_some() => {
+        _ if typed_over || place.is_some() || read_text => {
             let at = Props::PORTS;
             (
                 Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![at.text]),
@@ -112,8 +129,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let h_align = layout_setting(ctx, "hAlign", false)?;
     let bottom_border = layout_setting(ctx, "bottomBorder", false)?;
     let end_border = layout_setting(ctx, "endBorder", true)?;
+    let prefill_text = if read_text {
+        Wire::from(Source::own(Props::PORTS.text))
+    } else {
+        Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))))
+    };
     wiring.set_planned(Planned {
         text,
+        prefillText: prefill_text,
         math,
         number,
         inHeader: Wire::from(Source::constant(in_header)),
@@ -172,3 +195,23 @@ fn layout_setting(ctx: &mut PlanCtx<'_, '_>, name: &str, last: bool) -> Result<W
 #[cfg(all(test, feature = "testing"))]
 #[path = "cell.spec.rs"]
 mod spec;
+
+/// The text a `prefill` holding references shows (`prefill="$t1"`), its
+/// pieces joined as a `<text>`'s are; None when it holds none, so it is
+/// the text it writes.
+fn prefill_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Result<Option<Source>> {
+    // Text alone is the text it writes.
+    if ctx.written_attr_text("prefill").is_some() {
+        return Ok(None);
+    }
+    let Some(nodes) = ctx.written_attr_nodes("prefill") else {
+        return Ok(None);
+    };
+    let children = crate::compile::ir::record::ValueChildren {
+        nodes: nodes.into(),
+        value: crate::compile::ir::record::ChildValue::Math,
+        element: None,
+        references: 1,
+    };
+    ctx.content_joined(&children, wiring, crate::components::values::text::text_of)
+}

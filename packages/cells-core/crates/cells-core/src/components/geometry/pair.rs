@@ -26,7 +26,8 @@ pub(super) struct PairGiven {
 /// makes them from what was given:
 ///
 /// - an offset with a start: the end follows (an end given too is ignored,
-///   warned about as `overprescribed`);
+///   warned about as `overprescribed`, its code, message and the end's
+///   attribute);
 /// - an offset with an end: the start follows;
 /// - an end, with a start or its default: the offset follows;
 /// - otherwise the start (or its default) and the offset's default.
@@ -39,7 +40,7 @@ pub(super) fn plan_pair(
     wiring: &mut ElemWiring,
     ports: [Port; 6],
     given: PairGiven,
-    overprescribed: (&'static str, &'static str),
+    overprescribed: (&'static str, &'static str, &'static str),
 ) -> [Wire; 6] {
     let [sx, sy, ex, ey, ox, oy] = ports;
     let PairGiven {
@@ -60,7 +61,13 @@ pub(super) fn plan_pair(
     let (points, [o0, o1]) = match (offset, start, end) {
         (Some(o), Some(s), end) => {
             if end.is_some() {
-                let _ = ctx.warn(overprescribed.0, overprescribed.1);
+                // At the end ignored, where it is written (DIAGNOSTICS-2.8).
+                let (code, message, attr) = overprescribed;
+                let _ = if ctx.written_attr_nodes(attr).is_some() {
+                    ctx.warn_at_attribute(attr, code, message, &[])
+                } else {
+                    ctx.warn(code, message)
+                };
             }
             (pair(wiring, s, PairBy::Offset), o)
         }

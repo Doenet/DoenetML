@@ -240,7 +240,21 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Why the LaTeX typed did not parse, shown in its preview
     // (CORE-REQUESTS row 37).
     let error = typing.as_ref().and_then(|t| t.error.clone());
-    let raw = typing.map_or_else(|| latex.clone(), |t| t.latex);
+    // With nothing being typed, the LaTeX typed last, which the input
+    // saves, while its value is still the edit it was typed as: after a
+    // reload too, the field as the student typed it (CORE-REQUESTS row
+    // 92). Once its value changes otherwise, the value's own LaTeX.
+    let mut saved = || {
+        let edit = prop_cell(r.doc, c, "immediateEdit").map(|k| r.cell(k))?;
+        let typed = (!handle.is_nan() && edit.to_bits() == handle.to_bits())
+            .then(|| r.text(c, "typedLatex"))?;
+        (!typed.is_empty()).then_some(typed)
+    };
+    let raw = match typing {
+        Some(t) => t.latex,
+        None if prefill_latex.is_none() => saved().unwrap_or_else(|| latex.clone()),
+        None => latex.clone(),
+    };
     let mut out = props([
         ("text", text.into()),
         ("latex", latex.clone().into()),

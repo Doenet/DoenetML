@@ -484,7 +484,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             (
                 "cell",
                 Contract {
-                    props: Some(|r, c| props_of(layout::cell_props(r.doc, c))),
+                    props: Some(|r, c| props_of(layout::cell_props(r, c))),
                     ..Contract::default()
                 },
             ),

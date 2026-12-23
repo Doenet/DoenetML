@@ -155,10 +155,6 @@
                 {
                     "diff": "dom:image",
                     "issue": 2920
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
                 }
             ]
         },
@@ -233,15 +229,7 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:number",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
                     "issue": 3960
                 }
             ]
@@ -423,24 +411,7 @@
         },
         "lock-7eb798992f": {
             "origin": "docs/reference/ion.mdx:179",
-            "known": [
-                {
-                    "diff": "dom:ion",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:latex",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:math",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:text",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-8d180df6e5": {
             "origin": "docs/reference/problem.mdx:115",
@@ -466,10 +437,6 @@
                     "diff": "dom:(page)",
                     "issue": 4019,
                     "note": "a text value inside math; choice, label, title and text given 3 cells; feedback children not case or else"
-                },
-                {
-                    "diff": "dom:cell",
-                    "issue": 3960
                 },
                 {
                     "diff": "dom:document",

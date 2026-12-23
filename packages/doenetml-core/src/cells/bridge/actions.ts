@@ -605,13 +605,15 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             }
             const handle = parseTypedLatex(t.core, c, latex);
             t._typedLatex.set(c, { latex, handle, base });
-            // The core's view shows it too (ADR 0120, step 5).
+            // The core's view shows it too (ADR 0120, step 5), and the
+            // core saves it with the edit, so a reload shows the field as
+            // typed (CORE-REQUESTS row 92).
             t.core.view_type_latex(c, latex, handle, base);
             return {
                 kind: "act",
                 component: c,
                 action: "updateImmediateValue",
-                args: [handle],
+                args: [handle, t.core.typed_text(latex)],
             };
         },
         updateValue: (t, c, { text }) => {

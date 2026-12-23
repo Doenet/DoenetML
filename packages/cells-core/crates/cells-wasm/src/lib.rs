@@ -1479,6 +1479,24 @@ impl Core {
             .and_then(|d| serde_json::to_string(&d).ok())
     }
 
+    /// Give the reader's style overrides (`styleOverrides`,
+    /// INHERITANCE-1.13), the host's JSON `{ palette?, styles? }`; none or
+    /// `null` clears them. What it changes in the view is in the next
+    /// `view_take_diff_json`. No tick runs: no cell changes.
+    pub fn set_style_overrides(&mut self, json: Option<String>) -> Result<(), JsError> {
+        self.doc
+            .set_style_overrides(json.as_deref())
+            .map_err(|e| JsError::new(&e))?;
+        if let Some(view) = self.view.as_mut() {
+            let diff = view.restyle(&self.doc);
+            self.last_view_diff = Some(match self.last_view_diff.take() {
+                Some(earlier) => view.merge_diffs(earlier, diff),
+                None => diff,
+            });
+        }
+        Ok(())
+    }
+
     /// What a reference site shows (`showReference`): the flat DAST of
     /// component `idx` alone, drawn as it would be in a graph when
     /// `in_graph`, under `flags` (the API's `Flags` JSON), in `words` (JSON,
