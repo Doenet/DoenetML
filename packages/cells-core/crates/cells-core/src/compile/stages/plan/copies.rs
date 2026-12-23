@@ -31,9 +31,8 @@ impl<'a> Planning<'a> {
                 component_type: component_type.tag().into(),
             });
         }
-        // Nor a point from a text (TYPES-2.1, CORE-REQUESTS row 152): a
-        // text-valued prop (`$c.selectedValue` of a choice input with a
-        // text choice) has no coordinates.
+        // A point can't be made from a text either (TYPES-2.2): a text
+        // response (`$a.currentResponses.ti`), a text choice's value.
         if matches!(
             component_type.def().extend_value,
             Some(ExtendValue::Point(_))

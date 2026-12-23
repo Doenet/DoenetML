@@ -995,6 +995,14 @@ expect:
     references:
         - { ref: "$k[1]", value: 1.9999999999 }
         - { ref: "$k[2]", value: 2.9999999999 }
+expectedFailures:
+    cells:
+        ref: "#4385"
+        reason: "a count within floating point of a whole number is rounded up, and a sequence with no from starts a step before to's whole part, not at its fraction"
+        fails:
+            - "after the load: shows"
+            - "after the load: $k[1] is"
+            - "after the load: $k[2] is"
 ```
 
 ```yaml case
@@ -1015,7 +1023,9 @@ expectedFailures:
         ref: "#4348"
         reason: "a sequence of a few hundred values or more stops the core"
         fails:
-            - "does not load: RuntimeError: unreachable"
+            - "after the load: shows"
+            - "after the load: $f.numItems is [1000], expected 9994"
+            - "after the load: unexpected error cells-bad-index at \"$h[1001]\""
 ```
 
 ```yaml case
@@ -2645,7 +2655,8 @@ only says how bare text becomes options.
 
 **Related.** CHOICES-1.5, LISTS-1.3, LISTS-2.4, REFERENCES-2.2, VALUES-1.2.
 
-**Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank).
+**Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank), #4447 (the cells core
+refuses a `<conditionalContent>` among a `<choiceInput>`'s choices).
 
 **Cases.**
 

@@ -3612,6 +3612,20 @@ fn a_function_in_text_is_drawn_as_its_formula() {
     assert!(g.contains_key("numericalVertices") && !g.contains_key("latex"));
 }
 
+/// A derivative drawn in text is its formula too (CORE-REQUESTS row 143):
+/// `2 x` for x², where it was sent with no props, an empty math.
+#[test]
+fn a_derivative_in_text_is_drawn_as_its_formula() {
+    let doc = load(
+        r#"<function name="f" variable="x">x^2</function><p><derivative name="d">$f</derivative></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let d = props(element(&root, &v, &doc, "d"));
+    assert_eq!(d["latex"], Value::from("2 x"));
+    assert_eq!(d["renderMode"], Value::from("inline"));
+}
+
 /// An element the author named in a matrix input's label keeps its name as
 /// its html id, as one in another input's label does (#3348), though the
 /// names of a matrix input's children are its rows'.
@@ -3880,4 +3894,40 @@ fn a_function_in_text_nothing_reads_sends_its_formula() {
     assert_eq!(f.get("renderMode"), Some(&serde_json::json!("inline")));
     let g = props(element(&root, &view, &doc, "g"));
     assert_ne!(g.get("latex"), Some(&serde_json::json!("＿")), "{g:?}");
+}
+
+/// A number that is no number shows `NaN` in math notation, as the
+/// current core writes it; a math with no value is blank.
+#[test]
+fn a_nan_shows_as_nan_in_math_and_notation() {
+    let doc = load(
+        r#"<function name="g" symbolic="false">x^2</function><p><m name="m1">g(a) = $$g(a)</m></p>
+<p><math name="e"/></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "m1"))["latex"], "g(a) = NaN");
+    assert_eq!(props(element(&root, &v, &doc, "e"))["latex"], "\u{ff3f}");
+}
+
+/// A reference to a `<description>` written in an input describes the
+/// input, as `<description extend="$d"/>` would (#4134,
+/// description.setup): a math, text or choice input names it as its
+/// description element, and reads none of it as its value.
+#[test]
+fn a_reference_to_a_description_in_an_input_describes_it() {
+    let doc = load(
+        r#"<setup><description name="d"><p>A long description</p></description></setup>
+<mathInput name="mi"><shortDescription>sd</shortDescription>$d</mathInput>
+<textInput name="ti"><shortDescription>sd</shortDescription>$d</textInput>
+<choiceInput name="ci"><shortDescription>sd</shortDescription>$d<choice>a</choice><choice>b</choice></choiceInput>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for n in ["mi", "ti", "ci"] {
+        let p = props(element(&root, &view, &doc, n));
+        assert!(p.contains_key("descriptionElementId"), "{n}: {p:?}");
+        assert_eq!(p.get("shortDescription"), Some(&Value::from("sd")), "{n}");
+    }
 }

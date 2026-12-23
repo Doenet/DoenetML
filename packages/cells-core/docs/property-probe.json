@@ -6,11 +6,11 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 97,
-            "computed": 996,
+            "computed": 983,
             "meta": 64,
             "style": 41
         },
-        "missing_properties": 1198,
+        "missing_properties": 1185,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
@@ -339,7 +339,6 @@
             "attributes": 22,
             "missing": {
                 "computed": [
-                    "numDimensions",
                     "variables",
                     "equation",
                     "coeffVar1",
@@ -771,7 +770,6 @@
                     "preserveSimilarity",
                     "allowDilation",
                     "verticesDraggable",
-                    "numDimensions",
                     "length",
                     "center"
                 ],
@@ -1002,7 +1000,6 @@
             "attributes": 34,
             "missing": {
                 "computed": [
-                    "numDimensions",
                     "hiddenControls",
                     "extrapolateBackwardMode",
                     "extrapolateForwardMode",
@@ -1219,7 +1216,6 @@
             "attributes": 35,
             "missing": {
                 "computed": [
-                    "numDimensions",
                     "hiddenControls",
                     "extrapolateBackwardMode",
                     "extrapolateForwardMode",
@@ -1257,7 +1253,6 @@
             "attributes": 26,
             "missing": {
                 "computed": [
-                    "numDimensions",
                     "variables",
                     "coeffVar1",
                     "coeffVar2",
@@ -2012,7 +2007,6 @@
             "attributes": 25,
             "missing": {
                 "computed": [
-                    "numDimensions",
                     "variables",
                     "coeffVar1",
                     "coeffVar2",
@@ -2819,12 +2813,7 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": [
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "numDimensions",
-                    "numSides"
-                ]
+                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
             },
             "properties": 40,
             "refused": [
@@ -2838,11 +2827,7 @@
         "polyline": {
             "attributes": 32,
             "missing": {
-                "computed": [
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "numDimensions"
-                ]
+                "computed": ["preserveSimilarity", "allowDilation"]
             },
             "properties": 33,
             "refused": [
@@ -2971,7 +2956,6 @@
         "ray": {
             "attributes": 22,
             "missing": {
-                "computed": ["numDimensions"],
                 "meta": ["draggable"]
             },
             "properties": 25,
@@ -2984,12 +2968,7 @@
             ],
             "attributes": 41,
             "missing": {
-                "computed": [
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "numDimensions",
-                    "numSides"
-                ]
+                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
             },
             "properties": 42,
             "refused": [
@@ -3054,7 +3033,6 @@
                 "computed": [
                     "preserveSimilarity",
                     "allowDilation",
-                    "numDimensions",
                     "circumRadius",
                     "inRadius"
                 ]
@@ -3827,7 +3805,7 @@
         "text": {
             "attributes": 12,
             "missing": {
-                "computed": ["anchor", "words", "characters", "list"],
+                "computed": ["words", "characters", "list"],
                 "meta": ["draggable"]
             },
             "properties": 25,
@@ -3870,12 +3848,7 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": [
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "numDimensions",
-                    "numSides"
-                ]
+                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
             },
             "properties": 40,
             "refused": [

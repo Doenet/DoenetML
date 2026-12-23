@@ -184,12 +184,7 @@ expectedFailures:
         reason: "a vector has two coordinates: a tail of three is an error, cells-bad-math, and one from an input an arity error"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<vector name=\"e\" extend=\"$w\" tail=\"(1,2,3)\"/>"'
-            - 'after the load: no warning at "<vector name=\"c\" copy=\"$w\" tail=\"(1,2,3)\"/>"'
             - 'after the load: no info at "<vector name=\"f\" extend=\"$w\" tail=\"$mi\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"e\" extend=\"$w\" tail=\"(1,2,3)\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"c\" copy=\"$w\" tail=\"(1,2,3)\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"f\" extend=\"$w\" tail=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -241,12 +236,7 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "tail=\"[1,2]\""'
             - 'after the load: no warning at "<vector head=\"(3,4)\">[1,2]</vector>"'
-            - 'after the load: no warning at "<vector name=\"v2\"'
-            - 'after the load: no warning at "<vector copy=\"$w\"'
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"v2\"'
-            - 'after the load: unexpected error cells-bad-math at "<vector copy=\"$v2\"'
-            - 'after the load: unexpected error cells-bad-math at "<vector copy=\"$w\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<vector extend=\"$v2\"'
+            - "after the load: unexpected warning doenet-w0008 at \"<vector copy=\\\"$v2\\\"/>\""
 ```
 
 ```yaml case
@@ -566,8 +556,10 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: no info at"
             - "after the load: no warning at"
-            - "after the load: unexpected error cells-arity-mismatch at"
-            - "after step 1 (drag): Error: no drag for a <_error>"
+            - "after step 1 (drag): p shows \"[ 5, 7 ]; ( 5, 7 ) ( 5, 6 ) ( 5, 6 )\", expected \"[5,6]; ＿ ＿ ＿\""
+            - "after step 1 (drag): no info at \"<vector name=\\\"v\\\">$arr</vector>\""
+            - "after step 1 (drag): no warning at \"<vector name=\\\"w\\\">[5,6)</vector>\""
+            - "after step 1 (drag): no warning at \"<vector name=\\\"u\\\">{5,6}</vector>\""
 ```
 
 ```yaml case

@@ -369,12 +369,6 @@ expect:
 name: splitSymbols applies to LaTeX content
 doenetML: <p><math format="latex" simplify>xyx</math>|<math format="latex" simplify splitSymbols="false">xyx</math>|<math format="latex" splitSymbols="false">xy+uv</math></p>
 expect: { shows: 'x^{2} y|\operatorname{xyx}|\operatorname{xy} + \operatorname{uv}' }
-expectedFailures:
-    cells:
-        ref: "#3481"
-        reason: "LaTeX is split whatever splitSymbols says: x^{2} y"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -392,12 +386,6 @@ doenetML: |
     <p><math format="latex" splitSymbols="false">xy_uv</math>|<math format="latex" splitSymbols="false">2x_x2</math>|<math format="latex" splitSymbols="false">3^x2</math>|<math format="latex" splitSymbols="false">x^23</math>|<math format="latex" splitSymbols="false">x2_2x</math>|<math format="latex" splitSymbols="false">xy x2y 2x</math></p>
 expect:
     shows: '\operatorname{xyz}|\operatorname{xyz}|\operatorname{xy}_{\operatorname{uv}}|2 x_{\operatorname{x2}} x y_{u} v|2 x_{x} 2|2 x_{\operatorname{x2}}|3^{x} 2|x^{2} 3|\operatorname{x2}_{2} x|x y \operatorname{x2y} 2 x \operatorname{xy}_{\operatorname{uv}}|2 x_{\operatorname{x2}}|3^{\operatorname{x2}}|x^{2} 3|\operatorname{x2}_{2} x|\operatorname{xy} \operatorname{x2y} 2 x'
-expectedFailures:
-    cells:
-        ref: "#3481"
-        reason: "LaTeX is split into letters and digits, whatever splitSymbols says"
-        fails:
-            - "after the load: shows"
 ```
 
 ### math.function-symbols: which letters are functions
@@ -477,12 +465,6 @@ name: in LaTeX, and with a plus sign, E is a letter unless parseScientificNotati
 doenetML: |
     <p><math>2E+3</math>|<math parseScientificNotation>2E+3</math>|<math format="latex">2E3</math>|<math format="latex">2E+3</math>|<math format="latex" parseScientificNotation>2E3</math>|<math format="latex" parseScientificNotation>2E+3</math></p>
 expect: { shows: '2 E + 3|2000|2 \operatorname{E3}|2 E + 3|2000|2000' }
-expectedFailures:
-    cells:
-        ref: "#4319"
-        reason: "2E3 in LaTeX is split into E 3"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -512,6 +494,19 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\" simplify parseScientificNotation>'
+```
+
+```yaml case
+name: in an attribute too, e is a letter, so an anchor of 1e3 is 1 times e3
+principle: ATTRIBUTES-1.1
+doenetML: <graph><math name="m" anchor="(1e3,2)">x</math></graph><p name="p">$m.anchor</p>
+expect: { showsOf: [{ name: p, shows: '(\operatorname{e3}, 2)' }] }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math's anchor holds numbers, so a coordinate that is a letter is NaN"
+        fails:
+            - "after the load: p shows"
 ```
 
 ## Simplifying
@@ -892,6 +887,39 @@ name: roots written in LaTeX, a number and a sign taken out
 doenetML: |
     <p><math format="latex">\sqrt[3]{-24x^6}</math>|<math format="latex" simplify>\sqrt[3]{-24x^6}</math>|<math format="latex" simplify assumptions="x ∈ R">\sqrt[6]{128x^6}</math></p>
 expect: { shows: '\sqrt[3]{-24 x^{6}}|-2 \sqrt[3]{3 x^{6}}|2 |x| \sqrt[6]{2}' }
+```
+
+```yaml case
+name: an assumption is read with the math's own splitSymbols, so one about xy is about the one symbol
+principle: ATTRIBUTES-1.1
+doenetML: <p><math simplify splitSymbols="false" assumptions="xy > 0">sqrt(xy^2)</math>|<math simplify splitSymbols="false">sqrt(xy^2)</math></p>
+expect: { shows: "\\operatorname{xy}|\\sqrt{\\operatorname{xy}^{2}}" }
+expectedFailures:
+    js:
+        ref: "#4428"
+        reason: "the assumption is not used"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4428"
+        reason: "the assumption is not used"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: the assumptions property is the relation read, about the one symbol xy with splitSymbols false and about the product of x and y without
+principle: ATTRIBUTES-1.1
+doenetML: <setup><math name="a" splitSymbols="false" assumptions="xy > 0">xy</math><math name="b" assumptions="xy > 0">xy</math></setup><p>$a.assumptions|$b.assumptions</p>
+expect: { shows: "\\operatorname{xy} > 0|x y > 0" }
+expectedFailures:
+    cells:
+        ref: "#4554"
+        reason: "a math has no assumptions property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.assumptions"'
+            - 'after the load: unexpected error cells-unknown-prop at "$b.assumptions"'
 ```
 
 ## How it is shown
@@ -1389,6 +1417,23 @@ doenetML: <math name="m" displayDigits="5" padZeros>62.1</math><p name="p"><numb
 expect: { showsOf: [{ name: p, shows: "62.100|62.100|62.100|62.100" }] }
 ```
 
+```yaml case
+name: a sum's isNumber says whether it came to a number
+doenetML: |
+    <setup><number name="a">2</number><number name="b">3</number><math name="x">x</math><matrix name="M"><row>1 2</row></matrix></setup>
+    <p name="p"><sum name="s">$a $b</sum>|<sum name="t">$a $x</sum>|<sum name="u">$M[1][2] $b</sum></p><p name="q">$s.isNumber|$t.isNumber|$u.isNumber</p>
+expect: { showsOf: [{ name: p, shows: "5|2+x|5" }, { name: q, shows: "true|false|true" }] }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a sum has no isNumber property"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.isNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$t.isNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$u.isNumber"'
+```
+
 ### math.entries: a tuple's entries and a matrix's rows
 
 **Statement.** A math holding a tuple or a vector has entries: `$m.numDimensions` counts them,
@@ -1722,7 +1767,6 @@ expectedFailures:
             - "after the load: $im.anchor is"
             - 'after the load: no info at "anchor=\"$ai\""'
             - "after step 1 (typeMath): $t.anchor is"
-            - "after step 1 (typeMath): $l.anchor is"
             - "after step 2 (typeMath): $m.anchor is"
             - "after step 2 (typeMath): $t.anchor is"
             - "after step 2 (typeMath): $l.anchor is"

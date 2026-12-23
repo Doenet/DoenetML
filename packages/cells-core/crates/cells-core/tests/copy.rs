@@ -917,3 +917,23 @@ fn a_bare_reference_to_a_collect_shows_what_it_gathers() {
     assert_eq!(text("a"), "Collected: y, z.");
     assert_eq!(text("b"), "Again: y, z.");
 }
+
+/// A copy of an answer whose content is a bare `<when>` loads, in a
+/// copied group too (#4591): its clone of the `<when>` has a plan.
+#[test]
+fn a_copy_of_an_answer_holding_a_bare_when_loads() {
+    for src in [
+        r#"<answer name="ans"><when>true</when></answer><answer name="c" copy="$ans"/>"#,
+        r#"<mathInput name="x"/><answer name="ans"><when>$x = 1</when></answer><answer name="c" copy="$ans"/>"#,
+        r#"<group name="g"><answer name="ans"><when>true</when></answer></group><group copy="$g"/>"#,
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.kind != DiagnosticKind::Error),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}

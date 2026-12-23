@@ -576,6 +576,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         walking: RefId::NONE,
         next_elem: false,
         next_pick: false,
+        next_option: None,
         order_index: FxMap::default(),
         engine: None,
         need: None,
@@ -666,6 +667,9 @@ pub(super) struct Stamp<'c> {
     /// name of a select of one option then names its element there, a
     /// select whose pick it is (#3894).
     pub(super) next_pick: bool,
+    /// The option template the step after a pick names
+    /// ([`Step::InOption`]), if it names one.
+    pub(super) next_option: Option<TemplateId>,
     /// Each component's position in `order`, which an unnamed one is
     /// shown by.
     pub(super) order_index: FxMap<Comp, u32>,

@@ -20,32 +20,15 @@
             "after the load: $poly.numVertices is",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction name=\\\"delete\\\"",
-            "after the load: unexpected error cells-no-default-prop at \"<polygon name=\\\"poly\\\"",
-            "after step 1 (click): $poly.numVertices is",
             "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
             "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"delete\\\"",
-            "after step 1 (click): unexpected error cells-no-default-prop at \"<polygon name=\\\"poly\\\"",
             "after step 2 (click): $poly.numVertices is",
             "after step 2 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
             "after step 2 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"delete\\\"",
-            "after step 2 (click): unexpected error cells-no-default-prop at \"<polygon name=\\\"poly\\\"",
-            "after step 3 (click): $poly.numVertices is",
             "after step 3 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
             "after step 3 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"delete\\\"",
-            "after step 3 (click): unexpected error cells-no-default-prop at \"<polygon name=\\\"poly\\\"",
             "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-8,-8)\\\"\"",
             "unexpected error cells-unsupported-attribute at \"anchor=\\\"(7,-8)\\\"\""
-        ]
-    },
-    "reference/polygon.mdx#ef266b7977": {
-        "ref": "#2983",
-        "reason": "the style descriptions are unknown properties",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$poly1.styleDescription\"",
-            "after the load: unexpected error cells-unknown-prop at \"$poly1.styleDescriptionWithNoun\"",
-            "after the load: unexpected error cells-unknown-prop at \"$poly1.fillStyleDescription\"",
-            "after the load: unexpected error cells-unknown-prop at \"$poly1.borderStyleDescription\""
         ]
     }
 }

@@ -55,6 +55,9 @@ pub(crate) struct ChoiceDef {
     /// the select it is a clone of, whose draws it takes, so the copy
     /// shows the same picks (CHOICES-1.1). None for any other.
     pub(crate) follows: Option<RefId>,
+    /// With `follows`: the one pick of the followed select this choice
+    /// picks as, from 1 (a copy of `$o[k]` of a select of several, #3894).
+    pub(crate) follow_pick: Option<u32>,
 }
 
 /// What sealing finds of a choice: its branch interface and the interface
