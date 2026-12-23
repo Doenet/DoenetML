@@ -795,7 +795,8 @@ impl ComponentType {
                 ("math", Is(Math)),
                 ("number", Is(Number)),
             ],
-            Boolean | When => &[("value", Is(Boolean))],
+            Boolean => &[("value", Is(Boolean))],
+            When => &[("value", Is(Boolean)), ("fractionSatisfied", Is(Number))],
             Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
             // A part of a math and its top operator (ADR 0104).
             ExtractMath => &[

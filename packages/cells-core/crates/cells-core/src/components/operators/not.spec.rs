@@ -29,4 +29,14 @@ spec! {
         request { "mi.value" = 3 }
         expect { "n.value" = 0 }
     }
+
+    // A boolean operator's text, the word its value shows as, as a
+    // `<boolean>`'s.
+    case "a boolean operator's text" {
+        doenet r#"<not name="n">false</not><isInteger name="i">2.5</isInteger>
+                  <isBetween name="b" limits="1 3">2</isBetween>
+                  <answer name="a"><mathInput name="m"/><award><when name="w">$m = 1</when></award></answer>
+                  <text name="t">$n.text $i.text $b.text $w.text</text>"#;
+        expect { "t.value" = "true false true false" }
+    }
 }
