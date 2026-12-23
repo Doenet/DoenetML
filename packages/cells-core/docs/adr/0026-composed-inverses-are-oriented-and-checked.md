@@ -434,3 +434,34 @@ Out of scope:
 - the current core's run-time context in inverses (`initialChange`,
   `displayMode`), which is a difference between the cores' models, not
   between ways of writing an inverse.
+
+## Amendment: a sum or a difference of two changeable values doesn't run backward
+
+2026-12-23 (#4120, INTERACTION-1.1). Decision 3 above wrote the first
+input when both inputs of an operator lead to state. For a sum and a
+difference that is no longer so: the spec says a sum of two changeable
+values "can't run backward" ("a sum of two changeable values doesn't run
+backward", "a dragged point writes the coordinates that run backward"),
+a property of the operator, not of what asks it.
+
+- Orientation turns an author's `Add` or `Sub` (or `RSub`) both of whose
+  inputs lead to state into `AddBoth` or `SubBoth` (`program/scalar.rs`):
+  the same value, an inverse that drops (`drops`, no input written).
+- So a drag through one is dropped, its other coordinates landing as
+  before, with no new diagnostic; a binding of an input to one can never
+  land (`cells-request-lands-nowhere`, #3178); an action whose target
+  is one is an error at load (`cells-action-never-acts`, #4120), since
+  the refuse analysis finds the drop at load.
+- A sum with one changeable input still writes it (decision 2), past a
+  fixed number, a fixed input or a number reading only a fixed one.
+  Products, quotients, `Min` and `Max` keep decision 3.
+- A matrix times a point (`$A$P`) has a sum of two changeable terms in
+  each coordinate, so a drag of it is dropped; it was refused before as
+  reaching its source twice. So is a sum both of whose inputs reach one
+  source (`x="$a + $n"` with `a` from `n`): decision 4's refusal, with
+  its warning, is now the sum's drop, with none.
+
+Tests: `update_value.spec` "a sum of two changeable values can't be an
+action's target", `point.spec` "a drag through a sum of two changeable
+values leaves that coordinate", and `matrix.spec` "a matrix times a
+point".

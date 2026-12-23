@@ -159,6 +159,15 @@ impl<'a> Planning<'a> {
                 Splice::Value
             };
         }
+        // A math's `list`, its entries: as many as it holds, when it holds
+        // them in cells of its own (`$g[1].list`, #3163).
+        if let Some(rp) = plan.prop
+            && plan.entries.is_empty()
+            && is_entries_list(Some(rp))
+            && let Some(n) = self.rd.held_entries(&self.ar, rt, x)
+        {
+            return Splice::Entries(n);
+        }
         // A slider's `items`, one per number written in it (slider.items).
         if let Some(rp) = plan.prop
             && rp.of == ty
@@ -1096,6 +1105,15 @@ impl<'a> Planning<'a> {
     pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
         // An entry of a wrapper of one is its component's (LISTS-2.4).
         let p = self.through_one(t, p).unwrap_or(p);
+        // An entry of a math's `list` is that entry of what it holds.
+        if is_entries_list(self.ar.refs[p.index()].prop) {
+            let mut plan = self.ar.refs[p.index()].clone();
+            plan.prop = None;
+            let whole = self.ar.push_ref(plan);
+            if let Ok(q) = self.rd.plan_entry(&mut self.ar, t, whole, k as i64) {
+                return q;
+            }
+        }
         let mut plan = self.ar.refs[p.index()].clone();
         // A `<functionIterates>`' entry `k` is entry `k` inside the list
         // its iterates (or them after its initial value) hold.
@@ -1304,4 +1322,13 @@ fn tag_of<'d>(d: &'d crate::dast::Dast, row: &Elem) -> Option<&'d str> {
         row.node
     };
     (d.kind(node) == NodeKind::Element).then(|| d.str(node))
+}
+
+/// Whether `prop` is a math's derived `list`, the list of its entries.
+fn is_entries_list(prop: Option<RefProp>) -> bool {
+    matches!(prop, Some(RefProp { sel: PropSel::Derived { op, .. }, .. })
+    if matches!(
+        crate::components::derived::DERIVED[op as usize].spec,
+        crate::program::OpSpec::Sym(SymKind::EntriesList)
+    ))
 }

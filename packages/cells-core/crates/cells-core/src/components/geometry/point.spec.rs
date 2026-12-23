@@ -97,6 +97,15 @@ spec! {
         expect { "P.x" = 6, "Q.x" = 6 }
     }
 
+    // A drag through a sum of two changeable values leaves that
+    // coordinate as it is, the other landing (ADR 0026, amended).
+    case "a drag through a sum of two changeable values leaves that coordinate" {
+        doenet r#"<number name="a">1</number><number name="b">2</number><number name="c">3</number><graph><point name="P">($a+$b,$c)</point></graph>"#;
+        request { "P.x" = 7, "P.y" = 8 }
+        dropped(1)
+        expect { "a.value" = 1, "b.value" = 2, "c.value" = 8 }
+    }
+
     // A constraint in a case applies while its case is shown (ADR 0135).
     case "a constraint in a case applies while its case is shown" {
         doenet r#"<graph><point name="P">(1.2,2.9)<conditionalContent><case condition="$b"><constrainToGrid/></case></conditionalContent></point></graph>

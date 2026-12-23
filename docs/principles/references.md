@@ -2279,7 +2279,7 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3163"
-        reason: "no caption is drawn"
+        reason: "the last caption, B, is the one drawn and `$f.caption`, but it is drawn after the content with its number (`Figure 1: B`), where the case expects it first and bare"
         fails:
             - "after the load: shows"
 ```

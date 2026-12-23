@@ -238,6 +238,21 @@ scalar_ops! {
         exact |d| b.is_finite().then_some((A, d + b)),
         range: a.corners(b, |x, y| x - y),
     }
+    /// `a + b` where both inputs lead to state: a sum of two changeable
+    /// values doesn't run backward (INTERACTION-1.1, #4120), so a request
+    /// through it, a drag's or an action's, is dropped. Planned so when
+    /// the author's sum is oriented (`define::orient`).
+    AddBoth(a, b) {
+        eval: a + b,
+        drops,
+        range: a.corners(b, |x, y| x + y),
+    }
+    /// `a - b` where both inputs lead to state: as [`Op::AddBoth`].
+    SubBoth(a, b) {
+        eval: a - b,
+        drops,
+        range: a.corners(b, |x, y| x - y),
+    }
     /// `a * b`.
     Mul(a, b) {
         eval: a * b,
