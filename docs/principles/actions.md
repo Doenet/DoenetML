@@ -1065,16 +1065,11 @@ expectedFailures:
             - "after step 3 (click): shows"
     cells:
         ref: "#4120, #4101"
-        reason: "no error at load: uv is a button, with a warning (w0223); the click refused while bi is checked is a warning, not an info"
+        reason: "the error at load stays through the steps that list no diagnostic, and the click refused while bi is checked leaves its info (w0223, a runtime diagnostic) after it"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
-            - "after step 2 (setBoolean): shows"
-            - "after step 3 (click): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-action-never-acts at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
             - 'after step 2 (setBoolean): unexpected info doenet-w0223 at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
+            - 'after step 3 (click): unexpected error cells-action-never-acts at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
 ```
 
@@ -1102,18 +1097,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uc\"'
             - 'after the load: no error at "<updateValue name=\"uk\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uc\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uk\"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load: uc and uk are buttons, each with a warning (w0223)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uc\"'
-            - 'after the load: no error at "<updateValue name=\"uk\"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uc\"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uk\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"uc\"'
             - 'after step 1 (click): no error at "<updateValue name=\"uk\"'
@@ -1311,15 +1294,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<updateValue name=\"uv\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
-    cells:
-        ref: "#4120"
-        reason: "a warning at load (w0203), not an error: the updateValue is a button"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - 'unexpected warning doenet-w0203 at "<updateValue name=\"uv\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -1371,19 +1345,6 @@ expectedFailures:
             - 'after step 1 (click): no error at "<updateValue name=\"ui\"'
             - 'after step 1 (click): unexpected warning doenet-w0203 at "$b"'
             - 'after step 1 (click): unexpected warning doenet-w0203 at "$bi"'
-    cells:
-        ref: "#4120"
-        reason: "no diagnostic at load: each updateValue is a button"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: p3 shows'
-            - 'after the load: no error at "<updateValue name=\"un\"'
-            - 'after the load: no error at "<updateValue name=\"um\"'
-            - 'after the load: no error at "<updateValue name=\"ui\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"un\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"um\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"ui\"'
 ```
 
 ```yaml case
@@ -1445,22 +1406,6 @@ expectedFailures:
             - 'after step 1 (click): unexpected warning doenet-w0203 at "newValue=\"$t\""'
             - 'after step 1 (click): unexpected warning doenet-w0203 at "newValue=\"$ti\""'
             - 'after step 1 (click): unexpected warning doenet-w0203 at "newValue=\"$m\""'
-    cells:
-        ref: "#4120"
-        reason: "no diagnostic at load: each updateValue is a button, whose click sets the boolean"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: p3 shows'
-            - 'after the load: p4 shows'
-            - 'after the load: no error at "<updateValue name=\"un\"'
-            - 'after the load: no error at "<updateValue name=\"ut\"'
-            - 'after the load: no error at "<updateValue name=\"ui\"'
-            - 'after the load: no error at "<updateValue name=\"um\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"un\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"ut\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"ui\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"um\"'
 ```
 
 ```yaml case
@@ -1708,14 +1653,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "newValue=\"1\""'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load: the updateValue is a button"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -1861,17 +1798,6 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"u1\"'
             - 'after the load: no error at "<updateValue name=\"u2\"'
             - 'unexpected warning doenet-w0203 at "<updateValue name=\"u1\"'
-            - 'unexpected warning doenet-w0203 at "<updateValue name=\"u2\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"u1\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load: each updateValue is a button, with a warning (w0203) for the coordinate only"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"u1\"'
-            - 'after the load: no error at "<updateValue name=\"u2\"'
             - 'unexpected warning doenet-w0203 at "<updateValue name=\"u2\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u1\"'
@@ -4078,12 +4004,6 @@ expect:
         - { level: error, marks: '<updateValue name="uv" newValue="5"/>' }
 expectedFailures:
     js:
-        ref: "#4120"
-        reason: "no diagnostic: a button that does nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-    cells:
         ref: "#4120"
         reason: "no diagnostic: a button that does nothing"
         fails:

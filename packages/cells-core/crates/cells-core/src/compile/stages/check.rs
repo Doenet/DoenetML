@@ -49,7 +49,7 @@ pub(in crate::compile) fn check(
     })?;
     let attrs = defined.attrs(&g, compiled, &constant);
     let mut warnings = cycles.warnings;
-    warnings.extend(graph::refuse_warnings(&g, &defined, compiled));
+    warnings.extend(graph::refuse_warnings(&g, &defined, compiled)?);
     let written_maths = graph::written_maths(&g, &defined, compiled);
     Ok(Checks {
         structural_depth: cycles.structural_depth,

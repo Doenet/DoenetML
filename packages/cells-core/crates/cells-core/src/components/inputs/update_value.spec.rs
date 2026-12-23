@@ -235,15 +235,19 @@ spec! {
         expect { "n.value" = 2 }
     }
 
-    // True or false for a number target is no number it can take: a
-    // warning at load, and the click changes nothing.
-    case "true for a number target is refused, with a warning" {
+    // True or false for a number target is no number it can take: the
+    // action can never act, an error at load that boxes it (#4120).
+    case "true for a number target is an error at load" {
         doenet r#"<number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/><updateValue name="uv2" target="$n" newValue="3"/>"#;
-        diagnostics["doenet-w0203"]
-        act("uv", "updateValue")
-        expect { "n.value" = 1 }
+        diagnostics["cells-action-never-acts"]
         act("uv2", "updateValue")
         expect { "n.value" = 3 }
+    }
+
+    // An updateValue with no target can never act (#4120).
+    case "an updateValue with no target is an error at load" {
+        doenet r#"<number name="n">1</number><updateValue name="uv" newValue="5"/>"#;
+        diagnostics["cells-action-never-acts"]
     }
 
     // A number for a math list's entry is that number as its expression
