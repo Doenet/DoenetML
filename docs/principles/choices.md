@@ -124,18 +124,6 @@ doenetML: |
     <p extend="$p1" name="p2"/>
     <p extend="$p2"/>
 expect: { shows: "«a» «b» «a» «b» «a» «b» «a» «b» «a» «b»" }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: 'an extend of a <select> is refused (cells-banned), and so is an extend of a <p> holding one (cells-uncopyable-type: rebuilt, it would draw again, #3839)'
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after the load (variant 3): shows"
-            - 'unexpected error cells-banned at "<select extend=\"$a\" name=\"a2\"/>"'
-            - 'unexpected error cells-banned at "<select extend=\"$b\" name=\"b2\"/>"'
-            - 'unexpected error cells-banned at "<select extend=\"$a2\"/>"'
-            - 'unexpected error cells-banned at "<select extend=\"$b2\"/>"'
 ```
 
 ```yaml case
@@ -216,12 +204,10 @@ expect: { shows: "|«a»||«b»| |«a»||«b»|" }
 expectedFailures:
     cells:
         ref: "#3893"
-        reason: "an extend of a <select> is cells-banned"
+        reason: "the extend shows the same picks, but a selection nested in a pick draws again: a follower's pick contents are not linked to the source's yet (ADR 0140, decision 3)"
         fails:
             - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-banned at "<select extend=\"$o\"/>"'
             - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-banned at "<select extend=\"$o\"/>"'
 ```
 
 ```yaml case
@@ -5069,11 +5055,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$t.x"'
             - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$t.x\"/>"'
-    cells:
-        ref: "#3893"
-        reason: "a copy of a <select> is refused (cells-banned)"
-        fails:
-            - 'after the load: unexpected error cells-banned at "<select name=\"t\" copy=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -5472,14 +5453,6 @@ expect: { shows: "(1, 2), (1, 2) |(1, 2)|" }
 name: an extend of a select that picks one picks one
 doenetML: <select name="s"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><select name="t" extend="$s"/><p>|$t[2]|</p>
 expect: { shows: "(1, 2) (1, 2) |2|" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an extend of a <select> is refused (cells-banned)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<select name=\"t\" extend=\"$s\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$t[2]"'
 ```
 
 ```yaml case
@@ -6167,15 +6140,6 @@ expectedFailures:
             - 'after step 2 (load): shows'
             - 'after step 2 (load): no error at "$s2.numItems"'
             - 'after step 2 (load): unexpected warning doenet-w0104 at "$s2.numItems"'
-    cells:
-        ref: "#3893"
-        reason: "a copy of a <select> is refused (cells-banned), so its numItems is unknown"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\" numToSelect=\"2\"/>"'
-            - 'after step 1 (load): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\" numToSelect=\"1\"/>"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -6232,46 +6196,6 @@ expectedFailures:
             - 'after step 7 (reload): shows'
             - 'after step 7 (reload): no error at "$s2.numItems"'
             - 'after step 7 (reload): unexpected warning doenet-w0104 at "$s2.numItems"'
-    cells:
-        ref: "#3893, #4584"
-        reason: "an extend or a copy of a <select> is refused (cells-banned), and an index after it is cells-not-indexable"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
-            - 'after the load: unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$s2[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$s2[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$s3[1]"'
-            - 'after step 1 (reload): shows'
-            - 'after step 1 (reload): unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
-            - 'after step 1 (reload): unexpected error cells-not-indexable at "$s2[1]"'
-            - 'after step 1 (reload): unexpected error cells-not-indexable at "$s2[2]"'
-            - 'after step 1 (reload): unexpected error cells-not-indexable at "$s3[1]"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\"/>"'
-            - 'after step 2 (load): unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$s2[1]"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$s2[2]"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$s3[1]"'
-            - 'after step 3 (reload): shows'
-            - 'after step 3 (reload): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\"/>"'
-            - 'after step 3 (reload): unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
-            - 'after step 3 (reload): unexpected error cells-not-indexable at "$s2[1]"'
-            - 'after step 3 (reload): unexpected error cells-not-indexable at "$s2[2]"'
-            - 'after step 3 (reload): unexpected error cells-not-indexable at "$s3[1]"'
-            - 'after step 4 (load): shows'
-            - 'after step 4 (load): unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
-            - 'after step 4 (load): unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
-            - 'after step 5 (reload): shows'
-            - 'after step 5 (reload): unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
-            - 'after step 5 (reload): unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
-            - 'after step 6 (load): shows'
-            - 'after step 6 (load): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\"/>"'
-            - 'after step 6 (load): unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
-            - 'after step 7 (reload): shows'
-            - 'after step 7 (reload): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\"/>"'
-            - 'after step 7 (reload): unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
 ```
 
 ```yaml case

@@ -171,33 +171,16 @@ pub(super) fn plan_vertices(
     let mut wiring = ElemWiring::with_list(component_type, n);
     let rigid = attrs.rigid;
     let similar = attrs.preserveSimilarity;
-    // `rotateAround` as a flag (bare, or `true`) or as the word `point`.
     let rotate_around = attrs.rotateAround.unwrap_or_default();
-    let rotate_around = rotate_around.trim();
-    let rotates_about_point = rotate_around.is_empty()
-        || rotate_around.eq_ignore_ascii_case("true")
-        || rotate_around == "point";
     let pivot_point = match attrs.rotationCenter {
-        Some(p) if rotates_about_point => Some(p.point()?),
+        Some(p) if rotates_about_point(&rotate_around) => Some(p.point()?),
         _ => None,
     };
     // How far a pure dilation may shrink the shape: the `Shape`
     // instruction's last input.
     let min_shrink = attrs.minShrink;
     let rigid_opts = if rigid || similar {
-        let pivot = match rotate_around {
-            "vertex" => {
-                let k = attrs.rotationVertex;
-                let k = if k.is_finite() && k >= 1.0 {
-                    k as usize
-                } else {
-                    1
-                };
-                Pivot::Vertex(byte(k.saturating_sub(1)))
-            }
-            "point" if pivot_point.is_some() => Pivot::Point,
-            _ => Pivot::Centroid,
-        };
+        let pivot = pivot(&rotate_around, attrs.rotationVertex, pivot_point.is_some());
         Some(RigidOpts {
             // `rigid` forbids dilation; `preserveSimilarity` allows it
             // unless `allowDilation` says otherwise.
@@ -360,6 +343,31 @@ pub(super) fn plan_vertices(
     }
     wiring.set_list(points);
     Ok(wiring)
+}
+
+/// Whether `rotateAround` names a point: as a flag (bare, or `true`) or as
+/// the word `point`.
+pub(super) fn rotates_about_point(rotate_around: &str) -> bool {
+    let r = rotate_around.trim();
+    r.is_empty() || r.eq_ignore_ascii_case("true") || r == "point"
+}
+
+/// What a rigid or similar shape turns and scales about: the vertex
+/// `rotationVertex` (1-based, 1 when it is no count), the point
+/// `rotationCenter` where one is given, else its centroid.
+pub(super) fn pivot(rotate_around: &str, rotation_vertex: f64, has_point: bool) -> Pivot {
+    match rotate_around.trim() {
+        "vertex" => {
+            let k = if rotation_vertex.is_finite() && rotation_vertex >= 1.0 {
+                rotation_vertex as usize
+            } else {
+                1
+            };
+            Pivot::Vertex(byte(k.saturating_sub(1)))
+        }
+        "point" if has_point => Pivot::Point,
+        _ => Pivot::Centroid,
+    }
 }
 
 /// The third coordinates of a shape's points in space, `zs`, as one math

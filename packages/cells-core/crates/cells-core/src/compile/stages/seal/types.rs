@@ -994,9 +994,13 @@ impl<'s, 'a> Types<'s, 'a> {
         let mut cells = self.port_cells(t, e, p, check)?;
         // A math's text or LaTeX after its prop (#4417): one text, no port
         // of the table.
-        if self.seal.ar.refs[p.index()].then.is_some() {
+        if let Some(then) = self.seal.ar.refs[p.index()].then {
             if !cells.types.is_empty() {
-                cells.types = vec![PortType::Text];
+                cells.types = vec![if then.number {
+                    PortType::Math
+                } else {
+                    PortType::Text
+                }];
             }
             cells.at.clear();
             cells.shape = None;
@@ -1515,9 +1519,10 @@ impl<'s, 'a> Types<'s, 'a> {
                                 out.extend(items);
                             }
                         }
-                        Body::Plain => {
+                        Body::Plain if row.component_type.collected_through() => {
                             self.gather(t, Some(k), component_type, in_repeat, out, varies, seen);
                         }
+                        Body::Plain => {}
                     }
                 }
                 // A `$ref` child is a copy of what it names when that is a

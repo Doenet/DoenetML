@@ -552,12 +552,11 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "\\frac{1}{2}|\\frac{1}{2}|1/2|1/2|(1/2, 2)|\\frac{1}{2}" }, { name: q, shows: "\\left( \\frac{1}{2}, 2 \\right)|\\left( \\frac{1}{2}, 2 \\right)" }] }
 expectedFailures:
     cells:
-        ref: "#2987, #2989"
-        reason: "a point's coordinates are numbers, so 1/2 shows as 0.5, and a point has no latex property"
+        ref: "#2987"
+        reason: "a point's coordinates are numbers, so 1/2 shows as 0.5"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.latex"'
 ```
 
 ```yaml case

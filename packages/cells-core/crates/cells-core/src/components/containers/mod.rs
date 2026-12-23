@@ -268,6 +268,63 @@ pub(crate) mod error {
     }
 }
 
+/// `<hint>`: a container the reader opens; `open` is its own state (0 or
+/// 1), and `title` its title.
+pub(crate) mod hint {
+    use super::*;
+    use crate::compile::api::*;
+    use crate::components::ComponentType;
+
+    component! {
+        /// `<hint>`: a container the reader opens; `open` is its own state
+        /// (0 or 1).
+        tags: ["hint"],
+        flags: [container, navigation],
+        props {
+            // Its own state, from `open` as written, else closed.
+            open: by_planner { interactive, rendered },
+            // Its title as its heading shows it: its `<title>`'s text,
+            // else the host's word for a hint ("Hint"), as the current
+            // core's (#4116); made only where read (ADR 0127).
+            title: by_planner { text, derived },
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
+        }
+        // The current core's names for opening and closing it, which a
+        // `<callAction>` may name (#4367).
+        attributes { open: Value }
+        actions { revealHint: super::reveal_hint, closeHint: super::close_hint }
+        planner: Plan(plan),
+    }
+
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = |ctx: &mut PlanCtx<'_, '_>, s: &str| -> Wire {
+            Source::Leaf(Leaf::GivenText(Some(ctx.intern(s)))).into()
+        };
+        let title = if !ctx.reads_prop("title") {
+            Wire::absent()
+        } else {
+            match ctx.kept_child_text(ComponentType::Title) {
+                Some(Some(child)) => text(ctx, &child),
+                Some(None) => match ctx.kept_child(ComponentType::Title) {
+                    Some(title) => Wire::from(title.port(super::title::VALUE)),
+                    None => Wire::absent(),
+                },
+                None => {
+                    let word = ctx.host_word("hint-title").unwrap_or_else(|| "Hint".into());
+                    text(ctx, &word)
+                }
+            }
+        };
+        let attrs = Attrs::of(ctx.record());
+        let open =
+            Wire::attr(attr::open, attrs.open).unwrap_or_else(|| Wire::given_by(attr::open, 0.0));
+        wiring.set_planned(Planned { open, title });
+        Ok(wiring)
+    }
+}
+
 /// `revealHint`: opens a `<hint>`.
 fn reveal_hint(view: &crate::ActionView<'_>, _args: &[f64]) -> Vec<crate::Request> {
     vec![view.request(hint::Props::AT.open, 1.0)]
@@ -279,19 +336,6 @@ fn close_hint(view: &crate::ActionView<'_>, _args: &[f64]) -> Vec<crate::Request
 }
 
 containers! {
-    /// `<hint>`: a container the reader opens; `open` is its own state (0
-    /// or 1).
-    hint: ["hint"] with [navigation] {
-        props {
-            open: attr(0.0) { interactive, rendered },
-            // Shown or not, a display setting (ADR 0071, #2982).
-            hide: display,
-        }
-        // The current core's names for opening and closing it, which a
-        // `<callAction>` may name (#4367).
-        actions { revealHint: super::reveal_hint, closeHint: super::close_hint }
-    };
-
     /// `<option>` outside a `<select>`: an unrendered container, what an
     /// `<option copy>` in a select copies (COPIES-1.1, #3900).
     loose_option: ["option"] {

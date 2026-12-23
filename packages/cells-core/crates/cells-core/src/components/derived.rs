@@ -385,6 +385,26 @@ const NUMBER_VALUED_OPERATORS: &[ComponentType] = &[
     ComponentType::WrapNumberPeriodic,
 ];
 
+/// The inputs that take a `<shortDescription>`, whose `shortDescription`
+/// a reference reads.
+const SHORT_DESCRIBED_INPUTS: &[ComponentType] = &[
+    ComponentType::MathInput,
+    ComponentType::TextInput,
+    ComponentType::BooleanInput,
+    ComponentType::ChoiceInput,
+    ComponentType::MatrixInput,
+    ComponentType::FractionInput,
+    ComponentType::Parsons,
+    ComponentType::Matching,
+    ComponentType::CardSort,
+];
+
+/// Whether `ty` is an input whose `shortDescription` with no
+/// `<shortDescription>` child is the derived empty text.
+pub(crate) fn input_short_description(ty: ComponentType) -> bool {
+    SHORT_DESCRIBED_INPUTS.contains(&ty)
+}
+
 /// The empty text.
 const NOTHING_WRITTEN: OpSpec = OpSpec::Sym(SymKind::EmptyText);
 
@@ -1013,7 +1033,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     },
     // No `<shortDescription>` child: the empty text (ADR 0075).
     Derived {
-        of: &[ComponentType::Graph],
+        of: &[ComponentType::Graph, ComponentType::Chart],
         name: "shortDescription",
         spec: NOTHING_WRITTEN,
         args: &[],
@@ -1032,6 +1052,17 @@ pub(crate) const DERIVED: &[Derived] = &[
     // No `<shortDescription>` child: the empty text (ADR 0075).
     Derived {
         of: &[ComponentType::Video],
+        name: "shortDescription",
+        spec: NOTHING_WRITTEN,
+        args: &[],
+        echo: None,
+        up: None,
+    },
+    // An input's, with no `<shortDescription>` child: the empty text
+    // (ADR 0075), where the reader does not refuse it
+    // (`Reader::short_description_is_empty`).
+    Derived {
+        of: SHORT_DESCRIBED_INPUTS,
         name: "shortDescription",
         spec: NOTHING_WRITTEN,
         args: &[],
@@ -1150,6 +1181,15 @@ pub(crate) const DERIVED: &[Derived] = &[
         ],
         "displayDigitsForCreditAchieved",
         "3",
+    ),
+    // A function's variables as a list (`$f.variables[2]`), as the current
+    // core's `variables`: its variable, or the entries of the tuple of them
+    // a function of several takes.
+    shape_row(
+        &[ComponentType::Function, ComponentType::Derivative],
+        "variables",
+        SymKind::EntriesList,
+        &["variablesExpr"],
     ),
     echo(FUNCTIONS, "xScale", "1"),
     echo(FUNCTIONS, "yScale", "1"),

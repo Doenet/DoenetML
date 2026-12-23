@@ -1096,12 +1096,6 @@ steps:
     - { do: editMath, name: mi, value: "x", expect: { showsOf: [{ name: p, shows: "x" }] } }
     - { do: typeMath, name: mi, value: "x", expect: { showsOf: [{ name: p, shows: "2 x" }] } }
     - { do: typeMath, name: mi, value: "y+x", expect: { showsOf: [{ name: p, shows: "3 x + y" }] } }
-expectedFailures:
-    cells:
-        ref: "#4325"
-        reason: "the action runs at each edit, and three times at an entry"
-        fails:
-            - 'after a save and reload: <p>'
 ```
 
 ```yaml case
@@ -1937,14 +1931,6 @@ expect:
     shows: "1, 2 [] ＿"
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "an arity error at the input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\">$l</mathInput>"'
 ```
 
 ## Properties
@@ -2225,11 +2211,6 @@ expectedFailures:
             - "after the load: renders b: minWidth"
             - 'after the load: no error at "minWidth=\"abc\""'
             - 'after the load: no error at "minWidth=\"-5\""'
-    cells:
-        ref: "#2995"
-        reason: "an error at a size is shown as an error box beside the input"
-        fails:
-            - "after the load: shows"
 ```
 
 ### mathInput.label-position: `labelPosition` places the label before or after the box, before it by default
@@ -2247,6 +2228,7 @@ doenetML: |
     <mathInput name="mi"><label>Side <m>x</m></label></mathInput>
     <mathInput name="miS" labelPosition="start"><label>L</label></mathInput>
     <mathInput name="miE" labelPosition="End"><label>L</label></mathInput>
+    <mathInput name="mm"><label>Hello <math>a/b</math></label></mathInput>
     <p name="p">$mi.labelPosition $miS.labelPosition $miE.labelPosition</p>
 expect:
     showsOf:
@@ -2255,6 +2237,7 @@ expect:
         mi: { label: 'Side \(x\)', labelHasLatex: true, labelPosition: start }
         miS: { label: L, labelHasLatex: false, labelPosition: start }
         miE: { label: L, labelPosition: end }
+        mm: { label: 'Hello \(\frac{a}{b}\)', labelHasLatex: true, labelPosition: start }
 ```
 
 ```yaml case

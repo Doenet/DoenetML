@@ -889,12 +889,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#3441"
-        reason: "the slope from a coordinate that isn't a number is NaN"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -910,8 +904,8 @@ steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[graph: lineSegment] [3] ＿ ＿" } }
 expectedFailures:
     cells:
-        ref: "#3447"
-        reason: "an index into endpoints gives that endpoint's first coordinate, not the endpoint"
+        ref: "#3447, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a endpoint the index names nothing for shows as ( ＿, ＿ ), not ＿; and the decided i0054 info is at each reference"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[$n]"'
             - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'

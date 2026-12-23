@@ -528,12 +528,6 @@ doenetML: |
     <chart type="bar" decorative><number>1</number></chart>
 expect:
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4220"
-        reason: "decorative is refused on a chart: an error at it"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "decorative"'
 ```
 
 ```yaml case

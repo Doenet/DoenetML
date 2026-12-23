@@ -666,15 +666,6 @@ expect:
         - { ref: "$f.variables[2]", value: t }
         - { ref: $g.variable, value: x }
         - { ref: "$g.domain[1]", value: "[0,2)" }
-expectedFailures:
-    cells:
-        ref: "#2998, #3474"
-        reason: "variables and domain are unknown properties, and variable reads no value"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $f.variables[2] is"
-            - "after the load: $g.domain[1] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$f.variables"'
 ```
 
 ```yaml case

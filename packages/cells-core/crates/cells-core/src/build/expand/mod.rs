@@ -1830,7 +1830,11 @@ impl<'c> Builder<'c> {
                 // `isNumber`, #2987) shows as one.
                 let derived_boolean = prop.sel.derived().is_some()
                     && crate::components::derived::derived_boolean(prop.of, &prop.name());
+                // A text or LaTeX after the prop is a text, whatever the
+                // prop shows as (a boolean entry's `text`, #4378).
+                let then = self.compiled.plans.refs[plan.index()].then;
                 let component_type = match prop.of.shows_as(prop.sel) {
+                    _ if let Some(then) = then => then.role().ty(),
                     Some(role) => role.ty(),
                     None if boolean || derived_boolean => Role::BooleanValue.ty(),
                     None if held == ValueType::Text => Role::TextValue.ty(),
@@ -2241,7 +2245,7 @@ impl<'c> Builder<'c> {
             };
             if self.components.component_type[e.index()] == component_type {
                 out.push(e);
-            } else {
+            } else if self.components.component_type[e.index()].collected_through() {
                 self.collect_descendants(e, component_type, out);
             }
         }
@@ -2582,6 +2586,7 @@ impl<'c> Builder<'c> {
                         // compares only through the planned `Eq` of own slots.
                         if let Arg::Ref(p, _) = a
                             && self.value_type(slot) == ValueType::Text
+                            && !matches!(**spec, OpSpec::Sym(kind) if kind.reads_text())
                         {
                             return Err(Error::Unsupported(format!(
                                 "a text value (${}) used as a number",

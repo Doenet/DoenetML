@@ -1,0 +1,10 @@
+{
+    "reference/line.mdx#4e41500c92": {
+        "ref": "#3636",
+        "reason": "labelIsName lowercases a camel-case name, where the words keep their case",
+        "fails": [
+            "after the load: renders lineA: label",
+            "after the load: renders lineB: label"
+        ]
+    }
+}

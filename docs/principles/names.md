@@ -589,13 +589,6 @@ doenetML: |
     <setup><point name="P">(3,4)</point><vector name="v">(5,6)</vector><coords name="c">(1,2)</coords><math name="mt">(8,9)</math><math name="mv">⟨8,9⟩</math></setup><mathInput name="x" prefill="(1,2)"/>
     <p name="p">$P[1]|$v[2]|$c[1]|$mt[2]|$mv[1]|$x[1]</p><p name="q">$P.value[2]|$mt.value[1]|$x.value[2]</p>
 expect: { showsOf: [{ name: p, shows: '3|6|1|9|8|1' }, { name: q, shows: '4|8|2' }] }
-expectedFailures:
-    cells:
-        ref: "#4544"
-        reason: "a point has no value property"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.value[2]"'
 ```
 
 ```yaml case
@@ -690,18 +683,6 @@ steps:
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: c, shows: '1 1' }] } }
     - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: d, shows: '3 6' }] } }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a repeat over a list of points is refused"
-        fails:
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 4 (submit): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
 ```
 
 ```yaml case
@@ -2190,13 +2171,6 @@ doenetML: <repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence
 expect:
     diagnostics:
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a section number, a text, given whole to a number is not converted, so the repeat is refused"
-        fails:
-            - 'after the load: no error at "$s.sectionNumber"'
-            - "after the load: unexpected error cells-value-does-not-fit"
 ```
 
 ```yaml case
@@ -2325,11 +2299,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "the selection is refused for a count that is not fixed at load"
+        reason: "the cycle is found and marked, but the select it boxes gives no info that variants may repeat (i0023): the variants analysis reads outlining's elements, where it is a box"
         fails:
             - 'after the load: no info at "<select numToSelect=\"$s.sectionNumber\"><option><section/></option><option><p/></option></select>"'
-            - 'after the load: no error at "$s.sectionNumber"'
-            - "after the load: unexpected error cells-value-does-not-fit at \"<select numToSelect=\\\"$s.sectionNumber\\\"><option><section/"
 ```
 
 ```yaml case
@@ -2407,10 +2379,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "a collect of sections is refused, and so is a repeat's count that is a section's number, a text"
+        reason: "a collect of sections is refused"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence name=\"r\"'
             - "after the load: unexpected error cells-bad-collect-type at \"componentType=\\\"section\\\"\""
 ```
 
@@ -2423,13 +2394,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $b.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "a repeat's count that is a problem's number, a text, is refused"
-        fails:
-            - 'after the load: no error at "$b.sectionNumber"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence to=\"$b.sectionNumber\">'
 ```
 
 ```yaml case
@@ -2446,11 +2410,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "the selection is refused for a count that is not fixed at load"
+        reason: "the cycle is found and marked, but the select it boxes gives no info that variants may repeat (i0023): the variants analysis reads outlining's elements, where it is a box"
         fails:
             - 'after the load: no info at "<select numToSelect=\"$s.ownNumber\"><option><section/></option><option><section/></option></select>"'
-            - 'after the load: no error at "$s.ownNumber"'
-            - 'after the load: unexpected error cells-choice-domain at "<select numToSelect=\"$s.ownNumber\">'
 ```
 
 ```yaml case
@@ -2466,8 +2428,8 @@ expect:
         - { level: error, marks: $s.ownNumber, code: doenet-e0005 }
 expectedFailures:
     cells:
-        ref: "#4346"
-        reason: "a repeat over two references is refused"
+        ref: "ADR 0012 (amended 2026-12-23)"
+        reason: "accepted divergence: the repeat's count is two whatever the number is, so no loop is reported; only a count that reads a number it decides is a cycle (ADR 0012, amendment of 2026-12-23)"
         fails:
             - 'after the load: no error at "$s.ownNumber"'
 ```
@@ -2612,7 +2574,7 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
     cells:
-        ref: "#1499"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "an index past the end, decided by a value, has no info"
         fails:
             - 'after the load: no info at "$l[4]"'

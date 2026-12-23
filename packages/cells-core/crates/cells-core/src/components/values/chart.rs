@@ -9,6 +9,7 @@
 use super::plan_list;
 use crate::compile::api::*;
 use crate::components::ComponentType;
+use crate::components::containers::media::{MEDIUM, layout_following};
 use crate::components::define::*;
 use crate::error::Result;
 use crate::program::{OpSpec, VecOp};
@@ -38,6 +39,10 @@ component! {
         barWidth: by_planner { derived },
         // Its last `<title>` child's text, else empty.
         title: by_planner { text, derived },
+        // Its size preset and its width in pixels, as a graph's (the
+        // current core's `componentSize`); made only where read (ADR 0127).
+        size: by_planner { derived },
+        width: by_planner { derived },
         hide: display,
         // Attributes read back as the current core shows them (ADR 0124).
         closed: echo_choice(&["left", "right"]),
@@ -56,8 +61,13 @@ component! {
         item: value,
         values: value of Number, entries: children,
     }
+    // Read by the current core's drawing, which the cells core has no
+    // renderer for (#2866).
+    presentation { closed, layout, showBorder, displayMode, horizontalAlign, decorative }
     attributes {
         r#type: Text,
+        size: ChoiceOrRef(MEDIUM),
+        width: LengthOrRef,
         aspectRatio: Value,
         barWidth: Value,
         // Read by the current core's drawing alone.
@@ -204,7 +214,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             },
         },
     };
+    let (size, width) = if ctx.reads_prop("size") || ctx.reads_prop("width") {
+        let l = layout_following(
+            ctx,
+            &mut wiring,
+            attrs.size,
+            attrs.width,
+            attr::size,
+            MEDIUM,
+        )?;
+        (l.size, l.width)
+    } else {
+        (Wire::absent(), Wire::absent())
+    };
     wiring.set_planned(Planned {
+        size,
+        width,
         r#type,
         numSeries: Wire::constant(1.0),
         aspectRatio: aspect_ratio,

@@ -2,6 +2,6 @@ a polyline holds the vertices given, and its length is its edges': cells 29 · e
 vertices that are points move the points: cells 32 · essential 10 · constant 20 · instrs 1 · components 5
 over a repeat's points: one vertex per iteration, rebuilt with the count (ADR 0075): cells 38 · essential 8 · constant 23 · instrs 5 · components 22
 an extend of one, and a clone in a copied graph, follow it (ADR 0075): cells 41 · essential 11 · constant 24 · instrs 4 · components 25
-a repeat of anything but one point per iteration is no structural sequence of points: cells 31 · essential 8 · constant 23 · instrs 0 · components 10
+a repeat of anything but one point per iteration is no structural sequence of points: cells 33 · essential 10 · constant 21 · instrs 2 · components 10
 vertices of vector arithmetic; a whole drag one shift cannot make is dropped: cells 32 · essential 8 · constant 20 · instrs 3 · components 4
 a whole drag moves every vertex: cells 29 · essential 10 · constant 17 · instrs 1 · components 3

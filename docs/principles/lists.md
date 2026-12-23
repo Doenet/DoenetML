@@ -342,13 +342,6 @@ expectedFailures:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
             - 'unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
-    cells:
-        ref: "#3893"
-        reason: "an extend of a <select> is refused (cells-banned)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'unexpected error cells-banned at "<select extend=\"$s\" displayWithCommas=\"false\"/>"'
 ```
 
 ```yaml case
@@ -367,14 +360,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'no warning at "asList=\"false\""'
-    cells:
-        ref: "#3893"
-        reason: "an extend of a <select> is refused (cells-banned)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'no warning at "asList=\"false\""'
-            - 'unexpected error cells-banned at "<select extend=\"$s\" asList=\"false\"/>"'
 ```
 
 ```yaml case
@@ -1176,21 +1161,12 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 1, 3 x 1:1, 2:3|2 1, 2 3|1, 3, x" } }
 expectedFailures:
     cells:
-        ref: "#4176, #3822"
-        reason: "a sequence whose length a value gives among the items is an error, and a repeat over the operator is refused"
+        ref: "#4176"
+        reason: "a collect of maths in the section gathers the math but not the list operator's results"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\" indexName=\"i\"><text>$'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\"><math>2$c</math></repeat>"'
             - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\" indexName=\"i\"><text>$'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\"><math>2$c</math></repeat>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\" indexName=\"i\"><text>$'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\"><math>2$c</math></repeat>"'
             - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\" indexName=\"i\"><text>$'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\"><math>2$c</math></repeat>"'
 ```
 
 ```yaml case
@@ -1738,13 +1714,6 @@ expectedFailures:
         reason: "the error shows no box"
         fails:
             - "after the load: r shows"
-    cells:
-        ref: "#4378"
-        reason: "a property after an index into the list is refused (cells-path-too-deep): an error with a box"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[2].latex"'
 ```
 
 ```yaml case
@@ -2292,13 +2261,6 @@ expectedFailures:
 name: an entry's text is the entry's
 doenetML: <list name="bl" type="boolean">true true false</list><p><text>$bl</text>|$bl[3].text</p>
 expect: { shows: "true, true, false true, true, false|false" }
-expectedFailures:
-    cells:
-        ref: "#4378"
-        reason: "a property after an index is refused as too deep"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$bl[3].text"'
 ```
 
 ```yaml case
@@ -4889,8 +4851,8 @@ expectedFailures:
             - 'after the load: no warning at "$emptyN"'
             - 'after the load: no warning at "<sum>$empty</sum>"'
     cells:
-        ref: "#3984, #4458, #4235"
-        reason: "the empty target gives one 0, which a math, a number and a sum read as one value with no warning"
+        ref: "#4563, #4458"
+        reason: "a text holding the empty results shows ＿, not nothing, and a number reading them has no warning (the math, the sum and the list are right)"
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "$emptyN"'
@@ -8224,13 +8186,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015, #4278"
-        reason: "a reference to a collect is refused, and a choice counts the hidden entry"
+        reason: "a reference to a collect has no value a text can show, and a list's text keeps an entry hidden by a hide that is a reference"
         fails:
-            - 'after the load: $c2.text is'
-            - 'after step 1 (setBoolean): $c1.text is'
-            - 'after step 1 (setBoolean): $c2.text is'
-            - 'after step 1 (setBoolean): $c4.text is'
+            - 'after the load: $c2.text is ["＿"], expected "y"'
             - 'after the load: unexpected warning doenet-w0203 at "$cr"'
+            - 'after step 1 (setBoolean): $c1.text is ["a, b"], expected "b"'
+            - 'after step 1 (setBoolean): $c2.text is ["＿"], expected "y"'
             - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$cr"'
             - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "$cr"'
 ```
@@ -8555,12 +8516,6 @@ doenetML: |
 expect: { shows: "[false] 1, 2, 3, 4 1 2 3 4 (1, 2, 3, 4)" }
 steps:
     - { do: setBoolean, name: h, value: true, expect: { shows: "[true] 1, 3 1 2 3 4 (1, 2, 3, 4)" } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide on a group is unsupported, so the hidden items are drawn"
-        fails:
-            - 'after step 1 (setBoolean): shows'
 ```
 
 ```yaml case

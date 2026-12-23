@@ -39,7 +39,7 @@ type ValueData = {
 
 /** JSXGraph's `anchorX` and `anchorY` for where a value sits against its
  * anchor, as the current core's renderers place it. */
-const POSITIONS: Record<string, [string, string]> = {
+export const POSITIONS: Record<string, [string, string]> = {
     upperright: ["left", "bottom"],
     upperleft: ["right", "bottom"],
     lowerright: ["left", "top"],

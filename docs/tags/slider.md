@@ -880,11 +880,6 @@ expectedFailures:
         reason: "the name is shown in lowercase"
         fails:
             - "after the load: renders mySlider: label"
-    cells:
-        ref: "#4350"
-        reason: "the name is shown in lowercase"
-        fails:
-            - "after the load: renders mySlider: label"
 ```
 
 ```yaml case

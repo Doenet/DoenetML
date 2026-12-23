@@ -62,7 +62,9 @@ component! {
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
         addControls: echo_choice(&["displacement", "headandtail=headAndTail", "headonly=headOnly", "tailonly=tailOnly", "none", "true", "false"]),
-        displayWithAngleBrackets: echo("false"),
+        // Whether it shows as ⟨1, 2⟩, a 0/1 cell that may be bound
+        // (#3428).
+        displayWithAngleBrackets: by_planner { boolean },
         showCoordsWhenDragging: echo("true"),
         controlOrder: echo("0"),
     }
@@ -107,6 +109,7 @@ component! {
         draggable: Flag(true),
         headDraggable: OptFlag,
         tailDraggable: OptFlag,
+        displayWithAngleBrackets: Flag(false),
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -117,6 +120,15 @@ component! {
     }
     children: Math,
     planner: Plan(plan),
+}
+
+/// Whether it shows in angle brackets: its `displayWithAngleBrackets`,
+/// which may be bound (#3428).
+fn angle_brackets(ctx: &PlanCtx<'_, '_>) -> Wire {
+    Wire::scalar(
+        Attrs::of(ctx.record()).displayWithAngleBrackets,
+        GivenId::Attr(attr::displayWithAngleBrackets, 0),
+    )
 }
 
 /// Plans a vector from any two of `tail`, `head` and `displacement` (or
@@ -399,7 +411,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             warn_mismatch(ctx, first, &written, first_count, second, second_count);
         }
         let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
+        let angle_brackets = angle_brackets(ctx);
         wiring.set_planned(Planned {
+            displayWithAngleBrackets: angle_brackets,
             tailX: Wire::missing(),
             tailY: Wire::missing(),
             headX: Wire::missing(),
@@ -469,7 +483,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     );
     let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
     let num_dims = num_dimensions(&mut wiring, 2, blank);
+    let angle_brackets = angle_brackets(ctx);
     wiring.set_planned(Planned {
+        displayWithAngleBrackets: angle_brackets,
         tailX: tx,
         tailY: ty,
         headX: hx,
@@ -662,7 +678,9 @@ fn plan_dims(
     let [x, y, z] = coords(&offset);
     let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
     let num_dims = num_dimensions(&mut wiring, n, blank);
+    let angle_brackets = angle_brackets(ctx);
     wiring.set_planned(Planned {
+        displayWithAngleBrackets: angle_brackets,
         tailX: tx,
         tailY: ty,
         headX: hx,
