@@ -462,8 +462,29 @@ impl<'c> Stamp<'c> {
                     None => return (vec![None], label),
                 }
             }
+            // A matrix's rows or columns with two indices: the entry of the
+            // matrix itself they name.
+            let entries = self.c.plans.refs[p.index()].entries.clone();
+            if let Some(cols) = crate::components::derived::matrix_line(op)
+                && let [a, b] = &entries[..]
+            {
+                let (mut nodes, mut label) = (vec![Some(inputs[0])], label);
+                for entry in if cols { [b, a] } else { [a, b] } {
+                    (nodes, label) = self.entry_of(&nodes, entry, label, t);
+                    self.walking = p;
+                }
+                return (nodes, label);
+            }
             let spec = crate::components::derived::DERIVED[op as usize].spec;
             let node = self.op(t, spec, inputs);
+            if crate::components::derived::matrix_line(op).is_some() {
+                let (mut nodes, mut label) = (vec![Some(node)], label);
+                for entry in &entries {
+                    (nodes, label) = self.entry_of(&nodes, entry, label, t);
+                    self.walking = p;
+                }
+                return (nodes, label);
+            }
             return (vec![Some(node)], label);
         }
         let entries = &self.c.plans.refs[p.index()].entries;

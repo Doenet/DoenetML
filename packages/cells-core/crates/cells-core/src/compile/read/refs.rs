@@ -1493,7 +1493,16 @@ impl<'a> SourceReader<'a> {
                             // the value a one-cell prop holds, entry then entry
                             // (ADR 0041, decision 2: a sequence with no cap stays
                             // inside the handle; a number is a sequence of one).
-                            if let Some(one @ PropSel::At(PropAt::Position(_))) = sel
+                            // A matrix's `rows[2]`, `columns[2][1]`, derived
+                            // (CORE-REQUESTS row 73), the same.
+                            let in_handle = |s: PropSel| match s {
+                                PropSel::At(PropAt::Position(_)) => true,
+                                PropSel::Derived { op, .. } => {
+                                    crate::components::derived::matrix_line(op).is_some()
+                                }
+                                _ => false,
+                            };
+                            if let Some(one) = sel.filter(|&s| in_handle(s))
                                 && d.part_indices(part).next().is_some()
                             {
                                 if i + 1 != parts.len() {
