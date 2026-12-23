@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 53,
-            "computed": 241,
+            "computed": 237,
             "meta": 6,
             "style": 9
         },
-        "missing_properties": 309,
+        "missing_properties": 305,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 540,
+        "refused_attributes": 536,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -416,7 +416,7 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": ["hideOffGraphIndicator", "parMax", "parMin"]
+                "computed": ["parMax", "parMin"]
             },
             "properties": 43,
             "refused": [
@@ -431,7 +431,6 @@
                 "showCoordsWhenDragging",
                 "nearestPointAsCurve",
                 "addControls",
-                "hideOffGraphIndicator",
                 "controlOrder"
             ]
         },
@@ -842,7 +841,6 @@
             "attributes": 30,
             "missing": {
                 "computed": [
-                    "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
                     "numDimensionsForConstraints",
@@ -850,13 +848,7 @@
                 ]
             },
             "properties": 40,
-            "refused": [
-                "disabled",
-                "z",
-                "addControls",
-                "hideOffGraphIndicator",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "z", "addControls", "controlOrder"]
         },
         "equilibriumCurve": {
             "attribute_errors": [
@@ -905,7 +897,6 @@
             "attributes": 30,
             "missing": {
                 "computed": [
-                    "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
                     "numDimensionsForConstraints",
@@ -913,13 +904,7 @@
                 ]
             },
             "properties": 40,
-            "refused": [
-                "disabled",
-                "z",
-                "addControls",
-                "hideOffGraphIndicator",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "z", "addControls", "controlOrder"]
         },
         "evaluate": {
             "attributes": 32,
@@ -1736,18 +1721,10 @@
         "point": {
             "attributes": 29,
             "missing": {
-                "computed": [
-                    "hideOffGraphIndicator",
-                    "numDimensionsForConstraints"
-                ]
+                "computed": ["numDimensionsForConstraints"]
             },
             "properties": 38,
-            "refused": [
-                "disabled",
-                "addControls",
-                "hideOffGraphIndicator",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "addControls", "controlOrder"]
         },
         "polygon": {
             "attribute_errors": [

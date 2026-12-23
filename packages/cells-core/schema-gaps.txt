@@ -45,7 +45,6 @@
 *@extrapolateForward               #2866
 *@feedbackCodes                    #2866
 *@feedbackText                     #2866
-*@hideOffGraphIndicator            #2866
 *@hideOffGraphIndicators           #2866
 *@includeErrorInNumberExponents    #2866
 *@isLatex                          #2866
@@ -111,7 +110,6 @@
 *.gapWidth                         #2866
 *.hasAuthorAnnotations             #2866
 *.hiddenControls                   #2866
-*.hideOffGraphIndicator            #2866
 *.includeGridlines                 #2866
 *.items                            #2866
 *.list                             #2866

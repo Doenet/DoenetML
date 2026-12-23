@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   309 | 6164 |    5% |
+| properties missing                                  |   305 | 6164 |    5% |
 | … attribute echo                                    |    53 |      |       |
-| … computed                                          |   241 |      |       |
+| … computed                                          |   237 |      |       |
 | … meta                                              |     6 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   540 | 4863 |   11% |
+| attributes refused                                  |   536 | 4863 |   11% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -68,7 +68,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `chart`                          |         12/38 |    0 |     0 |    0 |       12 |         10/27 |
 | `choice`                         |          1/15 |    0 |     0 |    1 |        0 |          0/10 |
 | `choiceInput`                    |          0/29 |    0 |     0 |    0 |        0 |          0/17 |
-| `circle`                         |          3/43 |    0 |     0 |    0 |        3 |         13/38 |
+| `circle`                         |          2/43 |    0 |     0 |    0 |        2 |         12/38 |
 | `clampFunction`                  |         25/54 |    0 |     2 |    0 |       23 |         17/35 |
 | `clampNumber`                    |          5/52 |    0 |     0 |    2 |        3 |         11/30 |
 | `cobwebPolyline`                 |          5/46 |    0 |     0 |    0 |        5 |         14/40 |
@@ -104,10 +104,10 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `electronConfiguration`          |          5/50 |    1 |     0 |    2 |        2 |         10/28 |
 | `ellipsis`                       |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
 | `em`                             |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `endpoint`                       |          5/40 |    0 |     0 |    0 |        5 |          5/30 |
+| `endpoint`                       |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
 | `equilibriumCurve`               |         11/49 |    0 |     0 |    0 |       11 |          6/35 |
 | `equilibriumLine`                |          3/38 |    0 |     0 |    0 |        3 |          1/26 |
-| `equilibriumPoint`               |          5/40 |    0 |     0 |    0 |        5 |          5/30 |
+| `equilibriumPoint`               |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
 | `evaluate`                       |          3/53 |    0 |     0 |    2 |        1 |         10/32 |
 | `example`                        |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `exercise`                       |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
@@ -202,7 +202,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `piecewiseFunction`              |         13/51 |    0 |     2 |    0 |       11 |          6/27 |
 | `pile`                           |           0/3 |    0 |     0 |    0 |        0 |           0/8 |
 | `pluralize`                      |          0/27 |    0 |     0 |    0 |        0 |          2/13 |
-| `point`                          |          2/38 |    0 |     0 |    0 |        2 |          4/29 |
+| `point`                          |          1/38 |    0 |     0 |    0 |        1 |          3/29 |
 | `polygon`                        |          0/40 |    0 |     0 |    0 |        0 |          4/38 |
 | `polyline`                       |          0/33 |    0 |     0 |    0 |        0 |          2/32 |
 | `pre`                            |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
