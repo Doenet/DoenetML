@@ -327,8 +327,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .unwrap_or_else(|| vec![ListEntry::Ref(p)]);
         // A `<sequence>` takes no entries from a list input bound to it
         // whole, though each entry takes a write where `fixed="false"`:
-        // typing snaps back, with no warning, as in the current core
-        // (INTERACTION-1.7).
+        // typing snaps back, with a warning at the binding, which can
+        // never write (INTERACTION-1.7, #3178).
         let sequence = ctx.reference_type(p).ok().flatten() == Some(ComponentType::Sequence);
         let expr = if sequence {
             use crate::components::values::list::{Joined, joined_op};
@@ -819,6 +819,10 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         prefill: Wire::absent(),
     });
 }
+
+/// The position of `prefillLatex` among its attributes: the element a
+/// reference there names, which the view reads (`Document::linked`).
+pub(crate) const PREFILL_LATEX: u16 = attr::prefillLatex.index() as u16;
 
 /// The expression of an input that follows its `prefill` until a value is
 /// written to it (ADR 0012, amended): the prefill until then, else what

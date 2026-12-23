@@ -52,6 +52,10 @@ component! {
         symbolic: by_planner,
         numInputs: by_planner,
         numOutputs: by_planner,
+        // Attributes read back as the current core shows them (ADR 0124).
+        applyStyleToLabel: echo("false"),
+        // Its label as text (INHERITANCE-1.9), as a `<function>`'s.
+        label: display { text },
         // How its numbers show (ADR 0058), as the current core's (#2866).
         displayDigits: display,
         displayDecimals: display,
@@ -59,6 +63,12 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
     }
+    // `$f.formula`: its expression, as the current core names it.
+    alternate_names {
+        formula: expr,
+    }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth, applyStyleToLabel }
     // A point constrained to it rides its graph, as one constrained to a
     // `<function>` does.
     constrain_target { function: expr }

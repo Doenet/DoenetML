@@ -234,7 +234,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3915"
-        reason: "a sampler has no means, standardDeviations, variances or weights property: an error at each reference"
+        reason: "weights not written show nothing, not their default list, 1"
         fails:
             - "after the load: shows"
 ```

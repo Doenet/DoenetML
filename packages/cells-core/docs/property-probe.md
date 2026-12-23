@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   356 | 6164 |    6% |
-| … attribute echo                                    |    76 |      |       |
-| … computed                                          |   262 |      |       |
-| … meta                                              |     9 |      |       |
+| properties missing                                  |   347 | 6164 |    6% |
+| … attribute echo                                    |    74 |      |       |
+| … computed                                          |   258 |      |       |
+| … meta                                              |     6 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   572 | 4863 |   12% |
+| attributes refused                                  |   560 | 4863 |   12% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -55,7 +55,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `booleanInput`                   |          0/20 |    0 |     0 |    0 |        0 |          0/15 |
 | `br`                             |           0/7 |    0 |     0 |    0 |        0 |           1/6 |
 | `c`                              |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `callAction`                     |          2/13 |    1 |     0 |    0 |        1 |          3/18 |
+| `callAction`                     |          0/13 |    0 |     0 |    0 |        0 |          0/18 |
 | `caption`                        |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `card`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `cardSort`                       |          1/37 |    0 |     0 |    0 |        1 |          2/22 |
@@ -67,7 +67,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `cellBlock`                      |           0/9 |    0 |     0 |    0 |        0 |           0/8 |
 | `chart`                          |         12/38 |    0 |     0 |    0 |       12 |         10/27 |
 | `choice`                         |          1/15 |    0 |     0 |    1 |        0 |          0/10 |
-| `choiceInput`                    |          1/29 |    0 |     0 |    0 |        1 |          0/17 |
+| `choiceInput`                    |          0/29 |    0 |     0 |    0 |        0 |          0/17 |
 | `circle`                         |          3/43 |    0 |     0 |    0 |        3 |         13/38 |
 | `clampFunction`                  |         27/54 |    0 |     2 |    0 |       25 |         20/35 |
 | `clampNumber`                    |          5/52 |    0 |     0 |    2 |        3 |         11/30 |
@@ -119,7 +119,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `figure`                         |          0/10 |    0 |     0 |    0 |        0 |           0/8 |
 | `floor`                          |          2/50 |    0 |     0 |    2 |        0 |          4/28 |
 | `footnote`                       |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
-| `fractionInput`                  |          5/31 |    0 |     0 |    3 |        2 |          5/23 |
+| `fractionInput`                  |          3/31 |    0 |     0 |    1 |        2 |          4/23 |
 | `function`                       |         11/52 |    0 |     0 |    0 |       11 |          3/33 |
 | `functionIterates`               |          1/18 |    0 |     0 |    0 |        1 |          4/14 |
 | `gcd`                            |          2/52 |    0 |     0 |    2 |        0 |          5/30 |
@@ -163,7 +163,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `math`                           |          0/50 |    0 |     0 |    0 |        0 |          1/29 |
 | `mathInput`                      |          4/53 |    0 |     0 |    4 |        0 |          0/33 |
 | `matrix`                         |          6/50 |    0 |     0 |    2 |        4 |         11/31 |
-| `matrixInput`                    |          4/34 |    0 |     0 |    1 |        3 |          4/26 |
+| `matrixInput`                    |          4/34 |    0 |     0 |    1 |        3 |          3/26 |
 | `max`                            |          2/52 |    0 |     0 |    2 |        0 |          5/30 |
 | `md`                             |          0/16 |    0 |     0 |    0 |        0 |          0/10 |
 | `mdash`                          |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
@@ -282,12 +282,12 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `theorem`                        |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `title`                          |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
 | `triangle`                       |          0/40 |    0 |     0 |    0 |        0 |          4/38 |
-| `triggerSet`                     |          2/12 |    1 |     0 |    0 |        1 |          3/14 |
+| `triggerSet`                     |          0/12 |    0 |     0 |    0 |        0 |          0/14 |
 | `ul`                             |          0/19 |    0 |     0 |    0 |        0 |          0/17 |
-| `updateValue`                    |          2/13 |    1 |     0 |    0 |        1 |          3/16 |
+| `updateValue`                    |          0/13 |    0 |     0 |    0 |        0 |          0/16 |
 | `variance`                       |          2/53 |    0 |     0 |    2 |        0 |          5/31 |
 | `variantControl`                 |           0/7 |    0 |     0 |    0 |        0 |          1/12 |
-| `vector`                         |          0/40 |    0 |     0 |    0 |        0 |          4/32 |
+| `vector`                         |          0/40 |    0 |     0 |    0 |        0 |          3/32 |
 | `vectorField`                    |          0/17 |    0 |     0 |    0 |        0 |          1/17 |
 | `video`                          |          1/20 |    0 |     0 |    0 |        1 |          2/13 |
 | `when`                           |          1/24 |    0 |     0 |    0 |        1 |          3/19 |

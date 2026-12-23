@@ -70,9 +70,19 @@ impl SlotCells {
             // in a sticky group is in a rendered one.
             let sticky =
                 ty.is_sticky_group() || (in_sticky[c.index()] && ty.sticky_layout().is_some());
+            // Where a drawn value sits against its anchor, given by a value
+            // (`define`'s walk).
+            let position = ty.prop_index("positionFromAnchor").filter(|&pi| {
+                pi < np && rendered[c.index()] && {
+                    let slot = x.slots().slot(c, pi);
+                    slot.index() < x.sources.len()
+                        && !matches!(x.sources[slot.index()], BuiltSource::Const(_))
+                }
+            });
             for pi in 0..np {
                 if sticky
                     || ty.is_root_prop(np, pi)
+                    || position == Some(pi)
                     || (rendered[c.index()] && ty.is_rendered_prop(np, pi))
                     || (as_value[c.index()] && ty.is_value_prop(pi))
                 {

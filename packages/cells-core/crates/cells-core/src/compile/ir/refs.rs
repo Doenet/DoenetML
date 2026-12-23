@@ -260,6 +260,13 @@ impl RefPlan {
         }
     }
 
+    /// Whether the compile made and spelled the plan, as it reads a
+    /// display setting from a sole child (`ref_setting`): not a
+    /// reference an author wrote.
+    pub(crate) fn is_spelled(&self) -> bool {
+        matches!(self.display, RefDisplay::Spelled(_))
+    }
+
     /// Whether the plan names nothing (an unknown name or prop, ADR
     /// 0046): an `extend` of it extends nothing (ADR 0073).
     pub(crate) fn names_nothing(&self) -> bool {
