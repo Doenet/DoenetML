@@ -329,6 +329,11 @@ pub(crate) const COL: ComponentDef = col::DEFINITION;
 /// reference in it is refused where it would do nothing.
 pub(crate) fn literal_layout(component_type: ComponentType, attr: &str) -> bool {
     use ComponentType as C;
+    // A cell's `prefill` is its text when it holds nothing, a text
+    // attribute as the current core's, references and all.
+    if component_type == C::Cell && attr.eq_ignore_ascii_case("prefill") {
+        return false;
+    }
     matches!(
         component_type,
         C::SideBySide | C::SbsGroup | C::Tabular | C::Row | C::Col | C::Cell

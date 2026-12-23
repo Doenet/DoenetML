@@ -90,7 +90,7 @@ spec! {
     case "presentation it reads as the current core does" {
         doenet r#"<codeEditor name="ce" resultsLocation="End" initialOpenTab="bogus" width="50%" height="200px" showResults readOnly />"#;
         expect { "ce.resultsLocation" = "end", "ce.initialOpenTab" = "first" }
-        diagnostics["cells-invalid-attribute-value"]
+        diagnostics["cells-bad-keyword"]
     }
 
     case "a name in its content names nothing in the document" {

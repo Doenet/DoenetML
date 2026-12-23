@@ -26,6 +26,13 @@
 //! needs no baseline at all: a tick above n^1.15, or a load above its
 //! limit in the budgets, fails.
 //!
+//! The counts are recorded from the build CI checks them with, which
+//! `scripts/perf-gate.sh` makes: a release build with
+//! `CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+//! CARGO_PROFILE_RELEASE_DEBUG=0`. The workspace's own release profile
+//! (fat link-time optimization, one codegen unit) gives counts a few
+//! percent off, so never record them from it.
+//!
 //!   perf_gate --counts=<out.json | dir/>
 //!   perf_gate --check-counts=<baseline.json | dir/> [--counts=<out.json | dir/>]
 //!
@@ -437,10 +444,14 @@ fn check_counts(now: &Value, base: &Value) {
         "Cells core: exact counts",
         &table,
         &fails,
-        "These counts are the same on every run of the same code and toolchain. A change that \
-         moves one, up or down, updates `crates/cells-gate/perf-gate-counts/` in the same \
-         PR (`perf_gate --counts=crates/cells-gate/perf-gate-counts/`), where review sees \
-         the difference.",
+        "These counts are the same on every run of the same code, toolchain and build \
+         profile; another build (fat link-time optimization, other codegen units) moves \
+         them by a few percent. A change that moves one, up or down, updates \
+         `crates/cells-gate/perf-gate-counts/` in the same PR, recorded from CI's build: \
+         `CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+         CARGO_PROFILE_RELEASE_DEBUG=0 cargo run --release -p cells-gate --bin perf_gate -- \
+         --counts=crates/cells-gate/perf-gate-counts/` (as `scripts/perf-gate.sh` builds it), \
+         where review sees the difference.",
     );
 }
 

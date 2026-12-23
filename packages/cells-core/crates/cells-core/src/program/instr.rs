@@ -1405,7 +1405,7 @@ pub struct Operands {
     pub syms: Vec<SymEntry>,
     /// The distinct vector operators, by [`VecIdx`].
     pub vecs: Vec<VecOp>,
-    vec_ids: std::collections::HashMap<VecOp, VecIdx>,
+    vec_ids: crate::fx::HashMap<VecOp, VecIdx>,
     /// How many memo entries the symbolic instructions take in all.
     pub memo_len: usize,
 }

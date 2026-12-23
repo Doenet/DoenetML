@@ -239,11 +239,22 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     // Why the LaTeX typed did not parse, shown in its preview
     // (CORE-REQUESTS row 37).
-    let error = typing
-        .as_ref()
-        .filter(|t| t.handle.is_nan())
-        .and_then(|t| t.error.clone());
-    let raw = typing.map_or_else(|| latex.clone(), |t| t.latex);
+    let error = typing.as_ref().and_then(|t| t.error.clone());
+    // With nothing being typed, the LaTeX typed last, which the input
+    // saves, while its value is still the edit it was typed as: after a
+    // reload too, the field as the student typed it (CORE-REQUESTS row
+    // 92). Once its value changes otherwise, the value's own LaTeX.
+    let mut saved = || {
+        let edit = prop_cell(r.doc, c, "immediateEdit").map(|k| r.cell(k))?;
+        let typed = (!handle.is_nan() && edit.to_bits() == handle.to_bits())
+            .then(|| r.text(c, "typedLatex"))?;
+        (!typed.is_empty()).then_some(typed)
+    };
+    let raw = match typing {
+        Some(t) => t.latex,
+        None if prefill_latex.is_none() => saved().unwrap_or_else(|| latex.clone()),
+        None => latex.clone(),
+    };
     let mut out = props([
         ("text", text.into()),
         ("latex", latex.clone().into()),
@@ -269,6 +280,18 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     out.insert("showPreview".into(), preview.into());
     if preview {
+        // A `prefillLatex` shown as written is read for one too, as what
+        // is typed is.
+        let error = error.or_else(|| {
+            prefill_latex
+                .as_deref()
+                .and_then(|l| r.doc.math_latex_error_for(c, l))
+        });
+        // What it shows for an input that does not parse is the blank its
+        // value is, not the LaTeX written, as the current core's.
+        if error.is_some() && prefill_latex.is_some() {
+            out.insert("immediateValueLatex".into(), "\u{ff3f}".into());
+        }
         out.insert(
             "errorMessageRawRenderer".into(),
             error.map_or(Value::Null, Value::from),

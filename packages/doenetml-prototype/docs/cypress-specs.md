@@ -441,9 +441,9 @@ reload/host cases, which move to family 7.
      15 pass, its skipped theorem case kept skipped as in the original; the two
      postponeRendering cases aren't ported, an accepted difference: the cells core renders
      at load, so there's no Initializing state) and
-     `prototype/labelTag.cy.js` (`tagSpecific/label.cy.js`, 4 of 6). Known failures: in
+     `prototype/labelTag.cy.js` (`tagSpecific/label.cy.js`, 5 of 6). Known failures: in
      sectioning, the `boxed` prop and a ref to an untitled section (CORE-REQUESTS
-     rows 105 and 107); in label, the core's view gives a matrixInput's label markup generated ids (H sending L a row) and a copy of a
+     rows 105 and 107); in label, a copy of a
      label loses its markup (sent to L).
    - **Ported** whole after all: `prototype/tabularTag.cy.js` (`tagSpecific/tabular.cy.js`,
      the cell padding, all 5 pass) and `prototype/mathdisplayTag.cy.js`

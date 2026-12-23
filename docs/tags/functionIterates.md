@@ -667,11 +667,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "numIterates=\"abc\""'
-    cells:
-        ref: "#4299, #3075"
-        reason: "an error at the whole tag, and one blank iterate"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

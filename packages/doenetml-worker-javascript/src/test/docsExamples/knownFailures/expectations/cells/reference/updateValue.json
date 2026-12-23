@@ -7,14 +7,6 @@
             "after step 2 (click): p shows"
         ]
     },
-    "reference/updateValue.mdx#21a22ebcd7": {
-        "ref": "#3940",
-        "reason": "a warning (w0223) that the target can't take the value, not the info",
-        "fails": [
-            "after step 3 (click): no info at \"<updateValue name=\\\"uv\\\"",
-            "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uv\\\""
-        ]
-    },
     "reference/updateValue.mdx#60dbc1e541": {
         "ref": "#4102",
         "reason": "a line's equation has no value, and the updateValue warns that it can never take a change",
@@ -32,8 +24,8 @@
             "after the load: unexpected error cells-unknown-prop",
             "after step 1 (click): $circ.styleNumber is",
             "after step 1 (click): $uv.disabled is",
-            "after step 1 (click): unexpected warning doenet-w0223",
-            "after step 1 (click): unexpected error cells-unknown-prop"
+            "after step 1 (click): unexpected error cells-unknown-prop",
+            "unexpected info doenet-w0223 at \"<updateValue \\n  name=\\\"uv\\\"\\n  target=\\\"$circ.styleNumber\\\" \\n  newValue=\\\"2\\\" \\n  disabled=\\\"$circ.styleNumber = 2\\\"\\n>\\n  <label>Change color</label>\\n</updateValue>\""
         ]
     },
     "reference/updateValue.mdx#92ccc1fb8c": {
@@ -43,8 +35,8 @@
             "after the load: $p.styleNumber is",
             "after the load: unexpected error cells-unknown-prop",
             "after step 1 (click): $p.styleNumber is",
-            "after step 1 (click): unexpected warning doenet-w0223",
-            "after step 1 (click): unexpected error cells-unknown-prop"
+            "after step 1 (click): unexpected error cells-unknown-prop",
+            "unexpected info doenet-w0223 at \"<updateValue \\n  name=\\\"movePoint\\\" \\n  target=\\\"$p\\\" \\n  newValue=\\\"(5,5)\\\"\\n>\\n  <label>Move point and change color</label>\\n</updateValue>\""
         ]
     },
     "reference/updateValue.mdx#b93a82a703": {
