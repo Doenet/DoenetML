@@ -10,16 +10,12 @@ describe("Prototype Label Tag Tests", { tags: ["@group3"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#3348",
-        "the core's view gives a matrixInput's label markup generated ids, not the author's names (H is sending L a row)",
-        "markup in the labels of inputs, buttons, and sliders",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("markup in the labels of inputs, buttons, and sliders", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
   <p><booleanInput name="bi"><label>Keep <delete name="d1">A</delete> <insert name="i1">B</insert></label></booleanInput></p>
   <p><textInput name="ti"><label>Text <em name="em1">C</em></label></textInput></p>
   <p><mathInput name="mi"><label>Math <delete name="d2"><m>x^2</m></delete></label></mathInput></p>
@@ -29,43 +25,42 @@ describe("Prototype Label Tag Tests", { tags: ["@group3"] }, function () {
   <p><updateValue name="uv" target="$n" newValue="$n+1"><label>Add <insert name="i3">one</insert> <m name="m1">x</m></label></updateValue>
   <number name="n">0</number></p>
   `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#bi-label del#d1").should("have.text", "A");
-            cy.get("#bi-label ins#i1").should("have.text", "B");
-            cy.get("#bi-label").should("have.text", "Keep A B");
-
-            cy.get("#ti-input-label em#em1").should("have.text", "C");
-
-            cy.get("#mi-input-label del#d2 mjx-container").should("exist");
-
-            cy.get("#ci-label del#d3").should("have.text", "D");
-
-            cy.get("#mxi-label ins#i2").should("have.text", "E");
-
-            cy.get("#s-label del#d4").should("have.text", "F");
-
-            cy.get("#uv_button ins#i3").should("have.text", "one");
-            // math in a button's label takes the button's text color
-            cy.get("#uv_button").then(($button) => {
-                cy.get("#m1").should("have.css", "color", $button.css("color"));
-            });
-            cy.get("#uv_button").click();
-            cy.get("#n").should("have.text", "1");
-            // the label's text can be clicked; its math lets clicks through to
-            // the button
-            cy.get("#uv_button ins#i3").click();
-            cy.get("#n").should("have.text", "2");
-            cy.get("#m1 mjx-container").should(
-                "have.css",
-                "pointer-events",
-                "none",
+                },
+                "*",
             );
-        },
-    );
+        });
+
+        cy.get("#bi-label del#d1").should("have.text", "A");
+        cy.get("#bi-label ins#i1").should("have.text", "B");
+        cy.get("#bi-label").should("have.text", "Keep A B");
+
+        cy.get("#ti-input-label em#em1").should("have.text", "C");
+
+        cy.get("#mi-input-label del#d2 mjx-container").should("exist");
+
+        cy.get("#ci-label del#d3").should("have.text", "D");
+
+        cy.get("#mxi-label ins#i2").should("have.text", "E");
+
+        cy.get("#s-label del#d4").should("have.text", "F");
+
+        cy.get("#uv_button ins#i3").should("have.text", "one");
+        // math in a button's label takes the button's text color
+        cy.get("#uv_button").then(($button) => {
+            cy.get("#m1").should("have.css", "color", $button.css("color"));
+        });
+        cy.get("#uv_button").click();
+        cy.get("#n").should("have.text", "1");
+        // the label's text can be clicked; its math lets clicks through to
+        // the button
+        cy.get("#uv_button ins#i3").click();
+        cy.get("#n").should("have.text", "2");
+        cy.get("#m1 mjx-container").should(
+            "have.css",
+            "pointer-events",
+            "none",
+        );
+    });
 
     it("markup in the label of an answer's input", () => {
         cy.window().then(async (win) => {
