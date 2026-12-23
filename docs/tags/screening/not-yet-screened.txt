@@ -162,7 +162,6 @@ tagSpecific/listTypeDiagnostics.test.ts
 tagSpecific/listTypeNames.test.ts
 tagSpecific/listcomponentpointlists.test.ts
 tagSpecific/listcomponents.test.ts
-tagSpecific/listcomponentvaluelists.test.ts
 tagSpecific/listentrytargets.test.ts
 tagSpecific/listsInMathAndInputs.test.ts
 tagSpecific/lorem.test.ts

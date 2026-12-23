@@ -380,6 +380,34 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
 ```
 
+```yaml case
+name: a value typed into an entry of a copy of a list stays with the copy, through a reload, and its source keeps its own
+doenetML: |
+    <list name="ml" type="math">x <math>y</math> z</list><list name="mc" copy="$ml"/>
+    <list name="tl" type="text">a <text>b</text></list><list name="tc" copy="$tl"/>
+    <list name="bl" type="boolean">true false</list><list name="bc" copy="$bl"/>
+    <list name="il" type="interval">(1,2) [3,4]</list><list name="ic" copy="$il"/>
+    <mathInput name="m1" bindValueTo="$mc[1]"/><mathInput name="m2" bindValueTo="$mc[2]"/><textInput name="t2" bindValueTo="$tc[2]"/><booleanInput name="b2" bindValueTo="$bc[2]"/><mathInput name="i2" bindValueTo="$ic[2]"/>
+expect: { shows: "x, y, z x, y, z a, b a, b true, false true, false (1, 2), [3, 4] (1, 2), [3, 4] [x][y][b][false][[3, 4]]" }
+steps:
+    - { do: typeMath, name: m1, value: "q", expect: { shows: "x, y, z q, y, z a, b a, b true, false true, false (1, 2), [3, 4] (1, 2), [3, 4] [q][y][b][false][[3, 4]]" } }
+    - { do: typeMath, name: m2, value: "r^2", expect: { shows: "x, y, z q, r^{2}, z a, b a, b true, false true, false (1, 2), [3, 4] (1, 2), [3, 4] [q][r^2][b][false][[3, 4]]" } }
+    - { do: typeText, name: t2, value: "zz", expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, false (1, 2), [3, 4] (1, 2), [3, 4] [q][r^2][zz][false][[3, 4]]" } }
+    - { do: setBoolean, name: b2, value: true, expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, true (1, 2), [3, 4] (1, 2), [3, 4] [q][r^2][zz][true][[3, 4]]" } }
+    - { do: typeMath, name: i2, value: "(7,8)", expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, true (1, 2), [3, 4] (1, 2), (7, 8) [q][r^2][zz][true][(7,8)]" } }
+    - { do: reload, expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, true (1, 2), [3, 4] (1, 2), (7, 8) [q][r^2][zz][true][(7,8)]" } }
+expectedFailures:
+    cells:
+        ref: "#4438, #3462"
+        reason: "a value typed into an entry of the copy that is a component written in the list reaches the source too, and those typed into pieces are lost on reload"
+        fails:
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeText): shows"
+            - "after step 4 (setBoolean): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (reload): shows"
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
@@ -744,6 +772,36 @@ expectedFailures:
             - "after step 3 (drag): $r[1].P is"
 ```
 
+```yaml case
+name: a copyWithState of a list made after the reader changed it starts from its values, and one made at load keeps its own, through a reload
+doenetML: |
+    <list name="ml" type="math">x <math>y</math></list>
+    <list name="tl" type="text">a <text>b</text></list>
+    <list name="pl" type="point">(1,2) <point>(3,4)</point></list>
+    <mathInput name="mi1" bindValueTo="$ml[1]"/><mathInput name="mi2" bindValueTo="$ml[2]"/><textInput name="ti" bindValueTo="$tl[2]"/><mathInput name="mp" bindValueTo="$pl[2]"/>
+    <booleanInput name="b"/>
+    <conditionalContent condition="$b"><p><list copyWithState="$ml"/> | <list copyWithState="$tl"/> | <list copyWithState="$pl"/></p></conditionalContent>
+    <p><list copyWithState="$ml"/></p>
+expect: { shows: "x, y a, b (1, 2), (3, 4) [x][y][b][(3, 4)] [false] x, y" }
+steps:
+    - { do: typeMath, name: mi1, value: "q", expect: { shows: "q, y a, b (1, 2), (3, 4) [q][y][b][(3, 4)] [false] x, y" } }
+    - { do: typeMath, name: mi2, value: "r", expect: { shows: "q, r a, b (1, 2), (3, 4) [q][r][b][(3, 4)] [false] x, y" } }
+    - { do: typeText, name: ti, value: "z", expect: { shows: "q, r a, z (1, 2), (3, 4) [q][r][z][(3, 4)] [false] x, y" } }
+    - { do: typeMath, name: mp, value: "(7,8)", expect: { shows: "q, r a, z (1, 2), (7, 8) [q][r][z][(7, 8)] [false] x, y" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "q, r a, z (1, 2), (7, 8) [q][r][z][(7, 8)] [true] q, r | a, z | (1, 2), (7, 8) x, y" } }
+    - { do: reload, expect: { shows: "q, r a, z (1, 2), (7, 8) [q][r][z][(7, 8)] [true] q, r | a, z | (1, 2), (7, 8) x, y" } }
+expectedFailures:
+    cells:
+        ref: "#4439, #4438, #3462"
+        reason: "a copyWithState of a list of maths or of texts shows nothing; the one made at load follows a value typed into the sources <math>; the value typed into a piece is lost on reload"
+        fails:
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeText): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (setBoolean): shows"
+            - "after step 6 (reload): shows"
+```
+
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
 
 **Rule.** The random choices of a `<select>`, `<selectFromSequence>`, `<shuffle>`, sampler or
@@ -925,6 +983,52 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ti\">M</label>"'
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
+```
+
+```yaml case
+name: a reference inside a list by the list's own name names the copy's counterpart in a copy of the list
+doenetML: |
+    <list name="l" type="math"><math name="h">1</math><math>$l.h</math></list>
+    <list name="c" copy="$l"/>
+    <mathInput name="mc" bindValueTo="$c.h"/><mathInput name="ml" bindValueTo="$l.h"/>
+expect: { shows: "1, 1 1, 1 [1][1]" }
+steps:
+    - { do: typeMath, name: mc, value: "7", expect: { shows: "1, 1 7, 7 [7][1]" } }
+    - { do: typeMath, name: ml, value: "3", expect: { shows: "3, 3 7, 7 [7][3]" } }
+expectedFailures:
+    cells:
+        ref: "#4437, #4438"
+        reason: "$c.h is an unknown property, and a value typed into the source reaches the copy"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$c.h"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c.h"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$c.h"'
+```
+
+```yaml case
+name: a copy of a list of each type follows the references in it
+doenetML: |
+    <mathInput name="mi" prefill="1"/><booleanInput name="bi"/>
+    <setup><list name="bl" type="boolean">$bi true</list><list name="il" type="interval">($mi, 5) [2,3]</list><list name="pl" type="point">($mi, 2) (3,4)</list><list name="vl" type="vector">($mi, 2)</list><list name="tl" type="math">($mi, 9)</list></setup>
+    <p><list copy="$bl"/> | <list copy="$il"/> | <list copy="$pl"/> | <list copy="$vl"/> | <list copy="$tl"/></p>
+expect: { shows: "[1][false] false, true | (1, 5), [2, 3] | (1, 2), (3, 4) | (1, 2) | (1, 9)" }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "[7][false] false, true | (7, 5), [2, 3] | (7, 2), (3, 4) | (7, 2) | (7, 9)" } }
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "[7][true] true, true | (7, 5), [2, 3] | (7, 2), (3, 4) | (7, 2) | (7, 9)" } }
+expectedFailures:
+    cells:
+        ref: "#3445"
+        reason: 'unsupported: a <list type="vector">, an error box in its place and its copy shows nothing'
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
 ```
 
 ### COPIES-1.6: references to outside the copied part keep their referents

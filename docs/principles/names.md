@@ -666,6 +666,113 @@ expect:
         - { level: error, marks: $m }
 ```
 
+```yaml case
+principle: [COPIES-1.13, COPIES-1.4]
+name: names in a copy of a list, of a copy and of an extend are reached through its name
+doenetML: |
+    <mathInput name="mi" prefill="x"/>
+    <p>$c2.h</p>
+    <list name="l" type="math">$mi <math name="h" displayDigits="5">3.14159265</math></list>
+    <list name="c" copy="$l"/>
+    <list name="c2" copy="$c"/>
+    <list name="e" extend="$l"/>
+    <list name="ce" copy="$e"/>
+    <list name="nl" type="number">1 <number name="n">$mi+1</number></list>
+    <list name="nc" copy="$nl"/>
+    <list name="tl" type="text">a <text name="t">$mi</text></list>
+    <list name="tc" copy="$tl"/>
+    <list name="pl" type="point"><point name="A">(1,2)</point></list>
+    <list name="pc" copy="$pl"/>
+    <list name="cce" copy="$ce"/>
+    <list name="pcc" copy="$pc"/>
+    <repeat name="rr" for="1 2" valueName="v"><math>$v</math></repeat>
+    <list name="er" extend="$rr"/>
+    <list name="cer" copy="$er"/>
+    <p>$c.h $ce.h $nc.n $tc.t $pc.A $cce.h $pcc.A</p>
+    <repeatForSequence name="r" length="2"><list name="d" copy="$c"/><math name="m">$d.h</math></repeatForSequence>
+    <p>$r[1].m $r[2].d.h</p>
+    <p name="P"><math name="h">x</math></p>
+    <repeatForSequence name="rp" length="2"><p name="d" copy="$P"/></repeatForSequence>
+    <p>$rp[1].d.h $rp[2].d.h</p>
+expect:
+    shows: "[x] 3.1416 x, 3.1416 x, 3.1416 x, 3.1416 x, 3.1416 x, 3.1416 1, NaN 1, NaN a, x a, x (1, 2) (1, 2) x, 3.1416 (1, 2) 1, 2 1, 2 1, 2 3.1416 3.1416 NaN x (1, 2) 3.1416 (1, 2) x, 3.1416 3.1416, x, 3.1416 3.1416 3.1416 3.1416 x x x x x"
+steps:
+    - do: typeMath
+      name: mi
+      value: "2"
+      expect:
+          shows: "[2] 3.1416 2, 3.1416 2, 3.1416 2, 3.1416 2, 3.1416 2, 3.1416 1, 3 1, 3 a, 2 a, 2 (1, 2) (1, 2) 2, 3.1416 (1, 2) 1, 2 1, 2 1, 2 3.1416 3.1416 3 2 (1, 2) 3.1416 (1, 2) 2, 3.1416 3.1416, 2, 3.1416 3.1416 3.1416 3.1416 x x x x x"
+expectedFailures:
+    cells:
+        ref: "#4437, #3015"
+        reason: "a name inside a copy or an extend of a list is an unknown property, an extend of a repeat as a list is refused, and a copy of the list drops the display settings of a math written in it"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$c2.h"'
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"er\" extend=\"$rr\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$c.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ce.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$nc.n"'
+            - 'after the load: unexpected error cells-unknown-prop at "$tc.t"'
+            - 'after the load: unexpected error cells-unknown-prop at "$pc.A"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cce.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$pcc.A"'
+            - 'after the load: unexpected error cells-unknown-prop at "$d.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$r[2].d.h"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c2.h"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"er\" extend=\"$rr\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ce.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$nc.n"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$tc.t"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pc.A"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cce.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pcc.A"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[2].d.h"'
+```
+
+```yaml case
+principle: LISTS-2.3
+name: the name of the list a copy or an extend copies is not in it
+doenetML: |
+    <list name="l" type="math"><math name="h">x</math> 2</list>
+    <list name="c" copy="$l"/><list name="c2" copy="$c"/><list name="e" extend="$l"/><list name="e2" extend="$e"/><list name="ce" copy="$e"/><list name="cce" copy="$ce"/>
+    <list name="pl" type="point"><point name="A">(1,2)</point></list><list name="pc" copy="$pl"/><list name="pcc" copy="$pc"/><list name="pe" extend="$pl"/>
+    <repeat name="rr" for="1 2" valueName="v"><math>$v</math></repeat><list name="er" extend="$rr"/><list name="cer" copy="$er"/>
+    <p>$c.l $c2.c $c2.l $e.l $e2.e $e2.l $ce.e $ce.l $cce.ce $pc.pl $pcc.pc $pe.pl $cer.er $cer.rr</p>
+expect:
+    shows: "x, 2 x, 2 x, 2 x, 2 x, 2 x, 2 x, 2 (1, 2) (1, 2) (1, 2) (1, 2) 1, 2 1, 2 1, 2 ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $c.l, code: doenet-w0200 }
+        - { level: error, marks: $c2.c, code: doenet-w0200 }
+        - { level: error, marks: $c2.l, code: doenet-w0200 }
+        - { level: error, marks: $e.l, code: doenet-w0200 }
+        - { level: error, marks: $e2.e, code: doenet-w0200 }
+        - { level: error, marks: $e2.l, code: doenet-w0200 }
+        - { level: error, marks: $ce.e, code: doenet-w0200 }
+        - { level: error, marks: $ce.l, code: doenet-w0200 }
+        - { level: error, marks: $cce.ce, code: doenet-w0200 }
+        - { level: error, marks: $pc.pl, code: doenet-w0200 }
+        - { level: error, marks: $pcc.pc, code: doenet-w0200 }
+        - { level: error, marks: $pe.pl, code: doenet-w0200 }
+        - { level: error, marks: $cer.er, code: doenet-w0200 }
+        - { level: error, marks: $cer.rr, code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the errors show no box: ＿ in their place"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3015"
+        reason: "an extend of a repeat as a list is refused (e0065), an error box in its place, and its copy shows nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"er\" extend=\"$rr\"/>"'
+```
+
 ### NAMES-1.5: a reference resolves where it is written, among what is written
 
 **Rule.** A reference's first name finds only components written in the DoenetML. Content a copy,

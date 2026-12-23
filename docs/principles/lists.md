@@ -996,6 +996,55 @@ expectedFailures:
             - "after a save and reload: it saves"
 ```
 
+```yaml case
+name: a list of each type is read as its entries by a math, a text, a sum, a count, a list, an index, a point and a boolean
+doenetML: |
+    <list name="nl" type="number">1 2.5 3</list>
+    <list name="ml" type="math">x y+1 (a,b)</list>
+    <list name="tl" type="text">a b c</list>
+    <list name="bl" type="boolean">true false true</list>
+    <list name="il" type="interval">(1,2) [3,4]</list>
+    <p><math>$ml + 1</math> <text>$tl</text> <sum>$nl</sum> <count>$tl</count></p>
+    <p><list type="number">$nl 4</list> | <list type="math">$ml z</list> | <list type="text">$tl d</list> | <list type="boolean">$bl false</list></p>
+    <p>$nl[2] $ml[3] $tl[1] $bl[2] $il[2] $tl[$nl[1]] <point>($nl[1], $ml[1])</point> <boolean>$bl[1] and $bl[3]</boolean></p>
+expect:
+    shows: "1, 2.5, 3 x, y + 1, (a, b) a, b, c true, false, true (1, 2), [3, 4] ＿ + 1 a, b, c 6.5 3 1, 2.5, 3, 4 | x, y + 1, (a, b), z | a, b, c, d | true, false, true, false 2.5 (a, b) a false [3, 4] a (1, x) true"
+    diagnostics:
+        - { level: warning, marks: $ml, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4440"
+        reason: "a point made from a number entry and a math entry that is a symbol shows (1, 0), dropping the symbol"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a value typed into an entry of a list of each type goes to its source, a piece, a component written in it or a reference, and is kept through a reload
+doenetML: |
+    <math name="a">q</math>
+    <list name="nl" type="number">1 2 3</list>
+    <list name="ml" type="math">x <math>y</math> $a</list>
+    <list name="tl" type="text">a b c</list>
+    <list name="bl" type="boolean">true false</list>
+    <mathInput name="mn" bindValueTo="$nl[2]"/><mathInput name="mm1" bindValueTo="$ml[1]"/><mathInput name="mm2" bindValueTo="$ml[2]"/><mathInput name="mm3" bindValueTo="$ml[3]"/><textInput name="ti" bindValueTo="$tl[3]"/><booleanInput name="bi" bindValueTo="$bl[2]"/>
+expect: { shows: "q 1, 2, 3 x, y, q a, b, c true, false [2][x][y][q][c][false]" }
+steps:
+    - { do: typeMath, name: mn, value: "9", expect: { shows: "q 1, 9, 3 x, y, q a, b, c true, false [9][x][y][q][c][false]" } }
+    - { do: typeMath, name: mm1, value: "u", expect: { shows: "q 1, 9, 3 u, y, q a, b, c true, false [9][u][y][q][c][false]" } }
+    - { do: typeMath, name: mm2, value: "v", expect: { shows: "q 1, 9, 3 u, v, q a, b, c true, false [9][u][v][q][c][false]" } }
+    - { do: typeMath, name: mm3, value: "w", expect: { shows: "w 1, 9, 3 u, v, w a, b, c true, false [9][u][v][w][c][false]" } }
+    - { do: typeText, name: ti, value: "zz", expect: { shows: "w 1, 9, 3 u, v, w a, b, zz true, false [9][u][v][w][zz][false]" } }
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "w 1, 9, 3 u, v, w a, b, zz true, true [9][u][v][w][zz][true]" } }
+    - { do: reload, expect: { shows: "w 1, 9, 3 u, v, w a, b, zz true, true [9][u][v][w][zz][true]" } }
+expectedFailures:
+    cells:
+        ref: "#3462"
+        reason: "the values typed into pieces and into the boolean are saved, but lost on reload"
+        fails:
+            - "after step 7 (reload): shows"
+```
+
 ### LISTS-2.2: how a list is built never shows
 
 **Rule.** A repeat, a collect, a sort or a shuffle may be built as one list or as its items, and
@@ -3564,6 +3613,28 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "/"'
+```
+
+```yaml case
+name: a reference inside an entry's brackets is part of that entry, and unbalanced brackets around one are ignored
+doenetML: |
+    <number name="x">1</number>
+    <list type="vector" name="vl">⟨$x, 2⟩ ⟨3, $x⟩</list>
+    <list type="point" name="pl">( $x 2</list>
+    <p>$vl.numItems $pl.numItems</p>
+expect:
+    shows: "1 (1, 2), (3, 1) ＿, 1, 2 2 3"
+    diagnostics:
+        - { level: warning, marks: '<list type="point" name="pl">( $x 2</list>', code: doenet-i0058 }
+expectedFailures:
+    cells:
+        ref: "#3445, #4389"
+        reason: 'unsupported: a <list type="vector">; a list of points with a piece that is not a pair is refused (cells-bad-math), with no warning'
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<list type=\"point\" name=\"pl\">( $x 2</list>"'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"vector\" name=\"vl\">⟨$x, 2⟩ ⟨3, $x⟩</list>"'
+            - 'after the load: unexpected error cells-bad-math at "<list type=\"point\" name=\"pl\">( $x 2</list>"'
 ```
 
 ### LISTS-1.7: a math is one value; several values are a `<list>`

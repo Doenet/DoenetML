@@ -2221,6 +2221,84 @@ expectedFailures:
 
 ---
 
+```yaml case
+principle: NAMES-1.4
+name: names in an extend of a list of each type, and of an extend of it, are reached through its name, before it or after, and a change through one reaches the source
+doenetML: |
+    <mathInput name="mi" prefill="x"/>
+    <p>$e2.h $ne.n $te.t $be.b $ie.i $pe.A $ve.v $tue.tu $Pe.m.h</p>
+    <list name="l" type="math"><math name="h">$mi</math> 2</list>
+    <list name="e" extend="$l"/>
+    <list name="e2" extend="$e"/>
+    <setup>
+    <list name="nl" type="number"><number name="n">3</number> 4</list><list name="ne" extend="$nl"/>
+    <list name="tl" type="text"><text name="t">a</text> b</list><list name="te" extend="$tl"/>
+    <list name="bl" type="boolean"><boolean name="b">true</boolean> false</list><list name="be" extend="$bl"/>
+    <list name="il" type="interval"><interval name="i">(1,2)</interval> [3,4]</list><list name="ie" extend="$il"/>
+    <list name="pl" type="point"><point name="A">(1,2)</point></list><list name="pe" extend="$pl"/>
+    <list name="vl" type="vector"><vector name="v">(7,8)</vector></list><list name="ve" extend="$vl"/>
+    <list name="tul" type="math"><math name="tu">(5,6)</math></list><list name="tue" extend="$tul"/>
+    </setup>
+    <p name="P"><list name="m" type="math"><math name="h">$mi</math></list></p>
+    <p name="Pe" extend="$P"/>
+    <p>$e.h $e2.h $Pe.m.h</p>
+    <mathInput name="me" bindValueTo="$e2.h"/>
+expect:
+    shows: "[x] x 3 a true (1, 2) (1, 2) (7, 8) (5, 6) x x, 2 x, 2 x, 2 x x x x x [x]"
+steps:
+    - do: typeMath
+      name: mi
+      value: "y"
+      expect:
+          shows: "[y] y 3 a true (1, 2) (1, 2) (7, 8) (5, 6) y y, 2 y, 2 y, 2 y y y y y [y]"
+    - do: typeMath
+      name: me
+      value: "z"
+      expect:
+          shows: "[z] z 3 a true (1, 2) (1, 2) (7, 8) (5, 6) z z, 2 z, 2 z, 2 z z z z z [z]"
+expectedFailures:
+    cells:
+        ref: "#4437, #3445"
+        reason: "a name inside an extend of a list is an unknown property, and a list of vectors is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$e2.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ne.n"'
+            - 'after the load: unexpected error cells-unknown-prop at "$te.t"'
+            - 'after the load: unexpected error cells-unknown-prop at "$be.b"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ie.i"'
+            - 'after the load: unexpected error cells-unknown-prop at "$pe.A"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ve.v"'
+            - 'after the load: unexpected error cells-unknown-prop at "$tue.tu"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(7,8)</vector></'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"ve\" extend=\"$vl\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.h"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e2.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ne.n"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$te.t"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$be.b"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ie.i"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pe.A"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ve.v"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$tue.tu"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(7,8)</vector></'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"ve\" extend=\"$vl\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.h"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e2.h"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ne.n"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$te.t"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$be.b"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ie.i"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$pe.A"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ve.v"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$tue.tu"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(7,8)</vector></'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"ve\" extend=\"$vl\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e.h"'
+```
+
 ## Making another tag
 
 ### REFERENCES-2.2: a different tag is allowed only between related types; any other pair is an error
