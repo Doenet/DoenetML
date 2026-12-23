@@ -853,14 +853,6 @@ expectedFailures:
             - 'after the load: no error at "lineColor=\"stillNotAColor\""'
             - 'after the load: no error at "markerColor=\"nope\""'
             - 'after the load: no error at "highContrastColor=\"badColor\""'
-    cells:
-        ref: "#3072"
-        reason: "silent: the text is taken as the color"
-        fails:
-            - 'after the load: no error at "textColor=\"notARealColor\""'
-            - 'after the load: no error at "lineColor=\"stillNotAColor\""'
-            - 'after the load: no error at "markerColor=\"nope\""'
-            - 'after the load: no error at "highContrastColor=\"badColor\""'
 ```
 
 ## Open items

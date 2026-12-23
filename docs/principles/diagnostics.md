@@ -2119,14 +2119,6 @@ expect:
         - { level: error, marks: $x.nothere, quotes: [$x.nothere], code: doenet-e0106 }
         - { level: error, marks: $x.nothere, quotes: [$x.nothere], code: doenet-e0106 }
         - { level: warning, marks: <mathList>$x.nothere 2</mathList>, code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the message doesn't quote the reference as written: `component 'x' has no prop 'nothere'`"
-        fails:
-            - 'after the load: no error at "$x.nothere" quoting ["$x.nothere"]'
-            - 'after the load: no error at "$x.nothere" quoting ["$x.nothere"]'
-            - 'after the load: unexpected error cells-unknown-prop at "$x.nothere"'
 ```
 
 ```yaml case

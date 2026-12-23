@@ -362,16 +362,6 @@ doenetML: |
 variants: [1, 2, 3, 4, 5, 6, 7, 8]
 # the list written bare is one combination, which leaves one order of two values
 expect: { shows: "«a» true «b» true -2, -4" }
-expectedFailures:
-    cells:
-        ref: "#4637"
-        reason: "combinations read from references are ignored: variants 1, 3, 4, 5 and 8 draw -4, -2"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 3): shows"
-            - "after the load (variant 4): shows"
-            - "after the load (variant 5): shows"
-            - "after the load (variant 8): shows"
 ```
 
 ```yaml case
@@ -838,10 +828,4 @@ doenetML: |
     <p><selectFromSequence name="r" from="1.123456" to="1.123456" displayDecimals="3"/> <number>$r</number></p>
     <p><selectFromSequence name="z" from="15" to="15" displayDigits="3" padZeros/> <number>$z</number></p>
 expect: { shows: "1.12 1.12 1.12 1.100 1.100 1.123 1.123 15.0 15.0" }
-expectedFailures:
-    cells:
-        ref: "#3892"
-        reason: "displayDecimals and padZeros don't pass to a number of the value"
-        fails:
-            - "after the load: shows"
 ```

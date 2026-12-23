@@ -2801,12 +2801,6 @@ expectedFailures:
             - 'after the load: p2 shows'
             - 'after the load: unexpected error doenet-e0005 at "$l.numItems"'
             - 'after the load: unexpected error doenet-e0005 at "$m.numItems"'
-    cells:
-        ref: "#4627"
-        reason: "two lists reading each other are boxes with no error"
-        fails:
-            - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$a"'
 ```
 
 ## Tier 3

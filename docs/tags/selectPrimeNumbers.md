@@ -260,11 +260,6 @@ expectedFailures:
         reason: "one info in the document, at its first such selection only"
         fails:
             - 'no info at "<selectPrimeNumbers numToSelect=\"2\" from=\"1020\" to=\"1034\"'
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'no info at "<selectPrimeNumbers numToSelect=\"2\"'
 ```
 
 ```yaml case

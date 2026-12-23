@@ -577,13 +577,6 @@ expect: { shows: "[1] x + 2 z + 8 and x x x + 2 z + 8 and x x + 2 z + 8 and x" }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] x + 2 z + 8 and x, x + 2 z + 12 and x x x + 2 z + 8 and x, x + 2 z + 12 and x x + 2 z + 8 and x, x + 2 z + 12 and x" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] x + 2 z + 8 and x x x + 2 z + 8 and x x + 2 z + 8 and x" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a paragraph holding a bare reference to the repeat is refused: an error box"
-        fails:
-            - "shows"
-            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
 ```
 
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again

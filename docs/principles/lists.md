@@ -314,14 +314,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList'
-    cells:
-        ref: "#2957, #3015"
-        reason: "the deprecation warning marks the whole tag, not the attribute; an extend of a paragraph holding a bare reference to the repeat is refused: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "asList'
-            - "after the load: unexpected warning doenet-w0108"
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p3\"/>"'
 ```
 
 ```yaml case
@@ -471,18 +463,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList=\"false\""'
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#2957"
-        reason: "the warning marks the whole list, not asList"
-        fails:
-            - 'after the load: no warning at "asList=\"false\""'
-            - 'after the load: no warning at "asList"'
-            - 'after the load: unexpected warning doenet-w0108 at "<list asList=\"false\">1 2 3</list>": '
-            - 'after the load: unexpected warning doenet-w0108 at "<list type=\"text\" asList=\"false\">a b</'
-            - 'after the load: unexpected warning doenet-w0108 at "<list asList=\"false\"><number>1</number><'
-            - 'after the load: unexpected warning doenet-w0108 at "<list asList=\"false\"><point>(1,2)</point><'
-            - 'after the load: unexpected warning doenet-w0108 at "<list asList><group><math>1</math><math>2</'
-            - 'after the load: unexpected warning doenet-w0267 at "<mathList asList=\"false\">x y</mathList>"'
 ```
 
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
@@ -4099,13 +4079,6 @@ expect:
     diagnostics:
         - { level: error, marks: <list>$ci <math>2</math></list>, code: doenet-e0076 }
         - { level: error, marks: <list>$s2 <text>q</text></list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#2997"
-        reason: "a slider's type is refused, so the text slider is a slider of numbers"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"st\" type=\"text\"><text>a</text><text>b</text></slider>"'
 ```
 
 ```yaml case
@@ -5254,13 +5227,6 @@ doenetML: |
     <p>$$f($s) | <evaluate function="$f" input="$s"/> | $$f($ci) | <evaluate function="$f" input="$ci"/> | $$f($g) | $$f($cc)</p>
 expect:
     shows: "[3] 4 | 4 | 9 | 9 | 4 | 4"
-expectedFailures:
-    cells:
-        ref: "#4581"
-        reason: "a function given a conditionalContent is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc)"'
 ```
 
 ```yaml case
@@ -5659,14 +5625,6 @@ expect:
         - { level: error, marks: <list>$a <list type="math"/></list>, code: doenet-e0076 }
         - { level: error, marks: <list>$a <list><sequence length="0"/></list></list>, code: doenet-e0076 }
         - { level: error, marks: <list>$l2 <math>1</math></list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4332"
-        reason: "the empty list written in a list of texts stays a list of maths: the error is at that list, not at the list reading it"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list>$l2 <math>1</math></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list>$a <list name=\"l2\"/></list>": a <'
 ```
 
 ```yaml case

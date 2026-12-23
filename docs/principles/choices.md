@@ -3216,15 +3216,6 @@ steps:
       value: true
       expect:
           shows: "[true] 1, 2 3 | 3"
-expectedFailures:
-    cells:
-        ref: "#4598"
-        reason: "a name a nested conditional holds is not counted for the branch holding it: e0093 at the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0093 at "$cc.x"'
 ```
 
 ```yaml case

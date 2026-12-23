@@ -340,19 +340,6 @@ steps:
               - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
               - { ref: "$sec4.r[2].ans.submittedResponse", value: 14 }
               - { ref: "$sec2.r[1].ans.submittedResponse", value: 12 }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a section copy holding a sequence, or a repeat, is uncopyable: typing into sec3's answer throws"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - 'unexpected error cells-uncopyable-type at "<section name=\"sec3\"'
-            - 'unexpected error cells-uncopyable-type at "<section name=\"sec4\"'
-            - 'unexpected error cells-unknown-prop at "$sec3.r[1].ans.creditAchieved"'
-            - 'unexpected error cells-unknown-prop at "$sec4.r[1].ans.creditAchieved"'
-            - 'after step 5 (typeMath): Error: "sec3.r[1].ans" does not resolve'
 ```
 
 ```yaml case
