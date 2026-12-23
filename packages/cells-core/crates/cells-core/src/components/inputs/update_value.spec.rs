@@ -293,4 +293,15 @@ spec! {
         diagnostics["cells-action-never-acts"]
         expect { "m.value" = 3 }
     }
+
+    // A newValue that would change a point's or a vector's dimension,
+    // both written, can never act: an error at load (INTERACTION-1.6,
+    // #4120); one of the same dimension acts.
+    case "a newValue of another dimension than the target's written one is an error at load" {
+        doenet r#"<point name="P">(1,2)</point><updateValue name="uv" target="$P" newValue="(4,5,6)"/><updateValue name="ok" target="$P" newValue="(4,5)"/>
+                  <vector name="w" tail="(1,1)">(1,2)</vector><updateValue name="head" target="$w.head" newValue="(4,5,6)"/>"#;
+        diagnostics["cells-action-never-acts", "cells-action-never-acts"]
+        act("ok", "updateValue")
+        expect { "P.x" = 4, "P.y" = 5 }
+    }
 }

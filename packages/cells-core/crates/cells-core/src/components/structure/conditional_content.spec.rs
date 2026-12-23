@@ -357,4 +357,16 @@ spec! {
                   <math name="m">$cc.x</math>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // A prop of an answer or a paragraph named in a case is read through
+    // the interface, the answer as itself, not as its response (#3840).
+    case "a prop of an answer or a paragraph in a case is read through the interface" {
+        doenet r#"<booleanInput name="b" prefill="true"/>
+                  <conditionalContent name="cc"><case condition="$b">
+                    <answer name="ans"><mathInput name="mj" prefill="3"/><award><when>$mj = 3</when></award></answer>
+                    <p name="p">x</p>
+                  </case></conditionalContent>
+                  <number name="n">$cc.ans.numSubmissions</number><boolean name="h">$cc.p.hidden</boolean>"#;
+        expect { "n.value" = 0, "h.value" = 0 }
+    }
 }

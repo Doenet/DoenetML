@@ -1729,6 +1729,12 @@ impl<'c> Stamp<'c> {
     // ---- components ---------------------------------------------------------
 
     /// The type of component `c`.
+    /// The component made component `m` belongs to without being its
+    /// child: a stand-in's choice.
+    pub(super) fn made_owner(&self, m: u32) -> Option<Comp> {
+        self.g.made[m as usize].owner
+    }
+
     pub(super) fn component_type(&self, c: Comp) -> ComponentType {
         match c {
             Comp::Elem(t, e) => self.c.plans.templates[t.index()].row(e).component_type,
