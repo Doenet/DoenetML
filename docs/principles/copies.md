@@ -2178,13 +2178,6 @@ steps:
       name: a
       value: "3"
       expect: { shows: "[3] y = 3 x" }
-expectedFailures:
-    cells:
-        ref: "#3808"
-        reason: "the line's equation shows rescaled (0 = -0.4 x + 0.2 y)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case

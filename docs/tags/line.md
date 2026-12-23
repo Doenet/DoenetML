@@ -214,14 +214,6 @@ expect:
         - { ref: $f.coeffVar1, value: -5 }
         - { ref: $f.coeffVar2, value: 0 }
         - { ref: $f.xIntercept, value: -3 }
-expectedFailures:
-    cells:
-        ref: "#3808, #4102, #2999"
-        reason: "the equation is shown rearranged and has no value, and the intercepts and the coefficients of the variables are unknown properties"
-        fails:
-            - "after the load: shows"
-            - "after the load: pa shows"
-            - "after the load: pb shows"
 ```
 
 ```yaml case
@@ -885,10 +877,11 @@ expectedFailures:
             - "after the load: $e.slope is"
     cells:
         ref: "#4424"
-        reason: "the slope is -Infinity through two points going down, and for x = 3"
+        reason: "the slope is -Infinity through two points going down, and for x = 3 and 0 = x - 3, as the current core's"
         fails:
             - "after the load: $d.slope is"
             - "after the load: $a.slope is"
+            - "after the load: $e.slope is"
 ```
 
 ```yaml case

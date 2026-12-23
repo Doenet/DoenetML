@@ -355,9 +355,9 @@ pub enum SymKind {
     /// blank where the points are not two. One-way. With `coeffs`, a line
     /// given by an equation: the equation as written, input 5, while its
     /// coefficients, inputs 0 to 2 (`a`, `b`, `c`), are those it was
-    /// written with, inputs 6 to 8; else, once a drag moved it, `0 = a x
-    /// + b y + c` in the variables inputs 3 and 4, as the current core's
-    /// line writes its equation back.
+    /// written with, inputs 6 to 8; else, once a drag moved it,
+    /// `0 = a x + b y + c` in the variables inputs 3 and 4, as the
+    /// current core's line writes its equation back.
     LineEquation {
         /// From its coefficients and its equation as written, not its
         /// two points.
