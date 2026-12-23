@@ -154,11 +154,14 @@ viewer's:
   `<script type="module">`, as they load `@doenet/standalone`.
 - Coordinated mode (`coordinator.js`, the parent-page boot queue and the
   shared core pool of `@doenet/doenetml-iframe`'s `shared-core-pool.ts`):
-  the pool shares one JavaScript core worker; the cells core runs one
-  worker per document.
+  stream M's 089474db starts the pool's `cells-worker.js` for a cells core
+  (`createExternalCoreWorkerPort({ core: "cells" })`); the coordinator
+  specs are still to run on the flipped bundle.
 - Version pinning (`pinPackageVersion`, the pinned chunk URLs) and the
-  first-copy global (`installFirstCopyGlobal`): the prototype bundle is one
-  file with nothing to pin but `doenetml-worker/`.
+  first-copy global (`installFirstCopyGlobal`). Now that the bundle has
+  chunks (the editor's), a page that loads two versions of it needs the
+  chunk URLs pinned to the bundle's own version, as `@doenet/standalone`
+  pins its.
 - The message catalogs served beside the bundle (`locales/`).
 
 ### `CypressTest`'s controls
@@ -373,5 +376,5 @@ built with `VITE_DOENET_VIEWER=prototype`; `test-cypress` built with it.
 | **`styleOverrides`** (#2929).                                                                                                                                                                                                                                                                                                                         | Y2                                                                                                                                                                 |
 | **The `DocViewer` gaps** (stream C2's table in §2): the core's pre-joined attribute list, and `DocViewer`'s notice and save hold when `SPLICE.getState` fails (#2759).                                                                                                                                                                                | L (the list); C2 (#2759 done, 618eec52; #1944 done, 9743a530)                                                                                                      |
 | **The iframe wrapper's test server** serving the cells worker (§4, step 4).                                                                                                                                                                                                                                                                           | R (done)                                                                                                                                                           |
-| **The standalone editor**: `renderDoenetEditorToContainer` draws `EditorViewer`, not `DoenetEditor` (§2).                                                                                                                                                                                                                                             | C2                                                                                                                                                                 |
+| **The standalone editor**: `renderDoenetEditorToContainer` draws `EditorViewer`, not `DoenetEditor` (§2).                                                                                                                                                                                                                                             | C2 (done, e6402ac2)                                                                                                                                                |
 | **Headless grading of a cells state**: `@doenet/doenetml-headless`'s `gradeState` (`src/gradeState.ts`) takes only the JavaScript core's state (`coreState` and `coreInfo` strings) and rejects a state the cells core reported (its state is under `state`), so a host that grades saved work server-side would fail after the switch (found by C2). | A (done, be2ab48ab7; exit criterion 3)                                                                                                                             |
