@@ -4311,3 +4311,34 @@ fn a_style_number_read_from_an_input_colors_words_and_follows_it() {
     assert_eq!(marker(&doc, "P"), marker(&doc, "P3"));
     assert_ne!(marker(&doc, "P2"), marker(&doc, "P3"));
 }
+
+/// A `<sequence>` whose length a value gives is, where a value is read, the
+/// list of its values, as a repeat is (#4176, #3822).
+#[test]
+fn a_sequence_whose_length_a_value_gives_is_its_values() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="3"/><p name="p"><sum><sequence length="$n"/></sum> <mean><sequence length="$n"/></mean></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "6 2");
+}
+
+/// A min, a max, a median, a variance and a standard deviation of numbers
+/// are numbers, a sum of none 0, the others of none blank (#4176).
+#[test]
+fn reductions_of_a_sequences_values_are_numbers() {
+    let text = |n: &str| {
+        let doc = load(&format!(
+            r#"<mathInput name="n" prefill="{n}"/><p name="p"><sum><sequence length="$n"/></sum>|<max><sequence length="$n"/></max>|<median><sequence length="$n"/></median>|<variance><sequence length="$n"/></variance>|<standardDeviation><sequence length="$n"/></standardDeviation></p>"#
+        ))
+        .unwrap();
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(text("2"), "3|2|1.5|0.5|0.707");
+    assert_eq!(text("0"), "0|＿|＿|＿|＿");
+}

@@ -541,7 +541,7 @@ pub(crate) mod is_integer {
         /// `<isInteger>x</isInteger>`: true when its children are an
         /// integer, within roundoff.
         tags: ["isInteger"],
-        flags: [copyable],
+        flags: [copyable, compares_nothing],
         value: Boolean,
         props {
             operand: children,
@@ -572,7 +572,7 @@ pub(crate) mod is_number {
         /// `<isNumber>x</isNumber>`: true when its children are a finite
         /// number.
         tags: ["isNumber"],
-        flags: [copyable],
+        flags: [copyable, compares_nothing],
         value: Boolean,
         props {
             operand: children,

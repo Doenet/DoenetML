@@ -768,29 +768,24 @@ expectedFailures:
         reason: "a bare reference to a line in a math is refused, and there is no warning at a binding that can never write"
         fails:
             - "after the load: hl shows"
-            - 'after the load: no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after the load: no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after the load: no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
             - "after step 3 (typeMath): hl shows"
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
             - "after step 4 (typeMath): hk shows"
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
@@ -819,7 +814,6 @@ expectedFailures:
         fails:
             - "after the load: hm shows"
             - "after the load: hm2 shows"
-            - "after the load: renders t: movable"
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 1 (typeMath): ht shows"
@@ -1631,23 +1625,6 @@ steps:
           shows: "Two Three 1 [a] Sol"
           renders:
               sol: { open: true }
-expectedFailures:
-    cells:
-        ref: "#4367"
-        reason: "read-only refuses opening a hint, and a <hint> has no revealHint action (a warning w0102 at each callAction); closing the hint that never opened then throws"
-        fails:
-            - 'after the load: unexpected warning doenet-w0102 at "\n'
-            - 'after the load: unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
-            - "after step 1 (open): shows"
-            - "after step 1 (open): renders h1: open"
-            - "after step 1 (open): renders h2: open"
-            - "after step 1 (open): renders h3: open"
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "\n'
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "\n'
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
-            - "after step 3 (close): Error: can't close \"h1\""
 ```
 
 ```yaml case

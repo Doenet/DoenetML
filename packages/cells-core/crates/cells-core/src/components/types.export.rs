@@ -365,6 +365,14 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     if matches!(def.settle, Some(crate::components::Settle::FromMathText(_))) {
         add("referencesAreFunctionSymbols", None);
     }
+    // The compare attributes, on what compares nothing by them, and on a
+    // `<boolean>`, which compares by them (`compare_attrs`) or, a
+    // literal or a reference, compares nothing (`compares_nothing`).
+    if def.flags.compares_nothing || t == ComponentType::Boolean {
+        for &name in crate::components::COMPARE_ATTRS {
+            add(name, None);
+        }
+    }
     // The digits its credit shows, read where a reference reads the
     // credit (`credit_digits`).
     if t.prop_index("displayDigitsForCreditAchieved").is_some() {
@@ -491,6 +499,15 @@ pub fn schema() -> Value {
             if crate::components::containers::spreadsheet::placement::Sheet::of(t).is_some() {
                 props.extend(["cells", "rows", "columns"].map(|name| {
                     json!({ "name": name, "type": "text", "isArray": true, "numDimensions": 2 })
+                }));
+                // Its places' formulas computed (`evaluatedCellB1`, #2970)
+                // and its places read as points (`pointsInCellA1`), by the
+                // same names, read a place at a time.
+                props.extend(["evaluatedCells", "evaluatedRows", "evaluatedColumns"].map(|name| {
+                    json!({ "name": name, "type": "text", "isArray": true, "numDimensions": 2 })
+                }));
+                props.extend(["pointsInCells", "pointsInRows", "pointsInColumns"].map(|name| {
+                    json!({ "name": name, "type": "point", "isArray": true, "numDimensions": 2 })
                 }));
             }
             props

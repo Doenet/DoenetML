@@ -1522,14 +1522,6 @@ expectedFailures:
             - 'no warning at "<mathInput name=\"mso\"'
             - 'no warning at "<mathInput name=\"mc\"'
             - 'no warning at "<mathInput name=\"msh\"'
-    cells:
-        ref: "#3178"
-        reason: "the sort's and the shuffle's inputs have the warning twice, once for the value and once for the expression; the collect's bare reference is an error (#3015)"
-        fails:
-            - 'no warning at "<mathInput name=\"mc\"'
-            - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mso\"'
-            - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"msh\"'
-            - "after step 4 (typeMath): mc shows \"[(1, 2)]\", expected \"[1, 2]\""
 ```
 
 ```yaml case
@@ -3113,14 +3105,9 @@ expectedFailures:
         ref: "#4353, #3178"
         reason: "an entry back through a math that reads a math input, itself or through another math, changes nothing, and there is no warning at the binding that can never write"
         fails:
-            - 'after the load: no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
             - "after step 1 (typeMath): p1 shows"
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
             - "after step 2 (typeMath): p2 shows"
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
             - "after step 4 (typeMath): p4 shows"
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
 ```
 
 ```yaml case
