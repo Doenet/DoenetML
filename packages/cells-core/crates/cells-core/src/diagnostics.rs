@@ -428,6 +428,8 @@ impl Error {
             DynamicIndex(_) => "cells-dynamic-index",
             BadIndex(_) => "cells-bad-index",
             NotIndexable(_) => "cells-not-indexable",
+            // reference-index-use-property
+            IndexThroughProp(..) => "doenet-w0182",
             NoEntry { .. } => "cells-no-entry",
             AmbiguousIteration(..) => "cells-ambiguous-iteration",
             BadCollectType(_) => "cells-bad-collect-type",

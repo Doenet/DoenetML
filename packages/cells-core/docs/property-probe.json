@@ -1,20 +1,20 @@
 {
     "summary": {
-        "attribute_errors": 58,
+        "attribute_errors": 56,
         "attributes": 4865,
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 97,
-            "computed": 813,
-            "meta": 64,
+            "attribute echo": 96,
+            "computed": 633,
+            "meta": 61,
             "style": 41
         },
-        "missing_properties": 1015,
+        "missing_properties": 831,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
-        "refused_attributes": 1013,
+        "refused_attributes": 1014,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -79,9 +79,7 @@
         },
         "and": {
             "attributes": 18,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 21,
             "refused": [
                 "disabled",
@@ -156,11 +154,6 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "number",
                     "isNumber",
                     "isNumeric",
@@ -205,11 +198,6 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "number",
                     "isNumber",
                     "isNumeric",
@@ -260,15 +248,7 @@
         },
         "atom": {
             "attributes": 13,
-            "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation"
-                ]
-            },
+            "missing": {},
             "properties": 36,
             "refused": ["disabled"]
         },
@@ -302,10 +282,6 @@
             "unnamed": true
         },
         "award": {
-            "attribute_errors": [
-                "caseInsensitiveMatch: cells-unsupported",
-                "splitSymbols: cells-unsupported"
-            ],
             "attributes": 25,
             "missing": {
                 "attribute echo": ["feedbackCodes"],
@@ -320,21 +296,14 @@
                 "expandOnCompare",
                 "numSignErrorsMatched",
                 "numPeriodicSetMatchesRequired",
+                "splitSymbols",
                 "parseScientificNotation"
             ]
         },
         "bestFitLine": {
             "attributes": 22,
             "missing": {
-                "computed": [
-                    "variables",
-                    "equation",
-                    "coeffVar1",
-                    "coeffVar2",
-                    "latex",
-                    "text",
-                    "data"
-                ],
+                "computed": ["variables", "equation", "latex", "text", "data"],
                 "meta": ["draggable"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
@@ -358,14 +327,7 @@
         "binCounts": {
             "attributes": 14,
             "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
-                    "binEdges"
-                ]
+                "computed": ["binEdges"]
             },
             "properties": 14,
             "refused": ["disabled"]
@@ -585,8 +547,7 @@
         "choice": {
             "attributes": 10,
             "missing": {
-                "attribute echo": ["feedbackCodes"],
-                "computed": ["math"]
+                "attribute echo": ["feedbackCodes"]
             },
             "properties": 15,
             "refused": ["disabled"]
@@ -612,8 +573,7 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": ["hideOffGraphIndicator", "parMax", "parMin"],
-                "meta": ["draggable"]
+                "computed": ["hideOffGraphIndicator", "parMax", "parMin"]
             },
             "properties": 43,
             "refused": [
@@ -638,11 +598,6 @@
                 "computed": [
                     "expandSpecified",
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "numInputs",
                     "numOutputs",
                     "domain",
@@ -1064,15 +1019,7 @@
         },
         "eigenDecomposition": {
             "attributes": 11,
-            "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation"
-                ]
-            },
+            "missing": {},
             "properties": 15,
             "refused": ["disabled"]
         },
@@ -1082,11 +1029,6 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "unordered",
                     "number",
                     "isNumber",
@@ -1205,13 +1147,7 @@
         "equilibriumLine": {
             "attributes": 26,
             "missing": {
-                "computed": [
-                    "variables",
-                    "coeffVar1",
-                    "coeffVar2",
-                    "latex",
-                    "text"
-                ],
+                "computed": ["variables", "latex", "text"],
                 "meta": ["draggable"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
@@ -1346,14 +1282,10 @@
             "missing": {
                 "computed": [
                     "anchor",
-                    "text",
                     "math",
                     "number",
-                    "numWords",
                     "words",
-                    "numCharacters",
                     "characters",
-                    "numListItems",
                     "list"
                 ],
                 "meta": ["draggable"]
@@ -1425,11 +1357,6 @@
                     "label",
                     "shortDescription",
                     "focused",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "immediateValue",
                     "text"
                 ]
@@ -1468,14 +1395,7 @@
         "functionIterates": {
             "attributes": 14,
             "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
-                    "allIterates"
-                ]
+                "computed": ["allIterates"]
             },
             "properties": 18,
             "refused": ["disabled", "asList", "forceSymbolic", "forceNumeric"]
@@ -1536,9 +1456,7 @@
         },
         "hasSameFactoring": {
             "attributes": 22,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 21,
             "refused": [
                 "disabled",
@@ -1572,9 +1490,7 @@
         },
         "iff": {
             "attributes": 18,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 21,
             "refused": [
                 "disabled",
@@ -1595,17 +1511,14 @@
         "image": {
             "attributes": 28,
             "missing": {
-                "computed": ["licenseNames", "licenseUrls"],
-                "meta": ["draggable"]
+                "computed": ["licenseNames", "licenseUrls"]
             },
             "properties": 30,
             "refused": ["disabled", "asFileName", "mimeType"]
         },
         "implies": {
             "attributes": 18,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 21,
             "refused": [
                 "disabled",
@@ -1626,14 +1539,7 @@
         "indexOf": {
             "attributes": 14,
             "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
-                    "numItems"
-                ]
+                "computed": ["numItems"]
             },
             "properties": 13,
             "refused": ["disabled", "asList"]
@@ -1669,17 +1575,7 @@
         "integer": {
             "attributes": 19,
             "missing": {
-                "computed": [
-                    "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
-                    "text",
-                    "math",
-                    "latex"
-                ],
+                "computed": ["anchor", "text", "math", "latex"],
                 "meta": ["draggable"]
             },
             "properties": 24,
@@ -1702,11 +1598,6 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "unordered",
                     "number",
                     "isNumber",
@@ -1753,8 +1644,7 @@
         "isBetween": {
             "attributes": 20,
             "missing": {
-                "attribute echo": ["limits"],
-                "computed": ["text"]
+                "attribute echo": ["limits"]
             },
             "properties": 23,
             "refused": [
@@ -1775,9 +1665,7 @@
         },
         "isBlank": {
             "attributes": 18,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 21,
             "refused": [
                 "disabled",
@@ -1797,9 +1685,7 @@
         },
         "isInteger": {
             "attributes": 18,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 21,
             "refused": [
                 "disabled",
@@ -1819,9 +1705,7 @@
         },
         "isNumber": {
             "attributes": 18,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 21,
             "refused": [
                 "disabled",
@@ -1842,8 +1726,7 @@
         "label": {
             "attributes": 13,
             "missing": {
-                "computed": ["hasLatex", "text", "latex"],
-                "meta": ["draggable"]
+                "computed": ["hasLatex", "text", "latex"]
             },
             "properties": 19,
             "refused": []
@@ -1911,13 +1794,7 @@
         "line": {
             "attributes": 25,
             "missing": {
-                "computed": [
-                    "variables",
-                    "coeffVar1",
-                    "coeffVar2",
-                    "latex",
-                    "text"
-                ],
+                "computed": ["variables", "latex", "text"],
                 "meta": ["draggable"]
             },
             "properties": 36,
@@ -1986,8 +1863,7 @@
         "matchesPattern": {
             "attributes": 26,
             "missing": {
-                "attribute echo": ["excludeMatches"],
-                "computed": ["text"]
+                "attribute echo": ["excludeMatches"]
             },
             "properties": 29,
             "refused": [
@@ -2038,7 +1914,6 @@
             "missing": {
                 "attribute echo": [
                     "prefill",
-                    "prefillLatex",
                     "functionSymbols",
                     "additionalFunctionNames",
                     "removedFunctionNames",
@@ -2056,11 +1931,6 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "unordered",
                     "number",
                     "isNumber",
@@ -2101,11 +1971,6 @@
                     "label",
                     "shortDescription",
                     "focused",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "text",
                     "columns",
                     "rows"
@@ -2318,9 +2183,7 @@
         },
         "not": {
             "attributes": 18,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 21,
             "refused": [
                 "disabled",
@@ -2389,9 +2252,7 @@
         },
         "or": {
             "attributes": 18,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 21,
             "refused": [
                 "disabled",
@@ -2513,11 +2374,6 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "number",
                     "isNumber",
                     "isNumeric",
@@ -2602,14 +2458,10 @@
             "missing": {
                 "computed": [
                     "anchor",
-                    "text",
                     "math",
                     "number",
-                    "numWords",
                     "words",
-                    "numCharacters",
                     "characters",
-                    "numListItems",
                     "list"
                 ],
                 "meta": ["draggable"]
@@ -2641,9 +2493,7 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 38,
-            "missing": {
-                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
-            },
+            "missing": {},
             "properties": 40,
             "refused": [
                 "disabled",
@@ -2655,9 +2505,7 @@
         },
         "polyline": {
             "attributes": 32,
-            "missing": {
-                "computed": ["preserveSimilarity", "allowDilation"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": [
                 "disabled",
@@ -2785,7 +2633,7 @@
             ],
             "attributes": 41,
             "missing": {
-                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
+                "computed": ["preserveSimilarity", "allowDilation"]
             },
             "properties": 42,
             "refused": [
@@ -2847,12 +2695,7 @@
             ],
             "attributes": 47,
             "missing": {
-                "computed": [
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "circumRadius",
-                    "inRadius"
-                ]
+                "computed": ["preserveSimilarity", "allowDilation"]
             },
             "properties": 45,
             "refused": [
@@ -2953,29 +2796,14 @@
         "sampleMultivariateRandomNumber": {
             "attributes": 13,
             "missing": {
-                "attribute echo": ["numInCategories"],
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation"
-                ]
+                "attribute echo": ["numInCategories"]
             },
             "properties": 20,
             "refused": ["disabled"]
         },
         "samplePrimeNumbers": {
             "attributes": 17,
-            "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation"
-                ]
-            },
+            "missing": {},
             "properties": 13,
             "refused": ["disabled"]
         },
@@ -2992,11 +2820,6 @@
             "attributes": 34,
             "missing": {
                 "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "means",
                     "standardDeviations",
                     "variances",
@@ -3023,14 +2846,7 @@
         "searchSorted": {
             "attributes": 16,
             "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
-                    "numItems"
-                ]
+                "computed": ["numItems"]
             },
             "properties": 13,
             "refused": ["disabled", "asList"]
@@ -3053,29 +2869,13 @@
         },
         "selectFromSequence": {
             "attributes": 22,
-            "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation"
-                ]
-            },
+            "missing": {},
             "properties": 13,
             "refused": ["disabled"]
         },
         "selectPrimeNumbers": {
             "attributes": 18,
-            "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation"
-                ]
-            },
+            "missing": {},
             "properties": 13,
             "refused": ["disabled"]
         },
@@ -3092,11 +2892,6 @@
             "attributes": 32,
             "missing": {
                 "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "means",
                     "standardDeviations",
                     "variances",
@@ -3108,15 +2903,7 @@
         },
         "sequence": {
             "attributes": 18,
-            "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation"
-                ]
-            },
+            "missing": {},
             "properties": 13,
             "refused": ["disabled"]
         },
@@ -3246,15 +3033,7 @@
         },
         "sortIndices": {
             "attributes": 16,
-            "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation"
-                ]
-            },
+            "missing": {},
             "properties": 13,
             "refused": ["disabled"]
         },
@@ -3389,11 +3168,6 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "unordered",
                     "number",
                     "isNumber",
@@ -3435,15 +3209,7 @@
         },
         "substitute": {
             "attributes": 18,
-            "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation"
-                ]
-            },
+            "missing": {},
             "properties": 13,
             "refused": [
                 "disabled",
@@ -3529,14 +3295,7 @@
         "tally": {
             "attributes": 14,
             "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
-                    "numItems"
-                ]
+                "computed": ["numItems"]
             },
             "properties": 14,
             "refused": ["disabled"]
@@ -3602,9 +3361,7 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 38,
-            "missing": {
-                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
-            },
+            "missing": {},
             "properties": 40,
             "refused": [
                 "disabled",
@@ -3699,7 +3456,7 @@
         "when": {
             "attributes": 19,
             "missing": {
-                "computed": ["fractionSatisfied", "conditionSatisfied", "text"]
+                "computed": ["conditionSatisfied"]
             },
             "properties": 24,
             "refused": [
@@ -3715,11 +3472,6 @@
                 "computed": [
                     "expandSpecified",
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "numInputs",
                     "numOutputs",
                     "domain",
@@ -3834,9 +3586,7 @@
         },
         "xor": {
             "attributes": 18,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 21,
             "refused": [
                 "disabled",

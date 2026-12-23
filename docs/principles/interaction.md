@@ -3515,14 +3515,6 @@ steps:
       name: mi
       value: (3,5)
       expect: { shows: "3 (3,3) [(3,3)]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a warning that the request reaches a twice, and the edit is refused"
-        fails:
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\">$m</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ### INTERACTION-1.4: dragging a whole object moves it rigidly, or not at all

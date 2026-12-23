@@ -87,3 +87,87 @@ fn a_texts_anchor_reads_back() {
     );
     assert_eq!(text(&doc, "p"), "(3, 4) (0, 0)");
 }
+
+/// Whether a circle, an image or a label may be dragged reads back as
+/// written, true by default, an extend's as its referent's.
+#[test]
+fn draggable_reads_back_where_it_is_honored() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription><circle name="c" draggable="false"/><circle name="d" extend="$c"/>
+        <circle name="e"/><label name="la" anchor="(1,1)" draggable="$b">x</label></graph>
+        <booleanInput name="b"><label>b</label></booleanInput><p name="p">$c.draggable $d.draggable $e.draggable $la.draggable</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(text(&doc, "p"), "false false true false");
+}
+
+/// How a drag may move a polygon reads back as the current core gives it:
+/// `rigid` makes it similar and not dilated, whatever is written of those.
+#[test]
+fn a_polygons_similarity_and_dilation_read_back() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription>
+        <polygon name="a" vertices="(0,0) (1,0) (0,1)"/>
+        <polygon name="b" vertices="(0,0) (1,0) (0,1)" preserveSimilarity allowDilation="false"/>
+        <triangle name="c" rigid allowDilation/>
+        <polyline name="d" vertices="(0,0) (1,0)" rigid="false" preserveSimilarity/></graph>
+        <p name="p">$a.preserveSimilarity $a.allowDilation, $b.preserveSimilarity $b.allowDilation, $c.preserveSimilarity $c.allowDilation, $d.preserveSimilarity $d.allowDilation</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(
+        text(&doc, "p"),
+        "false true, true false, true false, true true"
+    );
+}
+
+/// A polygon's sides are as many as its vertices; a regular polygon's
+/// radii read by either spelling.
+#[test]
+fn a_polygons_sides_and_radii_read_back() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription><polygon name="q" vertices="(0,0) (1,0) (1,1) (0,1)"/><triangle name="t"/><rectangle name="r"/>
+        <regularPolygon name="g" numVertices="4" circumradius="2"/></graph>
+        <p name="p">$q.numSides $t.numSides $r.numSides $g.circumRadius $g.inRadius $g.inradius</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(text(&doc, "p"), "4 3 4 2 1.41 1.41");
+}
+
+/// A line's equation coefficients read by the current core's spelling.
+#[test]
+fn a_lines_coefficients_read_by_their_names() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription><line name="l" through="(0,0) (1,2)"/></graph>
+        <p name="p">$l.coeffVar1 $l.coeffVar2 $l.coeff0</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(text(&doc, "p"), "-2 1 0");
+}

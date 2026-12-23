@@ -3931,3 +3931,66 @@ fn a_reference_to_a_description_in_an_input_describes_it() {
         assert_eq!(p.get("shortDescription"), Some(&Value::from("sd")), "{n}");
     }
 }
+
+/// An `<md>`'s rows are its `<mrow>`s and a repeat's, each a row of its
+/// own (CORE-REQUESTS 156), as the current core draws them, not the
+/// repeat's rows joined as a list.
+#[test]
+fn an_md_draws_a_repeats_mrows_as_rows() {
+    let doc = load(
+        r#"<md name="m"><mrow>a</mrow><repeat for="0.5 0.7" valueName="x" indexName="i"><mrow>x_{<number>$i - 1</number>} &amp; = $x</mrow></repeat></md>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let m = props(element(&root, &v, &doc, "m"));
+    assert_eq!(
+        m["latex"],
+        Value::from("\\notag a\\\\\\notag x_{0} & = 0.5\\\\\\notag x_{1} & = 0.7")
+    );
+}
+
+/// An evaluate of a symbolic function at a blank puts the blank in (`＿^{2}
+/// + 1`, CORE-REQUESTS 160), as the current core does.
+#[test]
+fn an_evaluate_at_a_blank_puts_the_blank_in() {
+    let doc = load(
+        r#"<function name="f">x^2+1</function><mathInput name="mi"/><p><evaluate name="ev" function="$f" input="$mi"/></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let ev = props(element(&root, &v, &doc, "ev"));
+    assert_eq!(ev["latex"], Value::from("＿^{2} + 1"));
+}
+
+/// A name after a point-valued prop selects of that point (#3163): a
+/// line's point's `coords` and `xs[1]`, a vector's head's `xs`; and a
+/// slider of numbers draws its numbers as ticks, not as children.
+#[test]
+fn a_name_after_a_point_valued_prop_selects_of_the_point() {
+    let doc = load(
+        r#"<graph><line name="l" through="(1,2) (3,4)"/><vector name="v" head="(3,4)" tail="(1,1)"/></graph>
+<p name="p">$l.points[1].coords $l.points[1].xs[1] $l.points[2].y</p><p name="q">$v.head.xs $v.head.y</p>
+<slider name="s"><number>1</number><number>5</number></slider>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(1, 2) 1 4"
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("q").unwrap()), "3, 4 4");
+    let (_v, root) = view(&doc, DisplayFlags::default());
+    let names = shown(&root);
+    let at = names.iter().position(|n| n == "slider").unwrap();
+    assert_ne!(
+        names.get(at + 1).map(String::as_str),
+        Some("number"),
+        "{names:?}"
+    );
+}

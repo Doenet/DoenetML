@@ -455,6 +455,14 @@ spec! {
         diagnostics["doenet-w0203"]
     }
 
+    // A text as a point's content is the math it writes, as `<math>$t</math>`
+    // reads it (LISTS-2.8): no stop of the core.
+    case "a point of a text reads the tuple it writes" {
+        doenet r#"<text name="t">(1,2)</text><point name="P">$t</point>
+                  <text name="u">3</text><point name="Q">($u, 2)</point>"#;
+        expect { "P.x" = 1, "P.y" = 2, "Q.x" = 3, "Q.y" = 2 }
+    }
+
     // CORE-REQUESTS row 152: a point's coordinates from one text are the
     // math it writes, parsed as it runs, as from one math (#3444); a
     // point extended from a text-valued prop is refused (TYPES-2.1).

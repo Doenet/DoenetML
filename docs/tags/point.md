@@ -2850,14 +2850,6 @@ steps:
       expect:
           renders:
               P: { labelPosition: lowerleft }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "a labelPosition given by a reference stays the default; preselectChoice is an unsupported attribute (#2995)"
-        fails:
-            - "after step 2 (choose): renders P: labelPosition"
-            - "after step 3 (choose): renders P: labelPosition"
-            - "after step 4 (choose): renders P: labelPosition"
 ```
 
 ## Drawing

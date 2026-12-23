@@ -213,10 +213,54 @@ impl placement::PlaceTree for Tree<'_, '_> {
     }
 }
 
+/// A literal `rowNum` or `colNum` of a spreadsheet's cell, row or block
+/// that names no row or column (below 1, rounded a half up, or neither a
+/// number nor letters): an error at it, and the element is placed as if
+/// it were not written (`placement::index`).
+pub(crate) fn check_places(ctx: &mut PlanCtx<'_, '_>, names: &[&str]) {
+    if !ctx.within(|ty| placement::Sheet::of(ty).is_some()) {
+        return;
+    }
+    for &name in names {
+        let Some(text) = ctx.written_attr_text(name).filter(|t| !t.trim().is_empty()) else {
+            continue;
+        };
+        if placement::index(Some(text.clone())).is_none() {
+            ctx.error_not_boxing(&crate::error::Error::AttributeIgnored {
+                attr: name.into(),
+                message: format!(
+                    "{name}=\"{}\" names no place: write a whole number from 1, or letters (A is 1); it is placed as if not written",
+                    text.trim()
+                ),
+            });
+        }
+    }
+}
+
 /// Its least size, rounded, the cells' reach, and the grid's size.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
+    // A literal count below 0 can never be right: an error at it, read as
+    // not written (spreadsheet.size-number).
+    for (name, source) in [
+        ("minNumRows", &attrs.minNumRows),
+        ("minNumColumns", &attrs.minNumColumns),
+        ("fixedRowsTop", &attrs.fixedRowsTop),
+        ("fixedColumnsLeft", &attrs.fixedColumnsLeft),
+    ] {
+        let below = source
+            .as_ref()
+            .and_then(|s| ctx.source_text(s))
+            .and_then(|t| t.trim().parse::<f64>().ok())
+            .is_some_and(|n| (n + 0.5).floor() < 0.0);
+        if below {
+            ctx.error_not_boxing(&crate::error::Error::AttributeIgnored {
+                attr: name.into(),
+                message: format!("{name} is below 0: it is read as not written"),
+            });
+        }
+    }
     let mut wiring = ElemWiring::of(ctx.component_type());
     // A count: rounded, a half up; `default` when not a number or below 0,
     // as if not written (spreadsheet.size-number).
@@ -413,6 +457,11 @@ pub(crate) mod placement {
         pub(crate) at: BTreeMap<(i64, i64), C>,
         pub(crate) rows: i64,
         pub(crate) cols: i64,
+        /// The cells a later cell at their place displaced, in order.
+        pub(crate) displaced: Vec<C>,
+        /// Whether a component was looked through (a group, a repeat):
+        /// then where a cell lands may vary from build to build.
+        pub(crate) looked_through: bool,
     }
 
     /// A row or column as written: a number from 1, rounded a half up,
@@ -424,8 +473,11 @@ pub(crate) mod placement {
         if text.is_empty() {
             return None;
         }
+        // One below 1 is no row or column: read as not written, an error
+        // at it ([`check_places`]).
         if let Ok(n) = text.parse::<f64>() {
-            return n.is_finite().then(|| (n + 0.5).floor() as i64 - 1);
+            return (n.is_finite() && (n + 0.5).floor() >= 1.0)
+                .then(|| (n + 0.5).floor() as i64 - 1);
         }
         if !text.chars().all(|ch| ch.is_ascii_alphabetic()) {
             return None;
@@ -437,11 +489,19 @@ pub(crate) mod placement {
     }
 
     /// The children of `c` that place: looked through those that stand as
-    /// their children.
-    fn placing<T: PlaceTree + ?Sized>(t: &T, c: T::C, out: &mut Vec<T::C>) {
+    /// their children, noting in `through` whether one was.
+    fn placing_through<T: PlaceTree + ?Sized>(
+        t: &T,
+        c: T::C,
+        out: &mut Vec<T::C>,
+        through: &mut bool,
+    ) {
         for k in t.children(c) {
             match t.part(k) {
-                Part::Through => placing(t, k, out),
+                Part::Through => {
+                    *through = true;
+                    placing_through(t, k, out, through)
+                }
                 Part::Other => {}
                 _ => out.push(k),
             }
@@ -454,14 +514,18 @@ pub(crate) mod placement {
             at: BTreeMap::new(),
             rows: 0,
             cols: 0,
+            displaced: Vec::new(),
+            through: false,
         };
         let mut kids = Vec::new();
-        placing(t, sheet, &mut kids);
+        placing_through(t, sheet, &mut kids, &mut g.through);
         g.place(t, &kids, 0, 0);
         Placed {
             at: g.at,
             rows: g.rows,
             cols: g.cols,
+            displaced: g.displaced,
+            looked_through: g.through,
         }
     }
 
@@ -469,30 +533,44 @@ pub(crate) mod placement {
         at: BTreeMap<(i64, i64), C>,
         rows: i64,
         cols: i64,
+        displaced: Vec<C>,
+        through: bool,
     }
 
     impl<C: Copy> Grid<C> {
-        fn put(&mut self, cell: C, row: i64, col: i64) {
+        /// Place `cell` at `(row, col)`; whether that is on the grid.
+        fn put(&mut self, cell: C, row: i64, col: i64) -> bool {
             if !(0..MAX_GRID).contains(&row) || !(0..MAX_GRID).contains(&col) {
-                return;
+                return false;
             }
-            self.at.insert((row, col), cell);
+            if let Some(earlier) = self.at.insert((row, col), cell) {
+                self.displaced.push(earlier);
+            }
             self.rows = self.rows.max(row + 1);
             self.cols = self.cols.max(col + 1);
+            true
         }
 
         /// Place `children`, offset to `(row0, col0)`; the furthest column
-        /// placed.
+        /// placed, and the lowest row a cell is placed at, if any.
         fn place<T: PlaceTree<C = C> + ?Sized>(
             &mut self,
             t: &T,
             children: &[C],
             row0: i64,
             col0: i64,
-        ) -> i64 {
+        ) -> (i64, Option<i64>) {
             let (mut next_row, mut next_col, mut next_col_bare) = (row0, col0, col0);
-            let (mut next_row_comp, mut next_col_comp) = (row0, col0);
+            let mut next_col_comp = col0;
             let mut max_col = col0;
+            // The lowest row a cell is placed at so far: a row without a
+            // `rowNum` goes after it (spreadsheet.rows-and-columns).
+            let mut lowest: Option<i64> = None;
+            let note = |placed: bool, row: i64, lowest: &mut Option<i64>| {
+                if placed {
+                    *lowest = Some(lowest.map_or(row, |l: i64| l.max(row)));
+                }
+            };
             let at = |k: C, name: &str| index(t.attr(k, name));
             for &k in children {
                 match t.part(k) {
@@ -503,27 +581,29 @@ pub(crate) mod placement {
                             (Some(r), None) => (r + row0, next_col),
                             (Some(r), Some(c)) => (r + row0, c + col0),
                         };
-                        self.put(k, row, col);
+                        let placed = self.put(k, row, col);
+                        note(placed, row, &mut lowest);
                         max_col = max_col.max(col);
                         next_row = row;
                         next_col = col;
                         next_col_bare = col + 1;
                     }
                     Part::Row => {
-                        let row = at(k, "rowNum").map_or(next_row_comp, |r| r + row0);
+                        let row =
+                            at(k, "rowNum").map_or(lowest.map_or(row0, |l| l + 1), |r| r + row0);
                         let mut col_next = col0;
                         let mut cells = Vec::new();
-                        placing(t, k, &mut cells);
+                        placing_through(t, k, &mut cells, &mut self.through);
                         for cell in cells {
                             if t.part(cell) != Part::Cell {
                                 continue;
                             }
                             let col = at(cell, "colNum").map_or(col_next, |c| c + col0);
-                            self.put(cell, row, col);
+                            let placed = self.put(cell, row, col);
+                            note(placed, row, &mut lowest);
                             max_col = max_col.max(col);
                             col_next = col + 1;
                         }
-                        next_row_comp = row + 1;
                         next_row = row + 1;
                         next_col = col0;
                         next_col_bare = col0;
@@ -536,13 +616,14 @@ pub(crate) mod placement {
                         }
                         let mut row_next = row0;
                         let mut cells = Vec::new();
-                        placing(t, k, &mut cells);
+                        placing_through(t, k, &mut cells, &mut self.through);
                         for cell in cells {
                             if t.part(cell) != Part::Cell {
                                 continue;
                             }
                             let row = at(cell, "rowNum").map_or(row_next, |r| r + row0);
-                            self.put(cell, row, col);
+                            let placed = self.put(cell, row, col);
+                            note(placed, row, &mut lowest);
                             max_col = max_col.max(col);
                             row_next = row + 1;
                         }
@@ -559,8 +640,11 @@ pub(crate) mod placement {
                             (Some(r), Some(c)) => (r + row0, c + col0),
                         };
                         let mut inner = Vec::new();
-                        placing(t, k, &mut inner);
-                        let furthest = self.place(t, &inner, row, col);
+                        placing_through(t, k, &mut inner, &mut self.through);
+                        let (furthest, low) = self.place(t, &inner, row, col);
+                        if let Some(low) = low {
+                            note(true, low, &mut lowest);
+                        }
                         max_col = max_col.max(furthest);
                         next_row = row;
                         next_col = col;
@@ -569,7 +653,7 @@ pub(crate) mod placement {
                     Part::Through | Part::Other => {}
                 }
             }
-            max_col
+            (max_col, lowest)
         }
     }
 }
