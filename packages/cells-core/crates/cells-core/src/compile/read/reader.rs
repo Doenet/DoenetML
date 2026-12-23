@@ -71,6 +71,11 @@ pub(in crate::compile) struct Arenas {
     /// where the author asked for 1 or 0 (VALUES-1.4). Elsewhere it is a type mix
     /// (ADR 0064, decision 4).
     pub(in crate::compile) booleans_in_math: bool,
+    /// Whether a spreadsheet's whole row, column, range or grid may be
+    /// named, ending the reference at its grid: only where a copy reads
+    /// it as cells (`<cellBlock extend="$s.rangeA1B2"/>`, ADR 0134).
+    /// Elsewhere it is refused.
+    pub(in crate::compile) whole_grid: bool,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
     /// format="latex">` reads in its own notation.
@@ -79,6 +84,10 @@ pub(in crate::compile) struct Arenas {
     /// 0088): a math reading one shows its value, not the formula
     /// inlined (#3471).
     pub(in crate::compile) inlined_refs: crate::fx::HashSet<RefId>,
+    /// The references to the elements of a group of several read as its
+    /// content in math text (PLACEMENT-1.1): that text is spelled from
+    /// its tokens, not as written.
+    pub(in crate::compile) group_refs: crate::fx::HashSet<RefId>,
     /// The names the math text being planned binds (ADR 0088): a
     /// `<function>`'s formula binds its variables, which a free symbol of
     /// a formula an evaluation inlines there must not be. `None` where the
@@ -502,8 +511,20 @@ impl Arenas {
         message: &str,
         args: BTreeMap<&'static str, String>,
     ) -> Warned {
+        self.warn_at_attribute_args(node, attr, code, message, crate::diagnostics::texts(args))
+    }
+
+    /// [`Self::warn_at_attribute`], with arguments that may be lists.
+    pub(in crate::compile) fn warn_at_attribute_args(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: crate::diagnostics::Args,
+    ) -> Warned {
         let mut d = Diagnostic::warning(code, Some(node), message.into());
-        d.args = crate::diagnostics::texts(args);
+        d.args = args;
         d.attribute = Some(attr.to_string());
         if !self.warnings.iter().any(|w| {
             w.node == d.node

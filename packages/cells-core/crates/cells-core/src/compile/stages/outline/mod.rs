@@ -47,10 +47,17 @@ struct Outlining<'a> {
     /// (`<cell extend="$s.cells[2][1]"/>`), expanded once the
     /// spreadsheets' grids are made; and whether they are.
     grid_copies: Vec<(TemplateId, ElemId)>,
+    /// `$ref` children naming a spreadsheet's whole range, row, column or
+    /// grid in a spreadsheet, made its cells once the grids are
+    /// (`make_grid_refs`).
+    grid_refs: Vec<(TemplateId, RefChildId)>,
     grids_made: bool,
     /// By (template, element), the container copies expanding now and
     /// those done: one reached again while it expands is a cycle.
     expanding: HashSet<(TemplateId, ElemId)>,
+    /// The container copies expanding now, in the order they started:
+    /// those from one reached again on are the copies on its loop.
+    expanding_stack: Vec<(TemplateId, ElemId)>,
     expanded: HashSet<(TemplateId, ElemId)>,
     /// The copies of repeats (`<repeat copy="$r"/>`, a bare `$r`) whose
     /// bodies are rebuilt from their referents' DoenetML once every name
@@ -178,8 +185,10 @@ impl<'a> Outlining<'a> {
             work: Outline::default(),
             container_copies: Vec::new(),
             grid_copies: Vec::new(),
+            grid_refs: Vec::new(),
             grids_made: false,
             expanding: HashSet::default(),
+            expanding_stack: Vec::new(),
             expanded: HashSet::default(),
             repeat_copies: Vec::new(),
             repeat_items: Vec::new(),
@@ -268,6 +277,7 @@ impl<'a> Outlining<'a> {
             // is reported where it is read.
             let _ = self.expand_container_copy(t, e);
         }
+        self.make_grid_refs();
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
@@ -414,6 +424,16 @@ impl<'a> Outlining<'a> {
     }
 
     /// What outlining has settled so far, read-only: what the readers read.
+    /// Whether repeat `el` writes the same name as its `valueName` and its
+    /// `indexName`: the index is then not named (REPEATS-1.1).
+    fn index_name_is_value_name(&self, el: NodeId) -> bool {
+        let rd = self.rd();
+        matches!(
+            (rd.attr_name_str(el, "valueName"), rd.attr_name_str(el, "indexName")),
+            (Some(v), Some(i)) if v == i
+        )
+    }
+
     fn rd(&self) -> Reader<'_> {
         Reader::new(self.dast, &self.settled)
     }
@@ -847,19 +867,32 @@ impl<'a> Outlining<'a> {
             )));
         }
         // The same name for an iteration's value and its index would make
-        // one of them unreachable (REPEATS-1.1).
-        if repeats {
-            let rd = self.rd();
-            if let (Some(v), Some(i)) = (
-                rd.attr_name_str(el, "valueName"),
-                rd.attr_name_str(el, "indexName"),
-            ) && v == i
-            {
-                return Err(Error::BadValue {
-                    attr: "indexName".into(),
-                    text: format!("{}: it is also the valueName", d.strings.get(v)),
-                });
-            }
+        // one of them unreachable (REPEATS-1.1): an error at `indexName`,
+        // and the repeat is made as if it were not written (DIAGNOSTICS-2.8,
+        // #3163).
+        if repeats && self.index_name_is_value_name(el) {
+            let name = d
+                .strings
+                .get(
+                    self.rd()
+                        .attr_name_str(el, "valueName")
+                        .unwrap_or(StrId::NONE),
+                )
+                .to_string();
+            let mut diagnostic = crate::Diagnostic {
+                kind: crate::DiagnosticKind::Error,
+                ..crate::Diagnostic::warning(
+                    "doenet-w0189",
+                    Some(el),
+                    format!(
+                        "`valueName` and `indexName` of `<{tag}>` are both `{name}`. Give them different names."
+                    ),
+                )
+            };
+            diagnostic.attribute = Some("indexName".into());
+            diagnostic.args =
+                crate::diagnostics::texts([("componentType", tag.to_string()), ("name", name)]);
+            self.ar.report(diagnostic);
         }
         let name = self.rd().attr_name_str(el, "name").unwrap_or(StrId::NONE);
         let e = self.push_elem(t, el, component_type, name, name_scope)?;
@@ -976,7 +1009,9 @@ impl<'a> Outlining<'a> {
                             self.repeat_items.push((t, e));
                         }
                     }
-                    if let Some(iname) = self.rd().attr_name_str(el, "indexName") {
+                    if let Some(iname) = self.rd().attr_name_str(el, "indexName")
+                        && !self.index_name_is_value_name(el)
+                    {
                         self.add_synthetic(sub, Role::Index.ty(), iname);
                     }
                     let keep = self.keeps_blank(el);
@@ -1269,10 +1304,45 @@ impl<'a> Outlining<'a> {
                     ),
                     None => return Err(Error::BadCollect),
                 };
+                // A tag in another case is a name, applied with a warning for
+                // one release (NAMES-1.1, #3163).
+                let tag = text.trim();
+                let (found, other_case) = match ComponentType::from_tag(tag) {
+                    Some(k) => (Some(k), None),
+                    None => match ComponentType::ALL
+                        .iter()
+                        .filter(|k| !k.def().flags.internal)
+                        .flat_map(|&k| k.def().tags.iter().map(move |&t| (t, k)))
+                        .find(|(t, _)| t.eq_ignore_ascii_case(tag))
+                    {
+                        Some((t, k)) => (Some(k), Some(t)),
+                        None => (None, None),
+                    },
+                };
                 // At the attribute (DIAGNOSTICS-2.4).
-                ComponentType::from_tag(text.trim())
+                let component_type = found
                     .filter(|k| k.copyable() || k.def().flags.gathered_whole)
-                    .ok_or_else(|| Error::BadCollectType(text.trim().into()).at_attr(&written))?
+                    .ok_or_else(|| Error::BadCollectType(tag.into()).at_attr(&written))?;
+                if let Some(suggestion) = other_case {
+                    let collect = d.str(el).to_string();
+                    let mut warning = Diagnostic::warning(
+                        "doenet-w0197",
+                        Some(el),
+                        format!(
+                            "Names are case-sensitive: write `{written}=\"{suggestion}\"`, not `{written}=\"{tag}\"`, on a `<{collect}>`. It is applied for now, but will be an error in a later release."
+                        ),
+                    );
+                    warning.attribute = Some(written.clone());
+                    warning.args = crate::diagnostics::texts([
+                        ("kind", "value".to_string()),
+                        ("attribute", written.clone()),
+                        ("value", tag.to_string()),
+                        ("suggestion", suggestion.to_string()),
+                        ("componentType", collect),
+                    ]);
+                    self.ar.warnings.push(warning);
+                }
+                component_type
             }
             Some(Settle::ListByEntry(settle)) => {
                 self.lists.push((t, e, settle));

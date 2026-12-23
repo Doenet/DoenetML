@@ -607,6 +607,54 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The component `name` names in what element `e` of template `t`
+    /// extends, where `e` is a copy of a value that holds no components of
+    /// its own (not a container copy, whose children are clones) and the
+    /// original is in the same template.
+    fn extended_child_named(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        name: StrId,
+    ) -> Result<Option<ElemId>> {
+        let el = self.elem(t, e);
+        if el.cloned || !el.children.is_empty() {
+            return Ok(None);
+        }
+        let original = match el.extend {
+            Some(p) => self
+                .static_target(ar, t, p)
+                .filter(|&(ot, _)| ot == t)
+                .map(|(_, oe)| oe),
+            // Not wired yet (outlining plans references before it wires
+            // extends): the name the attribute is written with.
+            None => {
+                let d = self.dast;
+                let Some(m) = (el.node != NodeId::NONE)
+                    .then(|| d.attr_peek(el.node, "extend"))
+                    .flatten()
+                    .and_then(|a| self.single_macro(a))
+                    .filter(|&m| d.macro_path(m).len() == 1 && !d.macro_has_index(m))
+                else {
+                    return Ok(None);
+                };
+                let doc = if d.has_source_docs() {
+                    d.source_doc(m)
+                } else {
+                    0
+                };
+                self.lookup_in_doc(t, el.name_scope, d.macro_path(m)[0], doc)?
+                    .filter(|&(hops, _)| hops == 0)
+                    .map(|(_, oe)| oe)
+            }
+        };
+        match original {
+            Some(oe) if oe != e => self.child_named(t, oe, name),
+            _ => Ok(None),
+        }
+    }
+
     /// What `name` names of element `e` of template `t` when it names its
     /// iterations' items ([`crate::components::ComponentDef::items_named`], ADR 0091): all of
     /// them (`vertices`, None), or the one numbered (`vertex2`, Some(2));
@@ -1210,11 +1258,18 @@ impl<'a> SourceReader<'a> {
                     for expr in d.part_indices(part) {
                         indices.push(self.plan_index(ar, t, scope, expr, display)?);
                     }
-                    let (row, col) = address.place(indices).ok_or_else(|| {
-                        Error::Unsupported(format!(
+                    let unindexed = indices.is_empty();
+                    let placed = address.place(indices);
+                    // A whole row, column, range or grid, where a copy
+                    // reads it as cells: the reference ends at the grid,
+                    // and the copy reads the address from it.
+                    let whole =
+                        placed.is_none() && ar.whole_grid && unindexed && i + 1 == parts.len();
+                    if placed.is_none() && !whole {
+                        return Err(Error::Unsupported(format!(
                             "'${display}': a spreadsheet's whole row, column or range"
-                        ))
-                    })?;
+                        )));
+                    }
                     // Its grid, or its referent's for a linked extend, which
                     // is the spreadsheet again (REFERENCES-1.9).
                     let grid_of = |x: ElemId| {
@@ -1257,6 +1312,12 @@ impl<'a> SourceReader<'a> {
                             "'${display}': a cell of a spreadsheet whose grid isn't known where it is written"
                         ))
                     })?;
+                    if whole {
+                        steps.push(Step::Elem(grid));
+                        at = At::Elem(grid);
+                        break;
+                    }
+                    let (row, col) = placed.expect("a place");
                     let Body::Repeat { template: rows } =
                         self.outlined(cur_t).elems[grid.index()].body
                     else {
@@ -1450,6 +1511,20 @@ impl<'a> SourceReader<'a> {
                                 at = At::Elem(x);
                                 after_iface = true;
                             }
+                        }
+                        // `$e.h` of a value copy (`<list name="e" extend="$l"/>`),
+                        // which makes no components of its own: the
+                        // component of that name in what it extends, in
+                        // the same template, whose value the copy shows
+                        // (#3163).
+                        At::Elem(e)
+                            if let Some(child) = (!after_iface)
+                                .then(|| self.extended_child_named(ar, cur_t, e, names[i]))
+                                .transpose()?
+                                .flatten() =>
+                        {
+                            steps.push(Step::Elem(child));
+                            at = At::Elem(child);
                         }
                         // `$P.label` of a type with no `label` prop: its
                         // `<label>` child, the last, a component of it (ADR
@@ -3607,6 +3682,17 @@ enum GridAddress {
     Row(i64),
     /// `column2`, `columnB`, indexed by row.
     Column(i64),
+    /// `rangeB2C3`: the places between two corners, either order; whole
+    /// only.
+    Range((i64, i64), (i64, i64)),
+}
+
+/// The places a whole row, column, range or grid of a spreadsheet names
+/// (`SourceReader::grid_lines`): the part they make, and their places row
+/// by row, each a row and column from 1.
+pub(in crate::compile) struct GridLines {
+    pub(in crate::compile) part: crate::components::containers::spreadsheet::placement::Part,
+    pub(in crate::compile) lines: Vec<Vec<(i64, i64)>>,
 }
 
 /// A spreadsheet's element tree as outlining made it, for placing its
@@ -3705,6 +3791,127 @@ impl SourceReader<'_> {
         }
     }
 
+    /// The places a reference that ends at a spreadsheet's grid names (a
+    /// whole row, column, range or grid, planned where a copy reads it as
+    /// cells, `Arenas::whole_grid`): the part they make and their places,
+    /// row by row, each a row and column from 1. None for a reference to
+    /// anything else. A row, column or grid needs the grid's size, which
+    /// only a spreadsheet whose DoenetML fixes it gives (a literal least
+    /// size, cells every build places alike); for another it is refused.
+    pub(in crate::compile) fn grid_lines(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<Result<GridLines>> {
+        use crate::components::containers::spreadsheet::placement::{Part, is_grid};
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || plan.node == NodeId::NONE {
+            return None;
+        }
+        let Some(&Step::Elem(grid)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.template_up(t, plan.hops);
+        let els = &self.outlined(rt).elems;
+        if !els
+            .get(grid.index())
+            .is_some_and(|g| is_grid(g.component_type))
+        {
+            return None;
+        }
+        let &name = self.dast.macro_path(plan.node).last()?;
+        let address = GridAddress::of(self.dast.strings.get(name).trim())?;
+        let display = self.dast.macro_display(plan.node);
+        let span = |a: i64, b: i64| a.min(b)..=a.max(b);
+        let size = || -> Result<(i64, i64)> {
+            let sheet = els
+                .iter()
+                .position(|el| {
+                    el.children
+                        .iter()
+                        .any(|c| matches!(*c, Child::Elem(k) if k == grid))
+                })
+                .map(ElemId::from_index);
+            sheet.and_then(|s| self.fixed_size(rt, s)).ok_or_else(|| {
+                Error::Unsupported(format!(
+                    "'${display}': a whole row, column or grid of a spreadsheet whose size a build decides"
+                ))
+            })
+        };
+        let lines = (|| -> Result<GridLines> {
+            Ok(match address {
+                GridAddress::Range((r1, c1), (r2, c2)) => GridLines {
+                    part: Part::Block,
+                    lines: span(r1, r2)
+                        .map(|r| span(c1, c2).map(|c| (r, c)).collect())
+                        .collect(),
+                },
+                GridAddress::Row(r) => GridLines {
+                    part: Part::Row,
+                    lines: vec![(1..=size()?.1).map(|c| (r, c)).collect()],
+                },
+                GridAddress::Column(c) => GridLines {
+                    part: Part::Column,
+                    lines: (1..=size()?.0).map(|r| vec![(r, c)]).collect(),
+                },
+                GridAddress::Rows | GridAddress::Columns => {
+                    let (rows, cols) = size()?;
+                    GridLines {
+                        part: Part::Block,
+                        lines: (1..=rows)
+                            .map(|r| (1..=cols).map(|c| (r, c)).collect())
+                            .collect(),
+                    }
+                }
+                GridAddress::Cell(..) => {
+                    return Err(Error::Internal("a place is not a whole grid".into()));
+                }
+            })
+        })();
+        Some(lines)
+    }
+
+    /// The rows and columns of spreadsheet `e` of template `t` when its
+    /// DoenetML fixes them: its literal least size, or more to hold cells
+    /// every build places alike. None where a value or a build decides.
+    fn fixed_size(&self, t: TemplateId, e: ElemId) -> Option<(i64, i64)> {
+        use crate::components::containers::spreadsheet::placement;
+        let el = &self.outlined(t).elems[e.index()];
+        if el.extend.is_some() || el.node == NodeId::NONE {
+            return None;
+        }
+        let tree = OutlinePlaces {
+            rd: self,
+            t,
+            unknown: std::cell::Cell::new(false),
+        };
+        let placed = placement::place(&tree, e);
+        if tree.unknown.get() || placed.looked_through {
+            return None;
+        }
+        let least = |name: &str| -> Option<i64> {
+            let Some(text) = placement::written_attr(self.dast, el.node, name) else {
+                return Some(4);
+            };
+            if self
+                .dast
+                .attr_peek(el.node, name)
+                .is_some_and(|a| self.attr_text(a).is_none())
+            {
+                return None;
+            }
+            Some(match text.trim().parse::<f64>() {
+                Ok(n) if n.is_finite() && (n + 0.5).floor() >= 0.0 => (n + 0.5).floor() as i64,
+                _ => 4,
+            })
+        };
+        Some((
+            least("minNumRows")?.max(placed.rows),
+            least("minNumColumns")?.max(placed.cols),
+        ))
+    }
+
     /// At reference `m`, to the place at row `r` and column `c` (from 1)
     /// of spreadsheet `e` of template `t`: an error when it is past an
     /// edge the DoenetML fixes, a literal least size and cells every build
@@ -3777,6 +3984,11 @@ impl GridAddress {
         if let Some(rest) = lower.strip_prefix("column") {
             return line_index(rest).map(GridAddress::Column);
         }
+        if let Some(rest) = lower.strip_prefix("range") {
+            let (a, rest) = cell_address(rest)?;
+            let (b, rest) = cell_address(rest)?;
+            return rest.is_empty().then_some(GridAddress::Range(a, b));
+        }
         if let Some(rest) = lower.strip_prefix("row") {
             return line_index(rest).map(GridAddress::Row);
         }
@@ -3806,10 +4018,36 @@ impl GridAddress {
             }
             GridAddress::Row(r) => (IndexPlan::constant(r), ix.next()?),
             GridAddress::Column(c) => (ix.next()?, IndexPlan::constant(c)),
+            GridAddress::Range(..) => return None,
         };
         // An index past the two is no place.
         ix.next().is_none().then_some((row, col))
     }
+}
+
+/// Whether macro `m` ends at a name for a spreadsheet's whole row,
+/// column, range or grid (`$s.rangeB2C3`, `$s.row2`, `$s.cells`), with no
+/// index: what a copy may read as cells.
+pub(in crate::compile) fn names_whole_grid(d: &Dast, m: NodeId) -> bool {
+    !d.macro_has_index(m)
+        && d.macro_path(m).len() > 1
+        && d.macro_path(m)
+            .last()
+            .and_then(|&n| GridAddress::of(d.strings.get(n).trim()))
+            .is_some_and(|a| !matches!(a, GridAddress::Cell(..)))
+}
+
+/// A place's letters and digits at the start of `rest` (`B2` of
+/// `B2C3`): its row and column, and what follows.
+fn cell_address(rest: &str) -> Option<((i64, i64), &str)> {
+    let digits_at = rest.find(|ch: char| ch.is_ascii_digit())?;
+    let (letters, more) = rest.split_at(digits_at);
+    let end = more
+        .find(|ch: char| !ch.is_ascii_digit())
+        .unwrap_or(more.len());
+    let (digits, after) = more.split_at(end);
+    let row = digits.parse::<i64>().ok().filter(|&r| r >= 1)?;
+    Some(((row, letters_index(letters)?), after))
 }
 
 /// A row or column's number after `row` or `column`: digits, or column

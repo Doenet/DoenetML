@@ -1129,6 +1129,12 @@ pub(crate) fn derived_type(ty: ComponentType, name: &str) -> Option<super::types
     }
 }
 
+/// Whether the derived prop `name` of `ty` is a boolean its operator
+/// makes (a sum's `isNumber`, #2987), which a reference shows as one.
+pub(crate) fn derived_boolean(ty: ComponentType, name: &str) -> bool {
+    derived_type(ty, name) == Some(super::types::PropType::Is(ComponentType::Boolean))
+}
+
 /// The echo of `ty` named `name`, if it has one.
 pub(crate) fn echo_named(ty: ComponentType, name: &str) -> Option<Echo> {
     echoes_of(ty).find(|(_, d)| d.name == name)?.1.echo

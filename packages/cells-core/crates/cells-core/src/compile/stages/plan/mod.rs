@@ -1191,6 +1191,13 @@ impl<'a> Planning<'a> {
             return Ok(ElemShape::Cloned);
         }
         if el == NodeId::NONE {
+            // A cell outlining made for a place of a whole range, row or
+            // column copied (`copy_grid_lines`): the place's text.
+            if let Some(p) = self.rd.own_row(t, e).extend
+                && let Some(shape) = self.place_text_shape(t, e, p)
+            {
+                return Ok(shape);
+            }
             // A repeat rebuilt in a copied container (COPIES-1.10) is
             // planned as the copy of the repeat it is rebuilt from.
             let row = self.rd.own_row(t, e);
@@ -1239,18 +1246,8 @@ impl<'a> Planning<'a> {
             && let Ok((Some(ty), _)) = self.rd.ref_target(&self.ar, t, p)
             && crate::components::containers::spreadsheet::placement::is_place(ty)
         {
-            // A `<cell>` holds the place's text, as the current core's
-            // `cells` are texts: planned from its own record, its content
-            // that text.
-            if component_type.table_part() == Some(crate::components::TablePart::Cell)
-                && let Some(sel) = ty.resolve_prop("text")
-            {
-                let mut plan = self.ar.refs[p.index()].clone();
-                plan.prop = Some(RefProp::of(ty, sel));
-                let text = self.ar.push_ref(plan);
-                self.place_texts.insert((t, e), text);
-                self.tables[t.index()].plans[e.index()].extend = None;
-                return Ok(ElemShape::ByType(None));
+            if let Some(shape) = self.place_text_shape(t, e, p) {
+                return Ok(shape);
             }
             return Err(Error::Unsupported(
                 "an extend of a spreadsheet's cell by its address ($s.cellB3): reference its text instead ($s.cellB3.text)".into(),
@@ -1288,6 +1285,31 @@ impl<'a> Planning<'a> {
         };
         self.tables[t.index()].plans[e.index()].extend = extend;
         Ok(ElemShape::ByType(extend))
+    }
+
+    /// A `<cell>` that extends a place of a spreadsheet's grid holds the
+    /// place's text, as the current core's `cells` are texts: planned
+    /// from its own record, its content that text. None for anything else.
+    fn place_text_shape(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Option<ElemShape> {
+        let component_type = self.rd.own_row(t, e).component_type;
+        if self.ar.refs[p.index()].prop.is_some()
+            || component_type.table_part() != Some(crate::components::TablePart::Cell)
+        {
+            return None;
+        }
+        let Ok((Some(ty), _)) = self.rd.ref_target(&self.ar, t, p) else {
+            return None;
+        };
+        if !crate::components::containers::spreadsheet::placement::is_place(ty) {
+            return None;
+        }
+        let sel = ty.resolve_prop("text")?;
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(ty, sel));
+        let text = self.ar.push_ref(plan);
+        self.place_texts.insert((t, e), text);
+        self.tables[t.index()].plans[e.index()].extend = None;
+        Some(ElemShape::ByType(None))
     }
 
     /// Plans the synthesized root of a DAST that was not normalized: it has

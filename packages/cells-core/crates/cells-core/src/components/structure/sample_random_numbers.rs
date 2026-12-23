@@ -1,6 +1,8 @@
 //! `<sampleRandomNumbers>`: its definition and its planner.
 
-use super::select_random_numbers::{RandomParams, draw_count, plan_random, plan_random_sampler};
+use super::select_random_numbers::{
+    RandomParams, draw_count, picks, plan_random, plan_random_sampler,
+};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
@@ -57,6 +59,7 @@ component! {
         item: number,
         values: number of Number,
         rendered: true,
+        live: numItems,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
@@ -100,9 +103,11 @@ fn resample(view: &crate::document::ActionView<'_>, _args: &[f64]) -> Vec<crate:
 /// Its list: `numSamples` values from the distribution its `type` names
 /// ([`plan_random`]).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let attrs = Attrs::of(ctx.record());
-    let n = draw_count("numSamples", attrs.numSamples)?;
-    plan_random_sampler!(ctx, attrs, n, None, numSamples, Some(Props::PORTS.resampleCount), resampleCount: Wire::param(param::RESAMPLES, 0.0))
+    let mut attrs = Attrs::of(ctx.record());
+    // A count read from a value is a capped list's live length (ADR 0129).
+    let n = std::mem::replace(&mut attrs.numSamples, Ok(1.0));
+    let (n, live) = picks(ctx, "numSamples", n)?;
+    plan_random_sampler!(ctx, attrs, n, live, numSamples, Some(Props::PORTS.resampleCount), resampleCount: Wire::param(param::RESAMPLES, 0.0))
 }
 
 #[cfg(test)]
