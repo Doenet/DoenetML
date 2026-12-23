@@ -162,10 +162,10 @@ expect:
     diagnostics: []
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a point from a choice input's selected value is an error (one cell for two coordinates)"
+        ref: "#3731"
+        reason: "the choice input's values are texts, so a point made from them is an error (e0065)"
         fails:
-            - 'after the load: unexpected error cells-arity-mismatch at "<point extend=\"$c.selectedValue\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$c.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -285,9 +285,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3731"
-        reason: "the choice input's values are texts: a point made from them is an error"
+        reason: "the choice input's values are texts: a point made from them is an error (e0065)"
         fails:
-            - 'after the load: unexpected error cells-arity-mismatch at "<point extend=\"$a.selectedValue\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$a.selectedValue\"/>"'
 ```
 
 ```yaml case

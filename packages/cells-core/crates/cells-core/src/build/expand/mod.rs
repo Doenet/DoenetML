@@ -1609,6 +1609,11 @@ impl<'c> Builder<'c> {
                     Some(&first) => BuiltSource::Alias(first),
                     None => {
                         copies.insert(key, s);
+                        // The copy holds what it copies: a text or a math
+                        // as such, not the number a cell starts as.
+                        if let kind @ (ValueType::Math | ValueType::Text) = self.value_type(t) {
+                            self.typed_slots.push((s, kind));
+                        }
                         self.op_source(OpSpec::Copy, &[t])
                     }
                 };
@@ -2268,6 +2273,20 @@ impl<'c> Builder<'c> {
         }
         self.copy_into(inst.comp, referent);
         self.n_public[inst.comp.index()] = self.slots().n_public(referent) as u32;
+        // A flag written on the copy that holds it always is its own, not
+        // its referent's (#4557).
+        let n = self.slots().n_public(referent);
+        for k in 0..crate::components::HOLD_PROPS.len() {
+            let Some(pi) = component_type.hold_prop(k).filter(|&pi| pi < n) else {
+                continue;
+            };
+            let tpl = &self.compiled.plans.templates[inst.template.index()];
+            if matches!(tpl.plan(inst.elem).props.get(pi), Some(Source::Leaf(Leaf::Const(v))) if *v == 1.0)
+            {
+                let s = self.slot(inst.comp, pi);
+                self.set_source(s, BuiltSource::Const(1.0));
+            }
+        }
         Ok(())
     }
 

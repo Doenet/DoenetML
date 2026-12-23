@@ -300,13 +300,6 @@ expect:
     diagnostics:
         - level: warning
           marks: <numberList name="l"><repeatForSequence length="3" valueName="v"><number><conditionalContent><case condition="$v > 1">10</case><else>0</else></conditionalContent></number></repeatForSequence></numberList>
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat inside the list is an error, cells-no-default-prop: an error box; without the list, a conditional inside a number is refused too (#3796)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<numberList name=\"l\"><repeatForSequence length=\"3\" valueName=\"v\"><number><conditionalContent><case condition=\"$v > 1\">10</case><else>0</else></conditionalContent></number></repeatForSequence></numberList>"'
 ```
 
 ```yaml case

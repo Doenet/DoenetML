@@ -1542,8 +1542,9 @@ acts. Every other change is refused, whether a reader makes it or an action woul
 - the other interactive widgets: `<ref>` links, `<solution>` toggles, the paginator, the
   spreadsheet, and Parsons, matching and card-sort widgets;
 - containers: any tag whose content can hold an input or a button (`<div>`, `<p>`, `<span>`,
-  `<li>`, `<section>`, `<problem>`, `<group>`, …), which pass it to what is inside them
-  (INHERITANCE-1.5).
+  `<li>`, `<section>`, `<problem>`, `<group>`, and `<m>`, `<me>` and `<md>`, which hold inputs,
+  `m.inputs`, …), which pass it to what is inside them (INHERITANCE-1.5): an `<md>`'s to the inputs
+  in its rows.
 
 On any other tag, a graphical object included, it is an attribute the tag doesn't have: an error
 at the attribute (DIAGNOSTICS-2.8). `fixed`, `fixLocation` and `draggable` are what hold a
@@ -1609,6 +1610,8 @@ expect:
         h2: { open: false }
         h3: { open: false }
         sol: { open: false }
+    references:
+        - { ref: $ti.disabled, value: true }
 steps:
     - do: open
       name: h1
@@ -1634,6 +1637,23 @@ steps:
           shows: "Two Three 1 [a] Sol"
           renders:
               sol: { open: true }
+expectedFailures:
+    cells:
+        ref: "#4367"
+        reason: "read-only refuses opening a hint, and a <hint> has no revealHint action (a warning w0102 at each callAction); closing the hint that never opened then throws"
+        fails:
+            - 'after the load: unexpected warning doenet-w0102 at "\n'
+            - 'after the load: unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
+            - "after step 1 (open): shows"
+            - "after step 1 (open): renders h1: open"
+            - "after step 1 (open): renders h2: open"
+            - "after step 1 (open): renders h3: open"
+            - 'after step 1 (open): unexpected warning doenet-w0102 at "\n'
+            - 'after step 1 (open): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
+            - "after step 2 (typeText): shows"
+            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "\n'
+            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
+            - "after step 3 (close): Error: can't close \"h1\""
 ```
 
 ```yaml case
@@ -1717,6 +1737,18 @@ steps:
     - do: submit
       name: b
       expect: { shows: "[answer] 0 [answer] 1" }
+```
+
+```yaml case
+name: an input in a disabled m, me or md takes no typing
+principle: INHERITANCE-1.5
+doenetML: <m disabled>x = <mathInput name="mi"/></m><me disabled>y = <mathInput name="mie"/></me><md disabled><mrow>z &= <mathInput name="mr"/></mrow></md><m>w = <mathInput name="free"/></m>
+expect: { shows: "x = ＿y = ＿\\notag z & = ＿w = ＿" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "x = ＿y = ＿\\notag z & = ＿w = ＿" } }
+    - { do: typeMath, name: mie, value: "5", expect: { shows: "x = ＿y = ＿\\notag z & = ＿w = ＿" } }
+    - { do: typeMath, name: mr, value: "5", expect: { shows: "x = ＿y = ＿\\notag z & = ＿w = ＿" } }
+    - { do: typeMath, name: free, value: "5", expect: { shows: "x = ＿y = ＿\\notag z & = ＿w = 5" } }
 ```
 
 ```yaml case
@@ -1929,6 +1961,19 @@ doenetML: |
     <p>d <span hide>e</span></p><p hide="false">f</p><section hide="false"><p>g</p></section>
     <div hide="false"><p>h</p></div><p><span hide="false">i</span></p><p>$x</p>
 expect: { shows: "d f g h i x" }
+```
+
+```yaml case
+name: what is in a hidden list is hidden, and still computed
+doenetML: <ol hide><li><p name="p">a</p></li></ol><p>b $p.hidden</p>
+expect: { shows: "b true" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "a <p> has no hidden property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$p.hidden"'
 ```
 
 ```yaml case
@@ -2690,6 +2735,165 @@ steps:
               - { ref: $b.textColor, value: red }
               - { ref: $b.backgroundColor, value: blue }
               - { ref: $b.textStyleDescription, value: red with a blue background }
+```
+
+```yaml case
+name: an m, an me and an md report the text color of their style, and of a styleNumber that changes
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/></setup>
+    <mathInput name="sn" prefill="1"/>
+    <p><m name="a">x</m>|<m name="b" styleNumber="2">y</m>|<m name="c" styleNumber="$sn">z</m></p>
+    <me name="e0">u</me><me name="e2" styleNumber="2">s</me><me name="e" styleNumber="$sn">v</me>
+    <md name="d0"><mrow>w</mrow></md><md name="d2" styleNumber="2"><mrow>r</mrow></md><md name="d" styleNumber="$sn"><mrow>t</mrow></md>
+expect:
+    shows: "[1] x|y|z usv \\notag w\\notag r\\notag t"
+    references:
+        - { ref: $a.textColor, value: black }
+        - { ref: $a.backgroundColor, value: none }
+        - { ref: $a.textStyleDescription, value: black }
+        - { ref: $b.textColor, value: green }
+        - { ref: $b.textStyleDescription, value: green }
+        - { ref: $c.textStyleDescription, value: blue }
+        - { ref: $e0.textColor, value: black }
+        - { ref: $e0.backgroundColor, value: none }
+        - { ref: $e0.textStyleDescription, value: black }
+        - { ref: $d0.textColor, value: black }
+        - { ref: $d0.backgroundColor, value: none }
+        - { ref: $d0.textStyleDescription, value: black }
+        - { ref: $e2.textColor, value: green }
+        - { ref: $e2.backgroundColor, value: none }
+        - { ref: $e2.textStyleDescription, value: green }
+        - { ref: $d2.textColor, value: green }
+        - { ref: $d2.backgroundColor, value: none }
+        - { ref: $d2.textStyleDescription, value: green }
+        - { ref: $e.textColor, value: blue }
+        - { ref: $e.backgroundColor, value: none }
+        - { ref: $e.textStyleDescription, value: blue }
+        - { ref: $d.textColor, value: blue }
+        - { ref: $d.backgroundColor, value: none }
+        - { ref: $d.textStyleDescription, value: blue }
+steps:
+    - do: typeMath
+      name: sn
+      value: "2"
+      expect:
+          references:
+              - { ref: $a.textColor, value: black }
+              - { ref: $c.textColor, value: green }
+              - { ref: $e0.textColor, value: black }
+              - { ref: $e0.backgroundColor, value: none }
+              - { ref: $e0.textStyleDescription, value: black }
+              - { ref: $d0.textColor, value: black }
+              - { ref: $d0.backgroundColor, value: none }
+              - { ref: $d0.textStyleDescription, value: black }
+              - { ref: $e2.textColor, value: green }
+              - { ref: $e2.backgroundColor, value: none }
+              - { ref: $e2.textStyleDescription, value: green }
+              - { ref: $d2.textColor, value: green }
+              - { ref: $d2.backgroundColor, value: none }
+              - { ref: $d2.textStyleDescription, value: green }
+              - { ref: $e.textColor, value: green }
+              - { ref: $e.backgroundColor, value: none }
+              - { ref: $e.textStyleDescription, value: green }
+              - { ref: $d.textColor, value: green }
+              - { ref: $d.backgroundColor, value: none }
+              - { ref: $d.textStyleDescription, value: green }
+    - do: typeMath
+      name: sn
+      value: "3"
+      expect:
+          references:
+              - { ref: $c.textColor, value: red }
+              - { ref: $c.backgroundColor, value: blue }
+              - { ref: $c.textStyleDescription, value: red with a blue background }
+              - { ref: $e0.textColor, value: black }
+              - { ref: $e0.backgroundColor, value: none }
+              - { ref: $e0.textStyleDescription, value: black }
+              - { ref: $d0.textColor, value: black }
+              - { ref: $d0.backgroundColor, value: none }
+              - { ref: $d0.textStyleDescription, value: black }
+              - { ref: $e2.textColor, value: green }
+              - { ref: $e2.backgroundColor, value: none }
+              - { ref: $e2.textStyleDescription, value: green }
+              - { ref: $d2.textColor, value: green }
+              - { ref: $d2.backgroundColor, value: none }
+              - { ref: $d2.textStyleDescription, value: green }
+              - { ref: $e.textColor, value: red }
+              - { ref: $e.backgroundColor, value: blue }
+              - { ref: $e.textStyleDescription, value: red with a blue background }
+              - { ref: $d.textColor, value: red }
+              - { ref: $d.backgroundColor, value: blue }
+              - { ref: $d.textStyleDescription, value: red with a blue background }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "textColor, backgroundColor and textStyleDescription have no value"
+        fails:
+            - "after the load: $a.textColor is"
+            - "after the load: $a.backgroundColor is"
+            - "after the load: $a.textStyleDescription is"
+            - "after the load: $b.textColor is"
+            - "after the load: $b.textStyleDescription is"
+            - "after the load: $c.textStyleDescription is"
+            - "after the load: $e0.textColor is"
+            - "after the load: $e0.backgroundColor is"
+            - "after the load: $e0.textStyleDescription is"
+            - "after the load: $d0.textColor is"
+            - "after the load: $d0.backgroundColor is"
+            - "after the load: $d0.textStyleDescription is"
+            - "after the load: $e2.textColor is"
+            - "after the load: $e2.backgroundColor is"
+            - "after the load: $e2.textStyleDescription is"
+            - "after the load: $d2.textColor is"
+            - "after the load: $d2.backgroundColor is"
+            - "after the load: $d2.textStyleDescription is"
+            - "after the load: $e.textColor is"
+            - "after the load: $e.backgroundColor is"
+            - "after the load: $e.textStyleDescription is"
+            - "after the load: $d.textColor is"
+            - "after the load: $d.backgroundColor is"
+            - "after the load: $d.textStyleDescription is"
+            - "after step 1 (typeMath): $a.textColor is"
+            - "after step 1 (typeMath): $c.textColor is"
+            - "after step 1 (typeMath): $e0.textColor is"
+            - "after step 1 (typeMath): $e0.backgroundColor is"
+            - "after step 1 (typeMath): $e0.textStyleDescription is"
+            - "after step 1 (typeMath): $d0.textColor is"
+            - "after step 1 (typeMath): $d0.backgroundColor is"
+            - "after step 1 (typeMath): $d0.textStyleDescription is"
+            - "after step 1 (typeMath): $e2.textColor is"
+            - "after step 1 (typeMath): $e2.backgroundColor is"
+            - "after step 1 (typeMath): $e2.textStyleDescription is"
+            - "after step 1 (typeMath): $d2.textColor is"
+            - "after step 1 (typeMath): $d2.backgroundColor is"
+            - "after step 1 (typeMath): $d2.textStyleDescription is"
+            - "after step 1 (typeMath): $e.textColor is"
+            - "after step 1 (typeMath): $e.backgroundColor is"
+            - "after step 1 (typeMath): $e.textStyleDescription is"
+            - "after step 1 (typeMath): $d.textColor is"
+            - "after step 1 (typeMath): $d.backgroundColor is"
+            - "after step 1 (typeMath): $d.textStyleDescription is"
+            - "after step 2 (typeMath): $c.textColor is"
+            - "after step 2 (typeMath): $c.backgroundColor is"
+            - "after step 2 (typeMath): $c.textStyleDescription is"
+            - "after step 2 (typeMath): $e0.textColor is"
+            - "after step 2 (typeMath): $e0.backgroundColor is"
+            - "after step 2 (typeMath): $e0.textStyleDescription is"
+            - "after step 2 (typeMath): $d0.textColor is"
+            - "after step 2 (typeMath): $d0.backgroundColor is"
+            - "after step 2 (typeMath): $d0.textStyleDescription is"
+            - "after step 2 (typeMath): $e2.textColor is"
+            - "after step 2 (typeMath): $e2.backgroundColor is"
+            - "after step 2 (typeMath): $e2.textStyleDescription is"
+            - "after step 2 (typeMath): $d2.textColor is"
+            - "after step 2 (typeMath): $d2.backgroundColor is"
+            - "after step 2 (typeMath): $d2.textStyleDescription is"
+            - "after step 2 (typeMath): $e.textColor is"
+            - "after step 2 (typeMath): $e.backgroundColor is"
+            - "after step 2 (typeMath): $e.textStyleDescription is"
+            - "after step 2 (typeMath): $d.textColor is"
+            - "after step 2 (typeMath): $d.backgroundColor is"
+            - "after step 2 (typeMath): $d.textStyleDescription is"
 ```
 
 ```yaml case
@@ -5356,12 +5560,6 @@ doenetML: |
     </setup>
     <p><number>$a</number> <number>$b</number> <number>$c</number> <number>$d</number> <number>$e</number> <number>$f</number> <number>$g</number> <number>$h</number></p>
 expect: { shows: "12.3 12.0 12.346 12.34567891 12.346 12.3 12.0 12.34567891" }
-expectedFailures:
-    cells:
-        ref: "#3920"
-        reason: "the number takes the default display settings: 12.35 12 12.35 12.35 12.35 12.35 12 12.35"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
