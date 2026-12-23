@@ -1667,12 +1667,6 @@ expectedFailures:
 name: doubled subscripts in a prefillLatex are one, and the box keeps them
 doenetML: <mathInput name="mj" prefillLatex="y_{_{3}}"/><p name="p">$mj</p>
 expect: { showsOf: [{ name: mj, shows: "[y_{_{3}}]" }, { name: p, shows: "y_{3}" }] }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "prefillLatex is an unsupported attribute"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
