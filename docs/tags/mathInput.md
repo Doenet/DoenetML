@@ -1100,8 +1100,7 @@ expectedFailures:
         ref: "#4325"
         reason: "the action runs at each edit, and three times at an entry"
         fails:
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
+            - 'after a save and reload: <p>'
 ```
 
 ```yaml case

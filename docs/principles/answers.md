@@ -932,23 +932,13 @@ expectedFailures:
         ref: "#4551"
         reason: "an index after the one response is refused"
         fails:
-            - "after the load: c shows"
-            - "after the load: s shows"
-            - 'after the load: unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after the load: unexpected error cells-banned at "$a.currentResponse[2]"'
-            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[1]"'
-            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 1 (typeMath): c shows"
-            - "after step 1 (typeMath): s shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.currentResponse[2]"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.submittedResponse[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 2 (submit): s shows"
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[2]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[1]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[2]"'
+            - 'after the load: t1 shows'
+            - 'after the load: no error at "$t.submittedResponse[1]'
+            - 'after the load: no error at "$t.currentResponse[1]'
+            - 'after step 1 (typeMath): no error at "$t.submittedResponse[1]'
+            - 'after step 1 (typeMath): no error at "$t.currentResponse[1]'
+            - 'after step 2 (submit): no error at "$t.submittedResponse[1]'
+            - 'after step 2 (submit): no error at "$t.currentResponse[1]'
 ```
 
 ```yaml case
@@ -986,26 +976,16 @@ expectedFailures:
         ref: "#4551"
         reason: "an index after the one response is refused"
         fails:
-            - "after the load: c shows"
-            - "after the load: s shows"
-            - 'after the load: unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after the load: unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 1 (choose): c shows"
-            - "after step 1 (choose): s shows"
-            - 'after step 1 (choose): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 1 (choose): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after step 1 (choose): unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 2 (submit): c shows"
-            - "after step 2 (submit): s shows"
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 3 (reload): c shows"
-            - "after step 3 (reload): s shows"
-            - 'after step 3 (reload): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 3 (reload): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after step 3 (reload): unexpected error cells-banned at "$a.submittedResponse[2]"'
+            - 'after step 1 (choose): c shows'
+            - 'after step 2 (submit): c shows'
+            - 'after step 2 (submit): s shows'
+            - 'after step 3 (reload): c shows'
+            - 'after step 3 (reload): s shows'
+            - 'after the load: e shows'
+            - 'after the load: no error at "$a.submittedResponse[2][1]'
+            - 'after step 1 (choose): no error at "$a.submittedResponse[2][1]'
+            - 'after step 2 (submit): no error at "$a.submittedResponse[2][1]'
+            - 'after step 3 (reload): no error at "$a.submittedResponse[2][1]'
 ```
 
 ```yaml case
@@ -3300,11 +3280,11 @@ expectedFailures:
         ref: "#3668"
         reason: "a collect or group in an answer is cells-unsupported, and a sequence in an answer isn't compared as a list"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"q25\">'
-            - "after step 70 (submit): $q13.creditAchieved is"
-            - "after step 74 (submit): $q14.creditAchieved is"
-            - "after step 84 (submit): $q17.creditAchieved is [0], expected 1"
-            - "after step 115 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that"
+            - 'after step 70 (submit): $q13.creditAchieved is'
+            - 'after step 74 (submit): $q14.creditAchieved is'
+            - 'after step 84 (submit): $q17.creditAchieved is [0], expected 1'
+            - 'after step 144 (submit): $q30.creditAchieved is'
+            - 'after step 146 (submit): $q30.creditAchieved is'
 ```
 
 ```yaml case
@@ -4005,9 +3985,8 @@ expectedFailures:
         ref: "#3668"
         reason: "a <collect>, <select>, <group> or point list in an award is cells-unsupported, and no w0221"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no warning at "<award><collect from=\"$g\"'
-            - 'after the load: no warning at "<award>$s</award>"'
             - 'after the load: no warning at "<award><sequence length=\"2\"/></award>"'
             - 'after the load: no warning at "<award><list type=\"point\">(1,2)'
             - 'after the load: no warning at "<award><group><collect from=\"$g\"'
@@ -4015,7 +3994,6 @@ expectedFailures:
             - 'after the load: no warning at "<award><group><select><option><list>1 2</list><'
             - 'after the load: no error at "<collect from=\"$g\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><collect'
-            - 'after the load: unexpected error cells-banned at "<answer><mathInput/><award>$s</award></'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
 ```
 

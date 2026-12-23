@@ -657,16 +657,6 @@ expect:
         - { ref: $n.draggable, value: true }
         - { ref: $k.draggable, value: false }
         - { ref: $i.anchor, value: "(1,2)" }
-expectedFailures:
-    cells:
-        ref: "#3508"
-        reason: "a number's anchor and draggable have no value"
-        fails:
-            - "after the load: $n.anchor is"
-            - "after the load: $k.anchor is"
-            - "after the load: $n.draggable is"
-            - "after the load: $k.draggable is"
-            - "after the load: $i.anchor is"
 ```
 
 ## `<integer>`

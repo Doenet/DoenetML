@@ -431,10 +431,8 @@ expectedFailures:
         ref: "#2989, #4469"
         reason: "a point has no xs property, and a math no functionSymbols property; the list extending xs shows nothing"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.functionSymbols"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m.functionSymbols"'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
 ```
 
 ### PROPERTIES-1.3: a property after a property is a property of the value so far

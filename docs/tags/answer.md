@@ -5614,9 +5614,7 @@ expectedFailures:
         ref: "#3681"
         reason: "a response field of an input in a case names nothing, an e0101 naming the path twice"
         fails:
-            - "after step 1 (submit): p shows"
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.ml"'
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.cl"'
+            - 'after step 1 (submit): p shows'
 ```
 
 ```yaml case

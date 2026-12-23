@@ -1129,8 +1129,6 @@ expectedFailures:
         reason: "the error marks the whole tag, not the attribute, and there is no warning at the boolean"
         fails:
             - 'after the load: no warning at "$b"'
-            - 'after the load: no error at "to=\"$b + 2\""'
-            - 'after the load: unexpected error cells-choice-domain at "<selectFromSequence from=\"0\" to=\"$b + 2\"/>"'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle

@@ -1,6 +1,0 @@
-{
-    "reference/booleanInput.mdx#6144ac4b30": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <booleanInput> in this core: nothing reads it, so the tag is made without it"
-    }
-}

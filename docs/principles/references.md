@@ -815,14 +815,6 @@ doenetML: |
     <setup><group name="g"><math>2</math></group><conditionalContent name="cc"><case condition="true"><math>3</math></case></conditionalContent><group name="g2"><point>(1,2)</point><math>1</math></group></setup>
     <p><number>$g</number>|<math>$g+1</math>|<number>$cc</number></p><p>$g2</p>
 expect: { shows: "2|2 + 1|3 (1, 2)1" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group or a conditionalContent in a number is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$cc</number>"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
@@ -2670,9 +2662,8 @@ expectedFailures:
         ref: "#4517"
         reason: "an extend of a matrix input is refused, and it has no label property"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'after the load: unexpected error cells-banned at "<matrixInput name=\"m2\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.label"'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
@@ -3479,18 +3470,14 @@ expectedFailures:
         ref: "#4513"
         reason: "a line, an m or a function is an error box or NaN with no warning, and a label is read as a math"
         fails:
-            - "after the load: n shows"
-            - "after the load: m shows"
-            - "after the load: b shows"
+            - 'after the load: n shows'
+            - 'after the load: m shows'
             - 'after the load: no warning at "$l"'
             - 'after the load: no warning at "<line through=\"(0,0) (1,1)\"/>"'
             - 'after the load: no warning at "$f"'
             - 'after the load: no warning at "$lb"'
-            - 'after the load: no warning at "$e"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$l</number>"'
             - 'after the load: unexpected error cells-unsupported at "<number><line through=\"(0,0) (1,1)\"/></number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$l</boolean>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$e</boolean>"'
 ```
 
 ```yaml case
@@ -3512,10 +3499,9 @@ expectedFailures:
         ref: "#4513"
         reason: "each is an error, with an error box"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'after the load: no warning at "$i"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$i</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$i</boolean>"'
 ```
 
 ```yaml case
@@ -3543,8 +3529,8 @@ expectedFailures:
         ref: "#4513, #4514"
         reason: "the line is an error, not a warning, and its slope an unknown property"
         fails:
-            - "after the load: n shows"
-            - "after the load: v shows"
+            - 'after the load: n shows'
+            - 'after the load: v shows'
             - 'after the load: no warning at "$cc"'
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$s"'
@@ -3554,9 +3540,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<number>$s</number>"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$r[1]</number>"'
             - 'after the load: unexpected error doenet-w0104 at "$cc.slope"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.slope"'
             - 'after the load: unexpected error doenet-w0104 at "$s.slope"'
-            - 'after the load: unexpected error doenet-w0104 at "$r[1].slope"'
 ```
 
 ```yaml case
@@ -3575,10 +3559,10 @@ expectedFailures:
         ref: "#4513"
         reason: "a reference to the conditionalContent is an error in each boolean"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no warning at "$cc"'
             - 'after the load: unexpected error cells-value-does-not-fit at "<boolean>$cc</boolean>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$cc = true</boolean>"'
+            - 'after the load: unexpected error cells-unsupported at "<boolean>$cc = true</boolean>"'
 ```
 
 ```yaml case

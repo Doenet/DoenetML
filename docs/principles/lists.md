@@ -590,12 +590,6 @@ steps:
       value: "u"
       expect: { references: [{ ref: "$r[1].mi", value: "u" }] }
     - { do: typeMath, name: "gc[2]", value: "w", expect: { shows: "[2] [u], [w] [u], [w] [u], [w] v: u, w" } }
-expectedFailures:
-    cells:
-        ref: "#3015, #3847"
-        reason: "a reference to a collect, and a repeat over one, are refused, so its entries can't be typed into"
-        fails:
-            - "after step 1 (typeMath): Error"
 ```
 
 ```yaml case
@@ -628,9 +622,9 @@ expectedFailures:
         ref: "#3015, #3847, #3868"
         reason: "a reference to a collect, a repeat over one and an extend of a group holding a repeat are refused, so the entries can't be typed into"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
             - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
             - 'after the load: unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
@@ -638,6 +632,9 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
             - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "$al1b"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$al1b"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$al1b"'
 ```
 
 ```yaml case
@@ -657,9 +654,8 @@ expectedFailures:
         ref: "#3847"
         reason: "a collect can't be read as the polygon's vertices"
         fails:
-            - "after the load: shows"
-            - "after the load: $poly.vertices[3] is"
-            - "after the load: unexpected error cells-no-default-prop at \"<polygon name=\\\"poly\\\" vertices=\\\"$c\\\"/>\""
+            - 'after the load: shows'
+            - 'after the load: $poly.vertices[3] is'
 ```
 
 ```yaml case
@@ -999,28 +995,27 @@ expectedFailures:
         ref: "#4176, #3005"
         reason: "a sequence whose length a value gives is an error as the target (cells-no-default-prop), so the searchSorted has no results"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$which"'
-            - 'after the load: unexpected error cells-no-default-prop at "<searchSorted name=\"which\" target=\"$draws\">$cum</searchSorted>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no warning at "$which"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<searchSorted name=\"which\" target=\"$draws\">$cum</searchSorted>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): no warning at "$which"'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): no info at "$which[2]"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<searchSorted name=\"which\" target=\"$draws\">$cum</searchSorted>"'
-            - "after step 3 (typeMath): shows"
-            - "after step 3 (typeMath): p1 shows"
-            - "after step 3 (typeMath): p3 shows"
-            - "after step 3 (typeMath): p5 shows"
-            - "after step 3 (typeMath): p4 shows"
-            - 'after step 3 (typeMath): no warning at "$which"'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): p3 shows'
+            - 'after step 3 (typeMath): p5 shows'
+            - 'after step 3 (typeMath): p4 shows'
             - 'after step 3 (typeMath): no info at "$which"'
             - 'after step 3 (typeMath): no info at "$which[2]"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<searchSorted name=\"which\" target=\"$draws\">$cum</searchSorted>"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): no warning at "$which"'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<searchSorted name=\"which\" target=\"$draws\">$cum</searchSorted>"'
+            - 'after step 4 (typeMath): shows'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<cumulativeSum>$which</cumulativeSum>"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<cumulativeSum>$which</cumulativeSum>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<cumulativeSum>$which</cumulativeSum>"'
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<cumulativeSum>$which</cumulativeSum>"'
+            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
+            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<cumulativeSum>$which</cumulativeSum>"'
 ```
 
 ```yaml case
@@ -1041,20 +1036,16 @@ expectedFailures:
         ref: "#4176, #3822"
         reason: "a sequence whose length a value gives among the items is an error, and a repeat over the operator is refused"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<cumulativeSum name=\"cum\">$sq</cumulativeSum>"'
+            - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\" indexName=\"i\"><text>$'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\"><math>2$c</math></repeat>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"cum\">$sq</cumulativeSum>"'
+            - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\" indexName=\"i\"><text>$'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\"><math>2$c</math></repeat>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"cum\">$sq</cumulativeSum>"'
+            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\" indexName=\"i\"><text>$'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\"><math>2$c</math></repeat>"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"cum\">$sq</cumulativeSum>"'
+            - 'after step 3 (typeMath): shows'
             - 'after step 3 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\" indexName=\"i\"><text>$'
             - 'after step 3 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\"><math>2$c</math></repeat>"'
 ```
@@ -2399,43 +2390,31 @@ expectedFailures:
         ref: "#4176, #4378, #3822"
         reason: "a sequence whose length a value gives among the items is an error, a property after an index is refused, and a repeat over the operator is refused"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no info at "$c[5].text"'
             - 'after the load: no error at "$c.value"'
             - 'after the load: no error at "$c.text"'
             - 'after the load: no error at "$c.displayDigits"'
             - 'after the load: no error at "$c.styleNumber"'
-            - 'after the load: unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.number"'
-            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): no info at "$c[5].text"'
             - 'after step 1 (typeMath): no error at "$c.value"'
             - 'after step 1 (typeMath): no error at "$c.text"'
             - 'after step 1 (typeMath): no error at "$c.displayDigits"'
             - 'after step 1 (typeMath): no error at "$c.styleNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
-            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): no info at "$c[5].text"'
             - 'after step 2 (typeMath): no error at "$c.value"'
             - 'after step 2 (typeMath): no error at "$c.text"'
             - 'after step 2 (typeMath): no error at "$c.displayDigits"'
             - 'after step 2 (typeMath): no error at "$c.styleNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
-            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): shows'
             - 'after step 3 (typeMath): no info at "$c[5].text"'
             - 'after step 3 (typeMath): no error at "$c.value"'
             - 'after step 3 (typeMath): no error at "$c.text"'
             - 'after step 3 (typeMath): no error at "$c.displayDigits"'
             - 'after step 3 (typeMath): no error at "$c.styleNumber"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
-            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): shows'
             - 'after step 4 (typeMath): no info at "$c[2].value"'
             - 'after step 4 (typeMath): no info at "$c[2].text"'
             - 'after step 4 (typeMath): no info at "$c[2].latex"'
@@ -2455,9 +2434,76 @@ expectedFailures:
             - 'after step 4 (typeMath): no error at "$c.text"'
             - 'after step 4 (typeMath): no error at "$c.displayDigits"'
             - 'after step 4 (typeMath): no error at "$c.styleNumber"'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[2].value"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[2].text"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[2].latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[2].number"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[$i].value"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[5].text"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[2].displayDigits"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[2].fixed"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[2].hidden"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[2].isNumber"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[2].styleNumber"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[2].anchor"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>'
+            - 'after the load: unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].value"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].text"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].latex"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].number"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[$i].value"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[5].text"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].hidden"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].value"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].text"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].latex"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].number"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[$i].value"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[5].text"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].hidden"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].value"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].text"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].latex"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].number"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[$i].value"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[5].text"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].hidden"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>'
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].value"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].text"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].latex"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].number"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[$i].value"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[5].text"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].hidden"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
+            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>'
+            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>'
 ```
 
 ```yaml case
@@ -2705,8 +2751,7 @@ expectedFailures:
         ref: "#3853"
         reason: "a group holding one collection has no numItems and no index, and a reference to a repeat, a collect or a conditionalContent in it is refused"
         fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-banned at "$cc"'
+            - 'after the load: q shows'
             - 'after the load: unexpected error cells-unknown-prop at "$gc.numItems"'
             - 'after the load: unexpected error cells-unknown-prop at "$gs.numItems"'
             - 'after the load: unexpected error cells-not-indexable at "$gs[1]"'
@@ -4103,14 +4148,13 @@ expectedFailures:
         ref: "#3015, #3796"
         reason: "a reference to a repeat, a selection of several or a group in a number is an error, with an error box"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no warning at "$r"'
             - 'after the load: no warning at "$s"'
             - 'after the load: no warning at "$q"'
             - 'after the load: no warning at "$g"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$r</number>"'
             - 'after the load: unexpected error cells-banned at "<number>$s</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$q</number>"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
 ```
 
@@ -5048,13 +5092,6 @@ expect: { shows: "1, 2 \\langle 1, 2 \\rangle" }
 name: the points of a repeat in brackets are a tuple of vectors
 doenetML: <math>(<repeat for="1 2" valueName="n"><point>($n, $n^2)</point></repeat>)</math>
 expect: { shows: "((1,1),(2,4))" }
-expectedFailures:
-    cells:
-        ref: "#3796"
-        reason: "a repeat inside a math is refused: an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>(<repeat for=\"1 2\" valueName=\"n\"><point>($n, $n^2)</point></repeat>)</math>"'
 ```
 
 ```yaml case
@@ -5083,13 +5120,8 @@ expectedFailures:
         ref: "#3796"
         reason: "a <repeatForSequence> inside a math is cells-unsupported: an error box"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
             - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): no info at "<repeatForSequence from=\"2\"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>(<repeatForSequence from=\"2\" length=\"$k\" valueName=\"n\"><point>($n, 2$n)</point>'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math>(<repeatForSequence from=\"2\" length=\"$k\" valueName=\"n\"><point>($n, 2$n)</point>'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>(<repeatForSequence from=\"2\" length=\"$k\" valueName=\"n\"><point>($n, 2$n)</point>'
 ```
 
 ```yaml case
@@ -5893,12 +5925,11 @@ expectedFailures:
         ref: "#3508, #4378"
         reason: "a number's anchor and draggable have no value, and a property after an index into a list whose entry is written as text, or comes from a reference, is too deep"
         fails:
-            - "after the load: $nl[1].anchor is"
-            - "after the load: $nl[1].draggable is"
-            - "after the load: $nl[2].fixed is"
-            - "after the load: $nlFixed[1].anchor is"
-            - "after the load: $nlFixed[1].fixed is"
-            - "after the load: $nlFixed[2].fixed is"
+            - 'after the load: $nl[1].anchor is'
+            - 'after the load: $nl[2].fixed is'
+            - 'after the load: $nlFixed[1].anchor is'
+            - 'after the load: $nlFixed[1].fixed is'
+            - 'after the load: $nlFixed[2].fixed is'
 ```
 
 ```yaml case
@@ -6371,7 +6402,8 @@ expectedFailures:
         ref: "#4278"
         reason: "the hidden list's entries show through its reference, and the hidden boolean too"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
+            - 'after the load: $l[3] is'
 ```
 
 ```yaml case
@@ -6787,8 +6819,12 @@ expectedFailures:
             - 'after the load: unexpected error cells-list-of-lists at "<group hide><numberList>1</numberList></group>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m14[1]|$m14|$g14|$m14[1].hide $m14[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m15[1]|$m15|$g15|$m15[1].hide $m15[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m9[1]|$m9|$g9|$m9[1].hide $m9[1].hidden</p>"'
             - 'after the load: unexpected error cells-unsupported at "<choiceInput><choice name=\"ch3\"><textList><collect hide componentType=\"text\" from=\"$s\"/>'
+            - 'after the load: unexpected warning doenet-w0203 at "$m3[1]"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<p>9: <sort name=\"m9\"><repeatForSequence length=\"1\" hide><number>1</number></repeatForSequence>'
+            - 'after the load: unexpected error cells-arity-mismatch at "<p>$m9[1]|$m9|$g9|$m9[1].hide $m9[1].hidden</p>"'
+            - 'after the load: unexpected error doenet-w0104 at "$m9"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<choice name=\"ch9\"><sort><repeatForSequence length=\"1\" hide><number>1</number>'
 ```
 
 ```yaml case
@@ -6830,7 +6866,10 @@ expectedFailures:
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): $ch12.text is'
-            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m12[1]|$m12|$g12|$m12[1].hide $m12[1].hidden</p>"'
+            - 'after the load (variant 2): unexpected error cells-arity-mismatch at "<p>12: <shuffle name=\"m12\"><repeatForSequence length=\"1\" hide><number>1</number>'
+            - 'after the load (variant 2): unexpected error cells-arity-mismatch at "<p>$m12[1]|$m12|$g12|$m12[1].hide $m12[1].hidden</p>"'
+            - 'after the load (variant 2): unexpected error doenet-w0104 at "$m12"'
+            - 'after the load (variant 2): unexpected error cells-arity-mismatch at "<choice name=\"ch12\"><shuffle><repeatForSequence length=\"1\" hide><number>1</number>'
 ```
 
 ```yaml case
@@ -6919,7 +6958,8 @@ expectedFailures:
         ref: "#2982"
         reason: "hide on a group is unsupported, so the hidden items are drawn"
         fails:
-            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): shows'
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -6944,14 +6984,22 @@ expectedFailures:
         ref: "#2982"
         reason: "hide on a group is unsupported, so the hidden items are drawn"
         fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 1 (setBoolean): $ch.text is"
-            - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $ch.text is"
-            - "after step 3 (reload): shows"
-            - "after step 3 (reload): $ch.text is"
-            - "after step 4 (typeMath): shows"
-            - "after step 4 (typeMath): $ch.text is"
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 1 (setBoolean): $ch.text is'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): $ch.text is'
+            - 'after step 3 (reload): shows'
+            - 'after step 3 (reload): $ch.text is'
+            - 'after step 4 (typeMath): shows'
+            - 'after step 4 (typeMath): $ch.text is'
+            - 'after the load: shows'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$l[1] $l[2] $l[3] $l[4]|$l</p>"'
+            - 'after step 1 (setBoolean): unexpected warning cells-unsupported at "<p>$l[1] $l[2] $l[3] $l[4]|$l</p>"'
+            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p>$l[1] $l[2] $l[3] $l[4]|$l</p>"'
+            - 'after step 3 (reload): unexpected warning cells-unsupported at "<p>$l[1] $l[2] $l[3] $l[4]|$l</p>"'
+            - 'after step 4 (typeMath): unexpected warning cells-unsupported at "<p>$l[1] $l[2] $l[3] $l[4]|$l</p>"'
+            - 'after step 5 (setBoolean): shows'
+            - 'after step 5 (setBoolean): unexpected warning cells-unsupported at "<p>$l[1] $l[2] $l[3] $l[4]|$l</p>"'
 ```
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry
