@@ -83,15 +83,4 @@ steps:
     - { do: reload, expect: { shows: A B x, renders: { h: { open: false }, g: { open: true } } } }
     - { do: close, name: g, expect: { shows: A B, renders: { h: { open: false }, g: { open: false } } } }
     - { do: open, name: h, expect: { shows: A x B, renders: { h: { open: true }, g: { open: false } } } }
-expectedFailures:
-    cells:
-        ref: "#4133"
-        reason: "the extend shares its source's open: opening g opens h"
-        fails:
-            - "after step 1 (open): shows"
-            - "after step 1 (open): renders h: open"
-            - "after step 2 (reload): shows"
-            - "after step 2 (reload): renders h: open"
-            - "after step 4 (open): shows"
-            - "after step 4 (open): renders g: open"
 ```

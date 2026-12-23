@@ -395,7 +395,17 @@ impl<'a> Planning<'a> {
             || extend.is_some_and(|p| {
                 self.extend_referent(t, p).is_none() && !self.ar.refs[p.index()].names_nothing()
             });
-        if extend.is_some() && own_attrs.is_empty() && !has_children && bare {
+        // A figure or a table takes a number of its own where it is
+        // drawn, and its name and enumeration say that number, so even a
+        // bare extend of one is planned (#3001).
+        let own_number = self
+            .rd
+            .own_row(t, e)
+            .component_type
+            .def()
+            .counted
+            .is_some_and(|c| matches!(c.counter, crate::components::Counter::Figures));
+        if extend.is_some() && own_attrs.is_empty() && !has_children && bare && !own_number {
             self.plan_bare_copy(t, e);
             return Ok(());
         }
@@ -484,7 +494,7 @@ impl<'a> Planning<'a> {
                     // Shared below, by what it depends on.
                     GivenId::Draw => true,
                 };
-                if own || !wiring.is_given(port) {
+                if own || !wiring.is_given(port, id) {
                     continue;
                 }
                 self.planned.shares.push(Share {

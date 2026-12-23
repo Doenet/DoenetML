@@ -254,11 +254,10 @@ expectedFailures:
         fails:
             - "after the load: p shows"
     cells:
-        ref: "#3001"
-        reason: "the name is English: lang is not read on a document (#3537)"
+        ref: "#4027"
+        reason: "the name stays English: no catalog for the language a document declares is loaded where the case runs, and a table's word is not among the words the core takes"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
 ```
 
 ```yaml case
@@ -453,12 +452,6 @@ expect:
         - { ref: $w.title, value: Data }
         - { ref: $w.tableName, value: Table 3 }
         - { ref: $v.tableName, value: Table 5 }
-expectedFailures:
-    cells:
-        ref: "#3001"
-        reason: "an extend of a table has its source's number, not one of its own"
-        fails:
-            - "after the load: $u.tableName is"
 ```
 
 ```yaml case

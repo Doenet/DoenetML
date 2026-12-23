@@ -663,3 +663,59 @@ fn a_list_marked_is_response_is_one_response() {
     doc.submit(a);
     assert_eq!(doc.rendered_text(p), "1 1 x + y, z");
 }
+
+/// The bare record of an answer's several responses (`$a.submittedResponses`)
+/// shows their values joined, the submitted ones nothing before the first
+/// submission, as the current core shows its list; the one response of
+/// several stays an error (ANSWERS-1.2, CORE-REQUESTS row 100).
+#[test]
+fn the_bare_record_of_several_responses_lists_them() {
+    let mut doc = load(
+        r#"<graph><point name="P">(-1,-1)</point></graph>
+        <answer name="a"><award><when>$P.x > 0 and $P.y > 0</when></award></answer>
+        <p name="p">$a.submittedResponses|$a.currentResponses</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "|-1, -1");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "-1, -1|-1, -1");
+}
+
+/// An answer or award whose content is a list of texts compares the text
+/// typed, split at commas, entry by entry, with a fraction per entry under
+/// `matchPartial`; two lists of texts in a `<when>` compare the same way,
+/// each text one entry (answer.text-list, #3668).
+#[test]
+fn lists_of_texts_compare_entry_by_entry() {
+    let mut doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<answer name="a" matchPartial><list type="text">hello there</list></answer>
+        <answer name="b"><award matchPartial><list type="text">  hello there </list></award></answer>
+        <textInput name="ti1"/><textInput name="ti2"/>
+        <answer name="c"><award matchPartial><when><list type="text">$ti1 $ti2</list> = <list type="text">hello there</list></when></award></answer>
+        <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let type_text = |doc: &mut Document, input: cells_core::CompIdx, s: &str| {
+        let id = doc.typed_text(s);
+        doc.act(input, "updateImmediateValue", &[id]);
+        doc.act(input, "updateValue", &[]);
+    };
+    let own = |doc: &Document, a: &str| doc.answer_inputs(doc.resolve_path(a).unwrap())[0];
+    let (ia, ib) = (own(&doc, "a"), own(&doc, "b"));
+    let (t1, t2) = (
+        doc.resolve_path("ti1").unwrap(),
+        doc.resolve_path("ti2").unwrap(),
+    );
+    type_text(&mut doc, ia, " hello  , there ");
+    type_text(&mut doc, ib, "hello,then");
+    type_text(&mut doc, t1, "hello");
+    type_text(&mut doc, t2, "then");
+    for a in ["a", "b", "c"] {
+        let x = doc.resolve_path(a).unwrap();
+        doc.submit(x);
+    }
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1 0.5 0.5");
+}

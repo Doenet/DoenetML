@@ -456,6 +456,7 @@ impl ComponentType {
             | ConstrainToGraph | ConstrainToInterior | ConstrainToAngles | AttractToAngles
             | BezierControls | ControlVectors
             | FractionInputPart | MatrixInputRow | BoundMatrixInputRow | MatrixInputCell
+            | SpreadsheetGrid | SpreadsheetRow
             | SummaryStatistics => object(),
             // structure-pages group: a button the host presses on its clock.
             AnimateFromSequence => object(),
@@ -486,11 +487,12 @@ impl ComponentType {
             | SampleRandomNumbers
             | SelectPrimeNumbers
             | SamplePrimeNumbers
-            | SampleMultivariateRandomNumber => ListOf(Number),
+            | SampleMultivariateRandomNumber
+            | CappedNumberList => ListOf(Number),
             MathList | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax
-            | Differences | MatrixRow | MatrixColumn => ListOf(Math),
-            TextList => ListOf(Text),
-            BooleanList => ListOf(Boolean),
+            | Differences | MatrixRow | MatrixColumn | CappedMathList => ListOf(Math),
+            TextList | CappedTextList => ListOf(Text),
+            BooleanList | CappedBooleanList => ListOf(Boolean),
             PointList | Intersection => ListOf(Point),
             IntervalList => ListOf(Interval),
             // Indices and counts (ADR 0078).
@@ -519,9 +521,15 @@ impl ComponentType {
 
             // A label has its text to show (REFERENCES-2.2), as a short
             // description does (#2866), and a title read as a prop of what it
-            // titles (`$h.title`, REFERENCES-1.7).
-            Label | ShortDescription | Title => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+            // titles (`$h.title`, REFERENCES-1.7), and an axis label read as
+            // its graph's (`$g.xLabel`, #3000).
+            Label | ShortDescription | Title | AxisLabel => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "value",
+                ty: Text,
+            })),
+            // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0133).
+            SpreadsheetPlace => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+                prop: "text",
                 ty: Text,
             })),
             Document
@@ -595,7 +603,6 @@ impl ComponentType {
             | Pretext
             | Article
             | Book
-            | AxisLabel
             | Col
             | Page
             | Cascade

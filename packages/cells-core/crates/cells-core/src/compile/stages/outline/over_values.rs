@@ -142,7 +142,14 @@ impl Outlining<'_> {
             let Some(&Step::Elem(x)) = plan.steps.last() else {
                 continue;
             };
-            if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) || made.contains(&(t, x)) {
+            if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+                continue;
+            }
+            // A bare extend of a list passes the write to the list it
+            // extends (#4106): that list is the one written, and the
+            // extend is settled over the same value.
+            let x = self.bare_list_extend_source(t, x).unwrap_or(x);
+            if made.contains(&(t, x)) {
                 continue;
             }
             let el = &self.outlined(t).elems[x.index()];
@@ -166,6 +173,44 @@ impl Outlining<'_> {
             made.insert((t, x));
         }
         made
+    }
+
+    /// The list element `x` of template `t` extends, through bare extends
+    /// (an `extend` in this template, no children, and no attribute but
+    /// `name` and `type`), when `x` is one; None otherwise.
+    fn bare_list_extend_source(&self, t: TemplateId, x: ElemId) -> Option<ElemId> {
+        let d = self.dast;
+        let mut at = x;
+        let mut found = None;
+        for _ in 0..16 {
+            let el = &self.outlined(t).elems[at.index()];
+            let Some(ep) = el.extend else {
+                break;
+            };
+            if el.node == NodeId::NONE
+                || el.component_type.over_value().is_none()
+                || !d
+                    .children(el.node)
+                    .iter()
+                    .all(|&n| self.rd().is_not_content(n))
+                || !d.attrs(el.node).all(|a| {
+                    let n = d.attr_name(a);
+                    matches!(n, "name" | "type") || crate::dast::is_extend_attr(n)
+                })
+            {
+                break;
+            }
+            let plan = &self.ar.refs[ep.index()];
+            let [Step::Elem(src)] = plan.steps[..] else {
+                break;
+            };
+            if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
+                break;
+            }
+            at = src;
+            found = Some(src);
+        }
+        found
     }
 
     /// Make element `e` of template `t` a list over a math value of type
@@ -220,7 +265,19 @@ impl Outlining<'_> {
             self.make_over_value(t, e, entry);
             return true;
         }
-        if !self.names_math_value(t, p) {
+        // An extend of a list settled over a value is a list over that
+        // same value, as the list it extends reads (#4106).
+        let extends_over_value = d.attr_peek(node, "extend").is_some() && {
+            let plan = &self.ar.refs[p.index()];
+            matches!(plan.steps[..], [Step::Elem(x)]
+            if plan.hops == 0
+                && plan.prop.is_none()
+                && plan.entries.is_empty()
+                && crate::components::values::over_value::is_over_value(
+                    self.outlined(t).elems[x.index()].component_type,
+                ))
+        };
+        if !extends_over_value && !self.names_math_value(t, p) {
             return false;
         }
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
@@ -281,9 +338,11 @@ impl Outlining<'_> {
             None => list_input && ty.handle_sel().is_some(),
             Some(rp) if Some(rp.sel) == ty.handle_sel() => rp.of == ty && list_input,
             Some(rp) if rp.of != ty => false,
-            // A math input's `list`, its entries as a list (#2996): a list
-            // over it reads its items.
-            Some(rp) if rp.sel.derived().is_some() => rp.of.sel_name(rp.sel) == "list",
+            // A math input's `list`, its entries as a list, and its
+            // `matrixSize` (#2996): a list over it reads its items.
+            Some(rp) if rp.sel.derived().is_some() => {
+                matches!(&*rp.of.sel_name(rp.sel), "list" | "matrixSize")
+            }
             Some(rp) => match rp.sel {
                 PropSel::At(PropAt::Position(i)) => !ty.lists_entries() && ty.expr_of(i).is_some(),
                 _ => false,

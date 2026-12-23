@@ -8,8 +8,6 @@
 import { toMathJaxString } from "../../../src/util/mathDisplay";
 import { knownFailure, loadPrototype, openInlineChoiceMenu } from "./prototype";
 
-const getOpenInlineChoiceMenu = openInlineChoiceMenu;
-
 describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     beforeEach(() => {
         cy.clearIndexedDB();
@@ -825,7 +823,7 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
             );
 
             cy.get("@choiceInlineSelect").click();
-            getOpenInlineChoiceMenu().contains("red").click({ force: true });
+            openInlineChoiceMenu().contains("red").click({ force: true });
             cy.get("#ansChoiceInline button").click();
             cy.get("@choiceInlineSelect").should(
                 "have.css",
@@ -839,7 +837,7 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
             );
 
             cy.get("@choiceInlineSelect").click();
-            getOpenInlineChoiceMenu().contains("green").click({ force: true });
+            openInlineChoiceMenu().contains("green").click({ force: true });
             cy.get("#ansChoiceInline button").click();
             cy.get("@choiceInlineSelect").should(
                 "have.css",
@@ -853,7 +851,7 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
             );
 
             cy.get("@choiceInlineSelect").click();
-            getOpenInlineChoiceMenu().contains("blue").click({ force: true });
+            openInlineChoiceMenu().contains("blue").click({ force: true });
             cy.get("#ansChoiceInline button").click();
             cy.get("@choiceInlineSelect").should(
                 "have.css",
@@ -1023,7 +1021,7 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
                 defaultColor,
             );
             cy.get("@choiceInlineSelect").click();
-            getOpenInlineChoiceMenu().contains("red").click({ force: true });
+            openInlineChoiceMenu().contains("red").click({ force: true });
             cy.get("#ansChoiceInline button").click();
             cy.get("@choiceInlineSelect").should(
                 "have.css",
@@ -1031,7 +1029,7 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
                 defaultColor,
             );
             cy.get("@choiceInlineSelect").click();
-            getOpenInlineChoiceMenu().contains("green").click({ force: true });
+            openInlineChoiceMenu().contains("green").click({ force: true });
             cy.get("#ansChoiceInline button").click();
             cy.get("@choiceInlineSelect").should(
                 "have.css",
@@ -1039,7 +1037,7 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
                 defaultColor,
             );
             cy.get("@choiceInlineSelect").click();
-            getOpenInlineChoiceMenu().contains("blue").click({ force: true });
+            openInlineChoiceMenu().contains("blue").click({ force: true });
             cy.get("#ansChoiceInline button").click();
             cy.get("@choiceInlineSelect").should(
                 "have.css",

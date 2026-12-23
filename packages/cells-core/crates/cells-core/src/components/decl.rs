@@ -536,6 +536,16 @@ pub enum Role {
     TextValues,
     /// As [`Role::NumberValues`], of booleans.
     BooleanValues,
+    /// What a `$ref` child naming a capped list prop shows as: a value
+    /// list of its entries, its live length the referent's (ADR 0041
+    /// decision 2). Of numbers, maths, texts and booleans.
+    CappedNumberValues,
+    /// As [`Role::CappedNumberValues`], of maths.
+    CappedMathValues,
+    /// As [`Role::CappedNumberValues`], of texts.
+    CappedTextValues,
+    /// As [`Role::CappedNumberValues`], of booleans.
+    CappedBooleanValues,
     /// What a `$ref` child naming a list of points whole shows as
     /// (`$pg.vertices`, #3447): a point list of them.
     PointValues,
@@ -619,6 +629,10 @@ impl Role {
         Role::MathValues,
         Role::TextValues,
         Role::BooleanValues,
+        Role::CappedNumberValues,
+        Role::CappedMathValues,
+        Role::CappedTextValues,
+        Role::CappedBooleanValues,
         Role::PointValues,
         Role::Case,
         Role::Response,
@@ -1619,6 +1633,10 @@ pub enum Collection {
     /// The iterations of a repeat, in order: the item of each, element 0
     /// of its body, standing for its default prop's value.
     Iterations,
+    /// A spreadsheet's cells as placed when built (ADR 0133): its
+    /// `<cell>`s, through its rows, columns, blocks and the structure
+    /// around them, each at its row and column by the current core's rule.
+    PlacedCells,
     /// The rows of a `<tabular>`, through the structure around them, each
     /// with the cells of its own, through the structure around them.
     TableRows,
@@ -1627,6 +1645,14 @@ pub enum Collection {
 /// An operator over a collection's ports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AggOp {
+    /// How many rows the cells placed reach: one past the last row a
+    /// cell is placed in, 0 with none (ADR 0133).
+    PlacedRows,
+    /// How many columns the cells placed reach, and the columns placed.
+    PlacedColumns,
+    /// A grid place's text: the text of the cell placed there, else the
+    /// place's own `typed` (ADR 0133).
+    PlaceText,
     /// The weighted mean of the items' credit, each weight gated; 1 with
     /// no item (nothing scored, or nothing active).
     Credit,

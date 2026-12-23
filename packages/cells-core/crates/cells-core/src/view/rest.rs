@@ -1073,19 +1073,67 @@ pub(crate) fn doenet_image_id(source: &str) -> Option<String> {
 /// `mediaLicenses` (`@doenet/utils`): each code, its name, and its URL, in
 /// which a Creative Commons license's `{v}` is its version.
 const LICENSES: &[(&str, &str, &str)] = &[
-    ("cc-by", "Creative Commons Attribution", "https://creativecommons.org/licenses/by/{v}/"),
-    ("cc-by-sa", "Creative Commons Attribution-ShareAlike", "https://creativecommons.org/licenses/by-sa/{v}/"),
-    ("cc-by-nd", "Creative Commons Attribution-NoDerivatives", "https://creativecommons.org/licenses/by-nd/{v}/"),
-    ("cc-by-nc", "Creative Commons Attribution-NonCommercial", "https://creativecommons.org/licenses/by-nc/{v}/"),
-    ("cc-by-nc-sa", "Creative Commons Attribution-NonCommercial-ShareAlike", "https://creativecommons.org/licenses/by-nc-sa/{v}/"),
-    ("cc-by-nc-nd", "Creative Commons Attribution-NonCommercial-NoDerivatives", "https://creativecommons.org/licenses/by-nc-nd/{v}/"),
-    ("cc0", "CC0 1.0 Public Domain Dedication", "https://creativecommons.org/publicdomain/zero/1.0/"),
-    ("pdm", "Public Domain Mark 1.0", "https://creativecommons.org/publicdomain/mark/1.0/"),
-    ("gfdl", "GNU Free Documentation License", "https://www.gnu.org/licenses/fdl-1.3.html"),
-    ("fal", "Free Art License 1.3", "https://artlibre.org/licence/lal/en/"),
-    ("ogl", "Open Government Licence v3.0 (UK)", "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"),
+    (
+        "cc-by",
+        "Creative Commons Attribution",
+        "https://creativecommons.org/licenses/by/{v}/",
+    ),
+    (
+        "cc-by-sa",
+        "Creative Commons Attribution-ShareAlike",
+        "https://creativecommons.org/licenses/by-sa/{v}/",
+    ),
+    (
+        "cc-by-nd",
+        "Creative Commons Attribution-NoDerivatives",
+        "https://creativecommons.org/licenses/by-nd/{v}/",
+    ),
+    (
+        "cc-by-nc",
+        "Creative Commons Attribution-NonCommercial",
+        "https://creativecommons.org/licenses/by-nc/{v}/",
+    ),
+    (
+        "cc-by-nc-sa",
+        "Creative Commons Attribution-NonCommercial-ShareAlike",
+        "https://creativecommons.org/licenses/by-nc-sa/{v}/",
+    ),
+    (
+        "cc-by-nc-nd",
+        "Creative Commons Attribution-NonCommercial-NoDerivatives",
+        "https://creativecommons.org/licenses/by-nc-nd/{v}/",
+    ),
+    (
+        "cc0",
+        "CC0 1.0 Public Domain Dedication",
+        "https://creativecommons.org/publicdomain/zero/1.0/",
+    ),
+    (
+        "pdm",
+        "Public Domain Mark 1.0",
+        "https://creativecommons.org/publicdomain/mark/1.0/",
+    ),
+    (
+        "gfdl",
+        "GNU Free Documentation License",
+        "https://www.gnu.org/licenses/fdl-1.3.html",
+    ),
+    (
+        "fal",
+        "Free Art License 1.3",
+        "https://artlibre.org/licence/lal/en/",
+    ),
+    (
+        "ogl",
+        "Open Government Licence v3.0 (UK)",
+        "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    ),
     ("mit", "MIT License", "https://opensource.org/license/mit"),
-    ("apache-2.0", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+    (
+        "apache-2.0",
+        "Apache License 2.0",
+        "https://www.apache.org/licenses/LICENSE-2.0",
+    ),
 ];
 
 /// The versions a Creative Commons `licenseVersion` may be, the first its
@@ -1119,7 +1167,10 @@ fn image_attribution(doc: &Document, c: CompIdx, out: &mut Props) {
     out.insert(
         "licenseCodes".into(),
         codes.as_ref().map_or(Value::Null, |ls| {
-            ls.iter().map(|l| Value::from(l.0)).collect::<Vec<_>>().into()
+            ls.iter()
+                .map(|l| Value::from(l.0))
+                .collect::<Vec<_>>()
+                .into()
         }),
     );
     let version = doc

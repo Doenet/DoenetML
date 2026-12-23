@@ -17,57 +17,13 @@
  * which the prototype's cells worker doesn't use; its own races are covered
  * by `doenetml-prototype/test/math-input.test.tsx`.
  */
+import { toMathJaxString } from "../../../src/util/mathDisplay";
 import {
-    mathTextContainsExpected,
-    mathTextDoesNotContainExpected,
-    mathTextDoesNotMatchExpected,
-    mathTextMatchesExpected,
-    toMathJaxString,
-} from "../../../src/util/mathDisplay";
-
-function postDoenetML(doenetML) {
-    loadPrototype(doenetML);
-}
-
-function shouldHaveMathText(selector, expectedMathSource) {
-    cy.get(selector).should(($el) => {
-        const actualText = $el.text();
-        expect(
-            mathTextMatchesExpected(actualText, expectedMathSource),
-            `Expected ${selector} to match math '${expectedMathSource}', got '${actualText}'`,
-        ).to.equal(true);
-    });
-}
-
-function shouldContainMathText(selector, expectedMathSource) {
-    cy.get(selector).should(($el) => {
-        const actualText = $el.text();
-        expect(
-            mathTextContainsExpected(actualText, expectedMathSource),
-            `Expected ${selector} to contain math '${expectedMathSource}', got '${actualText}'`,
-        ).to.equal(true);
-    });
-}
-
-function shouldNotHaveMathText(selector, expectedMathSource) {
-    cy.get(selector).should(($el) => {
-        const actualText = $el.text();
-        expect(
-            mathTextDoesNotMatchExpected(actualText, expectedMathSource),
-            `Expected ${selector} not to match math '${expectedMathSource}', got '${actualText}'`,
-        ).to.equal(true);
-    });
-}
-
-function shouldNotContainMathText(selector, expectedMathSource) {
-    cy.get(selector).should(($el) => {
-        const actualText = $el.text();
-        expect(
-            mathTextDoesNotContainExpected(actualText, expectedMathSource),
-            `Expected ${selector} not to contain math '${expectedMathSource}', got '${actualText}'`,
-        ).to.equal(true);
-    });
-}
+    shouldContainMathText,
+    shouldHaveMathText,
+    shouldNotContainMathText,
+    shouldNotHaveMathText,
+} from "./mathText";
 
 /**
  * Posts DoenetML with a trailing lightweight math expression and waits for its
@@ -75,17 +31,10 @@ function shouldNotContainMathText(selector, expectedMathSource) {
  * which helps avoid first-render timing flakes.
  */
 function postDoenetMLWithMathJaxPrimed(doenetML) {
-    postDoenetML(`${doenetML}\n<p><m name="to-prime-mathjax">z</m></p>`);
+    loadPrototype(`${doenetML}\n<p><m name="to-prime-mathjax">z</m></p>`);
     cy.get("#to-prime-mathjax").should("have.text", toMathJaxString("z"));
 }
-import {
-    dragInGraph,
-    knownFailure,
-    loadPrototype,
-    openInlineChoiceMenu,
-} from "./prototype";
-
-const getOpenInlineChoiceMenu = openInlineChoiceMenu;
+import { dragInGraph, knownFailure, loadPrototype } from "./prototype";
 
 describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     beforeEach(() => {
@@ -604,7 +553,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         // baseline-aligning to the label's first line (which left the input
         // embedded in the middle of the label text).
         cy.viewport(350, 700);
-        postDoenetML(`
+        loadPrototype(`
     <p><mathInput name="mi"><label>Enter a prime number that is strictly between zero and ten for this problem.</label></mathInput></p>
         `);
 
@@ -824,7 +773,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         // MathQuill used to require `\left\langle ... \right\rangle`; given the
         // bare `\langle ... \rangle` that authors write, its parser failed and
         // the field rendered empty (#1336).
-        postDoenetML(`
+        loadPrototype(`
     <p>vector: <mathInput name="v" prefillLatex="\\langle 2, 3 \\rangle" /></p>
     <p>empty: <mathInput name="e" prefillLatex="\\langle  \\rangle" /></p>
     <p><math name="vValue" extend="$v.value" /></p>
@@ -1002,7 +951,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         // alongside every press are gone with it — the fresh array identity by
         // which a math input notices a new batch of keys. Pressing the same
         // key twice is what catches a regression in the second.
-        postDoenetML(`
+        loadPrototype(`
     <p>a: <mathInput name="a" /></p>
     <p>a2: <math extend="$a" name="a2" /></p>
     `);
@@ -1033,7 +982,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
             // the bracket around it, as in P(A|B) or {x|x>0}, it was a "given" /
             // "such that" bar and becomes `\mid`. Before, MathQuill produced
             // P(A|(B)|) here.
-            postDoenetML(`
+            loadPrototype(`
     <answer name="ans">
         <mathInput name="mi" />
         <award><when>$mi = P(A|B)</when></award>
@@ -1094,7 +1043,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
             // bar, and it pairs with a single bar, as for a typed `|`. It once
             // wrote `\vert`, which MathQuill displayed as the words "vertical
             // bar", and then `\mid`, which never paired.
-            postDoenetML(`
+            loadPrototype(`
     <answer name="ans">
         <mathInput name="mi" />
         <award><when>$mi = P(A|B)</when></award>
@@ -1140,7 +1089,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
             // A typed | pairs with a single bar into an absolute value. The abs
             // key asks for a new absolute value explicitly, so it must not do
             // that.
-            postDoenetML(`
+            loadPrototype(`
     <mathInput name="mi" />
     <p><text name="miLatex">$mi.rawRendererValue</text></p>
     `);
@@ -1166,7 +1115,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         () => {
             // `\vert` must keep producing the LaTeX `|`: the math parser rejects
             // `\vert`, which would leave the input with no value.
-            postDoenetML(`
+            loadPrototype(`
     <mathInput name="vert" />
     <mathInput name="two" />
     <p><math name="vertValue" extend="$vert.value" /></p>
@@ -1208,7 +1157,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
             // P(A|B unfinished makes MathQuill close it as P(A|B|). Deleting
             // either bar must leave the other as a single bar, and typing a bar
             // must pair with any single bar, wherever it came from.
-            postDoenetML(`
+            loadPrototype(`
     <answer name="ans">
         <mathInput name="mi" />
         <award><when>$mi = P(A|B)</when></award>
@@ -1330,7 +1279,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         //
         // Only deliberate keyboard navigation puts focus in the tray — a key
         // press is declined — so that is what this drives.
-        postDoenetML(`
+        loadPrototype(`
     <p>a: <mathInput name="a" /></p>
     <p>a2: <math extend="$a" name="a2" /></p>
     <p>b: <mathInput name="b" /></p>
