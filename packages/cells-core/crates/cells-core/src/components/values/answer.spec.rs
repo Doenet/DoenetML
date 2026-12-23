@@ -638,6 +638,29 @@ spec! {
         expect { "a.credit" = 1 }
     }
 
+    // An award's own caseInsensitiveMatch, over its answer's
+    // (reference/award.mdx).
+    case "caseInsensitiveMatch on an award of a text answer" {
+        doenet r#"<answer name="a" type="text"><award>tTkLp</award></answer>
+                  <answer name="b" type="text"><award caseInsensitiveMatch>ttklp</award></answer>
+                  <answer name="c" type="text" caseInsensitiveMatch><award caseInsensitiveMatch="false">ttklp</award></answer>"#;
+        request { "a[1].value" = "ttklp", "b[1].value" = "TTKLP", "c[1].value" = "TTKLP" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        expect { "a.credit" = 0, "b.credit" = 1, "c.credit" = 0 }
+        request { "a[1].value" = "tTkLp" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+        diagnostics []
+    }
+
+    // A math answer's match without regard to case is not modelled.
+    case "caseInsensitiveMatch on an award of a math answer is refused" {
+        doenet r#"<answer name="c"><award caseInsensitiveMatch>x^2</award></answer>"#;
+        diagnostics ["cells-unsupported"]
+    }
+
     case "a when may compare a text input with text" {
         doenet r#"<textInput name="ti"/>
                   <answer name="a"><award><when>$ti = rain</when></award></answer>"#;
@@ -1375,5 +1398,28 @@ spec! {
     case "the one input written in it takes its label" {
         doenet r#"<answer name="a1"><mathInput name="mi1"/><label>Enter x:</label><award>x</award></answer><text name="t">$mi1.label</text>"#;
         expect { "t.value" = "Enter x:" }
+    }
+
+    // A `<when>`'s own `matchPartial`.
+    case "matchPartial on a when" {
+        doenet r#"<answer name="a"><mathInput name="m"/><award><when matchPartial>$m = (x,y)</when></award></answer>
+                  <answer name="b"><mathInput name="n"/><award><when>$n = (x,y)</when></award></answer>"#;
+        request { "m.expr" = "(x,z)", "n.expr" = "(x,z)" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 0.5, "b.credit" = 0 }
+    }
+
+    // A `<when>`'s value is whether all of it holds, its
+    // `fractionSatisfied` how much does (the current core's).
+    case "a partly satisfied when" {
+        doenet r#"<answer name="a"><mathInput name="m"/><award><when name="w" matchPartial>$m = (x,y)</when></award></answer>
+                  <p><boolean name="v">$w</boolean> <number name="f">$w.fractionSatisfied</number></p>"#;
+        request { "m.expr" = "(x,z)" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5, "v.value" = 0, "f.value" = 0.5 }
+        request { "m.expr" = "(x,y)" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "v.value" = 1, "f.value" = 1 }
     }
 }

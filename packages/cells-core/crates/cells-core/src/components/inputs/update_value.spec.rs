@@ -245,4 +245,33 @@ spec! {
         act("uv2", "updateValue")
         expect { "n.value" = 3 }
     }
+
+    // A number for a math list's entry is that number as its expression
+    // (#3163).
+    case "a number for a math list's entry is written as its expression" {
+        doenet r#"<list name="l">1 2 3</list><updateValue name="uv" target="$l[2]" newValue="7"/>"#;
+        act("uv", "updateValue")
+        expect { "l.math2" = "7" }
+    }
+
+    // A written type that disagrees with the target's is an error at it,
+    // and ignored (doenet-e0096); a number and a math agree, and the
+    // target's type is used.
+    case "a written type that disagrees with the target is an error, and ignored" {
+        doenet r#"<number name="n">1</number><updateValue name="uv" target="$n" newValue="2" type="text"/>
+                  <number name="k">1</number><updateValue name="uk" target="$k" newValue="1+1" type="math"/>"#;
+        diagnostics["doenet-e0096"]
+        act("uv", "updateValue")
+        expect { "n.value" = 2 }
+        act("uk", "updateValue")
+        expect { "k.value" = 2 }
+    }
+
+    // A list that is one list again passes a write of any count to it
+    // (#3163).
+    case "a list that is one list again passes the write to it" {
+        doenet r#"<list name="l">1 2</list><list name="l3">$l</list><updateValue name="uv" target="$l3" newValue="7 8 9"/>"#;
+        act("uv", "updateValue")
+        expect { "l.expr" = "7, 8, 9", "l3.expr" = "7, 8, 9" }
+    }
 }

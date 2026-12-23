@@ -412,7 +412,7 @@ impl ComponentType {
         }
         // A derived prop (ADR 0127) holds what its operator makes.
         if let Some(t) = crate::components::derived::derived_type(self, name) {
-            return Some(Is(t));
+            return Some(t);
         }
         common(name)
     }
@@ -793,7 +793,8 @@ impl ComponentType {
                 ("math", Is(Math)),
                 ("number", Is(Number)),
             ],
-            Boolean | When => &[("value", Is(Boolean))],
+            Boolean => &[("value", Is(Boolean))],
+            When => &[("value", Is(Boolean)), ("fractionSatisfied", Is(Number))],
             Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
             // A part of a math and its top operator (ADR 0104).
             ExtractMath => &[
@@ -989,6 +990,7 @@ impl ComponentType {
                 ("numFeedbacks", Is(Integer)),
             ],
             Choice => &[
+                ("math", Is(Math)),
                 ("selected", Is(Boolean)),
                 ("selectedRank", Is(Integer)),
                 ("submittedRank", Is(Integer)),
