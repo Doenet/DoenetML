@@ -648,6 +648,28 @@ impl Outlining<'_> {
         for &k in &considered {
             let node = self.outlined(t).elems[k.index()].node;
             names.extend(d.children(node).iter().map(|&n| (k, n)));
+            // A component written in it (`<subsetOfReals>[2,3)</subsetOfReals>`)
+            // is a response of its value, as a reference to it would be
+            // (#3680). A structure (a repeat, a group) is not one value.
+            for x in self.rd().elem_children(t, k) {
+                let el = &self.outlined(t).elems[x.index()];
+                if el.node == NodeId::NONE
+                    || el.component_type.structure_kind().is_some()
+                    || el.component_type.default_prop().is_none()
+                {
+                    continue;
+                }
+                let tag = d.str(el.node).to_string();
+                let p = self.ar.push_ref(RefPlan::made(
+                    0,
+                    vec![Step::Elem(x)],
+                    None,
+                    RefDisplay::Spelled(format!("(the <{tag}> it considers a response)").into()),
+                ));
+                if let Some(key) = self.value_key(t, p) {
+                    named.push((key, p, true));
+                }
+            }
         }
         for &(scope, n) in &names {
             if d.kind(n) != NodeKind::Macro {

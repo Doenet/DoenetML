@@ -293,3 +293,29 @@ fn a_point_over_a_math_input_drags_into_it() {
     );
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "(3, 4)");
 }
+
+/// A point over a list entry an input chooses (`$ml[$i]`) is dragged by
+/// both coordinates into that entry: the math is resolved once for both
+/// (#3444).
+#[test]
+fn a_point_over_a_chosen_list_entry_drags_into_it() {
+    let mut doc = load(
+        r#"<list name="ml" type="math">(1,2) (4,5)</list><mathInput name="i" prefill="2"><label>i</label></mathInput>
+           <graph><point name="R">$ml[$i]</point></graph><p name="q">$ml</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        (doc.value("R", "x"), doc.value("R", "y")),
+        (Some(4.0), Some(5.0))
+    );
+    let cells = [doc.cell("R", "x").unwrap(), doc.cell("R", "y").unwrap()];
+    let out = doc.request_points(&[cells_core::PointRequest {
+        cells,
+        values: [3.0, 4.0],
+    }]);
+    assert!(out.dropped.is_empty(), "{:?}", out.dropped);
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("q").unwrap()),
+        "(1, 2), (3, 4)"
+    );
+}

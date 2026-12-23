@@ -1768,9 +1768,11 @@ pub fn eval_function_at(
     let Some(names) = handle(vars).and_then(|v| engine.symbols(v)) else {
         return blank;
     };
+    // An input with no value (an empty math input) is the blank, which a
+    // symbolic evaluation puts in.
     let Some(mut xs) = inputs
         .iter()
-        .map(|&x| handle(x))
+        .map(|&x| handle(x).or(symbolic.then_some(blank)))
         .collect::<Option<Vec<_>>>()
     else {
         return blank;
@@ -1782,7 +1784,13 @@ pub fn eval_function_at(
     {
         xs = entries;
     }
-    if xs.len() != names.len() || xs.iter().any(|&x| engine.is_blank(x)) {
+    if xs.len() != names.len() {
+        return blank;
+    }
+    // A blank input is put in where a symbolic evaluation substitutes
+    // (`＿^{2} + 1`), as the current core does; a numeric one has no
+    // number.
+    if !symbolic && xs.iter().any(|&x| engine.is_blank(x)) {
         return blank;
     }
     let values: Vec<f64> = xs.iter().map(|&x| engine.evaluate(x, None)).collect();

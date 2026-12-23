@@ -900,7 +900,9 @@ impl Document {
         {
             return None;
         }
+        let at = fired.borrow().len();
         fired.borrow_mut().push((comp, action.event));
+        let n_math = math.borrow().len();
         let view = ActionView {
             doc: self,
             comp,
@@ -908,7 +910,21 @@ impl Document {
             fired,
             math,
         };
-        Some((action.run)(&view, args))
+        let requests = (action.run)(&view, args);
+        // An input's act that changes nothing (a value entered again, the
+        // blur after an Enter) is no act: nothing waiting on it is
+        // pressed (CORE-REQUESTS row 145). A press is one whatever it
+        // writes.
+        if action.event == Event::Act
+            && requests.is_empty()
+            && math.borrow().len() == n_math
+            && !ty.is_button()
+            && !ty.takes_submissions()
+            && fired.borrow().len() == at + 1
+        {
+            fired.borrow_mut().truncate(at);
+        }
+        Some(requests)
     }
 
     /// `requests` and a request for each expression in `math`, stored in

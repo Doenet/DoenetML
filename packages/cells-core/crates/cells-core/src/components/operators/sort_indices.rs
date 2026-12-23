@@ -21,6 +21,12 @@ component! {
     default_prop: numbers,
     props {
         numComponents: list_len { rendered },
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     list {
         names: [numbers, values],

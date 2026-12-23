@@ -200,7 +200,10 @@ impl Planning<'_> {
                     self.tables[t.index()].plans[e.index()].props[pi] = Source::given(f64::NAN);
                     continue;
                 }
+                // A type that shows what it computes (a `<round>`) never
+                // takes its child's settings, as the current core's.
                 if !coupled
+                    && !component_type.def().flags.shows_rounded_digits
                     && let Some(source) = self.sole_child_setting(t, scope, node, def.name)?
                 {
                     self.tables[t.index()].plans[e.index()].props[pi] = source;

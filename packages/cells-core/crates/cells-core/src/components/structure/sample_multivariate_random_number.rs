@@ -33,6 +33,12 @@ component! {
         numDraws: by_planner,
         // Attributes read back as the current core shows them (ADR 0124).
         r#type: echo_choice(&["hypergeometric"]),
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     list {
         names: [numbers, values, sampledValues],

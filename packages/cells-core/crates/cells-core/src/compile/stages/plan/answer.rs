@@ -444,7 +444,7 @@ impl<'a> Planning<'a> {
         let correct = if text_nodes.is_empty() {
             Source::absent()
         } else {
-            let id = self.answer_math(t, scope, el, &text_nodes)?;
+            let id = self.answer_math(t, scope, &[el], &text_nodes)?;
             Source::sym_expr(id, Post::None)
         };
         let mut submitted = Source::Leaf(Leaf::given_math(None));
@@ -2121,7 +2121,10 @@ impl<'a> Planning<'a> {
                     let compare = self.compare_attrs(&els)?;
                     self.plan_when(t, w, w_el, compare)?;
                     self.plan_superseded_whens(t, &form.superseded);
-                    award_wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
+                    award_wiring.hidden(Source::alias(Arg::Elem(
+                        w,
+                        when::Props::PORTS.fractionSatisfied,
+                    )))
                 }
                 None => {
                     let scope = self.rd.own_row(t, e).name_scope;
@@ -2423,6 +2426,7 @@ impl<'a> Planning<'a> {
             let mut wiring = ElemWiring::of(Role::When.ty());
             wiring.set_public_sources(when::Props {
                 value: Source::constant(0.0),
+                fractionSatisfied: Source::constant(0.0),
                 symbolicEquality: Source::absent(),
                 expandOnCompare: Source::absent(),
                 simplifyOnCompare: Source::absent(),
@@ -2452,9 +2456,16 @@ impl<'a> Planning<'a> {
         self.rd.refuse_when_elements(t, w_el)?;
         let nodes = self.rd.value_content_nodes(t, w_el);
         let mut when_wiring = ElemWiring::of(Role::When.ty());
+        let partial = compare.partial;
         let port = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring)?;
+        // Whether it holds is whether all of it does: only a partial
+        // match holds a fraction.
         when_wiring.set_public_sources(when::Props {
-            value: Source::own(port),
+            value: match partial {
+                true => Source::computed_k(OpSpec::Eq, port, 1.0),
+                false => Source::own(port),
+            },
+            fractionSatisfied: Source::own(port),
             symbolicEquality: Source::absent(),
             expandOnCompare: Source::absent(),
             simplifyOnCompare: Source::absent(),
@@ -2530,7 +2541,10 @@ impl<'a> Planning<'a> {
                 } else {
                     self.plan_when(t, w, w_el, compare)?;
                     self.plan_superseded_whens(t, &form.superseded);
-                    wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
+                    wiring.hidden(Source::alias(Arg::Elem(
+                        w,
+                        when::Props::PORTS.fractionSatisfied,
+                    )))
                 }
             }
             None if form.from_text => {
@@ -2559,7 +2573,10 @@ impl<'a> Planning<'a> {
                 self.plan_condition_content(t, form.e, &form.nodes, compare, &mut wiring)?
             }
             None => {
-                let id = self.answer_math(t, form.e, answer_el, &form.nodes)?;
+                // Read as the award says, else its answer (ADR 0098).
+                let mut els = form.attr_els();
+                els.push(answer_el);
+                let id = self.answer_math(t, form.e, &els, &form.nodes)?;
                 let correct = wiring.hidden(Source::sym_expr(id, Post::None));
                 let mut compare = compare;
                 compare.unordered |= self.content_unordered(t, form.e, &form.nodes);
@@ -2811,6 +2828,15 @@ impl<'a> Planning<'a> {
                 }
                 NodeKind::Text if d.str(n).trim().is_empty() => {}
                 NodeKind::Other => {}
+                // A component written in it: a response of its value,
+                // which outlining made where it is one value (#3680).
+                NodeKind::Element
+                    if self.rd.elem_children(t, k).into_iter().any(|x| {
+                        let row = self.rd.owned_row(t, answer_e, x);
+                        row.node == n
+                            && row.component_type.structure_kind().is_none()
+                            && row.component_type.default_prop().is_some()
+                    }) => {}
                 _ => return Err(refused()),
             }
         }
@@ -3205,19 +3231,20 @@ impl<'a> Planning<'a> {
         Ok(ti)
     }
 
-    /// The math text `nodes` of answer `el` (its content or an award's),
-    /// planned from `scope`, read as the answer's literal `splitSymbols`
-    /// says (ADR 0098).
+    /// The math text `nodes` of an answer (its content or an award's),
+    /// planned from `scope`, read as the literal `splitSymbols` and
+    /// `parseScientificNotation` of `els` say, nearest first: an award's,
+    /// then its answer's (ADR 0098).
     fn answer_math(
         &mut self,
         t: TemplateId,
         scope: ElemId,
-        el: NodeId,
+        els: &[NodeId],
         nodes: &[NodeId],
     ) -> Result<ExprId> {
         // Content holding an element is that element's value, which reads
         // the answer's options itself (`scientific_answer`, #2986).
-        let read = self.rd.answer_math_read(el)?.filter(|_| {
+        let read = self.rd.math_read_over(els)?.filter(|_| {
             !nodes
                 .iter()
                 .any(|&n| self.rd.dast.kind(n) == crate::dast::NodeKind::Element)

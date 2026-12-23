@@ -562,6 +562,29 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: None,
     },
+    // A boolean operator's or a when's value as the word it shows, as a
+    // `<boolean>`'s `text`.
+    Derived {
+        of: &[
+            ComponentType::HasSameFactoring,
+            ComponentType::IsBetween,
+            ComponentType::IsBlank,
+            ComponentType::IsInteger,
+            ComponentType::IsNumber,
+            ComponentType::MatchesPattern,
+            ComponentType::Not,
+            ComponentType::When,
+        ],
+        name: "text",
+        spec: OpSpec::Sym(SymKind::Join {
+            n: 1,
+            kinds: 0,
+            booleans: true,
+        }),
+        args: &["value"],
+        echo: None,
+        up: None,
+    },
     // A point's attributes read back (ADR 0124): six on every point, which
     // as table ports cost each point a fifth of its load.
     echo(&[ComponentType::Point], "labelIsName", "false"),
@@ -893,6 +916,18 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(GRAPHICAL_NUMBER_SHOWN, "displaySmallAsZero", "1e-14"),
     echo(GRAPHICAL_NUMBER_SHOWN, "padZeros", "false"),
     echo(GRAPHICAL_NUMBER_SHOWN, "avoidScientificNotation", "false"),
+    // Whether a reader may drag it, as written (true by default), where
+    // the type honors it; a line's, a ray's, a curve's are not honored
+    // yet, and refused.
+    echo(
+        &[
+            ComponentType::Circle,
+            ComponentType::Image,
+            ComponentType::Label,
+        ],
+        "draggable",
+        "true",
+    ),
     echo_integer(&[ComponentType::Legend], "layer", "1"),
     echo(LAYERED_VALUES, "layer", "0"),
     // Whether it is a response, as written (ADR 0133): what an award
