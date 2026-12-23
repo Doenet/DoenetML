@@ -660,15 +660,6 @@ expectedFailures:
             - "after the load: renders m: points"
             - 'after the load: no warning at "slope=\"\""'
             - 'after the load: no warning at "equation=\"\""'
-    cells:
-        ref: "#4169, #4170"
-        reason: "the empty slope is a blank, so the second point is blank, with no warning; the empty equation is an error at the whole tag, and that line isn't made"
-        fails:
-            - "after the load: renders l: points"
-            - "after the load: renders m: it is not drawn"
-            - 'after the load: no warning at "slope=\"\""'
-            - 'after the load: no warning at "equation=\"\""'
-            - 'after the load: unexpected error cells-bad-math at "<line name=\"m\"'
 ```
 
 ```yaml case

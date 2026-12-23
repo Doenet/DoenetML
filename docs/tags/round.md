@@ -80,11 +80,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "numDecimals=\"\""'
-    cells:
-        ref: "#4231"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "numDecimals=\"\""'
 ```
 
 ```yaml case
