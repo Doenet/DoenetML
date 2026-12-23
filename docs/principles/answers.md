@@ -3291,13 +3291,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a collect or group in an answer is cells-unsupported, and a sequence in an answer isn't compared as a list"
+        reason: "a point's xs as an answer's content (q17) isn't compared as the list it is"
         fails:
-            - 'after step 70 (submit): $q13.creditAchieved is'
-            - 'after step 74 (submit): $q14.creditAchieved is'
             - 'after step 84 (submit): $q17.creditAchieved is [0], expected 1'
-            - 'after step 144 (submit): $q30.creditAchieved is'
-            - 'after step 146 (submit): $q30.creditAchieved is'
 ```
 
 ```yaml case
