@@ -3538,6 +3538,99 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an m's, an me's and an md's draggable, fixLocation and fixed are read, and written by inputs bound to them
+principle: [INHERITANCE-1.1, PROPERTIES-2.1]
+doenetML: |
+    <graph>
+        <m name="m" anchor="(1,2)">x</m>
+        <me name="e" anchor="(3,4)">y</me>
+        <md name="d" anchor="(5,6)"><mrow>z</mrow></md>
+    </graph>
+    <p name="p">$m.draggable $m.fixLocation $m.fixed $e.draggable $e.fixLocation $e.fixed $d.draggable $d.fixLocation $d.fixed</p>
+    <booleanInput name="bmd" bindValueTo="$m.draggable"/><booleanInput name="bmfl" bindValueTo="$m.fixLocation"/><booleanInput name="bmf" bindValueTo="$m.fixed"/>
+    <booleanInput name="bed" bindValueTo="$e.draggable"/><booleanInput name="befl" bindValueTo="$e.fixLocation"/><booleanInput name="bef" bindValueTo="$e.fixed"/>
+    <booleanInput name="bdd" bindValueTo="$d.draggable"/><booleanInput name="bdfl" bindValueTo="$d.fixLocation"/><booleanInput name="bdf" bindValueTo="$d.fixed"/>
+expect:
+    showsOf: [{ name: p, shows: "true false false true false false true false false" }]
+    renders:
+        m: { anchor: [1, 2], movable: true }
+        e: { anchor: [3, 4], movable: true }
+        d: { anchor: [5, 6], movable: true }
+steps:
+    - { do: setBoolean, name: bmd, value: false, expect: { showsOf: [{ name: p, shows: "false false false true false false true false false" }], renders: { m: { movable: false } } } }
+    - { do: drag, name: m, to: [9, 9], expect: { renders: { m: { anchor: [1, 2] } } } }
+    - { do: setBoolean, name: bmd, value: true, expect: { showsOf: [{ name: p, shows: "true false false true false false true false false" }], renders: { m: { movable: true } } } }
+    - { do: drag, name: m, to: [-1, -2], expect: { renders: { m: { anchor: [-1, -2] } } } }
+    - { do: setBoolean, name: bmfl, value: true, expect: { showsOf: [{ name: p, shows: "true true false true false false true false false" }], renders: { m: { movable: false } } } }
+    - { do: drag, name: m, to: [9, 9], expect: { renders: { m: { anchor: [-1, -2] } } } }
+    - { do: setBoolean, name: bmfl, value: false, expect: { showsOf: [{ name: p, shows: "true false false true false false true false false" }], renders: { m: { movable: true } } } }
+    - { do: setBoolean, name: bmf, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false false true false false" }], renders: { m: { movable: false } } } }
+    - { do: drag, name: m, to: [9, 9], expect: { renders: { m: { anchor: [-1, -2] } } } }
+    - { do: drag, name: e, to: [4, 3], expect: { renders: { e: { anchor: [4, 3] } } } }
+    - { do: setBoolean, name: bed, value: false, expect: { showsOf: [{ name: p, shows: "true false true false false false true false false" }], renders: { e: { movable: false } } } }
+    - { do: drag, name: e, to: [9, 9], expect: { renders: { e: { anchor: [4, 3] } } } }
+    - { do: setBoolean, name: bed, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false false true false false" }], renders: { e: { movable: true } } } }
+    - { do: drag, name: e, to: [-3, -4], expect: { renders: { e: { anchor: [-3, -4] } } } }
+    - { do: setBoolean, name: befl, value: true, expect: { showsOf: [{ name: p, shows: "true false true true true false true false false" }], renders: { e: { movable: false } } } }
+    - { do: drag, name: e, to: [9, 9], expect: { renders: { e: { anchor: [-3, -4] } } } }
+    - { do: setBoolean, name: befl, value: false, expect: { showsOf: [{ name: p, shows: "true false true true false false true false false" }], renders: { e: { movable: true } } } }
+    - { do: setBoolean, name: bef, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true false false" }], renders: { e: { movable: false } } } }
+    - { do: drag, name: e, to: [9, 9], expect: { renders: { e: { anchor: [-3, -4] } } } }
+    - { do: drag, name: d, to: [6, 5], expect: { renders: { d: { anchor: [6, 5] } } } }
+    - { do: setBoolean, name: bdd, value: false, expect: { showsOf: [{ name: p, shows: "true false true true false true false false false" }], renders: { d: { movable: false } } } }
+    - { do: drag, name: d, to: [9, 9], expect: { renders: { d: { anchor: [6, 5] } } } }
+    - { do: setBoolean, name: bdd, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true false false" }], renders: { d: { movable: true } } } }
+    - { do: drag, name: d, to: [-5, -6], expect: { renders: { d: { anchor: [-5, -6] } } } }
+    - { do: setBoolean, name: bdfl, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true true false" }], renders: { d: { movable: false } } } }
+    - { do: drag, name: d, to: [9, 9], expect: { renders: { d: { anchor: [-5, -6] } } } }
+    - { do: setBoolean, name: bdfl, value: false, expect: { showsOf: [{ name: p, shows: "true false true true false true true false false" }], renders: { d: { movable: true } } } }
+    - { do: setBoolean, name: bdf, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true false true" }], renders: { d: { movable: false } } } }
+    - { do: drag, name: d, to: [9, 9], expect: { renders: { d: { anchor: [-5, -6] } } } }
+expectedFailures:
+    cells:
+        ref: "#4414, #4237"
+        reason: "an m, an me and an md have no draggable property (an error at each reference), and a bound input's draggable, fixLocation or fixed doesn't stop a drag"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): p shows"
+            - "after step 1 (setBoolean): renders m: movable"
+            - "after step 2 (drag): renders m: anchor"
+            - "after step 3 (setBoolean): p shows"
+            - "after step 5 (setBoolean): p shows"
+            - "after step 5 (setBoolean): renders m: movable"
+            - "after step 6 (drag): renders m: anchor"
+            - "after step 7 (setBoolean): p shows"
+            - "after step 8 (setBoolean): p shows"
+            - "after step 8 (setBoolean): renders m: movable"
+            - "after step 9 (drag): renders m: anchor"
+            - "after step 11 (setBoolean): p shows"
+            - "after step 11 (setBoolean): renders e: movable"
+            - "after step 12 (drag): renders e: anchor"
+            - "after step 13 (setBoolean): p shows"
+            - "after step 15 (setBoolean): p shows"
+            - "after step 15 (setBoolean): renders e: movable"
+            - "after step 16 (drag): renders e: anchor"
+            - "after step 17 (setBoolean): p shows"
+            - "after step 18 (setBoolean): p shows"
+            - "after step 18 (setBoolean): renders e: movable"
+            - "after step 19 (drag): renders e: anchor"
+            - "after step 21 (setBoolean): p shows"
+            - "after step 21 (setBoolean): renders d: movable"
+            - "after step 22 (drag): renders d: anchor"
+            - "after step 23 (setBoolean): p shows"
+            - "after step 25 (setBoolean): p shows"
+            - "after step 25 (setBoolean): renders d: movable"
+            - "after step 26 (drag): renders d: anchor"
+            - "after step 27 (setBoolean): p shows"
+            - "after step 28 (setBoolean): p shows"
+            - "after step 28 (setBoolean): renders d: movable"
+            - "after step 29 (drag): renders d: anchor"
+            - 'unexpected error cells-unknown-prop at "$m.draggable"'
+            - 'unexpected error cells-unknown-prop at "$e.draggable"'
+            - 'unexpected error cells-unknown-prop at "$d.draggable"'
+```
+
+```yaml case
 name: an m extended into another graph shares its anchor and its style, and a text of its latex has its own
 principle: [REFERENCES-1.5, INHERITANCE-1.5]
 doenetML: |
