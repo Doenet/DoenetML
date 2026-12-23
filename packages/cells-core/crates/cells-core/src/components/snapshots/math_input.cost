@@ -7,7 +7,7 @@ matrix and matrixSize read its value as a matrix: cells 32 · essential 6 · con
 text and latex are the value, rounded by the input's settings: cells 35 · essential 12 · constant 12 · instrs 11 · components 6
 unbound: what is typed, its value the number it is: cells 24 · essential 6 · constant 12 · instrs 6 · components 4
 a numeric prefill is its value: cells 21 · essential 6 · constant 11 · instrs 4 · components 3
-a prefill reference seeds it without binding it: cells 24 · essential 6 · constant 14 · instrs 4 · components 7
+a prefill reference seeds it without binding it: cells 28 · essential 7 · constant 16 · instrs 5 · components 7
 bound to a number it stays numeric: cells 29 · essential 12 · constant 11 · instrs 6 · components 8
 a reference child binds it as bindValueTo does: cells 20 · essential 6 · constant 11 · instrs 3 · components 4
 bound to a math list's entry, typing writes an expression there: cells 32 · essential 12 · constant 14 · instrs 6 · components 8

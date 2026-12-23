@@ -1413,6 +1413,28 @@ fn a_copied_or_extended_answer_records_the_value_its_award_names() {
     }
 }
 
+/// A `<repeat isResponse>` in a `<when>` is a response per iteration, its
+/// body's math each; the iteration's `valueName` is no reference of the
+/// when's, so no warning names it.
+#[test]
+fn a_repeat_is_response_in_a_when_is_a_response_per_iteration() {
+    let mut doc = load(
+        r#"<mathInput name="mi"/><answer name="a"><award><when><repeat isResponse for="1 2" valueName="v"><math>$v$mi</math></repeat> = (x, 2x)</when></award></answer><p name="n">$a.numSubmittedResponses</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    common::type_into(&mut doc, "mi", "x");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(common::text(&doc, "n"), "2");
+}
+
 /// A `<list type="text" isResponse>` of references in a when is one
 /// response holding its entries: `$a.submittedResponse[k]` is entry k as
 /// submitted, missing until a submit (#3668).
