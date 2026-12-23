@@ -142,7 +142,10 @@ macro_rules! scalar_ops {
                         $(let $in = cells[$in.index()];)+
                         let r: Option<(usize, f64)> =
                             scalar_ops!(@inverse $kind desired $(|$d| $inv)?);
-                        r.map(|(i, x)| (written[i], x))
+                        // What an inverse computes is no symbolic number
+                        // either, but what it gives back as it is (#3441).
+                        let keeps = self.keeps_symbolic();
+                        r.map(|(i, x)| (written[i], if keeps { x } else { crate::program::unsymbolic(x) }))
                     })*
                     // Symbolic operators have no inverse rule (ADR 0008);
                     // `Evaluate`'s constant-expression inverse needs the
