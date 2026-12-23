@@ -40,7 +40,7 @@ import {
     type ReferenceSites,
 } from "./bridge/showReference";
 import { stateReport } from "./bridge/stateReport";
-import { boundToNumber, parseTypedLatex } from "./bridge/actions";
+import { boundToNumber, numberTyped, parseTypedLatex } from "./bridge/actions";
 import { NONE } from "./bridge/table";
 import { vertexCells } from "./bridge/items";
 import { resolveRendererAction, withValueChanged } from "./bridge/actions";
@@ -2427,7 +2427,10 @@ function encodeValue(
             case "text":
                 return undefined;
         }
-        value = latex;
+        // A number: the LaTeX read as the input reads it, as a number
+        // (CORE-REQUESTS row 173).
+        const n = numberTyped(core, c, latex);
+        return Number.isNaN(n) && latex.trim() !== "" ? undefined : n;
     }
     switch (core.cell_holds(cell)) {
         case "math": {
@@ -2452,8 +2455,10 @@ function encodeValue(
     if (typeof value === "number") return value;
     // A blank entry is no number (an emptied input), as the bridge asks.
     if (typeof value === "string" && value.trim() === "") return NaN;
+    // Text, read as the core reads a math's text as a number (`3/4` is
+    // 0.75, VALUES-2.8; CORE-REQUESTS row 173).
     if (typeof value === "string") {
-        const n = Number(value);
+        const n = core.number_of_text(value);
         return Number.isNaN(n) ? undefined : n;
     }
     return undefined;

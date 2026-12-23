@@ -484,6 +484,10 @@ impl<'c> Stamp<'c> {
         let Some(then) = self.c.plans.refs[p.index()].then else {
             return self.value_targets(p, at, prop, label, t, expected);
         };
+        // A generated entry's hide: false (#4378).
+        if then.hide {
+            return (vec![Some(self.constant(0.0))], Label::new());
+        }
         // A math's text or LaTeX after its prop (#4417): the text of the
         // one value the plan reaches, as a `<math>`'s with no display
         // settings of its own.
@@ -532,6 +536,7 @@ impl<'c> Stamp<'c> {
         let spec = OpSpec::Sym(SymKind::MathText {
             latex: then.latex,
             number: false,
+            rounded: false,
         });
         let s = self.op(t, spec, inputs);
         self.label(s, node, &label);
@@ -687,6 +692,41 @@ impl<'c> Stamp<'c> {
                 return (nodes, label);
             }
             return (vec![Some(node)], label);
+        }
+        // A number display setting a reference names (`$m.displayDigits`),
+        // where its referent leaves it not given,
+        // reads as the type's default, as the current core's (#2984). The
+        // settings a reader takes from a sole child or a function
+        // (`ref_setting`), a plan the compile spells, read it not given,
+        // to go on down the chain.
+        if let Some(RefProp {
+            of,
+            sel: PropSel::At(PropAt::Position(i)),
+        }) = prop
+            && !self.c.plans.refs[p.index()].is_spelled()
+            && self.c.plans.refs[p.index()].entries.is_empty()
+            && let Some(default) = crate::components::display_default(of, i)
+        {
+            // An absent setting (none written, none taken) has no node:
+            // on a component, the default itself.
+            let on_component = matches!(at, At::Comp(_));
+            let (nodes, label) = self.targets_of(at, prop, label, t, expected);
+            let nodes = nodes
+                .into_iter()
+                .map(|n| {
+                    let d = self.constant(default);
+                    match n {
+                        Some(n) => {
+                            let s = self.op(t, OpSpec::NanTo, vec![n, d]);
+                            self.label(s, n, &label);
+                            Some(s)
+                        }
+                        None if on_component => Some(d),
+                        None => None,
+                    }
+                })
+                .collect();
+            return (nodes, Label::new());
         }
         let entries = &self.c.plans.refs[p.index()].entries;
         if entries.is_empty() || matches!(at, At::Missing) {

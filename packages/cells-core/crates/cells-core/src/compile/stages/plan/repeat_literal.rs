@@ -186,6 +186,10 @@ impl Planning<'_> {
                 // 0041, decision 9).
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, scope, n)?;
+                    // One that names nothing is no item (DIAGNOSTICS-2.4).
+                    if self.ar.refs[p.index()].names_nothing() {
+                        continue;
+                    }
                     // A group is its items, in its place (REPEATS-2.1).
                     if let Some(refs) = self.group_items_of(t, e, p)? {
                         for q in refs {
@@ -393,12 +397,18 @@ impl Planning<'_> {
         hidden.extend(ports.iter().map(|p| Source::port_of(repeat, p.index())));
         let mut args = vec![Arg::Own(Port::table(n_table))];
         args.extend((0..n).map(|k| Arg::Own(Port::table(n_table + 1 + k))));
-        let value = Source::op(
-            OpSpec::Vec(VecOp::Choose {
-                n: crate::limits::byte(n),
-            }),
-            args,
-        );
+        let value = match (n, kind) {
+            // No pieces (a `for` naming nothing): an item no iteration
+            // makes, a blank of its kind.
+            (0, EntryKind::Text) => Source::Leaf(Leaf::GivenText(None)),
+            (0, _) => Source::constant(crate::program::MISSING),
+            _ => Source::op(
+                OpSpec::Vec(VecOp::Choose {
+                    n: crate::limits::byte(n),
+                }),
+                args,
+            ),
+        };
         let mut props: Vec<Source> = (0..n_table)
             .map(|i| {
                 if i == port {

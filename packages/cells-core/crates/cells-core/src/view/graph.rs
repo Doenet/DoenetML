@@ -193,6 +193,13 @@ const TEXT_STYLE_KEYS: [&str; 4] = [
 /// list the core resolves that default as style 1, the list's `marker`
 /// counting as graphical (#4042, comment 7939327234).
 pub(crate) fn insert_text_style(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    // A graphical object drawn as text (a function in a paragraph) is in
+    // the text color of where it sits: its own style is its drawing's in a
+    // graph (INHERITANCE-1.5).
+    let c = match r.doc.parent(c) {
+        Some(p) if r.doc.component_type(c).is_graphical() => p,
+        _ => c,
+    };
     if !r.doc.writes_style_number(c) {
         return;
     }
@@ -223,6 +230,15 @@ fn holds(r: &mut Reader<'_>, c: CompIdx, name: &str) -> bool {
         let v = r.cell(cell);
         v != 0.0 && !v.is_nan()
     })
+}
+
+/// Whether the renderer leaves out the mark at the graph's edge that
+/// points to `c` while it is off the graph: its `hideOffGraphIndicator`,
+/// as written.
+fn off_graph_indicator(doc: &Document, c: CompIdx, out: &mut Props) {
+    if flag_or(doc, c, "hideOffGraphIndicator", false) {
+        out.insert("hideOffGraphIndicator".into(), true.into());
+    }
 }
 
 /// Whether a reader may drag `c` (ADR 0070), which a line's, a ray's and
@@ -291,6 +307,7 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if !flag_or(doc, c, "showCoordsWhenDragging", true) {
         out.insert("showCoordsWhenDragging".into(), false.into());
     }
+    off_graph_indicator(doc, c, &mut out);
     let text = label(r, c);
     if !text.is_empty() {
         let text_style = label_text_style(r, c);
@@ -684,9 +701,15 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         // Or a list of vectors' entry that is no coordinates (row 70).
         let missing = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n))
             || (!cells.is_empty() && cells.iter().all(|&cell| r.missing_cell(cell)));
+        // A coordinate that is no number shows its math (#3441).
         let entries: Vec<String> = cells
             .into_iter()
-            .map(|cell| math_number(r.cell(cell)))
+            .map(|cell| match r.cell(cell) {
+                v if crate::program::symbolic_handle(v).is_some() => {
+                    r.number_shown_latex(v, &crate::sym::Display::default())
+                }
+                v => math_number(v),
+            })
             .collect();
         let latex = match &entries[..] {
             _ if missing => BLANK.to_string(),
@@ -833,6 +856,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     out.insert("filled".into(), true.into());
                 }
                 draggable_prop(r, c, &mut out);
+                off_graph_indicator(r.doc, c, &mut out);
                 out
             }),
         ),
@@ -1032,6 +1056,15 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         if prop_cell(r.doc, c, name).is_some() && !r.missing(c, name) {
             out.insert(name.into(), r.text(c, name).into());
         }
+    }
+    // A tick scale factor, as the math tree the renderer reads
+    // (`me.fromAst`); null with none, as the current core's.
+    for name in ["xTickScaleFactor", "yTickScaleFactor"] {
+        let tree = prop_cell(r.doc, c, name)
+            .filter(|&cell| !r.cell(cell).is_nan())
+            .and_then(|cell| serde_json::from_str::<Value>(&r.doc.math_ast(cell)).ok())
+            .unwrap_or(Value::Null);
+        out.insert(name.into(), tree);
     }
 }
 

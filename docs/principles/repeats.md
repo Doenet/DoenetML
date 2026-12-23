@@ -800,8 +800,9 @@ an error at load, at the `for`, shown in place of the iterations.
 | `<repeat name="data" for="1 2" valueName="k"><number name="P">$k^2</number><text name="L">P$k</text></repeat><repeat for="$data" valueName="d"><p>$d.P is labelled $d.L.</p></repeat>` | the second repeat shows `1 is labelled P1.` and `4 is labelled P2.` |
 | `<group name="g1"><math name="P">1</math><text>a</text></group><group name="g2"><math>2</math><text>b</text></group><repeat for="$g1 $g2" valueName="d"><p>$d.P</p></repeat>` | an error at `$d.P` (today `e0093`): an error box in each iteration |
 
-**Exceptions.** Graphical objects of different tags (a point and a line) are not one type: write a
-repeat for each. A property after a collection is the collection's own, not each item's, so
+**Exceptions.** Graphical objects whose tags have no common tag an author can write (a point and
+a line) are not one type: write a repeat for each. Objects of tags built on one common tag are of
+the nearest such tag (LISTS-2.5): a `<rectangle>` and a `<triangle>` are polygons. A property after a collection is the collection's own, not each item's, so
 every item's property is read with a repeat over it or by index (`$r[2].P`); a slice for every
 item (`$r[:].P`) is not available: LISTS-2.3.
 
@@ -1192,7 +1193,12 @@ expectedFailures:
         ref: "#4577"
         reason: "a repeat over an empty list of texts stops the load"
         fails:
-            - 'does not load: Error: prop ''value'' of <text> expects 1 cell(s) but the reference'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"math\""'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$v\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$w\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$u\"/>"'
 ```
 
 ```yaml case
@@ -1215,14 +1221,6 @@ expectedFailures:
         reason: "a type written on a repeat doesn't convert: e0081 at the for of the empty list and the blank"
         fails:
             - 'after the load: unexpected error doenet-e0081 at "for=\"$e $nothing\""'
-    cells:
-        ref: "#3825"
-        reason: "a repeat's for of a reference that names nothing, of a group or of two references is refused"
-        fails:
-            - 'after the load: no error at "$nothing"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$nothing\" type=\"text\" valueName=\"v\"><point extend=\"$v\"/></repeat>"'
-            - 'after the load: unexpected error doenet-w0104 at "<repeat for=\"$g\" type=\"text\" valueName=\"x\"><point extend=\"$x\"/></repeat>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$e $nothing\" type=\"text\" valueName=\"w\"><point extend=\"$w\"/></repeat>"'
 ```
 
 ---

@@ -42,6 +42,9 @@ component! {
         rigid: echo("false"),
         allowRotation: echo("true"),
         allowTranslation: echo("true"),
+        // Whether a drag keeps its shape, scaled: `rigid` keeps it too.
+        preserveSimilarity: by_planner { boolean },
+        allowDilation: echo("true"),
         allowReflection: echo("true"),
         addControls: echo_choice(&["centerwidthandheight=centerWidthAndHeight", "center", "widthandheight=widthAndHeight", "none", "true", "false"]),
         filled: echo("false"),
@@ -91,6 +94,10 @@ component! {
         minShrink: Number(0.1),
         allowDilation: Bool(true),
         allowTranslation: Bool(true),
+        // Read as the current core reads them on a rectangle: not at all,
+        // since its drag never turns or reflects it.
+        allowRotation: Bool(true),
+        allowReflection: Bool(true),
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -230,6 +237,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         perimeter: Source::computed_k(OpSpec::Mul, half_perimeter, 2.0).into(),
         draggable,
         verticesDraggable: vertices_draggable,
+        preserveSimilarity: Wire::constant(f64::from(u8::from(
+            attrs.rigid || attrs.preserveSimilarity,
+        ))),
     });
     let corners = [(px, py), (qx, py), (qx, qy), (px, qy)];
     let (rigid, similar) = (attrs.rigid, attrs.preserveSimilarity);

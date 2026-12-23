@@ -60,6 +60,9 @@ pub(crate) struct Echo {
     /// where that is no number (`valueOnNaN="0"`, as the current core's
     /// `layer`).
     pub(crate) integer: bool,
+    /// A list of words (`functionSymbols`): what is written as the
+    /// current core shows its text list ([`words_shown`]).
+    pub(crate) words: bool,
 }
 
 impl Echo {
@@ -208,6 +211,7 @@ const fn echo(of: &'static [ComponentType], name: &'static str, default: &'stati
             default,
             choices: None,
             integer: false,
+            words: false,
         }),
         up: None,
     }
@@ -222,6 +226,31 @@ const fn echo_integer(
     let mut row = echo(of, name, default);
     if let Some(echo) = row.echo.as_mut() {
         echo.integer = true;
+    }
+    row
+}
+
+/// A list of words as the current core's text list shows it (ADR 0041,
+/// decision 9): split at commas when there are any, each trimmed, else at
+/// spaces; joined with `, `.
+pub(crate) fn words_shown(text: &str) -> String {
+    let words: Vec<&str> = if text.contains(',') {
+        text.split(',').map(str::trim).collect()
+    } else {
+        text.split_whitespace().collect()
+    };
+    words.join(", ")
+}
+
+/// The row of a word-list echo ([`Echo::words`]) of `of` named `name`.
+const fn echo_words(
+    of: &'static [ComponentType],
+    name: &'static str,
+    default: &'static str,
+) -> Derived {
+    let mut row = echo(of, name, default);
+    if let Some(echo) = row.echo.as_mut() {
+        echo.words = true;
     }
     row
 }
@@ -241,6 +270,7 @@ const fn echo_choice(
             default: super::define::choice_value(choices[0]),
             choices: Some(choices),
             integer: false,
+            words: false,
         }),
         up: None,
     }
@@ -321,8 +351,7 @@ const MATH_VALUED_OPERATORS: &[ComponentType] = &[
 ];
 
 /// Those whose text and LaTeX show by the defaults a `<math>` shows by: not
-/// a `<round>`, which shows 14 digits by default, which `MathText` does
-/// not know.
+/// a `<round>`, which shows 14 digits by default (`MathText::rounded`).
 const MATH_SHOWN_OPERATORS: &[ComponentType] = &[
     // A matrix (#2866).
     ComponentType::Matrix,
@@ -536,6 +565,10 @@ pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::MathInput,
     ComponentType::TextInput,
     ComponentType::BooleanInput,
+    // A button placed at an anchor in a graph (#4110).
+    ComponentType::UpdateValue,
+    ComponentType::CallAction,
+    ComponentType::TriggerSet,
     ComponentType::InlineMath,
     ComponentType::DisplayMath,
     ComponentType::ClampNumber,
@@ -647,6 +680,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: false,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN,
         echo: None,
@@ -658,6 +692,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN,
         echo: None,
@@ -665,6 +700,43 @@ pub(crate) const DERIVED: &[Derived] = &[
     },
     Derived {
         of: &[ComponentType::Number],
+        name: "math",
+        spec: OpSpec::Sym(SymKind::NumberAsMath {
+            writes: false,
+            symbolic: false,
+        }),
+        args: &["value"],
+        echo: None,
+        up: None,
+    },
+    // An `<integer>`'s, as a `<number>`'s: no `displayBlanks`, its value
+    // never blank.
+    Derived {
+        of: &[ComponentType::Integer],
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: true,
+            rounded: false,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::Integer],
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: true,
+            rounded: false,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::Integer],
         name: "math",
         spec: OpSpec::Sym(SymKind::NumberAsMath {
             writes: false,
@@ -682,6 +754,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: false,
             number: false,
+            rounded: false,
         }),
         args: MATH_SHOWN,
         echo: None,
@@ -693,6 +766,32 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: false,
+            rounded: false,
+        }),
+        args: MATH_SHOWN,
+        echo: None,
+        up: None,
+    },
+    // A `<round>`'s, which shows 14 digits where no setting says.
+    Derived {
+        of: &[ComponentType::Round],
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: false,
+            rounded: true,
+        }),
+        args: MATH_SHOWN,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::Round],
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: false,
+            rounded: true,
         }),
         args: MATH_SHOWN,
         echo: None,
@@ -736,6 +835,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: false,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN,
         echo: None,
@@ -747,6 +847,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN,
         echo: None,
@@ -758,6 +859,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: false,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN_NEVER_BLANK,
         echo: None,
@@ -769,6 +871,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN_NEVER_BLANK,
         echo: None,
@@ -817,6 +920,9 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(&[ComponentType::Point], "applyStyleToLabel", "false"),
     echo(&[ComponentType::Point], "maskLabel", "false"),
     echo(&[ComponentType::Point], "showCoordsWhenDragging", "true"),
+    // Whether the renderer leaves out the mark at the graph's edge that
+    // points to it while it is off the graph, as written.
+    echo(&[ComponentType::Point], "hideOffGraphIndicator", "false"),
     echo_choice(
         &[ComponentType::Point],
         "addControls",
@@ -1076,6 +1182,34 @@ pub(crate) const DERIVED: &[Derived] = &[
     // the types whose planner does not plan them: each row on every type
     // it lists. A list, a size or a math (`functionSymbols`,
     // `assumptions`, `width`) is no echo.
+    // The function symbols the operators over math and a math input
+    // read their text with (`over_math::reading`, `math_input`), as
+    // written, else `f, g`.
+    echo_words(
+        &[
+            ComponentType::Abs,
+            ComponentType::Sign,
+            ComponentType::Floor,
+            ComponentType::Ceil,
+            ComponentType::Round,
+            ComponentType::SetSmallToZero,
+            ComponentType::Sum,
+            ComponentType::Product,
+            ComponentType::Mean,
+            ComponentType::Median,
+            ComponentType::Min,
+            ComponentType::Max,
+            ComponentType::Mod,
+            ComponentType::Gcd,
+            ComponentType::Lcm,
+            ComponentType::Count,
+            ComponentType::Variance,
+            ComponentType::StandardDeviation,
+            ComponentType::MathInput,
+        ],
+        "functionSymbols",
+        "f, g",
+    ),
     echo_choice(MATH_OPERATORS, "format", &["text", "latex"]),
     echo_choice(
         MATH_OPERATORS,
@@ -1189,7 +1323,11 @@ pub(crate) const DERIVED: &[Derived] = &[
     // core's `variables`: its variable, or the entries of the tuple of them
     // a function of several takes.
     shape_row(
-        &[ComponentType::Function, ComponentType::Derivative],
+        &[
+            ComponentType::Function,
+            ComponentType::Derivative,
+            ComponentType::PiecewiseFunction,
+        ],
         "variables",
         SymKind::EntriesList,
         &["variablesExpr"],
@@ -1318,6 +1456,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             default: "false",
             choices: None,
             integer: false,
+            words: false,
         }),
         up: None,
     },
@@ -1446,9 +1585,25 @@ pub(crate) fn echoes_of(ty: ComponentType) -> impl Iterator<Item = (u8, &'static
 /// boolean, a number as math a math. None for any other.
 pub(crate) fn derived_type(ty: ComponentType, name: &str) -> Option<super::types::PropType> {
     use super::types::PropType::{Is, ListOf};
-    let d = DERIVED
+    // A reference's type is asked for at every reference a document
+    // writes, so the rows naming `ty` are looked up once per type, not
+    // found among every row each time.
+    static BY_TYPE: std::sync::OnceLock<Vec<Vec<u8>>> = std::sync::OnceLock::new();
+    let by_type = BY_TYPE.get_or_init(|| {
+        let mut by_type = vec![Vec::new(); ComponentType::ALL.len()];
+        for (i, d) in DERIVED.iter().enumerate() {
+            if d.echo.is_none() {
+                for &t in d.of {
+                    by_type[t as usize].push(i as u8);
+                }
+            }
+        }
+        by_type
+    });
+    let d = by_type[ty as usize]
         .iter()
-        .find(|d| d.echo.is_none() && !d.of.is_empty() && d.of_type(ty) && d.name == name)?;
+        .map(|&i| &DERIVED[i as usize])
+        .find(|d| d.name == name)?;
     match d.spec {
         OpSpec::Sym(SymKind::MathIs { .. }) => Some(Is(ComponentType::Boolean)),
         OpSpec::Sym(SymKind::MathNumber | SymKind::AsMatrix) => Some(Is(ComponentType::Math)),

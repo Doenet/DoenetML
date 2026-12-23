@@ -161,7 +161,32 @@ macro_rules! component_types {
             )*
         }
 
-        impl ComponentType {
+        /// The default of number display setting `i` of `ty` where nothing gives
+/// it, as the current core's (`returnNumberDisplayStateVariableDefinitions`):
+/// 3 digits, 2 decimals and 10^(-14) as zero; 14 digits on a `<round>`, which
+/// shows what it computes; 10 digits and no small number as zero on the
+/// math inputs. None for any other prop.
+pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
+    let def = ty.prop_defs().get(i)?;
+    if def.from != PropFrom::Display {
+        return None;
+    }
+    let input = matches!(
+        ty,
+        ComponentType::MathInput | ComponentType::MatrixInput | ComponentType::FractionInput
+    );
+    Some(match def.name {
+        "displayDigits" if ty == ComponentType::Round => 14.0,
+        "displayDigits" if input => 10.0,
+        "displayDigits" => 3.0,
+        "displayDecimals" => 2.0,
+        "displaySmallAsZero" if input => 0.0,
+        "displaySmallAsZero" => 1e-14,
+        _ => return None,
+    })
+}
+
+impl ComponentType {
             /// Every type, in discriminant order.
             pub const ALL: &[ComponentType] = &[
                 $(ComponentType::$variant,)*
@@ -2620,7 +2645,9 @@ mod tests {
         // (#3428).
         // `entry_hides`: the hide of each entry of a capped list whose
         // entries can hide but with it, which its text leaves out (#2982).
-        const PLAN_CTX_METHODS: usize = 164;
+        // `condition_attr_nodes`: an attribute written as a condition, a
+        // choice's credit `$animal=cat` read as 1 or 0 (#3759).
+        const PLAN_CTX_METHODS: usize = 165;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

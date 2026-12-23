@@ -1,6 +1,6 @@
 an index into a collect sums references and literals: cells 21 · essential 0 · constant 21 · instrs 0 · components 14
 only the components of its type: cells 36 · essential 15 · constant 20 · instrs 1 · components 9
-nothing of its type: none: cells 29 · essential 11 · constant 17 · instrs 1 · components 5
+nothing of its type: none: cells 30 · essential 11 · constant 18 · instrs 1 · components 5
 through a repeat, following its growth: cells 50 · essential 12 · constant 34 · instrs 4 · components 17
 a collected copy is its original: a drag of either moves both: cells 30 · essential 10 · constant 20 · instrs 0 · components 6
 its count is counted, not state: a request on it is dropped: cells 40 · essential 14 · constant 23 · instrs 3 · components 8

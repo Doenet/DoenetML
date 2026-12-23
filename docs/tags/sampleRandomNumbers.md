@@ -231,12 +231,6 @@ doenetML: |
     <p>$t.standardDeviations | $t.variances | $t.weights</p>
 expect:
     shows: "«a» «b» -4, 6 | 1, 4 | 1, 2 | 1, 3 1, 2 | 1, 4 | 1"
-expectedFailures:
-    cells:
-        ref: "#3915"
-        reason: "a sampler has no means, standardDeviations, variances or weights property: an error at each reference"
-        fails:
-            - "after the load: shows"
 ```
 
 ### sampleRandomNumbers.discrete-uniform: a discrete uniform draw is one of the values from `from` by `step` to `to`, but those excluded

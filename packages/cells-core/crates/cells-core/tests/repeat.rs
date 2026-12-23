@@ -598,3 +598,34 @@ fn a_repeat_goes_over_points_an_operators_results_and_a_collect_of_content() {
         doc.diagnostics()
     );
 }
+
+/// A repeat whose `for` names nothing, or holds a reference that does,
+/// makes no iteration for it, and its only error is the reference's own
+/// (DIAGNOSTICS-2.4), whatever `type` says and however the template
+/// extends the item.
+#[test]
+fn a_for_naming_nothing_gives_only_the_references_error() {
+    for (src, shows) in [
+        (
+            r#"<p name="p">a<repeat for="$nothing" type="text" valueName="v"><point extend="$v"/></repeat>b</p>"#,
+            "ab",
+        ),
+        (
+            r#"<group name="g">$nothing</group><p name="p"><repeat for="$g" type="text" valueName="x"><point extend="$x"/></repeat></p>"#,
+            "",
+        ),
+        (
+            r#"<list name="e"/><p name="p"><repeat for="$e $nothing" type="text" valueName="w"><point extend="$w"/></repeat></p>"#,
+            "",
+        ),
+        (
+            r#"<list name="l">1 2</list><p name="p"><repeat for="$l $nothing" valueName="v">[$v]</repeat></p>"#,
+            "[1], [2]",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert_eq!(shown(&doc, "p"), shows, "{src}");
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["doenet-w0104"], "{src}");
+    }
+}

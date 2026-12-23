@@ -1,4 +1,4 @@
 a value in a graph's description follows its source: cells 31 · essential 8 · constant 20 · instrs 3 · components 7
 an input's description: cells 23 · essential 7 · constant 12 · instrs 4 · components 3
-an attribute nothing reads is an error, and the tag is made without it: cells 20 · essential 4 · constant 16 · instrs 0 · components 4
-a graph or an image with no short description reads the empty text: cells 26 · essential 4 · constant 22 · instrs 0 · components 4
+an attribute nothing reads is an error, and the tag is made without it: cells 21 · essential 4 · constant 17 · instrs 0 · components 4
+a graph or an image with no short description reads the empty text: cells 27 · essential 4 · constant 23 · instrs 0 · components 4

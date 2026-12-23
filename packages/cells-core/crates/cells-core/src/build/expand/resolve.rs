@@ -567,6 +567,11 @@ impl<'c> Builder<'c> {
         let Some(then) = self.compiled.plans.refs[plan.index()].then else {
             return self.value_targets(target, prop, plan, expected, scope);
         };
+        // A generated entry's hide: false (#4378), as the template graph
+        // makes it.
+        if then.hide {
+            return Ok(vec![self.const_slot(0.0)]);
+        }
         // A math's text or LaTeX after its prop (#4417), as the template
         // graph makes it.
         let slots = self.value_targets(target, prop, plan, None, scope)?;
@@ -614,6 +619,7 @@ impl<'c> Builder<'c> {
         let spec = OpSpec::Sym(SymKind::MathText {
             latex: then.latex,
             number: false,
+            rounded: false,
         });
         let s = self.op_slot(spec, &inputs, scope);
         self.derived.insert(s, crate::program::ValueType::Text);
@@ -760,6 +766,25 @@ impl<'c> Builder<'c> {
                 return Ok(slots);
             }
             return Ok(vec![slot]);
+        }
+        // A number display setting a reference names, read as the type's
+        // default where it is not given, as the template graph reads it
+        // (`Walker::value_targets`, #2984).
+        if let Some(RefProp {
+            of,
+            sel: PropSel::At(PropAt::Position(i)),
+        }) = prop
+            && !self.compiled.plans.refs[plan.index()].is_spelled()
+            && self.compiled.plans.refs[plan.index()].entries.is_empty()
+            && !matches!(target, Resolved::Missing)
+            && let Some(default) = crate::components::display_default(of, i)
+        {
+            let slots = self.targets_of(target, prop, plan, expected, scope)?;
+            let d = self.const_slot(default);
+            return Ok(slots
+                .into_iter()
+                .map(|s| self.op_slot(OpSpec::NanTo, &[s, d], scope))
+                .collect());
         }
         let entries = &self.compiled.plans.refs[plan.index()].entries;
         if entries.is_empty() || matches!(target, Resolved::Missing) {

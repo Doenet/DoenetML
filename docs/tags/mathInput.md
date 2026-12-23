@@ -71,13 +71,6 @@ steps:
           shows: "[x^{2}] x^{2}"
           references:
               - { ref: $mi, value: x^2 }
-expectedFailures:
-    cells:
-        ref: "#3630"
-        reason: "the box shows the value, not the LaTeX typed"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -270,14 +263,6 @@ steps:
       name: mi
       value: '\bad{h}'
       expect: { shows: '[\bad{h}] ＿' }
-expectedFailures:
-    cells:
-        ref: "#3630"
-        reason: "the value is the blank, but the box shows it, not what was typed"
-        fails:
-            - "after step 2 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
 ```
 
 ```yaml case
@@ -293,12 +278,6 @@ steps:
       name: mi
       value: y
       expect: { shows: "y [y]" }
-expectedFailures:
-    cells:
-        ref: "#3630"
-        reason: "the blank is written, but the box shows it, not what was typed"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -310,13 +289,6 @@ steps:
     - { do: editMath, name: mi2, value: "x-y@", expect: { showsOf: [{ name: mi, shows: "[x-y@]" }, { name: mi2, shows: "[x-y@]" }, { name: p, shows: "x - y|＿|＿" }] } }
     - { do: typeMath, name: mi2, value: "x-y@", expect: { showsOf: [{ name: mi, shows: "[x-y@]" }, { name: mi2, shows: "[x-y@]" }, { name: p, shows: "＿|＿|＿" }] } }
     - { do: editMath, name: mi, value: "x-yz", expect: { showsOf: [{ name: mi2, shows: "[x-yz]" }, { name: p, shows: "＿|x - y z|x - y z" }] } }
-expectedFailures:
-    cells:
-        ref: "#3630"
-        reason: "the box doesn't keep an entry that can't be read: entered, it shows the blank, not what was typed"
-        fails:
-            - "after step 2 (typeMath): mi shows"
-            - "after step 2 (typeMath): mi2 shows"
 ```
 
 ### mathInput.reading-settings: `splitSymbols`, `functionSymbols` and `parseScientificNotation` read the entry
@@ -481,12 +453,6 @@ doenetML: <mathInput name="mi" parseScientificNotation/><p name="p">$mi</p>
 expect: { showsOf: [{ name: p, shows: "＿" }] }
 steps:
     - { do: typeMath, name: mi, value: "2x-3E+2", expect: { showsOf: [{ name: mi, shows: "[2x-3E+2]" }, { name: p, shows: "2 x - 300" }] } }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "parseScientificNotation is an unsupported attribute"
-        fails:
-            - "after step 1 (typeMath): mi shows"
 ```
 
 ### mathInput.union-from-u: `unionFromU` reads a `U` standing apart as a union
@@ -684,8 +650,6 @@ expectedFailures:
             - 'unexpected warning cells-bad-math at "<mathInput name=\"pf\">$100</mathInput>"'
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1330,12 +1294,6 @@ doenetML: <mathInput name="a" displayDigits="5" displaySmallAsZero="false"/>
 expect: { shows: "[]" }
 steps:
     - { do: typeMath, name: a, value: "0.00000000000000047295382519x", expect: { shows: '[4.7295 10^{-16} x]' } }
-expectedFailures:
-    cells:
-        ref: "#3630"
-        reason: "the box isn't rounded"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ### mathInput.box: the box keeps what was typed, its numbers rounded, and shows a value that changes from elsewhere
@@ -1392,13 +1350,6 @@ steps:
       expect:
           showsOf:
               - { name: c, shows: "[0 x]" }
-expectedFailures:
-    cells:
-        ref: "#3630"
-        reason: "the box shows the value in text notation, unrounded, and a small number not as 0"
-        fails:
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1481,7 +1432,6 @@ expectedFailures:
         reason: "value and immediateValue drop the settings, the box shows scientific notation, and the input has no text property"
         fails:
             - "after step 1 (typeMath): mj shows"
-            - "after step 2 (typeMath): mi shows"
             - "after step 2 (typeMath): p shows"
 ```
 
@@ -1571,12 +1521,6 @@ expect:
 name: prefillLatex may be a reference to a math or an <m>
 doenetML: <math name="u" format="latex" hide>A \cup B</math><m name="um" hide>A \cup B</m><mathInput name="a" prefillLatex="$u"/><mathInput name="b" prefillLatex="$um"/><p name="p">$a|$b</p>
 expect: { shows: '[A \cup B] [A \cup B] A \cup B|A \cup B' }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "the box shows the value's LaTeX, not the LaTeX the named element writes: the view reads prefillLatex only as literal text"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1621,12 +1565,6 @@ expect: { showsOf: [{ name: mj, shows: "[y_{_{3}}]" }, { name: p, shows: "y_{3}"
 name: a prefillLatex that is an <m> that can't be read is a blank, and the box shows its LaTeX
 doenetML: <setup><m name="h">\frac{a}{b} \hat{f}(x)</m></setup><mathInput name="mi" prefillLatex="$h"/><p name="p">$mi</p>
 expect: { showsOf: [{ name: mi, shows: '[\frac{a}{b} \hat{f}(x)]' }, { name: p, shows: ＿ }] }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "the box shows a blank, not the <m>'s LaTeX: the view reads prefillLatex only as literal text"
-        fails:
-            - "after the load: mi shows"
 ```
 
 ## Bound to a value
@@ -1660,15 +1598,6 @@ steps:
               - { name: p, shows: "3.14" }
           references:
               - { ref: $n, value: 3.141592653589793 }
-expectedFailures:
-    cells:
-        ref: "#3600"
-        reason: "an entry that is a formula, or \\pi, is refused"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): $n is"
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): $n is"
 ```
 
 ```yaml case
@@ -1688,12 +1617,6 @@ steps:
       expect: { shows: "[5] 5" }
     - do: reload
       expect: { shows: "[5] 5" }
-expectedFailures:
-    cells:
-        ref: "#3600"
-        reason: "an entry that is a formula is refused"
-        fails:
-            - "after step 1 (typeMath): $mi is"
 ```
 
 ```yaml case
@@ -1712,12 +1635,6 @@ expectedFailures:
         fails:
             - "after step 3 (typeMath): mi shows"
             - "after step 3 (typeMath): p shows"
-    cells:
-        ref: "#3600"
-        reason: "an entry that is a formula, or pi, is refused"
-        fails:
-            - "after step 1 (typeMath): mi shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1742,17 +1659,10 @@ expectedFailures:
             - "after step 5 (typeMath): b shows"
             - "after step 6 (typeMath): c shows"
     cells:
-        ref: "#3600, #2996, #2987"
-        reason: "an entry that is a formula is refused, and hideNaN and valueOnNaN are unsupported attributes"
+        ref: "#3600"
+        reason: "after a save and reload, the input whose number has valueOnNaN shows 0, not the entry it kept (0.5)"
         fails:
-            - "after step 1 (typeMath): a shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): b shows"
-            - "after step 3 (typeMath): c shows"
-            - "after step 4 (typeMath): a shows"
-            - "after step 4 (typeMath): p shows"
-            - "after step 5 (typeMath): b shows"
-            - "after step 6 (typeMath): c shows"
+            - "after a save and reload"
 ```
 
 ### mathInput.child-formula: content mixing text and references is a formula the input is bound to

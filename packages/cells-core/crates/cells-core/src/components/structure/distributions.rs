@@ -405,8 +405,9 @@ fn mixture(ctx: &mut PlanCtx<'_, '_>, p: MoreParams) -> Result<Planned> {
 /// `weights` as read back (#3915), from those written (in that order):
 /// each list joined as text (`0, 10`), a deviation the root of a variance
 /// written and a variance the square of a deviation, as the current
-/// core's; blank where none is written. Each made only where read (ADR
-/// 0127).
+/// core's; where none is written, `1` for a deviation, a variance or a
+/// weight (the current core's default list `[1]`) and blank for `means`.
+/// Each made only where read (ADR 0127).
 pub(crate) fn mixture_lists(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -416,7 +417,8 @@ pub(crate) fn mixture_lists(
     let mut list = |ctx: &mut PlanCtx<'_, '_>,
                     name: &str,
                     list: &[Source],
-                    derive: Option<(&[Source], bool)>|
+                    derive: Option<(&[Source], bool)>,
+                    default: Option<f64>|
      -> Wire {
         if !ctx.reads_prop(name) {
             return Wire::absent();
@@ -436,16 +438,26 @@ pub(crate) fn mixture_lists(
                 })
                 .collect(),
         };
-        if ports.is_empty() {
-            return Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
-        }
+        let ports = match (ports.is_empty(), default) {
+            (true, Some(x)) => vec![wiring.hidden_wire(Wire::constant(x))],
+            (true, None) => {
+                return Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
+            }
+            (false, _) => ports,
+        };
         crate::components::values::join(ports, false).into()
     };
     [
-        list(ctx, "means", &means, None),
-        list(ctx, "standardDeviations", &sds, Some((&variances, true))),
-        list(ctx, "variances", &variances, Some((&sds, false))),
-        list(ctx, "weights", &weights, None),
+        list(ctx, "means", &means, None, None),
+        list(
+            ctx,
+            "standardDeviations",
+            &sds,
+            Some((&variances, true)),
+            Some(1.0),
+        ),
+        list(ctx, "variances", &variances, Some((&sds, false)), Some(1.0)),
+        list(ctx, "weights", &weights, None, Some(1.0)),
     ]
 }
 

@@ -1,5 +1,6 @@
 a numeric math is its number, and a request through it lands on what it reads: cells 27 · essential 7 · constant 13 · instrs 7 · components 6
 an extend of a product or a sum takes its own simplify: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
+a display setting not given reads as its type's default: cells 44 · essential 7 · constant 33 · instrs 4 · components 15
 the minus sign is a minus: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
 a lone -0 is kept as written, and is 0: cells 11 · essential 0 · constant 11 · instrs 0 · components 3
 a symbolic math is its expression, which follows the numbers it reads: cells 10 · essential 1 · constant 7 · instrs 2 · components 5
@@ -49,4 +50,4 @@ valueOnBlank: cells 37 · essential 7 · constant 15 · instrs 15 · components 
 its shape reads back as a list and a matrix: cells 35 · essential 0 · constant 35 · instrs 0 · components 14
 an m in a math or a list of maths is its math: cells 22 · essential 0 · constant 22 · instrs 0 · components 9
 a math's vector, x, assumptions, functionSymbols and draggable: cells 47 · essential 0 · constant 47 · instrs 0 · components 12
-an anchored value's anchor: cells 36 · essential 10 · constant 19 · instrs 7 · components 6
+an anchored value's anchor: cells 37 · essential 10 · constant 20 · instrs 7 · components 6

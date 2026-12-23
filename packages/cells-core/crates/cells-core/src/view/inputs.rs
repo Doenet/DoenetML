@@ -206,10 +206,24 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // or types (#2996).
     let untouched = prop_cell(r.doc, c, "valueChanged").is_none_or(|k| r.cell(k) != 1.0)
         && prop_cell(r.doc, c, "immediateValueChanged").is_none_or(|k| r.cell(k) != 1.0);
-    let prefill_latex = r
-        .doc
-        .attr_text(c, "prefillLatex")
-        .filter(|_| untouched && typing.is_none());
+    // A reference there shows the LaTeX the element it names writes: an
+    // `<m>`'s as written, a `<math>`'s (#2996).
+    let named_latex = |r: &mut Reader<'_>| {
+        let at = crate::components::inputs::math_input::PREFILL_LATEX;
+        let k = r.doc.components.linked(c, at).next()?;
+        if is_display_math(r.doc, k) {
+            Some(r.md_latex(k))
+        } else if is_tag(r.doc, k, "math") {
+            Some(r.math_latex(k))
+        } else {
+            None
+        }
+    };
+    let prefill_latex = match r.doc.attr_text(c, "prefillLatex") {
+        Some(text) => Some(text),
+        None => named_latex(r),
+    }
+    .filter(|_| untouched && typing.is_none());
     // Its value shows rounded by its display settings, 10 significant
     // digits and no small number as zero where it writes none, as the
     // current core's math input (#3630).
@@ -266,9 +280,25 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // saves, while its value is still the edit it was typed as: after a
     // reload too, the field as the student typed it (CORE-REQUESTS row
     // 92). Once its value changes otherwise, the value's own LaTeX.
+    // Unless its display settings round a number in it: then the value's
+    // own LaTeX, rounded, as the current core's box shows after an entry
+    // (`mathInput.box`, #3630).
+    let rounds = expr.is_some_and(|cell| {
+        !handle.is_nan() && {
+            let full = crate::sym::Display {
+                digits: 17.0,
+                decimals: f64::NAN,
+                small_as_zero: 0.0,
+                pad_zeros: false,
+                avoid_scientific_notation: false,
+                ..display
+            };
+            r.doc.display_plain_text(cell, &display) != r.doc.display_plain_text(cell, &full)
+        }
+    });
     let mut saved = || {
         let edit = prop_cell(r.doc, c, "immediateEdit").map(|k| r.cell(k))?;
-        let typed = (!handle.is_nan() && edit.to_bits() == handle.to_bits())
+        let typed = (!handle.is_nan() && edit.to_bits() == handle.to_bits() && !rounds)
             .then(|| r.text(c, "typedLatex"))?;
         (!typed.is_empty()).then_some(typed)
     };

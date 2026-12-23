@@ -606,18 +606,9 @@ steps:
     - { do: typeMath, name: w, value: "9", expect: { showsOf: [{ name: r, shows: "(1, 2), (3, 4), (9, 6)" }] } }
 expectedFailures:
     cells:
-        ref: "#4378, #4587"
-        reason: "a property after a list's entry, $ml[2].latex, is refused as too deep, an index from an input gives an info at each chain, and a list of points read whole is several cells"
+        ref: "#3949, #4587"
+        reason: "an index from an input gives an info at each chain (#3949 (decided 2026-12-21; ADR 0013)), and a list of points read whole is several cells"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$ml[2].latex.text"'
-            - 'after the load: unexpected error cells-path-too-deep at "$s[2].value.latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$s[2].value.latex"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$s[2].value.latex"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$s[2].value.latex"'
             - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
@@ -625,12 +616,17 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
             - 'after the load: unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
             - 'after the load: unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
+            - 'after step 3 (typeMath): r shows'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
 ```
 
 ```yaml case
@@ -792,15 +788,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$Q.xs[0]"'
     cells:
         ref: "#3075, #4587"
-        reason: "a literal index past the end of a line's points, a polygon's vertices, a list of points or a vector's coordinates is silent, a blank"
+        reason: "a literal index past the end of a list of points is silent, a blank"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "$l.points[3]"'
-            - 'after the load: no error at "$l.points[3].x"'
-            - 'after the load: no error at "$l.points[3].coords"'
-            - 'after the load: no error at "$pg.vertices[4].x.latex"'
             - 'after the load: no error at "$pl[5].x.latex"'
-            - 'after the load: no error at "$v.xs[3].text"'
 ```
 
 ```yaml case
