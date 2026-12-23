@@ -19,3 +19,4 @@ with one option, a name through it is that option's, with no warning: cells 9 ·
 a path inside a pick: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
 only picked options are scored: cells 39 · essential 11 · constant 15 · instrs 12 · components 4
 an index after the name of a select in a pick picks from it: cells 9 · essential 0 · constant 9 · instrs 0 · components 26
+a group made from a pick holds its content: cells 8 · essential 0 · constant 8 · instrs 0 · components 11
