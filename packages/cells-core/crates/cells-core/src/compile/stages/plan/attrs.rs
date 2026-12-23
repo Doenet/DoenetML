@@ -183,6 +183,11 @@ impl<'a> Planning<'a> {
                         );
                         let node = self.rd.own_row(site.t, site.e).node;
                         match v {
+                            // A group of several is no one value: a type
+                            // mismatch, and the prop as if not written.
+                            Ok(v) if self.rd.several_in_one(&mut self.ar, site.t, a, &v) => {
+                                default(def.default, pi)
+                            }
                             Ok(v) => self.read_at_site(site, v),
                             // Literal text that is no number: an error at
                             // the attribute, and the prop is as if it were
@@ -248,7 +253,11 @@ impl<'a> Planning<'a> {
                                     d.attr_children(a),
                                 )?),
                             };
-                            self.read_at_site(site, v)
+                            if self.rd.several_in_one(&mut self.ar, site.t, a, &v) {
+                                default(def.default, pi)
+                            } else {
+                                self.read_at_site(site, v)
+                            }
                         }
                         None => default(def.default, pi),
                     },

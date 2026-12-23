@@ -577,6 +577,62 @@ fn run_tape(
     tape.eval_many(&params, &xs, out, stack);
 }
 
+/// The most terms a math sequence whose `exclude` reads a value makes
+/// ([`SymKind::SequenceTermsLeft`]): each entry counts them from the
+/// first, so more is missing. `plan_maths` refuses a literal length past it.
+pub(crate) const MAX_MATH_TERMS: usize = 1000;
+
+/// A math sequence's terms less those equal to an exclude
+/// ([`SymKind::SequenceTermsLeft`]): from `[length, from, step]`, how many
+/// are left, or with `wanted` the `wanted`-th of them (from 1), the missing
+/// value past them; a `from` or `step` that is no value, or a length that
+/// is no whole number, the missing value.
+fn terms_left(
+    engine: &mut Engine,
+    [length, from, step]: [f64; 3],
+    excludes: &[f64],
+    wanted: Option<f64>,
+) -> f64 {
+    let math = |engine: &mut Engine, v: f64| match handle(v) {
+        Some(h) => Some(h),
+        None if v.is_finite() => Some(engine.num(v)),
+        None => None,
+    };
+    let (Some(from), Some(step)) = (math(engine, from), math(engine, step)) else {
+        return MISSING;
+    };
+    if !(length.fract() == 0.0 && length >= 0.0 && length <= MAX_MATH_TERMS as f64) {
+        return MISSING;
+    }
+    if wanted.is_some_and(|k| !(k.fract() == 0.0 && k >= 1.0)) {
+        return MISSING;
+    }
+    let excludes: Vec<Handle> = excludes.iter().filter_map(|&x| math(engine, x)).collect();
+    let (f, s) = (engine.text(from), engine.text(step));
+    let mut left = 0.0;
+    for k in 0..length as usize {
+        let term = if k == 0 {
+            from
+        } else {
+            match engine.parse(&format!("({f})+({s})*({k})")) {
+                Ok(h) => {
+                    let e = engine.expand(h);
+                    engine.simplify(e)
+                }
+                Err(_) => return MISSING,
+            }
+        };
+        if excludes.iter().any(|&x| engine.equals(x, term)) {
+            continue;
+        }
+        left += 1.0;
+        if wanted == Some(left) {
+            return term.to_value();
+        }
+    }
+    if wanted.is_some() { MISSING } else { left }
+}
+
 fn handle(v: f64) -> Option<Handle> {
     (!v.is_nan()).then_some(Handle::from_value(v))
 }
@@ -660,6 +716,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             out[0] = handle(v(0))
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
+        }
+        SymKind::SequenceTermsLeft { n_exclude, count } => {
+            let at = usize::from(!count);
+            let excludes: Vec<f64> = (0..n_exclude as usize).map(|j| v(at + 3 + j)).collect();
+            let wanted = (!count).then(|| v(0));
+            out[0] = terms_left(engine, [v(at), v(at + 1), v(at + 2)], &excludes, wanted);
         }
         SymKind::SequenceTerm => {
             let k = v(0);

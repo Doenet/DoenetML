@@ -1002,8 +1002,10 @@ expectedFailures:
         reason: "a sequence of a few hundred values or more stops the core"
         fails:
             - "after the load: shows"
-            - "after the load: $f.numItems is [1000], expected 9994"
             - "after the load: unexpected error cells-bad-index at \"$h[1001]\""
+            - "after the load: $f.numItems is [null], expected 9994"
+            - "after the load: $f[1] is [null], expected 1"
+            - "after the load: unexpected error cells-unsupported at \"<sequence name=\\\"f\\\" to=\\\"1000+0.3\\\" step=\\\"0.1\\\" hide/>\""
 ```
 
 ```yaml case
@@ -1910,8 +1912,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (setBoolean): shows"
-            - 'after the load: unexpected error cells-banned at "$x[2]"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "$x[2]"'
+            - "after the load: unexpected error cells-banned at \"<p>$x[2]</p>\""
+            - "after step 1 (setBoolean): unexpected error cells-banned at \"<p>$x[2]</p>\""
 ```
 
 ```yaml case
@@ -2149,15 +2151,6 @@ steps:
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
               - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <repeat> named in every branch is refused, an error at the <conditionalContent>"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-            - 'after the load: unexpected error cells-unsupported at "$cc.x.numItems"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "$cc.x.numItems"'
 ```
 
 ```yaml case

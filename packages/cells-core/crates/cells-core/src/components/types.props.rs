@@ -208,6 +208,11 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("maxNumber", Is(C::Number)),
     // A section's own place among its siblings.
     ("ownNumber", Is(C::Integer)),
+    // Whether a section's heading bar shows its credit, not its progress.
+    ("completedColorRequiresCredit", Is(C::Boolean)),
+    // A figure's caption's text; a footnote's marker.
+    ("caption", Is(C::Text)),
+    ("footnoteTag", Is(C::Text)),
     ("number", Is(C::Integer)),
     ("matrixSize", ListOf(C::Integer)),
     // A value's text, an expression.
@@ -716,6 +721,8 @@ impl ComponentType {
                 ("columnHeaders", Is(Boolean)),
                 ("fixedRowsTop", Is(Integer)),
                 ("fixedColumnsLeft", Is(Integer)),
+                ("hiddenRows", Is(Math)),
+                ("hiddenColumns", Is(Math)),
             ],
             // Where a link goes and what it shows.
             Ref => &[
@@ -979,6 +986,9 @@ impl ComponentType {
                 ("number", Is(Number)),
                 ("evaluated", Is(Text)),
                 ("evaluatedNumber", Is(Number)),
+                ("pointX", Is(Number)),
+                ("pointY", Is(Number)),
+                ("point", Is(Point)),
             ],
             BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
             ChoiceInput => &[
@@ -993,6 +1003,7 @@ impl ComponentType {
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
                 ("choiceTexts", ListOf(Text)),
+                ("choiceMaths", ListOf(Math)),
                 ("numChoices", Is(Integer)),
                 // Its submitted choice's feedbacks (#2993).
                 ("feedbacks", Is(Text)),
@@ -1285,6 +1296,8 @@ impl ComponentType {
                 ("exclude9", ByElement),
                 ("exclude10", ByElement),
                 ("lowercase", Is(Boolean)),
+                // The list of its iterations' values, as a repeat's (#4176).
+                ("values", Is(Math)),
             ],
             SelectFromSequence => &[("value", ByElement)],
             // The order its items are shown in (ADR 0053).

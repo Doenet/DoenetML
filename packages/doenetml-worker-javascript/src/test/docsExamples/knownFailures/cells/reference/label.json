@@ -7,10 +7,6 @@
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'label1' has no prop 'text'"
     },
-    "reference/label.mdx#69125c3e3e": {
-        "ref": "#3508",
-        "reason": "cells-unknown-prop: component 'label1' has no prop 'draggable'"
-    },
     "reference/label.mdx#8c009cb2ba": {
         "ref": "#2985",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"

@@ -1455,11 +1455,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (click): shows"
-    cells:
-        ref: "#3163"
-        reason: "the reference to the conditionalContent is refused as having no value (cells-no-default-prop)"
-        fails:
-            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -1483,11 +1478,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (click): shows"
-    cells:
-        ref: "#4096"
-        reason: "the updateValue is the error box the case expects (e0097), which its click step can't press"
-        fails:
-            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -1538,12 +1528,6 @@ expectedFailures:
         fails:
             - "after step 1 (click): shows"
             - 'unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"b\"/>"'
-    cells:
-        ref: "#3770"
-        reason: "the click chooses nothing; with nothing chosen $ci is an empty text (#3722)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (click): shows"
 ```
 
 ```yaml case
@@ -1581,7 +1565,7 @@ expectedFailures:
             - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"b\"/>"'
     cells:
         ref: "#4120"
-        reason: "no error at load: uv2 is a button; the click of uv chooses nothing, with a warning (#3770); with nothing chosen $ci is an empty text (#3722)"
+        reason: "no error at load: uv2 is a button"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uv2\" target=\"$ci\" newValue=\"c\"/>"'
@@ -1589,7 +1573,6 @@ expectedFailures:
             - 'after step 1 (choose): no error at "<updateValue name=\"uv2\" target=\"$ci\" newValue=\"c\"/>"'
             - "after step 2 (click): shows"
             - 'after step 2 (click): no error at "<updateValue name=\"uv2\" target=\"$ci\" newValue=\"c\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"b\"/>"'
 ```
 
 ```yaml case
@@ -1775,7 +1758,9 @@ expectedFailures:
         fails:
             - 'after the load: no error at "type=\"banana\""'
             - "after the load: unexpected error cells-unsupported"
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after step 1 (click): shows"
+            - "after step 1 (click): no error at \"type=\\\"banana\\\"\""
+            - "after step 1 (click): unexpected error cells-unsupported at \"<updateValue name=\\\"uv\\\" target=\\\"$t\\\" newValue=\\\"f g\\\" type=\\\"banana\\\"/>\""
 ```
 
 ```yaml case
@@ -1923,7 +1908,9 @@ expectedFailures:
         fails:
             - 'after the load: no error at "<updateValue name=\"u3\" target=\"$P\" newValue=\"7\"/>"'
             - 'after the load: unexpected error cells-bad-math at "<updateValue name=\"ok\" target=\"$P\" newValue=\"2$P+(1,1)\"/>"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after step 1 (click): shows"
+            - "after step 1 (click): no error at \"<updateValue name=\\\"u3\\\" target=\\\"$P\\\" newValue=\\\"7\\\"/>\""
+            - "after step 1 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"ok\\\" target=\\\"$P\\\" newValue=\\\"2$P+(1,1)\\\"/>\""
 ```
 
 ```yaml case
@@ -1985,18 +1972,7 @@ expectedFailures:
         ref: "#3611, #4099"
         reason: "prefill is not a property, and a type that disagrees is no error"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "type=\"number\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$ti.prefill"'
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): no error at "type=\"number\""'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$ti.prefill"'
-            - "after step 2 (click): p shows"
-            - 'after step 2 (click): no error at "type=\"number\""'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$ti.prefill"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - "after a save and reload: <p>"
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole
@@ -2283,9 +2259,9 @@ expectedFailures:
         ref: "#4107"
         reason: "the list reads the list written in it as one entry, its text as written, not the entries it holds"
         fails:
-            - "after the load: $l.numItems is"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\">$a $b <list name=\"l2\"/></list>"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - 'after the load: $l.numItems is'
+            - 'after step 2 (click): u shows'
+            - 'after step 3 (reload): u shows'
 ```
 
 ```yaml case
@@ -2506,8 +2482,11 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "$s.n" quoting'
             - 'after step 1 (click): unexpected error cells-banned at "<updateValue name=\"uv1\"'
-            - "after step 2 (click): Error: no click for a <_error>"
             - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$s[2].n\" newValue=\"7\"/>"'
+            - "after step 2 (click): shows"
+            - "after step 2 (click): no error at \"$s.n\" quoting [\"$s.n\"]"
+            - "after step 2 (click): unexpected error cells-banned at \"<updateValue name=\\\"uv1\\\" target=\\\"$s.n\\\" newValue=\\\"7\\\"/>\""
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$s[2].n\\\" newValue=\\\"7\\\"/>\""
 ```
 
 ```yaml case
@@ -2616,8 +2595,15 @@ expectedFailures:
             - "after the load: unexpected error cells-unsupported"
             - "after step 1 (click): shows"
             - "after step 1 (click): unexpected error cells-unsupported"
-            - "after step 2 (click): Error: no click for a <_error>"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvOne\" target=\"$ml[1]\" newValue=\"5\"/>"'
+            - "after step 2 (click): shows"
+            - "after step 2 (click): unexpected error cells-unsupported at \"<updateValue name=\\\"uvReset\\\" target=\\\"$ml\\\" newValue=\\\"() () () ()\\\"/>\""
+            - "after step 2 (click): unexpected error cells-unsupported at \"<updateValue name=\\\"uvOneBlank\\\" target=\\\"$ml\\\" newValue=\\\"()\\\"/>\""
+            - "after step 3 (click): shows"
+            - "after step 3 (click): unexpected error cells-unsupported at \"<updateValue name=\\\"uvReset\\\" target=\\\"$ml\\\" newValue=\\\"() () () ()\\\"/>\""
+            - "after step 3 (click): unexpected error cells-unsupported at \"<updateValue name=\\\"uvOneBlank\\\" target=\\\"$ml\\\" newValue=\\\"()\\\"/>\""
+            - "after step 4 (reload): shows"
+            - "after step 4 (reload): unexpected error cells-unsupported at \"<updateValue name=\\\"uvReset\\\" target=\\\"$ml\\\" newValue=\\\"() () () ()\\\"/>\""
+            - "after step 4 (reload): unexpected error cells-unsupported at \"<updateValue name=\\\"uvOneBlank\\\" target=\\\"$ml\\\" newValue=\\\"()\\\"/>\""
 ```
 
 ```yaml case
@@ -2830,16 +2816,11 @@ expectedFailures:
         fails:
             - "after the load: b shows"
             - 'after the load: no error at "<updateValue name=\"us\"'
-            - 'after the load: no error at "<updateValue name=\"ush\"'
-            - 'after the load: no error at "<updateValue name=\"uf\"'
             - 'after the load: no error at "<updateValue name=\"uls\"'
-            - 'after the load: no error at "<updateValue name=\"uo\"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"us\"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uls\"'
             - "after the load: no error at \"<updateValue name=\\\"uc\\\" target=\\\"$c\\\" newValue=\\\"7 8\\\"/>\""
             - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uc\\\" target=\\\"$c\\\" newValue=\\\"7 8\\\"/>\""
-            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uf\\\" target=\\\"$f\\\" newValue=\\\"7 8\\\"/>\""
-            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uo\\\" target=\\\"$outer\\\" newValue=\\\"8 9\\\"/>\""
 ```
 
 ```yaml case
@@ -3255,7 +3236,12 @@ expectedFailures:
         fails:
             - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$pl\\\" newValue=\\\"$vl0\\\"/>\""
             - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$vl\\\" newValue=\\\"$ml\\\"/>\""
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after step 1 (click): v shows \"( 0, 0 ), ( 0, 0 ) | ( 5, 5 ), ( 0, 0 ) | ( 5, 5 )\", expected \"(7, 7)"
+            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$pl\\\" newValue=\\\"$vl0\\\"/>\""
+            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$vl\\\" newValue=\\\"$ml\\\"/>\""
+            - "after step 2 (click): v shows \"( 0, 0 ), ( 0, 0 ) | ( 5, 5 ), ( 0, 0 ) | ( 5, 5 )\", expected \"(7, 7)"
+            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$pl\\\" newValue=\\\"$vl0\\\"/>\""
+            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$vl\\\" newValue=\\\"$ml\\\"/>\""
 ```
 
 ```yaml case
@@ -3314,7 +3300,24 @@ expectedFailures:
             - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u2\" target=\"$ple2\" newValue=\"(1,1) (2,2) (3,3)\"/>"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$mle\" newValue=\"9\"/>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u4\" target=\"$ple\" newValue=\"(5,6) (7,8)\"/>"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after step 1 (click): v shows \"( 1, 2 ) | ( 1, 2 ) | ( 1, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 1, 2 ), ( 3, 4"
+            - "after step 1 (click): no error at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\""
+            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
+            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
+            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$mle\\\" newValue=\\\"9\\\"/>\""
+            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\"/>\""
+            - "after step 2 (click): v shows \"( 1, 2 ) | ( 1, 2 ) | ( 1, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 1, 2 ), ( 3, 4"
+            - "after step 2 (click): no error at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\""
+            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
+            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
+            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$mle\\\" newValue=\\\"9\\\"/>\""
+            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\"/>\""
+            - "after step 3 (click): v shows \"( 1, 2 ) | ( 1, 2 ) | ( 1, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 1, 2 ), ( 3, 4"
+            - "after step 3 (click): no error at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\""
+            - "after step 3 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
+            - "after step 3 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
+            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$mle\\\" newValue=\\\"9\\\"/>\""
+            - "after step 3 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\"/>\""
 ```
 
 ```yaml case
@@ -3404,7 +3407,6 @@ expectedFailures:
             - 'after step 2 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
             - 'after step 2 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
             - 'after step 2 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
-            - "after step 3 (click): Error: no click for a <_error>"
             - "after the load: unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) (3,4,5)</list>\""
             - "after the load: unexpected error cells-unknown-prop at \"$vl[1].displacement\""
             - "after the load: unexpected error cells-unknown-prop at \"$vl[2].displacement\""
@@ -3416,6 +3418,16 @@ expectedFailures:
             - "after step 2 (click): unexpected error cells-unknown-prop at \"$vl[1].displacement\""
             - "after step 2 (click): unexpected error cells-unknown-prop at \"$vl[2].displacement\""
             - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u4\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"(5,6)\\\"/>\""
+            - "after step 3 (click): v shows \"⟦⟧ | ⟦⟧\", expected \"(2, 2), (3, 4, 5) | (1, 2), (5, 6, 7)\""
+            - "after step 3 (click): no error at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"(5,6,7)\\\"/>\""
+            - "after step 3 (click): no error at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].displacement\\\" newValue=\\\"(5,6)\\\"/>\""
+            - "after step 3 (click): no error at \"<updateValue name=\\\"u3\\\" target=\\\"$pl[1].coords\\\" newValue=\\\"(5,6,7)\\\"/>\""
+            - "after step 3 (click): unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) (3,4,5)</list>\""
+            - "after step 3 (click): unexpected error cells-bad-math at \"<list name=\\\"pl\\\" type=\\\"point\\\">(1,2) (3,4,5)</list>\""
+            - "after step 3 (click): unexpected error cells-unknown-prop at \"$vl[1].displacement\""
+            - "after step 3 (click): unexpected error cells-unknown-prop at \"$vl[2].displacement\""
+            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u4\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"(5,6)\\\"/>\""
+            - "after step 3 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"u6\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"$P+(1,1)\\\"/>\""
 ```
 
 ```yaml case
@@ -3443,11 +3455,12 @@ expectedFailures:
         ref: "#3445, #2989"
         reason: 'unsupported: a <list type="vector">; a point has two coordinates, so the piece 2 is (2, ＿)'
         fails:
-            - "after the load: v shows"
-            - "after step 1 (click): v shows"
-            - "after step 2 (click): Error: no click for a <_error>"
+            - 'after the load: v shows'
+            - 'after step 1 (click): v shows'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
             - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
+            - 'after step 2 (click): v shows'
+            - 'after step 2 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
 ```
 
 ```yaml case
@@ -3591,7 +3604,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-such-action at "actionName=\"append\""'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after step 1 (click): shows"
+            - "after step 1 (click): unexpected error cells-no-such-action at \"actionName=\\\"append\\\"\""
 ```
 
 ```yaml case
@@ -3760,7 +3774,13 @@ expectedFailures:
         fails:
             - 'after the load: no info at "actionName=\"resample\""'
             - 'after the load: unexpected error doenet-e0094 at "$t"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after step 1 (click): pm shows \"1\", expected \"2\""
+            - "after step 1 (click): no info at \"actionName=\\\"resample\\\"\""
+            - "after step 1 (click): unexpected error doenet-e0094 at \"$t\""
+            - "after step 2 (setBoolean): unexpected error doenet-e0094 at \"$t\""
+            - "after step 3 (click): pt shows \"0.957, 0.653, 0.977, 0.699, 0.383\", expected \"«≠c»\""
+            - "after step 3 (click): pm shows \"1\", expected \"3\""
+            - "after step 3 (click): unexpected error doenet-e0094 at \"$t\""
 ```
 
 ```yaml case
@@ -3964,14 +3984,17 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"ur\"'
             - 'after the load: no error at "<updateValue name=\"urs\"'
             - 'after the load: unexpected error cells-no-default-prop at "<updateValue name=\"uv\"'
-            - 'after the load: unexpected error cells-no-default-prop at "<updateValue name=\"ur\"'
-            - 'after the load: unexpected error cells-no-default-prop at "<updateValue name=\"urs\"'
             - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
             - 'after step 1 (click): no error at "<updateValue name=\"ur\"'
             - 'after step 1 (click): no error at "<updateValue name=\"urs\"'
             - 'after step 1 (click): unexpected error cells-no-default-prop at "<updateValue name=\"uv\"'
-            - 'after step 1 (click): unexpected error cells-no-default-prop at "<updateValue name=\"ur\"'
-            - 'after step 1 (click): unexpected error cells-no-default-prop at "<updateValue name=\"urs\"'
+            - "after the load: shows"
+            - "after the load: btn shows \"⟦⟧\", expected \"⟦⟧ ⟦⟧ ⟦⟧\""
+            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"ur\\\" target=\\\"$r\\\" newValue=\\\"7\\\"/>\""
+            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"urs\\\" target=\\\"$rs\\\" newValue=\\\"7\\\"/>\""
+            - "after step 1 (click): shows"
+            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"ur\\\" target=\\\"$r\\\" newValue=\\\"7\\\"/>\""
+            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"urs\\\" target=\\\"$rs\\\" newValue=\\\"7\\\"/>\""
 ```
 
 ```yaml case

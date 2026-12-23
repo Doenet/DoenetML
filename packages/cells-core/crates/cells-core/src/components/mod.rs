@@ -2008,6 +2008,24 @@ impl ComponentType {
     }
 }
 
+/// Of a copy of a choice input that aliases its referent's ports (a bare
+/// extend, `ListLen::AsReferent`), the `inline` it writes itself, which
+/// is its own and not its referent's (#3692): its position and value, when
+/// its planned source (`prop`) is a constant.
+pub(crate) fn own_copy_inline(
+    ty: ComponentType,
+    prop: impl Fn(usize) -> Option<crate::compile::api::Source>,
+) -> Option<(usize, f64)> {
+    if !ty.def().flags.drawn_extend_is_bare {
+        return None;
+    }
+    let pi = ty.prop_index("inline")?;
+    match prop(pi)? {
+        crate::compile::api::Source::Leaf(crate::compile::api::Leaf::Const(v)) => Some((pi, v)),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::ComponentType;
@@ -2435,7 +2453,13 @@ mod tests {
         // simplify reaches a symbolic one alone (CORE-REQUESTS 138, 139).
         // `ref_prop_name`: a text's pieces take their split from the prop
         // their reference reads, `$t.words` (#2988).
-        const PLAN_CTX_METHODS: usize = 142;
+        // `ref_written_dims`: how many coordinates a point or a vector
+        // writes, for an updateValue that would change it (#4120).
+        // `referent_dims`: a point whose content is one point of three
+        // coordinates has its three (#2989).
+        // `inherited_flag`: a flag attribute as the nearest element
+        // around writes it (a section's `completedColorRequiresCredit`).
+        const PLAN_CTX_METHODS: usize = 145;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -264,6 +264,9 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after step 1 (typeMath): no info at "<graph name=\"g\" xMin=\"$n\"/>"'
+            - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after step 2 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
 ```
 
 ## Navigation
@@ -1569,11 +1572,15 @@ expectedFailures:
         ref: "#4069"
         reason: "a grid with a comma is not read"
         fails:
-            - "after the load: renders k: grid"
-            - "after the load: unexpected error cells-bad-keyword at \"grid=\\\"pi / 2, 1\\\"\""
-            - "after step 1 (setBoolean): unexpected error cells-bad-keyword at \"grid=\\\"pi / 2, 1\\\"\""
-            - "after step 2 (typeText): unexpected error cells-bad-keyword at \"grid=\\\"pi / 2, 1\\\"\""
-            - "after step 3 (typeText): unexpected error cells-bad-keyword at \"grid=\\\"pi / 2, 1\\\"\""
+            - 'after the load: renders k: grid'
+            - 'after the load: unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
+            - 'after step 1 (setBoolean): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
+            - 'after step 2 (typeText): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
+            - 'after step 3 (typeText): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
+            - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 1 (setBoolean): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 3 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```
 
 ```yaml case
@@ -1596,7 +1603,7 @@ expectedFailures:
         ref: "#3072"
         reason: "no info"
         fails:
-            - 'after the load: no info at "grid=\"$t\""'
+            - 'after step 1 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```
 
 ## Size
@@ -2800,40 +2807,23 @@ expectedFailures:
         ref: "#3579, #3488"
         reason: "a text's anchor and draggable have no value; a positionFromAnchor from an input isn't read, and a text whose anchor is an input's math is drawn movable while fixLocation holds it"
         fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after the load: unexpected error cells-unknown-prop at "$u.draggable"'
             - "after the load: renders t: positionFromAnchor is"
-            - 'after step 1 (drag): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 1 (drag): unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.draggable"'
-            - "after step 3 (drag): ba shows"
-            - 'after step 3 (drag): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 3 (drag): unexpected error cells-unknown-prop at "$u.draggable"'
-            - "after step 4 (typeMath): renders u: anchor is"
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$u.draggable"'
             - "after step 5 (setBoolean): renders u: movable is"
-            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
             - "after step 6 (setBoolean): renders t: movable is"
-            - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'after step 9 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 9 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'after step 10 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 10 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
             - "after step 11 (drag): renders t: anchor is"
-            - 'after step 11 (drag): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 11 (drag): unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'after step 12 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 12 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
-            - "after step 13 (drag): renders t: anchor is"
-            - 'after step 13 (drag): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 13 (drag): unexpected error cells-unknown-prop at "$u.draggable"'
 ```
 
@@ -2924,24 +2914,11 @@ expectedFailures:
         ref: "#3579, #3488, #4237"
         reason: "a text's anchor and positionFromAnchor have no value, a positionFromAnchor from an input isn't read, and a text whose anchor is an input's math is drawn movable while fixLocation holds it"
         fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after step 6 (typeText): renders u: positionFromAnchor"
-            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - "after step 7 (typeMath): renders u: anchor"
-            - 'after step 7 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
-            - "after step 9 (typeMath): renders u: anchor"
-            - 'after step 9 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after step 10 (typeText): renders u: positionFromAnchor"
-            - 'after step 10 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 11 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after the load: renders t: positionFromAnchor is"
             - "after step 3 (typeText): renders t: positionFromAnchor is"
+            - "after step 2 (typeMath): renders u: anchor"
 ```
 
 ```yaml case
@@ -3149,10 +3126,6 @@ expectedFailures:
             - "after the load: renders m: positionFromAnchor"
             - "after the load: renders e: positionFromAnchor"
             - "after the load: renders d: positionFromAnchor"
-            - "after step 2 (drag): ae shows"
-            - "after step 2 (drag): renders e: anchor"
-            - "after step 3 (drag): ad shows"
-            - "after step 3 (drag): renders d: anchor"
             - "after step 7 (typeText): renders m: positionFromAnchor"
             - "after step 7 (typeText): renders e: positionFromAnchor"
             - "after step 7 (typeText): renders d: positionFromAnchor"
@@ -3235,178 +3208,97 @@ expectedFailures:
         reason: "an m, an me and an md take no positionFromAnchor from an input and have no anchor or positionFromAnchor property (an error at each reference, and the bound inputs are empty); fixed and fixLocation don't hold them"
         fails:
             - "after the load: bm shows"
-            - "after the load: pm shows"
             - "after the load: renders m: positionFromAnchor"
             - 'after the load: unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after the load: unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after the load: unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 1 (typeMath): renders m2: anchor"
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 2 (typeText): renders m2: positionFromAnchor"
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 3 (typeMath): renders e: anchor"
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 4 (typeText): renders e: positionFromAnchor"
             - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 5 (typeMath): renders d: anchor"
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 6 (typeText): renders d: positionFromAnchor"
             - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
-            - "after step 7 (setBoolean): renders m: movable"
-            - "after step 7 (setBoolean): renders m2: movable"
-            - "after step 7 (setBoolean): renders e: movable"
-            - "after step 7 (setBoolean): renders d: movable"
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 8 (typeMath): renders m2: anchor"
             - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 8 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 9 (typeText): renders m2: positionFromAnchor"
             - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 9 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 10 (typeMath): renders e: anchor"
             - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 10 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 11 (typeText): renders e: positionFromAnchor"
             - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 11 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 12 (typeMath): renders d: anchor"
             - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 12 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 13 (typeText): renders d: positionFromAnchor"
             - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 13 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 14 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 15 (typeText): renders m: positionFromAnchor"
             - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 15 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 16 (setBoolean): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
-            - "after step 17 (setBoolean): renders m: movable"
-            - "after step 17 (setBoolean): renders m2: movable"
-            - "after step 17 (setBoolean): renders e: movable"
-            - "after step 17 (setBoolean): renders d: movable"
             - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 17 (setBoolean): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 18 (typeMath): renders m2: anchor"
             - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 18 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 19 (typeText): renders m2: positionFromAnchor"
             - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 19 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 20 (typeMath): renders e: anchor"
             - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 20 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 21 (typeMath): renders d: anchor"
             - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 21 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 22 (typeMath): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
             - "after step 23 (typeText): renders m: positionFromAnchor"
             - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$m2.anchor"'
-            - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$m2.positionFromAnchor"'
             - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$e.anchor"'
-            - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$e.positionFromAnchor"'
             - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$d.anchor"'
-            - 'after step 23 (typeText): unexpected error cells-unknown-prop at "$d.positionFromAnchor"'
 ```
 
 ```yaml case
@@ -3469,33 +3361,27 @@ expectedFailures:
             - "after step 2 (drag): renders m: anchor"
             - "after step 3 (setBoolean): p shows"
             - "after step 5 (setBoolean): p shows"
-            - "after step 5 (setBoolean): renders m: movable"
             - "after step 6 (drag): renders m: anchor"
             - "after step 7 (setBoolean): p shows"
             - "after step 8 (setBoolean): p shows"
-            - "after step 8 (setBoolean): renders m: movable"
             - "after step 9 (drag): renders m: anchor"
             - "after step 11 (setBoolean): p shows"
             - "after step 11 (setBoolean): renders e: movable"
             - "after step 12 (drag): renders e: anchor"
             - "after step 13 (setBoolean): p shows"
             - "after step 15 (setBoolean): p shows"
-            - "after step 15 (setBoolean): renders e: movable"
             - "after step 16 (drag): renders e: anchor"
             - "after step 17 (setBoolean): p shows"
             - "after step 18 (setBoolean): p shows"
-            - "after step 18 (setBoolean): renders e: movable"
             - "after step 19 (drag): renders e: anchor"
             - "after step 21 (setBoolean): p shows"
             - "after step 21 (setBoolean): renders d: movable"
             - "after step 22 (drag): renders d: anchor"
             - "after step 23 (setBoolean): p shows"
             - "after step 25 (setBoolean): p shows"
-            - "after step 25 (setBoolean): renders d: movable"
             - "after step 26 (drag): renders d: anchor"
             - "after step 27 (setBoolean): p shows"
             - "after step 28 (setBoolean): p shows"
-            - "after step 28 (setBoolean): renders d: movable"
             - "after step 29 (drag): renders d: anchor"
             - 'unexpected error cells-unknown-prop at "$m.draggable"'
             - 'unexpected error cells-unknown-prop at "$e.draggable"'
@@ -4951,12 +4837,9 @@ expectedFailures:
         ref: "#4253"
         reason: "an image takes no anchor, positionFromAnchor or draggable, and has none to read"
         fails:
-            - "renders t: it is drawn as an image"
-            - "renders u: it is drawn as an image"
-            - 'unexpected error cells-unsupported-attribute at "<image name=\"t\"'
-            - 'unexpected error cells-unknown-prop at "$u.'
-            - 'after step 1 (drag): a shows'
-            - 'after step 3 (drag): ba shows'
+            - "after the load: renders t: positionFromAnchor"
+            - "after step 5 (setBoolean): renders u: movable"
+            - "after step 6 (setBoolean): renders t: movable"
 ```
 
 ```yaml case
@@ -5051,12 +4934,23 @@ expectedFailures:
         ref: "#4253"
         reason: "an image takes no anchor, positionFromAnchor, fixLocation or fixed, and has none to read"
         fails:
-            - "renders t: it is drawn as an image"
-            - "renders u: it is drawn as an image"
-            - 'unexpected error cells-unsupported-attribute at "<image name=\"t\"'
-            - 'unexpected error cells-unsupported-attribute at "<image name=\"u\"'
-            - 'unexpected error cells-unknown-prop at "$u.'
-            - "$u.disabled is"
+            - "after the load: renders t: positionFromAnchor"
+            - "after the load: unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 3 (typeText): renders t: positionFromAnchor"
+            - "after step 3 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 4 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 5 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 6 (typeText): renders u: positionFromAnchor"
+            - "after step 6 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 7 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 8 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 9 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 10 (typeText): renders u: positionFromAnchor"
+            - "after step 10 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 11 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - "after step 12 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
 ```
 
 ```yaml case

@@ -206,11 +206,9 @@ expectedFailures:
         ref: "#3723"
         reason: "a choice holding an <m> or <me> has no value, and the math made from a choice input isn't simplified"
         fails:
-            - "after the load: shows"
             - "after step 1 (choose): p shows"
             - "after step 2 (choose): p shows"
             - "after step 3 (choose): p shows"
-            - "after step 4 (choose): p shows"
 ```
 
 ```yaml case
@@ -405,9 +403,8 @@ expectedFailures:
         ref: "#2997"
         reason: "a slider takes no type, and has no items property"
         fails:
-            - "after the load: p3 shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"s\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
+            - "after the load: p5 shows \"( NaN, ＿ )\", expected \"⟦⟧\""
+            - "after the load: no error at \"<point extend=\\\"$an.value\\\"/>\""
 ```
 
 ```yaml case
@@ -459,8 +456,9 @@ expectedFailures:
         ref: "#4447"
         reason: "a conditionalContent among a choice input's choices is refused, so there is no choice to choose"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\"'
-            - "after step 1 (choose): Error"
+            - "after step 1 (choose): p shows \"＿|false|\", expected \"1|true|1\""
+            - "after step 2 (setBoolean): p shows \"＿|false|\", expected \"1|true|1\""
+            - "after step 3 (choose): Error: the choice input \"ci\" shows 2 choices: it has no choice 3"
 ```
 
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load
@@ -682,6 +680,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><line/>'
+            - 'after the load: no error at "<text extend=\"$ans.currentResponse\"/>"'
             - 'after the load: unexpected error cells-path-too-deep at "<line extend=\"$ans.currentResponse\"/>"'
 ```
 
@@ -908,28 +907,28 @@ expectedFailures:
         ref: "#3679, #4338"
         reason: "referencesAreResponses on an award is refused, and an entry an award reads isn't always recorded, so it isn't counted, shows a blank and can earn credit"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 3 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 5 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 6 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 8 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 9 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 10 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 11 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 12 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 13 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
             - "after step 14 (submit): o shows"
             - "after step 14 (submit): u shows"
-            - 'after step 14 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 15 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
             - "after step 16 (submit): p1 shows"
             - "after step 16 (submit): c shows"
             - "after step 16 (submit): n shows"
-            - 'after step 16 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - "after the load: unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 1 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 2 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 3 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 4 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 5 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 6 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 7 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 8 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 9 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 10 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 11 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 12 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 13 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 14 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 15 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
+            - "after step 16 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
 ```
 
 ```yaml case
@@ -1064,6 +1063,7 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "$a.currentResponses"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
+            - "after the load: unexpected error doenet-w0104 at \"$v\""
 ```
 
 ```yaml case

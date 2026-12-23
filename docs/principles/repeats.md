@@ -1034,9 +1034,9 @@ expectedFailures:
         reason: "a group holding a conditionalContent in for is cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<repeat for=\"$g\"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<repeat for=\"$g\"'
+            - "after the load: unexpected error cells-unknown-prop at \"$d.P\""
+            - "after step 1 (setBoolean): unexpected error cells-unknown-prop at \"$d.P\""
 ```
 
 ```yaml case

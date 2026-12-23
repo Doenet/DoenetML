@@ -207,7 +207,25 @@ pub(super) fn plan_as(
             GivenId::Attr(attr::xs, j as u32)
         }))
     } else if let Some(nodes) = &attrs.children {
-        let coords: Vec<Source> = if any_dims {
+        // One reference to a point (or a `<point>` written there) of three
+        // coordinates, fixed at the load: its three (#2989).
+        let three = match lone {
+            Some(p)
+                if any_dims
+                    && ctx.ref_kind(p) == Some(ValueKind::Point)
+                    && ctx.referent_dims(p, component_type) == Some(3) =>
+            {
+                Some(p)
+            }
+            _ => None,
+        };
+        let coords: Vec<Source> = if let Some(p) = three {
+            let mut out = Vec::with_capacity(3);
+            for name in ["x", "y", "z"] {
+                out.push(Source::reference(ctx.with_prop(p, name)?));
+            }
+            out
+        } else if any_dims {
             ctx.coords(nodes)?
         } else {
             ctx.tuple(nodes)?.into()

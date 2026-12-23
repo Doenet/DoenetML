@@ -1012,15 +1012,21 @@ impl Engine {
     /// two, and the variance (a `population`'s, else a sample's) or its
     /// square root. The blank expression for none, or for `mod` of any
     /// other number. A sum, a product or a mean of entries that are all
-    /// numbers is that number (ADR 0095).
+    /// numbers is that number (ADR 0095), and so are the other reductions
+    /// of numbers; a sum of none is 0.
     pub fn reduce_entries(&mut self, h: Handle, op: Reduction, population: bool) -> Handle {
         let xs: Vec<Expr> = match Self::list_items(&self.exprs[h.index()]) {
             Some(xs) => xs.to_vec(),
             None => vec![self.exprs[h.index()].clone()],
         };
         let n = xs.len();
+        // A sum of none is 0; another reduction of none the blank.
         if n == 0 {
-            return self.push(Expr::Blank);
+            return if op == Reduction::Sum {
+                self.num(0.0)
+            } else {
+                self.push(Expr::Blank)
+            };
         }
         // A sum, a product or a mean of numbers is a number (ADR 0095),
         // as the current core computes one over numbers.
@@ -1029,8 +1035,80 @@ impl Engine {
             Expr::Neg(x) => matches!(**x, Expr::Num(_)),
             _ => false,
         };
+        // So is a min, a max, a median, a variance or a standard deviation
+        // of numbers: the expression is `max(…)` only where an item has no
+        // numerical value (#4176).
+        if xs.iter().all(is_number)
+            && matches!(
+                op,
+                Reduction::Min
+                    | Reduction::Max
+                    | Reduction::Median
+                    | Reduction::Variance
+                    | Reduction::StandardDeviation
+            )
+        {
+            let mut vs: Vec<f64> = xs
+                .iter()
+                .map(|x| {
+                    let h = self.push(x.clone());
+                    self.evaluate(h, None)
+                })
+                .collect();
+            let m = n as f64;
+            let v = match op {
+                Reduction::Min => vs.iter().copied().fold(f64::INFINITY, f64::min),
+                Reduction::Max => vs.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+                Reduction::Median => {
+                    vs.sort_by(f64::total_cmp);
+                    if n % 2 == 1 {
+                        vs[n / 2]
+                    } else {
+                        (vs[n / 2 - 1] + vs[n / 2]) / 2.0
+                    }
+                }
+                _ => {
+                    let mean = vs.iter().sum::<f64>() / m;
+                    let ss: f64 = vs.iter().map(|v| (v - mean) * (v - mean)).sum();
+                    let var = ss / if population { m } else { m - 1.0 };
+                    if op == Reduction::StandardDeviation {
+                        var.sqrt()
+                    } else {
+                        var
+                    }
+                }
+            };
+            if !v.is_nan() {
+                return self.num(v);
+            }
+        }
         let numeric = matches!(op, Reduction::Sum | Reduction::Product | Reduction::Mean)
             && xs.iter().all(is_number);
+        // A min or a max of entries that each have a numerical value is
+        // the least or the greatest of them, as written (`2/3`): a max
+        // compares its items by value (max.md, min.md).
+        if matches!(op, Reduction::Min | Reduction::Max) {
+            let values: Vec<f64> = xs
+                .iter()
+                .map(|x| {
+                    let h = self.push(x.clone());
+                    self.evaluate(h, None)
+                })
+                .collect();
+            if values.iter().all(|v| !v.is_nan()) {
+                let mut best = 0;
+                for (i, &v) in values.iter().enumerate() {
+                    let better = match op {
+                        Reduction::Min => v < values[best],
+                        _ => v > values[best],
+                    };
+                    if better {
+                        best = i;
+                    }
+                }
+                return self.push(xs[best].clone());
+            }
+        }
         let call = |f: &str, xs: Vec<Expr>| Expr::Apply(Box::new(Expr::sym(f)), xs);
         let sum = |xs: Vec<Expr>| match <[Expr; 1]>::try_from(xs) {
             Ok([x]) => x,
@@ -1620,6 +1698,18 @@ impl Engine {
             return match var {
                 Some((_, x)) if !crate::program::is_missing(x) => self.ode_value(h, x),
                 _ => f64::NAN,
+            };
+        }
+        // A piecewise function's cases (ADR 0104): the formula of the row
+        // whose condition holds at `var`, NaN where none does, as a
+        // function outside its domain is.
+        if let Ok(row) = super::piecewise::chosen(&self.exprs[h.index()], var) {
+            return match row {
+                Some(formula) => {
+                    let formula = self.push(formula.clone());
+                    self.evaluate(formula, var)
+                }
+                None => f64::NAN,
             };
         }
         let e = &self.exprs[h.index()];

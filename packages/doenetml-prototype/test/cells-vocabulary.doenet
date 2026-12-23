@@ -110,6 +110,7 @@
     <title>Values</title>
     <p>
         $n $t $b <math>x+1</math> <evaluate function="$f" input="2" />
+        $t.characters; $t.words; $t.list
         <clampNumber lowerValue="0" upperValue="1">5</clampNumber>
         $it.iterates
         <list type="number">1 2 3</list> <list type="text">a b</list>

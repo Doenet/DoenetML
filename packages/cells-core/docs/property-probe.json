@@ -1,18 +1,18 @@
 {
     "summary": {
         "attribute_errors": 56,
-        "attributes": 4847,
+        "attributes": 4863,
         "deferred": ["doenetML (#4057)"],
-        "deferred_properties": 268,
+        "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 95,
-            "computed": 620,
-            "meta": 60,
+            "attribute echo": 89,
+            "computed": 609,
+            "meta": 61,
             "style": 29
         },
-        "missing_properties": 804,
-        "probed_tags": 268,
-        "properties": 6151,
+        "missing_properties": 788,
+        "probed_tags": 269,
+        "properties": 6164,
         "property_errors": 18,
         "refused_attributes": 867,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
@@ -29,7 +29,7 @@
             "constraintUnion",
             "controlVectors"
         ],
-        "unprobed_tags": ["updateValue"],
+        "unprobed_tags": [],
         "unreachable_properties": 106
     },
     "tags": {
@@ -60,9 +60,7 @@
         },
         "alert": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -243,9 +241,7 @@
         },
         "attr": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -367,9 +363,7 @@
         },
         "c": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -464,9 +458,7 @@
         },
         "cellBlock": {
             "attributes": 8,
-            "missing": {
-                "attribute echo": ["rowNum", "colNum"]
-            },
+            "missing": {},
             "properties": 9,
             "refused": []
         },
@@ -712,9 +704,7 @@
         },
         "column": {
             "attributes": 11,
-            "missing": {
-                "attribute echo": ["colNum", "hAlign", "topBorder", "endBorder"]
-            },
+            "missing": {},
             "properties": 12,
             "refused": []
         },
@@ -730,7 +720,7 @@
             "attributes": 7,
             "missing": {},
             "properties": 7,
-            "refused": ["disabled"]
+            "refused": []
         },
         "considerAsResponses": {
             "attributes": 6,
@@ -914,9 +904,7 @@
         },
         "delete": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -1037,9 +1025,7 @@
         },
         "em": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -1480,9 +1466,7 @@
         },
         "insert": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -2505,9 +2489,7 @@
         },
         "q": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -2618,13 +2600,13 @@
             "attributes": 9,
             "missing": {},
             "properties": 7,
-            "refused": ["disabled"]
+            "refused": []
         },
         "repeatForSequence": {
             "attributes": 15,
             "missing": {},
             "properties": 7,
-            "refused": ["disabled"]
+            "refused": []
         },
         "rightHandSide": {
             "attributes": 28,
@@ -2948,9 +2930,7 @@
         },
         "sq": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -3142,25 +3122,19 @@
         },
         "tag": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
         "tagc": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
         "tage": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -3182,9 +3156,7 @@
         },
         "term": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -3252,9 +3224,13 @@
             "refused": []
         },
         "updateValue": {
-            "unprobed": [
-                "cells-action-never-acts: this <updateValue> can never act: it has no target. Write the value it changes as its target."
-            ]
+            "attributes": 16,
+            "missing": {
+                "computed": ["anchor"],
+                "meta": ["draggable"]
+            },
+            "properties": 13,
+            "refused": ["draggable", "anchor", "positionFromAnchor"]
         },
         "variance": {
             "attributes": 31,
