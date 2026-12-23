@@ -2069,6 +2069,53 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.rd.referent_row(t, last))
     }
 
+    /// How many coordinates the point or vector reference `p` names (its
+    /// whole, its `coords`, `head`, `tail` or `displacement`) writes
+    /// literally as its content (`<point>(1,2)</point>`: 2), nothing else
+    /// giving them; None otherwise (#4120, INTERACTION-1.6).
+    pub(crate) fn ref_written_dims(&mut self, p: RefId) -> Option<usize> {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        let whole = match &plan.prop {
+            None => true,
+            Some(rp) => matches!(
+                rp.name().as_ref(),
+                "coords" | "head" | "tail" | "displacement"
+            ),
+        };
+        if !whole {
+            return None;
+        }
+        plan.prop = None;
+        let q = self.p.ar.push_ref(plan);
+        let row = self.ref_written_row(q)?;
+        let ty = row.component_type;
+        // A point's, a vector's: a type that takes its coordinates as
+        // `coords` or `displacement`.
+        if !ty
+            .def()
+            .attributes
+            .iter()
+            .any(|a| matches!(a.name, "coords" | "displacement"))
+        {
+            return None;
+        }
+        let d = self.p.rd.dast;
+        let node = row.node;
+        if node == NodeId::NONE
+            || ["coords", "xs", "x", "y", "z", "head", "displacement"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+            || !d
+                .children(node)
+                .iter()
+                .all(|&n| d.kind(n) == NodeKind::Text)
+        {
+            return None;
+        }
+        let text: String = d.children(node).iter().map(|&n| d.str(n)).collect();
+        crate::compile::tuple_dims(&text)
+    }
+
     /// The tag written for the element reference `p` names by a path of
     /// names alone (a `<subsection>` of the section type): None for any
     /// other reference, or an element written nowhere.
@@ -2216,27 +2263,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if planned.is_some() {
             return planned;
         }
-        let (d, node) = (rd.dast, row.node);
-        if node == NodeId::NONE
-            || ["coords", "xs", "x", "y", "z", "extend", "copy"]
-                .iter()
-                .any(|a| d.attr_peek(node, a).is_some())
-        {
-            return None;
-        }
-        let children = d.children(node);
-        if children.is_empty()
-            || children
-                .iter()
-                .any(|&c| d.kind(c) != crate::dast::NodeKind::Text)
-        {
-            return None;
-        }
-        let mt = rd.math_text(children).ok()?;
-        if mt.tokens().iter().any(|t| matches!(t, Token::Cell(_))) {
-            return None;
-        }
-        crate::compile::expr::tuple_entries(mt.tokens()).map(|e| e.len())
+        rd.written_dims(rt, re)
     }
 
     /// The element of the element's own template that reference `p`

@@ -132,7 +132,7 @@ impl Reader<'_> {
 
     /// The attribute `module`, as written, writes of element `e`'s name;
     /// none on a clone or an `extend`. Matched exactly (NAME-0, D51), as
-    /// the current core does.
+    /// the current core does, else in another case (NAMES-2.2).
     fn written_module_attr(&self, t: TemplateId, module: ElemId, e: ElemId) -> Option<AttrId> {
         let elems = &self.outlined(t).elems;
         let row = &elems[module.index()];
@@ -141,7 +141,14 @@ impl Reader<'_> {
         }
         let d = self.dast;
         let name = d.strings.get(elems[e.index()].name).trim();
-        d.attrs(row.node).find(|&a| d.attr_name(a) == name)
+        // Written in another case, it is applied with a warning, for one
+        // release (NAMES-2.2, #4462): the record's parse gives it.
+        d.attrs(row.node)
+            .find(|&a| d.attr_name(a) == name)
+            .or_else(|| {
+                d.attrs(row.node)
+                    .find(|&a| d.attr_name(a).eq_ignore_ascii_case(name))
+            })
     }
 
     /// Where the module attribute that is element `e`'s content is read

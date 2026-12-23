@@ -287,13 +287,6 @@ expectedFailures:
             - 'after the load: no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
             - 'after step 1 (editText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
             - 'after step 2 (typeText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
-            - 'after step 1 (editText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
-            - 'after step 2 (typeText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
 ```
 
 ```yaml case

@@ -87,13 +87,6 @@ doenetML: |
       <feedback condition="false"><p>hidden</p></feedback>
     </shuffle></div>
 expect: { shows: "shown" }
-expectedFailures:
-    cells:
-        ref: "#3764"
-        reason: "a feedback as an item of a shuffle is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-no-default-prop at "<shuffle>\n  <feedback condition=\"true\"><p>shown</p></'
 ```
 
 ```yaml case
@@ -719,17 +712,6 @@ steps:
     - { do: submit, name: ans2, expect: { shows: "[answer] Moo1 [answer] Moo2 0 0" } }
     - { do: choose, name: ci2, text: dog, expect: {} }
     - { do: submit, name: ans2, expect: { shows: "[answer] Moo1 [answer] 0 0.1" } }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a <shuffle> among the choices is an error, and there is no choice input"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans1\"><choiceInput name=\"ci1\"><choice '
-            - 'unexpected error cells-unsupported at "<answer name=\"ans2\"><choiceInput name=\"ci2\"><choice '
-            - 'after step 1 (choose) (variant 1): Error: "ci1" does not resolve: notFound'
-            - "after the load (variant 2): shows"
-            - 'after step 1 (choose) (variant 2): Error: "ci1" does not resolve: notFound'
 ```
 
 ## References and copies
@@ -778,15 +760,6 @@ steps:
     - { do: reload, expect: { shows: "[answer] good good good good good 1" } }
     - { do: typeMath, name: mi, value: y, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3767"
-        reason: "a <shuffle> of a feedback reads it as a value, not content: blank, then its case's number"
-        fails:
-            - 'after the load: shows'
-            - 'after step 2 (submit): shows'
-            - 'after step 3 (reload): shows'
-            - 'after step 5 (submit): shows'
 ```
 
 ```yaml case
@@ -842,24 +815,17 @@ steps:
 expectedFailures:
     cells:
         ref: "#3767"
-        reason: "a <shuffle> of content (paragraphs, feedbacks) is refused: it shuffles values only"
+        reason: "a <group> of one feedback among a <shuffle>'s components is read as a value: the shuffle falls back to values, refused"
         fails:
             - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'after the load: unexpected error cells-boxed-referent at "<shuffle name=\"sh2\" extend=\"$sh\" />"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<shuffle name=\"sh2\" extend=\"$sh\" />"'
             - 'after step 2 (submit): shows'
             - 'after step 2 (submit): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'after step 2 (submit): unexpected error cells-boxed-referent at "<shuffle name=\"sh2\" extend=\"$sh\" />"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<shuffle name=\"sh2\" extend=\"$sh\" />"'
             - 'after step 4 (submit): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'after step 4 (submit): unexpected error cells-boxed-referent at "<shuffle name=\"sh2\" extend=\"$sh\" />"'
             - 'after step 5 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'after step 5 (typeMath): unexpected error cells-boxed-referent at "<shuffle name=\"sh2\" extend=\"$sh\" />"'
             - 'after step 6 (submit): shows'
             - 'after step 6 (submit): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'after step 6 (submit): unexpected error cells-boxed-referent at "<shuffle name=\"sh2\" extend=\"$sh\" />"'
 ```
 
 Each of `«a»` to `«e»` is one item shown, `A`, `B`, `C` or `good` (one of them a `<group>` holding
@@ -1217,13 +1183,6 @@ expectedFailures:
         reason: "a code naming no text gets no warning"
         fails:
             - 'no warning at "feedbackCodes=\"noSuchCode\""'
-    cells:
-        ref: "#3767"
-        reason: "an extend of a feedback is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<feedback extend=\"$aw.feedback\" name=\"f\"/>"'
-            - "after step 2 (submit): shows"
 ```
 
 ### feedback.choice-feedback: a submitted choice's `feedbackText` and codes are the answer's feedback
