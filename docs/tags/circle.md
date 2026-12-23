@@ -633,14 +633,6 @@ expectedFailures:
         reason: "dropped with no warning"
         fails:
             - 'after the load: no warning at "center=\"(1,2,3)\""'
-    cells:
-        ref: "#2989, #4072"
-        reason: "a third coordinate is refused: the center is NaN, with a warning at the whole tag"
-        fails:
-            - "after the load: renders c: center"
-            - "after the load: $c.center is"
-            - 'after the load: no warning at "center=\"(1,2,3)\""'
-            - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"c\"'
 ```
 
 ## Properties
