@@ -1183,21 +1183,12 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 1, 3 x 1:1, 2:3|2 1, 2 3|1, 3, x" } }
 expectedFailures:
     cells:
-        ref: "#4176, #3822"
-        reason: "a sequence whose length a value gives among the items is an error, and a repeat over the operator is refused"
+        ref: "#4176"
+        reason: "a collect of maths in the section gathers the math but not the list operator's results"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\" indexName=\"i\"><text>$'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\"><math>2$c</math></repeat>"'
             - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\" indexName=\"i\"><text>$'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\"><math>2$c</math></repeat>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\" indexName=\"i\"><text>$'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\"><math>2$c</math></repeat>"'
             - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\" indexName=\"i\"><text>$'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$cum\" valueName=\"c\"><math>2$c</math></repeat>"'
 ```
 
 ```yaml case
