@@ -2183,8 +2183,8 @@ expectedFailures:
             - "after the load: renders C: style.markerColorDarkMode"
             - "after the load: renders C: style.markerStyle"
     cells:
-        ref: "#3292"
-        reason: 'a point is sent with no style; also no info at styleNumber="$mi" (#2983)'
+        ref: "#2983"
+        reason: "no info at a styleNumber from a reference that reads 0"
         fails:
             - 'after the load: no info at "styleNumber=\"$mi\""'
 ```

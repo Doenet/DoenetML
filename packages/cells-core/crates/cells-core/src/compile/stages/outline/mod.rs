@@ -224,6 +224,7 @@ impl<'a> Outlining<'a> {
             let _ = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m);
             self.ar.truncate_refs(n);
         }
+        crate::trace::span("sheet grids").run(|| self.add_sheet_grids());
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
