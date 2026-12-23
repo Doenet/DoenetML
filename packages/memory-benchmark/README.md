@@ -60,6 +60,7 @@ measures.
 - **`mainRealmJsHeapMB`**: the top page realm's `performance.memory` JS heap.
   It does *not* include worker or iframe heaps, so use PSS for conclusions.
 - **`workers` / `frames`**: live worker and frame counts.
+- **`speechWorkers` / `workerKinds`** (the summary's `speech` column): how many of the workers are MathJax's speech worker (one per document it typesets, so one per iframe; about 2.4 MB fixed and 8.5–12 MB of heap each, below), and every worker by its script's file name.
 
 The summary printed to stderr includes the **marginal cost per additional
 viewer** and the **document-scaling cost** of each `repeat-S` scenario over
