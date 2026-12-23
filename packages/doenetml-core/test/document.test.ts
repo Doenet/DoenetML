@@ -1224,6 +1224,25 @@ describe("points and items", () => {
         doc.dispose();
     });
 
+    it("marks an input a reader writes changed, unless the entry is its value (#3612)", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<booleanInput name="c"/><booleanInput name="d"/>`,
+        });
+        const [c, d] = ["c", "d"].map((n) => idOf(doc, n));
+        doc.request([
+            { component: c, prop: "value", value: true },
+            { component: d, prop: "value", value: false },
+        ]);
+        expect(doc.readProperties(c, ["valueChanged"])).toEqual({
+            valueChanged: true,
+        });
+        expect(doc.readProperties(d, ["valueChanged"])).toEqual({
+            valueChanged: false,
+        });
+        doc.dispose();
+    });
+
     it("holds a ray's other point where it is when one point moves", () => {
         const doc = core.createDocument({ render: false });
         doc.load({

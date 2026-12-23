@@ -43,7 +43,7 @@ import { stateReport } from "./bridge/stateReport";
 import { boundToNumber, parseTypedLatex } from "./bridge/actions";
 import { NONE } from "./bridge/table";
 import { vertexCells } from "./bridge/items";
-import { resolveRendererAction } from "./bridge/actions";
+import { resolveRendererAction, withValueChanged } from "./bridge/actions";
 import { cellsWords } from "./bridge/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
@@ -583,7 +583,20 @@ export class CellsDocument implements DoenetDocument {
                     reason: write.reason,
                 });
             } else {
-                (write.points ? points : plain).push(...write.pairs);
+                const c = bridge._componentById.get(change.component);
+                if (write.points) {
+                    points.push(...write.pairs);
+                } else if (write.pairs.length > 0 && c !== undefined) {
+                    // A reader's write to an input marks it changed (ADR
+                    // 0094), as the cells bridge's does (#3612).
+                    const marked = withValueChanged(bridge.table, c, {
+                        kind: "request",
+                        pairs: write.pairs,
+                    });
+                    plain.push(
+                        ...("pairs" in marked ? marked.pairs : write.pairs),
+                    );
+                }
             }
         }
         // What the core says a change holds where it is (a ray's other

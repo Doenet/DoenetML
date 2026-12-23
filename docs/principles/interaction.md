@@ -535,10 +535,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3649"
-        reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a, after a reload too; valueChanged is 0 and never set (#3612)"
+        reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a, after a reload too"
         fails:
             - "after step 2 (setBoolean): shows"
-            - "after step 2 (setBoolean): $b.valueChanged is"
             - "after step 4 (setBoolean): shows"
             - "after step 4 (setBoolean): $b is"
             - "after step 5 (reload): shows"
@@ -961,13 +960,6 @@ steps:
           references:
               - { ref: $a.valueChanged, value: false }
               - { ref: $c.valueChanged, value: false }
-expectedFailures:
-    cells:
-        ref: "#3612"
-        reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
-        fails:
-            - "after step 3 (setBoolean): $c.valueChanged is"
-            - "after step 4 (reload): $c.valueChanged is"
 ```
 
 ```yaml case
@@ -1024,12 +1016,6 @@ expectedFailures:
         fails:
             - "after step 2 (setBoolean): $c.valueChanged is"
             - "after step 3 (setBoolean): $g.valueChanged is"
-    cells:
-        ref: "#3612"
-        reason: "valueChanged is 1 or 0, not a boolean, and checking a boolean input never sets its valueChanged"
-        fails:
-            - "after step 6 (setBoolean): $c.valueChanged is"
-            - "after step 7 (setBoolean): $c.valueChanged is"
 ```
 
 ```yaml case
@@ -1121,11 +1107,6 @@ expectedFailures:
             - "after step 4 (click): $t.immediateValueChanged is"
             - "after step 5 (typeText): $p.valueChanged is"
             - "after step 5 (typeText): $p.immediateValueChanged is"
-    cells:
-        ref: "#3612"
-        reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
-        fails:
-            - "after step 3 (setBoolean): $y.valueChanged is"
 ```
 
 ```yaml case

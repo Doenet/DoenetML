@@ -1316,13 +1316,17 @@ export function resolveRendererAction(
 /** A student's write to an input marks it changed (ADR 0094): the
  * `valueChanged` of the input written, or of the input that owns the box
  * written (a matrix input's, a fraction input's), is requested 1 along
- * with the value. */
+ * with the value. An entry of the value it has already is no change, and
+ * leaves it as it was (#3612). */
 export function withValueChanged(
     table: CellsTable,
     component: number,
     effect: Effect,
 ): Effect {
     if (effect.kind !== "request") return effect;
+    if (effect.pairs.every(([cell, v]) => Object.is(table.value(cell), v))) {
+        return effect;
+    }
     for (
         let c: number | null = component, up = 0;
         c !== null && up < 3;
