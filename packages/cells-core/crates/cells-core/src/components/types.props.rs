@@ -638,6 +638,8 @@ impl ComponentType {
                 ("yLabelAlignment", Is(Text)),
                 // Its axis labels' text (#3000).
                 ("xLabel", Is(Text)),
+                ("xTickScaleFactor", Is(Math)),
+                ("yTickScaleFactor", Is(Math)),
                 ("yLabel", Is(Text)),
                 ("aspectRatio", Is(Number)),
                 ("size", Is(Text)),

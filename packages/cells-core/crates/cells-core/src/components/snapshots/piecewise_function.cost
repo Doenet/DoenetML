@@ -1,10 +1,10 @@
-a step: each piece on its domain, the last everywhere else: cells 230 · essential 4 · constant 24 · instrs 2 · components 5
-its domain is its pieces' hull, closed where one closes it: cells 231 · essential 4 · constant 25 · instrs 2 · components 6
-a piece whose domain is no number is left out: cells 234 · essential 4 · constant 28 · instrs 2 · components 5
-its own domain cuts its pieces: cells 225 · essential 4 · constant 19 · instrs 2 · components 4
-pieces in variables of their own: cells 232 · essential 4 · constant 26 · instrs 2 · components 5
-its formula is its pieces as cases, in its variable (ADR 0104): cells 231 · essential 4 · constant 25 · instrs 2 · components 5
-a math reads its formula: cells 231 · essential 4 · constant 25 · instrs 2 · components 5
+a step: each piece on its domain, the last everywhere else: cells 231 · essential 4 · constant 25 · instrs 2 · components 5
+its domain is its pieces' hull, closed where one closes it: cells 232 · essential 4 · constant 26 · instrs 2 · components 6
+a piece whose domain is no number is left out: cells 235 · essential 4 · constant 29 · instrs 2 · components 5
+its own domain cuts its pieces: cells 226 · essential 4 · constant 20 · instrs 2 · components 4
+pieces in variables of their own: cells 233 · essential 4 · constant 27 · instrs 2 · components 5
+its formula is its pieces as cases, in its variable (ADR 0104): cells 232 · essential 4 · constant 26 · instrs 2 · components 5
+a math reads its formula: cells 232 · essential 4 · constant 26 · instrs 2 · components 5
 its extrema: its pieces' and its corners' (ADR 0061): cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 math reads its formula, and a copy is one: cells 12 · essential 0 · constant 12 · instrs 0 · components 6
 an evaluation is the number of the piece at the input: cells 30 · essential 0 · constant 30 · instrs 0 · components 12

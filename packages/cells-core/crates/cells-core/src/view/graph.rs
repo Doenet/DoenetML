@@ -1033,6 +1033,15 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             out.insert(name.into(), r.text(c, name).into());
         }
     }
+    // A tick scale factor, as the math tree the renderer reads
+    // (`me.fromAst`); null with none, as the current core's.
+    for name in ["xTickScaleFactor", "yTickScaleFactor"] {
+        let tree = prop_cell(r.doc, c, name)
+            .filter(|&cell| !r.cell(cell).is_nan())
+            .and_then(|cell| serde_json::from_str::<Value>(&r.doc.math_ast(cell)).ok())
+            .unwrap_or(Value::Null);
+        out.insert(name.into(), tree);
+    }
 }
 
 /// A legend's entries (`legendElements`), as DoenetViewer's core pairs
