@@ -245,7 +245,14 @@ impl SourceReader<'_> {
                     };
                     ty = Some(*component_type);
                 }
-                Step::Item(Collection::ListPoints, _) => ty = Some(Role::ListPoint.ty()),
+                Step::Item(Collection::ListPoints, _) => {
+                    ty = Some(match cur {
+                        Some(c) => super::refs::list_row_type(
+                            self.outlined(t).elems[c.index()].component_type,
+                        ),
+                        None => Role::ListPoint.ty(),
+                    })
+                }
                 Step::Item(Collection::Items, _) => {
                     ty = cur.and_then(|c| self.item_type(t, c));
                 }

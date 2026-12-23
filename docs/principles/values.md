@@ -1546,14 +1546,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "(1,2), ＿|＿" }, { name: s, shows: "＿" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "(1,2), (3,4)|(3,4)" }, { name: s, shows: "(3,4)" }] } }
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: "a list of vectors is unsupported"
-        fails:
-            - "after step 1 (setBoolean): s shows"
-            - 'after the load: unexpected error cells-unknown-prop at "<vector name=\"v\" extend=\"$q[2]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "<vector name=\"v\" extend=\"$q[2]\"/>"'
 ```
 
 ```yaml case
@@ -2343,13 +2335,6 @@ steps:
               - { name: n, shows: "3|7|4|NaN" }
               - { name: g, shows: "3|2|4" }
               - { name: t, shows: "hi|3|none|3|x 3 y" }
-expectedFailures:
-    cells:
-        ref: "#4491"
-        reason: "valueOnBlank isn't used by a math or an integer of a response"
-        fails:
-            - "after the load: g shows"
-            - "after step 2 (typeMath): g shows"
 ```
 
 ```yaml case
