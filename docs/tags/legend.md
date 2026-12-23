@@ -584,7 +584,10 @@ expectedFailures:
 **Statement.** A legend is drawn in the graph's upper right corner, unless `position` is
 `upperLeft`, `lowerRight` or `lowerLeft`; the keyword is read without case (ATTRIBUTES-1.1), may
 come from a reference, which it follows (ATTRIBUTES-1.2), and is a property of the legend
-(PROPERTIES-2.1). With `boxed`, it is drawn in an opaque box; without it, over the graph.
+(PROPERTIES-2.1). A reference that is blank for now (a text input left empty) is read as not
+written: the legend is drawn upper right, with an info at `position` while it is blank, which goes
+once it has a value (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9), as for a line's `labelPosition`
+(line.label-position). With `boxed`, it is drawn in an opaque box; without it, over the graph.
 
 ```yaml case
 name: upper right and not boxed by default
@@ -653,6 +656,51 @@ expectedFailures:
             - "after the load: renders lg: position"
             - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
             - "after step 1 (typeText): renders lg: position"
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
+```
+
+```yaml case
+name: a corner from an empty input is read as not written, with an info until it has a value
+principle: [legend.position, DIAGNOSTICS-2.8]
+doenetML: |
+    <textInput name="ti"/>
+    <graph>
+        <line through="(0,0) (1,1)"/>
+        <legend name="lg" position="$ti"><label>a</label></legend>
+    </graph>
+expect:
+    renders:
+        lg: { position: upperright }
+    references:
+        - { ref: $lg.position, value: upperright }
+    diagnostics:
+        - { level: info, marks: position="$ti" }
+steps:
+    - do: typeText
+      name: ti
+      value: lowerLeft
+      expect:
+          renders:
+              lg: { position: lowerleft }
+          references:
+              - { ref: $lg.position, value: lowerleft }
+expectedFailures:
+    js:
+        ref: "#4210"
+        reason: "an info at the whole legend, not at the attribute, which stays once the input has a value"
+        fails:
+            - 'after the load: no info at "position=\"$ti\""'
+            - 'after the load: unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\">'
+            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\">'
+    cells:
+        ref: "#3989"
+        reason: "position is refused, with an error box"
+        fails:
+            - "after the load: $lg.position is"
+            - 'after the load: no info at "position=\"$ti\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
+            - "after step 1 (typeText): renders lg: position"
+            - "after step 1 (typeText): $lg.position is"
             - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
 ```
 

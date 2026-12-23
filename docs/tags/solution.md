@@ -96,9 +96,25 @@ steps:
 name: with the displayed mode, a solution is open from the load, its content shown
 flags: { solutionDisplayMode: displayed }
 doenetML: <p>q</p><solution name="sol"><p>A</p></solution>
-expect: { shows: q A, renders: { sol: { heading: Solution, open: true } } }
+expect:
+    shows: q A
+    renders: { sol: { heading: Solution, open: true } }
+    references:
+        - { ref: $sol.open, value: true }
 steps:
-    - { do: reload, expect: { shows: q A, renders: { sol: { open: true } } } }
+    - do: reload
+      expect:
+          shows: q A
+          renders: { sol: { open: true } }
+          references:
+              - { ref: $sol.open, value: true }
+expectedFailures:
+    cells:
+        ref: "#4529"
+        reason: "open reads 0, though the solution is drawn open"
+        fails:
+            - "after the load: $sol.open is"
+            - "after step 1 (reload): $sol.open is"
 ```
 
 ```yaml case

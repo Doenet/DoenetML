@@ -21,7 +21,12 @@ with no width, shared equally; else, when no margins are written, to the margins
 between the panels (`gapWidth`), or with one panel to its trailing margin. When the widths and the
 margins add up to the width or more, a panel with no width gets none, and the rest are scaled
 down to fit. `vAlign` (or `vAligns`, one per panel) aligns the panels: `top`, `middle` or `bottom`;
-a panel `vAligns` leaves out is at the top.
+a panel `vAligns` leaves out is at the top. `width` gives every panel the same width, as `widths`
+would with that width once per panel. `margins="auto"` is as if no margins were written. A `width`,
+`margins` or `vAlign` whose value can't be read (`width="banana"`, `vAlign="up"`) is read as not
+written, and DIAGNOSTICS-2.8 gives the diagnostic: written in the DoenetML, an error at the attribute
+and a box after the side by side; from a value that can change, such as an input's, an info while it
+can't be read.
 
 ```yaml case
 name: two panels share the width equally, with no margins, at the top
@@ -96,6 +101,116 @@ expect:
     renders:
         s: { widths: [100], margins: [0, 0], valigns: [top], gapWidth: 0 }
         t: { widths: [25, 25, 25, 25], margins: [0, 0], valigns: [top, top, top, top], gapWidth: 0 }
+```
+
+```yaml case
+name: a singular width is every panel's width
+doenetML: |
+    <sideBySide name="s" width="49%" margins="0%"><p>a</p><p>b</p></sideBySide>
+    <sideBySide name="t" width="20%" margins="5%"><p>c</p><p>d</p><p>e</p></sideBySide>
+    <sideBySide name="u" width="80%" vAlign="middle"><p>g</p></sideBySide>
+expect:
+    shows: a b c d e g
+    renders:
+        s: { widths: [49, 49], margins: [0, 0], gapWidth: 2 }
+        t: { widths: [20, 20, 20], margins: [5, 5], gapWidth: 5 }
+        u: { widths: [80], margins: [10, 10], valigns: [middle], gapWidth: 0 }
+```
+
+```yaml case
+name: margins="auto" is as if no margins were written
+doenetML: |
+    <sideBySide name="s" width="60%" margins="auto"><p>a</p></sideBySide>
+    <sideBySide name="t" widths="20%" margins="auto"><p>b</p><p>c</p></sideBySide>
+    <sideBySide name="u" widths="30% 50%" margins="auto"><p>d</p><p>e</p></sideBySide>
+expect:
+    shows: a b c d e
+    renders:
+        s: { widths: [60], margins: [20, 20], gapWidth: 0 }
+        t: { widths: [20, 80], margins: [0, 0], gapWidth: 0 }
+        u: { widths: [30, 50], margins: [5, 5], gapWidth: 0 }
+```
+
+```yaml case
+name: a width, margins or alignment written that can't be read is an error at it, and read as not written
+principle: [sideBySide.widths, DIAGNOSTICS-2.8]
+doenetML: |
+    <sideBySide name="s" width="banana"><p>a</p><p>b</p></sideBySide>
+    <sideBySide name="t" widths="30% 50%" margins="hello"><p>c</p><p>d</p></sideBySide>
+    <sideBySide name="u" vAlign="up"><p>e</p><p>f</p></sideBySide>
+expect:
+    shows: a b ⟦⟧ c d ⟦⟧ e f ⟦⟧
+    renders:
+        s: { widths: [50, 50], margins: [0, 0] }
+        t: { widths: [30, 50], margins: [5, 5] }
+        u: { widths: [50, 50], valigns: [top, top] }
+    diagnostics:
+        - { level: error, marks: width="banana" }
+        - { level: error, marks: margins="hello" }
+        - { level: error, marks: vAlign="up" }
+expectedFailures:
+    js:
+        ref: "#3072, #2825"
+        reason: "a warning at the width, silence for the margins and the alignment, and no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "width=\"banana\""'
+            - 'after the load: no error at "margins=\"hello\""'
+            - 'after the load: no error at "vAlign=\"up\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"banana\""'
+    cells:
+        ref: "#3072, #2825"
+        reason: "silent, and no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "width=\"banana\""'
+            - 'after the load: no error at "margins=\"hello\""'
+            - 'after the load: no error at "vAlign=\"up\""'
+```
+
+```yaml case
+name: a width from an input that can't be read is read as not written, with an info while it can't
+principle: [sideBySide.widths, DIAGNOSTICS-2.8]
+doenetML: |
+    <mathInput name="w" prefill="30"/>
+    <sideBySide name="s" width="$(w)%"><p>a</p><p>b</p></sideBySide>
+expect:
+    shows: "[30] a b"
+    renders:
+        s: { widths: [30, 30], margins: [10, 10] }
+steps:
+    - do: typeMath
+      name: w
+      value: hello
+      expect:
+          renders:
+              s: { widths: [50, 50], margins: [0, 0] }
+          diagnostics:
+              - { level: info, marks: width="$(w)%" }
+    - do: typeMath
+      name: w
+      value: "40"
+      expect:
+          renders:
+              s: { widths: [40, 40], margins: [5, 5] }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "no info while the width can't be read"
+        fails:
+            - 'after step 1 (typeMath): no info at "width=\"$(w)%\""'
+    cells:
+        ref: "#3010"
+        reason: "a reference in width is refused (cells-banned), and the side by side isn't drawn"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders s: it is not drawn"
+            - "after the load: unexpected error cells-banned"
+            - "after step 1 (typeMath): renders s: it is not drawn"
+            - 'after step 1 (typeMath): no info at "width=\"$(w)%\""'
+            - "after step 1 (typeMath): unexpected error cells-banned"
+            - "after step 2 (typeMath): renders s: it is not drawn"
+            - "after step 2 (typeMath): unexpected error cells-banned"
 ```
 
 ```yaml case
