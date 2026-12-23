@@ -393,6 +393,21 @@ impl<'a> Planning<'a> {
             return Ok(());
         }
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        // Over a list of components, its items, objects of one type
+        // (LISTS-2.5, REPEATS-2.1): as over several references to them.
+        if self.has_item(t, e)
+            && body[0]
+                .component_type
+                .typing()
+                .is_some_and(|k| k.kind == crate::components::types::TypeKind::Object)
+            && let Some(refs) = self.item_refs(t, fp)
+        {
+            crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+            for &q in &refs {
+                crate::compile::read::record_read(&mut self.planned.reads, t, e, q);
+            }
+            return self.plan_object_refs(t, e, sub, body[0].component_type, refs);
+        }
         // One number, text or boolean: one item, as a literal list's
         // reference is (REPEATS-2.1).
         if self.ar.refs[fp.index()].prop.is_none()
@@ -885,13 +900,28 @@ impl<'a> Planning<'a> {
         d.attr(el, "for");
         let scope = self.rd.own_row(t, e).name_scope;
         let macros = super::repeat_literal::refs_for(d, el).expect("several references");
-        let n = macros.len();
-        let mut refs = Vec::with_capacity(n);
+        let mut refs = Vec::with_capacity(macros.len());
         for m in macros {
             let q = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
             crate::compile::read::record_read(&mut self.planned.reads, t, e, q);
             refs.push(q);
         }
+        self.plan_object_refs(t, e, sub, it, refs)
+    }
+
+    /// Repeat `e` of template `t` (body `sub`) over the components `refs`
+    /// name, each of type `it`: as many iterations as references, its
+    /// item of that type, each prop chosen among theirs by the
+    /// iteration's position.
+    fn plan_object_refs(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        sub: TemplateId,
+        it: ComponentType,
+        refs: Vec<RefId>,
+    ) -> Result<()> {
+        let n = refs.len();
         let own_type = self.rd.own_row(t, e).component_type;
         let mut wiring = ElemWiring::of(own_type);
         wiring.set_public_sources(prop::repeat_for::Props {
