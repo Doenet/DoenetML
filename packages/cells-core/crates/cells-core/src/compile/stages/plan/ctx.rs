@@ -1149,6 +1149,36 @@ impl<'a> PlanCtx<'_, 'a> {
             .collect()
     }
 
+    /// The element's `draggable`: `own`, as its record reads it, where it
+    /// writes one; else the nearest container's that does, nearest winning
+    /// (INHERITANCE-1.5, #3214), a constant; else `own`, the default. A
+    /// container's written with a reference is refused: no element of it
+    /// would follow the reference.
+    pub(crate) fn draggable(&mut self, own: Source) -> Result<Source> {
+        if self.written_attr_nodes("draggable").is_some() {
+            return Ok(own);
+        }
+        let rd = &self.p.rd;
+        let Some((at, ae, _)) = rd.enclosing_row(self.t, self.e) else {
+            return Ok(own);
+        };
+        let Some(giver) = rd.nearest_attr(at, ae, "draggable", true) else {
+            return Ok(own);
+        };
+        let tag = giver.row.component_type.tag();
+        let node = giver.case.unwrap_or(giver.row.node);
+        match rd.attr_text(giver.attr) {
+            Some(_) => Ok(Source::constant(if rd.attr_flag(node, "draggable") {
+                1.0
+            } else {
+                0.0
+            })),
+            None => Err(Error::Unsupported(format!(
+                "'draggable' written with a reference on a <{tag}>: write it on each object it should hold"
+            ))),
+        }
+    }
+
     /// The nodes of attribute `name` as the element writes it, or None.
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
         let node = self.node();

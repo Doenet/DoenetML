@@ -2279,9 +2279,11 @@ mod tests {
         // `literal_not_a_number` refuses a literal number attribute at the
         // attribute (DIAGNOSTICS-2.8), and `literal_text` tells an attribute
         // written wrong, an error, from one written blank or as a reference.
+        // `draggable` is an object's own `draggable`, else the nearest
+        // container's (INHERITANCE-1.5, #3214).
         // `repeat_objects` reads a repeat of objects written in a
         // constraint, one per iteration (#3380).
-        const PLAN_CTX_METHODS: usize = 123;
+        const PLAN_CTX_METHODS: usize = 124;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

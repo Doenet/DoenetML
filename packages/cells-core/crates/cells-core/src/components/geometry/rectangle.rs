@@ -189,7 +189,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let [width] = ElemWiring::vector([at.width], VecOp::Extent, vec![px, qx]);
     let [height] = ElemWiring::vector([at.height], VecOp::Extent, vec![py, qy]);
     let [draggable, vertices_draggable] = super::drag::flags(
-        attrs.draggable.clone(),
+        ctx.draggable(attrs.draggable.clone())?,
         attr::draggable,
         attrs.verticesDraggable.clone(),
         attr::verticesDraggable,
