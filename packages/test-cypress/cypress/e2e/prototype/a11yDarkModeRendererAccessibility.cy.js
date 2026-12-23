@@ -301,16 +301,8 @@ and <tagc>section</tagc> to close one.</p>`,
             },
         ];
 
-        // What the prototype lacks, by case (#3349).
-        const missing = {
-            cardSort: "the prototype has no cardSort",
-        };
         for (const testCase of cases) {
-            const test = missing[testCase.name]
-                ? (title, fn) =>
-                      knownFailure("#3349", missing[testCase.name], title, fn)
-                : it;
-            test(`dark mode: ${testCase.name}`, () => {
+            it(`dark mode: ${testCase.name}`, () => {
                 loadInDarkMode(testCase.doenetML, testCase.settle);
                 // Some cases act first, to bring up what only shows later.
                 testCase.act?.();
