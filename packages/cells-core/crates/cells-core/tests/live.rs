@@ -303,8 +303,10 @@ fn census() {
     // iterations' values (#3822): 4 more, dead. A graph bound read from an
     // input keeps its default while the input isn't a number (#3072):
     // `sir.doenet`'s four bounds, 5 more, dead, which the changes merged
-    // with it the same day took off again elsewhere: 524 together.
-    assert!(golden[0] <= 250 && golden[1] == 524, "{golden:?}");
+    // with it the same day took off again elsewhere: 524 together. A
+    // repeat's `disabled`, which what it makes reads as a container's
+    // (INHERITANCE-1.4): `sir.doenet`'s four repeats, 4 more, dead.
+    assert!(golden[0] <= 250 && golden[1] == 528, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

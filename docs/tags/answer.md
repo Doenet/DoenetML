@@ -667,7 +667,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: 'a <list type="text" isResponse> is recorded as one response per text, not one response holding the list'
+        reason: "an entry of a list submitted in a when is an <_error>, not the value entered"
         fails:
             - "after step 7 (submit): $a.numSubmittedResponses is"
             - "after step 7 (submit): $a.submittedResponse[2] is"
@@ -4277,7 +4277,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
+        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
@@ -4322,7 +4322,7 @@ expectedFailures:
             - "after step 11 (submit): shows"
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
+        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
@@ -4364,7 +4364,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
+        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
@@ -5589,16 +5589,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [] [answer] ＿" } }
     - { do: typeMath, name: m2, value: "3", expect: { shows: "[true] [3] [answer] 3" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [answer] ＿" } }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "an input in a case that considerAsResponses names is recorded as a value, which currentResponses does not reach by its name"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.m2'
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -6477,14 +6467,6 @@ expect:
 steps:
     - { do: typeMath, name: ans4.mi2, value: z, expect: { diagnostics: [{ level: error, marks: <answer extend="$ans"><award><when>true</when></award></answer> }] } }
     - { do: submit, name: ans4, expect: { showsOf: [{ name: p, shows: "z 1" }], diagnostics: [{ level: error, marks: <answer extend="$ans"><award><when>true</when></award></answer> }] } }
-expectedFailures:
-    cells:
-        ref: "#4590"
-        reason: "hide on an extend of an answer is an error (doenet-e0083)"
-        fails:
-            - 'after the load: unexpected error doenet-e0083 at "<answer name=\"e3\" extend=\"$ans\" hide/>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0083 at "<answer name=\"e3\" extend=\"$ans\" hide/>"'
-            - 'after step 2 (submit): unexpected error doenet-e0083 at "<answer name=\"e3\" extend=\"$ans\" hide/>"'
 ```
 
 ```yaml case

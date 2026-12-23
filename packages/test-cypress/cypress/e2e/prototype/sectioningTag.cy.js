@@ -430,16 +430,12 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.get("#conclusion").should("have.text", "\n    Wrap it up!\n  ");
     });
 
-    knownFailure(
-        "#2934",
-        "a division has no boxed prop (CORE-REQUESTS row 107)",
-        "Objectives",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("Objectives", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
 
 <section>
   <title name="title">A section</title>
@@ -450,30 +446,25 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
 </section>
 
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#title").should("have.text", "A section");
+        cy.get("#title").should("have.text", "A section");
 
-            cy.get("#objectives_title").should("have.text", "Objectives 1");
-            cy.get("#objectives").should("contain.text", "Hello World");
+        cy.get("#objectives_title").should("have.text", "Objectives 1");
+        cy.get("#objectives").should("contain.text", "Hello World");
 
-            cy.get("#p").should("have.text", "Is objectives boxed? true");
-        },
-    );
+        cy.get("#p").should("have.text", "Is objectives boxed? true");
+    });
 
-    knownFailure(
-        "#2934",
-        "a division has no boxed prop (CORE-REQUESTS row 107)",
-        "Activity",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("Activity", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
 
 <section>
   <title name="title">A section</title>
@@ -484,30 +475,25 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
 </section>
 
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#title").should("have.text", "A section");
+        cy.get("#title").should("have.text", "A section");
 
-            cy.get("#activity_title").should("have.text", "Activity 1");
-            cy.get("#activity").should("contain.text", "Hello World");
+        cy.get("#activity_title").should("have.text", "Activity 1");
+        cy.get("#activity").should("contain.text", "Hello World");
 
-            cy.get("#p").should("have.text", "Is activity boxed? false");
-        },
-    );
+        cy.get("#p").should("have.text", "Is activity boxed? false");
+    });
 
-    knownFailure(
-        "#2934",
-        "a division has no boxed prop (CORE-REQUESTS row 107)",
-        "Definition",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("Definition", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
 
 <section>
   <title name="title">A section</title>
@@ -518,30 +504,25 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
 </section>
 
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#title").should("have.text", "A section");
+        cy.get("#title").should("have.text", "A section");
 
-            cy.get("#definition_title").should("have.text", "Definition 1");
-            cy.get("#definition").should("contain.text", "Hello World");
+        cy.get("#definition_title").should("have.text", "Definition 1");
+        cy.get("#definition").should("contain.text", "Hello World");
 
-            cy.get("#p").should("have.text", "Is definition boxed? false");
-        },
-    );
+        cy.get("#p").should("have.text", "Is definition boxed? false");
+    });
 
-    knownFailure(
-        "#2934",
-        "a division has no boxed prop (CORE-REQUESTS row 107)",
-        "Note",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("Note", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
 
 <section>
   <title name="title">A section</title>
@@ -552,19 +533,18 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
 </section>
 
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#title").should("have.text", "A section");
+        cy.get("#title").should("have.text", "A section");
 
-            cy.get("#note_title").should("have.text", "Note 1");
-            cy.get("#note").should("contain.text", "Hello World");
+        cy.get("#note_title").should("have.text", "Note 1");
+        cy.get("#note").should("contain.text", "Hello World");
 
-            cy.get("#p").should("have.text", "Is note boxed? false");
-        },
-    );
+        cy.get("#p").should("have.text", "Is note boxed? false");
+    });
 
     // TODO: reinstate this test
     // Temporarily skipping due to stopgap solution of reverting new type of section

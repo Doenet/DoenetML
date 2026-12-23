@@ -722,15 +722,6 @@ expectedFailures:
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$g.xScale\"/>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$g.yScale\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the input bound to yMin (the scale inputs have theirs)"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
 ```
 
 ```yaml case

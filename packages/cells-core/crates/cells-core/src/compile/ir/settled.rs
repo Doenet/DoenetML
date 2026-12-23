@@ -188,6 +188,11 @@ pub(in crate::compile) struct Settled {
     /// By the hidden `<number>` of an expression index, the index's
     /// nodes: its content.
     pub(in crate::compile) index_expr_nodes: HashMap<(TemplateId, ElemId), Box<[NodeId]>>,
+    /// Each `<list>` whose `extend` or `copy` names a repeat, with no
+    /// content of its own: the reference is its content, as
+    /// `<list>$r</list>` reads it (names.md, #3015), not a copy of the
+    /// repeat.
+    pub(in crate::compile) extend_as_content: crate::fx::HashSet<(TemplateId, ElemId)>,
     /// Every place that wants another place's type, resolved by the
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:

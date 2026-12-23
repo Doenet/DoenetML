@@ -55,6 +55,67 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// A `styleNumber` given by a reference on what draws in a style's
+    /// colors, where the DoenetML gives the value as 0 (ADR 0126, decision
+    /// 5; INHERITANCE-1.5): a constant, a warning at the attribute; a given
+    /// value, one once the check finds nothing writes it
+    /// (`compile::style_zero_warnings`). One the document computes is no
+    /// diagnostic: the compile reports only what it decides. Run once every
+    /// element is planned, when what the reference names is.
+    pub(super) fn warn_style_zero(&mut self) {
+        for (node, t, p) in std::mem::take(&mut self.ar.style_refs) {
+            let Some((rt, re, pi, given)) = self.style_ref_zero(t, p) else {
+                continue;
+            };
+            if given {
+                self.ar.style_zero.push(StyleZero {
+                    node,
+                    template: rt,
+                    elem: re,
+                    port: pi,
+                });
+                continue;
+            }
+            let message = "Invalid value `0` for attribute `styleNumber`, using value `1`";
+            self.ar.warn_as_warning(node, "doenet-i0048", message);
+            if let Some(d) =
+                self.ar.warnings.iter_mut().rev().find(|w| {
+                    w.node == Some(node) && w.code == "doenet-i0048" && w.message == message
+                })
+            {
+                d.attribute = Some("styleNumber".to_string());
+            }
+        }
+    }
+
+    /// Where reference `p` of template `t` names an element's single-cell
+    /// prop (its default with none named) planned as a 0: its template,
+    /// element and port, and whether it is a given value, which something
+    /// may write.
+    fn style_ref_zero(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId, usize, bool)> {
+        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+        let ty = self.rd.own_row(rt, re).component_type;
+        let pi = match &self.ar.refs[p.index()].prop {
+            None => ty.prop_index(ty.default_prop()?)?,
+            Some(RefProp {
+                sel: crate::components::PropSel::At(crate::components::PropAt::Position(pi)),
+                ..
+            }) => *pi,
+            Some(_) => return None,
+        };
+        let given = match self.tables[rt.index()]
+            .plans
+            .get(re.index())?
+            .props
+            .get(pi)?
+        {
+            Source::Leaf(Leaf::Const(v)) => (v.round() == 0.0).then_some(false),
+            Source::Leaf(Leaf::Given(v)) => (v.round() == 0.0).then_some(true),
+            _ => None,
+        }?;
+        Some((rt, re, pi, given))
+    }
+
     /// The default style number of element `e`: 1 when it or what it is
     /// in is a graphical object, else 0.
     fn style_default(&self, mut t: TemplateId, mut e: ElemId) -> f64 {
@@ -110,6 +171,16 @@ impl<'a> Planning<'a> {
                     Some(Found::Const(v)) if v == 0.0 && graphical => {}
                     Some(Found::Const(v)) => return Ok(Found::Const(v)),
                     Some(Found::Live(source, _)) => {
+                        // A graphical object's own, which a 0 the DoenetML
+                        // gives makes a warning (`warn_style_zero`).
+                        if depth == 0
+                            && krow.component_type.is_graphical()
+                            && krow.node != NodeId::NONE
+                            && let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = source
+                            && !self.ar.style_refs.iter().any(|&(n, ..)| n == krow.node)
+                        {
+                            self.ar.style_refs.push((krow.node, kt, p));
+                        }
                         let beyond = if graphical {
                             Some(Box::new(self.style_walk_at(
                                 t,

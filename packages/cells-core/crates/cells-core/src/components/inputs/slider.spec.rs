@@ -145,6 +145,8 @@ spec! {
         request { "s.value" = 5 }
         dropped(1)
         expect { "x.value" = 2, "sum.value" = 3 }
+        // A binding that can never write: a warning at it (#3178).
+        diagnostics["cells-request-lands-nowhere"]
     }
 
     case "a slider bound to a slider with another step" {

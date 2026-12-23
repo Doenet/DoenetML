@@ -193,3 +193,33 @@ fn a_repeat_of_several_per_iteration_in_math_is_their_products() {
     let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert_eq!(codes, ["doenet-w0203"]);
 }
+
+/// A group of text alone is read in math as that text, as a group of
+/// several is read as its content (PLACEMENT-1.1, #3668).
+#[test]
+fn a_group_of_text_in_math_is_its_text() {
+    let doc = load(
+        r#"<setup><group name="g">1, 2</group><group name="h">x+1</group></setup><p name="p"><math>($g)</math> <math>2$h</math></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(1, 2) 2 x + 1"
+    );
+}
+
+/// A conditional with no else, its cases each holding one element, read
+/// in math is the shown case's value (ADR 0076, amended 2026-12-23).
+#[test]
+fn a_conditional_with_no_else_in_math_is_the_shown_case() {
+    let doc = load(
+        r#"<setup><boolean name="b">true</boolean><conditionalContent name="c"><case condition="$b"><list>1 2</list></case></conditionalContent><conditionalContent name="d"><case condition="$b"><math>x</math></case></conditionalContent></setup><p name="p"><math>($c)</math> <math>$d+1</math></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(1, 2) x + 1"
+    );
+}
