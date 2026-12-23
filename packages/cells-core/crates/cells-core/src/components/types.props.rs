@@ -993,6 +993,7 @@ impl ComponentType {
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
                 ("choiceTexts", ListOf(Text)),
+                ("choiceMaths", ListOf(Math)),
                 ("numChoices", Is(Integer)),
                 // Its submitted choice's feedbacks (#2993).
                 ("feedbacks", Is(Text)),

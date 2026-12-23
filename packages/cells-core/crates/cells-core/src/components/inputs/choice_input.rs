@@ -43,7 +43,7 @@ component! {
     needs: Label,
     list_item: Choices,
     default_prop: selectedValue,
-    sequence: [choiceOrder, selectedIndices, selectedValues, choiceTexts] quiet [selectedValues, choiceTexts],
+    sequence: [choiceOrder, selectedIndices, selectedValues, choiceTexts, choiceMaths] quiet [selectedValues, choiceTexts, choiceMaths],
     props {
         // Shown or not, a display setting (ADR 0071).
         hide: display,
@@ -921,6 +921,29 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => Wire::absent(),
     };
     wiring.set_sequence("choiceTexts", shown_texts);
+    // Its choices' maths in the order shown, as their texts are: each its
+    // choice's math, a blank where it holds none.
+    let shown_maths: Vec<Wire> = if own_choices {
+        let maths: Vec<Port> = choices
+            .iter()
+            .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.math)))
+            .collect();
+        if permuted {
+            order_ports
+                .iter()
+                .map(|&k| {
+                    let mut args = vec![k];
+                    args.extend(maths.iter().copied());
+                    Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into()
+                })
+                .collect()
+        } else {
+            maths.into_iter().map(Wire::own).collect()
+        }
+    } else {
+        (0..n).map(|_| Wire::absent()).collect()
+    };
+    wiring.set_sequence("choiceMaths", shown_maths);
     // Its choices' feedbacks: each empty, and none counted, but the
     // submitted one's (#2993). A copy whose choices are its referent's
     // has none to read; past what a join reads, none either.
