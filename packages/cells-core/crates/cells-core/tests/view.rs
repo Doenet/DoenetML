@@ -2963,18 +2963,18 @@ fn a_copy_of_a_label_keeps_its_markup() {
         if matches!(&root.elements[&e.id], FlatDastElement::Element { name, .. } if name == "delete"))));
 }
 
-/// A bare `$ci.selectedValue` before a choice is sent as the blank; an
-/// extend of it is linked to the entry and stays empty (REFERENCES-1.1's
+/// A bare `$ci.selectedValue` before a choice is sent as the blank, flagged
+/// as one; an extend of it is linked to the entry and stays empty (REFERENCES-1.1's
 /// exception, CORE-REQUESTS row 141).
 #[test]
 fn a_bare_selected_value_before_a_choice_is_the_blank() {
-    let doc = load(
+    let mut doc = load(
         r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="p">C $ci.selectedValue D</p><p name="q"><text extend="$ci.selectedValue"/></p>"#,
     )
     .unwrap();
-    let (view, root) = view(&doc, DisplayFlags::default());
-    let text_in = |name: &str| {
-        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+    let text_in = |doc: &Document, name: &str| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let FlatDastElement::Element { children, .. } = element(&root, &view, doc, name) else {
             panic!("{name} is drawn");
         };
         let id = children
@@ -2984,10 +2984,21 @@ fn a_bare_selected_value_before_a_choice_is_the_blank() {
                 FlatDastContent::Text(_) => None,
             })
             .unwrap();
-        props(&root.elements[&id])["value"].clone()
+        props(&root.elements[&id]).clone()
     };
-    assert_eq!(text_in("p"), "＿");
-    assert_eq!(text_in("q"), "");
+    // The blank is flagged, to be drawn as one; an empty value is not.
+    let p = text_in(&doc, "p");
+    assert_eq!(p["value"], "＿");
+    assert_eq!(p["blank"], true);
+    let q = text_in(&doc, "q");
+    assert_eq!(q["value"], "");
+    assert!(!q.contains_key("blank"));
+    // Once a choice is made the flag is sent false, since an update merges props.
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    let p = text_in(&doc, "p");
+    assert_eq!(p["value"], "b");
+    assert_eq!(p["blank"], false);
 }
 
 /// `inline` on an answer of choices draws the choice input it makes
@@ -4662,4 +4673,28 @@ fn a_button_shows_the_label_an_update_writes() {
     let _ = doc.trigger(uv);
     let (v, root) = view(&doc, DisplayFlags::default());
     assert_eq!(props(element(&root, &v, &doc, "uv"))["label"], "Hello!");
+}
+
+#[test]
+fn a_sort_by_the_component_an_input_names_follows_it() {
+    let text = |i: &str| {
+        let doc = load(&format!(
+            r#"<mathInput name="i" prefill="{i}"/><p name="p"><sort sortByComponent="$i"><point>(0,5)</point><point>(-2,6)</point><point>(7,-3)</point></sort>|<sortIndices sortByComponent="$i"><point>(0,5)</point><point>(-2,6)</point><point>(7,-3)</point></sortIndices>|<sort sortByComponent="2.2"><point>(0,5)</point><point>(-2,6)</point></sort></p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        text("1"),
+        "(-2, 6), (0, 5), (7, -3)|2, 1, 3|(0, 5), (-2, 6)"
+    );
+    assert_eq!(
+        text("2"),
+        "(7, -3), (0, 5), (-2, 6)|3, 1, 2|(0, 5), (-2, 6)"
+    );
 }

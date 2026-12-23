@@ -1533,3 +1533,67 @@ fn an_index_into_a_several_choice_response_is_the_chosen_text() {
     doc.submit(a);
     assert_eq!(common::text(&doc, "s"), "z");
 }
+
+/// A `<list type="boolean" isResponse>` of references in a when is one
+/// response holding its entries as booleans: `$a.submittedResponse[k]`
+/// is entry k as submitted, `true` or `false`, kept through a save and a
+/// restore (#3668).
+#[test]
+fn a_boolean_list_marked_is_response_is_one_response_of_booleans() {
+    let src = r#"<booleanInput name="b1"/><booleanInput name="b2"/>
+        <answer name="a"><award matchPartial matchByExactPositions><when><list type="boolean" isResponse>$b1 $b2</list> = <list type="boolean">false true</list></when></award></answer>
+        <p name="p">$a.numSubmittedResponses|$a.submittedResponse[2]|$a.submittedResponse|$a.creditAchieved</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(common::text(&doc, "p"), "0|＿|＿, ＿|0");
+    common::set(&mut doc, "b2", "value", 1.0);
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(common::text(&doc, "p"), "1|true|false, true|1");
+    // What was submitted is kept: the inputs change, the record doesn't.
+    common::set(&mut doc, "b2", "value", 0.0);
+    let state = doc.save_state();
+    let mut again = load(src).unwrap();
+    again.restore_state(&state).unwrap();
+    assert_eq!(common::text(&again, "p"), "1|true|false, true|1");
+}
+
+/// A boolean answer whose award holds a `<when>` is graded by the
+/// condition, its credit recorded at the submission (CORE-REQUESTS row
+/// 180).
+#[test]
+fn a_boolean_answer_with_a_when_in_its_award_is_graded_by_it() {
+    let mut doc = load(
+        r#"<answer name="b"><booleanInput name="bi"/><award><when>$bi</when></award></answer><p name="p">$b.creditAchieved</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let b = doc.resolve_path("b").unwrap();
+    doc.submit(b);
+    assert_eq!(common::text(&doc, "p"), "0");
+    common::set(&mut doc, "bi", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "0", "only at a submission");
+    doc.submit(b);
+    assert_eq!(common::text(&doc, "p"), "1");
+}
+
+/// A `forAnswer` naming what isn't an answer is a warning at the
+/// attribute, and the input is for no answer (#3686).
+#[test]
+fn a_for_answer_naming_no_answer_is_a_warning() {
+    let doc = load(
+        r#"<mathInput name="mi" forAnswer="$m"/><math name="m">x</math><answer name="a">x</answer>"#,
+    )
+    .unwrap();
+    let w = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "doenet-w0270")
+        .expect("the warning");
+    assert_eq!(w.attribute.as_deref(), Some("forAnswer"));
+}

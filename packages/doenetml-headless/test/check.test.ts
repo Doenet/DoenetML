@@ -56,10 +56,8 @@ describe("check", () => {
         ]);
     });
 
-    failsOnCells("#3163", "a pretzel is not among the answers")(
-        "reports a pretzel among the answers, and not its problems' answers",
-        async () => {
-            const result = await check(`
+    it("reports a pretzel among the answers, and not its problems' answers", async () => {
+        const result = await check(`
     <answer name="before">1</answer>
     <pretzel name="pz">
         <problem><statement><p>1+1?</p></statement><answer>2</answer></problem>
@@ -67,17 +65,12 @@ describe("check", () => {
     </pretzel>
     <answer name="after">2</answer>
     `);
-            expect(
-                result.answers.map((a) => [
-                    a.stableKey,
-                    a.componentType,
-                    a.inputs,
-                ]),
-            ).toEqual([
-                ["before", "answer", [{ componentType: "mathInput" }]],
-                ["pz", "pretzel", []],
-                ["after", "answer", [{ componentType: "mathInput" }]],
-            ]);
-        },
-    );
+        expect(
+            result.answers.map((a) => [a.stableKey, a.componentType, a.inputs]),
+        ).toEqual([
+            ["before", "answer", [{ componentType: "mathInput" }]],
+            ["pz", "pretzel", []],
+            ["after", "answer", [{ componentType: "mathInput" }]],
+        ]);
+    });
 });

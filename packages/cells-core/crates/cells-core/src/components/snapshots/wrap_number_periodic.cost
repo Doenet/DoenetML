@@ -1,3 +1,3 @@
 into [0, 1) by default: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
 between bounds of its own (either order), and math over a reference: cells 19 · essential 0 · constant 19 · instrs 0 · components 7
-a request writes the asked value wrapped: cells 22 · essential 6 · constant 12 · instrs 4 · components 5
+a request writes the asked value wrapped: cells 23 · essential 7 · constant 12 · instrs 4 · components 5

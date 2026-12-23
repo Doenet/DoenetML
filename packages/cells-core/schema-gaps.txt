@@ -39,7 +39,6 @@
 *@disableAfterCorrect              #2866
 *@displayDigitsForResponses        #2866
 *@displayValues                    #2866
-*@displayWithAngleBrackets         #2866
 *@dz                               #2866
 *@expandOnCompare                  #2866
 *@extrapolateBackward              #2866

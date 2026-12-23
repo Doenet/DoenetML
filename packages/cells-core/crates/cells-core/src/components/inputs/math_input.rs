@@ -98,9 +98,9 @@ component! {
         label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
-        // Whether it has focus: the core follows no focus, as an answer's
-        // `focused` says, so never; no attribute gives it.
-        focused: echo("false"),
+        // Whether the reader's focus is in it: written by its
+        // `focusChanged`, never saved (`Document::save_state`).
+        focused: by_planner { interactive, boolean },
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
@@ -164,8 +164,9 @@ component! {
     actions {
         updateImmediateValue: update_immediate_value [Edit],
         updateValue: update_value,
+        focusChanged: crate::components::inputs::focus_changed [Edit],
     }
-    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE, TYPED_LATEX, ENTERED }
+    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE, TYPED_LATEX, ENTERED, FOCUSED }
     children: Value,
     planner: Plan(plan),
 }
@@ -254,6 +255,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     };
     let evaluated = || Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]);
+    // Bound to an expression (`bindValueTo="$a+$b"`): that math, its
+    // expression the input's, which typing writes through to the values it
+    // reads, a sum's one changeable term taking the entry (INTERACTION-1.3,
+    // CORE-REQUESTS row 168).
+    if attrs.bindValueTo.is_none()
+        && let Some(nodes) = ctx.written_attr_nodes("bindValueTo")
+        && let Some(id) = ctx.content_math(&nodes)
+    {
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            Source::Flow(Flow::MathHandle(id, Post::None)).into(),
+            default_digits,
+        );
+        return Ok(wiring);
+    }
     // A list input bound to a list: the list of its entries, which typing
     // writes as a whole (INTERACTION-1.7), entry by entry where the counts
     // agree, and not at all where they don't.
@@ -746,6 +764,7 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         vector: Wire::own(at.expr),
         numItems: Wire::computed(OpSpec::Sub, vec![count, blank_count]),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        focused: Wire::param(param::FOCUSED, 0.0),
         value,
         expr,
         immediateValue: Source::vector(

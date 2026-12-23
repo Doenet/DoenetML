@@ -774,6 +774,75 @@ impl Engine {
             .collect()
     }
 
+    /// For a `template` that is a sum, each term that is one cell leaf
+    /// alone, as (cell, is math, value): what that term would be for the
+    /// sum to be `desired`, the other terms at their current values
+    /// (`value_of` a cell's, as a math or a number), simplified, when that
+    /// is a number (INTERACTION-1.3: `$r + $w` set to 10 with `r` 1 gives
+    /// `w` 9). None for a template that is no sum, or a leaf with no
+    /// current value.
+    pub fn sum_term_values(
+        &mut self,
+        template: Handle,
+        desired: Handle,
+        value_of: &dyn Fn(u32, bool) -> Option<f64>,
+    ) -> Option<Vec<(u32, bool, Handle)>> {
+        let Expr::Add(terms) = self.exprs[template.index()].clone() else {
+            return None;
+        };
+        let d = self.exprs.get(desired.index())?.clone();
+        fn leaves(e: &Expr, out: &mut Vec<String>) {
+            if let Expr::Sym(s) = e {
+                out.push(s.name().to_string());
+            }
+            for c in e.children() {
+                leaves(c, out);
+            }
+        }
+        let mut names = Vec::new();
+        leaves(&self.exprs[template.index()].clone(), &mut names);
+        let mut subs: HashMap<String, Expr> = HashMap::new();
+        for name in names {
+            let Some((cell, math)) = leaf_of(&name) else {
+                continue;
+            };
+            let v = value_of(cell, math)?;
+            let e = if math {
+                self.exprs.get(Handle::from_value(v).index())?.clone()
+            } else {
+                number(v)
+            };
+            subs.insert(name, e);
+        }
+        let mut out = Vec::new();
+        for (i, t) in terms.iter().enumerate() {
+            let Expr::Sym(sym) = t else {
+                continue;
+            };
+            let Some((cell, math)) = leaf_of(&sym.name()) else {
+                continue;
+            };
+            let others: Vec<Expr> = terms
+                .iter()
+                .enumerate()
+                .filter(|&(j, _)| j != i)
+                .map(|(_, e)| me::substitute(e, &subs))
+                .collect();
+            let w = me::simplify(&Expr::Add(vec![
+                d.clone(),
+                Expr::Neg(Box::new(Expr::Add(others))),
+            ]));
+            // A number only, unless it is the sum's one term (a unary plus,
+            // `+$a` set to `y`): an expression of another shape (`x + y`
+            // set to `x*3`) writes nothing (CORE-REQUESTS row 77).
+            let h = self.push(w);
+            if terms.len() == 1 || self.evaluate(h, None).is_finite() {
+                out.push((cell, math, h));
+            }
+        }
+        Some(out)
+    }
+
     /// [`Self::template_binds`] entry by entry, when `template` and
     /// `desired` are tuples (or lists) of as many entries: each entry's
     /// binds, a leaf alone bound to its entry, and None for an entry that

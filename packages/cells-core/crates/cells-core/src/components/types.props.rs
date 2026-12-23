@@ -1105,6 +1105,8 @@ impl ComponentType {
                 // as submitted (#3668).
                 ("responseEntries", ListOf(Text)),
                 ("submittedEntries", ListOf(Text)),
+                ("responseFlags", ListOf(Boolean)),
+                ("submittedFlags", ListOf(Boolean)),
             ],
             Award => &[
                 ("awarded", Is(Boolean)),

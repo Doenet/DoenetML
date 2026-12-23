@@ -1,4 +1,4 @@
 of literals: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
-of a boolean input, which a request on it writes, negated: cells 13 · essential 3 · constant 9 · instrs 1 · components 6
-of a condition: cells 23 · essential 6 · constant 11 · instrs 6 · components 4
-a boolean operator's text: cells 54 · essential 11 · constant 26 · instrs 16 · components 10
+of a boolean input, which a request on it writes, negated: cells 15 · essential 5 · constant 9 · instrs 1 · components 6
+of a condition: cells 24 · essential 7 · constant 11 · instrs 6 · components 4
+a boolean operator's text: cells 55 · essential 12 · constant 26 · instrs 16 · components 10

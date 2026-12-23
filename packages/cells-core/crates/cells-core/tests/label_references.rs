@@ -208,6 +208,46 @@ fn an_inputs_label_focus_and_short_description_are_props() {
     assert_eq!(plain(&doc, "p"), "[]");
 }
 
+/// An input's `focused` follows the reader's focus (`focusChanged`), as the
+/// current core's does, and is not saved: a reload starts unfocused. A
+/// focus is no act, so nothing waiting on the input is pressed.
+#[test]
+fn an_inputs_focus_follows_the_reader_and_is_not_saved() {
+    let src = r#"<textInput name="ti"><label>t</label></textInput><mathInput name="mi"><label>m</label></mathInput>
+        <number name="n">0</number><updateValue name="uv" target="$n" newValue="$n+1" triggerWith="$ti"/>
+        <answer name="a">x</answer><answer name="b"><p><mathInput name="bi"><label>b</label></mathInput></p><award><when>$bi = 1</when></award></answer>
+        <p name="p">$ti.focused $mi.focused $n</p><p name="q">$a.focused $b.focused</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(plain(&doc, "p"), "false false 0");
+    let ti = doc.resolve_path("ti").unwrap();
+    doc.act(ti, "focusChanged", &[1.0]);
+    assert_eq!(plain(&doc, "p"), "true false 0");
+    let state = doc.save_state();
+    assert!(!state.contains("focused"), "{state}");
+    doc.act(ti, "focusChanged", &[0.0]);
+    let mi = doc.resolve_path("mi").unwrap();
+    doc.act(mi, "focusChanged", &[1.0]);
+    assert_eq!(plain(&doc, "p"), "false true 0");
+    assert_eq!(plain(&doc, "q"), "false false");
+    let bi = doc.resolve_path("bi").unwrap();
+    doc.act(bi, "focusChanged", &[1.0]);
+    assert_eq!(plain(&doc, "q"), "false true");
+    let a = doc.resolve_path("a").unwrap();
+    let made = doc
+        .children(a)
+        .find_map(|k| match k {
+            cells_core::Child::Component(k) => Some(k),
+            _ => None,
+        })
+        .unwrap();
+    doc.act(made, "focusChanged", &[1.0]);
+    assert_eq!(plain(&doc, "q"), "true true");
+    let mut reloaded = load(src).unwrap();
+    reloaded.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(plain(&reloaded, "p"), "false false 0");
+    assert_eq!(plain(&reloaded, "q"), "false false");
+}
+
 /// A button's label with none written is a property an `updateValue` can
 /// change, and a reload keeps the change (INHERITANCE-1.9, #2984).
 #[test]

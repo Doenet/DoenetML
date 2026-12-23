@@ -142,6 +142,15 @@ impl Wire {
             given: Some(id),
         }
     }
+    /// A port planned as `source` that holds what is written to it,
+    /// saved and shared by what `id` names: a simplified math's text
+    /// alone, whose state is its expression as written (#4325).
+    pub(crate) fn given_as(id: GivenId, source: Source) -> Self {
+        Wire {
+            source,
+            given: Some(id),
+        }
+    }
     /// A given text value, given by `attr`, initially the string `id`.
     pub(crate) fn given_text(id: GivenId, text: StrId) -> Self {
         Wire {
@@ -525,6 +534,12 @@ impl ElemWiring {
     /// A capped list's live length `live` (ADR 0041 decision 2), which
     /// its live prop aliases, each row hidden past it or with the list
     /// (its `hide`).
+    /// The element's own `hide`, where its type has one: what a capped
+    /// list's rows hide with.
+    pub(crate) fn own_hide(&self) -> Option<Port> {
+        self.component_type.prop_index("hide").map(Port::table)
+    }
+
     pub(crate) fn set_live(&mut self, live: Port) {
         let ty = self.component_type;
         if let Some(i) = ty.live_len() {
@@ -772,16 +787,18 @@ impl ElemWiring {
     /// Whether `port` is planned as a given value: a number, or an
     /// expression (a math input's typed one, which a copy shares or seeds).
     /// A given text is when it is content, or an input's `prefill` (what a
-    /// `<textInput>` holds), and not when a setting: a text setting a copy
-    /// doesn't write (a `<video>`'s `size`) follows the copy's own
-    /// settings.
+    /// `<textInput>` holds), or state the planner adds (an input's edit,
+    /// `immediateEdit`, shared as its base is: CORE-REQUESTS row 112), and
+    /// not when a setting: a text setting a copy doesn't write (a
+    /// `<video>`'s `size`) follows the copy's own settings.
     pub(in crate::compile) fn is_given(&self, port: Port, id: GivenId) -> bool {
         match self.props[port.index()] {
             Some(Source::Leaf(Leaf::Given(_) | Leaf::GivenMath(_))) => true,
             Some(Source::Leaf(Leaf::GivenText(_))) => match id {
                 GivenId::Children(_) => true,
                 GivenId::Attr(a, _) => a.name() == "prefill",
-                _ => false,
+                GivenId::Param(_) | GivenId::ParamAt(..) => true,
+                GivenId::Draw => false,
             },
             _ => false,
         }
