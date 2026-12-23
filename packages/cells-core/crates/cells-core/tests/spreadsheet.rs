@@ -133,3 +133,26 @@ fn a_grown_grid_keeps_what_was_typed() {
     assert_eq!(fresh.value("s", "numRows"), Some(4.0));
     assert_eq!(text(&fresh, "b2", "value"), "kept");
 }
+
+/// An extend may name a place's text by an index a repeat computes, an
+/// extend written before or after the spreadsheet: the grid is made
+/// before extends are planned (ADR 0133).
+#[test]
+fn an_extend_reads_a_place_by_an_index_from_a_repeat() {
+    let mut doc = load(
+        r#"<p name="p"><repeat for="1 2" indexName="i"><text extend="$s.cells[$i][2].text"/></repeat></p>
+        <p name="q"><repeat for="1 2" indexName="i"><text extend="$s.cells[$i][3].text"/></repeat></p>
+        <spreadsheet name="s"><repeat for="5 6" valueName="v"><row><cell>$v</cell><cell>x$v</cell></row></repeat></spreadsheet>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    let shown = |doc: &Document, p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(shown(&doc, "p"), "x5, x6");
+    assert_eq!(type_at(&mut doc, "s", 1, 2, "y"), 0);
+    assert_eq!(shown(&doc, "q"), "y");
+}

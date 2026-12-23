@@ -91,16 +91,6 @@ expectedFailures:
             - "after step 2 (reload): renders s: open"
             - "after step 4 (open): shows"
             - "after step 4 (open): renders t: open"
-    cells:
-        ref: "#4133"
-        reason: "the extend shares its source's open: opening t opens s"
-        fails:
-            - "after step 1 (open): shows"
-            - "after step 1 (open): renders s: open"
-            - "after step 2 (reload): shows"
-            - "after step 2 (reload): renders s: open"
-            - "after step 4 (open): shows"
-            - "after step 4 (open): renders t: open"
 ```
 
 ```yaml case
@@ -123,14 +113,6 @@ expectedFailures:
             - "after step 1 (open): renders sec.sol: open"
             - "after step 2 (reload): shows"
             - "after step 2 (reload): renders sec.sol: open"
-    cells:
-        ref: "#4133"
-        reason: "the solution in the extend shares its source's open: opening one opens both"
-        fails:
-            - "after step 1 (open): shows"
-            - "after step 1 (open): renders sec.sol: open"
-            - "after step 2 (reload): shows"
-            - "after step 2 (reload): renders sec.sol: open"
 ```
 
 ```yaml case
@@ -146,12 +128,6 @@ steps:
 expectedFailures:
     js:
         ref: "#4132"
-        reason: "the solution in the extend shares its source's open: opening one opens both"
-        fails:
-            - "after step 1 (open): shows"
-            - "after step 1 (open): renders sec.dv.sol: open"
-    cells:
-        ref: "#4133"
         reason: "the solution in the extend shares its source's open: opening one opens both"
         fails:
             - "after step 1 (open): shows"

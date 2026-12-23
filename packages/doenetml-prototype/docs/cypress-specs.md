@@ -593,8 +593,8 @@ reload/host cases, which move to family 7.
 
 **Ported after all**: `prototype/paginatorTag.cy.js` holds the 4 cases of
 `tagSpecific/paginator.cy.js` that aren't skipped. Its reads of state variables became
-checks on the page, and `$_document1` became `$doc` on a named `<document>`. With several
-sections the document's credit is a known failure (each section counts as one item).
+checks on the page, and `$_document1` became `$doc` on a named `<document>`. The document's
+credit is a known failure: a duplicate name in the document drops an answer from it (row 52).
 `prototype/lineTag.cy.js` holds `tagSpecific/line.cy.js`: the points are dragged with
 `dragInGraph` and read from the page, and the line reloads from the local store.
 `prototype/spreadsheetTag.cy.js` holds all of `tagSpecific/spreadsheet.cy.js`: the

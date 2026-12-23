@@ -32,36 +32,8 @@
  * - The fraction input's correctness styling and its parts' labels: family
  *   2 (answers and check work).
  */
-import {
-    mathTextContainsExpected,
-    mathTextMatchesExpected,
-} from "../../../src/util/mathDisplay";
-
-function loadPrototype(doenetML) {
-    cy.window().then((win) => {
-        win.postMessage({ doenetML, usePrototype: true }, "*");
-    });
-}
-
-function shouldHaveMathText(selector, expected) {
-    cy.get(selector).should(($el) => {
-        const actual = $el.text();
-        expect(
-            mathTextMatchesExpected(actual, expected),
-            `Expected ${selector} to match math '${expected}', got '${actual}'`,
-        ).to.equal(true);
-    });
-}
-
-function shouldContainMathText(selector, expected) {
-    cy.get(selector).should(($el) => {
-        const actual = $el.text();
-        expect(
-            mathTextContainsExpected(actual, expected),
-            `Expected ${selector} to contain math '${expected}', got '${actual}'`,
-        ).to.equal(true);
-    });
-}
+import { loadPrototype } from "./prototype";
+import { shouldContainMathText, shouldHaveMathText } from "./mathText";
 
 describe("Prototype mathInput tag Tests", { tags: ["@group1"] }, function () {
     beforeEach(() => {
