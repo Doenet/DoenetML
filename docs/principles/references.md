@@ -657,12 +657,6 @@ doenetML: |
     <p><number>$n</number>|<number>2$s</number>|<number>$n+1</number>|<integer>$n+0.6</integer></p><p><number><group extend="$n"/></number>|<number>2<group extend="$n"/></number>|<integer><group extend="$n"/></integer></p>
     <p><number>2<group><number>3</number><number>4</number></group></number>|<integer><group><number>3</number><number>4</number></group></integer></p>
 expect: { shows: "12|10|13|13 12|24|12 24|12" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error, and an extend of one is nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

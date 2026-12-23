@@ -125,11 +125,6 @@ expectedFailures:
         reason: "displayWithCommas is not a name yet: e0004"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
-    cells:
-        ref: "#3015"
-        reason: "an extend of a group in a math is a blank or nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -149,11 +144,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#3015, #2957"
-        reason: "an extend of a group in a math is a blank or nothing, and the warning is at the whole tag"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
