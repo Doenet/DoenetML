@@ -683,18 +683,6 @@ steps:
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: c, shows: '1 1' }] } }
     - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: d, shows: '3 6' }] } }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a repeat over a list of points is refused"
-        fails:
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 4 (submit): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
 ```
 
 ```yaml case

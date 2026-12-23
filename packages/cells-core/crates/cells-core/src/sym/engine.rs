@@ -119,6 +119,24 @@ impl Engine {
         self.push(e)
     }
 
+    /// A coordinate as math, for arithmetic on coordinates one of which
+    /// is a symbolic number (ADR 0139): its math, or a finite number; none
+    /// for any other NaN or infinity.
+    pub(crate) fn coordinate_expr(&self, x: f64) -> Option<Expr> {
+        match crate::program::symbolic_handle(x) {
+            Some(h) => Some(self.exprs[h as usize].clone()),
+            None if x.is_finite() => Some(number(x)),
+            None => None,
+        }
+    }
+
+    /// `e` simplified as the current core simplifies arithmetic on
+    /// coordinates (`Vector.js`: `tailX.add(x).simplify()`), as a symbolic
+    /// number.
+    pub(crate) fn coordinate_value(&mut self, e: &Expr) -> f64 {
+        crate::program::symbolic(self.push(me::simplify(e)).get())
+    }
+
     /// Bring a builder tree in. Cell leaves are kept as leaves, by number:
     /// only a tree whose leaves are cells makes a template `instantiate`
     /// can fill.
@@ -1370,6 +1388,21 @@ impl Engine {
             vs.iter().map(|&v| number(v)).collect(),
         );
         self.push(e)
+    }
+
+    /// A function's domains, four numbers per variable (`lo`, `hi`, and
+    /// whether each end is closed, 1): the list of their intervals, one
+    /// per variable. An endpoint that is no number is the blank.
+    pub fn domains(&mut self, vs: &[f64]) -> Handle {
+        let end = |v: f64| if v.is_nan() { Expr::Blank } else { number(v) };
+        let items: Vec<Expr> = vs
+            .chunks_exact(4)
+            .map(|d| Expr::Interval {
+                endpoints: Box::new((end(d[0]), end(d[1]))),
+                closed: (d[2] == 1.0, d[3] == 1.0),
+            })
+            .collect();
+        self.push(Expr::Seq(me::expr::SeqKind::List, items))
     }
 
     /// The list of the expressions `hs`, in order, each of those `lists`

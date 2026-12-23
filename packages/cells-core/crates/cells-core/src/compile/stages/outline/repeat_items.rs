@@ -255,9 +255,7 @@ impl Outlining<'_> {
                 if plan.prop.is_none()
                     && plan.entries.is_empty()
                     && component_type.given_coords().is_none()
-                    && component_type
-                        .typing()
-                        .is_some_and(|ty| ty.kind != crate::components::types::TypeKind::Content)
+                    && component_type.typing().is_some()
                 {
                     crate::compile::read::record_read(&mut self.work.reads, t, e, p);
                     let it = &mut self.outlined_mut(sub).elems[0];
