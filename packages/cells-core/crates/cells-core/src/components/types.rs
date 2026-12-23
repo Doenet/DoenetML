@@ -642,6 +642,11 @@ impl ComponentType {
             Matching => object(),
             Premise | MatchResponse => TypeDecl::Named(Typing::of(Content)),
             Match => ByElement,
+            // A card sort as a matching: its cards are content, and a
+            // `<pile>` holds them as a group does.
+            CardSort => object(),
+            Card => TypeDecl::Named(Typing::of(Content)),
+            Pile => ByElement,
 
             // chemistry group
             // An atom and an ion have their name to show (D69 decision 1):

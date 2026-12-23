@@ -491,6 +491,12 @@ component_types! {
     MatchResponse => inputs::matching::response::DEFINITION,
     /// `<match>`: premises and their response, in a `<matching>`.
     Match => inputs::matching::group::DEFINITION,
+    /// `<cardSort>`: cards a student sorts into piles.
+    CardSort => inputs::card_sort::DEFINITION,
+    /// `<card>` in a `<cardSort>`.
+    Card => inputs::card_sort::card::DEFINITION,
+    /// `<pile>`: cards that belong together, in a `<cardSort>`.
+    Pile => inputs::card_sort::pile::DEFINITION,
     /// `<pretzel>`: problems a student numbers back into order.
     Pretzel => inputs::pretzel::DEFINITION,
     /// `_pretzelArranger`: what the parser wraps a `<pretzel>`'s children in.

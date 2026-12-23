@@ -492,7 +492,7 @@ impl View {
         }
         // A matching's premises and responses as shown, out of their
         // `<match>`es (#3349).
-        if is_tag(doc, k, "matching") {
+        if is_tag(doc, k, "matching") || is_tag(doc, k, "cardSort") {
             return super::matching::shown_children(r, k);
         }
         if prop_cell(doc, k, "inOrderOfComponents").is_none()
@@ -885,5 +885,6 @@ fn wraps_in(doc: &Document, owner: CompIdx) -> bool {
             | "sbsGroup"
             | "choiceInput"
             | "matching"
+            | "cardSort"
     )
 }
