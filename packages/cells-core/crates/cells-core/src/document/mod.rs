@@ -389,6 +389,14 @@ impl Document {
         }
     }
 
+    /// The number `text` is, read as math reads text, as the current core
+    /// evaluates a typed math to a number (VALUES-2.8: `3/4` is 0.75, `pi`
+    /// is π): what a host writes to a math input bound to a number (CORE-REQUESTS
+    /// row 173). The missing value (NaN) for text that is no real number.
+    pub fn number_of_text(&mut self, text: &str) -> f64 {
+        self.math.engine.number_of_text(text)
+    }
+
     /// Parse math text (what a student typed) into the engine: the value to
     /// request on a mathInput's `expr` cell. A comma outside brackets is
     /// refused as invalid input, as text that does not parse is: a math is

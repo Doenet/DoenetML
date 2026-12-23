@@ -1537,6 +1537,11 @@ pub struct Flags {
     /// is not rendered, its default prop is still an output, and nothing
     /// else of it.
     pub value_in_text: bool,
+    /// Never drawn, but the view reads its value for its parent (a
+    /// `<shortDescription>`, its parent's accessible name, CORE-REQUESTS
+    /// row 181): placed wherever its parent is, so its rendered props
+    /// are kept, and nothing it holds is drawn.
+    pub read_by_view: bool,
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,
@@ -1962,6 +1967,10 @@ pub struct PropDef {
     /// planned only in a document that reads a prop of its name: elsewhere
     /// it is the missing value, so no element pays for it (ADR 0127).
     pub derived: bool,
+    /// A flag it takes from where it sits when neither it nor its source
+    /// writes it (a choice input's `inline`, its answer's): a bare extend,
+    /// which sits elsewhere, takes its own, not its source's (#2995).
+    pub sited: bool,
     /// Whether the prop stands for an expression, read in math as the
     /// expression rather than its value: where the expression is, and the
     /// prop whose port says, by being math, that there is one.

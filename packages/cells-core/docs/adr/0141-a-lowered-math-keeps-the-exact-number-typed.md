@@ -1,0 +1,88 @@
+# A lowered math keeps the exact number typed
+
+Status: proposed 2026-12-23 (#4371, #4353). Extends ADR 0139 (a symbolic
+number). Amends ADR 0005 (a numeric math is lowered to operators).
+
+## Context
+
+INTERACTION-1.3 asks that an entry run back through a formula keep the
+kind of number typed. Typing `5` into an input bound to
+`<math simplify>2$a</math>`, with `a` a `<math>1</math>`, gives `a` the
+value `\frac{5}{2}`, and the input `5`. Typing `1/3` gives `\frac{1}{6}`
+and `\frac{1}{3}`. Typing `2.5` gives the decimals `1.25` and `2.5`.
+
+Here both maths are numeric, so ADR 0005 lowers them to number cells and
+operators (`2$a` is `Mul`). A number cell holds `2.5`, never `5/2`, so the
+entry lands as a decimal. And `1/3` is no number to the bridge, so it is
+dropped. That second part is the bridge's, and row 173 fixes it.
+
+ADR 0139 gives a number cell a second form: a NaN whose payload is a math
+handle. To everything that computes, that is a NaN. That works for a
+coordinate that is no number (`a`), whose number is NaN in the current core
+too. It doesn't work here: `a` holding `5/2` must still be `2.5` to
+everything that computes (`2$a` is `5`, `<number>$a</number>` is `2.5`, a
+point at `($a, 0)` is drawn at 2.5).
+
+## Decision
+
+1. **The number stays a number; the exact form sits beside it.** A
+   lowered math's number cell keeps its value as a finite `f64`. The
+   program keeps, beside the cells, a sparse map from a cell to an exact
+   math, its handle (`Program::exact`, a map from a cell to a handle,
+   empty unless a reader types an exact number). The exact form holds
+   only while the cell's number is what the math evaluates to: a cell
+   whose value changes by any other way loses it (checked where the
+   value is written, not where it is read).
+2. **Made only by an entry.** A math input bound to a lowered math has
+   the lowered value as math for its expression, as a coordinate's is
+   (ADR 0139, #3441, `NumberAsMath { symbolic }`). An entry that is an
+   exact number (an integer, a fraction, a radical: no decimal point)
+   is requested as that math. Run back through scalar operators, a
+   request that carries an exact form is inverted in the engine (`Mul`
+   by a constant `k`: `simplify(d / k)`; `Add`: `simplify(d - k)`; the
+   operators of `scalar_ops!` with an exact inverse). It lands as the
+   number the result evaluates to, and the result itself goes into the
+   map. A decimal entry, or one through an operator with no exact
+   inverse, lands as a number with no exact form, as today.
+3. **Carried forward on a cold path.** A lowered operator whose input
+   has an exact form computes its output's exact form in the engine
+   (`simplify` of the operator over the inputs' exact forms or numbers),
+   beside the number it computes as always. Only scalar arithmetic does:
+   `Add`, `Sub`, `Mul`, `Div`, `Negate`, `Pow` by an integer. Any other
+   operator drops it. The check is one test of the map's emptiness per
+   tick, so a document where no one types an exact number pays nothing:
+   no cells, no instructions, no engine calls (perf counts unchanged).
+4. **Shown as its math.** Where a lowered math's number is shown (its
+   text and LaTeX, a math input's box), the view shows the exact form if
+   the cell has one, through ADR 0139's `symbolic_text` path. A
+   `<number>` shows its number, as on the current core, where a number of
+   a math is its decimal.
+5. **Saved.** A touched cell with an exact form is saved with it, as
+   ADR 0139 saves a symbolic number under kind `"s"`: its number and its
+   math. It is restored to both.
+6. **Not a symbolic number.** The map's handles are never a cell's value,
+   so ADR 0139's rule stands: no arithmetic result carries a payload, and
+   a symbolic number is still NaN to what computes.
+
+## Consequences
+
+- The six #4371/#4353 cases need (2) through (4). A point's coordinate
+  written as a product (`x="2$f"`), typed, is (2) through a coordinate.
+  Dragged, it writes a decimal, since a drag's request carries no exact
+  form.
+- The map is cleared with the cells on a rebuild. A structural change
+  keeps a surviving cell's entry, as it keeps its value.
+- Open: whether an exact form survives a write of the same number by
+  another way (a drag landing on 2.5). This decision drops it, since the
+  number was written otherwise.
+
+## Considered options
+
+- Store the exact form as an ADR 0139 symbolic number in the cell itself.
+  Rejected: the cell would be NaN to every operator and reader that
+  computes with it. Making each of them evaluate a payload would put the
+  engine in the hot path of every scalar operator.
+- Stop lowering a math once a reader may type into it (a math cell, ADR
+  0005's other branch). Rejected: the choice is made at build time from
+  leaf kinds, and a math cell inverts only by template matching. `2$a`
+  set to `5` is no match, and its readers would lose lowered arithmetic.

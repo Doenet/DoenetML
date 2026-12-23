@@ -57,6 +57,33 @@ component! {
     machinery: FunctionIterates,
 }
 
+/// The count prop of the list a `<functionIterates>`' prop at `position`
+/// holds, by position: `numItems` for its `iterates` (its default prop,
+/// `None`), `numItemsWithInitial` for its `allIteratesWithInitial`; None
+/// for any other prop or type. A list of these whose count is a cell is a
+/// capped list's collection (ADR 0129, amended; CORE-REQUESTS row 176).
+pub(crate) fn iterates_count(
+    ty: crate::components::ComponentType,
+    position: Option<usize>,
+) -> Option<usize> {
+    if ty.def().machinery != Some(crate::components::Machinery::FunctionIterates) {
+        return None;
+    }
+    let at = Props::AT;
+    match position {
+        None => Some(at.numItems),
+        Some(p) if p == at.iterates => Some(at.numItems),
+        Some(p) if p == at.allIteratesWithInitial => Some(at.numItemsWithInitial),
+        _ => None,
+    }
+}
+
+/// Whether `numIterates` is written as a number: the iterates are then
+/// spliced as that many entries where listed, not a live collection.
+pub(crate) fn count_written(text: Option<&str>) -> bool {
+    text.is_some_and(|t| t.trim().parse::<f64>().is_ok())
+}
+
 // One initial entry for each of the `MAX_TUPLE` an iterate holds.
 const _: () = assert!(
     Props::AT.initialEntry8 - Props::AT.initialEntry1 + 1 == crate::components::MAX_TUPLE,

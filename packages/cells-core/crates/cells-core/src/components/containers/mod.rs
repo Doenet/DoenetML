@@ -235,7 +235,9 @@ pub mod document {
 }
 
 pub(crate) mod short_description {
+    use crate::compile::api::*;
     use crate::components::define::*;
+    use crate::error::Result;
 
     component! {
         /// `<shortDescription>`: the accessible description of its parent
@@ -243,15 +245,34 @@ pub(crate) mod short_description {
         /// reference reads, as a label's is (ADR 0075):
         /// `$g.shortDescription` is that text.
         tags: ["shortDescription"],
-        flags: [container, copyable],
+        flags: [container, copyable, read_by_view],
         renders: Never,
         reads_as: Text,
         structure: Transparent,
         default_prop: value,
         props {
-            value: by_planner { text },
+            // What its parent's accessible name is, which the view reads.
+            value: by_planner { text, rendered },
         }
-        planner: Plan(crate::components::containers::label::plan),
+        planner: Plan(plan),
+    }
+
+    /// Its value: one literal text a given value, as a label's; else its
+    /// children as text, as the current core writes them (CORE-REQUESTS row
+    /// 181): an `<m>`, a referenced math and a referenced function as their
+    /// text (`x²`), a blank as one; else as they show.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        if ctx.sole_literal_text().is_some() {
+            return crate::components::containers::label::plan(ctx);
+        }
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let value = match ctx.children_as_text(&mut wiring, false)? {
+            Some(source) => Some(source),
+            None => ctx.children_shown(&mut wiring)?,
+        };
+        let value = value.map_or_else(Wire::absent, Wire::from);
+        wiring.set_planned(Planned { value });
+        Ok(wiring)
     }
 }
 

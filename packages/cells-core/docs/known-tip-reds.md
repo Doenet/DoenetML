@@ -22,6 +22,7 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
+| `doenetml-core` `test/bridgeAsView.test.ts` "labels a component by its name": `"the Second"` where `"the second"` is expected. `labelIsName` keeps each word's case (INHERITANCE-1.9, #3621), and the JavaScript core's lowercasing is the divergence #3636. The expectation is the prototype team's to update ([#4042 comment](https://github.com/Doenet/DoenetML/pull/4042#issuecomment-8007326227)) | e5531971b | prototype team | decided (INHERITANCE-1.9) | 2026-12-23 20:30, 900235223 |
 | `principles/copies.md` "a copy of a name in a case is made again from that case after a reload": the refusal is lifted, but after step 1 (typeMath) it shows `m: [7] m: [7]`, expected `m: [1] m: [7]` | fe6d97f42 | stream 21 | routed | 2026-12-23 18:50, 28cae2274 |
 | `principles/visibility.test.ts` under exam flags, for `copies.md` "a copy of a name in a case…" and both "a copy made as its source's case changes…" cases: "2 branches of a `<conditionalContent>` at once (at most 1)" | fe6d97f42 | stream 21 | routed | 2026-12-23 18:50, 28cae2274 |
 | `principles/diagnostics.md` "a collect from a case not made is an info that follows the case" and `tags/collect.md` "a graph in a case is collected while the case is shown": `cells-unsupported`, a `<section>` (a `<graph>`) in a branch interface, at the conditional | fe6d97f42 | stream 21 | routed | 2026-12-23 18:50, 28cae2274 |
