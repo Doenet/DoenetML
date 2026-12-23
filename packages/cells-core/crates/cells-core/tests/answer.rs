@@ -1581,3 +1581,19 @@ fn a_boolean_answer_with_a_when_in_its_award_is_graded_by_it() {
     doc.submit(b);
     assert_eq!(common::text(&doc, "p"), "1");
 }
+
+/// A `forAnswer` naming what isn't an answer is a warning at the
+/// attribute, and the input is for no answer (#3686).
+#[test]
+fn a_for_answer_naming_no_answer_is_a_warning() {
+    let doc = load(
+        r#"<mathInput name="mi" forAnswer="$m"/><math name="m">x</math><answer name="a">x</answer>"#,
+    )
+    .unwrap();
+    let w = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "doenet-w0270")
+        .expect("the warning");
+    assert_eq!(w.attribute.as_deref(), Some("forAnswer"));
+}
