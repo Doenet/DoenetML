@@ -32,8 +32,8 @@ pub(crate) struct Defined {
     /// the graph's components: what a refused load-time choice names
     /// (ADR 0037).
     pub(crate) written_by: FxMap<GraphNode, u32>,
-    /// Per symbolic template, whether it is a `<matrix>`'s, whose inverse
-    /// writes its entries (ADR 0060).
+    /// Per symbolic template, whether its inverse writes its leaves: a
+    /// `<matrix>`'s (ADR 0060), a `<math>`'s (CORE-REQUESTS row 77).
     matrix_templates: Vec<bool>,
 }
 
@@ -148,11 +148,7 @@ pub(crate) fn define(
         essential: Vec::new(),
         live: Vec::new(),
         written_by: FxMap::default(),
-        matrix_templates: g
-            .templates
-            .iter()
-            .map(|op| matches!(op.post, crate::program::Post::Matrix { .. }))
-            .collect(),
+        matrix_templates: g.templates.iter().map(|op| op.writes_through()).collect(),
     };
     d.orient(g);
     d.prefill_rule(g, c)?;

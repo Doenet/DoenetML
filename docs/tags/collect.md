@@ -479,11 +479,9 @@ expect:
 expectedFailures:
   cells:
     ref: "#3849"
-    reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry has no styleNumber"
+    reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry reads its source's styleNumber, not the collect's"
     fails:
       - "after the load: shows"
-      - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
-      - 'after the load: unexpected error cells-unknown-prop at "$c[4].styleNumber"'
 ```
 
 ### collect.max-number: `maxNumber` keeps the first that many

@@ -170,7 +170,19 @@ async function createCore(
     // core's does.
     let onSubmission = false;
     let saved: SavedState | undefined;
-    if (savedState) {
+    if (savedState && isCellsReport(savedState)) {
+        // A cells viewer's report (the cells worker's `stateReport`), as a
+        // host stores it: the core API's saved state, with the attempt's
+        // names beside it.
+        saved = {
+            data_format_version: savedState.data_format_version,
+            coreKind: savedState.coreKind,
+            release: savedState.release,
+            variantIndex: savedState.variantIndex,
+            state: savedState.state,
+        } as SavedState;
+        variantIndex = savedState.variantIndex;
+    } else if (savedState) {
         if (typeof savedState.coreState !== "string") {
             throw Error("The saved state has no `coreState` string.");
         }
@@ -912,6 +924,30 @@ function toHeadlessFlatDast({
         children: children as HeadlessFlatDast["children"],
         elements: list,
     };
+}
+
+/**
+ * Whether `saved` is a cells viewer's state report (the cells worker's
+ * `stateReport`, as a host stores it): the core's state under `state`, with
+ * its format, release and variant, where this core's own `serializeState`
+ * writes `coreState` and `coreInfo`.
+ */
+export function isCellsReport(saved: unknown): saved is {
+    data_format_version: string;
+    coreKind: "cells";
+    release: string;
+    variantIndex: number;
+    state: string;
+} {
+    if (typeof saved !== "object" || saved === null) return false;
+    const s = saved as Record<string, unknown>;
+    return (
+        s.coreKind === "cells" &&
+        typeof s.state === "string" &&
+        typeof s.release === "string" &&
+        typeof s.data_format_version === "string" &&
+        Number.isInteger(s.variantIndex)
+    );
 }
 
 function readCoreInfo(coreInfo: unknown): CellsCoreInfo {

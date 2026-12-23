@@ -190,6 +190,25 @@ impl<'a> PlanCtx<'_, 'a> {
                 },
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(t, e, k).component_type;
+                    // One whose items show separated (a `<lorem>`): their
+                    // texts so joined, its `text` (CORE-REQUESTS row 79).
+                    if ty.def().default_prop.is_none()
+                        && matches!(
+                            ty.text_kind(),
+                            Some(crate::components::TextKind::Separated(_))
+                        )
+                        && let Some(sel) = ty.resolve_prop("text")
+                    {
+                        let p = self.p.ar.push_ref(RefPlan::made(
+                            0,
+                            vec![Step::Elem(k)],
+                            Some(crate::compile::ir::RefProp::of(ty, sel)),
+                            RefDisplay::Spelled("(a child)".into()),
+                        ));
+                        let source = self.joined_ref(wiring, p);
+                        parts.push(wiring.hidden(source));
+                        continue;
+                    }
                     // One with no value of its own as it shows in text:
                     // an `<em>` its children's text, a `<q>` that between
                     // its quotes (a choice of `dark <em>blue</em>` is
@@ -1235,7 +1254,9 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The element's content read as math: its one element child's value
     /// when that is all it holds, else its text and references as math
-    /// text. None when it holds nothing, or what it holds is no math.
+    /// text. None when it holds nothing, what it holds is no math, or it
+    /// is one reference to a text, which a cell draws and no math reads
+    /// (`$ci.choiceTexts`, CORE-REQUESTS row 121).
     pub(crate) fn content_math(&mut self, nodes: &[NodeId]) -> Option<ExprId> {
         let children = self.elem().children.clone();
         let mut elems = children.iter().filter_map(|c| match c {
@@ -1245,12 +1266,12 @@ impl<'a> PlanCtx<'_, 'a> {
         // White space around the one element is no content (a cell's
         // `<mathInput/>` on a line of its own).
         let d = self.p.rd.dast;
-        let content = children
+        let content: Vec<&Child> = children
             .iter()
             .filter(|c| !matches!(c, Child::Text(s) if d.strings.get(*s).trim().is_empty()))
-            .count();
+            .collect();
         if let (Some(k), None) = (elems.next(), elems.next())
-            && content == 1
+            && content.len() == 1
         {
             let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
             ty.def().default_prop?;
@@ -1268,6 +1289,24 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let scope = self.scope_for(nodes);
+        if let [Child::Macro(id)] = content[..] {
+            let (t, node) = (self.t, self.p.rd.ref_children(self.t)[id.index()].node);
+            // Planned to read its type only, and let go.
+            let n = self.p.ar.refs.len();
+            let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node).ok()?;
+            // A text, or a list of texts, by the type its path gives.
+            let text = match self.p.rd.ref_type(&self.p.ar, t, p) {
+                crate::compile::read::Typed::Is(crate::components::PropType::ListOf(ty)) => {
+                    crate::components::PropType::Is(ty).value_kind() == Some(ValueKind::Text)
+                }
+                crate::compile::read::Typed::Is(ty) => ty.value_kind() == Some(ValueKind::Text),
+                _ => false,
+            };
+            self.p.ar.truncate_refs(n);
+            if text {
+                return None;
+            }
+        }
         self.p
             .rd
             .plan_math(&mut self.p.ar, self.t, scope, nodes)
@@ -1805,6 +1844,12 @@ impl<'a> PlanCtx<'_, 'a> {
             }
         }
         found.map(str::to_string)
+    }
+
+    /// Whether the element extends or copies a referent, whose props it
+    /// takes where it writes none of its own.
+    pub(crate) fn extends(&self) -> bool {
+        self.elem().extend.is_some()
     }
 
     /// The reference the element extends, as written, when it is an
@@ -2527,6 +2572,32 @@ impl PlanCtx<'_, '_> {
             let ty = row.component_type;
             if ty.structure_kind().is_none() {
                 return Some(ty);
+            }
+            (t, e) = (at, ae);
+        }
+        None
+    }
+
+    /// Attribute `name` as written on the element's nearest ancestor that
+    /// is no structure (its parent as the current core expands it, as
+    /// [`Self::enclosing_type`]), when that ancestor's type `which`
+    /// accepts and it writes the attribute: `Some(Some(text))` for a
+    /// literal, `Some(None)` for anything else. Presentation as written
+    /// (ADR 0089); a dependency in the tree (ADR 0050).
+    pub(crate) fn enclosing_attr(
+        &self,
+        which: impl Fn(ComponentType) -> bool,
+        name: &str,
+    ) -> Option<Option<String>> {
+        let (mut t, mut e) = (self.t, self.e);
+        while let Some((at, ae, row)) = self.p.rd.enclosing_row(t, e) {
+            let ty = row.component_type;
+            if ty.structure_kind().is_none() {
+                if !which(ty) || row.node == NodeId::NONE {
+                    return None;
+                }
+                let a = self.p.rd.dast.attr_peek(row.node, name)?;
+                return Some(self.p.rd.attr_text(a));
             }
             (t, e) = (at, ae);
         }

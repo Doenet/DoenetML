@@ -126,49 +126,24 @@ for each of its values, in their order, so `target="$wanted"` gives a position f
 name: one position for each target
 doenetML: <list type="text" name="wanted">Cal Ann Eve</list><p><indexOf type="text" target="$wanted">Ann Bob Cal Dee</indexOf></p><p><indexOf target="3 1">1 3 5</indexOf></p>
 expect: { shows: "Cal, Ann, Eve 3, 1, 0 2, 1" }
-expectedFailures:
-    cells:
-        ref: "#3984"
-        reason: "a list target is an arity error: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf type=\"text\" target=\"$wanted\">Ann Bob Cal Dee</indexOf>"'
 ```
 
 ```yaml case
 name: a target written with a space is two targets, and a text referenced is one
 doenetML: <setup><text name="w">New York</text></setup><p><indexOf type="text" target="New York"><text>Boston</text><text>New York</text></indexOf> <indexOf type="text" target="$w"><text>Boston</text><text>New York</text></indexOf></p>
 expect: { shows: "0, 0 2" }
-expectedFailures:
-    cells:
-        ref: "#3984"
-        reason: "a literal list of targets gives one index: New York is found, at 2"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: an empty list of targets gives no positions
 doenetML: <setup><list name="none"/></setup><p>a<indexOf target="$none">1 2</indexOf>b</p>
 expect: { shows: "ab" }
-expectedFailures:
-    cells:
-        ref: "#3984"
-        reason: "an empty list of targets gives one 0"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: an empty target is an empty list of targets, and gives nothing, with no diagnostic
 doenetML: <p>a<indexOf target="">1 2</indexOf>b</p>
 expect: { shows: "ab" }
-expectedFailures:
-    cells:
-        ref: "#3984"
-        reason: "an empty target gives one 0"
-        fails:
-            - "after the load: shows"
 ```
 
 ## As the document runs

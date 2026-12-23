@@ -1,6 +1,0 @@
-{
-    "reference/setup.mdx#2269ab2063": {
-        "ref": "#2983",
-        "reason": "cells-unknown-prop: component 'p' has no prop 'styleNumber'"
-    }
-}

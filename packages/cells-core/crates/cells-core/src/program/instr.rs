@@ -998,6 +998,22 @@ pub enum Post {
 }
 
 impl Post {
+    /// Whether a template with this post writes its leaves when its value
+    /// is asked for: a `<matrix>`'s writes its entries (ADR 0060), a
+    /// `<math>` of maths and references unsimplified each, by where it
+    /// stands (CORE-REQUESTS row 77), unless it is `lone`: one reference
+    /// alone, or a lowered math's made while its value is missing. After
+    /// any other post the leaves' parts are not where they stand.
+    pub fn writes_through(self, lone: bool) -> bool {
+        match self {
+            Post::Matrix { .. } => true,
+            Post::None => !lone,
+            _ => false,
+        }
+    }
+}
+
+impl Post {
     /// `h` with this applied, by `engine`.
     pub fn apply(self, engine: &mut crate::sym::Engine, h: Handle) -> Handle {
         match self {
@@ -1159,6 +1175,9 @@ impl SymKind {
                 post: Post::Matrix { .. },
                 ..
             } => u64::MAX,
+            // A `<math>` of maths and references writes each, by where it
+            // stands in the expression (CORE-REQUESTS row 77).
+            SymKind::Instantiate { post, .. } if post.writes_through(false) => u64::MAX,
             _ => 0,
         }
     }

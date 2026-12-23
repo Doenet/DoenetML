@@ -1,12 +1,4 @@
 {
-    "reference/indexOf.mdx#8ae99be990": {
-        "ref": "#3984",
-        "reason": "a list target is an arity error: an error box",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-arity-mismatch at \"<indexOf type=\\\"text\\\" target=\\\"$wanted\\\""
-        ]
-    },
     "reference/indexOf.mdx#a4d5b762d5": {
         "ref": "#4187",
         "reason": "an indexOf between index brackets is a bad index (cells-bad-index): error boxes",
@@ -15,10 +7,5 @@
             "after the load: unexpected error cells-bad-index at \"$masses[",
             "after the load: unexpected error cells-bad-index at \"$sites["
         ]
-    },
-    "reference/indexOf.mdx#e8cb098875": {
-        "ref": "#3984",
-        "reason": "a target written with a space is one target: New York is found at 2",
-        "fails": ["after the load: shows"]
     }
 }

@@ -116,15 +116,9 @@ impl Graph for Cells<'_> {
         match &self.g.defs[node.index()] {
             Def::Op(op, _) => match **op {
                 GraphOp::Spec(spec) => spec.writes(),
-                // A `<matrix>`'s template writes its entries (ADR 0060).
-                GraphOp::Template(k)
-                    if matches!(
-                        self.g.templates[k as usize].post,
-                        crate::program::Post::Matrix { .. }
-                    ) =>
-                {
-                    u64::MAX
-                }
+                // A `<matrix>`'s template writes its entries (ADR 0060), a
+                // `<math>`'s its leaves (CORE-REQUESTS row 77).
+                GraphOp::Template(k) if self.g.templates[k as usize].writes_through() => u64::MAX,
                 GraphOp::Template(_) => 0,
             },
             _ => 0,
