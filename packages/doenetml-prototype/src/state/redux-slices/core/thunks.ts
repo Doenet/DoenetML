@@ -1,4 +1,5 @@
 import * as Comlink from "comlink";
+import { cidFromText } from "@doenet/utils";
 import { createLoggingAsyncThunk } from "../../hooks";
 import type {
     CoreAction,
@@ -9,9 +10,9 @@ import type {
 import type { LocaleData } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
 import { doenetGlobalConfig } from "../../../global-config";
-import type { RootState } from "../../store";
+import type { AppDispatch, RootState } from "../../store";
 import type { CoreWorker, DoenetInstance } from "../../instance";
-import { isStaleLoad } from "../../instance";
+import { isStaleLoad, sendDiagnostics } from "../../instance";
 import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
@@ -43,6 +44,12 @@ export function enterErrorState(
     instance.host.setIsInErrorState?.(true);
 }
 
+/** The message of what made a load fail. */
+export function loadErrorMessage(error: unknown): string {
+    const message = error instanceof Error ? error.message : String(error);
+    return message || "The document could not be loaded.";
+}
+
 /**
  * A load failed: unless another load has overtaken it, mark the core as
  * failed, and tell the host, as `DoenetViewer` does, that this load will
@@ -52,16 +59,35 @@ export function enterErrorState(
  * core cannot load the same way, since a host that waits for each
  * document to start (`@doenet/standalone`'s boot slots) waits for either
  * `initializedCallback` or this.
+ *
+ * The host's diagnostics are replaced too, with none, of the source that
+ * failed (#3998): the editor replaces its list only when called, and would
+ * otherwise keep the previous source's, at that source's positions.
+ * `DocViewer` sends none on a failed load; a document with errors is not
+ * one, since it loads with them. Its structure is not sent, as `DocViewer`
+ * does not: there is none, so the editor's save after "Update" is skipped.
  */
 export function failLoad(
     dispatch: (action: unknown) => unknown,
     instance: DoenetInstance,
     generation?: number,
+    /** What failed, shown in place of the document. */
+    error?: unknown,
 ) {
     if (isStaleLoad(instance, generation)) return;
     enterErrorState(dispatch, instance);
+    if (error !== undefined) {
+        dispatch(_coreReducerActions._setLoadError(loadErrorMessage(error)));
+    }
     if (instance.startFailureReportedFor === instance.loadGeneration) return;
     instance.startFailureReportedFor = instance.loadGeneration;
+    if (instance.loadSource !== undefined) {
+        try {
+            sendDiagnostics(instance, [], instance.loadSource);
+        } catch (e) {
+            console.warn("Error in the host's setDiagnosticsCallback", e);
+        }
+    }
     const { activityId, docId } = instance.host;
     instance.host.coreStartFailedCallback?.({ activityId, docId });
 }
@@ -75,6 +101,7 @@ export function leaveErrorState(
 ) {
     if (!selfSelector(state).inErrorState) return;
     dispatch(_coreReducerActions._setInErrorState(false));
+    dispatch(_coreReducerActions._setLoadError(null));
     instance.host.setIsInErrorState?.(false);
 }
 
@@ -154,12 +181,18 @@ export const coreThunks = {
             }
 
             try {
-                await worker.initialize({ flags, ...attempt });
-                await worker.setStateReporter(
-                    Comlink.proxy((report: ScoreAndStateReport) =>
-                        reportScoreAndState(instance.host, report),
-                    ),
+                // Each state carries the hash of the source it was saved for
+                // (`cid`), inside the state, as the JavaScript core's does: a
+                // host keeps the state opaquely, and `SPLICE.getState`'s
+                // answer is restored only for the same source
+                // (`../../../splice-get-state`).
+                const report = cidStamper(
+                    (stamped: ScoreAndStateReport) =>
+                        reportScoreAndState(instance.host, stamped),
+                    instance.loadSource ?? "",
                 );
+                await worker.initialize({ flags, ...attempt });
+                await worker.setStateReporter(Comlink.proxy(report));
                 await worker.setEventSender(
                     Comlink.proxy((event: unknown) =>
                         sendEvent(instance.host, event),
@@ -171,7 +204,7 @@ export const coreThunks = {
                     ),
                 );
             } catch (e) {
-                failLoad(dispatch, instance, generation);
+                failLoad(dispatch, instance, generation, e);
                 console.warn("Error while setting flags", e);
             }
         },
@@ -210,9 +243,9 @@ export const coreThunks = {
             try {
                 flatDast = await worker.returnDast();
             } catch (e) {
-                failLoad(dispatch, instance, generation);
+                failLoad(dispatch, instance, generation, e);
                 if (!isStaleLoad(instance, generation)) {
-                    console.warn("Error while retrieving DAST", e);
+                    console.error("Error while retrieving DAST", e);
                 }
                 return;
             }
@@ -255,12 +288,8 @@ export const coreThunks = {
             const loadedSource = source ?? getState().dast.source;
             // Always, `[]` too: the editor replaces its list with each call,
             // and shows its summary once it has had one.
-            instance.diagnosticsSent = {
-                json: JSON.stringify(diagnostics),
-                source: loadedSource,
-            };
             try {
-                host.setDiagnosticsCallback?.(diagnostics, loadedSource);
+                sendDiagnostics(instance, diagnostics, loadedSource);
             } catch (e) {
                 console.warn("Error in the host's setDiagnosticsCallback", e);
             }
@@ -285,20 +314,40 @@ export const coreThunks = {
             });
         },
     ),
-    dispatchAction: createLoggingAsyncThunk(
-        "core/dispatchAction",
-        async (action: CoreAction, { dispatch, extra: instance }) => {
+    /**
+     * Send a renderer's action to the core and put the updates it caused in
+     * the store. A plain thunk, not an async thunk: an async thunk's
+     * `pending` and `fulfilled` change nothing here but are each a store
+     * update every rendered element's selector runs on, which on a page of
+     * 6,000 elements cost 3 ms apiece, twice a keystroke (criterion 6,
+     * #2862). Like the async thunk, it never rejects: a failure is logged.
+     */
+    dispatchAction:
+        (action: CoreAction) =>
+        async (
+            dispatch: AppDispatch,
+            _getState: () => RootState,
+            instance: DoenetInstance,
+        ): Promise<void> => {
             const worker = instance.worker;
             if (worker == null) {
-                throw new Error("No worker loaded");
+                console.warn(new Error("No worker loaded"));
+                return;
             }
 
             try {
                 // The worker returns the updates the action caused.
                 const updates = await worker.dispatchAction(action);
-                dispatch(
-                    _dastReducerActions.processElementUpdates(updates.payload),
-                );
+                // An action that changed nothing on screen (an Enter that
+                // committed what the core already had) is no store update:
+                // every rendered element's selector would run for nothing.
+                if (Object.keys(updates.payload).length > 0) {
+                    dispatch(
+                        _dastReducerActions.processElementUpdates(
+                            updates.payload,
+                        ),
+                    );
+                }
             } catch (e) {
                 enterErrorState(dispatch, instance);
                 console.warn("Error while dispatching action", e);
@@ -306,7 +355,6 @@ export const coreThunks = {
             }
             await refreshDiagnostics(instance, worker);
         },
-    ),
 };
 
 /**
@@ -369,6 +417,51 @@ async function refreshDiagnostics(
     if (isStaleLoad(instance, generation) || !sent) return;
     const json = JSON.stringify(diagnostics);
     if (json === sent.json) return;
-    instance.diagnosticsSent = { json, source: sent.source };
-    instance.host.setDiagnosticsCallback?.(diagnostics, sent.source);
+    sendDiagnostics(instance, diagnostics, sent.source);
+}
+
+/** `report` with `cid` inside its state. */
+function withCid(
+    report: ScoreAndStateReport,
+    cid: string,
+): ScoreAndStateReport {
+    const state = report.state as unknown;
+    if (state == null || typeof state !== "object") return report;
+    return { ...report, state: { ...state, cid } } as ScoreAndStateReport;
+}
+
+/**
+ * A reporter that hands `send` each report with the `cid` of `source`
+ * inside its state: at once once the `cid` is known (it is by the first
+ * report, in practice, being started before the worker initializes), and
+ * until then in order, as each lands. A report with no state object to
+ * stamp goes at once.
+ */
+function cidStamper(
+    send: (report: ScoreAndStateReport) => void,
+    source: string,
+): (report: ScoreAndStateReport) => void {
+    let cid: string | undefined;
+    const known = cidFromText(source).then((c) => {
+        cid = c;
+    });
+    // The last report waiting on the `cid`, or `null` once none is.
+    let pending: Promise<unknown> | null = known;
+    known.then(() => {
+        if (pending === known) pending = null;
+    });
+    return (report) => {
+        const state = report.state as unknown;
+        if (pending === null || state == null || typeof state !== "object") {
+            send(withCid(report, cid!));
+            return;
+        }
+        const queued: Promise<unknown> = pending.then(() =>
+            send(withCid(report, cid!)),
+        );
+        pending = queued;
+        queued.then(() => {
+            if (pending === queued) pending = null;
+        });
+    };
 }

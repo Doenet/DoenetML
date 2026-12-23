@@ -55,6 +55,18 @@ impl<'a> Rows<'a> {
         Rows { whole }
     }
 
+    /// Whether the item of the repeat whose body is `sub` is a record
+    /// (CHOICES-1.5), as outlining settled it.
+    pub(super) fn item_is_record(&self, sub: TemplateId) -> bool {
+        self.whole.settled().records.contains_key(&sub)
+    }
+
+    /// The items of the repeat whose body is `sub` when they are several
+    /// references' records (CHOICES-1.5), as outlining settled them.
+    pub(super) fn record_set(&self, sub: TemplateId) -> Option<&'a RecordSet> {
+        self.whole.settled().record_sets.get(&sub)
+    }
+
     // structure-pages group
     /// The `<module>` attribute that is element `e`'s content (ADR 0117):
     /// the module is an ancestor of `e`, or the copy that cloned it, so a
@@ -228,6 +240,16 @@ impl Planning<'_> {
     /// Box element `e` of template `t` where it failed, and what is under
     /// it (`Boxes::box_in_place`).
     pub(super) fn box_in_place(&mut self, t: TemplateId, e: ElemId, error: Error) {
+        // A bare `$g` copying a container is a clone written nowhere: its
+        // error is reported at the reference.
+        let row = self.rd.own_row(t, e);
+        if row.node == NodeId::NONE
+            && row.cloned
+            && let Some(p) = row.extend
+            && self.ar.refs[p.index()].node != NodeId::NONE
+        {
+            self.boxes.record(self.ar.refs[p.index()].node, &error);
+        }
         self.boxes.box_in_place(
             &self.rd.whole.settled().templates,
             &mut self.tables,

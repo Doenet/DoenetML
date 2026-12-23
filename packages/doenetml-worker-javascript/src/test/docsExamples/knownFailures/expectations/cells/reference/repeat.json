@@ -1,0 +1,38 @@
+{
+    "reference/repeat.mdx#0675558406": {
+        "ref": "#3015",
+        "reason": "a copy of an iteration holding a <p> is refused: an error box",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-uncopyable-type at \"$nameR[2].toyR[1].numR[3]\""
+        ]
+    },
+    "reference/repeat.mdx#465306cf8e": {
+        "ref": "#3015",
+        "reason": "a copy of an iteration holding a <p> is refused: an error box",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-uncopyable-type at \"$nameR[2]\""
+        ]
+    },
+    "reference/repeat.mdx#e3cc8ee8b1": {
+        "ref": "#3015, #3794",
+        "reason": "$randomPoints[$n] in a <p> is refused: an error box",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unsupported at \"$randomPoints[$n]\"",
+            "after step 1 (typeMath): shows",
+            "after step 1 (typeMath): unexpected error cells-unsupported at \"$randomPoints[$n]\""
+        ]
+    },
+    "reference/repeat.mdx#fa4317cee1": {
+        "ref": "#3794",
+        "reason": "$inputs[$n], an index from an input into a repeat read whole in a <p>, is refused: an error box",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unsupported at \"$inputs[$n]\"",
+            "after step 1 (typeMath): shows",
+            "after step 1 (typeMath): unexpected error cells-unsupported at \"$inputs[$n]\""
+        ]
+    }
+}

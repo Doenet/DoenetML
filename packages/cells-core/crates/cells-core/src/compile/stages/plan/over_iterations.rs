@@ -45,11 +45,19 @@ impl Planning<'_> {
                 self.rd
                     .plan_with_prop(&mut self.ar, t, source, count_name)?,
             );
+        let node = self.rd.own_row(t, e).node;
         for name in ["draggable", "verticesDraggable"] {
             let Some(port) = own_ty.prop_index(name) else {
                 continue;
             };
-            props[port] = if source_ty.prop_index(name).is_some() {
+            // Written on the shape itself, as a literal: its own.
+            let written = (node != NodeId::NONE)
+                .then(|| self.rd.dast.attr(node, name))
+                .flatten()
+                .filter(|&a| self.rd.attr_text(a).is_some());
+            props[port] = if written.is_some() {
+                Source::constant(f64::from(u8::from(self.rd.attr_flag(node, name))))
+            } else if source_ty.prop_index(name).is_some() {
                 Source::reference(self.rd.plan_with_prop(&mut self.ar, t, source, name)?)
             } else {
                 Source::constant(1.0)
@@ -69,14 +77,12 @@ impl Planning<'_> {
         steps.push(Step::Elem(point));
         let shown = display_of(self.rd.dast, &base);
         let mut coord = |name: &'static str| {
-            Source::reference(self.ar.push_ref(RefPlan {
-                hops: base.hops + 1,
-                steps: steps.clone(),
-                prop: RefProp::named(item_ty, name),
-                entries: Vec::new(),
-                display: RefDisplay::Spelled(format!("({shown}[i]).{name}").into()),
-                node: NodeId::NONE,
-            }))
+            Source::reference(self.ar.push_ref(RefPlan::made(
+                base.hops + 1,
+                steps.clone(),
+                RefProp::named(item_ty, name),
+                RefDisplay::Spelled(format!("({shown}[i]).{name}").into()),
+            )))
         };
         let (x, y) = (coord("x"), coord("y"));
         let mut wiring = ElemWiring::of(item_ty);
@@ -95,6 +101,9 @@ impl Planning<'_> {
             // Unconstrained and draggable (ADR 0080, ADR 0070).
             constraintUsed: Wire::constant(0.0),
             draggable: Wire::constant(1.0),
+            // A point of two coordinates (#2989).
+            z: Wire::missing(),
+            numDimensions: Wire::constant(2.0),
         });
         self.tables[sub.index()].plans[0].props = wiring.finish().0;
         Ok(())

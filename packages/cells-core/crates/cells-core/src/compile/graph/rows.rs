@@ -67,6 +67,9 @@ impl<'c> Stamp<'c> {
                         Some(h) => Def::Alias(self.slot(c, h)),
                         None => Def::Const(Some(0.0)),
                     }
+                } else if Some(pi) == row.prop_index("numDimensions") {
+                    // A point of two coordinates (#2989).
+                    Def::Const(Some(2.0))
                 } else {
                     Def::Alias(self.missing())
                 };

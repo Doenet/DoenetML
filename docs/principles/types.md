@@ -120,13 +120,6 @@ expect:
     shows: (1, 2) ⟦e0065⟧
     diagnostics:
         - { level: error, marks: <text extend="$c.center"/>, code: doenet-e0065 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a text is made from a point, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<text extend=\"$c.center\"/>"'
 ```
 
 ```yaml case
@@ -332,13 +325,6 @@ response is typed as a text).
 name: a math response and a text response, each reached by name with its own type
 doenetML: <mathInput name="mi" prefill="x"/><textInput name="ti" prefill="hi"/><answer name="a"><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend="$a.currentResponses.mi"/> <text extend="$a.currentResponses.ti"/></p>
 expect: { shows: "[x] [hi] [answer] x hi" }
-expectedFailures:
-    cells:
-        ref: "#3688"
-        reason: "a text response reached by name is typed as a math, so the text is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-value-does-not-fit at "<text extend=\"$a.currentResponses.ti\"/>"'
 ```
 
 ```yaml case
@@ -349,13 +335,6 @@ expect:
     shows: a, b [answer] ⟦e0065⟧
     diagnostics:
         - { level: error, marks: <boolean extend="$a.currentResponse"/>, code: doenet-e0065 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a text list entry in a condition is unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>$l[3]'
 ```
 
 ```yaml case
@@ -562,18 +541,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming a choice input or list entries is refused, and isResponse too (#2982)"
+        reason: "a point is not made from a response that is an entry of a point list, a missing text response shows empty, not a blank, and a number isResponse shows the blank, not NaN (#2982)"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when>$ci = dog</'
-            - 'unexpected error cells-unsupported-attribute at "<number isResponse>2$mi</number>'
-            - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award><when>true</when><'
-            - 'unexpected error cells-unsupported at "<answer name=\"a4\"><award><when>true</when><'
-            - 'unexpected error cells-unsupported at "<answer name=\"a5\"><award><when>true</when><'
-            - 'unexpected error cells-boxed-referent at "<text extend=\"$a1.submittedResponse\"/>'
-            - 'unexpected error cells-boxed-referent at "<text extend=\"$a3.submittedResponse\"/>'
-            - 'unexpected error cells-boxed-referent at "<point extend=\"$a4.submittedResponse\"/>'
-            - 'unexpected error cells-boxed-referent at "<math extend=\"$a5.submittedResponse\"/>'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'unexpected error cells-arity-mismatch at "<point extend=\"$a4.submittedResponse\"/>'
+            - "after step 5 (submit): shows"
 ```
 
 ```yaml case
@@ -698,12 +669,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <select> inside a <when> is refused, and a copy of an answer too (#3015)"
+        reason: "a <select> inside a <when> is refused, so the copy of that answer is refused with it"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$a1'
             - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when><select><'
-            - 'unexpected error cells-banned at "<answer name=\"a2\" copy=\"$a1\"/>'
+            - 'unexpected error cells-boxed-referent at "<answer name=\"a2\" copy=\"$a1\"/>'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -853,12 +824,6 @@ expectedFailures:
         reason: "componentType takes a reference, matched as the document runs"
         fails:
             - 'after the load: no error at "componentType=\"$t\""'
-    cells:
-        ref: "#3625"
-        reason: "the error is at the whole tag, not the attribute"
-        fails:
-            - 'after the load: no error at "componentType=\"$t\""'
-            - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"$t\"'
 ```
 
 ```yaml case
@@ -1056,13 +1021,6 @@ expect:
         - level: error
           marks: <tally><number>1</number><text>a</text></tally>
           code: doenet-e0076
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no error: the tally counts both"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<tally><number>1</number><text>a</text>'
 ```
 
 ---

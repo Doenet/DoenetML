@@ -5,13 +5,13 @@
 
 use serde_json::Value;
 
-use crate::document::{Child, CompIdx, Document};
+use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::ValueType;
 
 use super::elements::{Contract, Props, atom_prop_name};
-use super::graph::math_number;
+use super::graph::{insert_text_style, math_number};
 use super::read::{BLANK, Reader, children_of_type, prop_cell};
-use super::values::{format_number_decimals, group_digits, number_latex};
+use super::values::{embedded_input, format_number_decimals, group_digits, number_latex};
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
     entries
@@ -50,12 +50,16 @@ fn bool_value(r: &mut Reader<'_>, c: CompIdx, name: &str) -> Value {
 
 /// LaTeX of a value that is a number or, when the core made it one, an
 /// expression in `expr` (an operator over math; ADR 0043): the expression
-/// when its cell holds one, else the number `prop`.
+/// when its cell holds one, else the number `prop`, the blank when that is
+/// missing (VALUES-2.3: a number operator over a blank is a blank).
 fn expr_or_number_latex(r: &mut Reader<'_>, c: CompIdx, expr: &str, prop: &str) -> String {
     if let Some(cell) = prop_cell(r.doc, c, expr)
         && !r.cell(cell).is_nan()
     {
         return r.doc.math_latex(cell);
+    }
+    if r.missing(c, prop) {
+        return BLANK.into();
     }
     number_latex(r.num(c, prop))
 }
@@ -138,6 +142,22 @@ fn summary_statistics(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 /// A math, drawn inline from its LaTeX.
+/// LaTeX of what a math value's cell holds, a number or an expression
+/// written by the value's number-display settings, as a math writes its
+/// own (`math_latex`); text and blanks as `held_latex` writes them.
+fn displayed_held_latex(r: &mut Reader<'_>, c: CompIdx, cell: CellIdx) -> String {
+    let v = r.cell(cell);
+    match r.doc.value_types.get(cell.index()) {
+        Some(ValueType::Math) if !v.is_nan() => {
+            let display = r.display(c);
+            r.doc.display_latex(cell, &display)
+        }
+        Some(ValueType::Text) | Some(ValueType::Math) => r.held_latex(cell),
+        _ if !r.missing_cell(cell) && v.is_finite() => r.display(c).number_latex(v),
+        _ => r.held_latex(cell),
+    }
+}
+
 fn math_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     props([
         ("latex", r.math_latex(c).into()),
@@ -148,10 +168,33 @@ fn math_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// An operator: its value as math notation, the expression an operator
 /// over math holds (ADR 0043), else its number.
 fn operator_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    props([
-        ("latex", expr_or_number_latex(r, c, "expr", "value").into()),
-        ("renderMode", "inline".into()),
-    ])
+    // One that declares number-display settings rounds by them, as a
+    // `<math>`'s value (#4233); another writes every digit.
+    let latex = if r.doc.has_display_settings(c) {
+        r.value_latex(c)
+    } else {
+        expr_or_number_latex(r, c, "expr", "value")
+    };
+    props([("latex", latex.into()), ("renderMode", "inline".into())])
+}
+
+/// A math display's `latexTemplate` and `embeddedInputs`, when it has
+/// inputs to draw over slots of it.
+fn insert_template(template: Option<(String, Vec<u32>)>, out: &mut Props) {
+    if let Some((template, ids)) = template {
+        out.insert("latexTemplate".into(), template.into());
+        out.insert("embeddedInputs".into(), ids.into());
+    }
+}
+
+/// What a display keeps of its children: an input written in it (an
+/// `<me>`'s), or a row that holds one (an `<md>`'s).
+fn display_input_or_row(doc: &Document, k: CompIdx) -> bool {
+    embedded_input(doc, k)
+        || (doc.component_type(k).tag() == "mrow"
+            && doc
+                .children(k)
+                .any(|child| matches!(child, Child::Component(i) if embedded_input(doc, i))))
 }
 
 /// The contracts of the values and math, by tag.
@@ -177,61 +220,119 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         (
             "number",
             with(|r, c| {
-                props([
+                let mut out = props([
                     ("text", number_text(r, c).into()),
                     ("clickTarget", r.doc.click_target(c).into()),
-                ])
+                ]);
+                insert_text_style(r, c, &mut out);
+                out
             }),
         ),
         (
             "boolean",
             with(|r, c| props([("value", bool_value(r, c, "value"))])),
         ),
-        ("math", with(math_props)),
+        (
+            "math",
+            with(|r, c| {
+                let mut out = math_props(r, c);
+                insert_text_style(r, c, &mut out);
+                out
+            }),
+        ),
         // `<m>` and `<md>` are drawn from the `latex` prop alone: text as
         // written, and a component referred to as its value.
+        // An input written in it is drawn over a slot of its expression,
+        // as the current viewer draws one (`span.doenet-math-root`): the
+        // `latexTemplate` marks where, `embeddedInputs` names them, and
+        // they are its only children. `latex` is the expression with a
+        // blank in each empty one, for what draws no inputs.
         (
             "m",
-            bare_with(|r, c| {
-                props([
-                    ("latex", r.children_latex(c, " ").into()),
-                    ("renderMode", "inline".into()),
-                ])
-            }),
+            Contract {
+                props: Some(|r, c| {
+                    let mut out = props([
+                        ("latex", r.children_latex(c, " ").into()),
+                        ("renderMode", "inline".into()),
+                    ]);
+                    insert_template(r.children_template(c), &mut out);
+                    insert_text_style(r, c, &mut out);
+                    out
+                }),
+                only_children: Some(embedded_input),
+                ..Contract::default()
+            },
         ),
         (
             "md",
-            bare_with(|r, c| {
-                let rows = children_of_type(r.doc, c, "mrow").len();
-                props([
-                    ("latex", r.md_latex(c).into()),
-                    (
-                        "renderMode",
-                        if rows > 1 { "align" } else { "display" }.into(),
-                    ),
-                ])
-            }),
+            Contract {
+                // An `<me>`, one equation, is the type of an `<md>` and is
+                // sent by its own name, as the current core sends it: an
+                // exporter writes its lines as one equation, not as rows.
+                name_of: Some(|doc, c, _| (doc.written_tag(c) == Some("me")).then_some("me")),
+                // An input written in it, or in one of its rows, is drawn
+                // over a slot of the display, as in an `<m>`: its inputs,
+                // or the rows that hold them, are its only children.
+                only_children: Some(display_input_or_row),
+                no_children: false,
+                ..bare_with(|r, c| {
+                    let rows = children_of_type(r.doc, c, "mrow").len();
+                    let mut out = props([
+                        ("latex", r.md_latex(c).into()),
+                        (
+                            "renderMode",
+                            if rows > 1 { "align" } else { "display" }.into(),
+                        ),
+                    ]);
+                    insert_template(r.md_template(c), &mut out);
+                    out
+                })
+            },
+        ),
+        // A row of an `<md>` that holds an input: drawn as nothing of its
+        // own, the display typesets it, but its inputs, its only children,
+        // over their slots in the display's (`typesetByParent`, as the
+        // current core's `<mrow>`).
+        (
+            "mrow",
+            Contract {
+                props: Some(|_, _| props([("typesetByParent", true.into())])),
+                only_children: Some(embedded_input),
+                ..Contract::default()
+            },
         ),
         // A numbered equation (ADR 0044, amended): `<men>` is drawn
         // numbered by its tag; `<mdn>` as an `<md>`, its rows tagged.
         (
             "men",
-            bare_with(|r, c| {
-                props([
-                    ("latex", r.children_latex(c, " ").into()),
-                    ("renderMode", "numbered".into()),
-                    ("equationTag", r.text(c, "equationTag").into()),
-                ])
-            }),
+            Contract {
+                only_children: Some(embedded_input),
+                no_children: false,
+                ..bare_with(|r, c| {
+                    let mut out = props([
+                        ("latex", r.children_latex(c, " ").into()),
+                        ("renderMode", "numbered".into()),
+                        ("equationTag", r.text(c, "equationTag").into()),
+                    ]);
+                    insert_template(r.children_template(c), &mut out);
+                    out
+                })
+            },
         ),
         (
             "mdn",
-            bare_with(|r, c| {
-                props([
-                    ("latex", r.md_latex(c).into()),
-                    ("renderMode", "align".into()),
-                ])
-            }),
+            Contract {
+                only_children: Some(display_input_or_row),
+                no_children: false,
+                ..bare_with(|r, c| {
+                    let mut out = props([
+                        ("latex", r.md_latex(c).into()),
+                        ("renderMode", "align".into()),
+                    ]);
+                    insert_template(r.md_template(c), &mut out);
+                    out
+                })
+            },
         ),
         // A number shown as math notation.
         ("clampNumber", with(math_props)),
@@ -267,7 +368,11 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         // A part of a math, and its top operator as text (ADR 0104).
         (
             "extractMathOperator",
-            bare_with(|r, c| props([("text", r.text(c, "value").into())])),
+            bare_with(|r, c| {
+                let mut out = props([("text", r.text(c, "value").into())]);
+                insert_text_style(r, c, &mut out);
+                out
+            }),
         ),
         // A `<substitute type="text">` is a text; the other a math.
         (
@@ -305,20 +410,34 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         }
                     }
                 };
-                props([("text", text.into())])
+                let mut out = props([("text", text.into())]);
+                insert_text_style(r, c, &mut out);
+                out
             }),
         ),
         (
             "intComma",
-            with(|r, c| props([("text", group_digits(&r.num_text(c, "value")).into())])),
+            with(|r, c| {
+                let mut out = props([("text", group_digits(&r.num_text(c, "value")).into())]);
+                insert_text_style(r, c, &mut out);
+                out
+            }),
         ),
         (
             "pluralize",
-            with(|r, c| props([("text", r.text(c, "value").into())])),
+            with(|r, c| {
+                let mut out = props([("text", r.text(c, "value").into())]);
+                insert_text_style(r, c, &mut out);
+                out
+            }),
         ),
         (
             "latex",
-            bare_with(|r, c| props([("text", latex_text(r, c).into())])),
+            bare_with(|r, c| {
+                let mut out = props([("text", latex_text(r, c).into())]);
+                insert_text_style(r, c, &mut out);
+                out
+            }),
         ),
         // A math value: a text when its value holds text, else a math.
         (
@@ -354,7 +473,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         return props([("value", value.into())]);
                     }
                     props([
-                        ("latex", r.held_latex(cell).into()),
+                        ("latex", displayed_held_latex(r, c, cell).into()),
                         ("renderMode", "inline".into()),
                     ])
                 }),

@@ -1,5 +1,5 @@
-four points, then moved: cells 35 · essential 12 · constant 16 · instrs 2 · components 7
-one point: the horizontal line through it: cells 29 · essential 6 · constant 16 · instrs 2 · components 4
-points at one x: the horizontal line through their mean: cells 31 · essential 8 · constant 16 · instrs 2 · components 5
+four points, then moved: cells 38 · essential 12 · constant 19 · instrs 2 · components 7
+one point: the horizontal line through it: cells 32 · essential 6 · constant 19 · instrs 2 · components 4
+points at one x: the horizontal line through their mean: cells 34 · essential 8 · constant 19 · instrs 2 · components 5
 a polygon's vertices, and the line's points: cells 35 · essential 10 · constant 16 · instrs 3 · components 4
 no data: no line: cells 23 · essential 4 · constant 19 · instrs 0 · components 3

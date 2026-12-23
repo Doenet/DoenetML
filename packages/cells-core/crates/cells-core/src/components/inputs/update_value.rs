@@ -18,7 +18,7 @@ component! {
     /// text; hidden when something else presses it (`triggerWhen`,
     /// `triggerWith`, a click or focus on what it names, ADR 0042).
     tags: ["updateValue"],
-    flags: [warns_when_dropped],
+    flags: [warns_when_dropped, worked],
     triggers { when: triggerWhen }
     props {
         // Pressing it, or its `<triggerSet>`, requests it (`trigger`).
@@ -29,6 +29,13 @@ component! {
         hide: by_planner { rendered },
         // The target's expression, where it has one (ADR 0043).
         targetExpr: by_planner { written_by_action },
+        // Attributes read back as the current core shows them (ADR 0124).
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        labelIsName: echo("false"),
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
+        simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
     }
     attributes {
         target: Value,
@@ -45,11 +52,6 @@ component! {
     children: None,
     planner: Plan(plan),
 }
-
-/// The position of `target`: an alias of the target's value cell.
-pub const TARGET: usize = Props::AT.target;
-/// The position of `newValue`: the value it requests.
-pub const NEW_VALUE: usize = Props::AT.newValue;
 
 /// Its target and new value, read as a table's attributes are, and what
 /// presses it.
@@ -103,7 +105,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // math input's (its math cell itself, which a request writes). A
     // point, two cells, only as the tuple of them (ADR 0089), which a
     // tuple writes coordinate by coordinate.
+    // A point's coordinates as a list (`$P.xs`, #2989) take a new value
+    // as the point does, coordinate by coordinate.
     let kind = match &attrs.target {
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if ctx.ref_list_parts(*p) => {
+            Some(ValueKind::Point)
+        }
         Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx.entry_kind(&ListEntry::Ref(*p)),
         _ => None,
     };
@@ -149,6 +156,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => None,
     };
+    let choice_target = match &attrs.target {
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx
+            .reference_type(*p)
+            .ok()
+            .flatten()
+            .is_some_and(|ty| ty == ComponentType::ChoiceInput),
+        _ => false,
+    };
     let target = match attrs.target {
         Some(_) if kind == Some(ValueKind::Point) => Wire::absent(),
         target => Wire::attr(attr::target, target).unwrap_or(Wire::absent()),
@@ -160,10 +175,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let new_value = match refused {
         Some(own) => own,
+        // With no `type` written, `newValue` is read as the target's type
+        // (ACTIONS-1.3): a text target's as a text. A choice input's text
+        // is chosen, not written (#3770).
         None => new_value(
             ctx,
             attrs.newValue,
-            attrs.r#type.as_deref(),
+            attrs
+                .r#type
+                .as_deref()
+                .or((kind == Some(ValueKind::Text) && !choice_target).then_some("text")),
             target_expr.is_some().then_some(post),
             &mut wiring,
         )?,

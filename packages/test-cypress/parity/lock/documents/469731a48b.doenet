@@ -1,0 +1,2 @@
+<!-- from tags/mathInput.md:1588 -->
+<list name="l" type="math">1 2</list><mathInput name="mi">$l</mathInput><p>$mi</p>

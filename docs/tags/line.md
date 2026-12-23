@@ -222,9 +222,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: pa shows"
             - "after the load: pb shows"
-            - "after the load: $a.equation is"
-            - "after the load: $a.yIntercept is"
-            - "after the load: $a.xIntercept is"
             - "after the load: $c.coeffVar1 is"
             - "after the load: $c.coeffVar2 is"
             - "after the load: $d.coeffVar1 is"
@@ -248,13 +245,6 @@ expect:
         - { ref: $v.xIntercept, value: 3 }
         - { ref: $h.slope, value: 0 }
         - { ref: $h.yIntercept, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#2999"
-        reason: "the intercepts are unknown properties"
-        fails:
-            - "after the load: $v.xIntercept is"
-            - "after the load: $h.yIntercept is"
 ```
 
 ```yaml case
@@ -279,7 +269,6 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: q shows"
             - "after the load: $l.variables is"
-            - "after the load: $l.yIntercept is"
             - 'after the load: unexpected error cells-unknown-prop at "$l.variables"'
             - 'after the load: unexpected error cells-unknown-prop at "$l.variables[1]"'
             - 'after the load: unexpected error cells-unknown-prop at "$l.variables[2]"'
@@ -800,8 +789,6 @@ expectedFailures:
             - "after the load: xi shows"
             - "after the load: yi shows"
             - 'after the load: no warning at "through=\"(1,2) (1,2)\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.xIntercept"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.yIntercept"'
 ```
 
 ```yaml case
@@ -898,18 +885,13 @@ expect:
 expectedFailures:
     cells:
         ref: "#2999, #4102"
-        reason: "points, numDimensions, variables, the intercepts and the coefficients of the variables are unknown properties, coeff0 has the other sign, and the equation has no value"
+        reason: "numDimensions, variables, the intercepts and the coefficients of the variables are unknown properties, coeff0 has the other sign, and the equation has no value"
         fails:
-            - "after the load: pp shows"
             - "after the load: pv shows"
             - "after the load: $l.numDimensions is"
-            - "after the load: $l.equation is"
-            - "after the load: $l.xIntercept is"
-            - "after the load: $l.yIntercept is"
             - "after the load: $l.coeff0 is"
             - "after the load: $l.coeffVar1 is"
             - "after the load: $l.coeffVar2 is"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.points"'
             - 'after the load: unexpected error cells-unknown-prop at "$l.variables"'
 ```
 
@@ -1523,15 +1505,6 @@ steps:
       expect:
           references:
               - { ref: $l.yIntercept, value: -3 }
-expectedFailures:
-    cells:
-        ref: "#2999"
-        reason: "the intercepts are unknown properties"
-        fails:
-            - "after the load: $l.yIntercept is"
-            - "after step 1 (drag): $l.yIntercept is"
-            - "after step 1 (drag): $l.xIntercept is"
-            - "after step 2 (reload): $l.yIntercept is"
 ```
 
 ```yaml case

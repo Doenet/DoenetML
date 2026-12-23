@@ -1,0 +1,34 @@
+{
+    "reference/matrixInput.mdx#1a234ae335": {
+        "ref": "#3163",
+        "reason": "cells-unsupported: unsupported: a <matrixInput> prefill other than literal math"
+    },
+    "reference/matrixInput.mdx#469bcfac3b": {
+        "ref": "#3163",
+        "reason": "cells-unsupported: unsupported: a <matrixInput> prefill other than literal math"
+    },
+    "reference/matrixInput.mdx#4f45c7e893": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'A' has no prop 'matrix'"
+    },
+    "reference/matrixInput.mdx#5401b3696f": {
+        "ref": "#3163",
+        "reason": "cells-unsupported: unsupported: a <matrixInput> prefill other than literal math"
+    },
+    "reference/matrixInput.mdx#64a9d67351": {
+        "ref": "#3163",
+        "reason": "cells-unsupported: unsupported: a <matrixInput> prefill other than literal math"
+    },
+    "reference/matrixInput.mdx#69fa9c11b1": {
+        "ref": "#3163",
+        "reason": "cells-unsupported: unsupported: a <matrixInput> prefill other than literal math"
+    },
+    "reference/matrixInput.mdx#822a8178f4": {
+        "ref": "#3163",
+        "reason": "cells-unsupported: unsupported: a <matrixInput> prefill other than literal math"
+    },
+    "reference/matrixInput.mdx#be36741401": {
+        "ref": "#2996",
+        "reason": "cells-unsupported-attribute: attribute 'splitSymbols' is not supported on <matrixInput> in this core: nothing reads it, so the tag is made without it"
+    }
+}

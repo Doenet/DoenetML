@@ -1,0 +1,23 @@
+<atom name="oxygen" symbol="O"/>
+
+<p><c>atomicNumber</c> = $oxygen.atomicNumber</p>
+<p><c>symbol</c> = $oxygen.symbol</p>
+<p><c>name</c> = $oxygen.name</p>
+<p><c>group</c> = $oxygen.group</p>
+<p><c>atomicMass</c> = $oxygen.atomicMass</p>
+<p><c>phaseAtSTP</c> = $oxygen.phaseAtSTP</p>
+<p><c>chargeOfCommonIon</c> = $oxygen.chargeOfCommonIon</p>
+<p><c>metalCategory</c> = $oxygen.metalCategory</p>
+<p><c>groupName</c> = $oxygen.groupName</p>
+<p><c>period</c> = $oxygen.period</p>
+<p><c>ionizationEnergy</c> = $oxygen.ionizationEnergy</p>
+<p><c>meltingPoint</c> = $oxygen.meltingPoint</p>
+<p><c>boilingPoint</c> = $oxygen.boilingPoint</p>
+<p><c>atomicRadius</c> = $oxygen.atomicRadius</p>
+<p><c>density</c> = $oxygen.density</p>
+<p><c>electronegativity</c> = $oxygen.electronegativity</p>
+<p><c>electronConfiguration</c> = $oxygen.electronConfiguration</p>
+<p><c>orbitalDiagram</c> = </p>
+      <p>$oxygen.orbitalDiagram</p>
+<p><c>math</c> = $oxygen.math</p>
+<p><c>latex</c> = $oxygen.latex</p>

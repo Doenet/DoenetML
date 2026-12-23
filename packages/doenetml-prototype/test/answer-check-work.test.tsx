@@ -160,12 +160,15 @@ function button(id: string) {
     return found!;
 }
 
-/** What a sighted reader sees on the button. */
-const shown = (b: HTMLButtonElement) =>
-    b
+/** What a sighted reader sees on the button: its text, not the tooltips
+ * (`<title>`) of its icons. */
+const shown = (b: HTMLButtonElement) => {
+    const seen = b
         .querySelector('[aria-hidden="true"]')!
-        .textContent!.replace(/\s+/g, " ")
-        .trim();
+        .cloneNode(true) as Element;
+    seen.querySelectorAll("title").forEach((t) => t.remove());
+    return seen.textContent!.replace(/\s+/g, " ").trim();
+};
 /** What a screen reader is told as the button changes. */
 const announced = (b: HTMLButtonElement) =>
     b.querySelector('[aria-live="polite"]')!.textContent;
@@ -240,7 +243,7 @@ describe("an answer's check-work button", () => {
         expect(b.className).toBe("check-work check-work-unvalidated");
         await act(async () => {
             field.dispatchEvent(
-                new KeyboardEvent("keyup", { key: "Enter", bubbles: true }),
+                new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
             );
         });
         expect(b.className).toBe("check-work check-work-correct");
@@ -333,7 +336,7 @@ function waitingStore() {
         store: {
             getState: () => ({
                 global: { renderingOnServer: false },
-                dast: { elements: [] },
+                dast: { flatDastRoot: { elements: [] } },
             }),
             subscribe: () => () => {},
             dispatch: () =>
@@ -345,6 +348,28 @@ function waitingStore() {
 }
 
 describe("the check-work button without a core", () => {
+    test("is not drawn when the document submits each entry itself", () => {
+        const { store: s } = waitingStore();
+        const draw = (props: Record<string, unknown>) =>
+            act(() =>
+                root.render(
+                    <Provider store={s}>
+                        <Answer
+                            node={answerNode(props)}
+                            htmlId="ans"
+                            ancestors=""
+                        />
+                    </Provider>,
+                ),
+            );
+        draw({ showCheckWork: false });
+        expect(container.querySelector("#ans")).not.toBeNull();
+        expect(container.querySelector("#ans_button")).toBeNull();
+        // A core that doesn't say shows it.
+        draw({});
+        expect(shown(button("ans_button"))).toBe("Check Work");
+    });
+
     test("says the response was saved, not how it did, when correctness is hidden", () => {
         const { store: s } = waitingStore();
         const draw = (props: Record<string, unknown>) =>

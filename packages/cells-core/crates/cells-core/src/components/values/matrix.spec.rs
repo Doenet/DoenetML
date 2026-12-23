@@ -66,6 +66,8 @@ spec! {
                   <mathInput name="i" prefill="1"/><mathInput name="j" prefill="2"/>
                   <math name="e">$A[$i][$j]</math>
                   <mathInput name="w" bindValueTo="$A[2][1]"/>"#;
+        // An index from an input can name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
         expect { "e.expr" = "b" }
         request { "w.expr" = "z" }
         expect { "A.expr" = "[[a, b], [z, d]]" }
@@ -91,5 +93,39 @@ spec! {
         doenet r#"<matrix name="M"><row>1 2</row><math>5</math></matrix><number name="c">$M.numColumns</number>"#;
         diagnostics["doenet-w0194"]
         expect { "c.value" = 2 }
+    }
+
+    // A `<cell>` in a row is one entry, as in a tabular's row (#3241).
+    case "a row of cells" {
+        doenet r#"<matrix name="A"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>x</cell></row></matrix>"#;
+        expect { "A.expr" = "[[1, 2], [3, x]]", "A.matrixSize" = [2, 2] }
+    }
+
+    // LISTS-1.3: a matrix has no coordinates, and its row is a vector
+    // (NAMES-1.3), which equals a vector and not an interval (#3241).
+    case "no coordinates, and a row is a vector" {
+        doenet r#"<matrix name="A"><row>1 2</row><row>3 4</row></matrix>
+                  <math name="i" createIntervals>(1,2)</math>
+                  <boolean name="v">$A[1] = ⟨1,2⟩</boolean><boolean name="n">$A[1] = $i</boolean>
+                  <p>$A.x</p>"#;
+        diagnostics["cells-unknown-prop"]
+        expect { "v.value" = 1, "n.value" = 0 }
+    }
+
+    // An entry read as a number is its value, not the engine's handle
+    // (#3326).
+    case "an entry in arithmetic is its number" {
+        doenet r#"<matrix name="A"><row>3 -1</row><row>1 2</row></matrix>
+                  <number name="n">2$A[1][1]</number><point name="P" x="$A[2][1]+1" y="2$A[1][2]"/>"#;
+        expect { "n.value" = 6, "P.x" = 2, "P.y" = -2 }
+    }
+
+    // `<point>$A$P</point>`: the pair a column (#3326).
+    case "a matrix times a point" {
+        doenet r#"<matrix name="A"><row>3 -1</row><row>1 2</row></matrix>
+                  <point name="P">(1,2)</point><point name="Q">$A$P</point>
+                  <point name="R">$A(1,0) + (1,1)</point>"#;
+        diagnostics["cells-request-reaches-its-source-twice", "cells-request-reaches-its-source-twice", "cells-request-reaches-its-source-twice", "cells-request-reaches-its-source-twice"]
+        expect { "Q.x" = 1, "Q.y" = 5, "R.x" = 4, "R.y" = 2 }
     }
 }

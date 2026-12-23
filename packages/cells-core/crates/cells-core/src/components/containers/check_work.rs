@@ -248,7 +248,7 @@ pub(crate) fn submit_all(view: &ActionView<'_>, left: usize, count: usize) -> Ve
         // pretzel's.
         let just = match view.type_of(a).scored() {
             Some(crate::components::Scored::Item { just_submitted, .. }) => just_submitted,
-            _ => answer::JUST_SUBMITTED,
+            _ => answer::Props::AT.justSubmitted,
         };
         if view.value_of(a, just) == 1.0 {
             continue;
@@ -260,10 +260,8 @@ pub(crate) fn submit_all(view: &ActionView<'_>, left: usize, count: usize) -> Ve
 }
 
 /// The attributes a renderer reads of a container with check work: how it
-/// shows its answers' correctness, and its button's labels.
-const PRESENTATION: [&str; 5] = [
-    "showCorrectness",
-    "colorCorrectness",
+/// colors its answers' inputs, and its button's labels.
+const PRESENTATION: [&str; 3] = [
     "colorAnswersSeparately",
     "submitLabel",
     "submitLabelNoCorrectness",
@@ -271,7 +269,7 @@ const PRESENTATION: [&str; 5] = [
 
 /// A paragraph, block or list's own: its scoring and check work.
 macro_rules! scored_container {
-    ($(#[$doc:meta])* $module:ident: { $($rows:tt)* } $({ $($props:tt)* })?) => {
+    ($(#[$doc:meta])* $module:ident: { $($rows:tt)* } $({ $($props:tt)* })? $(text: $text:ident)?) => {
         pub(crate) mod $module {
             use super::*;
 
@@ -285,7 +283,9 @@ macro_rules! scored_container {
                     creditAchieved: aggregate(Credit, ScoredItems) { score },
                     percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
                     creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems),
-                    weight: by_planner,
+                    // The weight it carries, as a section's (#3703).
+                    weight: aggregate(CarriedWeight, ScoredItems),
+                    weightWritten: by_planner { private },
                     aggregateScores: by_planner { boolean },
                     sectionWideCheckWork: by_planner { boolean },
                     numSubmissions: by_planner { written_by_action, read_by_action, rendered },
@@ -295,11 +295,16 @@ macro_rules! scored_container {
                     createSubmitAllButton: by_planner { rendered, boolean },
                     justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
                     creditAchievedForCheckWork: by_planner { rendered },
+                    // Whether the answers in it show correctness and color
+                    // their inputs (answer.show-correctness,
+                    // answer.color-correctness): its own, else its
+                    // container's (INHERITANCE-1.5).
+                    showCorrectness: by_planner { boolean },
+                    colorCorrectness: by_planner { boolean },
+                    colorCorrectnessWritten: by_planner { private, boolean },
                     $($($props)*)?
                 }
                 presentation {
-                    showCorrectness,
-                    colorCorrectness,
                     colorAnswersSeparately,
                     submitLabel,
                     submitLabelNoCorrectness,
@@ -309,6 +314,8 @@ macro_rules! scored_container {
                     aggregateScores: LiteralFlag,
                     sectionWideCheckWork: OptFlag,
                     maxNumAttempts: Value,
+                    showCorrectness: OptFlag,
+                    colorCorrectness: OptFlag,
                 }
                 actions { submitAllAnswers: submit_all }
                 planner: Plan(plan),
@@ -336,11 +343,25 @@ macro_rules! scored_container {
                     attrs.sectionWideCheckWork,
                     attrs.maxNumAttempts,
                 );
+                let correctness = ctx.correctness(
+                    (attrs.showCorrectness, attrs.colorCorrectness),
+                    (at.showCorrectness, at.colorCorrectnessWritten),
+                );
                 let aggregate = aggregates(ctx.component_type().tag(), attrs.aggregateScores, false, w.literal)?;
                 warn_unused_weight(ctx, aggregate);
+                $(let text = super::$text(ctx, &mut wiring)?;)?
                 wiring.set_planned(Planned {
-                    weight: attrs.weight.map_or(Wire::constant(1.0), Wire::from),
+                    $(text: { let _ = stringify!($text); text },)?
+                    // One that does not aggregate carries no weight.
+                    weightWritten: if aggregate {
+                        attrs.weight.map_or(Wire::constant(1.0), Wire::from)
+                    } else {
+                        Wire::constant(0.0)
+                    },
                     aggregateScores: Wire::constant(f64::from(aggregate)),
+                    showCorrectness: correctness.show.into(),
+                    colorCorrectness: correctness.color.into(),
+                    colorCorrectnessWritten: correctness.color_written.into(),
                     sectionWideCheckWork: w.section_wide,
                     numSubmissions: w.num_submissions,
                     maxNumAttempts: w.max_num_attempts,
@@ -364,17 +385,19 @@ scored_container! {
         "p" => .list_item(ListItemRole::Baseline),
     } {
         hide: display,
-    }
+        // Its content's text, as it shows (#3837).
+        text: by_planner { text, derived },
+    } text: rendered_text
 }
 
-/// What a renderer reads of a list: its marker, and its check work's.
-const LIST_PRESENTATION: [&str; 6] = [
+/// What a renderer reads of a list: its marker, its level (which marker
+/// it takes without one, #3350), and its check work's.
+const LIST_PRESENTATION: [&str; 5] = [
     "marker",
+    "level",
     PRESENTATION[0],
     PRESENTATION[1],
     PRESENTATION[2],
-    PRESENTATION[3],
-    PRESENTATION[4],
 ];
 
 scored_container! {
@@ -393,11 +416,44 @@ scored_container! {
         /// `<ol>`: an `<ul>` whose items are numbered, which is the
         /// renderer's.
         "ol" => .presentation(&LIST_PRESENTATION),
+    } {
+        hide: display,
+    }
+}
+
+scored_container! {
+    /// `<li>`: an item of its list (ADR 0084), which may hold section-wide
+    /// check work (ADR 0097). Its `hide` is planned as a `<p>`'s.
+    list_item: {
         /// `<li>`: an item of its list (ADR 0084).
         "li" => .list_item(ListItemRole::Item),
     } {
         hide: display,
+        // Its content's text, as it shows (#3837).
+        text: by_planner { text, derived },
+    } text: rendered_text
+}
+
+/// A `<p>`'s or an `<li>`'s `text`: its content as it shows in text
+/// (#3837), absent where only a build knows it (a choice or an input
+/// among its content, a `hide` that is a reference), with a warning where
+/// the document reads it.
+fn rendered_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Result<Wire> {
+    // Not read: not made (ADR 0127), nor warned about.
+    if !ctx.reads_prop("text") {
+        return Ok(Wire::absent());
     }
+    if let Some(text) = ctx.rendered_text(wiring)? {
+        return Ok(Wire::from(text));
+    }
+    let tag = ctx.component_type().tag();
+    ctx.warn(
+        "cells-unsupported",
+        &format!(
+            "this <{tag}>'s text is not known: its content holds what only the document's build shows (a choice, an input, a list, or a hide that is a reference)"
+        ),
+    );
+    Ok(Wire::absent())
 }
 
 #[cfg(all(test, feature = "testing"))]

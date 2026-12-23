@@ -714,13 +714,6 @@ expect:
     references:
         - { ref: "$c.throughPoints[2]", value: "(2,0)" }
         - { ref: "$c.throughPoints[1][1]", value: -2 }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "throughPoints gives one coordinate, not points"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $c.throughPoints[2] is"
 ```
 
 ```yaml case
@@ -731,12 +724,6 @@ doenetML: |
     <p>after</p>
 expect:
     shows: "[graph: circle] after"
-expectedFailures:
-    cells:
-        ref: "#3913"
-        reason: "reading an empty throughPoints stops the core"
-        fails:
-            - "does not load"
 ```
 
 ```yaml case
@@ -801,12 +788,6 @@ steps:
               e: { center: [0, 0], radius: 4 }
               A: { coords: [-4, 0] }
               B: { coords: [4, 0] }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "throughPoints gives one coordinate, not points"
-        fails:
-            - "after step 3 (typeMath): $b.throughPoints[1] is"
 ```
 
 ### circle.attribute-properties: `filled` and `draggable` are properties
@@ -833,11 +814,8 @@ expectedFailures:
         ref: "#4059, #4162"
         reason: "filled is an unknown property, and draggable an unsupported attribute: an error at the whole tag, and no property"
         fails:
-            - "after the load: $a.filled is"
             - "after the load: $a.draggable is"
-            - "after the load: $b.filled is"
             - "after the load: $b.draggable is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"b\"'
 ```
 
 ### circle.style-description: its style in words
@@ -1042,14 +1020,6 @@ steps:
           renders:
               O: { coords: [3, 3] }
               d: { center: [2, 2], radius: 1 }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "throughPoints gives one coordinate, not points"
-        fails:
-            - "after step 2 (drag): $b.throughPoints[1] is"
-            - "after step 3 (drag): $c.throughPoints[1] is"
-            - "after step 4 (drag): $d.throughPoints[3] is"
 ```
 
 ```yaml case

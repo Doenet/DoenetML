@@ -205,13 +205,6 @@ doenetML: |
     <p>$s.numItems $t.numItems</p>
 variants: [1, 2, 3]
 expect: { shows: "«s» «t» «u» 2, 2, 2 true true true 3 2" }
-expectedFailures:
-    cells:
-        ref: "#3908"
-        reason: "a reload in a variant other than 1 brings back variant 1's draws"
-        fails:
-            - "after a save and reload (variant 2):"
-            - "after a save and reload (variant 3):"
 ```
 
 ### selectPrimeNumbers.sample-redraws: a sampler draws again when what it reads changes, or when resampled
@@ -266,14 +259,6 @@ steps:
       expect: { shows: "«s2»|«t» new true" }
     - do: reload
       expect: { shows: "«s2»|«t» new true" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "resample is refused, with a warning"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
-            - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
 ```
 
 ```yaml case
@@ -284,13 +269,6 @@ expect: { shows: "«a» «b»" }
 steps:
     - do: reload
       expect: { shows: "«a» «b»" }
-expectedFailures:
-    cells:
-        ref: "#3908"
-        reason: "a reload in a variant other than 1 brings back variant 1's draws"
-        fails:
-            - "after step 1 (reload) (variant 2): shows"
-            - "after step 1 (reload) (variant 3): shows"
 ```
 
 ```yaml case
@@ -321,12 +299,11 @@ steps:
       expect: { shows: "«b»" }
 expectedFailures:
     cells:
-        ref: "#3011, #3908"
-        reason: "a sampler draws from the variant: a new load in the same variant draws the same (#3011); a reload in variant 2 brings back variant 1's draws (#3908)"
+        ref: "#3011"
+        reason: "a sampler draws from the variant: a new load in the same variant draws the same, as the core is given no seed of its own for a load"
         fails:
             - "after step 1 (load) (variant 1): shows"
             - "after step 1 (load) (variant 2): shows"
-            - "after step 2 (reload) (variant 2): shows"
 ```
 
 ```yaml case
@@ -357,14 +334,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "«≠a»" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "resample is refused, with a warning"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
 ```
 
 ```yaml case
@@ -385,9 +354,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "a sampler's parameters may not read an input: an error box"
+        reason: "a change of range draws the same primes while they stay in it: a draw depends only on its seed"
         fails:
-            - 'after the load: unexpected error cells-choice-not-constant at "<samplePrimeNumbers name=\"s\"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<samplePrimeNumbers name=\"s\"'
+            - 'after step 1 (typeMath): p shows'
 ```

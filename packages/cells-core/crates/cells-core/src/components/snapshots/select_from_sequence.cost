@@ -1,24 +1,31 @@
-one number of the sequence, read as a number: cells 15 · essential 0 · constant 15 · instrs 0 · components 5
-1 to 10 by default: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
-a length counts the sequence: cells 13 · essential 0 · constant 13 · instrs 0 · components 3
-several, no value twice, sorted: cells 16 · essential 0 · constant 16 · instrs 0 · components 5
-several, decreasing, less what it excludes: cells 19 · essential 0 · constant 19 · instrs 0 · components 6
-with replacement, a value may come again: cells 17 · essential 0 · constant 17 · instrs 0 · components 5
+one number of the sequence, read as a number: cells 16 · essential 0 · constant 16 · instrs 0 · components 5
+1 to 10 by default: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
+a length counts the sequence: cells 12 · essential 0 · constant 12 · instrs 0 · components 3
+several, no value twice, sorted: cells 13 · essential 0 · constant 13 · instrs 0 · components 5
+several, decreasing, less what it excludes: cells 15 · essential 0 · constant 15 · instrs 0 · components 6
+with replacement, a value may come again: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 more than the sequence holds, without replacement, is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-numToSelect from a number written elsewhere: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
-a copy of a module passes its own count: cells 30 · essential 0 · constant 30 · instrs 0 · components 17
-a copyWithState of a module keeps its source's count: cells 22 · essential 0 · constant 22 · instrs 0 · components 15
-numToSelect of 1 from a reference is a collection of one: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
-numToSelect from a computed value is refused: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
-a parameter from a constant: cells 19 · essential 0 · constant 19 · instrs 0 · components 6
+numToSelect from a number written elsewhere: cells 13 · essential 0 · constant 13 · instrs 0 · components 6
+a copy of a module passes its own count: cells 24 · essential 0 · constant 24 · instrs 0 · components 17
+a copyWithState of a module keeps its source's count: cells 18 · essential 0 · constant 18 · instrs 0 · components 15
+numToSelect of 1 from a reference is a collection of one: cells 11 · essential 0 · constant 11 · instrs 0 · components 5
+numToSelect from a computed value draws as many: cells 137 · essential 0 · constant 137 · instrs 0 · components 36
+a parameter from a constant: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
 a parameter a student can change is refused: cells 7 · essential 1 · constant 6 · instrs 0 · components 4
-hidden: cells 12 · essential 0 · constant 12 · instrs 0 · components 3
-an entry by index: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
-more than sixteen, sorted: cells 50 · essential 0 · constant 50 · instrs 0 · components 22
+hidden: cells 11 · essential 0 · constant 11 · instrs 0 · components 3
+an entry by index: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
+more than sixteen, sorted: cells 30 · essential 0 · constant 30 · instrs 0 · components 22
 a math value of the sequence (ADR 0074): cells 17 · essential 0 · constant 17 · instrs 0 · components 5
 letters, a draw too large for the run, is refused (ADR 0074): cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-excluded combinations are avoided, `_` any value (ADR 0079): cells 27 · essential 0 · constant 27 · instrs 0 · components 14
+excluded combinations are avoided, `_` any value (ADR 0079): cells 21 · essential 0 · constant 21 · instrs 0 · components 14
 combinations excluding over 70% of the draws are refused (ADR 0079): cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-coprime values share no factor (ADR 0079): cells 20 · essential 0 · constant 20 · instrs 0 · components 7
+coprime values share no factor (ADR 0079): cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 coprime values from values that all share a factor are refused (ADR 0079): cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-coprime beside excludeCombinations or on letters is ignored, with a warning (ADR 0079): cells 16 · essential 0 · constant 16 · instrs 0 · components 4
+coprime beside excludeCombinations or on letters is ignored, with a warning (ADR 0079): cells 14 · essential 0 · constant 14 · instrs 0 · components 4
+a numToSelect from another selection draws as many: cells 138 · essential 0 · constant 138 · instrs 0 · components 36
+a numToSelect past the cap is refused: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
+a numToSelect past what the sequence holds is refused: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
+coprime beside one number drawn does nothing, a warning at it (#3933): cells 12 · essential 0 · constant 12 · instrs 0 · components 3
+a computed numToSelect of one read whole in math is its one value: cells 145 · essential 0 · constant 145 · instrs 0 · components 38
+a computed numToSelect of two read whole in math is a list of two: cells 141 · essential 0 · constant 141 · instrs 0 · components 37
+a selection of letters read whole in a comparison is its letter: cells 14 · essential 0 · constant 14 · instrs 0 · components 4

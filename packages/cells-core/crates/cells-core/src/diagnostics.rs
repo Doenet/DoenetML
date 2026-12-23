@@ -222,7 +222,14 @@ impl Error {
     /// one: a viewer marks the attribute (DIAGNOSTICS-2.3).
     pub fn attribute(&self) -> Option<&str> {
         match self {
-            Error::AttributeWrittenAsReference { attr } => Some(attr),
+            Error::AttributeWrittenAsReference { attr }
+            | Error::BadKeyword { attr, .. }
+            | Error::BadSize { attr, .. }
+            | Error::AtAttr { attr, .. }
+            | Error::BadValue { attr, .. } => Some(attr),
+            Error::RepeatForTypes { .. } => Some("for"),
+            Error::UnusableParameters { attr, .. } => attr.as_deref(),
+            Error::AttributeIgnored { attr, .. } => Some(attr),
             _ => None,
         }
     }
@@ -233,7 +240,23 @@ impl Error {
             Error::AttributeWrittenAsReference { attr } => {
                 BTreeMap::from([("attribute", attr.clone())])
             }
+            Error::AtAttr { error, .. } => error.args(),
+            Error::UnknownName(name) | Error::AmbiguousName(name) => {
+                BTreeMap::from([("reference", format!("${name}"))])
+            }
+            Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
+            Error::NoSuchAction {
+                action, reference, ..
+            } => BTreeMap::from([("action", action.clone()), ("reference", reference.clone())]),
             _ => BTreeMap::new(),
+        }
+    }
+
+    /// `self`, about attribute `attr` ([`Error::AtAttr`]).
+    pub fn at_attr(self, attr: &str) -> Error {
+        Error::AtAttr {
+            attr: attr.to_string(),
+            error: Box::new(self),
         }
     }
 
@@ -242,15 +265,24 @@ impl Error {
     pub fn code(&self) -> &'static str {
         use Error::*;
         match self {
+            AtAttr { error, .. } => error.code(),
             Json(_) => "cells-invalid-json",
             WireFormat(_) => "cells-invalid-wire-format",
             // component-type-invalid
-            UnsupportedTag(_) | RetiredListTag { .. } => "doenet-e0002",
+            UnsupportedTag(_) | RetiredTag { .. } => "doenet-e0002",
             UnsupportedAttribute { .. } => "cells-unsupported-attribute",
             // attribute-invalid-for-component
             UndeclaredModuleAttribute { .. } => "doenet-e0004",
             // extend-module-attribute
             ExtendModuleAttribute { .. } => "doenet-e0060",
+            // extend-choice-input-choices
+            ExtendChoiceInputChoices { .. } => "doenet-e0058",
+            // extend-choice-input-shuffle-order
+            ExtendChoiceInputShuffleOrder { .. } => "doenet-e0059",
+            // extend-award-or-choice
+            ExtendAwardOrChoice { .. } => "doenet-e0078",
+            // extend-attribute-changes-content
+            ExtendAttributeChangesContent { .. } => "doenet-e0056",
             // extend-children-change-content
             ExtendChildrenChangeContent { .. } => "doenet-e0057",
             // module-attribute-refers-to-itself
@@ -265,6 +297,7 @@ impl Error {
             NoDefaultProp(_) => "cells-no-default-prop",
             ValueDoesNotFit { .. } => "cells-value-does-not-fit",
             UncopyableType(_) => "cells-uncopyable-type",
+            NoSuchAction { .. } => "cells-no-such-action",
             // A container made into another tag (`type-change-from-container`),
             // else two types no chain relates (`type-change-unrelated`): ADR
             // 0064 §3 and §5.
@@ -281,7 +314,8 @@ impl Error {
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             BadValue { .. } => "cells-bad-attribute-value",
-            BadLiteralParam(_) => "cells-bad-literal-param",
+            BadKeyword { .. } => "cells-bad-keyword",
+            BadSize { .. } => "cells-bad-size",
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
@@ -293,7 +327,13 @@ impl Error {
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
             Unsupported(_) => "cells-unsupported",
+            NoConstraintObject(_) => "cells-no-constraint-object",
             ListKindsMix { .. } => "doenet-e0076",
+            // extend-answer-grading-attribute, extend-answer-children
+            ExtendAnswerGrading { .. } => "doenet-e0083",
+            ExtendAnswerChildren => "doenet-e0084",
+            // repeat-for-items-of-several-types
+            RepeatForTypes { .. } => "doenet-e0081",
             TypeCycle(_) => "cells-type-cycle",
             NoResponse(_) => "doenet-e0101",
             SeveralResponses(_) => "doenet-e0102",
@@ -308,9 +348,20 @@ impl Error {
             OtherRelease { .. } => "cells-other-release",
             Banned(_) => "cells-banned",
             AttributeWrittenAsReference { .. } => "doenet-e0090",
-            NotInInterface { .. } => "cells-not-in-interface",
+            // CHOICES-1.5: the name changes its type with the branch shown,
+            // or a branch lacks it.
+            NotInInterface {
+                types_differ: true, ..
+            } => "doenet-e0094",
+            NotInInterface { .. } => "doenet-e0093",
+            // reference-name-missing-in-some-branch
+            NameMissingInBranch { .. } => "doenet-e0093",
+            // reference-name-type-changes-with-branch
+            NameTypeChangesWithBranch { .. } => "doenet-e0094",
             ChoiceNotConstant { .. } => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
+            UnusableParameters { code, .. } => code,
+            AttributeIgnored { .. } => "cells-attribute-ignored",
             CopyWithStateRedraws { .. } => "doenet-e0068",
             CopyWithStateAddsOptions { .. } => "doenet-e0069",
             TooLarge(_) => "cells-too-large",

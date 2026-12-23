@@ -1,0 +1,17 @@
+<!-- from docs/reference/text.mdx:155 -->
+<graph size="small">
+  <shortDescription>A graph with two text labels</shortDescription>
+  <text name="a" anchor="(-6,3)">
+    I'm free!
+  </text>
+  <text 
+    name="b" 
+    anchor="(6,3)" 
+    draggable="false"
+    >
+      I'm stuck!
+  </text>
+</graph>
+
+<p><c>a.draggable</c> = $a.draggable</p>  
+<p><c>b.draggable</c> = $b.draggable</p>     

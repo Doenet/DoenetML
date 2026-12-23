@@ -1,0 +1,22 @@
+{
+    "reference/fractionInput.mdx#3c107768de": {
+        "ref": "#3015",
+        "reason": "cells-banned: not allowed: copying a whole <fractionInput>: reference its interface names instead"
+    },
+    "reference/fractionInput.mdx#413d75e18d": {
+        "ref": "#3015",
+        "reason": "cells-banned: not allowed: copying a whole <fractionInput>: reference its interface names instead"
+    },
+    "reference/fractionInput.mdx#d9c60099da": {
+        "ref": "#3163",
+        "reason": "cells-bad-math: cannot parse math '\\frac{a}{b}': Invalid symbol '\\' (at 0)"
+    },
+    "reference/fractionInput.mdx#e489343faa": {
+        "ref": "#2996",
+        "reason": "cells-unsupported-attribute: attribute 'minComponentWidth' is not supported on <fractionInput> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/fractionInput.mdx#f65499c924": {
+        "ref": "#3015",
+        "reason": "cells-banned: not allowed: copying a whole <fractionInput>: reference its interface names instead"
+    }
+}

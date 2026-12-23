@@ -297,32 +297,24 @@ steps:
 expectedFailures:
     cells:
         ref: "#3868"
-        reason: "an extend of a group holding a repeat is refused (cells-uncopyable-type), and the extend of that extend is boxed"
+        reason: "an extend of the extend of a group holding a repeat is cells-uncopyable-type (ADR 0128)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 5 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 6 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 7 (typeMath): shows"
-            - 'after step 7 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 7 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 7 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
 ```
 
 ```yaml case
@@ -363,29 +355,21 @@ expectedFailures:
         reason: "an extend of a container holding a repeat is refused (cells-uncopyable-type), and the extend of that extend is boxed"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 5 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 6 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 7 (typeMath): shows"
-            - 'after step 7 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 7 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 7 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
 ```
 
 ```yaml case

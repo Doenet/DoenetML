@@ -1,10 +1,7 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     finite,
     isPoints,
@@ -14,10 +11,12 @@ import {
     setVisible,
     useGraphObjects,
     xy,
+    sendClicked,
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import type { StyleProps } from "./jsxgraph/style";
+import { useCoreAction } from "./_core-action";
 
 type VectorData = {
     props: GraphLabelProps &
@@ -36,12 +35,13 @@ type VectorData = {
  * A vector: an arrow from its tail to its head. Dragging the arrow moves
  * both; dragging an end moves that one, when it may be dragged.
  */
-export const VectorInGraph: BasicComponent<VectorData> = ({ node }) => {
+export const VectorInGraph: BasicComponent<VectorData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("vector", node.data.id);
     const id = node.data.id;
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalEndpoints }) => isPoints(numericalEndpoints, 2),
         create: (board, { headDraggable, tailDraggable }, resync) => {
             const tail: JSG.Point = board.create("point", [0, 0], {
@@ -54,25 +54,21 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node }) => {
             });
             const arrow: JSG.Segment = board.create("segment", [tail, head], {
                 ...look.line(),
-                lastArrow: true,
+                // Its head as DoenetViewer's: half JSXGraph's size.
+                lastArrow: { type: 1, size: 3, highlightSize: 3 },
             });
             const move = (args: {
                 tailcoords?: [number, number];
                 headcoords?: [number, number];
             }) => {
-                const action: Action = {
-                    component: "vector",
-                    actionName: "moveVector",
-                    componentIdx: id,
-                    args,
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send("moveVector", args);
             };
             arrow.on("drag", () =>
                 move({ tailcoords: xy(tail), headcoords: xy(head) }),
             );
             tail.on("drag", () => move({ tailcoords: xy(tail) }));
             head.on("drag", () => move({ headcoords: xy(head) }));
+            sendClicked(arrow, send, "vectorClicked");
             const objects = [arrow, tail, head];
             for (const o of objects) {
                 o.on("up", resync);
@@ -107,5 +103,6 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node }) => {
         }),
         label: { of: (made) => made.arrow, kind: "line", color: LINE_COLOR },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

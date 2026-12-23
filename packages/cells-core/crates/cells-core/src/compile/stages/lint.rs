@@ -19,11 +19,12 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     // What the parser marked as an error, a warning or an info (ADR 0096).
     let parsed = dast.parse_errors().iter().map(Diagnostic::parse);
     let shown = shown_as_source(dast);
+    let labeled = labeled_for(dast);
     let mut list: Vec<Diagnostic> = NodeId::below(dast.len())
         .filter(|&n| dast.kind(n) == NodeKind::Element && !shown.contains(&n))
         .filter_map(|n| ComponentType::from_tag(dast.str(n)).map(|t| (n, t)))
         .flat_map(|(n, t)| {
-            accessibility(dast, n, t).into_iter().chain(
+            accessibility(dast, n, t, &labeled).into_iter().chain(
                 crate::components::containers::layout::absolute_sizes(dast, n, t),
             )
         })
@@ -55,7 +56,47 @@ fn shown_as_source(d: &Dast) -> std::collections::HashSet<NodeId> {
     set
 }
 
-fn accessibility(d: &Dast, el: NodeId, component_type: ComponentType) -> Option<Diagnostic> {
+/// The names a `<label for="$name">` written apart from its input names:
+/// that input is labeled (#2927), as the current core counts it.
+fn labeled_for(d: &Dast) -> std::collections::HashSet<String> {
+    // A label placed in a graph is drawn there, at its anchor or its
+    // point, and names no input (DIAGNOSTICS-1.3).
+    let mut in_graph = std::collections::HashSet::new();
+    let mut stack: Vec<NodeId> = NodeId::below(d.len())
+        .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "graph")
+        .collect();
+    while let Some(n) = stack.pop() {
+        for &c in d.children(n) {
+            if d.kind(c) == NodeKind::Element && in_graph.insert(c) {
+                stack.push(c);
+            }
+        }
+    }
+    NodeId::below(d.len())
+        .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "label")
+        .filter(|n| !in_graph.contains(n))
+        .filter_map(|n| d.attr_peek(n, "for"))
+        // The last name of its reference (`$t`, `$sec.t`: `t`), as the
+        // input's `name` is written.
+        .filter_map(|a| {
+            let r = d
+                .attr_children(a)
+                .iter()
+                .copied()
+                .find(|&n| d.kind(n) == NodeKind::Macro)?;
+            d.macro_path(r)
+                .last()
+                .map(|&s| d.strings.get(s).to_string())
+        })
+        .collect()
+}
+
+fn accessibility(
+    d: &Dast,
+    el: NodeId,
+    component_type: ComponentType,
+    labeled: &std::collections::HashSet<String>,
+) -> Option<Diagnostic> {
     // A child of the tag that is not blank: the last one, which is the one
     // the current core reads, with something other than whitespace in it.
     let has_child = |tag: &str| {
@@ -94,7 +135,10 @@ fn accessibility(d: &Dast, el: NodeId, component_type: ComponentType) -> Option<
                             .iter()
                             .all(|&n| d.kind(n) == NodeKind::Text)
                 })
-                && !named() =>
+                && !named()
+                && !d
+                    .attr_peek(el, "name")
+                    .is_some_and(|a| labeled.contains(attr_text(d, a).trim())) =>
         {
             (
                 "doenet-a0003",

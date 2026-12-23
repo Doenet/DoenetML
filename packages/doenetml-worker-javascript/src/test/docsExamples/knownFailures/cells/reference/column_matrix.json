@@ -1,0 +1,26 @@
+{
+    "reference/column_matrix.mdx#2796b19ca0": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'splitSymbols' is not supported on <column> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/column_matrix.mdx#351dfb3dac": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'referencesAreFunctionSymbols' is not supported on <column> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/column_matrix.mdx#37c1bc7840": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'functionSymbols' is not supported on <column> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/column_matrix.mdx#6487c2e8ce": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'I3' has no prop 'columns'"
+    },
+    "reference/column_matrix.mdx#7432aaa0db": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'I3' has no prop 'columns'"
+    },
+    "reference/column_matrix.mdx#ba7f4cd260": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'functionSymbols' is not supported on <column> in this core: nothing reads it, so the tag is made without it"
+    }
+}

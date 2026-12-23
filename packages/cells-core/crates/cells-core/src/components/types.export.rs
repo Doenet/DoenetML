@@ -193,9 +193,11 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
         ],
     ),
     ("mathInput", &["forAnswer"]),
+    ("textInput", &["forAnswer"]),
     ("matrixInput", &["forAnswer", "bindValueTo"]),
     ("fractionInput", &["forAnswer"]),
     ("booleanInput", &["forAnswer"]),
+    ("choiceInput", &["forAnswer"]),
     ("list", &["hide"]),
     ("collect", &["from"]),
     (
@@ -213,7 +215,9 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ("image", &["displayMode", "horizontalAlign"]),
     ("video", &["displayMode", "horizontalAlign"]),
     ("parsons", &["horizontalAlign"]),
-    ("repeatForSequence", &["valueName", "indexName"]),
+    // `exclude`: its values less those excluded, counted when compiled
+    // (#3003).
+    ("repeatForSequence", &["valueName", "indexName", "exclude"]),
     (
         "variantControl",
         &[
@@ -296,7 +300,9 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
                 add(p.attr.unwrap_or(p.name), None);
             }
             // A hold flag (`fixed`, `fixLocation`) is its own attribute
-            // on every element (ADR 0087).
+            // on every element (ADR 0087); `disabled` only where the type
+            // takes it, which a `<choice>`, a container, does not (ADR 0122).
+            PropFrom::Hold if p.name == "disabled" && !t.takes_disabled() => {}
             PropFrom::Hold => add(p.name, Some(AttrKind::Flag { default: false })),
             // A value drawn in a graph sits at its `anchor` (ADR 0047).
             PropFrom::Anchor { .. } => add("anchor", Some(AttrKind::Point)),
@@ -317,6 +323,11 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
             }
         }
     }
+    // A type whose own text is read as math reads the references named
+    // function symbols in it (`math_read`, #2986).
+    if matches!(def.settle, Some(crate::components::Settle::FromMathText(_))) {
+        add("referencesAreFunctionSymbols", None);
+    }
     // Whether it is hidden: a type with a `hide` prop reads it from its
     // attribute, whatever its planner (`plan_display`).
     if t.prop_index("hide").is_some() {
@@ -336,6 +347,9 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     for &name in PRESENTATION_ATTRS {
         add(name, None);
     }
+    // `isResponse` designates a component written in an award, and is
+    // ignored with a warning anywhere else (#2982): every type takes it.
+    add("isResponse", Some(AttrKind::Flag { default: false }));
     out
 }
 
@@ -351,7 +365,14 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
         names.extend(list.sequences.iter().copied());
         names.extend(list.point_sequences.iter().copied());
     }
-    names.extend(def.alternate_names.iter().map(|(n, _)| *n));
+    names.extend(t.alternate_names().map(|(n, _)| n));
+    // What a reference reads with no port of the type's (ADR 0127).
+    names.extend(
+        crate::components::derived::DERIVED
+            .iter()
+            .filter(|d| d.of == t)
+            .map(|d| d.name),
+    );
     let mut seen: Vec<&'static str> = Vec::new();
     names.retain(|n| {
         let keep = !n.starts_with('_') && t.resolve_prop(n).is_some() && !seen.contains(n);

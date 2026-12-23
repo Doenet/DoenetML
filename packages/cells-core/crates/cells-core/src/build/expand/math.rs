@@ -3,6 +3,7 @@
 //! and whether a component's `expr` is a math cell at all.
 
 use super::*;
+use crate::compile::ir::expr::{Bracketed, LeafShape, splice_lists};
 
 /// Expand, math: a math's source per instance, numeric (lowered to operators
 /// over slots) or symbolic (an `Instantiate` over its leaves).
@@ -129,6 +130,29 @@ impl<'c> Builder<'c> {
         scope: ScopeId,
         value: SlotId,
     ) -> Result<BuiltSource> {
+        self.lowered_text_source(expr, post, scope, Some(value))
+    }
+
+    /// A lowered math's text as written (#3471): math text `expr` with
+    /// `post`, made from its leaves whatever its value, a math cell for
+    /// its display alone. NaN where [`Self::blank_source`] is.
+    pub(in crate::build) fn written_source(
+        &mut self,
+        expr: ExprId,
+        post: Post,
+        scope: ScopeId,
+    ) -> Result<BuiltSource> {
+        self.lowered_text_source(expr, post, scope, None)
+    }
+
+    /// [`Self::blank_source`] with `value`, else [`Self::written_source`].
+    fn lowered_text_source(
+        &mut self,
+        expr: ExprId,
+        post: Post,
+        scope: ScopeId,
+        value: Option<SlotId>,
+    ) -> Result<BuiltSource> {
         let compiled = self.compiled;
         let Some(sym) = compiled.plans.sym_text.get(&expr) else {
             return Ok(BuiltSource::Const(f64::NAN));
@@ -147,9 +171,9 @@ impl<'c> Builder<'c> {
         let Ok(tree) = tree else {
             return Ok(BuiltSource::Const(f64::NAN));
         };
-        let mut leaves = vec![value];
+        let mut leaves: Vec<SlotId> = value.into_iter().collect();
         let tree = self.bind_leaves(tree, scope, &mut leaves)?;
-        if leaves.len() == 1 {
+        if leaves.len() == usize::from(value.is_some()) {
             return Ok(BuiltSource::Const(f64::NAN));
         }
         let template = SymTemplateId::from_index(self.sym_templates.len());
@@ -158,7 +182,7 @@ impl<'c> Builder<'c> {
             PlannedOp::Template {
                 template,
                 post,
-                blank: true,
+                blank: value.is_some(),
             },
             &leaves,
         ))
@@ -189,16 +213,30 @@ impl<'c> Builder<'c> {
             }
             Tree::Cell { cell: slot, math }
         };
-        t.try_expand_leaves(&mut |plan, _| {
+        // Whether a list in brackets is among the leaves (LISTS-2.9).
+        let mut bracketed = false;
+        let tree: Tree<SlotId> = t.try_expand_leaves(&mut |plan, _| -> Result<Tree<SlotId>> {
             let Some(&shape) = self.compiled.plans.leaf_shapes.get(&plan) else {
                 let (slot, math) = self.leaf_slot(plan, scope)?;
                 return Ok(bound(slot, math));
             };
+            if let LeafShape::List { bracket, .. } = shape {
+                bracketed |= bracket != Bracketed::None;
+            }
+            // A capped list read whole: one value of its live entries.
+            if let LeafShape::Live { width, tuple } = shape {
+                let slot = self.live_list(plan, scope, width, tuple)?;
+                return Ok(bound(slot, true));
+            }
             let mut slots = self.math_refs(plan, scope)?;
             slots.truncate(shape.cells_read(slots.len()));
             // A reference that names nothing, or a list of none, is the
-            // missing value: the blank.
+            // missing value: the blank; but in brackets, what they make
+            // of no items.
             if slots.iter().all(|&s| Some(s) == self.missing) {
+                if let Some(tree) = shape.empty() {
+                    return Ok(tree);
+                }
                 let missing = self.missing_slot();
                 return Ok(bound(missing, false));
             }
@@ -216,11 +254,65 @@ impl<'c> Builder<'c> {
                     bound(missing, false)
                 }
             })
-        })
+        })?;
+        if !bracketed {
+            return Ok(tree);
+        }
+        let missing = self.missing_slot();
+        let used = std::cell::Cell::new(false);
+        let tree = splice_lists(tree, &|| {
+            used.set(true);
+            Tree::Cell {
+                cell: missing,
+                math: false,
+            }
+        });
+        if used.get() && !leaves.contains(&missing) {
+            leaves.push(missing);
+        }
+        Ok(tree)
     }
 
     /// The slots a `$ref` inside symbolic math names when it names a value
     /// of several (ADR 0089), none a string id.
+    /// A capped list reference `plan` reads whole, as one math value: a
+    /// `SymKind::LiveList` over its live length and its entries, `width`
+    /// cells each (ADR 0041 decision 2); the missing value when it names
+    /// no capped list.
+    fn live_list(&mut self, plan: RefId, scope: ScopeId, width: u8, tuple: bool) -> Result<SlotId> {
+        let (target, prop) = self.resolve(plan, scope)?;
+        // The type whose list it reads: the prop's, or the element's own
+        // for a bare reference.
+        let of = match (&prop, &target) {
+            (Some(p), _) => Some(p.of),
+            (None, Resolved::Comp(c)) => Some(self.components.component_type[c.index()]),
+            _ => None,
+        };
+        let Some((of, at)) = of.and_then(|of| Some((of, of.live_len()?))) else {
+            return Ok(self.missing_slot());
+        };
+        let entries = self.port_targets(target.clone(), prop, plan, None, scope)?;
+        let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(at)));
+        let live = self.port_targets(target, Some(live_prop), plan, Some(1), scope)?;
+        let Some(&live) = live.first() else {
+            return Ok(self.missing_slot());
+        };
+        let n = entries.len() / usize::from(width.max(1));
+        let mut inputs = Vec::with_capacity(1 + entries.len());
+        inputs.push(live);
+        inputs.extend(entries);
+        let spec = OpSpec::Sym(SymKind::LiveList {
+            n: crate::limits::byte(n),
+            width,
+            tuple,
+            kinds: 0,
+        });
+        let slot = self.op_slot(spec, &inputs, scope);
+        self.derived.insert(slot, ValueType::Math);
+        self.typed_slots.push((slot, ValueType::Math));
+        Ok(slot)
+    }
+
     fn math_refs(&mut self, plan: RefId, scope: ScopeId) -> Result<Vec<SlotId>> {
         let slots = self.resolve_ref(plan, scope, None)?;
         if slots.iter().any(|&s| self.value_type(s) == ValueType::Text) {
@@ -239,7 +331,11 @@ impl<'c> Builder<'c> {
     fn leaf_slot(&mut self, plan: RefId, scope: ScopeId) -> Result<(SlotId, bool)> {
         let slot = self.one_ref(plan, scope)?;
         if self.value_type(slot) == ValueType::Text {
-            let parsed = self.op_slot(OpSpec::Sym(SymKind::TextAsMath), &[slot], scope);
+            let parse = match self.compiled.plans.latex_texts.contains(&plan) {
+                true => SymKind::LatexAsMath,
+                false => SymKind::TextAsMath,
+            };
+            let parsed = self.op_slot(OpSpec::Sym(parse), &[slot], scope);
             return Ok((parsed, true));
         }
         Ok(match self.math_target(slot) {
@@ -256,6 +352,11 @@ impl<'c> Builder<'c> {
         let slot = self.one_ref(plan, scope)?;
         if self.value_type(slot) == ValueType::Text {
             return Ok(self.op_slot(OpSpec::Sym(SymKind::TextAsNumber), &[slot], scope));
+        }
+        // A math cell (an entry of an untyped list, #3818) is the number
+        // its expression evaluates to, not its handle.
+        if self.value_type(slot) == ValueType::Math {
+            return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[slot], scope));
         }
         Ok(slot)
     }
@@ -332,6 +433,10 @@ impl<'c> Builder<'c> {
         }
         if let BuiltSource::Alias(t) = self.sources[slot.index()] {
             return self.value_type_within(t, depth - 1);
+        }
+        // A derived prop's operator holds what it makes (ADR 0127).
+        if let Some(&held) = self.derived.get(&slot) {
+            return held;
         }
         // An entry inside a math handle is math (ADR 0041).
         if let BuiltSource::Op(op, ..) = &self.sources[slot.index()]
@@ -467,6 +572,11 @@ impl<'c> Builder<'c> {
         let e = self.arena.get(id).clone();
         match e {
             Expr::Num(v) => self.const_slot(v),
+            // A math handle read as a number (an entry of a matrix,
+            // `2$A[1][1]`) is its numeric value, not the handle (#3326).
+            Expr::Cell(slot) if self.value_type(slot) == ValueType::Math => {
+                self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[slot], scope)
+            }
             Expr::Cell(slot) => slot,
             Expr::Sym(_) | Expr::Operator(_) | Expr::Shape(_) | Expr::Written(_) => {
                 unreachable!("lowering a symbolic expression")

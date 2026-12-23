@@ -10,6 +10,12 @@
  * `data:` URL assigned to `self.__doenetWorkerWasmUrl` ahead of the worker
  * source — the ladder's first step, which decodes it to bytes without any
  * fetch.
+ *
+ * It also copies the cells core's WebAssembly beside it
+ * (`cells_wasm_bg.wasm`), which the extension hands the language server as a
+ * `data:` URL (`initializationOptions.cellsWasmUrl`): the server then
+ * resolves names and reports diagnostics on the cells core, through the core
+ * API, in its own thread.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -36,4 +42,11 @@ fs.writeFileSync(
     `self.__doenetWorkerWasmUrl = ${JSON.stringify(
         `data:application/wasm;base64,${wasmBase64}`,
     )};\n${workerSource}`,
+);
+fs.copyFileSync(
+    path.resolve(
+        packageRoot,
+        "../doenetml-worker/dist-cells/cells_wasm_bg.wasm",
+    ),
+    path.join(outDir, "cells_wasm_bg.wasm"),
 );

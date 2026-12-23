@@ -8,6 +8,27 @@ use crate::spec;
 spec! {
     math_input;
 
+    // Its text and LaTeX are its value, rounded by its display settings,
+    // as a math's (#2996).
+    // Its size read as a matrix's (#2996): a tuple is a column.
+    case "numRows and numColumns read its value as a matrix" {
+        doenet r#"<mathInput name="mi" prefill="(1,2)"/>
+                  <number name="r" extend="$mi.numRows"/><number name="c" extend="$mi.numColumns"/>"#;
+        expect { "r.value" = 2, "c.value" = 1 }
+        request { "mi.expr" = "(5,4,3)" }
+        expect { "r.value" = 3, "c.value" = 1 }
+    }
+
+    case "text and latex are the value, rounded by the input's settings" {
+        doenet r#"<mathInput name="mi" displayDigits="3" prefill="2.4295639461593x"/>
+                  <mathInput name="mj" padZeros avoidScientificNotation/>
+                  <text name="t" extend="$mi.text"/><text name="l" extend="$mi.latex"/>
+                  <text name="u" extend="$mj.text"/>"#;
+        expect { "t.value" = "2.43 x", "l.value" = "2.43 x", "u.value" = "＿" }
+        request { "mj.expr" = "0.0000000007" }
+        expect { "u.value" = "0.0000000007000000000" }
+    }
+
     case "unbound: what is typed, its value the number it is" {
         doenet r#"<mathInput name="mi" prefill="x+1"><label>m</label></mathInput>
                   <math name="m" simplify>$mi + $mi</math>"#;
@@ -106,8 +127,21 @@ spec! {
     }
 
     // ADR 0098: only a literal `splitSymbols`.
-    case "splitSymbols written with a reference is refused" {
+    case "splitSymbols written with a reference is an error at it" {
         doenet r#"<booleanInput name="b"/><mathInput name="mi" splitSymbols="$b"/>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["doenet-e0090"]
+    }
+
+    // #2996: what is typed, the prefill and prefillLatex are read with the
+    // input's settings; x, y and z are its entries; numItems counts a list
+    // input's items.
+    case "reading settings, prefillLatex and entries" {
+        doenet r#"<mathInput name="a" prefill="5E+1" parseScientificNotation/>
+                  <mathInput name="b" prefillLatex="x^{2}"/>
+                  <mathInput name="c" prefill="(1,2)"/>
+                  <mathInput name="d" list/>
+                  <mathInput name="e" list prefill="1,2,3"/>"#;
+        expect { "a.value" = 50, "b.expr" = "x^2", "c.x" = "1", "c.y" = "2",
+                 "d.numItems" = 0, "e.numItems" = 3 }
     }
 }

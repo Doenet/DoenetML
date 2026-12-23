@@ -34,7 +34,8 @@ function described(d: HeadlessFlatDast, id: number) {
 
 describe("a division", () => {
     it("is headed by its label, its number and its title, in the prototype's form", () => {
-        // The cells core: the word and the number apart.
+        // The cells core: the word and the number apart, and a titled
+        // division's prefix before its title.
         const cells = dast([
             [
                 "division",
@@ -43,6 +44,7 @@ describe("a division", () => {
                     divisionDepth: 2,
                     xrefLabel: { label: "Section" },
                     codeNumber: "1.1",
+                    titlePrefix: "Section 1.1. ",
                     title: 1,
                     boxed: true,
                     collapsible: false,

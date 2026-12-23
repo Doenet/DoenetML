@@ -107,14 +107,40 @@ fn census() {
     // edit (#3277, SAVING-2.4) is three essentials its actions write,
     // `immediateEdit`, `immediateBase` and `immediateValueChanged`: the
     // golden set's nine math inputs and `sir.doenet`'s ten typed inputs
-    // count three each here.
-    assert_eq!(golden.0, 501, "the golden set as Context counted it");
-    assert_eq!(sir.0, 1942, "sir.doenet as Context counted it");
+    // count three each here. What an answer's and a section's check-work
+    // button says (answer.submit-label) is a given text no student's
+    // action writes: the golden set's six answers and seven sections count
+    // one each here. A section that does not aggregate carries weight 0,
+    // a constant (ANSWERS-1.5): the golden set's four such sections no
+    // longer count their weight here. An answer whose awards give no
+    // feedback has the empty text as its `feedbacks` (#2991), a given
+    // text no student's action writes: the golden set's six answers count
+    // one each here.
+    // An answer's `numIncorrectSubmissions` (#3760), essential and
+    // written by its submit: the golden set's six answers count one each
+    // here. An answer's `credit`, recorded at each submission (#3009): the
+    // golden set's six answers count one each here. An attribute echoed as a prop (ADR 0124) is planned only where
+    // the document reads a prop of its name (ADR 0127): the golden set
+    // and sir.doenet read none. A math input's `minWidth`
+    // (mathInput.min-width) is its size in its normal form, a given text no
+    // student's action writes: the golden set's nine math inputs and
+    // `sir.doenet`'s ten count one each here.
+    assert_eq!(golden.0, 537, "the golden set as Context counted it");
+    // A label drawn where it is written has an anchor (a label in a
+    // graph), two author's values at their defaults: `sir.doenet`'s three
+    // legend labels count two each here. A label's `<m>` is its LaTeX, a
+    // given text of the label's join as its written text is (#2984):
+    // `sir.doenet`'s three count one each.
+    assert_eq!(sir.0, 1961, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed
     // input's edit, its base and `immediateValueChanged` (#3277): three
-    // each, the golden set's nine and `sir.doenet`'s ten.
-    assert!(golden.1 > 0 && golden.1 <= 212, "golden set: {golden:?}");
-    assert!(sir.1 > 0 && sir.1 <= 58, "sir.doenet: {sir:?}");
+    // each, the golden set's nine and `sir.doenet`'s ten. An answer's
+    // `numIncorrectSubmissions` (#3760): one each. An answer's `credit`,
+    // recorded at each submission (#3009): one each.
+    assert!(golden.1 > 0 && golden.1 <= 224, "golden set: {golden:?}");
+    // A label's anchor, which a drag of a label drawn in a graph writes:
+    // `sir.doenet`'s three legend labels count two each.
+    assert!(sir.1 > 0 && sir.1 <= 64, "sir.doenet: {sir:?}");
 }

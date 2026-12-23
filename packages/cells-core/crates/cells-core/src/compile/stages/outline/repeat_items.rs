@@ -23,7 +23,7 @@ impl Outlining<'_> {
                 continue;
             }
             let el = &self.outlined(t).elems[e.index()];
-            let (node, name_scope) = (el.node, el.name_scope);
+            let (node, name_scope) = (el.attr_node(self.dast, "for"), el.name_scope);
             let Body::Repeat { template: sub } = el.body else {
                 continue;
             };
@@ -37,11 +37,58 @@ impl Outlining<'_> {
             }
             // Over a literal list (`for="1 2 3"`), a value of its type
             // (ADR 0074).
-            if let Some(kind) = crate::compile::stages::plan::literal_for(&self.rd(), node) {
+            if let Some(kind) = crate::compile::stages::plan::literal_for(
+                &self.rd(),
+                &self.outlined(t).elems[e.index()],
+            ) {
+                // The references beside the literals are typed with them,
+                // unless `type` types every item.
+                let macros: Vec<NodeId> = self
+                    .dast
+                    .attr_peek(node, "for")
+                    .map(|a| {
+                        self.dast
+                            .attr_children(a)
+                            .iter()
+                            .copied()
+                            .filter(|&n| self.dast.kind(n) == NodeKind::Macro)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if !macros.is_empty() {
+                    self.check_for_types(t, e, name_scope, node, &macros);
+                }
                 let item = crate::compile::stages::plan::item_type(kind);
                 let it = &mut self.outlined_mut(sub).elems[0];
                 it.component_type = item;
                 it.planned_as = item;
+                continue;
+            }
+            // Over several references (`for="$l $m8 $m7"`), a value of
+            // the type their items share, each list spliced in place and
+            // each group's items in its place (REPEATS-2.1); items of
+            // several types are an error at `for`.
+            if let Some(macros) = crate::compile::stages::plan::refs_for(self.dast, node) {
+                if let Some(kind) = self.check_for_types(t, e, name_scope, node, &macros) {
+                    let item = crate::compile::stages::plan::item_type(kind);
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = item;
+                    it.planned_as = item;
+                } else if !self.tables[t.index()].is_box(e)
+                    && let Some(set) = self.record_set(t, e, name_scope, &macros)
+                {
+                    self.settled.record_sets.insert(sub, set);
+                    self.ar.forget_walks();
+                } else if !self.tables[t.index()].is_box(e)
+                    && let Some(ty) = self.object_items(t, e, name_scope, &macros)
+                {
+                    // Components of one object type (`for="$A $B"` of
+                    // points): an item of that type (REPEATS-2.1).
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = ty;
+                    it.planned_as = ty;
+                    self.ar.forget_walks();
+                }
                 continue;
             }
             let Some(m) = self
@@ -51,6 +98,70 @@ impl Outlining<'_> {
             else {
                 continue;
             };
+            // Over a `<select>`, the component each pick holds, of the type
+            // every option's one component has (REPEATS-2.1).
+            if let Some((p, cid)) = Reader::new(self.dast, &self.settled).plan_whole_select(
+                &mut self.ar,
+                t,
+                name_scope,
+                m,
+            ) {
+                crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                let types = self.rd().option_types(cid);
+                let mut distinct: Vec<&str> = types
+                    .iter()
+                    .map(|ty| ty.map_or("content", |ty| ty.tag()))
+                    .collect();
+                distinct.sort();
+                distinct.dedup();
+                match types[..] {
+                    [Some(first), ..]
+                        if types.iter().all(|&ty| ty == Some(first))
+                            && first.typing().is_some_and(|ty| {
+                                ty.kind != crate::components::types::TypeKind::Content
+                            }) =>
+                    {
+                        let it = &mut self.outlined_mut(sub).elems[0];
+                        it.component_type = first;
+                        it.planned_as = first;
+                        self.ar.forget_walks();
+                    }
+                    _ if distinct.len() > 1 && !self.tables[t.index()].is_box(e) => {
+                        self.boxes.box_in_place(
+                            &self.settled.templates,
+                            &mut self.tables,
+                            t,
+                            e,
+                            Error::RepeatForTypes {
+                                kinds: distinct.join(", "),
+                            },
+                        );
+                    }
+                    // Options that each hold several components: each
+                    // pick a record, a name after the item checked
+                    // against every option (CHOICES-1.5).
+                    _ if types.iter().all(Option::is_none)
+                        && let Some(n) = self.settled.choices[cid.index()].num_to_select =>
+                    {
+                        let sources = self.settled.choices[cid.index()]
+                            .branches
+                            .iter()
+                            .map(|&b| (b, ROOT_SCOPE))
+                            .collect();
+                        self.settled.record_sets.insert(
+                            sub,
+                            RecordSet {
+                                sources,
+                                ones: n,
+                                repeats: Vec::new(),
+                            },
+                        );
+                        self.ar.forget_walks();
+                    }
+                    _ => {}
+                }
+                continue;
+            }
             let rd = Reader::new(self.dast, &self.settled);
             let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
                 continue;
@@ -59,10 +170,32 @@ impl Outlining<'_> {
                 continue;
             };
             let ty = self.outlined(rt).elems[re.index()].component_type;
+            // One number, text or boolean: one item, of its kind
+            // (REPEATS-2.1).
+            if self.ar.refs[p.index()].prop.is_none()
+                && self.ar.refs[p.index()].entries.is_empty()
+                && crate::compile::stages::plan::one_value_kind(ty).is_some()
+            {
+                if let Some(kind) = self.check_for_types(t, e, name_scope, node, &[m]) {
+                    let item = crate::compile::stages::plan::item_type(kind);
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = item;
+                    it.planned_as = item;
+                }
+                continue;
+            }
             // Over a `<group>`, a value of the type its items share
             // (ADR 0041, decision 1: a group's sequence is its children).
             if is_plain_group(&self.outlined(rt).elems[re.index()]) {
                 let plan = &self.ar.refs[p.index()];
+                // A group holding one repeat stands for it (LISTS-2.4).
+                if plan.prop.is_none()
+                    && plan.entries.is_empty()
+                    && let Some(x) = self.group_of_one_repeat(rt, re)
+                {
+                    self.type_item_over_repeat(t, e, sub, p, rt, x);
+                    continue;
+                }
                 if plan.prop.is_none() && plan.entries.is_empty() {
                     let mut items = Vec::new();
                     if self.group_item_kinds(rt, re, &mut items)
@@ -74,6 +207,27 @@ impl Outlining<'_> {
                         it.component_type = item;
                         it.planned_as = item;
                     }
+                }
+                continue;
+            }
+            // Over a `<collect>`, each component it gathers (REPEATS-2.1).
+            // Not one of a type whose copy takes its referent's list (a
+            // circle's points): such a copy is placed before collects
+            // gather.
+            if let Body::Collect { component_type } = self.outlined(rt).elems[re.index()].body {
+                let plan = &self.ar.refs[p.index()];
+                if plan.prop.is_none()
+                    && plan.entries.is_empty()
+                    && component_type.given_coords().is_none()
+                    && component_type
+                        .typing()
+                        .is_some_and(|ty| ty.kind != crate::components::types::TypeKind::Content)
+                {
+                    crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = component_type;
+                    it.planned_as = component_type;
+                    self.ar.forget_walks();
                 }
                 continue;
             }
@@ -97,6 +251,17 @@ impl Outlining<'_> {
                 Some(rp) => rp.of == ty && rp.sel == PropSel::At(PropAt::List),
             };
             if !names_list && !live_sequence {
+                continue;
+            }
+            // Over another repeat whose iterations each hold one
+            // component, that component (REPEATS-2.1, LISTS-2.4).
+            let over_repeat = names_list
+                && self.ar.refs[p.index()].prop.is_none()
+                && self.ar.refs[p.index()].entries.is_empty()
+                && matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }))
+                && self.repeat_has_body(rt, re);
+            if over_repeat {
+                self.type_item_over_repeat(t, e, sub, p, rt, re);
                 continue;
             }
             // Over the value a math or a math input holds, a math value
@@ -130,6 +295,13 @@ impl Outlining<'_> {
     }
 }
 
+/// What a group holds, as an item of a `for` ([`Outlining::group_shape`]).
+enum GroupShape {
+    Empty,
+    One,
+    Several,
+}
+
 /// Whether row `el` is a `<group>` that is no choice: a container whose
 /// children are its items.
 fn is_plain_group(el: &Elem) -> bool {
@@ -149,6 +321,17 @@ fn kind_of(ty: ComponentType) -> Option<crate::components::EntryKind> {
     })
 }
 
+/// The author's name of a kind of value.
+fn entry_kind_name(k: crate::components::EntryKind) -> &'static str {
+    use crate::components::EntryKind;
+    match k {
+        EntryKind::Number => "number",
+        EntryKind::Text => "text",
+        EntryKind::Boolean => "boolean",
+        _ => "math",
+    }
+}
+
 /// The kind of value items of kinds `items` are, when they share one: a
 /// number, a text, a boolean, or a math (numbers among maths made maths).
 fn value_kind(items: &[crate::components::EntryKind]) -> Option<crate::components::EntryKind> {
@@ -165,6 +348,459 @@ fn value_kind(items: &[crate::components::EntryKind]) -> Option<crate::component
         });
     }
     out
+}
+
+/// The type of an item of a repeat's `for`, as REPEATS-2.1 compares them:
+/// a kind of value (integer, number and math one type), or an object's tag,
+/// or content.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ItemTy {
+    Value(crate::components::EntryKind),
+    Other(&'static str),
+}
+
+/// The type a component of type `ty` is as an item: None when its type is
+/// decided by what is written in it.
+fn item_ty(ty: ComponentType) -> Option<ItemTy> {
+    use crate::components::AuthorType;
+    use crate::components::types::TypeKind;
+    let ty = match AuthorType::of(ty) {
+        Some(AuthorType::Tag(x) | AuthorType::List(x)) => x,
+        _ => ty,
+    };
+    Some(match ty.typing()?.kind {
+        TypeKind::Value => ItemTy::Value(kind_of(ty)?),
+        TypeKind::Object => ItemTy::Other(ty.tag()),
+        TypeKind::Content => ItemTy::Other("content"),
+    })
+}
+
+/// Outlining, the types of the items of a repeat's `for`.
+impl Outlining<'_> {
+    /// The item of repeat `e` of template `t` (its body `sub`, its `for`
+    /// `p`) over repeat-like element `re` of template `rt` whose
+    /// iterations each hold one component: typed as that component
+    /// (REPEATS-2.1, LISTS-2.4), unless it is content.
+    fn type_item_over_repeat(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        sub: TemplateId,
+        p: RefId,
+        rt: TemplateId,
+        re: ElemId,
+    ) {
+        let rd = Reader::new(self.dast, &self.settled);
+        let Some((bt, x)) = rd.one_per_iteration(rt, re) else {
+            self.record_item(t, e, sub, p, rt, re);
+            return;
+        };
+        let item = self.outlined(bt).elems[x.index()].component_type;
+        if item
+            .typing()
+            .is_none_or(|ty| ty.kind == crate::components::types::TypeKind::Content)
+        {
+            return;
+        }
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        let it = &mut self.outlined_mut(sub).elems[0];
+        it.component_type = item;
+        it.planned_as = item;
+        // A path through the item walked before it was typed (`$w.x`) is
+        // walked again.
+        self.ar.forget_walks();
+    }
+
+    /// The item of repeat `e` of template `t` (body `sub`), whose `for`
+    /// (`p`) names repeat `re` of template `rt` or a group holding only
+    /// it, whose iterations each hold several components: a record, each
+    /// name after it (`$d.P`) naming that component of the iteration
+    /// (CHOICES-1.5). Not when the path to it holds a dynamic index,
+    /// which is planned where the repeat sits.
+    fn record_item(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        sub: TemplateId,
+        p: RefId,
+        rt: TemplateId,
+        re: ElemId,
+    ) {
+        let Body::Repeat { template: body } = self.outlined(rt).elems[re.index()].body else {
+            return;
+        };
+        let base = &self.ar.refs[p.index()];
+        let dynamic = |s: &Step| match s {
+            Step::Iter(ix) | Step::Item(_, ix) => {
+                ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(_)))
+            }
+            _ => false,
+        };
+        if base.steps.iter().any(dynamic) {
+            return;
+        }
+        let at_group =
+            Reader::new(self.dast, &self.settled).static_target(&self.ar, t, p) != Some((rt, re));
+        let mut steps: Vec<Step> = base.steps.iter().map(|s| s.shifted(1)).collect();
+        if at_group {
+            steps.pop();
+            steps.push(Step::Elem(re));
+        }
+        steps.push(Step::Iter(IndexPlan {
+            terms: vec![IndexTerm::Iter(0)],
+        }));
+        let record = Record {
+            hops: base.hops + 1,
+            steps,
+            body,
+        };
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        self.settled.records.insert(sub, record);
+        self.ar.forget_walks();
+    }
+
+    /// The items of repeat `e` of template `t`, whose `for` is the
+    /// references `macros` planned in `scope`, when each holds several
+    /// components (CHOICES-1.5): each a group of several, a repeat whose
+    /// iterations hold several or one such group; an empty group is no
+    /// item. None when any is else.
+    fn record_set(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        scope: ElemId,
+        macros: &[NodeId],
+    ) -> Option<RecordSet> {
+        let mut set = RecordSet::default();
+        for &m in macros {
+            let rd = Reader::new(self.dast, &self.settled);
+            let q = rd.plan_ref_naming(&mut self.ar, t, scope, m).ok()?;
+            let plan = &self.ar.refs[q.index()];
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                return None;
+            }
+            let (rt, re) = rd.static_target(&self.ar, t, q)?;
+            crate::compile::read::record_read(&mut self.work.reads, t, e, q);
+            let el = &self.outlined(rt).elems[re.index()];
+            if is_plain_group(el) {
+                match self.group_shape(rt, re) {
+                    GroupShape::Empty => {}
+                    GroupShape::Several => {
+                        set.sources.push((rt, re));
+                        set.ones += 1;
+                    }
+                    GroupShape::One => return None,
+                }
+                continue;
+            }
+            let Body::Repeat { template: body } = el.body else {
+                return None;
+            };
+            if !matches!(
+                el.component_type.structure_kind(),
+                Some(StructureKind::Repeat { .. })
+            ) || !self.repeat_has_body(rt, re)
+            {
+                return None;
+            }
+            match Reader::new(self.dast, &self.settled).one_per_iteration(rt, re) {
+                None => set.sources.push((body, ROOT_SCOPE)),
+                Some((bt, x))
+                    if is_plain_group(&self.outlined(bt).elems[x.index()])
+                        && matches!(self.group_shape(bt, x), GroupShape::Several) =>
+                {
+                    set.sources.push((bt, x));
+                }
+                Some(_) => return None,
+            }
+            set.repeats.push(q);
+        }
+        (!set.sources.is_empty()).then_some(set)
+    }
+
+    /// The type the references `macros` of repeat `e`'s `for` (template
+    /// `t`, planned in `scope`) each name a whole component of, when it is
+    /// one object type for all (points, a vector): None else.
+    fn object_items(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        scope: ElemId,
+        macros: &[NodeId],
+    ) -> Option<ComponentType> {
+        let mut found: Option<ComponentType> = None;
+        for &m in macros {
+            let rd = Reader::new(self.dast, &self.settled);
+            let q = rd.plan_ref_naming(&mut self.ar, t, scope, m).ok()?;
+            let plan = &self.ar.refs[q.index()];
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                return None;
+            }
+            let (rt, re) = rd.static_target(&self.ar, t, q)?;
+            let el = &self.outlined(rt).elems[re.index()];
+            let ty = el.component_type;
+            if !matches!(el.body, Body::Plain)
+                || ty.def().list.is_some()
+                || ty
+                    .typing()
+                    .is_none_or(|k| k.kind != crate::components::types::TypeKind::Object)
+            {
+                return None;
+            }
+            if *found.get_or_insert(ty) != ty {
+                return None;
+            }
+            crate::compile::read::record_read(&mut self.work.reads, t, e, q);
+        }
+        found
+    }
+
+    /// What `<group>` `g` of template `t` holds, beside blank text and a
+    /// `<setup>`: nothing, one component, or several.
+    fn group_shape(&self, t: TemplateId, g: ElemId) -> GroupShape {
+        let n = self.outlined(t).elems[g.index()]
+            .children
+            .iter()
+            .filter(|c| match c {
+                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                Child::Elem(x) => self.outlined(t).elems[x.index()].component_type.tag() != "setup",
+                Child::Macro(_) => true,
+            })
+            .count();
+        match n {
+            0 => GroupShape::Empty,
+            1 => GroupShape::One,
+            _ => GroupShape::Several,
+        }
+    }
+
+    /// The one repeat-like element with a body of its own that `<group>`
+    /// `g` of template `t` holds, beside blank text and a `<setup>`.
+    fn group_of_one_repeat(&self, t: TemplateId, g: ElemId) -> Option<ElemId> {
+        let mut one = None;
+        for c in &self.outlined(t).elems[g.index()].children {
+            match *c {
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(x)
+                    if self.outlined(t).elems[x.index()].component_type.tag() == "setup" => {}
+                Child::Elem(x) if one.is_none() => one = Some(x),
+                _ => return None,
+            }
+        }
+        let x = one?;
+        let ty = self.outlined(t).elems[x.index()].component_type;
+        (matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }))
+            && self.repeat_has_body(t, x))
+        .then_some(x)
+    }
+
+    /// Whether repeat-like element `e` of template `t` has a body of its
+    /// own, elements written in it: its iterations are components, not
+    /// the numbers it counts.
+    fn repeat_has_body(&self, t: TemplateId, e: ElemId) -> bool {
+        match self.outlined(t).elems[e.index()].body {
+            Body::Repeat { template } => self
+                .outlined(template)
+                .elems
+                .iter()
+                .any(|x| x.node != NodeId::NONE),
+            _ => false,
+        }
+    }
+
+    /// The types of the items of `for` of repeat `e` of template `t`
+    /// (element `node`), whose references are `macros`, planned in
+    /// `scope`, checked to be one (REPEATS-2.1): the kind of value they
+    /// share, or None. Items of more than one type box the repeat with the
+    /// error at `for`; an item outlining can't type decides nothing.
+    fn check_for_types(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        scope: ElemId,
+        node: NodeId,
+        macros: &[NodeId],
+    ) -> Option<crate::components::EntryKind> {
+        let d = self.dast;
+        let mut items = Vec::new();
+        for &n in d.attr_children(d.attr_peek(node, "for")?) {
+            match d.kind(n) {
+                NodeKind::Element => {
+                    let kind = match d.str(n) {
+                        "number" => crate::components::EntryKind::Number,
+                        "text" => crate::components::EntryKind::Text,
+                        "boolean" => crate::components::EntryKind::Boolean,
+                        _ => crate::components::EntryKind::Math,
+                    };
+                    items.push(ItemTy::Value(kind));
+                }
+                NodeKind::Macro
+                    if macros.contains(&n) && !self.ref_item_tys(t, e, scope, n, &mut items) =>
+                {
+                    return None;
+                }
+                _ => {}
+            }
+        }
+        let kinds: Vec<_> = items
+            .iter()
+            .filter_map(|i| match i {
+                ItemTy::Value(k) => Some(*k),
+                ItemTy::Other(_) => None,
+            })
+            .collect();
+        // A written `type` types every item: each must be of it, or of
+        // the other of number and math, which convert (REPEATS-2.1,
+        // repeat.type).
+        if let Some(written) = d
+            .attr(node, "type")
+            .and_then(|a| self.rd().attr_text(a))
+            .map(|w| match w.trim() {
+                "number" => crate::components::EntryKind::Number,
+                "text" => crate::components::EntryKind::Text,
+                "boolean" => crate::components::EntryKind::Boolean,
+                _ => crate::components::EntryKind::Math,
+            })
+        {
+            use crate::components::EntryKind;
+            let numeric = |k: EntryKind| matches!(k, EntryKind::Number | EntryKind::Math);
+            let fits = |k: EntryKind| k == written || (numeric(written) && numeric(k));
+            if kinds.len() == items.len() && kinds.iter().all(|&k| fits(k)) {
+                return Some(written);
+            }
+            if !self.tables[t.index()].is_box(e) {
+                let mut kinds: Vec<&str> = std::iter::once(entry_kind_name(written))
+                    .chain(items.iter().map(|i| match i {
+                        ItemTy::Value(k) => entry_kind_name(*k),
+                        ItemTy::Other(s) => s,
+                    }))
+                    .collect();
+                kinds.sort();
+                kinds.dedup();
+                self.boxes.box_in_place(
+                    &self.settled.templates,
+                    &mut self.tables,
+                    t,
+                    e,
+                    Error::RepeatForTypes {
+                        kinds: kinds.join(", "),
+                    },
+                );
+            }
+            return None;
+        }
+        if kinds.len() == items.len() {
+            if let Some(kind) = value_kind(&kinds) {
+                return Some(kind);
+            }
+            if kinds.is_empty() {
+                return None;
+            }
+        }
+        let mut distinct: Vec<&str> = items
+            .iter()
+            .map(|i| match i {
+                ItemTy::Value(k) => entry_kind_name(*k),
+                ItemTy::Other(s) => s,
+            })
+            .collect();
+        distinct.sort();
+        distinct.dedup();
+        // Values of one kind returned above (integer, number and math are
+        // one type); anything else of more than one type is an error.
+        if distinct.len() > 1 && !self.tables[t.index()].is_box(e) {
+            self.boxes.box_in_place(
+                &self.settled.templates,
+                &mut self.tables,
+                t,
+                e,
+                Error::RepeatForTypes {
+                    kinds: distinct.join(", "),
+                },
+            );
+        }
+        None
+    }
+
+    /// The types of the items reference `m` names, planned from repeat
+    /// `e` of template `t` in `scope`, pushed to `out`, its read recorded:
+    /// a group's items, a list's entries' type, or the one component's.
+    /// False when one has a type outlining can't tell.
+    fn ref_item_tys(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        scope: ElemId,
+        m: NodeId,
+        out: &mut Vec<ItemTy>,
+    ) -> bool {
+        use crate::components::PropType;
+        let rd = Reader::new(self.dast, &self.settled);
+        let Ok(q) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
+            return false;
+        };
+        crate::compile::read::record_read(&mut self.work.reads, t, e, q);
+        if let Some((rt, re)) = rd.static_target(&self.ar, t, q)
+            && is_plain_group(&self.outlined(rt).elems[re.index()])
+            && self.ar.refs[q.index()].prop.is_none()
+            && self.ar.refs[q.index()].entries.is_empty()
+        {
+            return self.group_item_tys(rt, re, out);
+        }
+        let rd = Reader::new(self.dast, &self.settled);
+        match rd.ref_type(&self.ar, t, q) {
+            Typed::Is(PropType::Is(x) | PropType::ListOf(x)) => match item_ty(x) {
+                Some(ty) => {
+                    out.push(ty);
+                    true
+                }
+                None => false,
+            },
+            _ => false,
+        }
+    }
+
+    /// The types of the items a `<group>` `g` of template `t` is in a
+    /// `for`: none when it holds nothing, what its one component is when
+    /// it holds one (LISTS-2.4), else one item of content. False when
+    /// outlining can't tell.
+    fn group_item_tys(&mut self, t: TemplateId, g: ElemId, out: &mut Vec<ItemTy>) -> bool {
+        let children: Vec<Child> = self.outlined(t).elems[g.index()]
+            .children
+            .iter()
+            .filter(|c| match c {
+                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                Child::Elem(x) => self.outlined(t).elems[x.index()].component_type.tag() != "setup",
+                Child::Macro(_) => true,
+            })
+            .cloned()
+            .collect();
+        match children[..] {
+            [] => true,
+            [Child::Elem(x)] if is_plain_group(&self.outlined(t).elems[x.index()]) => {
+                self.group_item_tys(t, x, out)
+            }
+            [Child::Elem(x)] => match item_ty(self.outlined(t).elems[x.index()].component_type) {
+                Some(ty) => {
+                    out.push(ty);
+                    true
+                }
+                None => false,
+            },
+            [Child::Macro(id)] => {
+                let node = self.outlined(t).ref_children[id.index()].node;
+                self.ref_item_tys(t, g, g, node, out)
+            }
+            [Child::Text(_)] => {
+                out.push(ItemTy::Value(crate::components::EntryKind::Text));
+                true
+            }
+            _ => {
+                out.push(ItemTy::Other("content"));
+                true
+            }
+        }
+    }
 }
 
 /// Outlining, the items of a `<group>` a repeat is over.

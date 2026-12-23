@@ -22,13 +22,22 @@ import type {
     DoenetCoreWorker,
     LoadedVariant,
 } from "../coreWorkerInterface";
-import { CellsSession } from "./session";
-import type { DisplayFlags } from "../../../doenetml-core/src/cells/bridge/bridge";
+import { CellsSession, theCore } from "./session";
+import {
+    type DisplayFlags,
+    type ForceFlags,
+    FORCE_FLAGS,
+    forceFlags,
+} from "../../../doenetml-core/src/cells/bridge/bridge";
 import {
     type CellsEvent,
     type EventBody,
     eventPayload,
-    interactedEvent,
+    actionEvent,
+    experiencedEvent,
+    inputEvent,
+    inputEntry,
+    boxValue,
 } from "../../../doenetml-core/src/cells/bridge/events";
 import type {
     CallResult,
@@ -175,13 +184,20 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             this._saveEvents = flags.allowSaveEvents !== false;
             this._solutionDisplayMode = displayFlags(flags).solutionDisplayMode;
             this._localState = flags.allowLocalState === true;
+            // A state is read by the core's release (`Core.release_id`):
+            // the wasm is instantiated first, as no load may have yet.
+            await theCore();
             // As the JavaScript viewer: the state kept locally first, then
             // the host's, which `allowLoadState` false refuses to load. A
             // local state that does not read is ignored, unannounced.
             const local = this._localState
                 ? readInitialState(await this._readLocal())
                 : undefined;
-            let host: { state?: string; restore: RestoreOutcome };
+            let host: {
+                state?: string;
+                restore: RestoreOutcome;
+                variantIndex?: number;
+            };
             if (initialState == null || flags.allowLoadState === false) {
                 host = { restore: "none" };
             } else {
@@ -189,7 +205,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 host =
                     "refused" in read
                         ? { restore: read.refused }
-                        : { state: read.state, restore: "restored" };
+                        : {
+                              state: read.state,
+                              restore: "restored",
+                              variantIndex: read.variantIndex,
+                          };
             }
             this._hostState = host;
             this._loadOptions = {
@@ -198,12 +218,16 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 autoSubmit: flags.autoSubmit === true,
                 maxNumAttempts: attemptsCap(flags.maxNumAttempts),
                 display: displayFlags(flags),
+                // The JavaScript viewer's `force*` props, as flags: each
+                // only when true, so a host that passes none sees nothing
+                // change.
+                force: forceFlags(flags),
                 localeData,
             };
             this._fromLocal = false;
             if (local && "state" in local) {
                 this._fromLocal = true;
-                this._useState(local.state, "restored");
+                this._useState(local.state, "restored", local.variantIndex);
             } else {
                 this._useHostState();
             }
@@ -212,28 +236,45 @@ export class CellsCoreWorker implements DoenetCoreWorker {
 
     /** What `initialize` made of the host's `initialState`: the state to
      * restore, or why there is none. */
-    _hostState: { state?: string; restore: RestoreOutcome } = {
+    _hostState: {
+        state?: string;
+        restore: RestoreOutcome;
+        variantIndex?: number;
+    } = {
         restore: "none",
     };
     /** The load options `initialize` gave, but the state. */
     _loadOptions: Omit<Parameters<CellsSession["initialize"]>[0], "state"> = {};
 
-    /** Load with `state` (none when undefined) from the next load on. */
-    _useState(state: string | undefined, restore: RestoreOutcome) {
+    /** Load with `state` (none when undefined) from the next load on: as
+     * the variant it was saved at (`variantIndex`), when it says, whatever
+     * variant `initialize` asked for, as the JavaScript viewer restores
+     * its own. */
+    _useState(
+        state: string | undefined,
+        restore: RestoreOutcome,
+        variantIndex?: number,
+    ) {
         this._restore = restore;
-        this._cells.initialize({ ...this._loadOptions, state });
+        this._cells.initialize({
+            ...this._loadOptions,
+            ...(state !== undefined && variantIndex !== undefined
+                ? { variant: variantIndex }
+                : {}),
+            state,
+        });
     }
 
     /** Load with the host's state from the next load on. */
     _useHostState() {
-        const { state, restore } = this._hostState;
+        const { state, restore, variantIndex } = this._hostState;
         if (restore !== "none" && restore !== "restored") {
             // Never applied: the document loads fresh.
             console.warn(
                 `the cells worker did not restore the saved state: ${restore}`,
             );
         }
-        this._useState(state, restore);
+        this._useState(state, restore, variantIndex);
     }
 
     /**
@@ -368,6 +409,21 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 this._restore = "unrestorable";
             }
             this._lastReported = this._cells.saveState();
+            // As the current core (`Core.generateDast`): a load that
+            // restored no state reports it once, after the load's reply, so
+            // the host has the attempt's state and score from the start.
+            // Not under `readOnly`, which saves and reports nothing.
+            if (this._restore !== "restored" && !this._cells._readOnly) {
+                this._lastReported = undefined;
+                this._run(() => this._report(false)).catch((err) =>
+                    console.error("the cells worker could not report", err),
+                );
+            }
+            // The document shown: the current core records it when the
+            // document is first seen; a load is when the viewer draws it.
+            const bridge = this._cells.bridge;
+            const shown = bridge ? experiencedEvent(bridge) : null;
+            if (shown) this._recordEvent(shown);
             return root;
         }
     }
@@ -381,7 +437,36 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             if (reveal && !(await this._solutionViewAllowed(action))) {
                 return { payload: {} };
             }
+            // An input's value, read before an entry and after it: the
+            // current core records an entry that changed it (`answered`,
+            // `selected`).
+            const entry = this._cells.bridge
+                ? inputEntry(this._cells.bridge, action)
+                : undefined;
+            const read = (prop?: string) => {
+                if (!prop) return undefined;
+                try {
+                    return this._cells.doc?.readProperties(
+                        action.componentIdx,
+                        [prop],
+                    )[prop];
+                } catch {
+                    return undefined;
+                }
+            };
+            const value = () =>
+                entry?.box && this._cells.bridge
+                    ? boxValue(this._cells.bridge, action.componentIdx)
+                    : read(entry?.prop);
+            const before = entry ? value() : undefined;
             const { response, result } = this._cells.dispatch(action, current);
+            if (entry && current() && this._cells.bridge) {
+                const event = inputEvent(this._cells.bridge, action, before, {
+                    value: value(),
+                    text: read(entry.textProp),
+                });
+                if (event) this._recordEvent(event);
+            }
             if (reveal) {
                 this._recordEvent({
                     verb: "viewed",
@@ -395,8 +480,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             const submitted = this._recordSubmissions(result);
             this._afterTick(submitted);
             if (current()) {
-                const interacted = interactedEvent(action);
-                if (interacted) this._recordEvent(interacted);
+                const event = actionEvent(action);
+                if (event) this._recordEvent(event);
             }
             return response;
         });
@@ -405,7 +490,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /**
      * Send every event the document records to `send`, as the viewer's
      * `sendEvent` (a `Comlink.proxy` from the main thread): an
-     * `interacted` for each move of a point, a `submitted` for each answer
+     * `interacted` for each move of a point, a video's `played`, `watched`,
+     * `paused`, `skipped` and `completed`, a `submitted` for each answer
      * submitted (by its button, a check work, `autoSubmit` or
      * `submitAllAnswers`), a `viewed` for a solution opened, in the
      * current core's payload. None under `allowSaveEvents` false, nor for
@@ -479,7 +565,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                     componentIdx: answer.component,
                     componentType: "answer",
                     answerNumber: answer.answerNumber,
-                    rootName: answer.name ?? null,
+                    rootName: answer.rootName,
                 },
                 result: {
                     ...answer.submitted,
@@ -539,7 +625,12 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         if (!onSubmission && state === this._lastReported) return true;
         this._lastReported = state;
         const report: CellsScoreAndState = {
-            state: stateReport(state, this._attempt, onSubmission),
+            state: stateReport(
+                state,
+                this._attempt,
+                onSubmission,
+                this._cells.variant()?.index,
+            ),
             score: 0,
             answerCredits: [],
             ...this._cells.credits(),
@@ -723,9 +814,23 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         this._push(reply);
     }
 
-    setFlags(flags: Flags): Promise<ViewerReply> {
+    /** The API's flags, and the JavaScript viewer's `force*` props among
+     * them (`ForceFlags`), which the document takes apart; a force flag
+     * left out keeps its value. */
+    setFlags(flags: Flags & ForceFlags): Promise<ViewerReply> {
         return this._run(() =>
-            this._call("set the flags", (doc) => doc.setFlags(flags)),
+            this._call("set the flags", (doc) => {
+                const force: ForceFlags = {};
+                const rest: Record<string, unknown> = {};
+                for (const [name, value] of Object.entries(flags)) {
+                    if ((FORCE_FLAGS as readonly string[]).includes(name)) {
+                        force[name as keyof ForceFlags] = value === true;
+                    } else {
+                        rest[name] = value;
+                    }
+                }
+                return doc.setFlags(rest as Flags, force);
+            }),
         );
     }
 

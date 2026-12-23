@@ -216,11 +216,12 @@ answers under it, as its check-work button does.
 ## Command line
 
 ```bash
-doenet-headless check <file> [--variant <n>] [--json]
-doenet-headless grade <file> --variant <n> --state <state.json> [--attempt <n>] [--json]
+doenet-headless check <file> [--variant <n>] [--core cells|javascript] [--json]
+doenet-headless grade <file> --variant <n> --state <state.json> [--attempt <n>] [--core cells|javascript] [--json]
 ```
 
-Human-readable by default, JSON with `--json`. Standard output carries only
+`--core` picks the core (see [Cores](#cores)): `cells`, the default, or
+`javascript`. Human-readable by default, JSON with `--json`. Standard output carries only
 that report: anything the core logs while it runs (with `console.log`,
 `console.info`, `console.debug` or `console.warn`) goes to standard error, as
 do refusals and errors. Exit codes: 0 when the
@@ -256,17 +257,31 @@ them; they are the host's, not in the state it saves. A
 which `data_format_version` they read, so a state is checked before a core is
 made from it.
 
-The default is the current JavaScript core, over the resolver WASM that ships
-in this package beside its code (`lib_doenetml_worker_bg.wasm`, read from disk
-when the first core is made). A host that keeps that file elsewhere names it
-with the `DOENET_HEADLESS_RESOLVER_WASM` environment variable. Another core
-plugs in by passing its factory as the `coreFactory` option of `createHeadlessCore`,
-`gradeState` or `check`; making it the default is a change to one file,
-`src/defaultCore.ts`. The cells core through the core API has one that
-grades, `createCellsApiHeadlessCoreFactory` in `@doenet/doenetml-worker`
-(`src/cells/headless.ts`, a consumer of the core API), which the principle cases run on: `check`,
-`gradeState`, `setValue` and `submit` run on it (`test/cellsApi.test.ts`).
-Its answers' stable keys are their names where a name reaches one answer
+The default is the cells core, through the core API
+(`createCellsApiHeadlessCoreFactory` in `@doenet/doenetml-worker`,
+`src/cells/headless.ts`), over its WASM, which ships in this package beside its
+code (`cells_wasm_bg.wasm`, read from disk and instantiated once per process,
+when the first core is made; `loadDefaultCoreFactory()` gives that factory). A
+host that keeps that file elsewhere names it with the
+`DOENET_HEADLESS_CELLS_WASM` environment variable.
+
+The JavaScript core stays available until it is retired:
+pass `javascriptCoreFactory` as the `coreFactory` option of
+`createHeadlessCore`, `gradeState` or `check`, run the CLI with
+`--core javascript`, or set `DOENET_HEADLESS_CORE=javascript` to make it the
+default for a whole process. It runs over the resolver WASM that also ships
+beside the code (`lib_doenetml_worker_bg.wasm`; elsewhere, named with
+`DOENET_HEADLESS_RESOLVER_WASM`). A state is graded by the core that saved
+it: the two cores write different `data_format_version`s, and each refuses
+the other's. Any other core plugs in by passing its factory as `coreFactory`;
+which core is the default is decided in one file, `src/defaultCore.ts`.
+
+The package's tests run on both cores. A test the cells core fails today is
+marked with `failsOnCells` (`test/knownFailures.ts`), which names the issue
+the difference is listed under (#3163 for most, #3075 for diagnostics); the
+JavaScript core passes it.
+
+On the cells core, answers' stable keys are their names where a name reaches one answer
 and nothing else; a key through a repeat or a named container is not formed
 yet, so such an answer has none. `gradeState` reads the variant of a saved state from
 `coreInfo`, where the JavaScript core records it in

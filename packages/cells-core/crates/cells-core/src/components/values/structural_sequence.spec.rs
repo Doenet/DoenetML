@@ -11,6 +11,9 @@ spec! {
         doenet r#"<numberInput name="n" value="3"/>
                   <sequence name="s" from="2" to="$n"/>
                   <number name="second">$s[2]</number>"#;
+        // An index into a sequence whose length is read from an input can
+        // name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
         expect { "s.numComponents" = 2, "second.value" = 3 }
         request { "n.value" = 5 }
         expect { "s.numComponents" = 4, "second.value" = 3 }
@@ -23,6 +26,9 @@ spec! {
                   <numberInput name="l" value="3"/>
                   <sequence name="s" from="$f" step="$st" length="$l"/>
                   <number name="third">$s[3]</number>"#;
+        // An index into a sequence whose length is read from an input can
+        // name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
         expect { "s.numComponents" = 3, "third.value" = 5 }
         request { "st.value" = 3 }
         expect { "third.value" = 7 }
@@ -30,10 +36,29 @@ spec! {
         expect { "third.value" = 6 }
     }
 
+    case "a length of one from from to to is from" {
+        doenet r#"<numberInput name="l" value="2"/>
+                  <sequence name="s" from="1" to="2" length="$l"/>
+                  <number name="first">$s[1]</number>"#;
+        // An index into a sequence whose length is read from an input can
+        // name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
+        expect { "s.numComponents" = 2, "first.value" = 1 }
+        // Its step is `(to - from) / 0`, which no second value reads
+        // (#3868).
+        request { "l.value" = 1 }
+        expect { "s.numComponents" = 1, "first.value" = 1 }
+        request { "l.value" = 0 }
+        expect { "s.numComponents" = 0 }
+    }
+
     case "excludes that are references" {
         doenet r#"<numberInput name="x" value="2"/>
                   <sequence name="s" from="1" to="5" exclude="$x 4"/>
                   <number name="first">$s[1]</number><number name="second">$s[2]</number>"#;
+        // An index into a sequence whose length is read from an input can
+        // name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054", "doenet-i0054"]
         expect { "s.numComponents" = 3, "first.value" = 1, "second.value" = 3 }
         request { "x.value" = 1 }
         expect { "s.numComponents" = 3, "first.value" = 2, "second.value" = 3 }

@@ -4,6 +4,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
+use crate::program::text_ops::SplitBy;
 use crate::program::{Post, SymKind};
 
 component! {
@@ -18,11 +19,29 @@ component! {
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
+        // How many characters a reader sees, words and list items it has
+        // (text.characters, text.words, text.list; #2988).
+        numCharacters: by_planner,
+        numWords: by_planner,
+        numListItems: by_planner,
+        // The math its text is, read as LaTeX with `isLatex`, and that
+        // math's number (text.properties, #2988).
+        math: by_planner { expr_of: math },
+        number: by_planner,
+        isLatex: by_planner { boolean },
+        // Attributes read back as the current core shows them (ADR 0124).
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         ..anchor
+    }
+    alternate_names {
+        // `$t.text` is its value (text.properties).
+        text: value,
     }
     attributes {
         // Its value when it would be `＿` or empty (VALUES-2.5, VALUES-2.4).
         valueOnBlank: Text,
+        // Whether its `math` reads it as LaTeX (VALUES-2.7).
+        isLatex: Bool(false),
     }
     // A click or a focus: what waits on it acts (ADR 0092).
     actions {
@@ -33,15 +52,13 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `value`: the string id of the text.
-pub const VALUE: usize = Props::AT.value;
-
 /// Literal text (or nothing) is a given value holding its string id; a
 /// lone reference aliases another text's value; text, references and
 /// elements are joined in the tick, each element built as a component of
 /// the text and read as it shows in text (ADR 0053, amended).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let on_blank = Attrs::of(ctx.record()).valueOnBlank;
+    let attrs = Attrs::of(ctx.record());
+    let (on_blank, is_latex) = (attrs.valueOnBlank, attrs.isLatex);
     let (mut wiring, value) = plan_value(ctx)?;
     let value = match on_blank {
         // `valueOnBlank` (VALUES-2.5, VALUES-2.4): its text when the value
@@ -54,8 +71,40 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         None => value,
     };
-    wiring.set_planned(Planned { value });
+    let mut planned = planned(value, is_latex);
+    // Its math's number, NaN where it has none (text.properties).
+    let number = wiring.hidden(Source::op(
+        OpSpec::Sym(SymKind::Evaluate),
+        vec![Arg::Own(Props::PORTS.math)],
+    ));
+    planned.number = Source::computed_k(OpSpec::BlankTo, number, NO_VALUE).into();
+    wiring.set_planned(planned);
     Ok(wiring)
+}
+
+/// A text's props from its value (a `<text>`'s, or an item made as one):
+/// what it reads as, from the value (#2988), its `math` read as LaTeX
+/// when `is_latex`.
+pub(crate) fn planned(value: Wire, is_latex: bool) -> Planned {
+    let at = Props::PORTS;
+    let count =
+        |by: SplitBy| Wire::computed(OpSpec::Sym(SymKind::SplitCount { by }), vec![at.value]);
+    let read = if is_latex {
+        SymKind::LatexAsMath
+    } else {
+        SymKind::TextAsMath
+    };
+    Planned {
+        value,
+        // As a reader sees it: trimmed, each run of spaces and line breaks
+        // one space (VALUES-2.10).
+        numCharacters: Wire::computed(OpSpec::Sym(SymKind::TextLength), vec![at.value]),
+        numWords: count(SplitBy::TextWord),
+        numListItems: count(SplitBy::ListItem),
+        math: Wire::computed(OpSpec::Sym(read), vec![at.value]),
+        number: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.math]),
+        isLatex: Wire::constant(if is_latex { 1.0 } else { 0.0 }),
+    }
 }
 
 /// The wiring of a text and its value, before `valueOnBlank`.
@@ -86,6 +135,25 @@ pub(crate) fn text_of_children(
     Ok(match children.value {
         ChildValue::Blank => literal(ctx.intern("")),
         ChildValue::Text { id: Some(id), .. } => literal(id),
+        // A reference to what has no value to alias (a `<group>`): what
+        // it stands in as, a group of one's component or a conditional's
+        // chosen one (ADR 0076 §5); else the blank, with a warning.
+        ChildValue::Reference(p)
+            if ctx
+                .reference_type(p)
+                .ok()
+                .flatten()
+                .is_some_and(|ty| ty.default_prop().is_none()) =>
+        {
+            match ctx.stand_in(p) {
+                Some(q) => of_reference(ctx, wiring, q),
+                // A group of other content: the blank, with
+                // `doenet-w0203`, as any other component with no value.
+                None => valueless_any(ctx, p)
+                    .unwrap_or_else(|| Source::reference(p))
+                    .into(),
+            }
+        }
         ChildValue::Reference(p) => of_reference(ctx, wiring, p),
         // Text, references and elements: their concatenation (ADR 0053),
         // as a text answer's content and a label's children are joined.
@@ -134,7 +202,18 @@ fn of_reference(
 /// no reference type tells.
 fn valueless(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
     let ty = ctx.reference_type(p).ok().flatten()?;
-    if ty.default_prop().is_some() || ty.plays(crate::components::Role::Group) {
+    if ty.plays(crate::components::Role::Group) {
+        return None;
+    }
+    valueless_any(ctx, p)
+}
+
+/// [`valueless`], a group included: one that stands in as no component
+/// (a group of several, or of text only), which a `<text>` of it alone
+/// would otherwise alias, a value its type doesn't have.
+fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
+    let ty = ctx.reference_type(p).ok().flatten()?;
+    if ty.default_prop().is_some() {
         return None;
     }
     let shown = ctx.ref_shown(p);
@@ -171,6 +250,18 @@ pub(crate) fn shown(
     kind: ValueKind,
 ) -> Option<Source> {
     match kind {
+        // A number as its source shows it, its digits rounded as its
+        // literal display settings ask (VALUES-2.1).
+        ValueKind::Number if let Some((round, n)) = ctx.referent_rounding(p) => {
+            let value = wiring.hidden(Source::reference(p));
+            let rounded = wiring.hidden(Source::computed_k(round, value, n));
+            let op = OpSpec::Sym(SymKind::Join {
+                n: 1,
+                kinds: 0,
+                booleans: false,
+            });
+            Some(Source::computed(op, vec![rounded]))
+        }
         ValueKind::Number | ValueKind::Boolean => Some(super::joined(
             wiring,
             vec![ListEntry::Ref(p)],
@@ -182,22 +273,12 @@ pub(crate) fn shown(
         ValueKind::Math => {
             let id = ctx.entry_math(&ListEntry::Ref(p))?;
             let math = wiring.hidden(Source::sym_expr(id, Post::None));
-            let op = OpSpec::Sym(SymKind::Join {
-                n: 1,
-                kinds: 0,
-                booleans: false,
-            });
-            Some(Source::computed(op, vec![math]))
+            Some(super::join(vec![math], false))
         }
         ValueKind::Point => {
             let id = ctx.operand_expr(&Source::reference(p))?;
             let math = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
-            let op = OpSpec::Sym(SymKind::Join {
-                n: 1,
-                kinds: 0,
-                booleans: false,
-            });
-            Some(Source::computed(op, vec![math]))
+            Some(super::join(vec![math], false))
         }
         ValueKind::Text | ValueKind::List => None,
     }

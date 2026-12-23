@@ -129,15 +129,12 @@ fn a_referent_past_the_count_is_missing_not_an_error() {
 #[test]
 fn a_whole_iteration_of_a_box_reads_the_missing_value() {
     let src = r#"<numberInput name="n" value="3"/>
-<repeatForSequence name="r" length="$n"><boolean>1=<point>$q</point></boolean></repeatForSequence>
+<repeatForSequence name="r" length="$n"><boolean>1=<math>1, 2</math></boolean></repeatForSequence>
 <boolean name="b">$r[2]</boolean>"#;
     let mut doc = load(src).unwrap();
     let boxed = errors(&doc);
     assert!(
-        !boxed.is_empty()
-            && boxed
-                .iter()
-                .all(|e| e.contains("a reference inside math must name one cell")),
+        !boxed.is_empty() && boxed.iter().all(|e| e.contains("1, 2")),
         "{boxed:?}"
     );
     let t = set(&mut doc, "n", "value", 4.0);

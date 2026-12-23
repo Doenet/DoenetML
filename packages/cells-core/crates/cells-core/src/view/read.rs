@@ -66,12 +66,6 @@ impl<'d> Reader<'d> {
         }
     }
 
-    /// A reader of the same document whose reads nobody records: for a
-    /// value the bridge reads without recording (a label).
-    pub(crate) fn scratch(&self) -> Reader<'d> {
-        Reader::new(self.doc, self.ids.clone(), self.words.clone())
-    }
-
     /// The word for `tag` in the document's language, else `english`.
     pub(crate) fn word(&self, tag: &str, english: &str) -> String {
         self.words
@@ -168,13 +162,14 @@ impl<'d> Reader<'d> {
 
 /// The cell of the single-cell prop `name` of `c` (its type table's), or
 /// none when its type has no such prop: what the bridge's `table.cell`
-/// reads.
+/// reads. An echo (ADR 0124) is none: it is for references, and the
+/// renderer reads the attribute as written.
 pub(crate) fn prop_cell(doc: &Document, c: CompIdx, name: &str) -> Option<CellIdx> {
     let i = doc
         .component_type(c)
         .prop_defs()
         .iter()
-        .position(|p| p.name == name)?;
+        .position(|p| p.name == name && p.echo.is_none())?;
     doc.comp_cells(c).get(i).copied()
 }
 
@@ -196,6 +191,35 @@ pub(crate) fn string(doc: &Document, id: f64) -> String {
 /// Whether `c` is of the type whose tag is `tag`.
 pub(crate) fn is_tag(doc: &Document, c: CompIdx, tag: &str) -> bool {
     doc.component_type(c).tag() == tag
+}
+
+/// The children of `c` it supersedes (REFERENCES-1.7): of a child its
+/// type uses only one of, each but the last, as the compile pass marks
+/// them (`ComponentType::superseded`).
+pub(crate) fn superseded_children(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
+    let children: Vec<(CompIdx, crate::components::ComponentType)> = doc
+        .children(c)
+        .filter_map(|child| match child {
+            Child::Component(k) => Some((k, doc.component_type(k))),
+            _ => None,
+        })
+        .collect();
+    doc.component_type(c).superseded(children.into_iter())
+}
+
+/// Whether `k` is a child its parent supersedes (REFERENCES-1.7).
+pub(crate) fn superseded(doc: &Document, k: CompIdx) -> bool {
+    doc.parent(k)
+        .is_some_and(|p| superseded_children(doc, p).contains(&k))
+}
+
+/// The child of `c` of type `tag` that it uses: of several, the one not
+/// superseded (REFERENCES-1.7), the last written.
+pub(crate) fn kept_child(doc: &Document, c: CompIdx, tag: &str) -> Option<CompIdx> {
+    let superseded = superseded_children(doc, c);
+    children_of_type(doc, c, tag)
+        .into_iter()
+        .find(|k| !superseded.contains(k))
 }
 
 /// The component children of `c` of type `tag`.
