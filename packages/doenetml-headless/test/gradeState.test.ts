@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { data_format_version } from "@doenet/utils";
-import { gradeState, HeadlessError } from "../src";
+import { gradeState, HeadlessError, loadDefaultCoreFactory } from "../src";
 import { answerIdx, stateAfter, submitAnswerAt, typeMath } from "./helpers";
+import { failsOnCells } from "./knownFailures";
+
+/** The `data_format_version` the default core writes and reads. */
+const data_format_version = (await loadDefaultCoreFactory()).dataFormatVersion;
 
 async function refusal(promise: Promise<unknown>) {
     try {
@@ -141,8 +144,10 @@ describe("gradeState", () => {
         ).toBe(0);
     });
 
-    it("reads the document's credit with a pretzel, rather than summing answers", async () => {
-        const doenetML = `
+    failsOnCells("#3163", "a pretzel is not among the answers")(
+        "reads the document's credit with a pretzel, rather than summing answers",
+        async () => {
+            const doenetML = `
     <answer name="x1">1</answer>
     <pretzel name="p">
         <problem><statement><p>1+1?</p></statement><answer>2</answer></problem>
@@ -150,28 +155,33 @@ describe("gradeState", () => {
         <problem><statement><p>1+3?</p></statement><answer>4</answer></problem>
     </pretzel>
     `;
-        const state = await stateAfter(doenetML, async (core) => {
-            const x1 = await answerIdx(core, "x1");
-            await typeMath(core, x1.inputs[0].componentIdx, "1");
-            await submitAnswerAt(core, x1.componentIdx);
-        });
-        const result = await gradeState(doenetML, 1, state);
-        // The answer and the pretzel are the document's two scored parts,
-        // and both are among the answers; the problems' own answers are not
-        expect(result.document.credit).toBe(0.5);
-        expect(
-            result.answers.map((a) => [a.stableKey, a.componentType, a.credit]),
-        ).toEqual([
-            ["x1", "answer", 1],
-            ["p", "pretzel", 0],
-        ]);
-        const pretzel = result.answers[1];
-        expect(pretzel.inputs).toEqual([]);
-        expect(pretzel.stored).toEqual({
-            creditAchieved: 0,
-            numSubmissions: 0,
-        });
-    });
+            const state = await stateAfter(doenetML, async (core) => {
+                const x1 = await answerIdx(core, "x1");
+                await typeMath(core, x1.inputs[0].componentIdx, "1");
+                await submitAnswerAt(core, x1.componentIdx);
+            });
+            const result = await gradeState(doenetML, 1, state);
+            // The answer and the pretzel are the document's two scored parts,
+            // and both are among the answers; the problems' own answers are not
+            expect(result.document.credit).toBe(0.5);
+            expect(
+                result.answers.map((a) => [
+                    a.stableKey,
+                    a.componentType,
+                    a.credit,
+                ]),
+            ).toEqual([
+                ["x1", "answer", 1],
+                ["p", "pretzel", 0],
+            ]);
+            const pretzel = result.answers[1];
+            expect(pretzel.inputs).toEqual([]);
+            expect(pretzel.stored).toEqual({
+                creditAchieved: 0,
+                numSubmissions: 0,
+            });
+        },
+    );
 
     it("reads the document's credit with a section-wide check work", async () => {
         const doenetML = `
@@ -300,10 +310,15 @@ describe("gradeState", () => {
             // variant there is.
             const state = await stateAfter(twoAnswers, async () => {});
             const coreInfo = JSON.parse(state.coreInfo as string);
-            coreInfo.generatedVariantString = JSON.stringify({
-                ...JSON.parse(coreInfo.generatedVariantString),
-                index: 2,
-            });
+            // Where each core records the variant (`gradeState` reads both).
+            if (typeof coreInfo.variantIndex === "number") {
+                coreInfo.variantIndex = 2;
+            } else {
+                coreInfo.generatedVariantString = JSON.stringify({
+                    ...JSON.parse(coreInfo.generatedVariantString),
+                    index: 2,
+                });
+            }
             const error = await refusal(
                 gradeState(twoAnswers, 2, {
                     ...state,

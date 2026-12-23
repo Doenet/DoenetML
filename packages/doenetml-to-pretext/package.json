@@ -58,7 +58,8 @@
                 "src/**/*.ts",
                 "src/**/*.tsx",
                 "test/utils/dast-to-flat-dast.ts",
-                "test/utils/vite.dast-to-flat-dast.config.ts"
+                "test/utils/vite.dast-to-flat-dast.config.ts",
+                "../doenetml-core/src/**/*.ts"
             ],
             "output": [
                 "test/utils/dist/dast-to-flat-dast/**/*.js",
@@ -66,7 +67,8 @@
             ],
             "dependencies": [
                 "../doenetml-worker:build",
-                "../parser:build"
+                "../parser:build",
+                "../cells-core:build:rust"
             ]
         },
         "build:test2": {
@@ -84,13 +86,14 @@
             ]
         },
         "build": {
-            "command": "vite build",
+            "command": "vite build && vite build --mode pretext-xml",
             "files": [
                 "src/**/*.ts",
                 "src/**/*.tsx",
                 "src/**/*.css",
                 "tsconfig.json",
-                "vite.config.ts"
+                "vite.config.ts",
+                "../doenetml-core/src/**/*.ts"
             ],
             "output": [
                 "dist/**/*.js",
@@ -103,7 +106,8 @@
                 "../doenetml-worker:build",
                 "../parser:build",
                 "../codemirror:build",
-                "../math:build"
+                "../math:build",
+                "../cells-core:build:rust"
             ]
         }
     },
@@ -115,7 +119,12 @@
         "tabWidth": 4
     },
     "dependencies": {
-        "math-expressions": "file:../math",
-        "xast-util-from-xml": "^4.0.0"
+        "@doenet/utils": "*",
+        "@reduxjs/toolkit": "^2.12.0",
+        "react-reconciler": "^0.33.0",
+        "react-redux": "^9.3.0",
+        "unist-util-visit": "^5.0.0",
+        "xast-util-from-xml": "^4.0.0",
+        "xast-util-to-xml": "^4.0.0"
     }
 }

@@ -21,6 +21,10 @@ struct Lookup<'a> {
     /// (`resolve_path`). A root name does not: what a repeat makes is
     /// reached only through it (NAMES-1.2), as `$path` resolves.
     into_repeats: bool,
+    /// Each repeat's and select's components by the iteration or pick
+    /// they are in, for a search that looks up many (`root_names`): an
+    /// iteration found without scanning its repeat's children.
+    iterations: Option<&'a HashMap<(CompIdx, ScopeId), Vec<CompIdx>>>,
 }
 
 /// What a path as a test or a reference writes it is looked up with.
@@ -29,7 +33,20 @@ const PLAIN: Lookup<'static> = Lookup {
     gates: true,
     index: None,
     into_repeats: true,
+    iterations: None,
 };
+
+/// What a path from the document resolves to, as `$path` resolves it
+/// ([`Built::resolve_root_path`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RootPath {
+    /// The one component it names.
+    Resolved(CompIdx),
+    /// Nothing it names.
+    NotFound,
+    /// More than one component bears its name.
+    NotUnique,
+}
 
 /// Where a path has led: the component it names, and the iteration of a
 /// repeat or a pick of a select a following step picks from.
@@ -63,6 +80,35 @@ impl Built {
         self.walk_end(at)
     }
 
+    /// Resolve a path from the document as `$path` resolves it (NAMES-1.2,
+    /// REPEATS-1.2): a name that several components visible from where it
+    /// is looked up bear names none of them, and what a repeat makes is
+    /// reached only through an iteration (`r[2].a`, never `a`), unlike
+    /// [`resolve_path`](Self::resolve_path). Not unique when the path is
+    /// a bare name that reaches nothing and more than one component bears
+    /// it.
+    pub fn resolve_root_path(&self, path: &str) -> RootPath {
+        let look = Lookup {
+            into_repeats: false,
+            ..PLAIN
+        };
+        if let Some(c) = self.walk(path, None, look).and_then(|at| self.walk_end(at)) {
+            return RootPath::Resolved(c);
+        }
+        // Only a bare name is told not unique: after a step, where the
+        // name is looked up is that step's, and a count of the whole
+        // document would say nothing of it.
+        if path.contains('.') {
+            return RootPath::NotFound;
+        }
+        let last = &path[..path.find('[').unwrap_or(path.len())];
+        if self.named(last, look).len() > 1 {
+            RootPath::NotUnique
+        } else {
+            RootPath::NotFound
+        }
+    }
+
     /// Each component's root name: one of the shortest paths from the
     /// document that resolves to it, as `$path` would, with `:k` for an
     /// index so it is a valid HTML id (`a.b[2].c` is `a.b:2.c`). The
@@ -79,11 +125,28 @@ impl Built {
                 index.entry(n).or_default().push(c);
             }
         }
+        // And each iteration's components, for the same reason.
+        let mut by_iteration: HashMap<(CompIdx, ScopeId), Vec<CompIdx>> = HashMap::new();
+        for c in CompIdx::below(self.components.len()) {
+            let ct = self.component_type(c);
+            if ct.count_prop().is_none() && !ct.chooses_at_load() {
+                continue;
+            }
+            for ch in self.children(c) {
+                if let Child::Component(k) = ch {
+                    by_iteration
+                        .entry((c, self.components.scope[k.index()]))
+                        .or_default()
+                        .push(k);
+                }
+            }
+        }
         let look = Lookup {
             keep,
             gates: false,
             index: Some(&index),
             into_repeats: false,
+            iterations: Some(&by_iteration),
         };
         let mut names: Vec<Option<String>> = vec![None; self.components.len()];
         let mut iterations: HashSet<(CompIdx, ScopeId)> = HashSet::new();
@@ -118,7 +181,7 @@ impl Built {
                         let Some(to) = self.walk(&step, None, look) else {
                             continue;
                         };
-                        match self.walk_end(to) {
+                        match self.walk_end_in(to, Some(&by_iteration)) {
                             Some(c) if (look.keep)(c) => {
                                 if let Some(slot) = names.get_mut(c.index())
                                     && slot.is_none()
@@ -312,11 +375,25 @@ impl Built {
     /// The component a walk ends at: a path ending at `r[3]` names the
     /// iteration's single component.
     fn walk_end(&self, at: Walk) -> Option<CompIdx> {
+        self.walk_end_in(at, None)
+    }
+
+    /// [`Self::walk_end`], with each iteration's components when the
+    /// search has them.
+    fn walk_end_in(
+        &self,
+        at: Walk,
+        iterations: Option<&HashMap<(CompIdx, ScopeId), Vec<CompIdx>>>,
+    ) -> Option<CompIdx> {
+        let look = Lookup {
+            iterations,
+            ..PLAIN
+        };
         match at {
             Walk {
                 cur: Some(repeat),
                 iteration: Some(scope),
-            } => match self.iteration(repeat, scope, PLAIN).as_slice() {
+            } => match self.iteration(repeat, scope, look).as_slice() {
                 [c] => Some(*c),
                 _ => None,
             },
@@ -386,6 +463,12 @@ impl Built {
     /// The components one iteration of a repeat (or one pick of a select)
     /// contributes.
     fn iteration(&self, repeat: CompIdx, scope: ScopeId, look: Lookup<'_>) -> Vec<CompIdx> {
+        if let Some(by) = look.iterations {
+            return by
+                .get(&(repeat, scope))
+                .map(|cs| cs.iter().copied().filter(|&c| (look.keep)(c)).collect())
+                .unwrap_or_default();
+        }
         self.children(repeat)
             .filter_map(|ch| match ch {
                 Child::Component(c)

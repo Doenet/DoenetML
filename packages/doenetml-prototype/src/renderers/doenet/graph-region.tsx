@@ -9,13 +9,15 @@ import {
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
+import type { StyleProps } from "./jsxgraph/style";
 
 type RegionData = {
-    props: GraphLabelProps & {
-        /** Its outline, closed: along one function, back along the other
-         * (or the x-axis). Empty when it has no functions to be between. */
-        numericalOutline: [number, number][];
-    };
+    props: GraphLabelProps &
+        StyleProps & {
+            /** Its outline, closed: along one function, back along the other
+             * (or the x-axis). Empty when it has no functions to be between. */
+            numericalOutline: [number, number][];
+        };
 };
 
 /**
@@ -23,10 +25,11 @@ type RegionData = {
  * (`<regionBetweenCurves>`, `<regionBetweenCurveXAxis>`): its outline
  * shaded, as the current viewer draws it. It is not dragged.
  */
-export const RegionInGraph: BasicComponent<RegionData> = ({ node }) => {
+export const RegionInGraph: BasicComponent<RegionData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalOutline }) => isPoints(numericalOutline),
         create: (board) => {
             const region: JSG.Curve = board.create("curve", [[], []], {
@@ -43,7 +46,18 @@ export const RegionInGraph: BasicComponent<RegionData> = ({ node }) => {
             region.dataY = numericalOutline.map(([, y]) => y);
             refresh(region);
         },
-        label: { of: (made) => made.region, kind: "shape", color: LINE_COLOR },
+        // Its outline and its shading in its style (#2922).
+        style: ({ region }) => ({
+            stroke: [region],
+            fill: [region],
+            filled: true,
+        }),
+        label: {
+            of: (made) => made.region,
+            kind: "outline",
+            color: LINE_COLOR,
+        },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

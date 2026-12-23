@@ -211,12 +211,12 @@ impl Dast {
         ] {
             out.extend_from_slice(&v.to_le_bytes());
         }
-        let u32s = |out: &mut Vec<u8>, v: &[u32]| {
+        fn u32s(out: &mut Vec<u8>, v: impl IntoIterator<Item = u32>) {
             for x in v {
                 out.extend_from_slice(&x.to_le_bytes())
             }
-        };
-        u32s(&mut out, &self.strings.offsets);
+        }
+        u32s(&mut out, self.strings.offsets.iter().copied());
         out.extend_from_slice(self.strings.bytes.as_bytes());
         while out.len() % 4 != 0 {
             out.push(0);
@@ -225,30 +225,30 @@ impl Dast {
         while out.len() % 4 != 0 {
             out.push(0);
         }
+        u32s(&mut out, StrId::u32s(&self.str_));
+        for v in [&self.a_start, &self.a_count, &self.c_start, &self.c_count] {
+            u32s(&mut out, v.iter().copied());
+        }
+        u32s(&mut out, StrId::u32s(&self.attr_name));
+        for v in [&self.attr_c_start, &self.attr_c_count] {
+            u32s(&mut out, v.iter().copied());
+        }
+        u32s(&mut out, NodeId::u32s(&self.children));
+        u32s(&mut out, StrId::u32s(&self.path));
         for v in [
-            StrId::as_u32s(&self.str_),
-            &self.a_start,
-            &self.a_count,
-            &self.c_start,
-            &self.c_count,
-            StrId::as_u32s(&self.attr_name),
-            &self.attr_c_start,
-            &self.attr_c_count,
-            NodeId::as_u32s(&self.children),
-            StrId::as_u32s(&self.path),
             &self.path_i_start,
             &self.path_i_count,
             &self.idx_c_start,
             &self.idx_c_count,
         ] {
-            u32s(&mut out, v);
+            u32s(&mut out, v.iter().copied());
         }
         // The elements another document gave, only when there are some.
         let docs = self.source_docs();
         if !docs.is_empty() {
             out.extend_from_slice(&(docs.len() as u32).to_le_bytes());
             for &(n, doc) in docs {
-                u32s(&mut out, &[n.index() as u32, doc]);
+                u32s(&mut out, [n.index() as u32, doc]);
             }
         }
         out

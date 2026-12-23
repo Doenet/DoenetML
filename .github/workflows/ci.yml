@@ -11,7 +11,7 @@ on:
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
-    cancel-in-progress: true
+    cancel-in-progress: ${{ github.head_ref != 'claude/cells-exit-ci' }}
 
 # `npm ci` runs the install scripts of two Cypress versions and of
 # Playwright's Chromium (through @vscode/test-web), which download about
@@ -334,6 +334,11 @@ jobs:
     principle-cases:
         name: Principle cases (both cores)
         runs-on: ubuntu-latest
+        # About 12 minutes. A source that loops inside the wasm core can't be
+        # stopped by a test's timeout (the loop is synchronous), so the job's
+        # own limit ends it, rather than GitHub's six hours, which held every
+        # later run on the branch behind it.
+        timeout-minutes: 45
         needs: build
         steps:
             - uses: actions/checkout@v6
@@ -356,7 +361,10 @@ jobs:
               env:
                   WIREIT_CACHE: "local"
 
+            # Locally a few minutes; a stall in one source once held this
+            # step for over an hour.
             - name: Test the principle cases
+              timeout-minutes: 30
               run: npm run test:principles -w packages/doenetml-worker-javascript
               env:
                   PRINCIPLE_CASES_REPORT: ${{ runner.temp }}/principle-cases.txt
@@ -419,6 +427,128 @@ jobs:
                   path: perf-bench.json
                   if-no-files-found: ignore
 
+    # The parity harness's lock (packages/test-cypress/parity/lock): renders
+    # its fixed documents in the JavaScript viewer and the prototype viewer
+    # and fails on any difference lock/known.json doesn't record, or on a
+    # recorded one that is gone. Reuses Build's artifacts, like the Cypress
+    # jobs, and the runner's Chrome rather than Playwright's download.
+    parity-lock:
+        name: Viewer parity lock
+        runs-on: ubuntu-latest
+        needs: build
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@v6
+            - name: Use the Build job's Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version: ${{ needs.build.outputs.node-version || '24.x' }}
+                  cache: "npm"
+            - run: npm ci
+            - name: Download build artifacts
+              uses: actions/download-artifact@v8
+              with:
+                  name: build-artifacts
+
+            # with the wireit cache saved, this build step should be fast.
+            - name: Build (cached)
+              run: |
+                  export NODE_OPTIONS="--max_old_space_size=6114"
+                  npm run build --workspace packages/test-cypress
+              env:
+                  WIREIT_CACHE: "local"
+
+            - name: The comparator's unit cases
+              run: npm run parity:test -w @doenet/test-cypress
+
+            - name: Check the parity lock
+              run: |
+                  export PARITY_CHROMIUM="$(command -v google-chrome || command -v chromium)"
+                  npm run parity:lock -w @doenet/test-cypress
+
+            - name: Summary
+              if: always()
+              run: |
+                  {
+                      echo "### Viewer parity lock"
+                      head -12 packages/test-cypress/parity/out-lock/report.md 2>/dev/null || echo "No report was written."
+                  } >> "$GITHUB_STEP_SUMMARY"
+
+            - name: Upload the parity report on failure
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: parity-lock
+                  path: |
+                      packages/test-cypress/parity/out-lock/report.md
+                      packages/test-cypress/parity/out-lock/results.json
+                      packages/test-cypress/parity/out-lock/diffs
+                  if-no-files-found: ignore
+
+    # Criterion 6 of packages/cells-core/docs/exit-criteria.md (#2862): the
+    # cells viewer (the prototype's renderers on the cells core) is no slower
+    # than the JS viewer to first render, to answer a keystroke or a drag,
+    # and keeps within its bundle budget. Both viewers are measured in one
+    # run on this runner, a document in one and then in the other, so the
+    # check compares two viewers measured together and stores no times
+    # (packages/benchmark: `npm run browser`, then scripts/viewer-check.mjs,
+    # which writes the comparison to the job summary). It fails on the
+    # budgets in packages/benchmark/viewer-budgets.json. The slowest real documents (textbook,
+    # discrete-sir) are left out: the JS viewer takes over a minute on them.
+    viewer-perf:
+        name: Viewer Perf
+        runs-on: ubuntu-latest
+        needs: build
+        steps:
+            - uses: actions/checkout@v6
+            - name: Use the Build job's Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version: ${{ needs.build.outputs.node-version || '24.x' }}
+                  cache: "npm"
+            - run: npm ci
+            - name: Download build artifacts
+              uses: actions/download-artifact@v8
+              with:
+                  name: build-artifacts
+
+            # with the wireit cache saved, this build step should be fast.
+            - name: Build (cached)
+              run: |
+                  export NODE_OPTIONS="--max_old_space_size=6114"
+                  npm run build -w packages/standalone -w packages/doenetml-prototype
+                  npm run build:rust-viewer -w @doenet/benchmark
+              env:
+                  WIREIT_CACHE: "local"
+
+            # The runner's Chrome, as the parity lock uses, rather than
+            # Playwright's download.
+            - name: Measure both viewers on the real documents
+              run: |
+                  export BENCH_CHROMIUM="$(command -v google-chrome || command -v chromium)"
+                  npm run browser -w @doenet/benchmark
+              env:
+                  BENCH_MACHINE: ci
+                  BENCH_CORES: javascript,cells-prototype
+                  BENCH_FIXTURES: homework,lesson,sir,venn,dot-plot-4,measures-of-spread,hardware-assignment-2,unit-circle-labeling
+
+            - name: Measure the bundles
+              run: npm run bundle -w @doenet/benchmark
+              env:
+                  BENCH_MACHINE: ci
+
+            - name: Compare the viewers
+              run: npm run viewer-check -w @doenet/benchmark
+              env:
+                  BENCH_MACHINE: ci
+
+            - name: Upload the run
+              if: always()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: viewer-perf
+                  path: packages/benchmark/results/runs/*-ci-*
+
     test-cypress:
         name: Cypress Tests
         runs-on: ubuntu-latest
@@ -473,11 +603,14 @@ jobs:
             # `?raw` import in its harness, and uses the iframe-iife bundles
             # built by the iframe package itself. Wireit cache restores both
             # quickly here since the upstream Build job already produced them.
+            # DoenetViewer.prototypeBundle loads the prototype viewer's
+            # standalone bundle (doenetml-prototype's build:standalone).
             - name: Build doenetml-iframe deps (cached)
               if: matrix.test-group == 'doenetml-iframe-cypress'
               run: |
                   export NODE_OPTIONS="--max_old_space_size=6114"
                   npm run build --workspace packages/standalone --workspace packages/doenetml-iframe
+                  npm run build:standalone --workspace packages/doenetml-prototype
               env:
                   WIREIT_CACHE: "local"
 

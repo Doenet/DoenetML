@@ -9,7 +9,7 @@
 //!   heap the loaded document keeps, and the bytes a tick allocates. They
 //!   are the same on every run of the same code with the same toolchain,
 //!   so `--check-counts` fails on any difference from
-//!   `perf-gate-counts.json`, up or down: a change of cost updates the file
+//!   `perf-gate-counts/`, up or down: a change of cost updates the file
 //!   in the same PR, where review sees it, and an improvement is locked in
 //!   at once.
 //! - **Time against the merge base** (`--time`, then `--compare`): the
@@ -26,8 +26,13 @@
 //! needs no baseline at all: a tick above n^1.15, or a load above its
 //! limit in the budgets, fails.
 //!
-//!   perf_gate --counts=<out.json>
-//!   perf_gate --check-counts=<baseline.json> [--counts=<out.json>]
+//!   perf_gate --counts=<out.json | dir/>
+//!   perf_gate --check-counts=<baseline.json | dir/> [--counts=<out.json | dir/>]
+//!
+//! Counts are one JSON file, or, for a path that is a directory or names
+//! no `.json` file, a directory of one `<case>.json` per case: the
+//! committed baseline is `perf-gate-counts/`, so two PRs that move
+//! different cases touch different files.
 //!   perf_gate --time=<out.json>
 //!   perf_gate --compare --base=<a.json,...> --change=<b.json,...>
 //!             --budgets=<perf-budgets.json> --counts-of=<counts.json>
@@ -293,6 +298,52 @@ fn write(path: &str, v: &Value) {
     std::fs::write(path, serde_json::to_string_pretty(v).unwrap() + "\n").unwrap();
 }
 
+/// Whether counts at `path` are a directory of one file per case
+/// (`perf-gate-counts/`, so two changes to different cases touch different
+/// files): a path that is a directory, or that names no `.json` file.
+fn counts_dir(path: &str) -> bool {
+    let p = std::path::Path::new(path);
+    p.is_dir() || p.extension().is_none_or(|e| e != "json")
+}
+
+/// Counts as `{"cases": {...}}`, from one file or from a directory of
+/// `<case>.json` files, each one case's counts.
+fn read_counts(path: &str) -> Value {
+    if !counts_dir(path) {
+        return read(path);
+    }
+    let mut cases = serde_json::Map::new();
+    let entries = std::fs::read_dir(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    for entry in entries {
+        let file = entry.unwrap().path();
+        if file.extension().is_some_and(|e| e == "json") {
+            let name = file.file_stem().unwrap().to_string_lossy().into_owned();
+            cases.insert(name, read(file.to_str().unwrap()));
+        }
+    }
+    json!({ "cases": cases })
+}
+
+/// Counts written to one file, or to a directory of one file per case,
+/// whose other `.json` files (a case no longer run) are removed.
+fn write_counts(path: &str, counts: &Value) {
+    if !counts_dir(path) {
+        return write(path, counts);
+    }
+    std::fs::create_dir_all(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let cases = counts["cases"].as_object().unwrap();
+    for entry in std::fs::read_dir(path).unwrap() {
+        let file = entry.unwrap().path();
+        let stem = file.file_stem().unwrap().to_string_lossy().into_owned();
+        if file.extension().is_some_and(|e| e == "json") && !cases.contains_key(&stem) {
+            std::fs::remove_file(&file).unwrap();
+        }
+    }
+    for (name, case) in cases {
+        write(&format!("{path}/{name}.json"), case);
+    }
+}
+
 /// Append `text` to the job's summary, when there is one.
 fn summary(text: &str) {
     if let Ok(path) = std::env::var("GITHUB_STEP_SUMMARY") {
@@ -335,7 +386,7 @@ const COUNT_FIELDS: &[&str] = &[
 /// depend on the cases run before it in the process (the first pays the
 /// core's one-time setup, and the math parser's cache of texts outlives a
 /// load), so a case run alone counts differently from
-/// `perf-gate-counts.json`.
+/// `perf-gate-counts/`.
 fn selected_cases() -> impl Iterator<Item = &'static (&'static str, usize)> {
     let only: Option<Vec<String>> = std::env::var("PERF_GATE_CASES")
         .ok()
@@ -378,7 +429,7 @@ fn check_counts(now: &Value, base: &Value) {
     }
     if fails.is_empty() {
         table = format!(
-            "Every count of the {} cases equals `perf-gate-counts.json`.\n",
+            "Every count of the {} cases equals `perf-gate-counts/`.\n",
             now["cases"].as_object().unwrap().len()
         );
     }
@@ -387,8 +438,8 @@ fn check_counts(now: &Value, base: &Value) {
         &table,
         &fails,
         "These counts are the same on every run of the same code and toolchain. A change that \
-         moves one, up or down, updates `crates/cells-gate/perf-gate-counts.json` in the same \
-         PR (`perf_gate --counts=crates/cells-gate/perf-gate-counts.json`), where review sees \
+         moves one, up or down, updates `crates/cells-gate/perf-gate-counts/` in the same \
+         PR (`perf_gate --counts=crates/cells-gate/perf-gate-counts/`), where review sees \
          the difference.",
     );
 }
@@ -492,11 +543,11 @@ fn main() {
     if let Some(path) = arg("check-counts") {
         let now = all_counts();
         if let Some(out) = arg("counts") {
-            write(&out, &now);
+            write_counts(&out, &now);
         }
-        check_counts(&now, &read(&path));
+        check_counts(&now, &read_counts(&path));
     } else if let Some(out) = arg("counts") {
-        write(&out, &all_counts());
+        write_counts(&out, &all_counts());
     } else if let Some(out) = arg("time") {
         let mut cases = serde_json::Map::new();
         for &(name, n) in selected_cases() {
@@ -515,7 +566,7 @@ fn main() {
             &runs("base"),
             &runs("change"),
             &read(&arg("budgets").expect("--budgets")),
-            &read(&arg("counts-of").expect("--counts-of")),
+            &read_counts(&arg("counts-of").expect("--counts-of")),
         );
     } else {
         eprintln!(

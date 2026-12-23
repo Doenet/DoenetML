@@ -1,5 +1,6 @@
 import React from "react";
 import "./alert.css";
+import { useT } from "../../../i18n";
 
 export type AlertVariant = "danger" | "warning" | "info" | "success";
 
@@ -18,6 +19,7 @@ export function Alert({
     children,
     className = "",
 }: AlertProps) {
+    const t = useT();
     return (
         <div
             role="alert"
@@ -28,7 +30,7 @@ export function Alert({
                 <button
                     className="ui-alert-close"
                     onClick={onClose}
-                    aria-label="Close"
+                    aria-label={t("editor-close")}
                 >
                     ×
                 </button>

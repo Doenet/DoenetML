@@ -85,6 +85,7 @@ macro_rules! value_list {
     (
         $(#[$doc:meta])*
         $module:ident: $tag:literal $(| $alt:literal)*, $names:ident, $item:ident of $kind:ident
+        , role: $role:ident
         $(, over_value: $over:ident)?
         $(, attributes { $($attrs:tt)* })? $(,)?
     ) => {
@@ -95,6 +96,7 @@ macro_rules! value_list {
                 $(#[$doc])*
                 tags: [$tag $(, $alt)*],
                 flags: [copyable, internal],
+                roles: [$role],
                 $(over_value: $over,)?
                 // `<numberList extend="$A.matrixSize"/>`: the value is
                 // its one child (ADR 0073).
@@ -109,6 +111,9 @@ macro_rules! value_list {
                     // Shown neither drawn nor in its parent's text; planned
                     // as a display setting is (ADR 0071).
                     hide: display,
+                    // 1 when it is written `unordered`; not given (NaN)
+                    // otherwise, as a math's is: its own property (LISTS-2.3).
+                    unordered: display { boolean },
                 }
                 list {
                     names: [$names, values],
@@ -117,7 +122,6 @@ macro_rules! value_list {
                     rendered: true,
                 }
                 alternate_names {
-                    numValues: numComponents,
                     // A `<list>`'s count (LISTS-1.8).
                     numItems: numComponents,
                 }
@@ -152,6 +156,7 @@ value_list! {
     /// `<numberList>`: its entries are numbers, `numbers` (`number1`,
     /// ...); a piece that is no number is read as the math it is.
     number_list: "numberList", numbers, number of Number,
+    role: NumberValues,
     over_value: OverValueNumberList,
 }
 
@@ -160,18 +165,21 @@ value_list! {
     /// each piece of text one a write may change. A `<tupleList>` is one
     /// (LISTS-2.8).
     math_list: "mathList" | "tupleList", maths, math of Math,
+    role: MathValues,
     over_value: OverValueMathList,
 }
 
 value_list! {
     /// `<textList>`: its entries are texts, `texts` (`text1`, ...).
     text_list: "textList", texts, text of Text,
+    role: TextValues,
 }
 
 value_list! {
     /// `<booleanList>`: its entries are booleans, `booleans` (`boolean1`,
     /// ...).
     boolean_list: "booleanList", booleans, boolean of Boolean,
+    role: BooleanValues,
 }
 
 /// Plans a value list's entries from its children (ADR 0041, decision 1:
@@ -205,9 +213,38 @@ pub(crate) fn plan_list_as(
     let n = entries.len();
     ctx.element_rows(&pieces, n);
     let mut wiring = ElemWiring::with_list(component_type, n);
+    // A boolean list's entry written as math text with references
+    // (`!$p.open`, `$a and $b`) is a condition, as in a `<boolean>`.
+    let mut conditions = Vec::new();
+    if kind == EntryKind::Boolean {
+        for piece in &pieces {
+            if let ListPiece::Math(frags) = piece {
+                let mut toks = Vec::new();
+                for frag in frags {
+                    match frag {
+                        crate::compile::api::PieceFrag::Text(text) => {
+                            crate::compile::ir::expr::tokenize(text, &mut toks).map_err(
+                                |reason| crate::error::Error::BadMath {
+                                    text: text.clone(),
+                                    reason,
+                                },
+                            )?
+                        }
+                        crate::compile::api::PieceFrag::Ref(p) => {
+                            toks.push(crate::compile::api::Token::Cell(*p))
+                        }
+                    }
+                }
+                conditions.push(ctx.condition_of_tokens(&toks, &mut wiring)?);
+            }
+        }
+    }
+    let mut conditions = conditions.into_iter();
     // Math text with references inside its brackets is read where math is.
-    if !matches!(kind, EntryKind::Number | EntryKind::Math)
-        && entries.iter().any(|e| matches!(e, ListEntry::Math(_)))
+    if !matches!(
+        kind,
+        EntryKind::Number | EntryKind::Math | EntryKind::Boolean
+    ) && entries.iter().any(|e| matches!(e, ListEntry::Math(_)))
     {
         return Err(crate::error::Error::Unsupported(format!(
             "a reference inside brackets in <{}>",
@@ -228,6 +265,10 @@ pub(crate) fn plan_list_as(
         .zip(fits)
         .map(|(entry, fit)| match (entry, fit) {
             (_, Some(source)) => source.into(),
+            (ListEntry::Math(_), None) if kind == EntryKind::Boolean => match conditions.next() {
+                Some(port) => Wire::own(port),
+                None => Wire::constant(0.0),
+            },
             (entry, None) => entry_wire(ctx, &mut wiring, kind, intervals, entry),
         })
         .collect();
@@ -276,7 +317,12 @@ fn entry_wire(
                     // As written: a given expression a write may change, or
                     // blank for text that is no math.
                     EntryKind::Math => {
-                        let tree = crate::sym::Engine::new().parse_tree(text.trim()).ok();
+                        // Read as its list's `splitSymbols` and
+                        // `functionSymbols` say (#2986).
+                        let opts = ctx.list_read_opts();
+                        let tree = crate::sym::Engine::new()
+                            .parse_tree_as(text.trim(), opts.as_ref())
+                            .ok();
                         Wire::given_math(
                             id,
                             tree.map(|t| if intervals { t.intervals() } else { t }),
@@ -293,9 +339,10 @@ fn entry_wire(
 
 /// Reference `p`, an entry of a value list whose entries are `kind`, when
 /// it names a value of another type (REFERENCES-2.2, ADR 0064 §3): shown as a text
-/// in a text list; a type mix, the missing value with a warning, where a
-/// boolean meets a number or a math (VALUES-1.4) or a number, a math, a text or
-/// a point meets a boolean (VALUES-1.4); in a number list, a text the
+/// in a text list; a type mix with a warning, the missing value where a
+/// boolean meets a number or a math (VALUES-1.4), and false where a number,
+/// a math, a text or a point meets a boolean (VALUES-1.4, VALUES-1.3); in a
+/// number list, a text the
 /// number it writes (`SymKind::TextAsNumber`). `None` for an entry of the
 /// list's type, for a text in a math list, whose entry reads it as the
 /// expression it writes, and for one the records don't type.
@@ -325,9 +372,12 @@ fn fit_entry(
         // entry's math reads as a text leaf (`SymKind::TextAsMath`).
         (EntryKind::Math, ValueKind::Text) => None,
         (EntryKind::Boolean, ValueKind::Boolean) => None,
+        // A boolean is never blank (VALUES-1.3): the mix is false, as in a
+        // `<boolean>`.
         (EntryKind::Boolean, other) => {
             let message = ctx.not_a_boolean(p, other);
-            Some(ctx.type_mix(Some(p), &message))
+            ctx.type_mix(Some(p), &message);
+            Some(Source::constant(0.0))
         }
         (EntryKind::Text, ValueKind::Text) => None,
         (EntryKind::Text, other) => text::shown(ctx, wiring, p, other),
@@ -349,6 +399,11 @@ pub(crate) fn joined(wiring: &mut ElemWiring, entries: Vec<ListEntry>, booleans:
     if ports.is_empty() {
         return Source::constant(crate::program::MISSING);
     }
+    join(ports, booleans)
+}
+
+/// `ports` joined into one text, as a list's text joins its entries.
+pub(crate) fn join(ports: Vec<crate::compile::api::Port>, booleans: bool) -> Source {
     let op = crate::program::OpSpec::Sym(SymKind::Join {
         n: crate::limits::byte(ports.len()),
         kinds: 0,
@@ -364,13 +419,7 @@ pub(crate) fn joined_entries(wiring: &ElemWiring, n: usize, booleans: bool) -> S
         // No entries: the missing value (ADR 0041 decision 5).
         return Source::constant(crate::program::MISSING);
     }
-    let ports: Vec<_> = (0..n).map(|k| wiring.entry(k)).collect();
-    let op = crate::program::OpSpec::Sym(SymKind::Join {
-        n: crate::limits::byte(n),
-        kinds: 0,
-        booleans,
-    });
-    Source::computed(op, ports)
+    join((0..n).map(|k| wiring.entry(k)).collect(), booleans)
 }
 
 /// `<number>`: a numeric value.
@@ -397,12 +446,19 @@ pub mod number {
             hide: display,
             ..anchor
         }
+        // Drawn as math rather than text: the renderer's (#2987).
+        presentation { renderAsMath }
         attributes {
             // Read where its children are planned: a boolean in them is 1
             // or 0, the one place one is (VALUES-1.4).
             convertBoolean: On,
+            // Numbers in scientific notation (`1E3`), read where its
+            // children are planned, as a `<math>`'s are (ADR 0104).
+            parseScientificNotation: Bool(false),
             // Its value when it would be `＿` (VALUES-2.5).
             valueOnBlank: Scalar,
+            // Its value when it isn't a number, `＿` too (#2987).
+            valueOnNaN: Scalar,
         }
         // A click or a focus: what waits on it acts (ADR 0092).
         actions {
@@ -412,9 +468,6 @@ pub mod number {
         children: Value,
         planner: Props,
     }
-
-    /// The position of `value`: the number.
-    pub const VALUE: usize = Props::AT.value;
 }
 
 /// `mathValue`: a `$ref` child naming a math cell that stands for no
@@ -469,6 +522,19 @@ pub(crate) mod evaluate {
             padZeros: display,
             avoidScientificNotation: display,
             displayBlanks: display,
+            // Attributes read back as the current core shows them (ADR 0124).
+            format: echo_choice(&["text", "latex"]),
+            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            expand: echo("false"),
+            renderMode: echo_choice(&["inline", "display"]),
+            unordered: echo("false"),
+            createVectors: echo("false"),
+            createIntervals: echo("false"),
+            splitSymbols: echo("true"),
+            parseScientificNotation: echo("false"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+            forceSymbolic: echo("false"),
+            forceNumeric: echo("false"),
             ..anchor
         }
         attributes {
@@ -796,16 +862,6 @@ pub mod response {
         let at = Props::AT;
         vec![view.request(at.submitted, view.value(at.response))]
     }
-
-    /// The position of `response`: the input's live expression.
-    pub const RESPONSE: usize = Props::AT.response;
-    /// The position of `submitted`: the response as last submitted.
-    pub const SUBMITTED: usize = Props::AT.submitted;
-    /// The position of `value`: the submitted response, evaluated.
-    pub const VALUE: usize = Props::AT.value;
-    /// The position of `creditAchieved`: its input's own credit, when its
-    /// answer colors inputs separately.
-    pub const CREDIT_ACHIEVED: usize = Props::AT.creditAchieved;
 }
 
 pub(crate) mod clamp_number {
@@ -824,6 +880,17 @@ pub(crate) mod clamp_number {
             upperValue: attr(1.0),
             atLeastLower: computed(OpSpec::Max, [unclamped, lowerValue]),
             value: computed(OpSpec::Min, [atLeastLower, upperValue]) { rendered },
+            // Attributes read back as the current core shows them (ADR 0124).
+            format: echo_choice(&["text", "latex"]),
+            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            expand: echo("false"),
+            renderMode: echo_choice(&["inline", "display"]),
+            createVectors: echo("false"),
+            createIntervals: echo("false"),
+            splitSymbols: echo("true"),
+            parseScientificNotation: echo("false"),
+            displayBlanks: echo("true"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         children: Value,
@@ -876,11 +943,6 @@ pub mod tuple {
         PROPS_LEN == 2 + MAX_TUPLE,
         "a tuple holds MAX_TUPLE entries"
     );
-
-    /// The position of `n`: how many entries the tuple has.
-    pub const N: usize = Props::AT.n;
-    /// The first entry; entry k (0-based) is at `X1 + k`.
-    pub const X1: usize = Props::AT.x1;
 
     /// A tuple's props: its entry count, its entries, and NaN in the
     /// entries past them.

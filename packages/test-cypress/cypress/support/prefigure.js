@@ -38,10 +38,13 @@ export function waitPastDebounceWindow() {
     cy.wait(PREFIGURE_BUILD_DEBOUNCE_MS + REQUEST_SETTLE_BUFFER_MS);
 }
 
-export function postDebounceTestDoenetML() {
+/** `extra` is merged into the message: `{ usePrototype: true }` loads it
+ * into the prototype viewer. */
+export function postDebounceTestDoenetML(extra = {}) {
     cy.window().then(async (win) => {
         win.postMessage(
             {
+                ...extra,
                 doenetML: `
 <text name="ready">ready</text>
 <graph name="g">

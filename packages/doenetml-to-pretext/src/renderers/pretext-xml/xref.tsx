@@ -16,6 +16,8 @@ const DOENET_VIEWER_URL = "https://doenet.org/activityViewer";
  */
 type RefProps = XrefPropsInText & {
     url?: string;
+    /** The cells core's name for `referent` (the core API's flat DAST). */
+    targetId?: number | null;
     activityId?: string;
     activityUrlPostfix?: string;
 };
@@ -23,7 +25,9 @@ type RefProps = XrefPropsInText & {
 export const Xref: BasicComponentWithPassthroughChildren<{
     props: RefProps;
 }> = ({ children, node }) => {
-    const { referent, url, activityId, activityUrlPostfix } = node.data.props;
+    const { url, activityId, activityUrlPostfix } = node.data.props;
+    const referent =
+        node.data.props.referent ?? node.data.props.targetId ?? undefined;
 
     if (referent == null) {
         // Not a link within the document: an external link is a PreTeXt `<url>`.

@@ -1,0 +1,22 @@
+{
+    "name": "sample-input-labels",
+    "tier": "sample",
+    "mechanism": "labeled math and text inputs side by side",
+    "source": {
+        "file": "sample-input-labels.doenet"
+    },
+    "steps": [
+        {
+            "action": "updateValue",
+            "target": "mi1",
+            "value": "2x"
+        }
+    ],
+    "keys": [
+        {
+            "target": "mi1",
+            "keys": ["2", "x", "Enter", "Backspace", "Backspace", "Enter"]
+        }
+    ],
+    "notes": "From packages/test-cypress/cypress/e2e/accessibility/basicTests.cy.js, the example at line 1303. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}

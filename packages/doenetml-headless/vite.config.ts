@@ -3,6 +3,7 @@ import dts from "vite-plugin-dts";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { createPackageJsonTransformer } from "../../scripts/transform-package-json";
 import {
+    cellsWasmNotInlinedPlugin,
     ignoreWireitCachesPlugin,
     suppressLogPlugin,
 } from "../../scripts/vite-plugins";
@@ -59,6 +60,10 @@ export default defineConfig({
         ignoreWireitCachesPlugin(),
         suppressLogPlugin(),
         keepResolverWasmExternal(),
+        // The default core's WASM: shipped as a file beside the code too
+        // (the copy below), and always handed to the glue by
+        // `src/cellsWasm.ts`, so the glue's own default URL goes.
+        cellsWasmNotInlinedPlugin(),
         // The public types (`HeadlessCore`, `HeadlessSavedState`, ...) are
         // declared in `@doenet/utils`, which is bundled into the code and is
         // no dependency of the published package, so its declarations are
@@ -75,6 +80,12 @@ export default defineConfig({
                     // (`src/resolverWasm.ts`): a file read from disk in Node,
                     // rather than ~MBs of base64 inlined into the bundle.
                     src: "../doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
+                    dest: "./",
+                },
+                {
+                    // The cells core's WASM, beside the code that reads it
+                    // (`src/cellsWasm.ts`), for the same reason.
+                    src: "../cells-core/pkg/cells_wasm_bg.wasm",
                     dest: "./",
                 },
                 {

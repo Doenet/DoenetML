@@ -82,14 +82,6 @@ expectedFailures:
 name: a property of several values is one list
 doenetML: <point name="P">(1,2)</point><p>$P.xs</p><p>$P.xs[2]</p>
 expect: { shows: "(1, 2) 1, 2 2" }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §6.3"
-        reason: "$P.xs names nothing (cells-unknown-prop)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ```yaml case
@@ -102,7 +94,6 @@ expectedFailures:
         reason: "a point has no label or styleNumber prop (cells-unknown-prop)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$H.label"'
             - 'after the load: unexpected error cells-unknown-prop at "$H.styleNumber"'
 ```
 
@@ -116,8 +107,6 @@ expectedFailures:
         reason: "a slider has no items property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
 ```
 
 ```yaml case
@@ -137,7 +126,20 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
             - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.numItems"'
+```
+
+```yaml case
+name: a list made from a property's values isn't hidden with its point, and is fixed when the point is
+principle: [LISTS-2.3, INHERITANCE-1.6]
+doenetML: |
+    <graph><point name="P" hide>(1,2)</point><point name="Q" fixed>(3,4)</point></graph><p name="r"><list extend="$P.xs" name="l"/> | <list extend="$Q.xs" name="m"/></p><p name="s">$l.hide $l.fixed $m.hide $m.fixed</p>
+expect: { showsOf: [{ name: r, shows: "1, 2 | 3, 4" }, { name: s, shows: "false false false true" }] }
+expectedFailures:
+    cells:
+        ref: "#4593"
+        reason: "the list has a blank third entry"
+        fails:
+            - "after the load: r shows"
 ```
 
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
@@ -578,14 +580,6 @@ expect:
         - { ref: "$P.xs[1]", value: 2 }
         - { ref: "$P[1]", value: 2 }
         - { ref: $P.x, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property: an error box"
-        fails:
-            - "after the load: shows"
-            - "after the load: $P.xs[1] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ```yaml case
@@ -596,13 +590,6 @@ expect:
     shows: "[graph] (3, 4)"
     references:
         - { ref: "$g.vertices[3]", value: "(5,0)" }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "an indexed vertex is its first coordinate: 3, and 5"
-        fails:
-            - "after the load: shows"
-            - 'after the load: $g.vertices[3] is'
 ```
 
 ```yaml case
@@ -813,13 +800,6 @@ expect: { shows: 1.2 2 }
 name: a keyword attribute read as a property
 doenetML: <math name="m" simplify>x+x</math><p>$m.simplify</p>
 expect: { shows: 2 x full }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a math has no simplify prop (cells-unknown-prop)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.simplify"'
 ```
 
 ```yaml case
@@ -846,13 +826,6 @@ expect:
         - { ref: $P.fixed, value: false }
         - { ref: $S.fixLocation, value: true }
         - { ref: $P.fixLocation, value: false }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable reads as a number, 1 or 0"
-        fails:
-            - "after the load: $P.draggable is"
-            - "after the load: $Q.draggable is"
 ```
 
 ### PROPERTIES-1.4: `sectionNumber` is the number shown, a text; `ownNumber` is a section's own place, a number
@@ -1082,6 +1055,17 @@ expect: { showsOf: [{ name: p, shows: "3 4 5 6" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "5 6 7 8" }] } }
     - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "5 8 9 10" }] } }
+expectedFailures:
+    cells:
+        ref: "#1499"
+        reason: "an index into a repeat whose length a reader enters is an info (doenet-i0054) on the cells core"
+        fails:
+            - 'after the load: unexpected info doenet-i0054 at "<section extend=\"$r[2].x\" name=\"c\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "$r[2].x.sectionNumber"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0054 at "<section extend=\"$r[2].x\" name=\"c\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0054 at "$r[2].x.sectionNumber"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<section extend=\"$r[2].x\" name=\"c\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$r[2].x.sectionNumber"'
 ```
 
 ```yaml case

@@ -1,0 +1,20 @@
+{
+    "reference/polyline.mdx#2fc4cff209": {
+        "ref": "#2983",
+        "reason": "the style descriptions are unknown properties",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unknown-prop at \"$poly1.styleDescription\"",
+            "after the load: unexpected error cells-unknown-prop at \"$poly1.styleDescriptionWithNoun\""
+        ]
+    },
+    "reference/polyline.mdx#36459f8186": {
+        "ref": "#4065",
+        "reason": "reflectPolyline isn't an action of a polyline (a warning at each callAction, at the load and at each click), so a click reflects nothing",
+        "fails": [
+            "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly1\\\"",
+            "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly2\\\"",
+            "after step 2 (click): renders poly1: vertices is"
+        ]
+    }
+}

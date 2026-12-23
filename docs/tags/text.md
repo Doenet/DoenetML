@@ -165,10 +165,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3582"
-        reason: "written at full precision and in plain notation: a 0.3333333333, b 0.6666, c x^2/3 x_2 0.12345"
+        reason: "written at full precision and in plain notation: a 0.3333333333, c x^2/3 x_2 0.12345"
         fails:
             - "after the load: $a is"
-            - "after the load: $b is"
             - "after the load: $c is"
             - "after the load: $r is"
 ```
@@ -190,12 +189,6 @@ expect:
     references:
         - { ref: $t.value, value: "Hello there, friend!" }
         - { ref: $t.text, value: "Hello there, friend!" }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "a text has no text property"
-        fails:
-            - "after the load: $t.text is"
 ```
 
 ```yaml case
@@ -213,22 +206,6 @@ expect:
         - { ref: $l.number, value: 2 }
         - { ref: $l.isLatex, value: true }
         - { ref: $x.math, value: sin(2x) }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "a text has no math, number or isLatex property, and isLatex isn't read: an error"
-        fails:
-            - "after the load: $n.math is"
-            - "after the load: $n.number is"
-            - "after the load: $n.isLatex is"
-            - "after the load: $l.math is"
-            - "after the load: $l.number is"
-            - "after the load: $l.isLatex is"
-            - "after the load: shows"
-            - "after the load: $x.math is"
-            - 'after the load: unexpected error cells-unknown-prop at "$nl.number"'
-            - 'after the load: unexpected error cells-unknown-prop at "$x.number"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<text name=\"l\" isLatex>'
 ```
 
 ### text.characters: `numCharacters` and `characters` count what a reader sees as characters
@@ -254,15 +231,13 @@ expect:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text has no numCharacters or characters property"
+        reason: "a text has no characters property"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$t.characters"'
-            - "after the load: $t.numCharacters is"
             - "after the load: $t.characters[1] is"
             - "after the load: $t.characters[6] is"
             - "after the load: $t.characters[11] is"
-            - "after the load: $g.numCharacters is"
             - "after the load: $g.characters[1] is"
             - "after the load: $g.characters[2] is"
 ```
@@ -288,11 +263,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text has no numWords or words property"
+        reason: "a text has no words property"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$t.words"'
-            - "after the load: $t.numWords is"
             - "after the load: $t.words[1] is"
             - "after the load: $t.words[2] is"
             - "after the load: $t.words[3] is"
@@ -316,14 +290,12 @@ expectedFailures:
             - "after the load: $e.numWords is"
     cells:
         ref: "#2988"
-        reason: "a text has no numWords or words property"
+        reason: "a text has no words property"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$e.words"'
-            - "after the load: $t.numWords is"
             - "after the load: $t.words[1] is"
             - "after the load: $t.words[2] is"
-            - "after the load: $e.numWords is"
 ```
 
 ### text.list: `numListItems` and `list` are the items commas separate
@@ -356,10 +328,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text has no numListItems or list property"
+        reason: "a text has no list property"
         fails:
             - "after the load: shows"
-            - "after the load: $t.numListItems is"
             - "after the load: $t.list[1] is"
             - "after the load: $t.list[2] is"
             - "after the load: $l.numItems is"
@@ -411,24 +382,18 @@ expectedFailures:
             - "after the load: $i.list[2] is"
     cells:
         ref: "#2988"
-        reason: "a text has no numListItems or list property"
+        reason: "a text has no list property"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$e.list"'
-            - "after the load: $b.numListItems is"
             - "after the load: $b.list[1] is"
             - "after the load: $b.list[2] is"
-            - "after the load: $n.numListItems is"
             - "after the load: $n.list[1] is"
             - "after the load: $n.list[2] is"
             - "after the load: $n.list[3] is"
-            - "after the load: $s.numListItems is"
             - "after the load: $s.list[1] is"
             - "after the load: $s.list[2] is"
-            - "after the load: $o.numListItems is"
             - "after the load: $o.list[1] is"
-            - "after the load: $e.numListItems is"
-            - "after the load: $i.numListItems is"
             - "after the load: $i.list[1] is"
             - "after the load: $i.list[2] is"
 ```
@@ -454,18 +419,15 @@ expect:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text has no numListItems or list property"
+        reason: "a text has no list property"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$a.list"'
-            - "after the load: $u.numListItems is"
             - "after the load: $u.list[1] is"
             - "after the load: $u.list[2] is"
-            - "after the load: $w.numListItems is"
             - "after the load: $w.list[1] is"
             - "after the load: $w.list[2] is"
             - "after the load: $w.list[3] is"
-            - "after the load: $a.numListItems is"
             - "after the load: $a.list[2] is"
             - "after the load: $a.list[3] is"
 ```
@@ -499,7 +461,6 @@ expectedFailures:
         fails:
             - "after the load: $t.anchor is"
             - "after the load: $k.anchor is"
-            - "after the load: $t.positionFromAnchor is"
             - "after the load: $t.draggable is"
             - "after the load: $k.draggable is"
 ```
@@ -617,14 +578,12 @@ expectedFailures:
         ref: "#3579, #4237"
         reason: "a text's anchor, positionFromAnchor and draggable have no value, a position from an input isn't taken, and fixed and draggable aren't sent"
         fails:
-            - "after the load: $u.positionFromAnchor is"
             - "renders t: movable"
             - "renders t: positionFromAnchor"
             - "renders u: movable"
             - "renders u: anchor"
             - 'unexpected error cells-unknown-prop at "$u.anchor"'
             - 'unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
 ```
 
 ## Changes
@@ -662,14 +621,6 @@ steps:
           references:
               - { ref: $t, value: hi }
               - { ref: $e, value: new }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "the updateValue empties the text: newValue isn't read as a text"
-        fails:
-            - "after step 3 (click): shows"
-            - "after step 4 (reload): shows"
-            - "after step 4 (reload): $t is"
 ```
 
 ```yaml case

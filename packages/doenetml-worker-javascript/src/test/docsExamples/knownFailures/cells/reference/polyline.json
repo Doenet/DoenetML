@@ -1,0 +1,6 @@
+{
+    "reference/polyline.mdx#2fc4cff209": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'poly1' has no prop 'styleDescription'"
+    }
+}

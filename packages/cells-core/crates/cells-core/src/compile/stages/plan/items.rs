@@ -62,14 +62,12 @@ impl ItemCtx<'_> {
         let (_, e) = self.owner;
         let name = self.owner_ty.prop_defs()[port.index()].name;
         let prop = RefProp::named(self.owner_ty, name).expect("a table prop of the repeat");
-        let plan = RefPlan {
-            hops: 1,
-            steps: vec![Step::Elem(e)],
-            prop: Some(prop),
-            entries: Vec::new(),
-            display: RefDisplay::Spelled(format!("(repeat).{name}").into()),
-            node: NodeId::NONE,
-        };
+        let plan = RefPlan::made(
+            1,
+            vec![Step::Elem(e)],
+            Some(prop),
+            RefDisplay::Spelled(format!("(repeat).{name}").into()),
+        );
         self.ar.push_ref(plan)
     }
 
@@ -115,7 +113,16 @@ impl Planning<'_> {
                     let wires = wire(&mut ctx);
                     let mut wiring = ctx.wiring;
                     wiring.set_planned(wires);
-                    let props = wiring.finish().0;
+                    let mut props = wiring.finish().0;
+                    // An item's label (INHERITANCE-1.9): it has none of
+                    // its own (`plan_label` plans an element's).
+                    if let Some(li) = item_ty
+                        .prop_index("label")
+                        .filter(|&i| item_ty.prop_defs()[i].from == PropFrom::Display)
+                    {
+                        let id = self.ar.intern_literal(self.rd.dast, "");
+                        props[li] = Source::constant(id.to_value());
+                    }
                     // An item that is a repeat-like type of its own (a
                     // matrix input's row, ADR 0045) has its own item.
                     if matches!(el.body, Body::Repeat { .. }) {
@@ -153,7 +160,11 @@ impl Planning<'_> {
         let el = self.rd.own_row(t, e);
         let def = el.component_type.def();
         // A repeat outlining made (a matrix input's row) names nothing.
-        (el.node != NodeId::NONE && self.rd.attr_name_str(el.node, "valueName").is_some())
+        ((el.node != NodeId::NONE || el.source != NodeId::NONE)
+            && self
+                .rd
+                .attr_name_str(el.attr_node(self.rd.dast, "valueName"), "valueName")
+                .is_some())
             || (def.item.is_some() && !def.children.built())
     }
 }

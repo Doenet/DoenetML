@@ -23,9 +23,12 @@ export type PropertyType = ComponentProperty;
  * (`numberList`, …), which is not a tag (the parser rewrites a typed list tag
  * to a `<list>`), has the properties of a `<list>`. */
 export function propertiesOf(componentType: string): Map<string, PropertyType> {
+    // What a reference to a prop holding math makes (`$m.number`), which
+    // is no tag of the language, reads as a `<math>` (#3646).
+    const tag = componentType === "mathValue" ? "math" : componentType;
     return (
-        propertiesOfTag(componentType) ??
-        (isTypedListTag(componentType) ? propertiesOfTag("list") : undefined) ??
+        propertiesOfTag(tag) ??
+        (isTypedListTag(tag) ? propertiesOfTag("list") : undefined) ??
         new Map()
     );
 }

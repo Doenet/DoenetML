@@ -828,6 +828,17 @@ fn check_sequence(
         })
         .collect();
     let tag = tpl.row(e).component_type.tag();
+    // A sampler draws again when what it reads changes (CHOICES-1.1,
+    // #3011): its parameters may read what a student changes, and ones
+    // that describe nothing to draw from draw nothing then.
+    if tpl
+        .row(e)
+        .component_type
+        .prop_index("resampleCount")
+        .is_some()
+    {
+        return Ok(());
+    }
     // Draw, the parameters, then the excludes; how many values must be
     // left to draw (none for a continuous distribution).
     let (names, need): (&[&str], f64) = match op {
@@ -900,8 +911,11 @@ fn check_sequence(
         _ => (names.len(), ports.len() - 1 - names.len()),
     };
     let mixture = ["means", "standardDeviations", "weights"];
+    // A count read from elsewhere, the draw's last input (ADR 0129).
+    let counted = matches!(op, VecOp::Draws { counted: true, .. });
     for (i, &n) in ports[1..].iter().enumerate() {
         let name = match op {
+            _ if counted && i == ports.len() - 2 => "numToSelect",
             VecOp::Draws {
                 dist: Dist::NormalMixture { k: parts },
                 ..
@@ -911,6 +925,69 @@ fn check_sequence(
             _ => "excludeCombinations",
         };
         constant_param(k, c, tag, node, name, n)?;
+    }
+    // As many values as the count can be, every one of them a count the
+    // list holds.
+    let need = match op {
+        VecOp::Draws {
+            n, counted: true, ..
+        } => {
+            let count = k.range(ports[ports.len() - 1]);
+            let most = match count {
+                // A range a little wide of whole numbers, as an operator's
+                // round-off makes it, holds the whole numbers in it.
+                Range::Span(lo, hi) if lo > -1e-6 && hi < n as f64 + 1e-6 => (hi + 1e-6).floor(),
+                _ => {
+                    return Err(Error::ChoiceDomain {
+                        tag: tag.into(),
+                        reason: format!(
+                            "its numToSelect (\"{}\") can be {}, and a numToSelect that is no \
+                             literal is a whole number from 0 to {n}",
+                            attr_text(c, node, "numToSelect"),
+                            show(count)
+                        ),
+                    });
+                }
+            };
+            if need > 1.0 { most } else { need.min(most) }
+        }
+        _ => need,
+    };
+    // Coprime values of a computed count, when it can be more than one:
+    // positive whole numbers, `from` and `step` sharing no factor (as
+    // the planner refuses for a literal count, ADR 0129).
+    if let VecOp::Draws {
+        dist:
+            Dist::Sequence {
+                avoid: crate::program::Avoid::Factor,
+                ..
+            },
+        counted: true,
+        ..
+    } = op
+        && let Range::Span(_, most) = k.range(ports[ports.len() - 1])
+        && most >= 2.0 - 1e-6
+        && let (Some(f), Some(s), Some(to)) = (
+            k.range(ports[1]).as_point(),
+            k.range(ports[2]).as_point(),
+            k.range(ports[3]).as_point(),
+        )
+    {
+        let domain = |reason: &str| Error::ChoiceDomain {
+            tag: tag.into(),
+            reason: reason.into(),
+        };
+        let last = f + (sequence_count(f, s, to) - 1.0) * s;
+        if f.fract() != 0.0 || s.fract() != 0.0 || f <= 0.0 || last <= 0.0 {
+            return Err(domain(
+                "Cannot select coprime combinations as not selecting positive integers.",
+            ));
+        }
+        if crate::program::dists::gcd(&[f, s]) != 1.0 {
+            return Err(domain(
+                "Cannot select coprime numbers. All possible values share a common factor. (Specified values of \"from\" or \"to\" must be coprime with \"step\".)",
+            ));
+        }
     }
     if need == 0.0 {
         return Ok(());

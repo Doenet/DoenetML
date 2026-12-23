@@ -55,18 +55,6 @@ expect:
     shows: "a＿b"
     diagnostics:
         - { level: warning, marks: <max/> }
-expectedFailures:
-    js:
-        ref: "#4235"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<max/>"'
-    cells:
-        ref: "#4235"
-        reason: "NaN, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<max/>"'
 ```
 
 ```yaml case

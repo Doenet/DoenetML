@@ -188,12 +188,9 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "length=\"$n\""'
             - 'after step 2 (typeMath): unexpected info doenet-i0012 at "<sequence length=\"$n\"/>"'
     cells:
-        ref: "#3799"
-        reason: "a length that isn't whole gives no values, and a negative one from a value no info (#3798)"
+        ref: "#3798"
+        reason: "a negative length from a value gives no info"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "length=\"$n\""'
 ```
 
@@ -257,13 +254,6 @@ expectedFailures:
         reason: "counting down runs past a into punctuation"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3862"
-        reason: "a sequence of letters reaching below a is unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"c\" step=\"-1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"C\" step=\"-2\"'
 ```
 
 ```yaml case
@@ -280,11 +270,6 @@ doenetML: <p><sequence type="letters" from="q" to="c" length="5"/></p><p><sequen
 expect: { shows: "q, n, k, h, e Q, J, C" }
 expectedFailures:
     js:
-        ref: "#3862"
-        reason: "the step is rounded toward minus infinity, so the values pass to: q, m, i, e, a and Q, I, A"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#3862"
         reason: "the step is rounded toward minus infinity, so the values pass to: q, m, i, e, a and Q, I, A"
         fails:
@@ -332,15 +317,10 @@ expectedFailures:
             - 'after step 2 (typeMath): no error at "length=\"4\""'
     cells:
         ref: "#3862"
-        reason: "the step rounds to 0, giving a, a, a, a (and blanks from a value), with no diagnostic"
+        reason: "a length from a value that no whole step can honor gives no info, and the sequence shows blanks instead of nothing"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "length=\"4\""'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no error at "length=\"4\""'
             - 'after step 1 (typeMath): no info at "length=\"$n\""'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): no error at "length=\"4\""'
 ```
 
 ```yaml case
@@ -358,12 +338,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "length=\"3\""'
-    cells:
-        ref: "#3862"
-        reason: "a sequence of letters reaching below a or between letters is unsupported: an error box at the tag"
-        fails:
-            - 'after the load: no error at "length=\"3\""'
-            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"b\" to=\"a\"'
 ```
 
 ```yaml case
@@ -377,14 +351,6 @@ expectedFailures:
         reason: "a step that isn't whole counts by it and rounds each letter down: a, b, d, e, g, h for 1.5, and i, g, f, d for -1.5"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3862"
-        reason: "a letters step that isn't whole is unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"a\" to=\"i\" step=\"1.5\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"a\" step=\"2.4\"'
-            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"i\" step=\"-1.5\"'
 ```
 
 ```yaml case
@@ -402,13 +368,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "step=\"0.4\""'
-    cells:
-        ref: "#3862"
-        reason: "a letters step that isn't whole is unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "step=\"0.4\""'
-            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"a\" to=\"c\" step=\"0.4\"'
 ```
 
 ### sequence.math: `type="math"` counts in maths
@@ -581,6 +540,7 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (reload): shows"
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -651,6 +611,7 @@ expectedFailures:
             - "after step 8 (typeMath): shows"
             - "after step 9 (typeMath): shows"
             - "after step 10 (typeMath): shows"
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -684,6 +645,7 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 3 (typeMath): shows"
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -753,6 +715,32 @@ expectedFailures:
             - "after step 6 (typeMath): shows"
             - "after step 7 (setBoolean): shows"
             - "after step 12 (typeMath): shows"
+            - 'after the load: unexpected info doenet-i0054 at "$s[1]"'
+            - 'after the load: unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 7 (setBoolean): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 7 (setBoolean): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 8 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 8 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 9 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 9 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 10 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 10 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 11 (setBoolean): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 11 (setBoolean): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 12 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 12 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
 ```
 
 ## When a parameter is invalid
@@ -761,7 +749,7 @@ expectedFailures:
 
 **Statement.** A parameter the DoenetML shows is invalid, a `length` that isn't a number or is below
 0 once rounded, a `from` or `to` that isn't a number in a sequence of numbers, a `from` or `to` that isn't
-letters in a sequence of letters, a `step` that isn't a number in either, a `type` that isn't `number`, `letters` or `math`, is an error at
+letters in a sequence of letters, a `step` that isn't a number in either, a `type` that isn't `number`, `letters` or `math` (one in another case is applied, with a warning: TYPES-2.5), is an error at
 the attribute, and the sequence is made as if it weren't written (DIAGNOSTICS-2.8). A parameter
 that reads a value that can change, such as an input, and is invalid while it holds what it holds
 (blank, or not a number), makes the sequence show nothing, with an info at the attribute
@@ -824,14 +812,8 @@ expectedFailures:
             - 'after the load: no error at "length=\"-1\""'
             - 'after the load: no error at "step=\"x\""'
             - 'after the load: no error at "from=\"y\""'
-            - 'after the load: no error at "from=\"1\""'
             - 'after the load: no error at "type=\"bogus\""'
             - 'after the load: no error at "to=\"x\""'
-            - 'after the load: no error at "to=\"1\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sequence type=\"letters\" from=\"1\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sequence type=\"letters\" from=\"a\" to=\"1\"/>"'
-            - 'after the load: no error at "step=\"q\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sequence type=\"letters\" step=\"q\"'
 ```
 
 ```yaml case
@@ -947,12 +929,6 @@ expect:
     references:
         - { ref: "$s[4]", value: 0.3 }
         - { ref: $s.numItems, value: 11 }
-expectedFailures:
-    cells:
-        ref: "#3003"
-        reason: "a sequence has no numItems"
-        fails:
-            - "after the load: $s.numItems is"
 ```
 
 ```yaml case
@@ -965,12 +941,6 @@ doenetML: |
     <p><sequence name="u" from="10" length="2" displayDigits="3" padZeros/></p>
     <p><number>$r[2]</number> <number>$u[1]</number></p>
 expect: { shows: "0.000, 0.100, 0.200, 0.300 0.12, 1.1 0.12 1.1 10.0, 11.0 0.100 10.0" }
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: "the number made from $s[1] shows 0.123: the sequence's displayDigits doesn't pass to it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

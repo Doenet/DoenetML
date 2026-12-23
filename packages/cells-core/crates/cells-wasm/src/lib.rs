@@ -128,6 +128,8 @@ impl Core {
     /// the words of the document's language as JSON, an object from
     /// `@doenet/i18n` message id to the rendered message
     /// (`cells_core::words`); without it the document shows English.
+    /// `show_correctness` and `show_feedback` are the host's flags, true
+    /// without them.
     #[wasm_bindgen(constructor)]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -140,6 +142,8 @@ impl Core {
         auto_submit: Option<bool>,
         words: Option<String>,
         sites: Option<String>,
+        show_correctness: Option<bool>,
+        show_feedback: Option<bool>,
     ) -> Result<Core, JsError> {
         // The reference sites (a core API `showReference`, ADR 0120): a JSON
         // array of `[reference, at]`, each a DAST macro node, `at` null for
@@ -171,6 +175,8 @@ impl Core {
                 auto_submit: auto_submit.unwrap_or(false),
                 words,
                 sites,
+                show_correctness: show_correctness.unwrap_or(true),
+                show_feedback: show_feedback.unwrap_or(true),
                 ..Default::default()
             },
         )
@@ -377,6 +383,25 @@ impl Core {
         .unwrap_or_else(|_| "[]".into())
     }
 
+    /// Per type, in the order of `type_tags()`, the types of child it uses
+    /// only one of (REFERENCES-1.7, `ComponentDef::read_once`), by
+    /// discriminant: JSON array of arrays.
+    pub fn type_read_once(&self) -> String {
+        serde_json::to_string(
+            &cells_core::components::ComponentType::ALL
+                .iter()
+                .map(|k| {
+                    k.def()
+                        .read_once
+                        .iter()
+                        .map(|&t| t as u16)
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>(),
+        )
+        .unwrap_or_else(|_| "[]".into())
+    }
+
     /// Prop names per type, JSON array of arrays, in the order of `type_tags()`.
     pub fn type_props(&self) -> String {
         serde_json::to_string(
@@ -388,17 +413,36 @@ impl Core {
         .unwrap_or_else(|_| "[]".into())
     }
 
+    /// Per component type, the names of its props that echo an attribute
+    /// (ADR 0124): props for references, which the bridge's by-name lookup
+    /// does not see, since the renderer reads the attribute as written.
+    pub fn type_echoes(&self) -> String {
+        serde_json::to_string(
+            &cells_core::components::ComponentType::ALL
+                .iter()
+                .map(|k| {
+                    k.prop_defs()
+                        .iter()
+                        .filter(|p| p.echo.is_some())
+                        .map(|p| p.name)
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>(),
+        )
+        .unwrap_or_else(|_| "[]".into())
+    }
+
     pub fn comp_name_ptr(&self) -> *const u32 {
-        StrId::as_u32s(&self.doc.components.name).as_ptr()
+        StrId::u32_ptr(&self.doc.components.name)
     }
     pub fn comp_parent_ptr(&self) -> *const u32 {
-        CompIdx::as_u32s(&self.doc.components.parent).as_ptr()
+        CompIdx::u32_ptr(&self.doc.components.parent)
     }
     pub fn comp_prop_base_ptr(&self) -> *const u32 {
         self.doc.components.prop_base.as_ptr()
     }
     pub fn prop_cells_ptr(&self) -> *const u32 {
-        CellIdx::as_u32s(&self.doc.components.prop_cells).as_ptr()
+        CellIdx::u32_ptr(&self.doc.components.prop_cells)
     }
     pub fn prop_cells_len(&self) -> usize {
         self.doc.components.prop_cells.len()
@@ -419,14 +463,14 @@ impl Core {
     }
     /// Stable identity across rebuilds: DAST node (NONE if synthesized) and scope.
     pub fn comp_node_ptr(&self) -> *const u32 {
-        NodeId::as_u32s(&self.doc.components.dast_node).as_ptr()
+        NodeId::u32_ptr(&self.doc.components.dast_node)
     }
     pub fn comp_scope_ptr(&self) -> *const u32 {
-        ScopeId::as_u32s(&self.doc.components.scope).as_ptr()
+        ScopeId::u32_ptr(&self.doc.components.scope)
     }
     /// The component each one is a reference to, or `u32::MAX`.
     pub fn comp_referent_ptr(&self) -> *const u32 {
-        CompIdx::as_u32s(&self.doc.components.referent).as_ptr()
+        CompIdx::u32_ptr(&self.doc.components.referent)
     }
     /// String table: `n_strings + 1` offsets into the UTF-8 byte blob.
     pub fn string_offsets_ptr(&self) -> *const u32 {
@@ -475,6 +519,21 @@ impl Core {
             })
             .collect();
         self.apply(&reqs, &[])
+    }
+
+    /// `request`, made by a reader of component `comp`, an input: refused
+    /// while `comp` is disabled (ADR 0122), whichever cells it names.
+    pub fn request_from(&mut self, comp: u32, cells: &[u32], values: &[f64]) -> Vec<u32> {
+        let reqs: Vec<Request> = cells
+            .iter()
+            .zip(values)
+            .map(|(&cell, &value)| Request {
+                cell: CellIdx::new(cell),
+                value,
+            })
+            .collect();
+        let comp = CompIdx::new(comp);
+        self.act(|doc| doc.request_from(comp, &reqs))
     }
 
     /// Points dragged together, as `x0, y0, x1, y1, ...`: one point group,
@@ -627,6 +686,21 @@ impl Core {
             .collect()
     }
 
+    /// The source of each response an answer records, in the order of
+    /// `answer_submitted`: the name a field of its responses reaches its
+    /// input by (ANSWERS-1.2), "" for a value it records or an input with
+    /// no name. A submitted event's `responseSources`.
+    pub fn answer_response_sources(&self, answer: u32) -> Vec<String> {
+        if (answer as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .answer_response_sources(CompIdx::new(answer))
+            .into_iter()
+            .map(Option::unwrap_or_default)
+            .collect()
+    }
+
     /// An answer's submitted cells, one per response it records (a blank
     /// `response=` records none).
     pub fn answer_submitted(&self, answer: u32) -> Vec<u32> {
@@ -707,6 +781,17 @@ impl Core {
     /// (`"g.Ps[2]"`), or `u32::MAX`.
     pub fn resolve_path(&self, path: &str) -> u32 {
         self.doc.resolve_path(path).map_or(u32::MAX, CompIdx::get)
+    }
+
+    /// Component index of a path from the document as `$path` resolves
+    /// it (no bare name reaches into a repeat): -1 when it names nothing,
+    /// -2 when more than one component bears its name.
+    pub fn resolve_root_path(&self, path: &str) -> f64 {
+        match self.doc.resolve_root_path(path) {
+            cells_core::RootPath::Resolved(c) => c.get() as f64,
+            cells_core::RootPath::NotFound => -1.0,
+            cells_core::RootPath::NotUnique => -2.0,
+        }
     }
 
     /// Component index of a dotted path as the component `origin` sees
@@ -798,6 +883,14 @@ impl Core {
     pub fn is_point_prop(&self, comp: u32, prop: &str) -> bool {
         (comp as usize) < self.doc.n_components()
             && self.doc.is_point_prop(CompIdx::new(comp), prop)
+    }
+
+    /// Whether prop `prop` of component `comp` is a point's or a vector's
+    /// own coordinates, as many as it has (#2989): a write of a point in
+    /// the plane moves its first two.
+    pub fn is_coords_prop(&self, comp: u32, prop: &str) -> bool {
+        (comp as usize) < self.doc.n_components()
+            && self.doc.is_coords_prop(CompIdx::new(comp), prop)
     }
 
     /// The name of item `k` (1-based) of list prop `prop` of component
@@ -901,6 +994,12 @@ impl Core {
     /// `fixAxes` flag, so a request on it is refused: with
     /// `is_writable_prop`, whether a consumer may write it now (the core API's
     /// `writable`, ADR 0120).
+    /// Whether component `comp` is disabled now (ADR 0122): a consumer
+    /// may write none of its props, as a hold refuses a held cell.
+    pub fn comp_disabled(&self, comp: u32) -> bool {
+        (comp as usize) < self.doc.n_components() && self.doc.comp_disabled(CompIdx::new(comp))
+    }
+
     pub fn is_held(&self, cell: u32) -> bool {
         self.doc.is_held(CellIdx::new(cell))
     }
@@ -1352,6 +1451,13 @@ impl Core {
         serde_json::to_string(&view.flat_dast(&self.doc)).ok()
     }
 
+    /// The html id the view gives component `c` (its element's `htmlId`);
+    /// none without a view, or for a component the view gives none.
+    pub fn view_html_id(&self, c: u32) -> Option<String> {
+        let view = self.view.as_ref()?;
+        view.html_id(CompIdx::new(c)).map(str::to_string)
+    }
+
     /// What the ticks since the last call changed in the view's flat
     /// DAST, as the API's `FlatDastDiff` JSON, every tick's since it was
     /// last taken, merged; none when no tick ran or without a view.
@@ -1497,6 +1603,7 @@ mod tests {
         assert_eq!(err["kind"], "error");
         assert_eq!(err["code"], "doenet-w0104");
         assert!(err["message"].as_str().unwrap().contains("nope"));
-        assert!(err.get("level").is_none() && err.get("args").is_none());
+        assert!(err.get("level").is_none());
+        assert_eq!(err["args"]["reference"], "$nope");
     }
 }

@@ -41,7 +41,9 @@
                 "README.md",
                 "tsconfig.json",
                 "vite.config.ts",
-                "../../scripts/transform-package-json.ts"
+                "../../scripts/transform-package-json.ts",
+                "../doenetml-core/src/**/*.ts",
+                "../doenetml-worker/src/cells/**/*.ts"
             ],
             "output": [
                 "dist/**"
@@ -54,7 +56,8 @@
             "dependencies": [
                 "../utils:build",
                 "../doenetml-worker-javascript:build",
-                "../doenetml-worker-rust:build:rust"
+                "../doenetml-worker-rust:build:rust",
+                "../cells-core:build:rust"
             ]
         },
         "test": {

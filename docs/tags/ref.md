@@ -30,24 +30,12 @@ expect: { shows: x see }
 name: a ref to an untitled section shows its name and number
 doenetML: <section><p>a</p></section><section name="s"><p>x</p></section><p><ref to="$s"/></p>
 expect: { shows: a x Section 2 }
-expectedFailures:
-    cells:
-        ref: "#4150"
-        reason: "no link text is sent, so the link is empty"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
 name: a ref to a titled section shows its title
 doenetML: <section name="s"><title>Intro</title><p>x</p></section><p><ref to="$s"/></p>
 expect: { shows: Intro x Intro }
-expectedFailures:
-    cells:
-        ref: "#4150"
-        reason: "no link text is sent, so the link is empty"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -60,23 +48,12 @@ expectedFailures:
         reason: "the ref shows the title"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#4150"
-        reason: "no link text is sent, so the link is empty"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
 name: a ref to another division shows what a ref to a section does
 doenetML: <problem name="p1"><p>a</p></problem><problem name="p2"><title>Q</title><p>b</p></problem><p><ref to="$p1"/> <ref to="$p2"/></p>
 expect: { shows: a Q b Problem 1 Q }
-expectedFailures:
-    cells:
-        ref: "#4150"
-        reason: "no link text is sent, so the link is empty"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -92,35 +69,18 @@ expectedFailures:
         reason: "the ref to the figure shows ???, and the ref to the table its title"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#4150"
-        reason: "no link text is sent, so the link is empty"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
 name: a ref to an equation shows its number
 doenetML: <men name="e">x</men><p><ref to="$e"/></p>
 expect: { shows: x (1) }
-expectedFailures:
-    cells:
-        ref: "#4150"
-        reason: "no link text is sent, so the link is empty"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
 name: a ref to a web address shows the address
 doenetML: <p><ref to="https://doenet.org"/></p>
 expect: { shows: "https://doenet.org" }
-expectedFailures:
-    cells:
-        ref: "#4150"
-        reason: "no link text is sent, so the link is empty"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -136,12 +96,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<ref to=\"$p\"/>"'
-    cells:
-        ref: "#4150"
-        reason: "no link text is sent, and no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<ref to=\"$p\"/>"'
 ```
 
 ## Open
@@ -155,9 +109,9 @@ core shows today:
 
 | Target | JavaScript | cells |
 |---|---|---|
-| A titled section whose heading shows only its name (`includeAutoName`) or only its number (`includeAutoNumber`) before its title | its title, "Intro" | nothing (#4150) |
-| An untitled section with `includeAutoName="false"` or `includeAutoNumber="false"` | "Section 2" | nothing (#4150) |
-| A figure with `suppressFigureNameInCaption` | "???" | nothing (#4150) |
-| A table with `suppressTableNameInTitle` | its title | nothing (#4150) |
-| A `<part>` or a `<task>` | "Part 1" untitled, its title when titled | nothing (#4150) |
-| A ref whose content is all hidden, `<ref to="$s"><text hide>q</text></ref>` | the hidden text, "q" (#4154) | nothing (#4150) |
+| A titled section whose heading shows only its name (`includeAutoName`) or only its number (`includeAutoNumber`) before its title | its title, "Intro" | its title, "Intro" |
+| An untitled section with `includeAutoName="false"` or `includeAutoNumber="false"` | "Section 2" | "Section 2" |
+| A figure with `suppressFigureNameInCaption` | "???" | its name, "Figure 1" |
+| A table with `suppressTableNameInTitle` | its title | its name, "Table 1" |
+| A `<part>` or a `<task>` | "Part 1" untitled, its title when titled | "Part 1" untitled, its title when titled |
+| A ref whose content is all hidden, `<ref to="$s"><text hide>q</text></ref>` | the hidden text, "q" (#4154) | the hidden text, "q" (#4154) |

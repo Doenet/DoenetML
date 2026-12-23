@@ -15,12 +15,13 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
-import { Element } from "../src/renderers";
+import { Element, loadGraphRenderers } from "../src/renderers";
 import { generateHtmlId } from "../src/renderers/utils";
 import { TextInput } from "../src/renderers/doenet/text-input";
 import { BooleanInput } from "../src/renderers/doenet/boolean-input";
 import { Slider } from "../src/renderers/doenet/slider";
 import { Button } from "../src/renderers/doenet/_button";
+import { OrbitalDiagram } from "../src/renderers/doenet/orbital-diagram";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -74,6 +75,9 @@ const NO_ELEMENT_OF_THEIR_OWN = new Set([
 ]);
 
 beforeAll(async () => {
+    // The graph renderers load when a graph is first drawn; this test
+    // draws at once, so it loads them first.
+    await loadGraphRenderers();
     await initCellsCore(
         readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),
     );
@@ -108,12 +112,33 @@ function textModeElements(elements: FlatElement[], rootId: number) {
         if (!element || element.type !== "element") return;
         found.push(element);
         // A graph draws its objects on its board, not as elements, and a
-        // hint or a solution draws its content only once it is opened.
-        if (["graph", "hint", "solution"].includes(element.name)) return;
+        // hint or a solution draws its content only once it is opened. A
+        // matching draws its premises and responses itself, by the order
+        // shown, and for now not at all (a note in their place, #3349).
+        if (["graph", "hint", "solution", "matching"].includes(element.name))
+            return;
+        // A closed collapsible division draws its content only once it is
+        // opened too, as `DoenetViewer`'s does.
+        const props = (element.data as any).props;
+        if (props?.collapsible && !props?.open) return;
+        // A spreadsheet, which the cells core sends as a `tabular` with its
+        // grid of cells, draws the grid itself (Handsontable), not its rows
+        // and cells, as DoenetViewer's does.
+        if (element.name === "tabular" && props?.cells) return;
         for (const child of element.children) {
-            if (typeof child === "object") {
-                visit(child.id);
+            if (typeof child !== "object") continue;
+            // A matrix input draws each row the core sends as a table row,
+            // with no id, as DoenetViewer's does; its boxes keep theirs.
+            if (element.name === "matrixInput") {
+                const row = elements[child.id];
+                if (row?.type === "element") {
+                    for (const box of row.children) {
+                        if (typeof box === "object") visit(box.id);
+                    }
+                }
+                continue;
             }
+            visit(child.id);
         }
     };
     visit(rootId);
@@ -144,15 +169,74 @@ describe("element ids", () => {
         }
         expect([...missing].sort()).toEqual([]);
     });
+    test("no id repeats on the vocabulary's page", async () => {
+        const { html } = await render(readFileSync(VOCABULARY, "utf8"));
+        const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+        const count = new Map<string, number>();
+        for (const id of ids) count.set(id, (count.get(id) ?? 0) + 1);
+        expect([...count].filter(([, n]) => n > 1)).toEqual([]);
+    });
+    test("a renderer with no htmlId gives its parts ids of their own", () => {
+        // A duplicate claims no id, and a renderer drawn outside an
+        // `Element` is given none: its parts' ids must not then repeat
+        // another instance's, as `doenet-id-<id>` would.
+        const node = {
+            type: "element",
+            name: "orbitalDiagram",
+            children: [],
+            data: {
+                id: 3,
+                props: { value: [{ orbitalText: "1s", boxes: ["UD"] }] },
+            },
+        } as any;
+        const html = renderToString(
+            <Provider store={clientStore()}>
+                <OrbitalDiagram node={node} ancestors="" />
+                <OrbitalDiagram node={node} ancestors="" />
+            </Provider>,
+        );
+        const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+        expect(ids.length).toBeGreaterThan(1);
+        expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    test("a copy's elements take ids of their own, apart from the original's", async () => {
+        // Unnamed elements inside a copied group: the copy draws each a
+        // second time, which must not take the original's id.
+        const { html } = await render(
+            `<group name="g">` +
+                `<p>Hi</p>` +
+                `<orbitalDiagram/>` +
+                `<orbitalDiagramInput/>` +
+                `<image source="a.png"><shortDescription>A</shortDescription></image>` +
+                `<choiceInput><choice>a</choice><choice>b</choice></choiceInput>` +
+                `<mathInput/>` +
+                `<matching><match><premise>A</premise><response>1</response></match></matching>` +
+                `<graph><point>(1,2)</point></graph>` +
+                `<div>d</div>` +
+                `</group>` +
+                `$g`,
+        );
+        const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+        const seen = new Set<string>();
+        const repeated = new Set<string>();
+        for (const id of ids) (seen.has(id) ? repeated : seen).add(id);
+        expect(ids.length).toBeGreaterThan(10);
+        expect([...repeated].sort()).toEqual([]);
+    });
     test("an author's name is the element's id; a name a repeat gives each instance is not", async () => {
         const { html } = await render(
             `<p name="intro">Hi <text name="who">you</text></p>` +
                 `<repeat for="1 2" valueName="v"><p name="line">$v</p></repeat>`,
         );
-        expect(html).toContain('<div class="para" id="intro">');
+        expect(html).toContain(
+            '<div class="para" id="intro" role="paragraph">',
+        );
         expect(html).toMatch(/<span id="who"[^>]*>you<\/span>/);
         expect(html).not.toContain('id="line"');
-        expect(html.match(/<div class="para" id="_id_\d+">/g)).toHaveLength(2);
+        expect(
+            html.match(/<div class="para" id="_id_\d+" role="paragraph">/g),
+        ).toHaveLength(2);
     });
 
     test("a copy or a reference leaves the original its name", async () => {
@@ -163,7 +247,9 @@ describe("element ids", () => {
         // original takes it as its id.
         expect(copied.html.match(/id="P"/g)).toHaveLength(1);
         expect(
-            copied.html.match(/<div class="para" id="_id_\d+">hi/g),
+            copied.html.match(
+                /<div class="para" id="_id_\d+" role="paragraph">hi/g,
+            ),
         ).toHaveLength(1);
 
         const referenced = await render(
@@ -198,6 +284,7 @@ describe("element ids", () => {
                             expanded: false,
                         })}
                         htmlId="ti"
+                        ancestors=""
                     />
                     <BooleanInput
                         node={node("booleanInput", {
@@ -205,6 +292,7 @@ describe("element ids", () => {
                             asToggleButton: false,
                         })}
                         htmlId="bi"
+                        ancestors=""
                     />
                     <Slider
                         node={node("slider", {
@@ -214,10 +302,12 @@ describe("element ids", () => {
                             value: 2,
                         })}
                         htmlId="s"
+                        ancestors=""
                     />
                     <Button
                         node={node("button", { disabled: false })}
                         htmlId="b"
+                        ancestors=""
                     />
                 </Provider>,
             ),
@@ -230,7 +320,53 @@ describe("element ids", () => {
         ]) {
             expect(container.querySelector(`#${id}`)?.tagName).toBe(tag);
         }
-        expect(container.querySelector("#b")?.tagName).toBe("SPAN");
+        // DoenetViewer's inline-block wrapper.
+        expect(container.querySelector("#b")?.tagName).toBe("DIV");
+        await act(() => root.unmount());
+    });
+
+    test("a slider's track box takes its authored width, else DoenetViewer's default", async () => {
+        const node = (props: object) =>
+            ({
+                type: "element",
+                name: "slider",
+                attributes: {},
+                children: [],
+                data: {
+                    id: 1,
+                    props: {
+                        label: "",
+                        labelHasLatex: false,
+                        from: 0,
+                        to: 10,
+                        step: 1,
+                        value: 2,
+                        ...props,
+                    },
+                },
+            }) as any;
+        const container = document.createElement("div");
+        const root = createRoot(container);
+        await act(() =>
+            root.render(
+                <Provider store={clientStore()}>
+                    <Slider
+                        node={node({ width: { size: 50, isAbsolute: false } })}
+                        htmlId="pct"
+                        ancestors=""
+                    />
+                    <Slider node={node({})} htmlId="dflt" ancestors="" />
+                </Provider>,
+            ),
+        );
+        const box = (id: string) =>
+            (
+                container.querySelector(`#${id}_input`)!
+                    .parentElement as HTMLElement
+            ).style;
+        expect(box("pct").width).toBe("50%");
+        expect(box("pct").maxWidth).toBe("100%");
+        expect(box("dflt").width).toBe("300px");
         await act(() => root.unmount());
     });
 });

@@ -48,6 +48,12 @@ export class CellsTable {
     typeTags: string[];
     /** Per component type, the index of each prop in its table. */
     _propIndex: Map<string, number>[];
+    /** Per component type, the types of child it uses only one of
+     * (REFERENCES-1.7), as the core declares them (`type_read_once`). */
+    _readOnce: number[][];
+    /** Per component type, how many props its table has, echoes included:
+     * where its list cells start. */
+    _propCount: number[];
     /** Literal attributes per DAST node (attribute names as written). */
     nodeAttrs: Record<string, Record<string, string>>;
     _cols: Columns;
@@ -78,10 +84,20 @@ export class CellsTable {
         this.core = core;
         this.memory = memory;
         this.typeTags = JSON.parse(core.type_tags());
+        this._readOnce = JSON.parse(core.type_read_once());
         const typeProps: string[][] = JSON.parse(core.type_props());
-        this._propIndex = typeProps.map(
-            (names) => new Map(names.map((n, i) => [n, i])),
-        );
+        // An echo (ADR 0124) is for references: the renderer reads the
+        // attribute as written, so a lookup by name does not see it.
+        const typeEchoes: string[][] = JSON.parse(core.type_echoes());
+        this._propCount = typeProps.map((names) => names.length);
+        this._propIndex = typeProps.map((names, k) => {
+            const echoes = new Set(typeEchoes[k]);
+            return new Map(
+                names
+                    .map((n, i) => [n, i] as [string, number])
+                    .filter(([n]) => !echoes.has(n)),
+            );
+        });
         this.nodeAttrs = JSON.parse(core.node_attrs_json());
         this._cols = this._view();
     }
@@ -246,7 +262,7 @@ export class CellsTable {
      * per point, `x` then `y`, stored after its type table's props. */
     listCells(c: number): number[] {
         const { componentType, propBase, propCells } = this.cols;
-        const start = propBase[c] + this._propIndex[componentType[c]].size;
+        const start = propBase[c] + this._propCount[componentType[c]];
         const end =
             c + 1 < propBase.length ? propBase[c + 1] : propCells.length;
         return Array.from(propCells.subarray(start, end));
@@ -265,6 +281,25 @@ export class CellsTable {
             bits[2 * cell] === MISSING_LOW &&
             bits[2 * cell + 1] === MISSING_HIGH
         );
+    }
+
+    /** Whether `c` is a child its parent supersedes (REFERENCES-1.7): of a
+     * child its parent's type uses only one of, a later one of its type
+     * stands after it. The core's rule (`ComponentType::superseded`). */
+    superseded(c: number): boolean {
+        const p = this.parent(c);
+        if (p === null) return false;
+        const { componentType, childStart, childCount, childList } = this.cols;
+        const ty = componentType[c];
+        if (!this._readOnce[componentType[p]]?.includes(ty)) return false;
+        let after = false;
+        for (let i = 0; i < childCount[p]; i++) {
+            const e = childList[childStart[p] + i];
+            if (e & TEXT_BIT) continue;
+            if (e === c) after = true;
+            else if (after && componentType[e] === ty) return true;
+        }
+        return false;
     }
 
     children(c: number): Child[] {
@@ -318,7 +353,8 @@ export class CellsTable {
 
 /** Attributes the current core renamed, as [new name, old name], as the
  * core's `RENAMED_ATTRS`: `displayWithCommas` was `asList` (LISTS-1.1).
- * The `<asList>` tag and the `asList` prop change with #2845. */
+ * The `<asList>` tag is retired (#2957); the `asList` prop changes with
+ * #2845. */
 const RENAMED_ATTRS: ReadonlyArray<readonly [string, string]> = [
     ["displayWithCommas", "asList"],
 ];

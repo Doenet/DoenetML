@@ -1,5 +1,5 @@
 import React from "react";
-import { MathJax } from "better-react-mathjax";
+import { MathJaxWhenReady } from "./_mathjax-when-ready";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 
@@ -12,8 +12,13 @@ export const _ServerSafeMath: React.FC<
     React.PropsWithChildren<{
         latex?: string | null;
         renderMode?: "inline" | "display" | { numbered: string } | "align";
+        /** Called once MathJax has typeset it. */
+        onTypeset?: () => void;
+        /** Typeset synchronously, an input in it being edited
+         * (`MathJaxWhenReady`'s `immediate`). */
+        immediate?: boolean;
     }>
-> = ({ children, latex, renderMode }) => {
+> = ({ children, latex, renderMode, onTypeset, immediate }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
 
     const hasLatex = latex != null && latex !== "";
@@ -50,8 +55,8 @@ export const _ServerSafeMath: React.FC<
               : String(children)
     }${mathEndMarker}`;
     return (
-        <MathJax inline dynamic>
+        <MathJaxWhenReady onTypeset={onTypeset} immediate={immediate}>
             {latexString}
-        </MathJax>
+        </MathJaxWhenReady>
     );
 };

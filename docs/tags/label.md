@@ -26,39 +26,18 @@ in a graph, or on the label of an object in one, does nothing, with a warning at
 name: a label for an answer is drawn in its paragraph
 doenetML: <p><label for="$a">Speed</label></p><answer name="a">x</answer>
 expect: { shows: "Speed [answer]" }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "for is refused: an error in the label's place, and the label isn't drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$a\">Speed</label>"'
 ```
 
 ```yaml case
 name: a label for an answer is drawn in its div
 doenetML: <div><label for="$a">Speed</label></div><answer name="a">x</answer>
 expect: { shows: "Speed [answer]" }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "for is refused: an error in the label's place, and the label isn't drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$a\">Speed</label>"'
 ```
 
 ```yaml case
 name: a label for an input is drawn in its paragraph
 doenetML: <p><label for="$mi">Speed</label></p><mathInput name="mi"/>
 expect: { shows: "Speed []" }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "for is refused: an error in the label's place, and the label isn't drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$mi\">Speed</label>"'
 ```
 
 ```yaml case
@@ -73,9 +52,7 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused: an error in the label's place, and the label isn't drawn"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<label for=\"$a\">Speed <m>v</m></label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$a\">Speed <m>v</m></label>"'
 ```
 
 ```yaml case
@@ -91,11 +68,8 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused, and the label isn't drawn"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<label for=\"$t\">A</label>"'
             - 'after the load: no warning at "<label for=\"$i $j\">B</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$t\">A</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$i $j\">B</label>"'
 ```
 
 ```yaml case
@@ -117,8 +91,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<label for=\"$i\">C</label>"'
             - 'after the load: no warning at "<label for=\"$i\">D</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$i\">C</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$i\">D</label>"'
 ```
 
 ### label.alone: a label with no `for` that labels nothing is drawn, with a warning
@@ -147,7 +119,6 @@ expectedFailures:
         ref: "#4128"
         reason: "the label isn't drawn (#3982), and no warning (#4128)"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<label>A label</label>"'
 ```
 
@@ -168,7 +139,6 @@ expectedFailures:
         ref: "#4128"
         reason: "the label isn't drawn (#3982), and no warning (#4128)"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<label>In a div</label>"'
 ```
 
@@ -393,10 +363,4 @@ expectedFailures:
 name: a label's value in another label is typeset
 doenetML: <graph><point name="P"><label name="l">Hi <m>x^2</m></label></point><point name="Q"><label>$l.value</label></point></graph>
 expect: { renders: { P: { label: "Hi \\(x^2\\)" }, Q: { label: "Hi \\(x^2\\)" } } }
-expectedFailures:
-    cells:
-        ref: "#4375"
-        reason: "value is NaN"
-        fails:
-            - "after the load: renders Q: label"
 ```

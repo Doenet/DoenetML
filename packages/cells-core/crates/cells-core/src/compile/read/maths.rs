@@ -1,6 +1,7 @@
 //! Math text: tokenizing it, planning its `$ref`s and parsing it.
 
 use crate::compile::*;
+use crate::sym::Shape;
 
 /// Reading the source, math text: tokenized, its `$ref`s planned, parsed. Run
 /// by outlining (tokenizing), parsing, and the planners that read math
@@ -24,6 +25,18 @@ impl SourceReader<'_> {
     /// element, so it may run while outlining.
     pub(in crate::compile) fn math_text(&self, nodes: &[NodeId]) -> Result<MathText> {
         let (toks, macros) = self.tokenize_math(nodes)?;
+        Ok(MathText {
+            toks,
+            macros,
+            nodes: nodes.into(),
+            read: None,
+        })
+    }
+
+    /// [`Self::math_text`], a number in scientific notation one literal
+    /// (`<number parseScientificNotation>`, VALUES-2.8).
+    pub(in crate::compile) fn scientific_math_text(&self, nodes: &[NodeId]) -> Result<MathText> {
+        let (toks, macros) = self.tokenize_math_with(nodes, false, true)?;
         Ok(MathText {
             toks,
             macros,
@@ -62,6 +75,17 @@ impl SourceReader<'_> {
         nodes: &[NodeId],
         lenient: bool,
     ) -> Result<(Vec<Token>, Vec<NodeId>)> {
+        self.tokenize_math_with(nodes, lenient, false)
+    }
+
+    /// [`Self::tokenize_math_as`], with `scientific` as
+    /// [`expr::tokenize_with`] reads it.
+    fn tokenize_math_with(
+        &self,
+        nodes: &[NodeId],
+        lenient: bool,
+        scientific: bool,
+    ) -> Result<(Vec<Token>, Vec<NodeId>)> {
         let _s = crate::trace::tally("math text");
         let mut toks = Vec::new();
         let mut macros = Vec::new();
@@ -81,7 +105,7 @@ impl SourceReader<'_> {
                         });
                     }
                     let mut run = Vec::new();
-                    match expr::tokenize(d.str(n), &mut run) {
+                    match expr::tokenize_with(d.str(n), &mut run, scientific) {
                         Ok(()) => toks.append(&mut run),
                         Err(reason) if lenient => toks.push(Token::Opaque(reason)),
                         Err(reason) => {
@@ -186,6 +210,7 @@ impl SourceReader<'_> {
                 && (ar.booleans_in_math || self.value_elem(t, m).is_none())
             {
                 let (inlined, read) = self.inline_evaluation(ar, t, scope, m, depth, binds)?;
+                ar.inlined_refs.extend(read.iter().copied());
                 plans.extend(read);
                 pieces.push(inlined);
                 continue;
@@ -206,6 +231,19 @@ impl SourceReader<'_> {
                 m,
                 "math: write its content there, or name it and write its value as a reference",
             )?;
+            // A group of one stands in as its component, read as its
+            // value here as in a text (ADR 0076 §5, LISTS-2.4); not a
+            // `<when>`, which an award reads as its condition.
+            let p = match self.stand_in_plan(ar, t, p) {
+                Some(q)
+                    if !self.static_target(ar, t, q).is_some_and(|(qt, qe)| {
+                        self.elem(qt, qe).component_type.plays(Role::When)
+                    }) =>
+                {
+                    q
+                }
+                _ => p,
+            };
             // A text is the expression it writes, which the build parses in
             // the tick in symbolic math (`SymKind::TextAsMath`); the type
             // pass refuses one in math lowered to numbers, which would read
@@ -228,6 +266,9 @@ impl SourceReader<'_> {
             } else {
                 p
             };
+            if let Some(bracket) = placeholder_bracket(toks, k) {
+                ar.list_brackets.insert(p, bracket);
+            }
             plans.push(p);
             pieces.push(vec![Token::Cell(p)]);
         }
@@ -541,6 +582,18 @@ impl SourceReader<'_> {
             return Ok(id);
         }
         let latex = opts.as_ref().is_some_and(|o| o.latex);
+        for &p in &plans {
+            if self.reads_latex(ar, t, p, latex) {
+                ar.latex_texts.insert(p);
+            }
+        }
+        // A LaTeX math that is one reference is the value it names, a
+        // text read as LaTeX unless it says otherwise (VALUES-2.7).
+        if latex && let [Token::Cell(_)] = toks.as_slice() {
+            let id = self.parse_tokens(ar, &toks, mt.src())?;
+            ar.sym_text.insert(id, SymText::Spelled(spelled(&toks)));
+            return Ok(id);
+        }
         let constant = plans.is_empty();
         let text = SymText::Nodes {
             nodes: mt.nodes.clone(),
@@ -558,7 +611,14 @@ impl SourceReader<'_> {
         let id = match parsed {
             // Text read with options other than the default is the
             // engine's to read, but for a number as written (ADR 0083).
-            Ok(id) if opts.is_none() || matches!(ar.arena.get(id), expr::Expr::Num(_)) => id,
+            // But a lone `-0`, which a number would show as 0: the engine
+            // keeps it as written (#3479).
+            Ok(id)
+                if (opts.is_none() || matches!(ar.arena.get(id), expr::Expr::Num(_)))
+                    && !matches!(toks[..], [Token::Op('-'), Token::Num(z)] if z == 0.0) =>
+            {
+                id
+            }
             // Text this parser does not read but the symbolic engine does
             // (ADR 0041 decision 8, ADR 0083): a relation, `4 < x <= 5`; a
             // `<math>`'s own text, `\frac{x}{z}` as LaTeX, `x^()` with the
@@ -579,7 +639,7 @@ impl SourceReader<'_> {
                     Some(_) => {
                         !(latex && !constant)
                             && !numeric_call
-                            && engine.reads(&spelled, text.opts(), constant)
+                            && engine.reads(&spelled, text.opts().as_deref(), constant)
                     }
                     None => constant && engine.is_written(&spelled),
                 };
@@ -608,6 +668,39 @@ impl SourceReader<'_> {
         Ok(id)
     }
 
+    /// Whether the text reference `p` names, read inside math read as
+    /// LaTeX when `reader_latex`, is read as LaTeX (VALUES-2.7): a `.latex`
+    /// property is; a type that reads `isLatex` (a `<text>`) with it
+    /// written is as it says; any other text takes the reader's notation.
+    fn reads_latex(&self, ar: &Arenas, t: TemplateId, p: RefId, reader_latex: bool) -> bool {
+        let plan = &ar.refs[p.index()];
+        if let Some(rp) = plan.prop
+            && let PropSel::At(PropAt::Position(i)) = rp.sel
+            && rp
+                .of
+                .prop_defs()
+                .get(i)
+                .is_some_and(|def| def.name == "latex")
+        {
+            return true;
+        }
+        if let Some((ct, e)) = self.static_target(ar, t, p)
+            && self.outlined(ct).elems[e.index()]
+                .component_type
+                .def()
+                .attributes
+                .iter()
+                .any(|k| k.name == "isLatex")
+            && let Some(a) = self
+                .dast
+                .attr_peek(self.outlined(ct).elems[e.index()].node, "isLatex")
+        {
+            let written = self.attr_text(a).unwrap_or_default();
+            return !written.trim().eq_ignore_ascii_case("false");
+        }
+        reader_latex
+    }
+
     /// A `<math>`'s text parsed as the type outlining settled for it: one
     /// expression, or a tuple's entries.
     pub(in crate::compile) fn parse_math(
@@ -615,12 +708,14 @@ impl SourceReader<'_> {
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
-        component_type: ComponentType,
+        (component_type, node): (ComponentType, NodeId),
         mt: &MathText,
     ) -> Result<ParsedMath> {
         // One expression; written as a tuple, the entries of a math that
-        // holds them (ADR 0064 §1).
+        // holds them (ADR 0064 §1), unless it makes its tuples vectors or
+        // intervals, which its one expression is made into.
         let entries = component_type.resolve_prop("entries").is_some()
+            && !self.shapes_tuples(node)
             && expr::tuple_entries(mt.tokens())
                 .is_some_and(|e| crate::components::values::math::holds_entries(e.len()));
         if !entries {
@@ -628,6 +723,15 @@ impl SourceReader<'_> {
         }
         let (toks, _) = self.resolve_math(ar, t, scope, mt)?;
         let parts = expr::tuple_entries(&toks).expect("a tuple's entries, resolved");
+        // A list among the entries gives its items there (LISTS-2.9), so
+        // how many entries the tuple has is the build's to know: one
+        // expression.
+        if parts
+            .iter()
+            .any(|part| matches!(part[..], [Token::Cell(p)] if self.names_a_list(ar, t, p)))
+        {
+            return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
+        }
         let mut entries = Vec::with_capacity(parts.len());
         for part in &parts {
             let id = self.parse_tokens(ar, part, mt.src())?;
@@ -637,6 +741,14 @@ impl SourceReader<'_> {
             entries.push(id);
         }
         Ok(ParsedMath::Entries(entries))
+    }
+
+    /// Whether the `<math>` at `node` makes its tuples vectors or
+    /// intervals (`createVectors`, `createIntervals`), so holds no entries
+    /// of its own: its value is one expression, shaped.
+    pub(in crate::compile) fn shapes_tuples(&self, node: NodeId) -> bool {
+        node != NodeId::NONE
+            && (self.attr_flag(node, "createVectors") || self.attr_flag(node, "createIntervals"))
     }
 
     /// Math text written as intervals, `[a, b)` (ADR 0049), one after
@@ -792,6 +904,64 @@ fn placeholder_bracketed(toks: &[Token], k: usize) -> bool {
         }
     }
     true
+}
+
+/// Where placeholder `k` (0-based, in order) of math tokens `toks` sits
+/// among brackets, when directly inside a pair (LISTS-2.9): alone between
+/// them, `($l)`, or one entry among others, `($l, 7)`. `None` elsewhere,
+/// and between brackets of an interval's mixed kinds, `[$l)`.
+fn placeholder_bracket(toks: &[Token], k: usize) -> Option<Bracketed> {
+    let i = toks
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| matches!(t, Token::Cell(p) if *p == RefId::NONE))
+        .nth(k)?
+        .0;
+    // The bracket that opens the group the placeholder sits in, and the
+    // one that closes it.
+    let mut depth = 0u32;
+    let mut open = None;
+    for j in (0..i).rev() {
+        if toks[j].closes() {
+            depth += 1;
+        } else if toks[j].opens() {
+            if depth == 0 {
+                open = Some(j);
+                break;
+            }
+            depth -= 1;
+        }
+    }
+    let open = open?;
+    let mut depth = 0u32;
+    let mut close = None;
+    for (j, tok) in toks.iter().enumerate().skip(i + 1) {
+        if tok.opens() {
+            depth += 1;
+        } else if tok.closes() {
+            if depth == 0 {
+                close = Some(j);
+                break;
+            }
+            depth -= 1;
+        }
+    }
+    let close = close?;
+    let kind = match (&toks[open], &toks[close]) {
+        (Token::LParen, Token::RParen) => Shape::Tuple,
+        (Token::Open('['), Token::Close(']')) => Shape::Array,
+        (Token::Open('{'), Token::Close('}')) => Shape::Set,
+        (Token::Open('⟨'), Token::Close('⟩')) => Shape::AltVector,
+        _ => return None,
+    };
+    // Alone in braces the engine reads a set of it, which the build
+    // splices its items into, as among other entries.
+    if open + 1 == i && i + 1 == close && kind != Shape::Set {
+        return Some(Bracketed::Alone(kind));
+    }
+    let before = (open + 1 == i) || toks[i - 1] == Token::Comma;
+    let after = (i + 1 == close) || toks[i + 1] == Token::Comma;
+    (before && after).then_some(Bracketed::Entry)
 }
 
 /// The warning for list `$display` read as one value in math, outside

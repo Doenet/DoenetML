@@ -353,4 +353,32 @@ spec! {
         expect { "m.t.value" = "shown", "m.A.x" = 1, "m2.A.x" = 1 }
         diagnostics ["cells-unsupported-attribute"]
     }
+
+    // A copy in an iteration of a module outside it: its clones' originals
+    // are in the outer template (COPIES-1.12, #3801).
+    case "a copy in an iteration sets its attribute from the iteration's value" {
+        doenet r#"<module name="mod"><moduleAttributes><number name="num">1</number></moduleAttributes><number name="n">$num</number></module>
+                  <repeat name="r" for="5 6" valueName="v" type="number"><module name="c" copy="$mod" num="$v" /></repeat>
+                  <repeatForSequence name="s" from="7" to="8" valueName="w"><module name="c" copy="$mod" num="$w" /></repeatForSequence>"#;
+        expect {
+            "mod.n.value" = 1,
+            "r[1].c.n.value" = 5, "r[2].c.n.value" = 6,
+            "s[1].c.n.value" = 7, "s[2].c.n.value" = 8,
+        }
+    }
+
+    // A list a copy's attribute gives replaces the default's entries
+    // (#4206), and a list in the copy, reached through it, is spliced as
+    // a list where a text joins it (`$a.binary`, the benchmark's
+    // hardware-assignment-2).
+    case "a module copy's list attribute replaces the default, and its list joins" {
+        doenet r#"<setup><module name="convert"><moduleAttributes><list type="number" name="x">0 0 1</list></moduleAttributes>
+                    <list type="text" name="binary">0b $x[1] $x[2] $x[3]</list></module></setup>
+                  <module copy="$convert" name="a" x="1 0 1"/>
+                  <text name="t">is $a.binary</text><text name="t2">$a.binary[2]</text>"#;
+        expect {
+            "t.value" = "is 0b, 1, 0, 1",
+            "t2.value" = "1",
+        }
+    }
 }

@@ -1,0 +1,15 @@
+{
+    "name": "sample-set-answers",
+    "tier": "sample",
+    "mechanism": "eleven answers on sets, prefilled, with and without symbolicEquality",
+    "source": {
+        "file": "sample-set-answers.doenet"
+    },
+    "steps": [
+        {
+            "action": "submitAnswer",
+            "target": "a"
+        }
+    ],
+    "notes": "From docs/principles/answers.md, the example at line 2071. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}

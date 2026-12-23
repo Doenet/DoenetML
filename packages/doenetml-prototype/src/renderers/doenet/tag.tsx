@@ -8,15 +8,20 @@ type TagData = {
     };
 };
 
+/**
+ * A `<tag>` (or `<tage>`), drawn as the JS viewer draws it: `<name>` as
+ * `code.doenet-tag`, which `viewer.css` colors.
+ */
 export const Tag: BasicComponentWithPassthroughChildren<TagData> = ({
     node,
     children,
     htmlId,
 }) => {
     return (
-        <code className="tag" id={htmlId}>
-            &lt;<span className="tag-name">{children}</span>
-            {node.data.props?.selfClosed ? "/" : ""}&gt;
+        <code id={htmlId} className="doenet-tag">
+            {"<"}
+            {children}
+            {node.data.props?.selfClosed ? "/>" : ">"}
         </code>
     );
 };

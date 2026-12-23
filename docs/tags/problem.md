@@ -57,13 +57,6 @@ expect:
     renders:
         a: { division: problem, heading: X, depth: 1 }
         b: { division: exercise, heading: Exercise 2, depth: 1 }
-expectedFailures:
-    cells:
-        ref: "#4090"
-        reason: "the heading always shows the word and number with a period: Problem 1. X, Exercise 2."
-        fails:
-            - "after the load: renders a: heading"
-            - "after the load: renders b: heading"
 ```
 
 ```yaml case

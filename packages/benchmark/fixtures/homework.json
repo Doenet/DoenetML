@@ -25,5 +25,16 @@
             "target": "p3.ans"
         }
     ],
+    "keys": [
+        {
+            "target": "p3.mi",
+            "keys": ["2", "x", "Enter", "Backspace", "Backspace", "Enter"]
+        },
+        {
+            "target": "p12.ti",
+            "keys": ["a", "b", "Enter", "Backspace", "Backspace"],
+            "field": "ti_input"
+        }
+    ],
     "notes": "Written for the suite; the reference document for the load and storage budgets. Alternates a correct and an incorrect response on problem 3."
 }

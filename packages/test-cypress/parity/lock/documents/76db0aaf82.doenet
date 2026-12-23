@@ -1,0 +1,20 @@
+<!-- from docs/reference/cascadeMessage.mdx:32 -->
+<section>
+  <title>Step-by-step</title>
+
+  <cascade name="walkthrough">
+    <section boxed>
+      <title>Step 1</title>
+      <p><answer><label>What is <m>10 \div 2</m>?</label>5</answer></p>
+    </section>
+
+    <cascadeMessage>
+      <em>Solve the previous step to continue.</em>
+    </cascadeMessage>
+
+    <section boxed>
+      <title>Step 2</title>
+      <p><answer><label>What is <m>10 \times 2</m>?</label>20</answer></p>
+    </section>
+  </cascade>
+</section>

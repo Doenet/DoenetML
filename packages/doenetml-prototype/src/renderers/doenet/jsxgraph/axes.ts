@@ -71,11 +71,14 @@ export function axisAttributes(
             ...tickHeights(display.grid, showTicks),
             drawLabels,
             drawZero,
+            ticksDistance: 2,
+            digits: 4,
             strokeColor: "var(--canvasText)",
             strokeOpacity: 0.5,
             strokeWidth: 1,
             label: {
-                offset: axis === "x" ? [-4, -9] : [12, -2],
+                offset: axis === "x" ? [-5, -15] : [12, -2],
+                layer: 2,
                 strokeColor: "var(--canvasText)",
                 highlightStrokeColor: "var(--canvasText)",
                 highlightStrokeOpacity: 1,
@@ -94,6 +97,8 @@ export type DrawnAxes = {
     xKey: string | null;
     yKey: string | null;
     gridKey: string | null;
+    /** What the minor ticks were last set for (`syncMinorTicks`). */
+    minorTicksSignature?: unknown[];
 };
 
 export function noAxes(): DrawnAxes {
@@ -163,7 +168,7 @@ export function syncAxes(
         }
         if (spacings) {
             drawn.grid = board.create("grid", [], {
-                majorStep: spacings,
+                majorStep: [...spacings],
                 minorElements: 0,
                 strokeColor: "var(--canvasText)",
                 strokeOpacity: 0.2,
@@ -172,4 +177,96 @@ export function syncAxes(
     }
     board.unsuspendUpdate();
     return changed;
+}
+
+/**
+ * How close a mantissa has to be to a round number to count as that number:
+ * JSXGraph builds tick intervals as a power of ten times 1, 2 or 5, so only
+ * floating-point noise is absorbed.
+ */
+const MANTISSA_TOLERANCE = 1e-12;
+
+/** Whether the mantissa of `value` (the `m` of `m * 10**k`, `1 <= m < 10`),
+ * divided by `scale`, is one of `targets`. Zero, negative and non-finite
+ * values match nothing. */
+function scaledMantissaIsOneOf(
+    value: number,
+    scale: number,
+    targets: number[],
+): boolean {
+    if (!(value > 0) || !Number.isFinite(value)) return false;
+    const mantissa = value / (10 ** Math.floor(Math.log10(value)) * scale);
+    return targets.some(
+        (target) => Math.abs(mantissa - target) < MANTISSA_TOLERANCE,
+    );
+}
+
+/** How many minor ticks a major interval wants, so they land on readable
+ * numbers: a 2·10^k interval in quarters, any other in fifths. */
+function preferredMinorTicks(tickInterval: number, scale: number): number {
+    return scaledMantissaIsOneOf(tickInterval, scale, [2]) ? 3 : 4;
+}
+
+/** Whether minor ticks `step` apart land on readable numbers. */
+function isReadableMinorStep(step: number, scale: number): boolean {
+    return scaledMantissaIsOneOf(step, scale, [1, 2, 2.5, 5]);
+}
+
+/**
+ * Give `axis` the number of minor ticks DoenetViewer's `setMinorTicks`
+ * gives it: of 4 and 3, the count that agrees with the major interval it
+ * makes JSXGraph choose, else the one whose minor ticks read well, on the
+ * coarser interval. It depends only on the board's geometry, so a repeated
+ * call leaves the ticks where they are.
+ */
+export function setMinorTicks(axis: JSG.Axis): void {
+    const ticks = (axis as any).defaultTicks;
+    if (!ticks) return;
+    const scale = ticks.visProp.scale;
+    const candidates = [4, 3].map((minorTicks) => {
+        ticks.visProp.minorticks = minorTicks;
+        return {
+            minorTicks,
+            tickInterval: ticks.getDistanceMajorTicks() as number,
+        };
+    });
+    let chosen = candidates.find(
+        (c) => preferredMinorTicks(c.tickInterval, scale) === c.minorTicks,
+    );
+    if (!chosen) {
+        const readable = candidates.filter((c) =>
+            isReadableMinorStep(c.tickInterval / (c.minorTicks + 1), scale),
+        );
+        const pool = readable.length > 0 ? readable : candidates;
+        chosen = pool.reduce((best, c) =>
+            c.tickInterval > best.tickInterval ? c : best,
+        );
+    }
+    ticks.visProp.minorticks = chosen.minorTicks;
+    ticks.fullUpdate();
+}
+
+/**
+ * Keep both axes' minor ticks matched to the board's scale: set again only
+ * when an axis is made anew, or the board's size or region changes.
+ */
+export function syncMinorTicks(board: JSG.Board, drawn: DrawnAxes): void {
+    const signature = [
+        drawn.x,
+        drawn.y,
+        board.canvasWidth,
+        board.canvasHeight,
+        ...board.getBoundingBox(),
+    ];
+    const previous = drawn.minorTicksSignature;
+    if (
+        previous &&
+        previous.length === signature.length &&
+        previous.every((v, i) => Object.is(v, signature[i]))
+    ) {
+        return;
+    }
+    drawn.minorTicksSignature = signature;
+    if (drawn.x) setMinorTicks(drawn.x);
+    if (drawn.y) setMinorTicks(drawn.y);
 }

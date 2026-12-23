@@ -2,7 +2,7 @@
 //! `<samplePrimeNumbers>` shares with it ([`plan_primes`]).
 
 use super::combinations::{self, ComboEntry};
-use super::select_random_numbers::{draw_count, plan_draws_avoiding};
+use super::select_random_numbers::{draw_count, picks, plan_draws_avoiding};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::{Error, Result};
@@ -17,8 +17,8 @@ component! {
     /// in the order drawn unless `sort` is `increasing` (or `true`) or
     /// `decreasing`. The parameters may read any value no student can
     /// change (ADR 0037), which the check makes sure of, with every draw
-    /// possible. `numToSelect` is a literal: the list's length is a fact
-    /// of the source. Several primes avoid the combinations
+    /// possible. A `numToSelect` that is no literal makes it a capped list
+    /// whose live length is the count (ADR 0129). Several primes avoid the combinations
     /// `excludeCombinations` names (`(2 _)`, `_` any prime), drawn again
     /// until they do (ADR 0079).
     tags: ["selectPrimeNumbers"],
@@ -28,12 +28,15 @@ component! {
         // How many it picks: `numItems`, the one name a collection's count
         // has (LISTS-2.3).
         numItems: list_len { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     list {
         names: [numbers, values],
         item: number,
         values: number of Number,
         rendered: true,
+        live: numItems,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
@@ -74,6 +77,7 @@ pub(super) fn order(sort: Option<String>) -> Result<Order> {
 /// (ADR 0079): refused, as the current core refuses them before it draws,
 /// when the parameters are literals and the combinations exclude over 70%
 /// of the draws (`doenet-e0051`).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn plan_primes(
     ctx: &mut PlanCtx<'_, '_>,
     n: usize,
@@ -82,13 +86,11 @@ pub(super) fn plan_primes(
     order: Order,
     combos: Vec<Vec<ComboEntry>>,
     on: DrawOn,
+    live: Option<Source>,
 ) -> Result<ElemWiring> {
     let from = from.unwrap_or_else(|| Source::constant(2.0));
     let to = to.unwrap_or_else(|| Source::constant(100.0));
-    let lit = |s: &Source| match s {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
-        _ => None,
-    };
+    let lit = Source::literal;
     let number = |t: &str| t.parse::<f64>().ok();
     let excluded: Option<Vec<f64>> = exclude.iter().map(lit).collect();
     if let (Some(lits), Some(f), Some(t), Some(ex)) = (
@@ -130,6 +132,7 @@ pub(super) fn plan_primes(
         exclude,
         combos,
         on,
+        live,
     )
     .map(|(wiring, _)| wiring)
 }
@@ -137,8 +140,14 @@ pub(super) fn plan_primes(
 /// Its list: `numToSelect` primes ([`plan_primes`]).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
-    let n = draw_count("numToSelect", attrs.numToSelect)?;
+    let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));
+    let (n, live) = picks(ctx, "numToSelect", n)?;
     let written = std::mem::take(&mut attrs.excludeCombinations);
+    if live.is_some() && !written.is_empty() {
+        return Err(Error::Unsupported(
+            "<selectPrimeNumbers excludeCombinations> with a numToSelect that is no literal".into(),
+        ));
+    }
     let combos = combinations::parse(ctx, written, n)?;
     let order = order(attrs.sort)?;
     let range = (attrs.from, attrs.to, attrs.exclude);
@@ -154,9 +163,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             attr::excludeCombinations,
         ],
         children: false,
+        resample: None,
     };
     let replace = attrs.withReplacement;
-    let mut wiring = plan_primes(ctx, n, range, replace, order, combos, on)?;
+    let mut wiring = plan_primes(ctx, n, range, replace, order, combos, on, live)?;
     wiring.set_planned(Planned {});
     Ok(wiring)
 }

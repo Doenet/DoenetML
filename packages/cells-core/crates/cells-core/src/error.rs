@@ -14,12 +14,13 @@ pub enum Error {
     /// The source uses a tag (or `<division type>`) this core has no component for.
     #[error("unsupported tag <{0}>")]
     UnsupportedTag(String),
-    /// A typed list's tag, which `<list>` replaced (LISTS-1.8).
+    /// A retired tag: a typed list's, which `<list>` replaced (LISTS-1.8),
+    /// or `<asList>`, which `<group displayWithCommas>` replaced (LISTS-1.1).
     #[error("<{tag}> is no longer a tag: write {written}")]
-    RetiredListTag {
+    RetiredTag {
         /// The tag as written.
         tag: String,
-        /// The `<list>` to write instead.
+        /// What to write instead.
         written: String,
     },
     /// An element carries an attribute that nothing in the core reads, and that
@@ -33,6 +34,22 @@ pub enum Error {
         /// The attribute nothing reads.
         attr: String,
     },
+    /// An `<award>` or a `<choice>` made with `extend` or `copyWithState`:
+    /// it records the submissions of the answer or the choice input
+    /// holding it, so only a copy writes it again (ANSWERS-2.2).
+    #[error(
+        "<{tag}> records the submissions of the <{owner}> holding it, so it can't be made with {how}; use copy to write it again here: <{tag} copy=\"{written}\"/>"
+    )]
+    ExtendAwardOrChoice {
+        /// Its tag.
+        tag: String,
+        /// The tag of what holds it.
+        owner: String,
+        /// `extend` or `copyWithState`.
+        how: String,
+        /// The reference it extends, as written.
+        written: String,
+    },
     /// An `extend` of a `<module>` writes an attribute the module declares:
     /// an extend shows the same module, so it can't give the module
     /// different content (REFERENCES-1.9, ADR 0117).
@@ -44,6 +61,39 @@ pub enum Error {
         referent: String,
         /// The declared attribute the extend writes.
         attr: String,
+    },
+    /// An `extend` of a `<choiceInput>` writes choices of its own: it
+    /// shares its selection with its referent, which has no such choice
+    /// (REFERENCES-1.9).
+    #[error(
+        "choices written inside an extend of '{referent}' would be new choices, but an extend shares its selection with '{referent}', which has no such choice; to offer more choices, use copy"
+    )]
+    ExtendChoiceInputChoices {
+        /// The referent, as written.
+        referent: String,
+    },
+    /// An `extend` of a `<choiceInput>` writes `shuffleOrder`: it counts
+    /// its choices in the order its referent shows them (REFERENCES-1.9).
+    #[error(
+        "an extend of '{referent}' shares its selection with it, which counts the choices in the order '{referent}' shows them, so it can't change shuffleOrder; to show the choices in a different order, use copy"
+    )]
+    ExtendChoiceInputShuffleOrder {
+        /// The referent, as written.
+        referent: String,
+    },
+    /// An `extend` writes an attribute that decides what its referent
+    /// makes (a repeat's `for`): an extend is the same thing again, so it
+    /// can't make other content (REFERENCES-1.9).
+    #[error(
+        "this extend of '{referent}' writes `{attribute}`, which decides what the <{tag}> holds, but an extend is the same <{tag}> again; remove `{attribute}`, or use copy to make a new <{tag}> from '{referent}'"
+    )]
+    ExtendAttributeChangesContent {
+        /// The attribute written.
+        attribute: String,
+        /// The referent, as written.
+        referent: String,
+        /// The extend's tag.
+        tag: String,
     },
     /// An `extend` of a value writes children: the value is made from its
     /// content, so new content would make a different value, which an
@@ -104,6 +154,28 @@ pub enum Error {
         "{0} would make a list of lists, which aren't supported yet: each of its iterations holds a list. Write the values without the inner list."
     )]
     RepeatOfLists(String),
+    /// An extend of an `<answer>` writes an attribute that decides what it
+    /// records or how it grades (`doenet-e0083`, REFERENCES-1.9).
+    #[error(
+        "an extend of an <answer> is the same answer: it can't write '{attr}', which decides how it grades; use copy for an answer of its own"
+    )]
+    ExtendAnswerGrading {
+        /// The attribute written.
+        attr: String,
+    },
+    /// An extend of an `<answer>` writes children (`doenet-e0084`,
+    /// REFERENCES-1.9).
+    #[error(
+        "an extend of an <answer> is the same answer: it can't add children; use copy for an answer of its own"
+    )]
+    ExtendAnswerChildren,
+    /// A `<repeat for>` whose items are of more than one type
+    /// (`doenet-e0081`, REPEATS-2.1): the repeat has no items.
+    #[error("the items of <repeat for> are of more than one type: {kinds}")]
+    RepeatForTypes {
+        /// The types its items have, as named for an author.
+        kinds: String,
+    },
     /// A bare `$name` is read as a value, but its type has no default prop.
     #[error("'{0}' has no default prop, so a bare reference to it cannot supply a value")]
     NoDefaultProp(String),
@@ -199,9 +271,31 @@ pub enum Error {
         /// Its text, or the value it came to.
         text: String,
     },
-    /// A `<constrainToGrid>` parameter that must be a literal number is not one.
-    #[error("attribute '{0}' must be a literal number")]
-    BadLiteralParam(String),
+    /// An attribute that takes one of a few keywords holds another: the
+    /// element is made as if it were not written (DIAGNOSTICS-2.8).
+    #[error(
+        "{attr}=\"{text}\" is not one of the values {attr} takes ({allowed}), so the tag is made as if {attr} were not written"
+    )]
+    BadKeyword {
+        /// The attribute.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+        /// The keywords it takes.
+        allowed: String,
+    },
+    /// A size that can't be read or is negative (`width="abc"`): the
+    /// element is made as if it were not written (textInput.size,
+    /// DIAGNOSTICS-2.8).
+    #[error(
+        "{attr}=\"{text}\" is no size: a size is a number of pixels (`300px` or `300`), a percentage (`50%`), or a length in `in`, `cm`, `mm`, `pt` or `em`, and not negative; the default is used"
+    )]
+    BadSize {
+        /// The attribute.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+    },
     /// Values depend on each other in a loop, at load or in a later build.
     #[error("dependency cycle involving component '{0}'")]
     Cycle(String),
@@ -248,12 +342,36 @@ pub enum Error {
     /// component children, without naming which.
     #[error("'${0}' names an iteration with {1} component children, so it needs a child name")]
     AmbiguousIteration(String, usize),
+    /// `error`, about attribute `attr` of the element it is reported at:
+    /// a viewer marks that attribute (DIAGNOSTICS-1.1). Its code and its
+    /// message are `error`'s.
+    #[error("{error}")]
+    AtAttr {
+        /// The attribute's name, as written.
+        attr: String,
+        /// What is wrong with it.
+        error: Box<Error>,
+    },
     /// A `<collect>`'s `componentType` is not a known tag.
     #[error("<collect> componentType '{0}' is not a known tag")]
     BadCollectType(String),
     /// A `<collect>` lacks its `from` reference or its `componentType`.
     #[error("<collect> needs a 'from' reference and a 'componentType'")]
     BadCollect,
+    /// A `<callAction>` names an action its target's tag does not have,
+    /// where the DoenetML decides the tag: an action that can never act
+    /// (ACTIONS-1.5).
+    #[error(
+        "Cannot call {action} on component `{reference}`: a <{tag}> has no action of that name"
+    )]
+    NoSuchAction {
+        /// The action named.
+        action: String,
+        /// The target, as the author wrote it.
+        reference: String,
+        /// The target's tag.
+        tag: String,
+    },
     /// Math text in the source, or typed into a `<mathInput>`, does not parse or
     /// has the wrong number of entries.
     #[error("cannot parse math '{text}': {reason}")]
@@ -267,6 +385,13 @@ pub enum Error {
     /// such as a tuple too long or a `<selectFromSequence>` of letters.
     #[error("unsupported: {0}")]
     Unsupported(String),
+    /// A point's constraint or attraction written with no object
+    /// (`<constrainTo/>`): an error at it, and the point is made without
+    /// it (DIAGNOSTICS-2.5, #4240).
+    #[error(
+        "`<{0}>` has no object to constrain the point to, so it is left out. Write the object in it, such as `<{0}>$line</{0}>`."
+    )]
+    NoConstraintObject(String),
     /// A `<math>` written in a list with a comma outside brackets
     /// (`doenet-e0098`): a math is one value (LISTS-1.7).
     #[error(
@@ -426,6 +551,29 @@ pub enum Error {
         /// Why the choice cannot be made.
         reason: String,
     },
+    /// A sampler's or a selection's parameters, written as literals,
+    /// describe no distribution: an error at the attribute that makes
+    /// them so, or at the tag for a required one left out; what it draws
+    /// and its moments are blanks (DIAGNOSTICS-2.1, 2.2, 2.5; #3938).
+    #[error("{message}")]
+    UnusableParameters {
+        /// The current core's code for the situation.
+        code: &'static str,
+        /// The attribute at fault, when it is written.
+        attr: Option<String>,
+        /// What is wrong, and what the parameters must be.
+        message: String,
+    },
+    /// An attribute whose value the element cannot honor: an error at the
+    /// attribute, and the element made as if it were not written
+    /// (DIAGNOSTICS-2.8).
+    #[error("{message}")]
+    AttributeIgnored {
+        /// The attribute.
+        attr: String,
+        /// Why, and what the element is made as.
+        message: String,
+    },
     /// A `copyWithState` writes an attribute a draw depends on (ADR 0056):
     /// it keeps its referent's random choices, so it cannot draw again.
     #[error(
@@ -445,6 +593,34 @@ pub enum Error {
         /// The referent, as written.
         referent: String,
     },
+    /// A reference names, through a `<select>` or `<conditionalContent>`,
+    /// a name some branch lacks (`doenet-e0093`, CHOICES-1.5): an error at
+    /// the reference.
+    #[error("'{name}' names nothing in every branch of '{choice}': {reason}")]
+    NameMissingInBranch {
+        /// The choice, as labelled for authors.
+        choice: String,
+        /// The interface name.
+        name: String,
+        /// Which branch lacks it.
+        reason: String,
+        /// The reference, as written, the error is marked at.
+        mark: crate::dast::NodeId,
+    },
+    /// A reference names, through a `<select>` or `<conditionalContent>`,
+    /// a name whose type differs between branches (`doenet-e0094`,
+    /// CHOICES-1.5): an error at the reference.
+    #[error("'{name}' changes type with the branch of '{choice}': {reason}")]
+    NameTypeChangesWithBranch {
+        /// The choice, as labelled for authors.
+        choice: String,
+        /// The interface name.
+        name: String,
+        /// Which branches give it which types.
+        reason: String,
+        /// The reference, as written, the error is marked at.
+        mark: crate::dast::NodeId,
+    },
     /// A reference uses an interface name of a `<select>` or
     /// `<conditionalContent>` that not every branch has, with one type.
     #[error("'{name}' is not in the branch interface of '{choice}': {reason}")]
@@ -455,6 +631,10 @@ pub enum Error {
         name: String,
         /// Which branch lacks it, or gives it another type.
         reason: String,
+        /// Whether every branch has it, with types that differ
+        /// (`doenet-e0094`), rather than a branch lacking it
+        /// (`doenet-e0093`).
+        types_differ: bool,
     },
 }
 

@@ -56,5 +56,5 @@ fn a_line_equation_inlines_maths_written_after_it() {
     )
     .unwrap();
     assert_close!(v(&doc, "l", "slope"), 2.0);
-    assert_close!(v(&doc, "l", "yintercept"), 1.0);
+    assert_close!(v(&doc, "l", "yIntercept"), 1.0);
 }

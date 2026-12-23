@@ -1,3 +1,10 @@
+import {
+    SourceNodesContext,
+    dastNodePosition,
+    useSourceNavigation,
+    type SourceNodes,
+} from "./source-navigation";
+import { useSpliceSavedState } from "./splice-get-state";
 import React from "react";
 // `@doenet/utils`'s context, as `DoenetViewer`'s, so a viewer inside the
 // editor, or on a page with MathJax of its own, shares the page's MathJax
@@ -5,8 +12,15 @@ import React from "react";
 // context, which the renderers' `MathJax` reads.
 import { MathJaxContext } from "@doenet/utils/mathjax";
 import { mathjaxConfig } from "@doenet/utils";
-import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
+import type {
+    DiagnosticRecord,
+    ErrorRecord,
+    ReaderStyleOverrides,
+    WarningRecord,
+} from "@doenet/utils";
 import { PageViewer } from "./viewer/page-viewer";
+import { IdPrefixContext } from "./renderers/utils";
+import { AnswerResponsesContext } from "./renderers/doenet/_answer-responses";
 import { Provider } from "react-redux";
 import type { DoenetStore } from "./state/store";
 import { useDoenetStore } from "./state/use-doenet-store";
@@ -16,6 +30,22 @@ import type {
 } from "@doenet/doenetml-worker";
 import type { StateReport } from "./host";
 import type { LocaleData } from "@doenet/i18n";
+import { WithVirtualKeyboard } from "./viewer/virtual-keyboard";
+import {
+    DocumentI18nProvider,
+    I18nProvider,
+    resolveHostUiLocale,
+    useLocaleCatalogs,
+    useT,
+    useUiLocale,
+} from "./i18n";
+import { useAppSelector } from "./state/hooks";
+import {
+    DEFAULT_DOENET_VIEWER_URL,
+    HostUrlsProvider,
+} from "./viewer/host-urls";
+import { darkModeSelector } from "./state/redux-slices/global/slice";
+import VariantSelect from "./renderers/doenet/_variant-select";
 
 export type DoenetMLFlags = {
     showCorrectness: boolean;
@@ -84,7 +114,9 @@ export type DoenetMLProps = {
     generatedVariantCallback?: (data: GeneratedVariant) => void;
     documentStructureCallback?: (data: DocumentStructure) => void;
     initializedCallback?: (data: { activityId: string; docId: string }) => void;
-    darkMode?: string;
+    /** "dark" or "light" pins the theme; "system" (the default) follows
+     * the OS's preference, as in `DoenetViewer`. */
+    darkMode?: "dark" | "light" | "system" | (string & {});
     apiURLs?: {};
     /** The language of the document's words ("Problema 2"), unless its
      * `<document lang>` names another (#2945). */
@@ -109,22 +141,100 @@ export type DoenetMLProps = {
      * wait for the page's own, as `DoenetViewer`'s. */
     mathjaxUrl?: string;
     useExistingMathjax?: boolean;
-
-    // Accepted, inactive (the README's table).
-    prefixForIds?: string;
-    doenetViewerUrl?: string;
-    doenetImagesUrl?: string;
+    /** The language of the viewer's own words (buttons, messages), as in
+     * `DoenetViewer`; without one, the document's (`documentLocale`). */
     uiLocale?: string | null;
+    /** Whether to mount the Doenet virtual keyboard's tray for math inputs
+     * (the default), as `DoenetViewer` does. */
+    addVirtualKeyboard?: boolean;
+    /** Whether the embedding page provides the keyboard, posting its keys
+     * to this window as `keyboard` messages (`@doenet/doenetml-iframe`). */
+    externalVirtualKeyboardProvided?: boolean;
+    /** Where a link to another activity (`<ref to="doenet:…">`) goes, as
+     * in `DoenetViewer`: `https://doenet.org/activityViewer` by default. */
+    doenetViewerUrl?: string;
+
+    /** Called with the language the viewer's own words are in, once
+     * resolved and after each change, as in `DoenetViewer`. */
     resolvedUiLocaleCallback?: (uiLocale: string) => void;
-    styleOverrides?: ReaderStyleOverrides | null;
+    /** Asked to scroll the document's pane to an offset when a link
+     * within the document is followed, as in `DoenetViewer`. */
+    requestScrollTo?: (offset: number) => void;
+    /** The DoenetML a `copy="doenet:…"` names, as in `DoenetViewer`. */
+    fetchExternalDoenetML?: (arg: string) => Promise<string>;
+    /** Whether a variant picker shows above the document when it has more
+     * than one variant, as in `DoenetViewer`: the variant picked is drawn,
+     * and `requestedVariantIndex` is ignored. Not with `allowLocalState` or
+     * `allowLoadState`, whose saved state names its own variant. */
+    includeVariantSelector?: boolean;
+    /** Whether each answer shows a button with the count of responses
+     * to it the host gives in `answerResponseCounts`, by the answer's
+     * name, as in `DoenetViewer`; a click posts `requestAnswerResponses`. */
     showAnswerResponseButton?: boolean;
     answerResponseCounts?: Record<string, number>;
-    fetchExternalDoenetML?: (arg: string) => Promise<string>;
-    requestScrollTo?: (offset: number) => void;
+    /** What the document's html ids start with, as `DoenetViewer`'s: for a
+     * document drawn inside another (a code editor's results), whose ids
+     * would else repeat its host's. */
+    prefixForIds?: string;
+
+    /** `DoenetViewer`'s overrides of what the document says, for an
+     * instructor's view: every input disabled, correctness shown, every
+     * solution shown. The cells worker takes them among the flags and draws
+     * by them without the core (`ForceFlags` in the core API's bridge), so
+     * state, saving and grading are as without them. Check work is always
+     * shown on the cells core, so `forceUnsuppressCheckWork` changes
+     * nothing. */
+    forceDisable?: boolean;
+    forceShowCorrectness?: boolean;
+    forceShowSolution?: boolean;
+    forceUnsuppressCheckWork?: boolean;
+
+    /** Where an image's Doenet media lives (`DoenetViewer`'s default when
+     * none): an image's `doenet:<id>` source is this and its id. */
+    doenetImagesUrl?: string;
+
+    // Accepted, inactive (the README's table): taken so that a host
+    // passing `DoenetViewer`'s props compiles, and not read.
+    styleOverrides?: ReaderStyleOverrides | null;
+    /** `DoenetViewer`'s; not acted on (#2918). */
+    render?: boolean;
+    /** `DoenetViewer`'s starting values of the JavaScript core's counters;
+     * not acted on (#2918). */
+    initializeCounters?: Record<string, number>;
+    /** @deprecated As in `DoenetViewer`: use `setDiagnosticsCallback`.
+     * Not called. */
+    setErrorsAndWarningsCallback?: (errorsAndWarnings: {
+        errors: ErrorRecord[];
+        warnings: WarningRecord[];
+    }) => void;
+    /** Called with the source range of what a Cmd/Ctrl+click in the
+     * document landed on, as `DoenetViewer`'s (the editor moves its cursor
+     * there). */
     onSourcePositionClick?: (position: SourcePosition) => void;
+    /** A source offset to scroll the document to, as `DoenetViewer`'s: on
+     * each change, so a host repeating a request passes null between. */
     scrollToSourceOffset?: number | null;
-    addVirtualKeyboard?: boolean;
 };
+
+/** `DoenetViewer`'s force props (`DoenetMLProps`). */
+export type ForceProps = Pick<
+    DoenetMLProps,
+    | "forceDisable"
+    | "forceShowCorrectness"
+    | "forceShowSolution"
+    | "forceUnsuppressCheckWork"
+>;
+
+/**
+ * The force props that are on, as the flags the cells worker takes them
+ * among: only those set to `true`, so a document without them has the
+ * flags (and the load) it had before.
+ */
+export function forceFlagsOf(props: ForceProps): ForceProps {
+    return Object.fromEntries(
+        Object.entries(props).filter(([, on]) => on === true),
+    );
+}
 
 /**
  * The locale and catalogs the worker renders the document's words with:
@@ -177,50 +287,278 @@ export function DoenetMLWithStore({
     darkMode,
     documentLocale,
     localeResources,
+    uiLocale,
+    addVirtualKeyboard = true,
+    externalVirtualKeyboardProvided = false,
+    doenetViewerUrl = DEFAULT_DOENET_VIEWER_URL,
+    prefixForIds = "",
+    doenetImagesUrl,
+    requestScrollTo,
+    resolvedUiLocaleCallback,
+    fetchExternalDoenetML,
+    showAnswerResponseButton = false,
+    answerResponseCounts,
+    includeVariantSelector = false,
+    onSourcePositionClick,
+    scrollToSourceOffset,
+    forceDisable,
+    forceShowCorrectness,
+    forceShowSolution,
+    forceUnsuppressCheckWork,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
-    const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
+    // Click-to-navigate for the editor (`source-navigation.ts`): the
+    // elements note their source nodes as they render, and the document's
+    // root, from `onInit`, is where the clicks are heard.
+    const [documentRoot, setDocumentRoot] = React.useState<HTMLElement | null>(
+        null,
+    );
+    const onInitWithRoot = React.useCallback(
+        (element: HTMLElement) => {
+            setDocumentRoot(element);
+            onInit?.(element);
+        },
+        [onInit],
+    );
+    const [sourceNodes] = React.useState<SourceNodes>(() => new Map());
+    useSourceNavigation({
+        root: documentRoot,
+        nodes: sourceNodes,
+        nodePosition: (node) =>
+            dastNodePosition(store.getState().dast.dastFromSource, node),
+        onSourcePositionClick,
+        scrollToSourceOffset,
+    });
+    const flags: DoenetMLFlags = {
+        ...defaultFlags,
+        ...specifiedFlags,
+        ...forceFlagsOf({
+            forceDisable,
+            forceShowCorrectness,
+            forceShowSolution,
+            forceUnsuppressCheckWork,
+        }),
+    };
+    if (
+        includeVariantSelector &&
+        (flags.allowLocalState || flags.allowLoadState)
+    ) {
+        console.warn(
+            "includeVariantSelector cannot be used with allowLocalState or allowLoadState. Disabling includeVariantSelector.",
+        );
+        includeVariantSelector = false;
+    }
+    const variantSelector = useVariantSelector(
+        includeVariantSelector,
+        generatedVariantCallback,
+    );
+    // A host that keeps the saved work and passes none is asked for it
+    // (`SPLICE.getState`), as `DoenetViewer` asks: only when the host sets
+    // `allowLoadState` itself (`DoenetViewer`'s default is off) and passes
+    // no `initialState` (`null` asks for none). Not with `allowLocalState`,
+    // whose state, kept in the browser, `DoenetViewer` restores first: the
+    // prototype's worker restores it without saying whether it found one.
+    const spliceState = useSpliceSavedState(
+        specifiedFlags.allowLoadState === true &&
+            !flags.allowLocalState &&
+            initialState === undefined,
+        {
+            doenetML,
+            activityId,
+            docId,
+            attemptNumber,
+            userId,
+            messageParent: flags.messageParent,
+        },
+    );
+    const hostUiLocale = resolveHostUiLocale(uiLocale, documentLocale);
+    const chromeCatalogs = useLocaleCatalogs([hostUiLocale], localeResources);
+    const answerResponses = React.useMemo(
+        () => ({
+            showAnswerResponseButton,
+            answerResponseCounts: answerResponseCounts ?? {},
+        }),
+        [showAnswerResponseButton, answerResponseCounts],
+    );
+    const hostUrls = React.useMemo(
+        () => ({ doenetViewerUrl, requestScrollTo }),
+        [doenetViewerUrl, requestScrollTo],
+    );
 
     return (
         <Provider store={store}>
-            <MathJaxContext
-                config={mathjaxConfig}
-                version={4}
-                src={mathjaxUrl}
-                useExistingMathJax={useExistingMathjax}
-            >
-                <PageViewer
-                    source={doenetML}
-                    flags={flags}
-                    darkMode={darkMode || "auto"}
-                    attempt={{
-                        activityId,
-                        docId,
-                        attemptNumber,
-                        requestedVariantIndex,
-                        initialState,
-                        localeData: localeDataFor(
-                            documentLocale,
-                            localeResources,
-                        ),
-                    }}
-                    host={{
-                        activityId,
-                        docId,
-                        attemptNumber,
-                        userId,
-                        messageParent: flags.messageParent,
-                        reportScoreAndStateCallback,
-                        setIsInErrorState,
-                        generatedVariantCallback,
-                        documentStructureCallback,
-                        initializedCallback,
-                        setDiagnosticsCallback,
-                        coreStartFailedCallback,
-                        onInit,
-                    }}
-                />
-            </MathJaxContext>
+            <I18nProvider locale={hostUiLocale} resources={chromeCatalogs}>
+                <Keyboard
+                    addVirtualKeyboard={addVirtualKeyboard}
+                    externalVirtualKeyboardProvided={
+                        externalVirtualKeyboardProvided
+                    }
+                >
+                    <DocumentI18nProvider
+                        uiLocale={uiLocale}
+                        documentLocale={documentLocale}
+                        localeResources={localeResources}
+                        resolvedUiLocaleCallback={resolvedUiLocaleCallback}
+                    >
+                        {/* `DoenetViewer`'s MathJax, configured as it is: the
+                            keyboard's tray typesets its keys with the same
+                            one, and MathJax is the page's, so the two must
+                            agree. */}
+                        <MathJaxContext
+                            config={mathjaxConfig}
+                            version={4}
+                            src={mathjaxUrl}
+                            useExistingMathJax={useExistingMathjax}
+                        >
+                            <HostUrlsProvider value={hostUrls}>
+                                <IdPrefixContext.Provider value={prefixForIds}>
+                                    <AnswerResponsesContext.Provider
+                                        value={answerResponses}
+                                    >
+                                        {variantSelector.picker}
+                                        <SourceNodesContext.Provider
+                                            value={sourceNodes}
+                                        >
+                                            <PageViewer
+                                                // A state the host answers
+                                                // with restarts the document
+                                                // from it.
+                                                key={
+                                                    spliceState
+                                                        ? "restored"
+                                                        : "clean"
+                                                }
+                                                source={doenetML}
+                                                flags={flags}
+                                                darkMode={darkMode || "system"}
+                                                attempt={{
+                                                    activityId,
+                                                    docId,
+                                                    attemptNumber,
+                                                    requestedVariantIndex:
+                                                        includeVariantSelector
+                                                            ? variantSelector.index
+                                                            : requestedVariantIndex,
+                                                    initialState:
+                                                        initialState ??
+                                                        spliceState,
+                                                    localeData: localeDataFor(
+                                                        documentLocale,
+                                                        localeResources,
+                                                    ),
+                                                }}
+                                                host={{
+                                                    activityId,
+                                                    docId,
+                                                    attemptNumber,
+                                                    userId,
+                                                    messageParent:
+                                                        flags.messageParent,
+                                                    reportScoreAndStateCallback,
+                                                    setIsInErrorState,
+                                                    generatedVariantCallback:
+                                                        variantSelector.generatedVariantCallback,
+                                                    documentStructureCallback,
+                                                    initializedCallback,
+                                                    setDiagnosticsCallback,
+                                                    coreStartFailedCallback,
+                                                    onInit: onInitWithRoot,
+                                                    fetchExternalDoenetML,
+                                                    doenetImagesUrl,
+                                                }}
+                                            />
+                                        </SourceNodesContext.Provider>
+                                    </AnswerResponsesContext.Provider>
+                                </IdPrefixContext.Provider>
+                            </HostUrlsProvider>
+                        </MathJaxContext>
+                    </DocumentI18nProvider>
+                </Keyboard>
+            </I18nProvider>
         </Provider>
+    );
+}
+
+/**
+ * `includeVariantSelector`'s state, as `DoenetViewer`'s: the variants the
+ * document reports through `generatedVariantCallback` (passed on to the
+ * host's), the one picked (from 1), and the picker while there is more
+ * than one.
+ */
+function useVariantSelector(
+    enabled: boolean,
+    hostCallback: ((data: GeneratedVariant) => void) | undefined,
+) {
+    const [variants, setVariants] = React.useState<{
+        index: number;
+        allPossibleVariants: string[];
+    }>({ index: 1, allPossibleVariants: [] });
+    const hostRef = React.useRef(hostCallback);
+    hostRef.current = hostCallback;
+    const generatedVariantCallback = React.useCallback(
+        (data: GeneratedVariant) => {
+            hostRef.current?.(data);
+            if (!enabled) return;
+            const all = (data as { allPossibleVariants?: unknown })
+                .allPossibleVariants;
+            const index = (
+                (data as { variantInfo?: unknown }).variantInfo as {
+                    index?: unknown;
+                } | null
+            )?.index;
+            if (!Array.isArray(all) || typeof index !== "number") return;
+            setVariants((was) =>
+                was.index === index &&
+                was.allPossibleVariants.length === all.length &&
+                all.every((v, i) => v === was.allPossibleVariants[i])
+                    ? was
+                    : { index, allPossibleVariants: all.map(String) },
+            );
+        },
+        [enabled],
+    );
+    const picker =
+        enabled && variants.allPossibleVariants.length > 1 ? (
+            <ThemedVariantSelect
+                array={variants.allPossibleVariants}
+                syncIndex={variants.index}
+                onChange={(index) =>
+                    setVariants((was) => ({ ...was, index: index + 1 }))
+                }
+            />
+        ) : null;
+    return {
+        index: variants.index,
+        generatedVariantCallback:
+            hostCallback || enabled ? generatedVariantCallback : undefined,
+        picker,
+    };
+}
+
+/** The variant picker, in the viewer's theme. */
+function ThemedVariantSelect(
+    props: Omit<React.ComponentProps<typeof VariantSelect>, "darkMode">,
+) {
+    const darkMode = useAppSelector(darkModeSelector);
+    return <VariantSelect {...props} darkMode={darkMode ? "dark" : "light"} />;
+}
+
+/** The virtual keyboard, in the viewer's theme and UI language. */
+function Keyboard(
+    props: React.PropsWithChildren<{
+        addVirtualKeyboard: boolean;
+        externalVirtualKeyboardProvided: boolean;
+    }>,
+) {
+    const darkMode = useAppSelector(darkModeSelector);
+    const translate = useT();
+    const { dir } = useUiLocale();
+    return (
+        <WithVirtualKeyboard
+            {...props}
+            theme={darkMode ? "dark" : "light"}
+            translate={translate}
+            direction={dir}
+        />
     );
 }
