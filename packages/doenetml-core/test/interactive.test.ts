@@ -146,7 +146,10 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     },
     callAction: { callAction: [{}] },
     updateValue: { updateValue: [{}] },
-    _fractionInputComponent: { updateValue: [{ text: "3" }] },
+    _fractionInputComponent: {
+        updateValue: [{ text: "3" }, {}],
+        updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
+    },
     _matrixComponentInput: {
         updateValue: [{ text: "3" }, {}],
         updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
@@ -226,6 +229,16 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
         setMatch: [
             { premiseSlot: 1, responseSlot: 2, matched: true },
             { premiseSlot: 1, responseSlot: 2, matched: false },
+        ],
+        clearMatches: [{}],
+        submitAnswer: [{}],
+    },
+    cardSort: {
+        setMatchWith: [{ premiseSlot: 2, ontoPremiseSlot: 1 }],
+        setMatch: [
+            { premiseSlot: 3, pile: "new", matched: true },
+            { premiseSlot: 3, pile: 1, matched: true },
+            { premiseSlot: 3, matched: false },
         ],
         clearMatches: [{}],
         submitAnswer: [{}],
@@ -379,6 +392,7 @@ const DOC = `
   <problem isDistractor><statement>2+2</statement><answer>5</answer></problem>
 </pretzel>
 <matching name="mtc"><match><premise>A</premise><response>1</response></match><match><premise>B</premise><response>2</response></match></matching>
+<cardSort name="cs"><pile><card>a1</card><card>a2</card></pile><card>c</card></cardSort>
 <parsons name="prs"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>
 <paginatorControls name="pc" paginator="$pgn"/>
 <paginator name="pgn"><p>page one</p><p>page two</p></paginator>
@@ -822,6 +836,49 @@ describe("a renderer action requests only interactive cells", () => {
         act("b", "updateValue", {});
         expect(props("a").text).toBe("y");
         expect(props("a").rawRendererValue).toBe(props("a").latex);
+    });
+
+    it("a fraction or a matrix input's box enters the LaTeX typed into it on Enter, as its renderer sends it", async () => {
+        const bridge = await load(
+            `<fractionInput name="f"/><matrixInput name="m" numRows="1" numColumns="1"/><math name="mv">$m</math>`,
+        );
+        const elements = () => bridge.flatDast().elements as any[];
+        const boxes = (name: string) => {
+            const c = bridge.core.resolve_path(name);
+            return elements()
+                .filter((e) => e?.name === "mathInput")
+                .map((e) => e.data.id)
+                .filter((id) => {
+                    let k = bridge._componentById.get(id);
+                    while (k !== undefined && k !== null) {
+                        if (k === c) return true;
+                        k = bridge.table.parent(k);
+                    }
+                    return false;
+                });
+        };
+        // A field's keystroke and its Enter, with no text: the box's value.
+        const type = (id: number, latex: string) => {
+            bridge.dispatch({
+                component: "mathInput",
+                actionName: "updateRawValue",
+                componentIdx: id,
+                args: { rawRendererValue: latex },
+            });
+            bridge.dispatch({
+                component: "mathInput",
+                actionName: "updateValue",
+                componentIdx: id,
+                args: {},
+            });
+        };
+        const [numerator] = boxes("f");
+        type(numerator, "2");
+        expect(elements()[numerator].data.props.text).toBe("2");
+        const [cell] = boxes("m");
+        type(cell, "x2x");
+        const mv = bridge._idByComponent.get(bridge.core.resolve_path("mv"))!;
+        expect(elements()[mv].data.props.latex).not.toMatch(/＿/);
     });
 
     it("a circuit's first box holds 1 and is disabled", async () => {

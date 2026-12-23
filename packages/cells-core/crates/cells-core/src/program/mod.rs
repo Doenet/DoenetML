@@ -4,6 +4,7 @@
 use crate::sym::{Engine, Handle};
 
 use crate::index::CellIdx;
+pub mod card_sort;
 pub mod constrain;
 pub(crate) mod dists;
 mod instr;

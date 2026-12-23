@@ -9,7 +9,10 @@ import type {
 } from "@doenet/doenetml-worker";
 import type { LocaleData } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
-import { doenetGlobalConfig } from "../../../global-config";
+import {
+    createCoreWorkerHandle,
+    type CoreWorkerHandle,
+} from "../../core-worker-pool";
 import type { AppDispatch, RootState } from "../../store";
 import type { CoreWorker, DoenetInstance } from "../../instance";
 import { isStaleLoad, sendDiagnostics } from "../../instance";
@@ -17,7 +20,9 @@ import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 import {
+    holdStateSaves,
     receiveStateReport,
+    releaseStateSaveHold,
     requestSolutionView,
     sendEvent,
 } from "../../../host";
@@ -106,28 +111,13 @@ export function leaveErrorState(
 }
 
 /**
- * Create the cells core's worker (`cells-worker.js`), wrapped in Comlink for
- * a nice async API, and a function that ends its thread. The prototype
- * viewer runs only the cells core.
+ * Start the document's cells core (`cells-worker.js`), wrapped in Comlink
+ * for a nice async API, and a function that ends it: on a worker of its
+ * own, or one shared with other documents (`../../core-worker-pool`). The
+ * prototype viewer runs only the cells core.
  */
-export function createWrappedCoreWorker(): {
-    worker: CoreWorker;
-    terminate: () => void;
-} {
-    const url = doenetGlobalConfig.doenetCellsWorkerUrl;
-    if (!url) {
-        throw Error(
-            "The prototype viewer needs the cells core's worker (cells-worker.js), which this build does not provide",
-        );
-    }
-    const worker = new Worker(url, {
-        type: "classic",
-    });
-
-    return {
-        worker: Comlink.wrap<DoenetCoreWorker>(worker),
-        terminate: () => worker.terminate(),
-    };
+export function createWrappedCoreWorker(): CoreWorkerHandle {
+    return createCoreWorkerHandle();
 }
 
 export const coreThunks = {
@@ -194,6 +184,30 @@ export const coreThunks = {
                 );
                 if (isStaleLoad(instance, generation)) return;
                 await worker.initialize({ flags, ...attempt });
+                // A saved state another core or release wrote is refused, and
+                // the document starts fresh (#1944): known once the worker
+                // has it, before the load's first report, which would replace
+                // the saved work for good, so the reports are held from here
+                // (#2759). Each load finds it again; one that restores, or has
+                // no state, ends a hold raised for it.
+                // The cells worker's (`CellsCoreWorker.stateRestore`), not
+                // in the shared worker interface.
+                const restore = await (
+                    worker as unknown as {
+                        stateRestore?: () => Promise<string>;
+                    }
+                ).stateRestore?.();
+                if (isStaleLoad(instance, generation)) return;
+                if (restore === "otherCore" || restore === "otherRelease") {
+                    const held = flags.allowSaveState !== false;
+                    if (held) holdStateSaves(instance, "refused");
+                    dispatch(
+                        _coreReducerActions._setSavedStateRefused({ held }),
+                    );
+                } else {
+                    releaseStateSaveHold(instance, "refused");
+                    dispatch(_coreReducerActions._setSavedStateRefused(null));
+                }
                 // A report supersedes the mirror of what the throttle held
                 // back before it; a new mirror replaces the last. Both are
                 // kept back while the saves are held (`receiveStateReport`).
