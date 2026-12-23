@@ -98,7 +98,7 @@ impl<'a, 'c> Signer<'a, 'c> {
         signer.seed();
         for s in GraphNode::below(n) {
             let makes_math = match &g.defs[s.index()] {
-                Def::Op(op, _) => match **op {
+                Def::Op(op) => match **op {
                     // A lowered math's expression keeps its port's type.
                     GraphOp::Template(i) => !g.templates[i as usize].blank,
                     GraphOp::Spec(OpSpec::Sym(kind)) => kind.makes_math(),
@@ -134,12 +134,12 @@ impl<'a, 'c> Signer<'a, 'c> {
     /// value (a copy of the number the build counted) the number itself.
     fn seed_source(&self, from: GraphNode) -> GraphNode {
         let cell = self.d.cell_of(from);
-        if let Def::Op(op, inputs) = &self.g.defs[self.d.def(cell).index()]
+        if let Def::Op(op) = &self.g.defs[self.d.def(cell).index()]
             && matches!(**op, GraphOp::Spec(OpSpec::Copy))
-            && inputs.len() == 1
+            && op.inputs().len() == 1
             && self.g.counted.iter().any(|&s| self.d.cell_of(s) == cell)
         {
-            return self.d.cell_of(inputs[0]);
+            return self.d.cell_of(op.inputs()[0]);
         }
         cell
     }
@@ -342,9 +342,10 @@ impl<'a, 'c> Signer<'a, 'c> {
 
     /// The cells operator node `op` reads, in its order.
     fn op_inputs(&self, op: GraphNode) -> Vec<GraphNode> {
-        let Def::Op(_, inputs) = &self.g.defs[op.index()] else {
+        let Def::Op(o) = &self.g.defs[op.index()] else {
             unreachable!("an operator node")
         };
+        let inputs = o.inputs();
         inputs.iter().map(|&s| self.d.cell_of(s)).collect()
     }
 
@@ -486,9 +487,7 @@ impl<'a, 'c> Signer<'a, 'c> {
                 // A `ChoiceIndex`'s count of choices (its second input) is
                 // the input's domain, which condition 1 compares.
                 let ins = match &self.g.defs[op.index()] {
-                    Def::Op(planned, _)
-                        if matches!(**planned, GraphOp::Spec(OpSpec::ChoiceIndex)) =>
-                    {
+                    Def::Op(planned) if matches!(**planned, GraphOp::Spec(OpSpec::ChoiceIndex)) => {
                         &ins[..1]
                     }
                     _ => &ins[..],
@@ -510,7 +509,7 @@ impl<'a, 'c> Signer<'a, 'c> {
     /// template its text with leaves numbered by input, as the engine
     /// prints it.
     fn op_hash(&mut self, op: GraphNode, inputs: &[GraphNode]) -> u64 {
-        let Def::Op(planned, _) = &self.g.defs[op.index()] else {
+        let Def::Op(planned) = &self.g.defs[op.index()] else {
             unreachable!("an operator node")
         };
         match **planned {

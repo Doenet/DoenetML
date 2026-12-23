@@ -111,7 +111,6 @@
 *.borderStyleDescription           #2866
 *.buffer                           #2866
 *.caption                          #2866
-*.cells                            #2866
 *.characters                       #2866
 *.choiceMaths                      #2866
 *.circumRadius                     #2866
@@ -1377,7 +1376,6 @@ sortIndices.displayDigits          #2866
 sortIndices.displaySmallAsZero     #2866
 sortIndices.padZeros               #2866
 spreadsheet.height                 #2866
-spreadsheet.rows                   #2866
 sq.text                            #2866
 standardDeviation@assumptions      #2866
 standardDeviation@createIntervals  #2866

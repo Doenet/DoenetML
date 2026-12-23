@@ -155,18 +155,124 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an extend or a copy writing a tail of another dimension has no value, with a warning; from an input, an info
+doenetML: |
+    <vector name="w">(1,2)</vector>|<vector name="e" extend="$w" tail="(1,2,3)"/>|<vector name="c" copy="$w" tail="(1,2,3)"/>|<mathInput name="mi">(1,2,3)</mathInput>|<vector name="f" extend="$w" tail="$mi"/>
+expect:
+    shows: "(1, 2) | ＿ | ＿ | [(1,2,3)] | ＿"
+    diagnostics:
+        - level: warning
+          marks: <vector name="e" extend="$w" tail="(1,2,3)"/>
+          quotes: ["`tail`"]
+          code: doenet-w0008
+        - level: warning
+          marks: <vector name="c" copy="$w" tail="(1,2,3)"/>
+          quotes: ["`tail`"]
+          code: doenet-w0008
+        - level: info
+          marks: <vector name="f" extend="$w" tail="$mi"/>
+          quotes: ["`tail`"]
+          code: doenet-w0008
+expectedFailures:
+    js:
+        ref: "#3426"
+        reason: "the vector shows its displacement, though the warning says it has no value"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2989"
+        reason: "a vector has two coordinates: a tail of three is an error, cells-bad-math, and one from an input an arity error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<vector name=\"e\" extend=\"$w\" tail=\"(1,2,3)\"/>"'
+            - 'after the load: no warning at "<vector name=\"c\" copy=\"$w\" tail=\"(1,2,3)\"/>"'
+            - 'after the load: no info at "<vector name=\"f\" extend=\"$w\" tail=\"$mi\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<vector name=\"e\" extend=\"$w\" tail=\"(1,2,3)\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<vector name=\"c\" copy=\"$w\" tail=\"(1,2,3)\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"f\" extend=\"$w\" tail=\"$mi\"/>"'
+```
+
+```yaml case
+name: an x, or an x and a y, beside a head or a tail of one coordinate give no value, with a warning
+doenetML: |
+    <vector name="a" x="3" head="5"/>|<vector name="b" x="3" y="4" tail="5"/>
+expect:
+    shows: "＿ | ＿"
+    diagnostics:
+        - level: warning
+          marks: <vector name="a" x="3" head="5"/>
+          quotes: ["`x`", "`head`"]
+          code: doenet-w0008
+        - level: warning
+          marks: <vector name="b" x="3" y="4" tail="5"/>
+          quotes: ["`x`", "`y`", "`tail`"]
+          code: doenet-w0008
+expectedFailures:
+    js:
+        ref: "#3426"
+        reason: "with x written, the vector shows (3, 0) and (3, 4), though the warning says it has no value"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2989"
+        reason: "a vector has two coordinates: a head or tail of one is an error, cells-bad-math"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
+            - 'after the load: no warning at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
+```
+
+```yaml case
+name: one cause, one diagnostic, at the vector that writes the pieces, not at a copy or an extend
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <graph>
+      <vector tail="[1,2]" head="(3,4)"/>
+      <vector head="(3,4)">[1,2]</vector>
+      <vector name="v2" tail="(1,2,3)" head="(3,4)"/>
+      <vector copy="$v2"/>
+      <vector name="w">(1,1)</vector>
+      <vector copy="$w" tail="(1,2,3)"/>
+      <vector extend="$v2"/>
+    </graph>
+expect:
+    diagnostics:
+        - { level: warning, marks: 'tail="[1,2]"', code: doenet-i0053 }
+        - { level: warning, marks: '<vector head="(3,4)">[1,2]</vector>', code: doenet-i0053 }
+        - { level: warning, marks: '<vector name="v2" tail="(1,2,3)" head="(3,4)"/>', code: doenet-w0008 }
+        - { level: warning, marks: '<vector copy="$w" tail="(1,2,3)"/>', code: doenet-w0008 }
+expectedFailures:
+    cells:
+        ref: "#3327, #2989"
+        reason: "an array is read as coordinates, with no warning, and three coordinates are an error, cells-bad-math"
+        fails:
+            - 'after the load: no warning at "tail=\"[1,2]\""'
+            - 'after the load: no warning at "<vector head=\"(3,4)\">[1,2]</vector>"'
+            - 'after the load: no warning at "<vector name=\"v2\"'
+            - 'after the load: no warning at "<vector copy=\"$w\"'
+            - 'after the load: unexpected error cells-bad-math at "<vector name=\"v2\"'
+            - 'after the load: unexpected error cells-bad-math at "<vector copy=\"$v2\"'
+            - 'after the load: unexpected error cells-bad-math at "<vector copy=\"$w\"'
+            - 'after the load: unexpected error cells-boxed-referent at "<vector extend=\"$v2\"'
+```
+
+```yaml case
 name: a part written from another of the vector's own parts follows it
 doenetML: |
     <graph>
       <vector name="v1" head="$(v1.tail)" tail="(3,4)"/>
       <vector name="v2" head="$(v2.displacement)" displacement="(3,4)"/>
       <vector name="v4" tail="$(v4.displacement)" displacement="(3,4)"/>
+      <vector name="v3" tail="$(v3.head)" head="(3,4)"/>
     </graph>
 expect:
     renders:
         v1: { tail: [3, 4], head: [3, 4] }
         v2: { tail: [0, 0], head: [3, 4] }
         v4: { tail: [3, 4], head: [6, 8] }
+        v3: { tail: [3, 4], head: [3, 4] }
 steps:
     - do: drag
       name: v1
@@ -175,6 +281,27 @@ steps:
       expect:
           renders:
               v1: { tail: [1, 2], head: [1, 2] }
+    - do: drag
+      name: v1
+      part: tail
+      to: [-4, 5]
+      expect:
+          renders:
+              v1: { tail: [-4, 5], head: [-4, 5] }
+    - do: drag
+      name: v3
+      part: head
+      to: [1, 2]
+      expect:
+          renders:
+              v3: { tail: [1, 2], head: [1, 2] }
+    - do: drag
+      name: v3
+      part: tail
+      to: [-4, 5]
+      expect:
+          renders:
+              v3: { tail: [-4, 5], head: [-4, 5] }
 ```
 
 ### vector.displacement: its displacement is one value, written as its content or in its attributes
@@ -275,6 +402,96 @@ expectedFailures:
             - 'renders f:'
             - 'unexpected error cells-bad-math at'
             - 'after step 4 (drag): Error: no drag for a <_error>'
+```
+
+```yaml case
+name: a displacement written from the components of extends passes a drag back through them
+doenetML: |
+    <graph>
+      <vector name="v1" tail="(1,2)" head="(3,5)"/>
+      <vector extend="$v1" name="v2"/>
+      <vector extend="$v1.displacement" name="v3"/>
+      <vector name="v4" displacement="($v2.y, $v3.x)"/>
+    </graph>
+expect:
+    renders:
+        v3: { tail: [0, 0], head: [2, 3] }
+        v4: { tail: [0, 0], head: [3, 2] }
+steps:
+    - do: drag
+      name: v1
+      part: head
+      to: [3, 7]
+      expect:
+          renders:
+              v4: { tail: [0, 0], head: [5, 2] }
+    - do: drag
+      name: v1
+      part: tail
+      to: [-2, -1]
+      expect:
+          renders:
+              v4: { tail: [0, 0], head: [8, 5] }
+    - do: drag
+      name: v2
+      part: head
+      to: [4, 1]
+      expect:
+          renders:
+              v1: { tail: [-2, -1], head: [4, 1] }
+              v4: { tail: [0, 0], head: [2, 6] }
+    - do: drag
+      name: v2
+      part: tail
+      to: [5, 7]
+      expect:
+          renders:
+              v1: { tail: [5, 7], head: [4, 1] }
+              v4: { tail: [0, 0], head: [-6, -1] }
+    - do: drag
+      name: v3
+      part: head
+      to: [-6, 3]
+      expect:
+          renders:
+              v1: { tail: [5, 7], head: [-1, 10] }
+              v3: { tail: [0, 0], head: [-6, 3] }
+              v4: { tail: [0, 0], head: [3, -6] }
+    - do: drag
+      name: v3
+      part: tail
+      to: [-1, 4]
+      expect:
+          renders:
+              v1: { tail: [5, 7], head: [0, 6] }
+              v3: { tail: [-1, 4], head: [-6, 3] }
+              v4: { tail: [0, 0], head: [-1, -5] }
+    - do: drag
+      name: v4
+      part: head
+      to: [6, -2]
+      expect:
+          renders:
+              v1: { tail: [5, 7], head: [3, 13] }
+              v3: { tail: [-1, 4], head: [-3, 10] }
+    - do: drag
+      name: v4
+      part: tail
+      to: [7, 2]
+      expect:
+          renders:
+              v4: { tail: [7, 2], head: [6, -2] }
+              v1: { tail: [5, 7], head: [1, 6] }
+expectedFailures:
+    cells:
+        ref: "#3369"
+        reason: "a drag of the tail of a vector written with its displacement keeps the displacement, not the head"
+        fails:
+            - "after step 6 (drag): renders v1: head is"
+            - "after step 6 (drag): renders v3: head is"
+            - "after step 6 (drag): renders v4: head is"
+            - "after step 8 (drag): renders v4: head is"
+            - "after step 8 (drag): renders v1: head is"
 ```
 
 ```yaml case
@@ -433,6 +650,10 @@ doenetML: |
       <vector name="vth" tail="(7,-8)" head="(-1,-2)"/>
       <vector name="vtd" tail="(3,-4)" displacement="(5,6)"/>
       <vector name="vhd" head="(-7,8)" displacement="(9,10)"/>
+      <vector name="vn"/>
+      <vector name="vc">(2,-3)</vector>
+      <vector name="vtc" tail="(-2,5)">(4,-1)</vector>
+      <vector name="vhc" head="(6,-5)">(3,2)</vector>
     </graph>
     <graph>
       <point extend="$vt.tail" name="tvt"/>
@@ -441,6 +662,10 @@ doenetML: |
       <point extend="$vth.tail" name="tvth"/>
       <point extend="$vtd.tail" name="tvtd"/>
       <point extend="$vhd.tail" name="tvhd"/>
+      <point extend="$vn.tail" name="tvn"/>
+      <point extend="$vc.tail" name="tvc"/>
+      <point extend="$vtc.tail" name="tvtc"/>
+      <point extend="$vhc.tail" name="tvhc"/>
     </graph>
 expect:
     renders:
@@ -450,6 +675,10 @@ expect:
         vth: { tail: [7, -8], head: [-1, -2] }
         vtd: { tail: [3, -4], head: [8, 2] }
         vhd: { tail: [-16, -2], head: [-7, 8] }
+        vn: { tail: [0, 0], head: [1, 0] }
+        vc: { tail: [0, 0], head: [2, -3] }
+        vtc: { tail: [-2, 5], head: [2, 4] }
+        vhc: { tail: [3, -7], head: [6, -5] }
 steps:
     - do: drag
       name: tvt
@@ -489,6 +718,30 @@ steps:
               vhd: { tail: [0, 1], head: [-7, 8] }
           references:
               - { ref: $vhd.displacement, value: "(-7,7)" }
+    - do: drag
+      name: tvn
+      to: [0, 1]
+      expect:
+          renders:
+              vn: { tail: [0, 1], head: [1, 1] }
+    - do: drag
+      name: tvc
+      to: [0, 1]
+      expect:
+          renders:
+              vc: { tail: [0, 1], head: [2, -2] }
+    - do: drag
+      name: tvtc
+      to: [0, 1]
+      expect:
+          renders:
+              vtc: { tail: [0, 1], head: [4, 0] }
+    - do: drag
+      name: tvhc
+      to: [0, 1]
+      expect:
+          renders:
+              vhc: { tail: [0, 1], head: [6, -5] }
 ```
 
 ```yaml case
@@ -501,6 +754,10 @@ doenetML: |
       <vector name="vth" tail="(7,-8)" head="(-1,-2)"/>
       <vector name="vtd" tail="(3,-4)" displacement="(5,6)"/>
       <vector name="vhd" head="(-7,8)" displacement="(9,10)"/>
+      <vector name="vn"/>
+      <vector name="vc">(2,-3)</vector>
+      <vector name="vtc" tail="(-2,5)">(4,-1)</vector>
+      <vector name="vhc" head="(6,-5)">(3,2)</vector>
     </graph>
     <graph>
       <point extend="$vt.head" name="hvt"/>
@@ -509,6 +766,10 @@ doenetML: |
       <point extend="$vth.head" name="hvth"/>
       <point extend="$vtd.head" name="hvtd"/>
       <point extend="$vhd.head" name="hvhd"/>
+      <point extend="$vn.head" name="hvn"/>
+      <point extend="$vc.head" name="hvc"/>
+      <point extend="$vtc.head" name="hvtc"/>
+      <point extend="$vhc.head" name="hvhc"/>
     </graph>
 expect:
     renders:
@@ -518,6 +779,10 @@ expect:
         vth: { tail: [7, -8], head: [-1, -2] }
         vtd: { tail: [3, -4], head: [8, 2] }
         vhd: { tail: [-16, -2], head: [-7, 8] }
+        vn: { tail: [0, 0], head: [1, 0] }
+        vc: { tail: [0, 0], head: [2, -3] }
+        vtc: { tail: [-2, 5], head: [2, 4] }
+        vhc: { tail: [3, -7], head: [6, -5] }
 steps:
     - do: drag
       name: hvt
@@ -557,6 +822,30 @@ steps:
               vhd: { tail: [-7, -7], head: [2, 3] }
           references:
               - { ref: $vhd.displacement, value: "(9,10)" }
+    - do: drag
+      name: hvn
+      to: [2, 3]
+      expect:
+          renders:
+              vn: { tail: [0, 0], head: [2, 3] }
+    - do: drag
+      name: hvc
+      to: [2, 3]
+      expect:
+          renders:
+              vc: { tail: [0, 0], head: [2, 3] }
+    - do: drag
+      name: hvtc
+      to: [2, 3]
+      expect:
+          renders:
+              vtc: { tail: [-2, 5], head: [2, 3] }
+    - do: drag
+      name: hvhc
+      to: [2, 3]
+      expect:
+          renders:
+              vhc: { tail: [-1, 1], head: [2, 3] }
 ```
 
 ```yaml case
@@ -569,6 +858,10 @@ doenetML: |
       <vector name="vth" tail="(7,-8)" head="(-1,-2)"/>
       <vector name="vtd" tail="(3,-4)" displacement="(5,6)"/>
       <vector name="vhd" head="(-7,8)" displacement="(9,10)"/>
+      <vector name="vn"/>
+      <vector name="vc">(2,-3)</vector>
+      <vector name="vtc" tail="(-2,5)">(4,-1)</vector>
+      <vector name="vhc" head="(6,-5)">(3,2)</vector>
     </graph>
     <graph>
       <point extend="$vt.displacement" name="dvt"/>
@@ -577,6 +870,10 @@ doenetML: |
       <point extend="$vth.displacement" name="dvth"/>
       <point extend="$vtd.displacement" name="dvtd"/>
       <point extend="$vhd.displacement" name="dvhd"/>
+      <point extend="$vn.displacement" name="dvn"/>
+      <point extend="$vc.displacement" name="dvc"/>
+      <point extend="$vtc.displacement" name="dvtc"/>
+      <point extend="$vhc.displacement" name="dvhc"/>
     </graph>
 expect:
     renders:
@@ -586,6 +883,10 @@ expect:
         vth: { tail: [7, -8], head: [-1, -2] }
         vtd: { tail: [3, -4], head: [8, 2] }
         vhd: { tail: [-16, -2], head: [-7, 8] }
+        vn: { tail: [0, 0], head: [1, 0] }
+        vc: { tail: [0, 0], head: [2, -3] }
+        vtc: { tail: [-2, 5], head: [2, 4] }
+        vhc: { tail: [3, -7], head: [6, -5] }
 steps:
     - do: drag
       name: dvt
@@ -623,6 +924,30 @@ steps:
       expect:
           renders:
               vhd: { tail: [-8, 7], head: [-7, 8] }
+    - do: drag
+      name: dvn
+      to: [1, 1]
+      expect:
+          renders:
+              vn: { tail: [0, 0], head: [1, 1] }
+    - do: drag
+      name: dvc
+      to: [1, 1]
+      expect:
+          renders:
+              vc: { tail: [0, 0], head: [1, 1] }
+    - do: drag
+      name: dvtc
+      to: [1, 1]
+      expect:
+          renders:
+              vtc: { tail: [-2, 5], head: [-1, 6] }
+    - do: drag
+      name: dvhc
+      to: [1, 1]
+      expect:
+          renders:
+              vhc: { tail: [5, -6], head: [6, -5] }
 ```
 
 ```yaml case
@@ -634,6 +959,8 @@ doenetML: |
     <updateValue name="uvTail" target="$v.tail" newValue="(7,8)"/>
     <updateValue name="uvHead" target="$v.head" newValue="(8,9)"/>
     <updateValue name="uvDisplacement" target="$v.displacement" newValue="(9,1)"/>
+    <vector extend="$v" name="v2"/>
+    <updateValue name="uvTail2" target="$v2.tail" newValue="(0,0)"/>
 expect:
     renders:
         v: { tail: [0, 0], head: [3, 4] }
@@ -653,6 +980,14 @@ steps:
       expect:
           renders:
               v: { tail: [7, 8], head: [16, 9] }
+    - do: click
+      name: uvTail2
+      expect:
+          renders:
+              v: { tail: [0, 0], head: [9, 1] }
+          references:
+              - { ref: $v2.tail, value: "(0,0)" }
+              - { ref: $v2.head, value: "(9,1)" }
 ```
 
 ```yaml case
@@ -666,7 +1001,11 @@ doenetML: |
       <mathInput bindValueTo="$v.tail" name="mivt"/>
       <mathInput bindValueTo="$v.displacement" name="mivd"/>
     </p>
-    <p><mathInput bindValueTo="$v2.tail" name="miv2t"/></p>
+    <p>
+      <mathInput bindValueTo="$v2.head" name="miv2h"/>
+      <mathInput bindValueTo="$v2.tail" name="miv2t"/>
+      <mathInput bindValueTo="$v2.displacement" name="miv2d"/>
+    </p>
 expect:
     references:
         - { ref: $v.tail, value: "(0,0)" }
@@ -674,7 +1013,7 @@ expect:
 steps:
     - do: typeMath
       name: mivh
-      value: "(6,9)"
+      value: '\langle 6,9 \rangle'
       expect:
           references:
               - { ref: $v.tail, value: "(0,0)" }
@@ -682,18 +1021,20 @@ steps:
               - { ref: $v2.head, value: "(6,9)" }
     - do: typeMath
       name: mivt
-      value: "(-3,7)"
+      value: '\langle -3,7 \rangle'
       expect:
           references:
               - { ref: $v.tail, value: "(-3,7)" }
               - { ref: $v.head, value: "(3,16)" }
     - do: typeMath
       name: mivd
-      value: "(-4,1)"
+      value: '\langle -4,1 \rangle'
       expect:
           references:
               - { ref: $v.tail, value: "(-3,7)" }
               - { ref: $v.head, value: "(-7,8)" }
+              - { ref: $v2.tail, value: "(-3,7)" }
+              - { ref: $v2.head, value: "(-7,8)" }
     - do: typeMath
       name: miv2t
       value: "(0,0)"
@@ -702,6 +1043,154 @@ steps:
               - { ref: $v.tail, value: "(0,0)" }
               - { ref: $v.head, value: "(-4,1)" }
               - { ref: $v2.tail, value: "(0,0)" }
+    - do: typeMath
+      name: mivt
+      value: "(-5,-6,-7)"
+      expect:
+          references:
+              - { ref: $v.tail, value: "(0,0)" }
+              - { ref: $v.head, value: "(-4,1)" }
+              - { ref: $v2.tail, value: "(0,0)" }
+              - { ref: $v2.head, value: "(-4,1)" }
+    - do: typeMath
+      name: miv2h
+      value: "(0,1,2,3)"
+      expect:
+          references:
+              - { ref: $v.tail, value: "(0,0)" }
+              - { ref: $v.head, value: "(-4,1)" }
+              - { ref: $v2.tail, value: "(0,0)" }
+              - { ref: $v2.head, value: "(-4,1)" }
+    - do: typeMath
+      name: miv2t
+      value: '\langle 2,4,6,8 \rangle'
+      expect:
+          references:
+              - { ref: $v.tail, value: "(0,0)" }
+              - { ref: $v.head, value: "(-4,1)" }
+              - { ref: $v2.tail, value: "(0,0)" }
+              - { ref: $v2.head, value: "(-4,1)" }
+    - do: typeMath
+      name: miv2d
+      value: '\langle -8,-6,=4,-2 \rangle'
+      expect:
+          references:
+              - { ref: $v.tail, value: "(0,0)" }
+              - { ref: $v.head, value: "(-4,1)" }
+              - { ref: $v2.tail, value: "(0,0)" }
+              - { ref: $v2.head, value: "(-4,1)" }
+```
+
+```yaml case
+name: a point written from components of points extending its head and tail passes a drag back to each
+doenetML: |
+    <graph>
+      <vector name="v" tail="(1,2)" head="(-2,3)"/>
+      <point extend="$v.head" name="vh"/>
+      <point extend="$v.tail" name="vt"/>
+      <point name="c" x="$vh.x" y="$vt.y"/>
+    </graph>
+expect:
+    renders:
+        c: { coords: [-2, 2] }
+steps:
+    - do: drag
+      name: v
+      part: whole
+      to: [[3, -1], [0, 0]]
+      expect:
+          renders:
+              vh: { coords: [0, 0] }
+              vt: { coords: [3, -1] }
+              c: { coords: [0, -1] }
+    - do: drag
+      name: vh
+      to: [2, 9]
+      expect:
+          renders:
+              v: { tail: [3, -1], head: [2, 9] }
+              c: { coords: [2, -1] }
+    - do: drag
+      name: vt
+      to: [-3, 10]
+      expect:
+          renders:
+              v: { tail: [-3, 10], head: [2, 9] }
+              c: { coords: [2, 10] }
+    - do: drag
+      name: c
+      to: [-6, 0]
+      expect:
+          renders:
+              v: { tail: [-3, 0], head: [-6, 9] }
+              vh: { coords: [-6, 9] }
+              vt: { coords: [-3, 0] }
+```
+
+```yaml case
+name: points extending parts written from other vectors' parts move those parts
+doenetML: |
+    <graph>
+      <vector name="v1" head="$v2.head" tail="(1,0)"/>
+      <vector name="v2" tail="$v3.tail" head="(3,2)"/>
+      <vector name="v3" head="$v1.tail" tail="(-1,4)"/>
+    </graph>
+    <graph>
+      <point extend="$v1.head" name="v1h"/>
+      <point extend="$v1.tail" name="v1t"/>
+      <point extend="$v2.head" name="v2h"/>
+      <point extend="$v2.tail" name="v2t"/>
+      <point extend="$v3.head" name="v3h"/>
+      <point extend="$v3.tail" name="v3t"/>
+    </graph>
+expect:
+    renders:
+        v1: { tail: [1, 0], head: [3, 2] }
+        v2: { tail: [-1, 4], head: [3, 2] }
+        v3: { tail: [-1, 4], head: [1, 0] }
+steps:
+    - do: drag
+      name: v1h
+      to: [7, -3]
+      expect:
+          renders:
+              v1: { tail: [1, 0], head: [7, -3] }
+              v2: { tail: [-1, 4], head: [7, -3] }
+    - do: drag
+      name: v1t
+      to: [-1, -4]
+      expect:
+          renders:
+              v1: { tail: [-1, -4], head: [7, -3] }
+              v3: { tail: [-1, 4], head: [-1, -4] }
+    - do: drag
+      name: v2t
+      to: [9, -8]
+      expect:
+          renders:
+              v2: { tail: [9, -8], head: [7, -3] }
+              v3: { tail: [9, -8], head: [-1, -4] }
+    - do: drag
+      name: v2h
+      to: [3, 2]
+      expect:
+          renders:
+              v1: { tail: [-1, -4], head: [3, 2] }
+              v2: { tail: [9, -8], head: [3, 2] }
+    - do: drag
+      name: v3h
+      to: [-5, 8]
+      expect:
+          renders:
+              v1: { tail: [-5, 8], head: [3, 2] }
+              v3: { tail: [9, -8], head: [-5, 8] }
+    - do: drag
+      name: v3t
+      to: [0, -5]
+      expect:
+          renders:
+              v2: { tail: [0, -5], head: [3, 2] }
+              v3: { tail: [0, -5], head: [-5, 8] }
 ```
 
 ```yaml case
@@ -785,6 +1274,389 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an extend of the vector given as content, and of the displacement, keep their own tails and change the displacement
+doenetML: |
+    <graph><vector name="v"><vector name="d">(1,2)</vector></vector></graph>
+    <graph><vector extend="$v" name="v2"/></graph>
+    <graph><vector extend="$d" name="e"/></graph>
+    <graph><vector extend="$v.displacement" name="f"/></graph>
+expect:
+    renders:
+        v2: { tail: [0, 0], head: [1, 2] }
+        e: { tail: [0, 0], head: [1, 2] }
+        f: { tail: [0, 0], head: [1, 2] }
+steps:
+    - do: drag
+      name: v
+      part: whole
+      to: [[-4, 9], [-3, 11]]
+      expect:
+          renders:
+              v2: { tail: [-4, 9], head: [-3, 11] }
+              e: { tail: [0, 0], head: [1, 2] }
+              f: { tail: [0, 0], head: [1, 2] }
+    - do: drag
+      name: v2
+      part: whole
+      to: [[7, 3], [8, 5]]
+      expect:
+          renders:
+              v: { tail: [7, 3], head: [8, 5] }
+    - do: drag
+      name: e
+      part: whole
+      to: [[7, -3], [8, -1]]
+      expect:
+          renders:
+              e: { tail: [7, -3], head: [8, -1] }
+              v: { tail: [7, 3], head: [8, 5] }
+    - do: drag
+      name: e
+      part: head
+      to: [8, -2]
+      expect:
+          renders:
+              e: { tail: [7, -3], head: [8, -2] }
+              v: { tail: [7, 3], head: [8, 4] }
+              f: { tail: [0, 0], head: [1, 1] }
+    - do: drag
+      name: f
+      part: whole
+      to: [[0, 4], [1, 5]]
+      expect:
+          renders:
+              f: { tail: [0, 4], head: [1, 5] }
+              v: { tail: [7, 3], head: [8, 4] }
+    - do: drag
+      name: f
+      part: head
+      to: [-7, 1]
+      expect:
+          renders:
+              f: { tail: [0, 4], head: [-7, 1] }
+              v: { tail: [7, 3], head: [0, 0] }
+              e: { tail: [7, -3], head: [0, -6] }
+```
+
+```yaml case
+name: a vector written from points, each way, dragged by each end, its points moved, and an extend dragged by each end
+doenetML: |
+    <graph>
+      <point name="tvt">(1,2)</point>
+      <point name="hvh">(-3,4)</point>
+      <point name="dvd">(-5,-6)</point>
+      <point name="tvth">(7,-8)</point>
+      <point name="hvth">(-1,-2)</point>
+      <point name="tvtd">(3,-4)</point>
+      <point name="dvtd">(5,6)</point>
+      <point name="hvhd">(-7,8)</point>
+      <point name="dvhd">(9,10)</point>
+    </graph>
+    <graph>
+      <vector name="vt" tail="$tvt"/>
+      <vector name="vh" head="$hvh"/>
+      <vector name="vd" displacement="$dvd"/>
+      <vector name="vth" tail="$tvth" head="$hvth"/>
+      <vector name="vtd" tail="$tvtd" displacement="$dvtd"/>
+      <vector name="vhd" head="$hvhd" displacement="$dvhd"/>
+    </graph>
+    <graph>
+      <vector extend="$vt" name="vt2"/>
+      <vector extend="$vh" name="vh2"/>
+      <vector extend="$vd" name="vd2"/>
+      <vector extend="$vth" name="vth2"/>
+      <vector extend="$vtd" name="vtd2"/>
+      <vector extend="$vhd" name="vhd2"/>
+    </graph>
+expect:
+    renders:
+        vt: { tail: [1, 2], head: [2, 2] }
+        vh: { tail: [0, 0], head: [-3, 4] }
+        vd: { tail: [0, 0], head: [-5, -6] }
+        vth: { tail: [7, -8], head: [-1, -2] }
+        vtd: { tail: [3, -4], head: [8, 2] }
+        vhd: { tail: [-16, -2], head: [-7, 8] }
+        vhd2: { tail: [-16, -2], head: [-7, 8] }
+steps:
+    - do: drag
+      name: vt
+      part: tail
+      to: [-3, 5]
+      expect:
+          renders:
+              vt: { tail: [-3, 5], head: [2, 2] }
+              tvt: { coords: [-3, 5] }
+    - do: drag
+      name: vh
+      part: tail
+      to: [9, -2]
+      expect:
+          renders:
+              vh: { tail: [9, -2], head: [-3, 4] }
+              hvh: { coords: [-3, 4] }
+    - do: drag
+      name: vd
+      part: tail
+      to: [0, 7]
+      expect:
+          renders:
+              vd: { tail: [0, 7], head: [-5, -6] }
+              dvd: { coords: [-5, -13] }
+    - do: drag
+      name: vth
+      part: tail
+      to: [-7, 4]
+      expect:
+          renders:
+              vth: { tail: [-7, 4], head: [-1, -2] }
+              tvth: { coords: [-7, 4] }
+              hvth: { coords: [-1, -2] }
+    - do: drag
+      name: vtd
+      part: tail
+      to: [5, -9]
+      expect:
+          renders:
+              vtd: { tail: [5, -9], head: [8, 2] }
+              tvtd: { coords: [5, -9] }
+              dvtd: { coords: [3, 11] }
+    - do: drag
+      name: vhd
+      part: tail
+      to: [-1, -6]
+      expect:
+          renders:
+              vhd: { tail: [-1, -6], head: [-7, 8] }
+              hvhd: { coords: [-7, 8] }
+              dvhd: { coords: [-6, 14] }
+    - do: drag
+      name: vt
+      part: head
+      to: [5, -1]
+      expect:
+          renders:
+              vt: { tail: [-3, 5], head: [5, -1] }
+              tvt: { coords: [-3, 5] }
+    - do: drag
+      name: vh
+      part: head
+      to: [3, -6]
+      expect:
+          renders:
+              vh: { tail: [9, -2], head: [3, -6] }
+              hvh: { coords: [3, -6] }
+    - do: drag
+      name: vd
+      part: head
+      to: [1, -9]
+      expect:
+          renders:
+              vd: { tail: [0, 7], head: [1, -9] }
+              dvd: { coords: [1, -16] }
+    - do: drag
+      name: vth
+      part: head
+      to: [6, 2]
+      expect:
+          renders:
+              vth: { tail: [-7, 4], head: [6, 2] }
+              tvth: { coords: [-7, 4] }
+              hvth: { coords: [6, 2] }
+    - do: drag
+      name: vtd
+      part: head
+      to: [-6, -4]
+      expect:
+          renders:
+              vtd: { tail: [5, -9], head: [-6, -4] }
+              tvtd: { coords: [5, -9] }
+              dvtd: { coords: [-11, 5] }
+    - do: drag
+      name: vhd
+      part: head
+      to: [-4, 8]
+      expect:
+          renders:
+              vhd: { tail: [-1, -6], head: [-4, 8] }
+              hvhd: { coords: [-4, 8] }
+              dvhd: { coords: [-3, 14] }
+    - do: drag
+      name: tvt
+      to: [9, -1]
+      expect:
+          renders:
+              vt: { tail: [9, -1], head: [17, -7] }
+    - do: drag
+      name: tvth
+      to: [3, -2]
+      expect:
+          renders:
+              vth: { tail: [3, -2], head: [6, 2] }
+    - do: drag
+      name: tvtd
+      to: [-1, 5]
+      expect:
+          renders:
+              vtd: { tail: [-1, 5], head: [-12, 10] }
+    - do: drag
+      name: hvh
+      to: [5, 3]
+      expect:
+          renders:
+              vh: { tail: [9, -2], head: [5, 3] }
+    - do: drag
+      name: hvth
+      to: [-8, -3]
+      expect:
+          renders:
+              vth: { tail: [3, -2], head: [-8, -3] }
+    - do: drag
+      name: hvhd
+      to: [7, -6]
+      expect:
+          renders:
+              vhd: { tail: [10, -20], head: [7, -6] }
+    - do: drag
+      name: dvd
+      to: [-1, -2]
+      expect:
+          renders:
+              vd: { tail: [0, 7], head: [-1, 5] }
+    - do: drag
+      name: dvtd
+      to: [-6, 8]
+      expect:
+          renders:
+              vtd: { tail: [-1, 5], head: [-7, 13] }
+    - do: drag
+      name: dvhd
+      to: [3, -7]
+      expect:
+          renders:
+              vhd: { tail: [4, 1], head: [7, -6] }
+    - do: drag
+      name: vt2
+      part: tail
+      to: [1, 1]
+      expect:
+          renders:
+              vt: { tail: [1, 1], head: [17, -7] }
+              tvt: { coords: [1, 1] }
+    - do: drag
+      name: vh2
+      part: tail
+      to: [2, 2]
+      expect:
+          renders:
+              vh: { tail: [2, 2], head: [5, 3] }
+              hvh: { coords: [5, 3] }
+    - do: drag
+      name: vd2
+      part: tail
+      to: [3, 3]
+      expect:
+          renders:
+              vd: { tail: [3, 3], head: [-1, 5] }
+              dvd: { coords: [-4, 2] }
+    - do: drag
+      name: vth2
+      part: tail
+      to: [4, 4]
+      expect:
+          renders:
+              vth: { tail: [4, 4], head: [-8, -3] }
+              tvth: { coords: [4, 4] }
+    - do: drag
+      name: vtd2
+      part: tail
+      to: [5, 5]
+      expect:
+          renders:
+              vtd: { tail: [5, 5], head: [-7, 13] }
+              tvtd: { coords: [5, 5] }
+              dvtd: { coords: [-12, 8] }
+    - do: drag
+      name: vhd2
+      part: tail
+      to: [6, 6]
+      expect:
+          renders:
+              vhd: { tail: [6, 6], head: [7, -6] }
+              hvhd: { coords: [7, -6] }
+              dvhd: { coords: [1, -12] }
+    - do: drag
+      name: vt2
+      part: head
+      to: [0, -1]
+      expect:
+          renders:
+              vt: { tail: [1, 1], head: [0, -1] }
+              tvt: { coords: [1, 1] }
+    - do: drag
+      name: vh2
+      part: head
+      to: [-2, 0]
+      expect:
+          renders:
+              vh: { tail: [2, 2], head: [-2, 0] }
+              hvh: { coords: [-2, 0] }
+    - do: drag
+      name: vd2
+      part: head
+      to: [0, 0]
+      expect:
+          renders:
+              vd: { tail: [3, 3], head: [0, 0] }
+              dvd: { coords: [-3, -3] }
+    - do: drag
+      name: vth2
+      part: head
+      to: [-5, 5]
+      expect:
+          renders:
+              vth: { tail: [4, 4], head: [-5, 5] }
+              hvth: { coords: [-5, 5] }
+    - do: drag
+      name: vtd2
+      part: head
+      to: [1, 2]
+      expect:
+          renders:
+              vtd: { tail: [5, 5], head: [1, 2] }
+              tvtd: { coords: [5, 5] }
+              dvtd: { coords: [-4, -3] }
+    - do: drag
+      name: vhd2
+      part: head
+      to: [2, 3]
+      expect:
+          renders:
+              vhd: { tail: [6, 6], head: [2, 3] }
+              hvhd: { coords: [2, 3] }
+              dvhd: { coords: [-4, -3] }
+expectedFailures:
+    cells:
+        ref: "#3369"
+        reason: "a drag of one end of a vector not written with both ends keeps the displacement, not the other end"
+        fails:
+            - "after step 1 (drag): renders vt: head is"
+            - "after step 3 (drag): renders vd: head is"
+            - "after step 3 (drag): renders dvd: coords"
+            - "after step 5 (drag): renders vtd: head is"
+            - "after step 5 (drag): renders dvtd: coords"
+            - "after step 12 (drag): renders vhd: tail is"
+            - "after step 12 (drag): renders dvhd: coords"
+            - "after step 18 (drag): renders vhd: tail is"
+            - "after step 22 (drag): renders vt: head is"
+            - "after step 24 (drag): renders vd: head is"
+            - "after step 24 (drag): renders dvd: coords"
+            - "after step 26 (drag): renders vtd: head is"
+            - "after step 26 (drag): renders dvtd: coords"
+            - "after step 33 (drag): renders vhd: tail is"
+            - "after step 33 (drag): renders dvhd: coords"
+```
+
+```yaml case
 name: a vector extending another's displacement, dragged by its head, keeps its own tail and changes the displacement
 doenetML: |
     <graph>
@@ -794,6 +1666,10 @@ doenetML: |
       <vector name="vth" tail="(7,-8)" head="(-1,-2)"/>
       <vector name="vtd" tail="(3,-4)" displacement="(5,6)"/>
       <vector name="vhd" head="(-7,8)" displacement="(9,10)"/>
+      <vector name="vn"/>
+      <vector name="vc">(2,-3)</vector>
+      <vector name="vtc" tail="(-2,5)">(4,-1)</vector>
+      <vector name="vhc" head="(6,-5)">(3,2)</vector>
     </graph>
     <graph>
       <vector extend="$vt.displacement" name="dvt"/>
@@ -802,6 +1678,10 @@ doenetML: |
       <vector extend="$vth.displacement" name="dvth"/>
       <vector extend="$vtd.displacement" name="dvtd"/>
       <vector extend="$vhd.displacement" name="dvhd"/>
+      <vector extend="$vn.displacement" name="dvn"/>
+      <vector extend="$vc.displacement" name="dvc"/>
+      <vector extend="$vtc.displacement" name="dvtc"/>
+      <vector extend="$vhc.displacement" name="dvhc"/>
     </graph>
 expect:
     renders:
@@ -852,6 +1732,42 @@ steps:
           renders:
               dvhd: { tail: [0, 0], head: [2, -3] }
               vhd: { tail: [-9, 11], head: [-7, 8] }
+    - do: drag
+      name: dvn
+      part: head
+      to: [2, -3]
+      expect:
+          renders:
+              vn: { tail: [0, 0], head: [2, -3] }
+    - do: drag
+      name: dvc
+      part: head
+      to: [2, -3]
+      expect:
+          renders:
+              vc: { tail: [0, 0], head: [2, -3] }
+    - do: drag
+      name: dvtc
+      part: head
+      to: [2, -3]
+      expect:
+          renders:
+              vtc: { tail: [-2, 5], head: [0, 2] }
+    - do: drag
+      name: dvhc
+      part: head
+      to: [2, -3]
+      expect:
+          renders:
+              vhc: { tail: [4, -2], head: [6, -5] }
+    - do: drag
+      name: dvt
+      part: whole
+      to: [[-4, -5], [-2, -8]]
+      expect:
+          renders:
+              dvt: { tail: [-4, -5], head: [-2, -8] }
+              vt: { tail: [1, 2], head: [3, -1] }
 ```
 
 ## Dragging
@@ -908,6 +1824,116 @@ steps:
               v: { tail: [-1, -2], head: [7, 7] }
           references:
               - { ref: $v.displacement, value: "(8,9)" }
+```
+
+```yaml case
+name: by the arrow, whatever it is written with, and what extends its parts follows
+doenetML: |
+    <graph>
+      <vector name="vn"/>
+      <vector name="vt" tail="(1,2)"/>
+      <vector name="vh" head="(-3,4)"/>
+      <vector name="vd" displacement="(-5,-6)"/>
+      <vector name="vc">(2,-3)</vector>
+      <vector name="vth" tail="(7,-8)" head="(-1,-2)"/>
+      <vector name="vtd" tail="(3,-4)" displacement="(5,6)"/>
+      <vector name="vhd" head="(-7,8)" displacement="(9,10)"/>
+      <vector name="vtc" tail="(-2,5)">(4,-1)</vector>
+      <vector name="vhc" head="(6,-5)">(3,2)</vector>
+    </graph>
+    <graph>
+      <point extend="$vth.tail" name="T"/>
+      <point extend="$vth.head" name="H"/>
+      <vector extend="$vth.displacement" name="D"/>
+    </graph>
+expect:
+    renders:
+        vhc: { tail: [3, -7], head: [6, -5] }
+        T: { coords: [7, -8] }
+        D: { tail: [0, 0], head: [-8, 6] }
+steps:
+    - do: drag
+      name: vn
+      part: whole
+      to: [[3, 2], [4, 2]]
+      expect:
+          renders:
+              vn: { tail: [3, 2], head: [4, 2] }
+          references:
+              - { ref: $vn.displacement, value: "(1,0)" }
+    - do: drag
+      name: vt
+      part: whole
+      to: [[4, 4], [5, 4]]
+      expect:
+          renders:
+              vt: { tail: [4, 4], head: [5, 4] }
+    - do: drag
+      name: vh
+      part: whole
+      to: [[3, 2], [0, 6]]
+      expect:
+          renders:
+              vh: { tail: [3, 2], head: [0, 6] }
+    - do: drag
+      name: vd
+      part: whole
+      to: [[3, 2], [-2, -4]]
+      expect:
+          renders:
+              vd: { tail: [3, 2], head: [-2, -4] }
+    - do: drag
+      name: vc
+      part: whole
+      to: [[3, 2], [5, -1]]
+      expect:
+          renders:
+              vc: { tail: [3, 2], head: [5, -1] }
+    - do: drag
+      name: vth
+      part: whole
+      to: [[10, -6], [2, 0]]
+      expect:
+          renders:
+              vth: { tail: [10, -6], head: [2, 0] }
+              T: { coords: [10, -6] }
+              H: { coords: [2, 0] }
+              D: { tail: [0, 0], head: [-8, 6] }
+    - do: drag
+      name: vtd
+      part: whole
+      to: [[6, -2], [11, 4]]
+      expect:
+          renders:
+              vtd: { tail: [6, -2], head: [11, 4] }
+    - do: drag
+      name: vhd
+      part: whole
+      to: [[-13, 0], [-4, 10]]
+      expect:
+          renders:
+              vhd: { tail: [-13, 0], head: [-4, 10] }
+    - do: drag
+      name: vtc
+      part: whole
+      to: [[1, 7], [5, 6]]
+      expect:
+          renders:
+              vtc: { tail: [1, 7], head: [5, 6] }
+    - do: drag
+      name: vhc
+      part: whole
+      to: [[6, -5], [9, -3]]
+      expect:
+          renders:
+              vhc: { tail: [6, -5], head: [9, -3] }
+    - do: drag
+      name: H
+      to: [4, 4]
+      expect:
+          renders:
+              vth: { tail: [10, -6], head: [4, 4] }
+              D: { tail: [0, 0], head: [-6, 10] }
 ```
 
 ```yaml case
@@ -1076,6 +2102,7 @@ doenetML: |
       <point name="R">(-4,2)<constrainToGrid dx="5" dy="3"/></point>
       <point name="S">(4,1)</point>
       <vector name="w" tail="$S" head="$R"/>
+      <vector extend="$w.displacement" name="dw"/>
     </graph>
 expect:
     renders:
@@ -1110,6 +2137,21 @@ steps:
       expect:
           renders:
               v: { tail: [-5, -9], head: [-5, 7] }
+    - do: drag
+      name: w
+      part: head
+      to: [-2, 4]
+      expect:
+          renders:
+              w: { tail: [9, 4], head: [0, 3] }
+    - do: drag
+      name: dw
+      part: head
+      to: [2, -3]
+      expect:
+          renders:
+              w: { tail: [9, 4], head: [10, 0] }
+              dw: { tail: [0, 0], head: [1, -4] }
 ```
 
 ```yaml case
@@ -1220,6 +2262,8 @@ doenetML: |
       <vector name="d" head="(1,5)" draggable="false"/>
       <vector name="e" head="(1,6)" draggable="false" headDraggable/>
       <vector name="f" head="(1,7)" draggable="false" tailDraggable/>
+      <vector name="g" head="(1,4)" headDraggable="false" tailDraggable="false"/>
+      <vector name="h" head="(1,8)" draggable="false" headDraggable tailDraggable/>
     </graph>
 expect:
     renders:
@@ -1229,6 +2273,8 @@ expect:
         d: { movable: false, headMovable: false, tailMovable: false }
         e: { movable: false, headMovable: true, tailMovable: false }
         f: { movable: false, headMovable: false, tailMovable: true }
+        g: { movable: true, headMovable: false, tailMovable: false }
+        h: { movable: false, headMovable: true, tailMovable: true }
     references:
         - { ref: $d.draggable, value: false }
         - { ref: $d.headDraggable, value: false }
@@ -1312,6 +2358,125 @@ steps:
       expect:
           renders:
               f: { tail: [-1, -7], head: [1, 7] }
+    - do: drag
+      name: b
+      part: whole
+      to: [[0, 1], [2, 5]]
+      expect:
+          renders:
+              b: { tail: [0, 1], head: [2, 5] }
+    - do: drag
+      name: e
+      part: whole
+      to: [[1, 1], [3, 7]]
+      expect:
+          renders:
+              e: { tail: [0, 0], head: [2, 6] }
+    - do: drag
+      name: g
+      part: head
+      to: [2, 4]
+      expect:
+          renders:
+              g: { tail: [0, 0], head: [1, 4] }
+    - do: drag
+      name: g
+      part: tail
+      to: [-1, -4]
+      expect:
+          renders:
+              g: { tail: [0, 0], head: [1, 4] }
+    - do: drag
+      name: g
+      part: whole
+      to: [[1, 1], [2, 5]]
+      expect:
+          renders:
+              g: { tail: [1, 1], head: [2, 5] }
+    - do: drag
+      name: h
+      part: head
+      to: [2, 8]
+      expect:
+          renders:
+              h: { tail: [0, 0], head: [2, 8] }
+    - do: drag
+      name: h
+      part: tail
+      to: [-1, -8]
+      expect:
+          renders:
+              h: { tail: [-1, -8], head: [2, 8] }
+    - do: drag
+      name: h
+      part: whole
+      to: [[0, 0], [3, 16]]
+      expect:
+          renders:
+              h: { tail: [-1, -8], head: [2, 8] }
+expectedFailures:
+    cells:
+        ref: "#3320"
+        reason: "draggable, headDraggable and tailDraggable read as a number, 1 or 0"
+        fails:
+            - 'after the load: $d.draggable is'
+            - 'after the load: $d.headDraggable is'
+            - 'after the load: $e.headDraggable is'
+            - 'after the load: $f.tailDraggable is'
+```
+
+```yaml case
+name: an extend of the graph holds each part as the vector does
+doenetML: |
+    <graph name="g0">
+      <vector name="b" head="(1,2)" headDraggable="false"/>
+      <vector name="d" head="(1,5)" draggable="false"/>
+      <vector name="e" head="(1,6)" draggable="false" headDraggable/>
+    </graph>
+    <graph extend="$g0" name="g1"/>
+expect:
+    renders:
+        g1.b: { movable: true, headMovable: false, tailMovable: true }
+        g1.d: { movable: false, headMovable: false, tailMovable: false }
+        g1.e: { movable: false, headMovable: true, tailMovable: false }
+steps:
+    - do: drag
+      name: g1.b
+      part: head
+      to: [2, 2]
+      expect:
+          renders:
+              g0.b: { tail: [0, 0], head: [1, 2] }
+    - do: drag
+      name: g1.b
+      part: whole
+      to: [[1, 1], [2, 3]]
+      expect:
+          renders:
+              g0.b: { tail: [1, 1], head: [2, 3] }
+              g1.b: { tail: [1, 1], head: [2, 3] }
+    - do: drag
+      name: g1.d
+      part: whole
+      to: [[1, 1], [2, 6]]
+      expect:
+          renders:
+              g1.d: { tail: [0, 0], head: [1, 5] }
+    - do: drag
+      name: g1.e
+      part: head
+      to: [3, 6]
+      expect:
+          renders:
+              g0.e: { tail: [0, 0], head: [3, 6] }
+              g1.e: { tail: [0, 0], head: [3, 6] }
+    - do: drag
+      name: g1.e
+      part: tail
+      to: [-1, -6]
+      expect:
+          renders:
+              g1.e: { tail: [0, 0], head: [3, 6] }
 ```
 
 ### vector.fixed: `fixed` and `fixLocation` hold a vector as they hold every graphical object
@@ -1393,6 +2558,12 @@ steps:
       expect:
           renders:
               P: { coords: [9, 7] }
+    - do: drag
+      name: P
+      to: [-4.2, 4.3]
+      expect:
+          renders:
+              P: { coords: [-4, 4] }
 ```
 
 ```yaml case
@@ -1481,6 +2652,8 @@ doenetML: |
       <point name="B" extend="$v.head"/>
     </graph>
     <mathInput name="mi" bindValueTo="$v.magnitude"/>
+    <math extend="$v.magnitude" name="mag"/>
+    <mathInput name="mi2" bindValueTo="$mag"/>
 expect:
     references:
         - { ref: $v.magnitude, value: 7.615773105863909 }
@@ -1513,6 +2686,12 @@ steps:
       expect:
           references:
               - { ref: $v.magnitude, value: 10.770329614269007 }
+    - do: typeMath
+      name: mi2
+      value: "5"
+      expect:
+          references:
+              - { ref: $v.magnitude, value: 5 }
 expectedFailures:
     cells:
         ref: "#3427"
@@ -1609,8 +2788,13 @@ doenetML: |
     <p name="p3"><vector name="v3" displayWithAngleBrackets="$bi">(1,2)</vector></p>
     <p name="p1a"><vector name="v1a" extend="$v1" displayWithAngleBrackets/></p>
     <p name="p2a"><vector name="v2a" extend="$v2" displayWithAngleBrackets="false"/></p>
+    <p name="p3a"><vector name="v3a" extend="$v3" displayWithAngleBrackets="!$bi"/></p>
+    <p name="p1d"><vector name="v1d" extend="$v1.displacement"/></p>
     <p name="p2d"><vector name="v2d" extend="$v2.displacement"/></p>
     <p name="p3d"><vector name="v3d" extend="$v3.displacement"/></p>
+    <p name="p1ad"><vector extend="$v1a.displacement"/></p>
+    <p name="p2ad"><vector extend="$v2a.displacement"/></p>
+    <p name="p3ad"><vector extend="$v3a.displacement"/></p>
 expect:
     showsOf:
         - { name: p1, shows: "(1,2)" }
@@ -1618,8 +2802,13 @@ expect:
         - { name: p3, shows: "(1,2)" }
         - { name: p1a, shows: '\langle 1,2 \rangle' }
         - { name: p2a, shows: "(1,2)" }
+        - { name: p3a, shows: '\langle 1,2 \rangle' }
+        - { name: p1d, shows: "(1,2)" }
         - { name: p2d, shows: '\langle 1,2 \rangle' }
         - { name: p3d, shows: "(1,2)" }
+        - { name: p1ad, shows: '\langle 1,2 \rangle' }
+        - { name: p2ad, shows: "(1,2)" }
+        - { name: p3ad, shows: '\langle 1,2 \rangle' }
 steps:
     - do: setBoolean
       name: bi
@@ -1627,7 +2816,38 @@ steps:
       expect:
           showsOf:
               - { name: p3, shows: '\langle 1,2 \rangle' }
+              - { name: p3a, shows: "(1,2)" }
               - { name: p3d, shows: '\langle 1,2 \rangle' }
+              - { name: p3ad, shows: "(1,2)" }
+    - do: drag
+      name: v1
+      to: [2, 4]
+      expect:
+          showsOf:
+              - { name: p1, shows: "(2,4)" }
+    - do: drag
+      name: v2
+      to: [3, 5]
+      expect:
+          showsOf:
+              - { name: p2, shows: '\langle 3,5 \rangle' }
+    - do: drag
+      name: v3
+      to: [4, 6]
+      expect:
+          showsOf:
+              - { name: p1, shows: "(2,4)" }
+              - { name: p2, shows: '\langle 3,5 \rangle' }
+              - { name: p3, shows: '\langle 4,6 \rangle' }
+              - { name: p1a, shows: '\langle 2,4 \rangle' }
+              - { name: p2a, shows: "(3,5)" }
+              - { name: p3a, shows: "(4,6)" }
+              - { name: p1d, shows: "(2,4)" }
+              - { name: p2d, shows: '\langle 3,5 \rangle' }
+              - { name: p3d, shows: '\langle 4,6 \rangle' }
+              - { name: p1ad, shows: '\langle 2,4 \rangle' }
+              - { name: p2ad, shows: "(3,5)" }
+              - { name: p3ad, shows: "(4,6)" }
 expectedFailures:
     cells:
         ref: "#3428"
@@ -1639,6 +2859,9 @@ expectedFailures:
             - 'p2a shows'
             - 'p2d shows'
             - 'p3d shows'
+            - 'p3a shows'
+            - 'p1ad shows'
+            - 'p3ad shows'
             - 'unexpected error cells-unsupported-attribute at'
 ```
 
@@ -1776,6 +2999,8 @@ doenetML: |
     <graph>
       <vector name="v" tail="B" head="A"/>
       <vector name="w" tail="(1,b)" head="(a,2)"/>
+      <vector name="q" head="(q,b)"/>
+      <vector name="s" head="(sqrt(-4),1)"/>
     </graph>
     <p name="p">$v, $w, $w.head</p>
 expect:
@@ -1784,6 +3009,8 @@ expect:
     renders:
         v: { tail: [null], head: [null] }
         w: { tail: [1, null], head: [null, 2] }
+        q: { tail: [0, 0], head: [null, null] }
+        s: { tail: [0, 0], head: [null, 1] }
 expectedFailures:
     cells:
         ref: "#3441"
