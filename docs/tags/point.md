@@ -1156,15 +1156,6 @@ steps:
       expect:
           renders:
               Q: { coords: [1.2, 0] }
-expectedFailures:
-    cells:
-        ref: "#3981"
-        reason: "a conditionalContent in the constraint is refused (an error at the constrainTo), and the point isn't constrained"
-        fails:
-            - "after the load: renders Q: coords"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo><conditionalContent>'
-            - "after step 1 (setBoolean): renders Q: coords"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<constrainTo><conditionalContent>'
 ```
 
 ```yaml case
@@ -1220,16 +1211,6 @@ expectedFailures:
         reason: "the constraint is ignored"
         fails:
             - "after step 1 (setBoolean): renders P: coords"
-    cells:
-        ref: "#4239"
-        reason: "the point is an error, and isn't drawn"
-        fails:
-            - "after the load: renders P: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - "after step 1 (setBoolean): renders P: it is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<point name=\"P\"'
-            - "after step 2 (setBoolean): renders P: it is"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<point name=\"P\"'
 ```
 
 ```yaml case

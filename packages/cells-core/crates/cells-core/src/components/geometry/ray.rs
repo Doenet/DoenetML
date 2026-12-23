@@ -49,7 +49,7 @@ component! {
     }
     // A point constrained to it is moved onto it (ADR 0080).
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, applyStyleToLabel }
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel }
     constrain_target { ports: [endpointX, endpointY, throughX, throughY], shape: Ray }
     // One point dragged alone holds the other where it is, as the current
     // core's `moveRay` does, so a ray given by a direction turns about the

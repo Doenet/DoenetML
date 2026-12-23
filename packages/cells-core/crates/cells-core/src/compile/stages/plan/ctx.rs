@@ -1095,6 +1095,104 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.stand_in_plan(&mut self.p.ar, self.t, p)
     }
 
+    /// The case the `<conditionalContent>` written at `node` in this
+    /// element shows: a reference to its `choice` (1-based, 0 for none),
+    /// and its cases' templates. An error when no such choice was built
+    /// there.
+    pub(crate) fn case_shown(&mut self, node: NodeId) -> Result<(RefId, Vec<TemplateId>)> {
+        let unsupported = || Error::Unsupported("a <conditionalContent> here".into());
+        let x = self
+            .built_descendant(self.e, node)
+            .ok_or_else(unsupported)?;
+        let row = self.p.rd.own_row(self.t, x);
+        let Body::Choice(cid) = row.body else {
+            return Err(unsupported());
+        };
+        let ty = row.component_type;
+        let def = self.p.rd.choice(cid);
+        if !def.reactive {
+            return Err(unsupported());
+        }
+        let branches = def.branches.clone();
+        let shown = self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(x)],
+            RefProp::named(ty, "choice"),
+            RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+        ));
+        Ok((shown, branches))
+    }
+
+    /// The `<conditionalContent>` among `nodes`, children written in this
+    /// element: the other nodes, the case it shows ([`Self::case_shown`]),
+    /// and what each case names, read from here: its references, each an
+    /// object (`<case condition="$b">$l</case>`). None when there is no
+    /// such choice among them; an error for more than one, a case that
+    /// holds anything else, or a reference to what a case holds itself.
+    #[allow(
+        clippy::type_complexity,
+        reason = "the nodes left, the case shown, each case's objects"
+    )]
+    pub(crate) fn case_objects(
+        &mut self,
+        nodes: &[NodeId],
+    ) -> Result<Option<(Vec<NodeId>, RefId, Vec<Vec<RefId>>)>> {
+        let is_case_choice = |this: &Self, n: NodeId| {
+            this.built_descendant(this.e, n).is_some_and(|x| {
+                matches!(this.p.rd.own_row(this.t, x).body,
+                    Body::Choice(cid) if this.p.rd.choice(cid).reactive)
+            })
+        };
+        let (choices, rest): (Vec<NodeId>, Vec<NodeId>) =
+            nodes.iter().partition(|&&n| is_case_choice(self, n));
+        let node = match choices[..] {
+            [] => return Ok(None),
+            [node] => node,
+            _ => {
+                return Err(Error::Unsupported(
+                    "a constraint's objects in more than one <conditionalContent>".into(),
+                ));
+            }
+        };
+        let (shown, branches) = self.case_shown(node)?;
+        let d = self.p.rd.dast;
+        let mut cases = Vec::with_capacity(branches.len());
+        for b in branches {
+            let mut objects = Vec::new();
+            for ch in self.p.rd.template_children(b).to_vec() {
+                let p = match ch {
+                    Child::Text(s)
+                        if d.strings
+                            .get(s)
+                            .chars()
+                            .all(|c| c.is_whitespace() || c == ',') =>
+                    {
+                        continue;
+                    }
+                    Child::Macro(id) => {
+                        let node = self.p.rd.ref_children(b)[id.index()].node;
+                        let p = self.p.rd.plan_ref(&mut self.p.ar, b, ROOT_SCOPE, node)?;
+                        self.lifted(p).ok_or_else(|| {
+                            Error::Unsupported(
+                                "a constraint's object named in a case, of what the case holds"
+                                    .into(),
+                            )
+                        })?
+                    }
+                    _ => {
+                        return Err(Error::Unsupported(
+                            "a case of a constraint's objects holding other than references to them"
+                                .into(),
+                        ));
+                    }
+                };
+                objects.push(p);
+            }
+            cases.push(objects);
+        }
+        Ok(Some((rest, shown, cases)))
+    }
+
     /// The component type of the element a reference names, when it
     /// names one in this template (`$l`, not `$l.x` or `$r[2]`), as
     /// outlining settled it (a `<math>` may be a point).

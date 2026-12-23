@@ -2334,7 +2334,9 @@ mod tests {
         // sort's warning that one text is in two piles (`doenet-w0248`).
         // `shows_correctness` is gone: a matching and a card sort take
         // their own `showCorrectness` through `correctness`.
-        const PLAN_CTX_METHODS: usize = 125;
+        // `case_shown` and `case_objects`: the case a `<conditionalContent>`
+        // of constraints, or of a constraint's objects, shows (ADR 0135).
+        const PLAN_CTX_METHODS: usize = 127;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
