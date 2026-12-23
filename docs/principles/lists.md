@@ -3651,7 +3651,9 @@ decided at load; `<count>` counts items of any type. Every list operator acts as
 
 - **with no `type` written**, a `<list>`, a `<sort>`, a `<shuffle>` and a tag that compares values
   take their type from what is written, and items of more than one type are an error at load, at
-  the tag, and it shows an error box;
+  the tag, and it shows an error box: objects whose tags have no common tag an author can write,
+  such as a `<point>` and a `<line>`, are two types (objects of tags built on one common tag are
+  of that tag, below);
 - **a `type` written** on a `<sort>`, a `<shuffle>`, a `<sortIndices>`, an `<indexOf>`, a
   `<searchSorted>`, a `<tally>`, an `<argMin>`, an `<argMax>` or a `<repeat>` (for its `for`,
   REPEATS-2.1) converts, as on a `<list>`: an item
@@ -3675,7 +3677,11 @@ reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). Th
   `<angle>`, `<atom>`, `<answer>`, …) has its tag, taking the tags built on it (a `<triangle>` is
   a `<polygon>`). Items of one tag are of that tag, and items of a tag and of tags built on it are
   of that tag: two `<rectangle>`s are a list of rectangles, and a `<rectangle>` beside a
-  `<polygon>` a list of polygons, whose entries have only a polygon's properties (LISTS-2.8);
+  `<polygon>` a list of polygons, whose entries have only a polygon's properties (LISTS-2.8).
+  Items of tags that differ but are all built on one common tag are of the nearest such tag: a
+  `<rectangle>` beside a `<triangle>` is a list of polygons, so `numVertices` is read from an
+  entry and `width` is an error at load. Objects whose tags have no common tag an author can
+  write, such as a `<point>` and a `<line>`, are two types, an error at the list;
 - **content** (`<p>`, `<div>`, sections, `<feedback>`, `<graph>`, `<image>`, `<table>`, `<m>`,
   `<label>`, and a wrapper of several) is one type.
 
@@ -3714,6 +3720,9 @@ tag that reads its children rather than showing them (REFERENCES-1.3).
 | `<list><mathInput/></list>`                                                                                                                            | shows `＿` and an error box; an error at `<mathInput/>` (today `e0100`)                       |
 | `<mathInput name="mi" prefill="2"/><list>$mi 1</list>`                                                                                                 | shows `[2] 2, 1`                                                                      |
 | `<list name="l"><text>a</text> $k[1]</list><list name="k"><math>1</math> $l[1]</list>`                                                                  | two error boxes; an error at each list, each holding a text and a math                |
+| `<graph><list name="l"><rectangle/><triangle/></list></graph><p>$l[2].numVertices</p>`                                                                  | shows `[graph] 3`: a list of polygons                                                         |
+| `<graph><list name="l"><rectangle width="4"/><triangle/></list></graph><p>$l[1].width</p>`                                                              | shows `[graph]` and an error box; an error at `$l[1].width`                                   |
+| `<graph><list><point>(1,2)</point><line through="(0,0) (1,1)"/></list></graph><p>c</p>`                                                              | shows `[graph]`, an error box, then `c`; an error at the `<list>` (today `e0076`): a point and a line have no common tag |
 | `<list name="k"><math><bogus/></math> 3</list><list>$k <text>a</text></list>`                                                                           | an error at `<bogus/>`, and at the second list: `$k` is a list of maths               |
 
 **Exceptions.** How plain text in a `<sort>` is typed: TYPES-2.6. How text is cut into items:
@@ -3745,8 +3754,8 @@ of two types with no `type` written are no error), #4617 and #4618 (two lists of
 types reading each other's entries: the JavaScript core reports only the first, the cells core
 neither), #4619 (the JavaScript core: a list holding an item in error, beside a text, is no type
 mix), #4719 (both cores read an entry's property from the tag written, not the list's type: a
-rectangle's `width` beside a `<polygon>`), #4717 (the cells core refuses a `<sort>` of a
-referenced list of objects).
+rectangle's `width` beside a `<polygon>` or a `<triangle>`), #4717 (the cells core refuses a
+`<sort>` of a referenced list of objects).
 
 **Cases.**
 
@@ -4956,6 +4965,52 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l\"'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
+```
+
+```yaml case
+principle: [LISTS-2.8, TYPES-2.1]
+name: a rectangle beside a triangle with no type is a list of polygons, so an entry's numVertices is read, and its width read in a repeat, by index or by a sort is an error at load
+doenetML: |
+    <graph><list name="l"><rectangle width="4"><label>A</label></rectangle><triangle vertices="(0,0) (2,0) (0,2)"><label>B</label></triangle></list></graph>
+    <p>$l.numItems $l[2].numVertices</p><p><repeat for="$l" valueName="v">$v.numVertices</repeat></p>
+    <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
+    <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
+expect:
+    shows: "[graph: rectangle, triangle] 2 3 4, 3 ⟦⟧, ⟦⟧ ⟦⟧ A B"
+    diagnostics:
+        - { level: error, marks: $v.width }
+        - { level: error, marks: "$l[1].width" }
+        - { level: error, marks: sortByProp="width" }
+expectedFailures:
+    js:
+        ref: "#4719, #2674, #4503"
+        reason: "an entry's property is read from its own tag: the rectangle's width is read, the triangle's is a blank with a warning, and the sort is a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$v.width"'
+            - 'after the load: no error at "$l[1].width"'
+            - 'after the load: no error at "sortByProp=\"width\""'
+            - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
+            - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
+    cells:
+        ref: "#4719, #3825, #4717"
+        reason: "$l[1].width reads the rectangle's width; a repeat over a list of polygons and a sort of one are refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$l[1].width"'
+            - 'after the load: no error at "sortByProp=\"width\""'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$v.numVertices"'
+            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
+```
+
+```yaml case
+name: a point beside a line with no type is two types, an error at the list
+doenetML: <graph><list name="l"><point>(1,2)</point><line through="(0,0) (1,1)"/></list></graph><p>c</p>
+expect:
+    shows: "[graph:] ⟦⟧ c"
+    diagnostics:
+        - { level: error, marks: '<list name="l"><point>(1,2)</point><line through="(0,0) (1,1)"/></list>', code: doenet-e0076 }
 ```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
@@ -7141,14 +7196,15 @@ in the type's tag (`<point>`, `<math>`, `<text>`, …), so what converts is what
 (VALUES-1.1, VALUES-1.4); an entry the tag can't read is an error at load (`e0076`), such as a
 `<line>` in a list of numbers or of texts (a line is read only as a math). A `<group>` of several,
 as an item, is an error too, until a group can be kept whole as a row (LISTS-2.11). An entry of
-the type keeps its identity, with its properties, and a change made through an entry, such as a
-drag, goes back through the tag. Which properties can be read from an entry is decided by the
-list's type, not by the tag written (TYPES-2.1): in a list of polygons, a `<rectangle>`'s `width`
-is an error at load, read as `$v.width` in a repeat over the list, as `$l[1].width` or by
-`<sort sortByProp="width">`; in a list of rectangles each of them reads the width. Only a `type`
-converts: one written on the list, or on a `<sort>` or another list operator that takes one, or
-the type a tag that does arithmetic already knows (LISTS-2.5). With no `type`, the type is decided
-from the items, and items of more than one type are an error (LISTS-2.5).
+the type keeps its identity, with the properties of the list's type, and a change made through an
+entry, such as a drag, goes back through the tag. Which properties can be read from an entry is
+decided by the list's type, not by the tag written (TYPES-2.1): in a list of polygons, a
+`<rectangle>`'s `width` is an error at load, read as `$v.width` in a repeat over the list, as
+`$l[1].width` or by `<sort sortByProp="width">`; in a list of rectangles each of them reads the
+width. Only a `type` converts: one written on the list, or on a `<sort>` or another list operator
+that takes one, or the type a tag that does arithmetic already knows (LISTS-2.5). With no `type`,
+the type is decided from the items, the nearest tag they are all built on for objects, and items
+of more than one type are an error (LISTS-2.5).
 
 An extend takes its type from its source, and its added children (REFERENCES-1.6) are typed with
 the source's items: of a list with `type` written, it converts them under that type; of a list
