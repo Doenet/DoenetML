@@ -2422,11 +2422,6 @@ expectedFailures:
         reason: "two empty lists aren't equal"
         fails:
             - "after step 5 (submit): shows"
-    cells:
-        ref: "#3536"
-        reason: "a list in a <when> is refused"
-        fails:
-            - 'after step 5 (submit): shows'
 ```
 
 ```yaml case
