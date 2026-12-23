@@ -913,8 +913,13 @@ pub(crate) enum ExtendValue {
         ) -> Vec<crate::compile::api::Source>,
     ),
     /// The value is a leaf of its expression, wired by the function (a
-    /// math).
-    Expr(fn(crate::compile::ir::expr::ExprId) -> Vec<crate::compile::api::Source>),
+    /// math), with what the element's own `simplify` and `expand` do to it.
+    Expr(
+        fn(
+            crate::compile::ir::expr::ExprId,
+            crate::program::Post,
+        ) -> Vec<crate::compile::api::Source>,
+    ),
     /// Its points are the value's list's, made when built (a point list).
     List,
     /// The value is given as the attribute of this name, and the type's
