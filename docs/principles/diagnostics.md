@@ -2537,7 +2537,9 @@ expectedFailures:
   where it reads a number or a boolean) is an error at the attribute, the same as an attribute the
   tag doesn't have: the tag is made as if it weren't written, and an error box follows it.
 - **An attribute that takes one value, written empty**, is read as not written, with a warning at
-  it (#3250).
+  it (#3250). One that reads a number is written empty when it holds only spaces, as spaces around a
+  number don't count (ATTRIBUTES-1.1); so is a boolean one, such as `isResponse=" "` (decided on
+  #3250).
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
   overspecifies (`w0007`, `w0202`), or one written twice (`w0201`).
 - **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a
@@ -2556,6 +2558,7 @@ expectedFailures:
 | `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; `w0007` at `head="(3,4)"` |
 | `<sampleRandomNumbers type="uniform" mean="3"/>` | `w0217` at `mean="3"`: "a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`" |
 | `<graph><line slope=""/></graph>` | the line written with no slope, the x-axis; warning at `slope=""` |
+| `<mathInput name="mi" prefill="x"/><textInput name="ti" prefill="t"/><answer name="a"><award><when><math extend="$mi" isResponse=" "/> = x and <text isResponse>$ti</text> = t</when></award></answer><p>$a.numResponses</p>` | shows `[x] [t] [answer] 1`: the math is no response; warning at `isResponse=" "` |
 
 **Exceptions.** A value that comes from a reference that can change is judged as the document
 runs: while it is invalid, the attribute is read as not written, with an info (DIAGNOSTICS-2.2).
@@ -2578,7 +2581,8 @@ not written), #2825 (no error box after a tag with an attribute in error), #4037
 or `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<slider>`'s
 `step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4271 (`from`,
 `to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style attribute
-written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning).
+written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning),
+#4483 (`isResponse=" "` is read as false, with no warning).
 
 **Cases.**
 
@@ -3009,6 +3013,32 @@ expectedFailures:
             - "after the load: $Q.styleNumber is"
             - "after the load: $t.styleNumber is"
             - 'after the load: no warning at "styleNumber=\"\""'
+```
+
+```yaml case
+principle: ATTRIBUTES-1.1
+name: an attribute holding only a space is written empty, read as not written, with a warning
+doenetML: |
+    <mathInput name="mi" prefill="x"/> <textInput name="ti" prefill="t"/>
+    <answer name="a"><award><when><math extend="$mi" isResponse=" "/> = x and <text isResponse>$ti</text> = t</when></award></answer>
+    <answer name="b"><award><when><math extend="$mi" isResponse/> = x and <text isResponse>$ti</text> = t</when></award></answer>
+    <p>$a.numResponses $b.numResponses</p>
+expect:
+    shows: "[x] [t] [answer] [answer] 1 2"
+    diagnostics:
+        - { level: warning, marks: 'isResponse=" "' }
+expectedFailures:
+    js:
+        ref: "#4483"
+        reason: 'isResponse=" " is read as false, with no warning'
+        fails:
+            - 'after the load: no warning at "isResponse=\" \""'
+    cells:
+        ref: "#4588"
+        reason: 'isResponse=" " is read as true, with no warning'
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "isResponse=\" \""'
 ```
 
 ```yaml case
