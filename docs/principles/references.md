@@ -72,8 +72,9 @@ is still of its type, so presence needn't be guaranteed for the type to be.
 DIAGNOSTICS-2.7, CHOICES-1.5.
 
 **Status.** Known violations: #3235 (the JavaScript core's flat document names a missing tag by its
-type, with `<T/>`'s value; a missing label reads `""`; a few missing tags made through a `<group>`
-or a repeat's iteration lack their info).
+type, with `<T/>`'s value; a missing label reads `""`; a few missing tags made through a `<group>`,
+a repeat's iteration or a name in a case not shown lack their info), #4473 (the JavaScript core: a `<text>` holding a
+coordinate of a missing point shows 0).
 
 **Cases.**
 
@@ -256,6 +257,124 @@ expect:
     shows: 1, 2 [3] a
     diagnostics:
         - { level: info, marks: '<math extend="$l[$i]" hide/>', code: doenet-i0054 }
+```
+
+```yaml case
+name: each kind of tag made from what a case holds is missing, with an info, while the case isn't shown, unlike the tag written empty
+doenetML: |
+    <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math name="m">1</math><number name="n">2</number><text name="t">a</text><boolean name="B">true</boolean><point name="P">(3,4)</point></case></conditionalContent></setup>
+    <p name="e">[<text/>][<number/>][<boolean/>][<point/>]</p>
+    <p name="p">$cc.m|$cc.n|$cc.t|$cc.B|$cc.P</p><p name="q"><math extend="$cc.m"/>|<number extend="$cc.n"/>|<text extend="$cc.t"/>|<math extend="$cc.n"/>|<text extend="$cc.n"/>|<number extend="$cc.n.value"/>|<math extend="$cc.P.x"/></p><p name="r"><boolean extend="$cc.B"/></p><p name="s"><point extend="$cc.P"/></p>
+expect: { showsOf: [{ name: e, shows: "[][NaN][false][(0, 0)]" }, { name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "＿|＿|＿|＿|＿|＿|＿" }, { name: r, shows: "false" }, { name: s, shows: "＿" }], diagnostics: [{ level: info, marks: '<math extend="$cc.m"/>' }, { level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<math extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.n"/>' }, { level: info, marks: '<number extend="$cc.n.value"/>' }, { level: info, marks: '<math extend="$cc.P.x"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<point extend="$cc.P"/>' }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1|2|a|true|(3, 4)" }, { name: q, shows: "1|2|a|2|2|2|3" }, { name: r, shows: "true" }, { name: s, shows: "(3, 4)" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "＿|＿|＿|＿|＿|＿|＿" }], diagnostics: [{ level: info, marks: '<math extend="$cc.m"/>' }, { level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<math extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.n"/>' }, { level: info, marks: '<number extend="$cc.n.value"/>' }, { level: info, marks: '<math extend="$cc.P.x"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<point extend="$cc.P"/>' }] } }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows a missing number as NaN, a missing text as nothing and a missing point as (0, 0), and a tag made from a name in a case not shown has no info"
+        fails:
+            - "after the load: q shows"
+            - "after the load: s shows"
+            - 'after the load: no info at "<math extend=\"$cc.m\"/>"'
+            - 'after the load: no info at "<number extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<text extend=\"$cc.t\"/>"'
+            - 'after the load: no info at "<math extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<text extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<number extend=\"$cc.n.value\"/>"'
+            - 'after the load: no info at "<math extend=\"$cc.P.x\"/>"'
+            - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
+            - 'after the load: no info at "<point extend=\"$cc.P\"/>"'
+            - "after step 2 (setBoolean): q shows"
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.m\"/>"'
+            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.t\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n.value\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.P.x\"/>"'
+            - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
+            - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
+    cells:
+        ref: "#3075, #4455, #4592"
+        reason: "a tag made from a name in a conditionalContent with no else has no info; a missing boolean is a blank, not false, and a missing point (＿, ＿)"
+        fails:
+            - "after the load: r shows"
+            - "after the load: s shows"
+            - 'after the load: no info at "<math extend=\"$cc.m\"/>"'
+            - 'after the load: no info at "<number extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<text extend=\"$cc.t\"/>"'
+            - 'after the load: no info at "<math extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<text extend=\"$cc.n\"/>"'
+            - 'after the load: no info at "<number extend=\"$cc.n.value\"/>"'
+            - 'after the load: no info at "<math extend=\"$cc.P.x\"/>"'
+            - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
+            - 'after the load: no info at "<point extend=\"$cc.P\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.m\"/>"'
+            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.t\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.n\"/>"'
+            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n.value\"/>"'
+            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.P.x\"/>"'
+            - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
+            - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
+            - "after the load: p shows"
+            - "after step 2 (setBoolean): p shows"
+```
+
+```yaml case
+name: each kind of tag extending or copying what names nothing is one error, at the reference, whatever it adds
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <p name="p">[<math extend="$nothing">+1</math>][<text extend="$nothing">hi</text>][<mathInput extend="$nothing"/>][<number extend="$nothing"/>][<boolean extend="$nothing"/>][<point extend="$nothing"/>][<group extend="$nothing">hi</group>][<math copy="$nothing"/>]</p>
+expect: { diagnostics: [{ level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }] }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "the copy has a second error, at the tag"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$nothing\"/>"'
+```
+
+```yaml case
+name: a missing point's coordinate is a blank in a paragraph, a math and a text
+doenetML: |
+    <mathInput name="mi" prefill="x"/><graph name="g"><point name="P" extend="$mi"/><point name="R">(1,2)</point></graph><p name="p">$P|$P.x|<math>$P.x+1</math>|<text>$P.x</text></p>
+expect: { showsOf: [{ name: p, shows: "＿|＿|＿+1|＿" }], diagnostics: [{ level: info, marks: '<point name="P" extend="$mi"/>' }] }
+expectedFailures:
+    js:
+        ref: "#3235, #4473"
+        reason: "the flat document shows the missing point as (0, 0), and a text holding its coordinate shows 0"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#4480"
+        reason: "a point from a math input is refused"
+        fails:
+            - 'after the load: no info at "<point name=\"P\" extend=\"$mi\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point name=\"P\" extend=\"$mi\"/>"'
+```
+
+```yaml case
+name: a tag made from the choice of a choice input shows a blank before a choice, and the choice after
+principle: VALUES-2.3
+doenetML: |
+    <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="p">[<text extend="$ci.selectedValue"/>][$ci.selectedValue]</p>
+expect: { showsOf: [{ name: p, shows: "[＿][＿]" }] }
+steps:
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: p, shows: "[b][b]" }] } }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows the tag as an empty text"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#3722"
+        reason: "with nothing chosen, selectedValue is an empty text, not a blank"
+        fails:
+            - "after the load: p shows"
 ```
 
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added
@@ -2981,7 +3100,8 @@ TYPES-2.1, VALUES-1.4, LISTS-1.3, CHOICES-1.5.
 **Status.** Known violations: #2727 (a wrapper of one input is typed at load as the input, not its
 value), #2646 (a composite holding a reference whose type the DoenetML doesn't decide still gets
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
-judged), #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's
+judged), #4480 (the cells core refuses a point or a vector from a math input), #4494 (and an
+integer), #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's
 categories shows a tag name), #4457 (the cells core refuses a tag made from a `<conditionalContent>`
 with no `<else>`).
 
@@ -3161,6 +3281,22 @@ expect:
     shows: 1, 2 ⟦e0064⟧
     diagnostics:
         - { level: error, marks: <math extend="$s"/>, code: doenet-e0064 }
+```
+
+```yaml case
+name: a feedback from an answer's feedbacks, which can be several, is an error
+doenetML: |
+    <answer name="ans"><mathInput name="mi"/><award feedbackText="good"><math>x</math></award></answer>
+    <feedback extend="$ans.feedbacks" name="f"/>
+expect:
+    diagnostics:
+        - { level: error, marks: '<feedback extend="$ans.feedbacks" name="f"/>' }
+expectedFailures:
+    js:
+        ref: "#4526"
+        reason: "no error: the feedback shows the first of the answer's feedbacks"
+        fails:
+            - 'no error at "<feedback extend=\"$ans.feedbacks\" name=\"f\"/>"'
 ```
 
 ```yaml case

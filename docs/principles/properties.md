@@ -118,6 +118,20 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a list made from a property's values isn't hidden with its point, and is fixed when the point is
+principle: [LISTS-2.3, INHERITANCE-1.6]
+doenetML: |
+    <graph><point name="P" hide>(1,2)</point><point name="Q" fixed>(3,4)</point></graph><p name="r"><list extend="$P.xs" name="l"/> | <list extend="$Q.xs" name="m"/></p><p name="s">$l.hide $l.fixed $m.hide $m.fixed</p>
+expect: { showsOf: [{ name: r, shows: "1, 2 | 3, 4" }, { name: s, shows: "false false false true" }] }
+expectedFailures:
+    cells:
+        ref: "#4593"
+        reason: "the list has a blank third entry"
+        fails:
+            - "after the load: r shows"
+```
+
+```yaml case
 name: a number and a math holding a point's coordinate follow a drag, with the point's display settings
 principle: VALUES-2.1
 doenetML: <graph><point name="P" displayDigits="2">(1.23456,2)</point></graph><p><number>$P.x</number>|<math>$P.x</math></p>

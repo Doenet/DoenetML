@@ -344,19 +344,6 @@ steps:
       expect: { shows: "[3] [0.01] |«c»| 3 true" }
     - do: reload
       expect: { shows: "[3] [0.01] |«c»| 3 true" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a numSamples from a reference is refused: an error box in place of the sampler"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
-            - "after step 3 (reload): shows"
-            - 'after step 3 (reload): unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
 ```
 
 ```yaml case
@@ -994,14 +981,6 @@ expect:
     references:
         - { ref: "$k[1]", value: 1.9999999999 }
         - { ref: "$k[2]", value: 2.9999999999 }
-expectedFailures:
-    cells:
-        ref: "#4385"
-        reason: "a count within floating point of a whole number is rounded up, and a sequence with no from starts a step before to's whole part, not at its fraction"
-        fails:
-            - "after the load: shows"
-            - "after the load: $k[1] is"
-            - "after the load: $k[2] is"
 ```
 
 ```yaml case
@@ -2853,6 +2832,41 @@ expectedFailures:
       - "after the load: shows"
       - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
       - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$t\"/>"'
+```
+
+```yaml case
+name: a tag made from a conditionalContent one of whose branches holds two components is an error, though another branch is empty
+principle: REFERENCES-2.2
+doenetML: |
+    <setup><conditionalContent name="cc"><case condition="true"/><else><math>1</math><math>2</math></else></conditionalContent><conditionalContent name="cd"><case condition="true"><math>1</math><math>2</math></case><else/></conditionalContent></setup><p name="p"><math extend="$cc"/>|<math extend="$cd"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }], diagnostics: [{ level: error, marks: '<math extend="$cc"/>' }, { level: error, marks: '<math extend="$cd"/>' }] }
+```
+
+```yaml case
+name: a literal index past the picks of a select whose count is written is an error, bare or on a tag
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select></setup><p name="p">$s[3]|$s[3].x</p><p><math extend="$s[3]"/>|<math extend="$s[3].x"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }], diagnostics: [{ level: error, marks: "$s[3]" }, { level: error, marks: "$s[3]" }, { level: error, marks: "$s[3].x" }, { level: error, marks: "$s[3].x" }] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$s[3]"'
+            - 'after the load: no error at "$s[3].x"'
+            - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3]\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "$s[3]"'
+            - 'after the load: unexpected warning doenet-w0181 at "$s[3].x"'
+    cells:
+        ref: "#3075"
+        reason: "nothing is reported, and a blank"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$s[3]"'
+            - 'after the load: no error at "$s[3].x"'
 ```
 
 ---

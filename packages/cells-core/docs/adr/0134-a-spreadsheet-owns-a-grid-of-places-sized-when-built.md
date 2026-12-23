@@ -74,9 +74,12 @@ each place across rebuilds, by its row and column.
     needs the source's size, known at compile only when its DoenetML
     fixes it (a literal least size, cells every build places alike);
     for another source, and anywhere a whole address is read as one
-    value, it is refused (`cells-unsupported`). What is typed into such
-    a copied cell is not taken yet, as for any cell that extends a
-    place.
+    value, it is refused (`cells-unsupported`).
+
+    A cell that holds a place's text takes no `fixed` from the place,
+    which has none: what is typed into it reaches the place, through
+    the place's alias, and is held where it lands (a fixed source
+    cell refuses it).
 
 5. A `<cell>` in a spreadsheet whose content is one literal text, or
    nothing (its `prefill`; white space alone is nothing), holds that text

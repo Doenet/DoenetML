@@ -41,7 +41,8 @@ inside, which is circular.
 **Related.** REPEATS-1.2, NAMES-1.4, NAMES-1.5, LISTS-1.1, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #3189 (a `valueName` and an `indexName` of one name are a warning at
-the repeat and an error at each `$v`).
+the repeat and an error at each `$v`), #4471 (the cells core: an `<evaluate>` in a repeat shows the
+function's formula).
 
 **Cases.**
 
@@ -1046,13 +1047,6 @@ expect:
     shows: "⟦e0093⟧ ⟦e0093⟧"
     diagnostics:
         - { level: error, marks: $d.P, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a shuffle of groups is cells-no-default-prop, and a for of a shuffle cells-unsupported: error boxes, none at $d.P"
-        fails:
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\">'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$sh\"'
 ```
 
 ```yaml case

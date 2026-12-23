@@ -107,6 +107,18 @@ fn a_choice_input_beside_another_input_is_a_response_of_its_own() {
     common::type_into(&mut doc, "mi", "x+1");
     let text = |doc: &Document, p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
     assert_eq!(text(&doc, "c"), "x + 1 | p, q");
+    // Nothing submitted yet: each a blank, the text one too.
+    assert_eq!(text(&doc, "s"), "＿ | ＿");
     submit(&mut doc, "a");
     assert_eq!(text(&doc, "s"), "x + 1 | p, q");
+    // A reload keeps them.
+    let state = doc.save_state();
+    let mut again = load_with_seed(src, 0).unwrap();
+    again.restore_state(&state).unwrap();
+    assert_eq!(text(&again, "s"), "x + 1 | p, q");
+    // And an answer never submitted reloads with its blanks.
+    let fresh = load_with_seed(src, 0).unwrap();
+    let mut reloaded = load_with_seed(src, 0).unwrap();
+    reloaded.restore_state(&fresh.save_state()).unwrap();
+    assert_eq!(text(&reloaded, "s"), "＿ | ＿");
 }

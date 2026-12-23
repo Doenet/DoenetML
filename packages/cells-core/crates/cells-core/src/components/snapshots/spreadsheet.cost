@@ -16,5 +16,5 @@ a spreadsheet's height: as written, else from its rows: cells 165 · essential 7
 a cell's fixed and a row's header follow a reference: cells 54 · essential 19 · constant 31 · instrs 4 · components 26
 an extended cell keeps its source's place but what it writes: cells 91 · essential 30 · constant 52 · instrs 9 · components 47
 an extend that writes its place holds its source's text: cells 98 · essential 33 · constant 57 · instrs 8 · components 51
-ranges, rows, columns and the grid copied into a spreadsheet: cells 325 · essential 140 · constant 137 · instrs 48 · components 266
+ranges, rows, columns and the grid copied into a spreadsheet: cells 309 · essential 140 · constant 137 · instrs 32 · components 266
 a whole row, column or range is refused where it isn't cells: cells 136 · essential 54 · constant 70 · instrs 12 · components 77
