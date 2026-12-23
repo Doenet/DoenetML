@@ -4918,6 +4918,21 @@ fn a_generated_entrys_hide_and_an_entrys_value_index() {
         shown.ends_with("|true") && codes.is_empty(),
         "{shown} {codes:?}"
     );
+    // An entry of a sort of references keeps its source's hide, which
+    // this doesn't read: refused, not read as false.
+    let (_, codes) = text(
+        r#"<math name="a" hide>1</math><math name="b">2</math><sort name="s">$a $b</sort>|$s[1].hide"#,
+    );
+    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+    // An entry of a sort or shuffle of bare literals is a math (a number
+    // where each piece is one): its text, LaTeX, value and number
+    // (#4378).
+    assert_eq!(
+        text(
+            r#"<sort name="s">3 1 2</sort><sort name="m">x/y b</sort>|$s[1].text $s[2].latex $s[3].value $s[1].number|$m[1].text $m[2].latex $m[2].number"#
+        ),
+        ("1, 2, 3b, x/y|1 2 3 1|b \\frac{x}{y} NaN".into(), vec![])
+    );
     // An entry's value is the entry: an index after it indexes inside it,
     // as one after the entry does (#4378, LISTS-2.3).
     assert_eq!(
@@ -4929,4 +4944,22 @@ fn a_generated_entrys_hide_and_an_entrys_value_index() {
             vec![]
         )
     );
+}
+
+#[test]
+fn a_vector_list_entrys_displacement_is_the_entry() {
+    // An entry of a list of vectors is its displacement (#4378): read
+    // and written as the entry, and a vector's own name after it.
+    let mut doc = load(
+        r#"<p name="p"><list name="vl" type="vector">(1,2) <vector>(3,4)</vector></list>|$vl[1].displacement|$vl[2].displacement.x|$vl[2].x</p><updateValue name="u" target="$vl[1].displacement" newValue="(5,6)"/><updateValue name="w" target="$vl[2].displacement" newValue="(7,8)"/>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "(1, 2), (3, 4)|(1, 2)|3|3");
+    for name in ["u", "w"] {
+        let u = doc.resolve_path(name).unwrap();
+        doc.act(u, "updateValue", &[]);
+    }
+    assert_eq!(doc.rendered_text(p), "(5, 6), (7, 8)|(5, 6)|7|7");
 }

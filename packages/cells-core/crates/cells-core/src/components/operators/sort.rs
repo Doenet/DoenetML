@@ -114,6 +114,17 @@ pub(crate) enum Mode {
     Point,
 }
 
+impl crate::components::ComponentType {
+    /// Whether this type reads its bare text as maths (numbers where each
+    /// piece is one) unless a `type` is written: a `<sort>`'s and a
+    /// `<shuffle>`'s (TYPES-2.6), so a property after an entry of one of
+    /// bare literals reads a math's (#4378).
+    pub(crate) fn reads_literals_as_math(self) -> bool {
+        use crate::components::ComponentType as T;
+        matches!(self, T::Sort | T::Shuffle)
+    }
+}
+
 /// How bare text among the children is read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Pieces {
