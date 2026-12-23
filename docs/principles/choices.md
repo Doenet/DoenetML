@@ -5783,7 +5783,7 @@ expectedFailures:
             - 'after step 1 (reload): unexpected error doenet-e0095 at "<point name=\"P\" extend=\"$s2[1]\"/>"'
     cells:
         ref: "#3893"
-        reason: "a copy of a <select> is refused (cells-banned), and $s2[1] is cells-not-indexable"
+        reason: "a copy of a <select> is refused (cells-banned), an error of its own beside the two at $s2[1]"
         fails:
             - 'after the load: unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\" numToSelect=\"1\"/>"'
             - 'after step 1 (reload): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\" numToSelect=\"1\"/>"'
