@@ -75,6 +75,9 @@ pub(crate) mod repeat_for_sequence {
             // Hides it and what it holds: a literal or a reference a
             // tick may change, planned as a display setting is (ADR 0071).
             hide: display,
+            // The list of its iterations' values: what a bare reference to
+            // it reads where a value is read (ADR 0041 decision 5, #3822).
+            values: aggregate(Values { first: None }, Iterations) { unnamed, derived },
         }
         presentation { asList }
         // `type="number"`, or one the attribute does not allow, is numbers,

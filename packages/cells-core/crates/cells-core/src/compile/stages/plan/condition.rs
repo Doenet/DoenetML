@@ -238,6 +238,11 @@ impl<'a> Planning<'a> {
                 port
             }));
         }
+        // A list beside a text, plain text or another list, compared or
+        // in a membership (boolean.lists, boolean.compare-text, #3536).
+        if let Some(port) = self.list_relation(t, scope, &spelled, &refs, compare, wiring)? {
+            return Ok(Some(port));
+        }
         // A text read only as `isblank($t)` (VALUES-2.5, VALUES-2.4) is the
         // general parser's: no text is compared.
         let lower = spelled.to_ascii_lowercase();
@@ -338,6 +343,201 @@ impl<'a> Planning<'a> {
             }),
             args,
         ))))
+    }
+
+    /// One relation with a list on a side (boolean.lists, #3536), whose
+    /// entries are known at load: `=` or `!=` between a list of texts and
+    /// a text, plain text or another list of texts, entry by entry (a text
+    /// is one entry, never split, boolean.compare-text); a membership or a
+    /// containment over texts (`elementof`, `subset`, `superset` and their
+    /// negations), a text one entry; and `=` or `!=` between two lists of
+    /// any type one of which is empty (two empty lists are equal, whatever
+    /// the settings). `None` leaves the condition to the rest.
+    fn list_relation(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        spelled: &str,
+        refs: &[NodeId],
+        compare: Compare,
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<Port>> {
+        let (lhs, rel, rhs) = match split_equality(spelled) {
+            Some((l, r, negate)) => (l, if negate { "!=" } else { "=" }, r),
+            None => match split_set_relation(spelled) {
+                Some(x) => x,
+                None => return Ok(None),
+            },
+        };
+        enum Side {
+            /// A list, by its reference, and whether its entries are texts.
+            List(RefId, bool),
+            /// A text read by reference: one entry.
+            One(NodeId),
+            /// Plain text: one entry.
+            Lit(String),
+        }
+        let mut sides = Vec::with_capacity(2);
+        for s in [&lhs, &rhs] {
+            let lone = s
+                .strip_prefix('\u{0}')
+                .and_then(|r| r.strip_suffix('\u{0}'))
+                .and_then(|k| k.parse::<usize>().ok());
+            sides.push(match lone {
+                Some(k) => {
+                    let n = refs[k];
+                    let list = self
+                        .rd
+                        .plan_value_ref(&mut self.ar, t, scope, n, "a condition")
+                        .ok()
+                        .and_then(|p| {
+                            let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+                            let ty = self.rd.own_row(rt, x).component_type;
+                            ty.list_entry()
+                                .map(|e| (p, e == crate::components::EntryKind::Text))
+                        });
+                    match list {
+                        Some((p, text)) => Side::List(p, text),
+                        None if self.rd.node_reads_text(t, scope, n) => Side::One(n),
+                        None => return Ok(None),
+                    }
+                }
+                None if s.contains('\u{0}') => return Ok(None),
+                None => Side::Lit(s.to_string()),
+            });
+        }
+        let text_list = |s: &Side| matches!(s, Side::List(_, true));
+        let any_list = |s: &Side| matches!(s, Side::List(..));
+        let equality = matches!(rel, "=" | "!=");
+        // Two lists of any type, compared: only an empty one is decided
+        // here, as the engine reads an empty list as a blank.
+        let both_lists = any_list(&sides[0]) && any_list(&sides[1]);
+        if !(text_list(&sides[0]) || text_list(&sides[1]) || (equality && both_lists)) {
+            return Ok(None);
+        }
+        // A text list's entries are texts: a list of another type beside
+        // one is left to the rest.
+        if !equality || !both_lists {
+            for s in &sides {
+                if let Side::List(_, false) = s {
+                    return Ok(None);
+                }
+            }
+        }
+        let mut counts = [0usize; 2];
+        for (k, s) in sides.iter().enumerate() {
+            counts[k] = match s {
+                Side::List(p, _) => match self.splice(t, scope, *p) {
+                    super::lists::Splice::Entries(n) if n < 32 => n,
+                    _ => return Ok(None),
+                },
+                _ => 1,
+            };
+        }
+        let constant = |wiring: &mut ElemWiring, v: bool| {
+            wiring.hidden(Source::constant(if v { 1.0 } else { 0.0 }))
+        };
+        let negated = |wiring: &mut ElemWiring, p: Port, not: bool| {
+            if not {
+                wiring.hidden(Source::computed(OpSpec::Not, vec![p]))
+            } else {
+                p
+            }
+        };
+        if equality && (counts[0] == 0 || counts[1] == 0) {
+            let eq = counts[0] == counts[1];
+            return Ok(Some(constant(wiring, eq == (rel == "="))));
+        }
+        if both_lists && !(text_list(&sides[0]) && text_list(&sides[1])) {
+            return Ok(None);
+        }
+        // Each side's entries, as ports holding texts.
+        let mut unordered = compare.unordered;
+        let mut entries: Vec<Vec<Port>> = Vec::with_capacity(2);
+        for (k, s) in sides.iter().enumerate() {
+            entries.push(match s {
+                Side::List(p, _) => {
+                    let (rt, x) = self
+                        .rd
+                        .static_target(&self.ar, t, *p)
+                        .expect("a list read above");
+                    let node = self.rd.own_row(rt, x).node;
+                    unordered |= node != NodeId::NONE
+                        && self.rd.dast.attr_peek(node, "unordered").is_some()
+                        && self.rd.attr_on(node, "unordered");
+                    (1..=counts[k])
+                        .map(|j| {
+                            let q = self.entry_ref(t, *p, j);
+                            wiring.hidden(Source::reference(q))
+                        })
+                        .collect()
+                }
+                Side::One(n) => {
+                    let p = self
+                        .rd
+                        .plan_value_ref(&mut self.ar, t, scope, *n, "a condition")?;
+                    vec![wiring.hidden(Source::reference(p))]
+                }
+                Side::Lit(text) => {
+                    let id = self.ar.intern_literal(self.rd.dast, text.trim());
+                    vec![wiring.hidden(Source::constant(id.to_value()))]
+                }
+            });
+        }
+        if equality {
+            let (typed, wanted) = (entries[0].len(), entries[1].len());
+            let eq = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::TextListEquals {
+                    typed: crate::limits::byte(typed),
+                    n: crate::limits::byte(wanted),
+                    case_insensitive: compare.case_insensitive,
+                    partial: compare.partial,
+                    unordered,
+                    exact: compare.exact_positions,
+                }),
+                entries.concat(),
+            ));
+            return Ok(Some(negated(wiring, eq, rel == "!=")));
+        }
+        // A membership or a containment: each entry of the smaller side
+        // equals some entry of the larger.
+        let (not, rel) = match rel.strip_prefix("not") {
+            Some(r) => (true, r),
+            None => (false, rel),
+        };
+        let (inner, outer) = match rel {
+            "superset" => (
+                entries.pop().expect("two sides"),
+                entries.pop().expect("two sides"),
+            ),
+            "elementof" if counts[0] != 1 => return Ok(None),
+            _ => {
+                let outer = entries.pop().expect("two sides");
+                (entries.pop().expect("two sides"), outer)
+            }
+        };
+        let text_eq = OpSpec::Sym(SymKind::TextEquals {
+            case_insensitive: compare.case_insensitive,
+            exact: true,
+        });
+        let mut all: Option<Port> = None;
+        for &a in &inner {
+            let mut any: Option<Port> = None;
+            for &b in &outer {
+                let eq = wiring.hidden(Source::computed(text_eq, vec![a, b]));
+                any = Some(match any {
+                    None => eq,
+                    Some(l) => wiring.hidden(Source::computed(OpSpec::Max, vec![l, eq])),
+                });
+            }
+            let any = any.unwrap_or_else(|| constant(wiring, false));
+            all = Some(match all {
+                None => any,
+                Some(l) => wiring.hidden(Source::computed(OpSpec::Min, vec![l, any])),
+            });
+        }
+        let holds = all.unwrap_or_else(|| constant(wiring, true));
+        Ok(Some(negated(wiring, holds, not)))
     }
 
     /// Clause `tree` of a condition holding a text value, as a port.
@@ -1761,6 +1961,64 @@ fn split_equality(s: &str) -> Option<(String, String, bool)> {
     let rhs: String = chars[after..].iter().collect();
     (!lhs.trim().is_empty() && !rhs.trim().is_empty())
         .then(|| (lhs.trim().to_string(), rhs.trim().to_string(), negate))
+}
+
+/// `s` split at its one set relation outside parentheses, written as a
+/// word or a symbol (`elementof`, `∈`, `subset`, `⊂`, ...), into the
+/// sides and the relation's word; `None` with none, more than one, or
+/// another comparison beside it.
+fn split_set_relation(s: &str) -> Option<(String, &'static str, String)> {
+    const WORDS: [(&str, &str); 12] = [
+        ("notelementof", "notelementof"),
+        ("elementof", "elementof"),
+        ("notsubset", "notsubset"),
+        ("subset", "subset"),
+        ("notsuperset", "notsuperset"),
+        ("superset", "superset"),
+        ("∉", "notelementof"),
+        ("∈", "elementof"),
+        ("⊄", "notsubset"),
+        ("⊂", "subset"),
+        ("⊅", "notsuperset"),
+        ("⊃", "superset"),
+    ];
+    if s.contains(['=', '<', '>']) {
+        return None;
+    }
+    let mut found: Option<(usize, usize, &'static str)> = None;
+    let mut depth = 0i32;
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    while i < s.len() {
+        match bytes[i] {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth -= 1,
+            _ if depth == 0 && s.is_char_boundary(i) => {
+                let rest = &s[i..];
+                if let Some(&(w, rel)) = WORDS.iter().find(|(w, _)| rest.starts_with(w)) {
+                    let end = i + w.len();
+                    // A word stands apart from the text around it.
+                    let apart = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+                    let word = w.is_ascii();
+                    if !word
+                        || (apart(s[..i].chars().next_back()) && apart(s[end..].chars().next()))
+                    {
+                        if found.is_some() {
+                            return None;
+                        }
+                        found = Some((i, end, rel));
+                        i = end;
+                        continue;
+                    }
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    let (at, end, rel) = found?;
+    let (lhs, rhs) = (s[..at].trim(), s[end..].trim());
+    (!lhs.is_empty() && !rhs.is_empty()).then(|| (lhs.to_string(), rel, rhs.to_string()))
 }
 
 /// Tokens that only appear in conditions, never in their math operands.

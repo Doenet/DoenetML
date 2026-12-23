@@ -1,7 +1,7 @@
 //! `<graph>`: the container shapes are drawn in, its visible ranges, and
 //! their scales (ADR 0084).
 
-use super::media::{MEDIUM, layout};
+use super::media::{MEDIUM, layout_following};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
@@ -94,8 +94,8 @@ component! {
         ymax: Value,
         aspectRatio: Scalar,
         identicalAxisScales: LiteralFlag,
-        size: Choice(MEDIUM),
-        width: Length,
+        size: ChoiceOrRef(MEDIUM),
+        width: LengthOrRef,
         displayXAxis: OptFlag,
         displayYAxis: OptFlag,
         displayXAxisTicks: OptFlag,
@@ -122,7 +122,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if ctx.literal_not_a_number("aspectRatio") {
         a.aspectRatio = None;
     }
-    let l = layout(ctx, a.size, a.width, attr::size, MEDIUM);
+    let mut wiring = ElemWiring::of(ComponentType::Graph);
+    let l = layout_following(ctx, &mut wiring, a.size, a.width, attr::size, MEDIUM)?;
     // A setting given, else shown: nothing writes one not given.
     let given = |source: &Option<Source>, id: Attr| {
         source
@@ -173,7 +174,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     ];
     let identical = matches!(a.identicalAxisScales, Some(Some(true)));
     let ratio = Wire::attr(attr::aspectRatio, a.aspectRatio.clone());
-    let mut wiring = ElemWiring::of(ComponentType::Graph);
     // A graph inside a graph is drawn in it: its ranges are its parent's,
     // and a request on one is a request on the parent's (`graphParentXmin`).
     let mut parent = |name| {

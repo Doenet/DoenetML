@@ -74,6 +74,7 @@ pub(crate) mod variants;
 pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
 pub use stages::lint;
+pub(crate) use stages::plan::constant_math;
 pub(crate) use stages::seal::keys;
 
 /// A failed compile, check or first build: the error, and the node of the
@@ -652,6 +653,45 @@ fn derived_names() -> &'static [&'static str] {
 fn read_names(dast: &Dast) -> Vec<&'static str> {
     let all = derived_names();
     let mut read = Vec::new();
+    // A collection's list of its items' values (`values`, #3822) is read
+    // where a bare reference names it whole, or where it is written inside
+    // an element that reads values, as a `<sum>` does.
+    let is_collection = |n: crate::dast::NodeId| {
+        dast.kind(n) == crate::dast::NodeKind::Element
+            && ComponentType::from_tag(dast.str(n))
+                .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some())
+    };
+    let mut collections: Vec<&str> = Vec::new();
+    let mut values_read = false;
+    for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+        if dast.kind(n) != crate::dast::NodeKind::Element {
+            continue;
+        }
+        let reads_values = ComponentType::from_tag(dast.str(n))
+            .is_some_and(|ty| !ty.container() && !ty.plays(crate::components::Role::Root));
+        values_read |= reads_values && dast.children(n).iter().any(|&c| is_collection(c));
+        if is_collection(n)
+            && let Some(a) = dast.attr_peek(n, "name")
+        {
+            for &k in dast.attr_children(a) {
+                if dast.kind(k) == crate::dast::NodeKind::Text {
+                    collections.push(dast.str(k).trim());
+                }
+            }
+        }
+    }
+    for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+        if !values_read
+            && dast.kind(n) == crate::dast::NodeKind::Macro
+            && let [part] = dast.macro_path(n)
+            && collections.contains(&dast.strings.get(*part))
+        {
+            values_read = true;
+        }
+    }
+    if values_read && let Some(&name) = all.iter().find(|&&a| a == "values") {
+        read.push(name);
+    }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
         if dast.kind(n) != crate::dast::NodeKind::Macro {
             continue;

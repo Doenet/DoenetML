@@ -4,3 +4,5 @@ includeParentNumber is a literal: cells 17 · essential 2 · constant 15 · inst
 an untitled aside's title is Aside and its number: cells 29 · essential 2 · constant 27 · instrs 0 · components 7
 an untitled aside's title follows its title flags: cells 25 · essential 3 · constant 22 · instrs 0 · components 8
 an aside's sectionNumber: cells 49 · essential 6 · constant 43 · instrs 0 · components 8
+an aside's asList: off is accepted, on refused: cells 18 · essential 2 · constant 16 · instrs 0 · components 4
+a proof's asList on is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

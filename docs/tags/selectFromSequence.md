@@ -133,12 +133,6 @@ expect: { shows: "1, 1, 1 3" }
 name: a numToSelect of 0 draws nothing
 doenetML: <p>x<selectFromSequence name="s" numToSelect="0"/>y</p><p>$s.numItems</p>
 expect: { shows: "xy 0" }
-expectedFailures:
-    cells:
-        ref: "#3891"
-        reason: "the document doesn't load: the stack overflows"
-        fails:
-            - "does not load: Error: Maximum call stack size exceeded"
 ```
 
 ```yaml case

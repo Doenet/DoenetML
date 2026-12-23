@@ -17,3 +17,4 @@ a reference to constant math text keeps it as written: cells 14 · essential 0 �
 a copy is its kind: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
 a reference to a symbolic one is an expression, and follows it: cells 29 · essential 6 · constant 13 · instrs 10 · components 7
 over operands that are numbers as it runs, the number: cells 34 · essential 6 · constant 14 · instrs 14 · components 9
+a fold reads back as a math: cells 15 · essential 0 · constant 15 · instrs 0 · components 6

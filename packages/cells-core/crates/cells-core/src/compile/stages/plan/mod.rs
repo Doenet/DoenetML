@@ -31,6 +31,7 @@ use crate::components::HOLD_PROPS;
 pub(crate) use ctx::ColumnSetting;
 pub(crate) use ctx::Inner;
 pub(crate) use ctx::PlanCtx;
+pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
 pub(crate) use lists::ListEntry;
 use lists::Splice;
@@ -1012,12 +1013,6 @@ impl<'a> Planning<'a> {
         mark_aggregates(own_type, &mut props);
         if let Some(pi) = own_type.prop_index("hide") {
             props[pi] = self.collect_hide(t, e);
-        }
-        if let Some(pi) = own_type.prop_index("values") {
-            props[pi] = Source::aggregate(crate::components::Aggregate {
-                op: AggOp::Values { first: None },
-                over: crate::components::Collection::Gathered,
-            });
         }
         if let Some(pi) = own_type.prop_index("maxNumber") {
             props[pi] = Source::constant(self.collect_max(node)?);

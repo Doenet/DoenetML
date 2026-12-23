@@ -80,6 +80,10 @@ pub(crate) enum Step {
     /// names so. For each element of the gathered type that has one, by
     /// its template: the element and its descendant of that name.
     Named(Box<[(TemplateId, ElemId, ElemId)]>),
+    /// After a pick of a select of several options, in a copy of that
+    /// pick (#3894): the pick when it is the option of this template, else
+    /// nothing; its clones read through it, each in its own option.
+    InOption(TemplateId),
     /// A reference that names nothing (no referent, an ambiguous name, a
     /// property the referent's type does not have): it is the missing
     /// value, with an error where it is written that boxes nothing (ADR

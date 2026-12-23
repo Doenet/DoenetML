@@ -262,13 +262,15 @@ fn schema_attr(name: &str, kind: Option<AttrKind>) -> Value {
         Some(AttrKind::Scalars) => json!({ "name": name, "type": "numberList" }),
         Some(AttrKind::Entries) => json!({ "name": name, "type": "textList" }),
         Some(AttrKind::Text) => json!({ "name": name, "type": "text" }),
-        Some(AttrKind::Choice(values)) => json!({
+        Some(AttrKind::Choice(values) | AttrKind::ChoiceOrRef(values)) => json!({
             "name": name,
             "type": "text",
             "defaultValue": values.first(),
             "values": values,
         }),
-        Some(AttrKind::Length) => json!({ "name": name, "type": "componentSize" }),
+        Some(AttrKind::Length | AttrKind::LengthOrRef) => {
+            json!({ "name": name, "type": "componentSize" })
+        }
         Some(AttrKind::Ref | AttrKind::Component | AttrKind::Link | AttrKind::After(_)) => {
             json!({ "name": name, "type": "reference" })
         }
