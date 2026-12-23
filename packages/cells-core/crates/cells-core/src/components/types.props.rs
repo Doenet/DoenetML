@@ -344,6 +344,13 @@ fn common(name: &str) -> Option<PropType> {
 }
 
 impl ComponentType {
+    /// Whether the prop `name` is a whole number (an integer, such as a
+    /// count, `numItems`): shown as one, by none of its owner's display
+    /// settings (#4562).
+    pub fn prop_is_integer(self, name: &str) -> bool {
+        self.prop_type(name) == Some(Is(ComponentType::Integer))
+    }
+
     /// The type of the prop `name` (any spelling a reference accepts): the
     /// type's own declaration, its list's, then [`COMMON`]'s. `None` for a
     /// name the type has no declaration of.

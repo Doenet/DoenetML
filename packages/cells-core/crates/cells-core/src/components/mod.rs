@@ -1705,16 +1705,24 @@ impl ComponentType {
     /// value's. None for a text, boolean or point.
     pub fn math_list_ports(self) -> Option<(Option<usize>, usize)> {
         use crate::compile::api::ValueKind as K;
-        let value = self.prop_index(self.default_prop()?)?;
-        if let Some(x) = self.expr_of(value) {
-            return Some((Some(usize::from(x.at)), value));
-        }
-        match PropType::Is(self).value_kind() {
+        let name = self.default_prop()?;
+        let value = self.prop_index(name)?;
+        // By what its value is to an author: a text input's is a text, a
+        // choice input's an index, neither a math.
+        let kind = self
+            .prop_type(name)
+            .map_or_else(|| PropType::Is(self).value_kind(), |pt| pt.value_kind());
+        match kind {
             Some(K::Number) => Some((None, value)),
-            Some(K::Text | K::Boolean | K::Point) => None,
-            // A math, or an item the element types (an iterate): its
-            // value is a math handle.
-            _ => Some((Some(value), value)),
+            // A math: its expression where it has one, else its value.
+            Some(K::Math) => Some((
+                Some(self.expr_of(value).map_or(value, |x| usize::from(x.at))),
+                value,
+            )),
+            // A value the element types (a function iterates' item): a
+            // math handle.
+            None if self.plays(Role::Item) => Some((Some(value), value)),
+            _ => None,
         }
     }
 

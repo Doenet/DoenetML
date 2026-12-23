@@ -334,6 +334,10 @@ pub(crate) mod axis_label {
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
         }
+        // Its text, as the current core's (`$yl.text`).
+        alternate_names {
+            text: value,
+        }
         planner: Plan(plan),
     }
 
