@@ -66,13 +66,6 @@ containers! {
         }
     };
 
-
-    /// `<page>`: the content of one printed page, on screen a block
-    /// around its children. Both sequences pass through it (ADR 0058): a
-    /// section inside it is numbered as if written beside it, and the
-    /// problems each on a page in a `<problems>` are its items.
-    page: ["page"] with [passes_both];
-
     /// `_postponeRenderContainer`: what the parser wraps a solution's
     /// content in (a proof's or an aside's with `postponeRendering`), so
     /// the current core makes it only once opened. Here it is built
@@ -392,6 +385,43 @@ pub(crate) mod proof {
             createSubmitAllButton: w.create_button,
             creditAchievedForCheckWork: w.credit_for_check_work,
         });
+        Ok(wiring)
+    }
+}
+
+/// `<page>`: its definition and its planner.
+pub(crate) mod page {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+    use crate::error::Result;
+
+    component! {
+        /// `<page>`: the content of one printed page, on screen a block
+        /// around its children. Both sequences pass through it (ADR 0058):
+        /// a section inside it is numbered as if written beside it, and the
+        /// problems each on a page in a `<problems>` are its items.
+        tags: ["page"],
+        flags: [container, passes_both],
+        props {
+            // Its parent's `asList`, which it passes through, else false,
+            // as the current core's.
+            asList: by_planner { boolean, derived },
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its `asList`, where the document reads it (ADR 0127): its parent's.
+    pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let as_list = if !ctx.reads_prop("asList") {
+            Wire::absent()
+        } else {
+            match ctx.ancestor_prop(|_| true, "asList") {
+                Some(Some(parent)) => Wire::from(parent),
+                _ => Wire::constant(0.0),
+            }
+        };
+        wiring.set_planned(Planned { asList: as_list });
         Ok(wiring)
     }
 }
