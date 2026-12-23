@@ -236,7 +236,8 @@ TYPES-2.2.
 and the fields of an extended or copied answer with content of its own name nothing), #4330 (the
 JavaScript core: before the first submission, the record of one response shows nothing, and a
 boolean response `false`), #4383 (the JavaScript core: an input named also by
-`referencesAreResponses` counts twice), #2991 (the cells core: no `numResponses`). Open: #3192.
+`referencesAreResponses` counts twice), #4482 (the JavaScript core: an input's name is no error when
+the response is its entry), #2991 (the cells core: no `numResponses`). Open: #3192.
 `numResponses`, a boolean response before a submission, and an input as one response: decided on
 #3250.
 

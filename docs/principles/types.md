@@ -323,7 +323,8 @@ its error box in place of it.
 
 **Status.** Known violations: #2646 (`forAnswer` inputs of different types, a response
 reached through an index, and a response from a `<conditionalContent>` whose cases are all maths
-are `e0091` though written; a missing list response isn't given its entry type).
+are `e0091` though written; a missing list response isn't given its entry type), #4481 (a line
+response is typed as a text).
 
 **Cases.**
 
@@ -515,22 +516,29 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a component with no value is a response of an empty text
+name: "a line with no points is a line response, as its tag is: a line can be made from it, a text can't"
 doenetML: |
     <answer name="ans"><considerAsResponses><line/></considerAsResponses><award><when>true</when></award></answer>
-    <p>[<text extend="$ans.currentResponse"/>]</p><p><line extend="$ans.currentResponse"/></p>
+    <p>[<text extend="$ans.currentResponse"/>]</p><graph><line extend="$ans.currentResponse"/></graph>
 expect:
-    shows: "[answer] [] ⟦e0065⟧"
+    shows: "[answer] [⟦e0065⟧] [graph: line]"
     diagnostics:
-        - { level: error, marks: <line extend="$ans.currentResponse"/>, code: doenet-e0065 }
+        - { level: error, marks: <text extend="$ans.currentResponse"/>, code: doenet-e0065 }
 expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a line is refused"
+    js:
+        ref: "#4481"
+        reason: "the line response is typed as a text: the text is no error, the line e0065"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
-            - 'unexpected error cells-boxed-referent at "<text extend=\"$ans.currentResponse\"/>'
+            - 'after the load: no error at "<text extend=\"$ans.currentResponse\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<line extend=\"$ans.currentResponse\"/>"'
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming a line is refused, so the answer is an error box and the tags made from its response are errors"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><line/>'
+            - 'after the load: unexpected error cells-path-too-deep at "<line extend=\"$ans.currentResponse\"/>"'
 ```
 
 ```yaml case

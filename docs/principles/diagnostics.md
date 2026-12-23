@@ -2549,8 +2549,8 @@ expectedFailures:
   where it reads a number or a boolean) is an error at the attribute, the same as an attribute the
   tag doesn't have: the tag is made as if it weren't written, and an error box follows it.
 - **An attribute that takes one value, written empty**, is read as not written, with a warning at
-  it (#3250). One holding only spaces is written empty, as spaces around a value don't count
-  (ATTRIBUTES-1.1).
+  it (#3250). One that reads a number or a boolean is written empty when it holds only spaces, as
+  spaces around such a value don't count (ATTRIBUTES-1.1; `isResponse=" "`, decided on #3250).
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
   overspecifies (`w0007`, `w0202`), or one written twice (`w0201`).
 - **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a
@@ -2569,7 +2569,7 @@ expectedFailures:
 | `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; `w0007` at `head="(3,4)"` |
 | `<sampleRandomNumbers type="uniform" mean="3"/>` | `w0217` at `mean="3"`: "a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`" |
 | `<graph><line slope=""/></graph>` | the line written with no slope, the x-axis; warning at `slope=""` |
-| `<mathInput name="mi" prefill="x"/><textInput name="ti" prefill="t"/><answer name="a"><award><when><math extend="$mi" isResponse=" "/> = x and <text isResponse>$ti</text> = t</when></award></answer>` | the math is no response (`$a.numResponses` is `1`); warning at `isResponse=" "` |
+| `<mathInput name="mi" prefill="x"/><textInput name="ti" prefill="t"/><answer name="a"><award><when><math extend="$mi" isResponse=" "/> = x and <text isResponse>$ti</text> = t</when></award></answer><p>$a.numResponses</p>` | shows `[x] [t] [answer] 1`: the math is no response; warning at `isResponse=" "` |
 
 **Exceptions.** A value that comes from a reference that can change is judged as the document
 runs: while it is invalid, the attribute is read as not written, with an info (DIAGNOSTICS-2.2).
