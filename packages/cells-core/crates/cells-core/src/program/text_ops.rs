@@ -393,6 +393,42 @@ pub fn normal_size(text: &str, percent: bool) -> Option<String> {
     Some(format!("{}{unit}", size_number_text(v)))
 }
 
+/// A name made a label (`labelIsName`, INHERITANCE-1.9): split into words
+/// as camel case is, a word starting before a capital that follows a
+/// lowercase letter or a digit and before the last capital of a run of
+/// capitals that a lowercase letter follows; `_` and `-` separate words and
+/// are not shown; letter case is kept (`AnInput` is `An Input`, `ABCdef`
+/// `AB Cdef`, `x2Go` `x2 Go`, #3621). A name the author did not give (one
+/// starting `_`) is none.
+pub fn name_as_label(name: &str) -> String {
+    let name = name.trim();
+    if name.is_empty() || name.starts_with('_') {
+        return String::new();
+    }
+    let chars: Vec<char> = name.chars().collect();
+    let mut out = String::new();
+    for (i, &c) in chars.iter().enumerate() {
+        if c == '_' || c == '-' {
+            if !out.is_empty() && !out.ends_with(' ') {
+                out.push(' ');
+            }
+            continue;
+        }
+        if c.is_ascii_uppercase() && i > 0 && !out.is_empty() && !out.ends_with(' ') {
+            let prev = chars[i - 1];
+            let next_lower = chars.get(i + 1).is_some_and(|n| n.is_ascii_lowercase());
+            if prev.is_ascii_lowercase()
+                || prev.is_ascii_digit()
+                || (prev.is_ascii_uppercase() && next_lower)
+            {
+                out.push(' ');
+            }
+        }
+        out.push(c);
+    }
+    out.trim_end().to_string()
+}
+
 /// Whether a label holds LaTeX: `\(`, then `\)` on the same line.
 pub fn label_has_latex(text: &str) -> bool {
     text.split('\n').any(|line| {

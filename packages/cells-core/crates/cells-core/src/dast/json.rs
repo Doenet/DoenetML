@@ -7,7 +7,9 @@ impl Dast {
     pub fn from_json(json: &str) -> crate::Result<Dast> {
         let mut b = DastWriter::new();
         let kids = parse_root(&mut b, json)?;
-        Ok(b.finish(&kids))
+        let mut dast = b.finish(&kids);
+        dast.hide_empty_values(crate::components::attr_takes_one_value);
+        Ok(dast)
     }
 }
 

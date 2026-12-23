@@ -270,7 +270,28 @@ impl<'a> PlanCtx<'_, 'a> {
                         None,
                         RefDisplay::Spelled("(a child)".into()),
                     ));
-                    self.joined_ref(wiring, p)
+                    let source = self.joined_ref(wiring, p);
+                    // One that writes its `hide` adds nothing while it is
+                    // hidden, as it shows (LISTS-1.5, #2982).
+                    let node = self.p.rd.own_row(t, k).node;
+                    match (node != NodeId::NONE && d.attr_peek(node, "hide").is_some())
+                        .then(|| self.child_prop(k, "hide"))
+                        .flatten()
+                    {
+                        Some(h) => {
+                            let shown = wiring.hidden(source);
+                            let hide = wiring.hidden(Source::reference(h));
+                            let hidden =
+                                wiring.hidden(Source::computed(OpSpec::Truthy, vec![hide]));
+                            let one = wiring.hidden(Source::constant(1.0));
+                            let pick =
+                                wiring.hidden(Source::computed(OpSpec::Add, vec![one, hidden]));
+                            let id = self.p.ar.intern_literal(d, "");
+                            let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))));
+                            Source::vector(VecOp::Choose { n: 2 }, vec![pick, shown, empty])
+                        }
+                        None => source,
+                    }
                 }
             };
             parts.push(wiring.hidden(source));
@@ -1915,6 +1936,7 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Result<Port> {
         let kinds = self.p.ref_kinds(self.t, toks);
         self.p.plan_condition_tokens(
+            self.t,
             wiring,
             toks,
             MathSrc(&[]),
@@ -3506,7 +3528,8 @@ impl PlanCtx<'_, '_> {
 
     /// Attribute `name` as written on the element's nearest ancestor that
     /// is no structure (its parent as the current core expands it, as
-    /// [`Self::enclosing_type`]), when that ancestor's type `which`
+    /// [`Self::enclosing_type`], or a structure `which` accepts), when
+    /// that ancestor's type `which`
     /// accepts and it writes the attribute: `Some(Some(text))` for a
     /// literal, `Some(None)` for anything else. Presentation as written
     /// (ADR 0089); a dependency in the tree (ADR 0050).
@@ -3518,7 +3541,8 @@ impl PlanCtx<'_, '_> {
         let (mut t, mut e) = (self.t, self.e);
         while let Some((at, ae, row)) = self.p.rd.enclosing_row(t, e) {
             let ty = row.component_type;
-            if ty.structure_kind().is_none() {
+            // One `which` names, structure or not (an `<sbsGroup>`).
+            if which(ty) || ty.structure_kind().is_none() {
                 if !which(ty) || row.node == NodeId::NONE {
                     return None;
                 }

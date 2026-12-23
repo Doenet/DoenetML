@@ -418,15 +418,6 @@ expectedFailures:
             - "after the load: renders d: radius"
             - 'after the load: no warning at "center=\"\""'
             - 'after the load: no warning at "radius=\"\""'
-    cells:
-        ref: "#4169"
-        reason: "each empty attribute is a blank: the center with a warning at the whole tag, the radius with none"
-        fails:
-            - "after the load: renders c: center"
-            - "after the load: renders d: radius"
-            - 'after the load: no warning at "center=\"\""'
-            - 'after the load: no warning at "radius=\"\""'
-            - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"c\" center=\"\" radius=\"2\"/>"'
 ```
 
 ```yaml case
@@ -841,11 +832,6 @@ expect:
 expectedFailures:
     js:
         ref: "#3636"
-        reason: "the name is shown in lowercase"
-        fails:
-            - "after the load: renders myCirc: label"
-    cells:
-        ref: "#4350"
         reason: "the name is shown in lowercase"
         fails:
             - "after the load: renders myCirc: label"
