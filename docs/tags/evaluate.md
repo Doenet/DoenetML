@@ -77,15 +77,14 @@ doenetML: |
     <setup><function name="f" variables="x y">x^2/y^3</function></setup>
     <graph name="gr"><point name="A" x="2" y="5"/><point name="B" x="3" y="6"/></graph>
     <setup><collect name="col" componentType="point" from="$gr"/><list type="math" name="l"><repeat for="$col" valueName="c">$c.x</repeat></list></setup>
-    <mathInput list name="li" prefill="2,3"/><mathInput name="a" prefill="2"/><mathInput name="b" prefill="3"/>
-    <p name="p"><evaluate function="$f" input="$l"/>|$$f($l)|<evaluate function="$f" input="$li"/>|$$f($li)|<evaluate function="$f" input="$a $b"/>|$$f($a, $b)|<evaluate function="$f" input="2 3"/>|$$f(2, 3)</p>
-expect: { showsOf: [{ name: p, shows: "\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}" }] }
+    <mathInput name="a" prefill="2"/><mathInput name="b" prefill="3"/>
+    <p name="p"><evaluate function="$f" input="$l"/>|$$f($l)|<evaluate function="$f" input="$a $b"/>|$$f($a, $b)|<evaluate function="$f" input="2 3"/>|$$f(2, 3)</p>
+expect: { showsOf: [{ name: p, shows: "\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}" }] }
 steps:
-    - { do: drag, name: A, to: [-3, 7], expect: { showsOf: [{ name: p, shows: "\\frac{1}{3}|\\frac{1}{3}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}" }] } }
-    - { do: drag, name: B, to: [5, -9], expect: { showsOf: [{ name: p, shows: "\\frac{9}{125}|\\frac{9}{125}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}" }] } }
-    - { do: typeMath, name: li, value: "-3,5", expect: { showsOf: [{ name: p, shows: "\\frac{9}{125}|\\frac{9}{125}|\\frac{9}{125}|\\frac{9}{125}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}" }] } }
-    - { do: typeMath, name: a, value: "-3", expect: { showsOf: [{ name: p, shows: "\\frac{9}{125}|\\frac{9}{125}|\\frac{9}{125}|\\frac{9}{125}|\\frac{1}{3}|\\frac{1}{3}|\\frac{4}{27}|\\frac{4}{27}" }] } }
-    - { do: typeMath, name: b, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{9}{125}|\\frac{9}{125}|\\frac{9}{125}|\\frac{9}{125}|\\frac{9}{125}|\\frac{9}{125}|\\frac{4}{27}|\\frac{4}{27}" }] } }
+    - { do: drag, name: A, to: [-3, 7], expect: { showsOf: [{ name: p, shows: "\\frac{1}{3}|\\frac{1}{3}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}" }] } }
+    - { do: drag, name: B, to: [5, -9], expect: { showsOf: [{ name: p, shows: "\\frac{9}{125}|\\frac{9}{125}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}" }] } }
+    - { do: typeMath, name: a, value: "-3", expect: { showsOf: [{ name: p, shows: "\\frac{9}{125}|\\frac{9}{125}|\\frac{1}{3}|\\frac{1}{3}|\\frac{4}{27}|\\frac{4}{27}" }] } }
+    - { do: typeMath, name: b, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{9}{125}|\\frac{9}{125}|\\frac{9}{125}|\\frac{9}{125}|\\frac{4}{27}|\\frac{4}{27}" }] } }
 expectedFailures:
     cells:
         ref: "#3822"
@@ -101,8 +100,6 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"l\"><repeat for=\"$col\" valueName=\"c\">$c.x</repeat></list>"'
             - "after step 4 (typeMath): p shows"
             - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"l\"><repeat for=\"$col\" valueName=\"c\">$c.x</repeat></list>"'
-            - "after step 5 (typeMath): p shows"
-            - 'after step 5 (typeMath): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"l\"><repeat for=\"$col\" valueName=\"c\">$c.x</repeat></list>"'
 ```
 
 ```yaml case
@@ -155,47 +152,42 @@ expectedFailures:
 ```
 
 ```yaml case
-name: as the number of variables and of inputs change, a count that differs is a blank, with an info
+name: with the counts written, of two, three and four variables, the value follows the formula, and a letter that isn't a variable stays
 doenetML: |
-    <mathInput list name="vo" prefill="x,y"/><mathInput name="fo" prefill="sin(x+y)"/><mathInput list name="io" prefill="0,0"/>
-    <setup><function name="f" variables="$vo" symbolic simplify>$fo</function></setup>
-    <p name="p"><evaluate name="r" function="$f" input="$io"/>|<m>$$f($io)</m>|<evaluate extend="$r"/></p>
-expect: { showsOf: [{ name: p, shows: "0|0|0" }] }
+    <mathInput name="fo" prefill="sin(x+y)"/>
+    <setup><function name="f2" variables="x y" symbolic simplify>$fo</function><function name="f3" variables="x y z" symbolic simplify>$fo</function><function name="f4" variables="x y z w" symbolic simplify>$fo</function></setup>
+    <p name="p"><evaluate name="r" function="$f2" input="0 0"/>|<m>$$f2(0, 0)</m>|<evaluate extend="$r"/>|<evaluate function="$f2" input="pi pi/2"/>|<evaluate function="$f3" input="pi pi/2 3"/>|<m>$$f3(pi, pi/2, 3)</m>|<evaluate function="$f4" input="pi pi/2 3 3"/>|<m>$$f4(pi, pi/2, 3, 3)</m></p>
+expect: { showsOf: [{ name: p, shows: "0|0|0|-1|-1|-1|-1|-1" }] }
 steps:
-    - { do: typeMath, name: io, value: "\\pi, \\pi/2", expect: { showsOf: [{ name: p, shows: "-1|-1|-1" }] } }
+    - { do: typeMath, name: fo, value: "z\\sin(x+y)", expect: { showsOf: [{ name: p, shows: "0|0|0|-z|-3|-3|-3|-3" }] } }
     - do: typeMath
-      name: vo
-      value: "x,y,z"
+      name: fo
+      value: "z\\sin(x+y/w)"
       expect:
-          showsOf: [{ name: p, shows: "＿|＿|＿" }]
-          diagnostics:
-              - { level: info, marks: '<evaluate name="r" function="$f" input="$io"/>', code: doenet-w0249 }
-              - { level: info, marks: '<evaluate extend="$r"/>', code: doenet-w0249 }
-              - { level: info, marks: "$$f($io)", code: doenet-w0249 }
-    - { do: typeMath, name: io, value: "\\pi, \\pi/2,3", expect: { showsOf: [{ name: p, shows: "-1|-1|-1" }] } }
-    - { do: typeMath, name: fo, value: "z\\sin(x+y)", expect: { showsOf: [{ name: p, shows: "-3|-3|-3" }] } }
-    - { do: typeMath, name: fo, value: "z\\sin(x+y/w)", expect: { showsOf: [{ name: p, shows: "-3 \\sin(\\frac{\\pi}{2 w})|-3 \\sin(\\frac{\\pi}{2 w})|-3 \\sin(\\frac{\\pi}{2 w})" }] } }
-    - do: typeMath
-      name: io
-      value: "\\pi, \\pi/2,3,3"
-      expect:
-          showsOf: [{ name: p, shows: "＿|＿|＿" }]
-          diagnostics:
-              - { level: info, marks: '<evaluate name="r" function="$f" input="$io"/>', code: doenet-w0249 }
-              - { level: info, marks: '<evaluate extend="$r"/>', code: doenet-w0249 }
-              - { level: info, marks: "$$f($io)", code: doenet-w0249 }
-    - { do: typeMath, name: vo, value: "x,y,z,w", expect: { showsOf: [{ name: p, shows: "-\\frac{3}{2}|-\\frac{3}{2}|-\\frac{3}{2}" }] } }
+          showsOf: [{ name: p, shows: "0|0|0|-z \\sin(\\frac{\\pi}{2 w})|-3 \\sin(\\frac{\\pi}{2 w})|-3 \\sin(\\frac{\\pi}{2 w})|-\\frac{3}{2}|-\\frac{3}{2}" }]
+```
+
+```yaml case
+name: fewer or more inputs written than the variables written are a blank, with a warning
+doenetML: |
+    <setup><function name="f" variables="x y z">z sin(x+y)</function></setup>
+    <p name="p"><evaluate function="$f" input="pi pi/2"/>|<m>$$f(pi, pi/2)</m>|<evaluate function="$f" input="pi pi/2 3 3"/>|<m>$$f(pi, pi/2, 3, 3)</m>|<evaluate function="$f" input="pi pi/2 3"/></p>
+expect:
+    showsOf: [{ name: p, shows: "＿|＿|＿|＿|-3" }]
+    diagnostics:
+        - { level: warning, marks: '<evaluate function="$f" input="pi pi/2"/>', code: doenet-w0249 }
+        - { level: warning, marks: "$$f(pi, pi/2)", code: doenet-w0249 }
+        - { level: warning, marks: '<evaluate function="$f" input="pi pi/2 3 3"/>', code: doenet-w0249 }
+        - { level: warning, marks: "$$f(pi, pi/2, 3, 3)", code: doenet-w0249 }
 expectedFailures:
     cells:
         ref: "#4295"
         reason: "no count of inputs gives a diagnostic"
         fails:
-            - 'after step 2 (typeMath): no info at "<evaluate name=\"r\" function=\"$f\" input=\"$io\"/>"'
-            - 'after step 2 (typeMath): no info at "<evaluate extend=\"$r\"/>"'
-            - 'after step 2 (typeMath): no info at "$$f($io)"'
-            - 'after step 6 (typeMath): no info at "<evaluate name=\"r\" function=\"$f\" input=\"$io\"/>"'
-            - 'after step 6 (typeMath): no info at "<evaluate extend=\"$r\"/>"'
-            - 'after step 6 (typeMath): no info at "$$f($io)"'
+            - 'after the load: no warning at "<evaluate function=\"$f\" input=\"pi pi/2\"/>"'
+            - 'after the load: no warning at "$$f(pi, pi/2)"'
+            - 'after the load: no warning at "<evaluate function=\"$f\" input=\"pi pi/2 3 3\"/>"'
+            - 'after the load: no warning at "$$f(pi, pi/2, 3, 3)"'
 ```
 
 ```yaml case

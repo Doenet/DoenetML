@@ -19,11 +19,11 @@ principle: boolean.logic
 name: any of three booleans, with true and with false beside them, as they change, and the word or
 doenetML: |
     <booleanInput name="b1"/><booleanInput name="b2"/><booleanInput name="b3"/>
-    <p name="p"><or>$b1 $b2 $b3</or>|<or>$b1 $b2 $b3 true</or>|<or>$b1 $b2 $b3 false</or>|<boolean>$b1 or $b2 or $b3</boolean></p>
+    <p name="p"><or>$b1 $b2 $b3</or>|<or>$b1 <boolean>$b2</boolean> $b3</or>|<or>$b1 $b2 $b3 true</or>|<or>$b1 $b2 $b3 false</or>|<boolean>$b1 or $b2 or $b3</boolean></p>
     <p name="e"><boolean extend="$b1"/> <boolean extend="$b2"/> <boolean extend="$b3"/></p>
-expect: { showsOf: [{ name: p, shows: "false|true|false|false" }, { name: e, shows: "false false false" }] }
+expect: { showsOf: [{ name: p, shows: "false|false|true|false|false" }, { name: e, shows: "false false false" }] }
 steps:
-    - { do: setBoolean, name: b1, value: true, expect: { showsOf: [{ name: p, shows: "true|true|true|true" }, { name: e, shows: "true false false" }] } }
-    - { do: setBoolean, name: b2, value: true, expect: { showsOf: [{ name: p, shows: "true|true|true|true" }, { name: e, shows: "true true false" }] } }
-    - { do: setBoolean, name: b3, value: true, expect: { showsOf: [{ name: p, shows: "true|true|true|true" }, { name: e, shows: "true true true" }] } }
+    - { do: setBoolean, name: b1, value: true, expect: { showsOf: [{ name: p, shows: "true|true|true|true|true" }, { name: e, shows: "true false false" }] } }
+    - { do: setBoolean, name: b2, value: true, expect: { showsOf: [{ name: p, shows: "true|true|true|true|true" }, { name: e, shows: "true true false" }] } }
+    - { do: setBoolean, name: b3, value: true, expect: { showsOf: [{ name: p, shows: "true|true|true|true|true" }, { name: e, shows: "true true true" }] } }
 ```

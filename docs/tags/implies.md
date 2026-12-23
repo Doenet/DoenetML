@@ -21,9 +21,9 @@ references to booleans, and `<boolean>`s, separated by spaces, and it follows th
 name: the first implies the second, written as words and references, as they change
 doenetML: |
     <booleanInput name="b1"/><booleanInput name="b2"/>
-    <p name="p"><implies>$b1 $b2</implies>|<implies>$b1 true</implies>|<implies>$b1 false</implies>|<implies>true $b2</implies>|<implies>false $b2</implies></p>
-expect: { showsOf: [{ name: p, shows: "true|true|true|false|true" }] }
+    <p name="p"><implies>$b1 $b2</implies>|<implies><boolean>$b1</boolean> $b2</implies>|<implies>$b1 true</implies>|<implies>$b1 false</implies>|<implies>true $b2</implies>|<implies>false $b2</implies></p>
+expect: { showsOf: [{ name: p, shows: "true|true|true|true|false|true" }] }
 steps:
-    - { do: setBoolean, name: b1, value: true, expect: { showsOf: [{ name: p, shows: "false|true|false|false|true" }] } }
-    - { do: setBoolean, name: b2, value: true, expect: { showsOf: [{ name: p, shows: "true|true|false|true|true" }] } }
+    - { do: setBoolean, name: b1, value: true, expect: { showsOf: [{ name: p, shows: "false|false|true|false|false|true" }] } }
+    - { do: setBoolean, name: b2, value: true, expect: { showsOf: [{ name: p, shows: "true|true|true|false|true|true" }] } }
 ```

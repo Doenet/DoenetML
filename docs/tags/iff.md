@@ -18,11 +18,11 @@ to booleans, and `<boolean>`s, separated by spaces, and it follows them as they 
 name: three booleans all the same, with true and with false beside them, as they change
 doenetML: |
     <booleanInput name="b1"/><booleanInput name="b2"/><booleanInput name="b3"/>
-    <p name="p"><iff>$b1 $b2 $b3</iff>|<iff>$b1 $b2 $b3 true</iff>|<iff>$b1 $b2 $b3 false</iff></p>
+    <p name="p"><iff>$b1 $b2 $b3</iff>|<iff>$b1 <boolean>$b2</boolean> $b3</iff>|<iff>$b1 $b2 $b3 true</iff>|<iff>$b1 $b2 $b3 false</iff></p>
     <p name="e"><boolean extend="$b1"/> <boolean extend="$b2"/> <boolean extend="$b3"/></p>
-expect: { showsOf: [{ name: p, shows: "true|false|true" }, { name: e, shows: "false false false" }] }
+expect: { showsOf: [{ name: p, shows: "true|true|false|true" }, { name: e, shows: "false false false" }] }
 steps:
-    - { do: setBoolean, name: b1, value: true, expect: { showsOf: [{ name: p, shows: "false|false|false" }, { name: e, shows: "true false false" }] } }
-    - { do: setBoolean, name: b2, value: true, expect: { showsOf: [{ name: p, shows: "false|false|false" }, { name: e, shows: "true true false" }] } }
-    - { do: setBoolean, name: b3, value: true, expect: { showsOf: [{ name: p, shows: "true|true|false" }, { name: e, shows: "true true true" }] } }
+    - { do: setBoolean, name: b1, value: true, expect: { showsOf: [{ name: p, shows: "false|false|false|false" }, { name: e, shows: "true false false" }] } }
+    - { do: setBoolean, name: b2, value: true, expect: { showsOf: [{ name: p, shows: "false|false|false|false" }, { name: e, shows: "true true false" }] } }
+    - { do: setBoolean, name: b3, value: true, expect: { showsOf: [{ name: p, shows: "true|true|true|false" }, { name: e, shows: "true true true" }] } }
 ```

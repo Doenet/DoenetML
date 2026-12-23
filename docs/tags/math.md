@@ -463,7 +463,8 @@ expect: { shows: "h(t)|t h" }
 functions in a math: `sum`, `prod`, `mean`, `median`, `variance`, `std`, `count`, `min`, `max`,
 `mod`, `round`, `floor`, `ceil`, `abs`, `sign`, `sqrt`, `cbrt`, `nthroot`, `exp`, `ln`, `log`
 (natural), `log10`, `binom`, `nCr`, `nPr`, and the trigonometric functions `sin`, `cos`, `tan`,
-`sec`, `csc` and `cot` and their inverses (`arcsin` or `asin`, and so on). `n!` is the factorial,
+`sec`, `csc` and `cot` and their inverses, each with two names (`arcsin` or `asin`, `arccos` or
+`acos`, and so on to `arccot` or `acot`). `n!` is the factorial,
 `|x|` is `abs(x)`, and in LaTeX (math.format) `\lfloor x \rfloor` and `\lceil x \rceil` are
 `floor(x)` and `ceil(x)`. A word that isn't a function is the product of its letters
 (math.split-symbols): `product`, `var`, `stdev` and `factorial` aren't functions.
@@ -706,10 +707,10 @@ expectedFailures:
 name: the words that are functions, and words that are products of their letters
 doenetML: |
     <p><math simplify>sqrt(16)</math>|<math simplify>cbrt(27)</math>|<math simplify>nthroot(16,4)</math>|<math simplify>exp(0)</math>|<math simplify>ln(e)</math>|<math simplify>log(e^2)</math>|<math simplify>log10(100)</math>|<math simplify>4!</math>|<math simplify>binom(5,3)</math>|<math simplify>nCr(5,3)</math>|<math simplify>nPr(5,3)</math></p>
-    <p><math simplify>sin(0)</math>|<math simplify>cos(pi)</math>|<math simplify>tan(0)</math>|<math simplify>sec(0)</math>|<math simplify>csc(pi/2)</math>|<math simplify>cot(pi/4)</math>|<math simplify>arcsin(1)</math>|<math simplify>asin(1)</math>|<math simplify>arccos(1)</math>|<math simplify>arctan(1)</math></p>
+    <p><math simplify>sin(0)</math>|<math simplify>cos(pi)</math>|<math simplify>tan(0)</math>|<math simplify>sec(0)</math>|<math simplify>csc(pi/2)</math>|<math simplify>cot(pi/4)</math>|<math simplify>arcsin(1)</math>|<math simplify>asin(1)</math>|<math simplify>arccos(1)</math>|<math simplify>acos(1)</math>|<math simplify>arctan(1)</math>|<math simplify>atan(1)</math>|<math simplify>arcsec(1)</math>|<math simplify>asec(1)</math>|<math simplify>arccsc(1)</math>|<math simplify>acsc(1)</math>|<math simplify>arccot(1)</math>|<math simplify>acot(1)</math></p>
     <p><math>product(2,3)</math>|<math>var(2,3)</math>|<math>stdev(2,3)</math>|<math>factorial(4)</math></p>
 expect:
-    shows: '4|3|2|1|1|2|2|24|10|10|60 0|-1|0|1|1|1|\frac{\pi}{2}|\frac{\pi}{2}|0|\frac{\pi}{4} p r o d u c t (2, 3)|v a r (2, 3)|s t d e v (2, 3)|f a c t o r i a l 4'
+    shows: '4|3|2|1|1|2|2|24|10|10|60 0|-1|0|1|1|1|\frac{\pi}{2}|\frac{\pi}{2}|0|0|\frac{\pi}{4}|\frac{\pi}{4}|0|0|\frac{\pi}{2}|\frac{\pi}{2}|\frac{\pi}{4}|\frac{\pi}{4} p r o d u c t (2, 3)|v a r (2, 3)|s t d e v (2, 3)|f a c t o r i a l 4'
 ```
 
 ```yaml case
@@ -721,6 +722,20 @@ doenetML: |
     <p>$f1|<math extend="$f1" simplify/>|$c1|<math extend="$c1" simplify/>|<math format="latex" simplify>\lceil 2.1 \rceil</math></p>
 expect:
     shows: '\operatorname{sum}(3, 17, 1)|21|17|\operatorname{sum}(3 17 5 - 4)|251|1|51|2 \lfloor 55.33 \rfloor|55|\lceil \log(31.1) \rceil|4|3'
+```
+
+```yaml case
+principle: VALUES-1.5
+name: a math written as an argument is its value, separated by commas or side by side
+doenetML: <p><math>sum(<math>3</math>,<math>17</math>,<math>5-4</math>)</math>|<math simplify>sum(<math>3</math>,<math>17</math>,<math>5-4</math>)</math>|<math simplify>sum(<math>3</math><math>17</math>)</math>|<math simplify>max(<math>3</math>,<math>17</math>)</math>|<math simplify>mod(<math>17</math>,<math>3</math>)</math>|<math simplify>min(<math>3</math>,<math>17</math>,<math>5-4</math>)</math></p>
+expect: { shows: '\operatorname{sum}( 3, 17, 5 - 4 )|21|51|17|2|1' }
+expectedFailures:
+    cells:
+        ref: "#3991"
+        reason: "a min of maths written inside, one not a number at load, is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-bad-math at "<math simplify>min(<math>3</math>,<math>17</math>,<math>5-4</math>)</math>"'
 ```
 
 ```yaml case

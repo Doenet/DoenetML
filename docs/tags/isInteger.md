@@ -13,7 +13,7 @@ is written (`6/2`, `sqrt(4)`, `2.0`, `-0`, `-7`), and `false` for any other valu
 isn't whole, though close (`2.0000000000001`), an infinity (`1/0`), a math with no numerical value
 (`x`), and a blank, since a boolean is never blank (VALUES-1.3). Only a value within floating-point
 roundoff of a whole number counts as that whole number, as for floor.value: `2 sin(pi/4)^2`,
-1.0000000000000002 in floating point, is one. Its value is a boolean, which a `<boolean>` or a
+0.9999999999999998 in floating point, is one. Its value is a boolean, which a `<boolean>` or a
 condition reads. The test `isinteger(…)` in a condition asks the same question, and both follow
 the value as it changes.
 
