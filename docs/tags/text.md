@@ -298,7 +298,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a <list> holding a reference to a text's list reads it as one item, not its pieces"
+        reason: "a typed list splicing a structure's items (LISTS-2.5 decision 9): $t.list in a <list> is read as one item"
         fails:
             - "after the load: $l.numItems is"
             - "after the load: $l[2] is"
