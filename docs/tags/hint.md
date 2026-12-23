@@ -50,7 +50,9 @@ expect: { shows: Try this }
 steps:
     - { do: open, name: h, expect: { shows: Try this Look, renders: { h: { open: true }, g: { open: false } } } }
     - { do: reload, expect: { shows: Try this Look, renders: { h: { open: true } } } }
-    - { do: close, name: h, expect: { shows: Try this, renders: { h: { open: false } } } }
+    - { do: open, name: g, expect: { shows: Try this Look Other, renders: { h: { open: true }, g: { open: true } } } }
+    - { do: close, name: h, expect: { shows: Try this Other, renders: { h: { open: false }, g: { open: true } } } }
+    - { do: close, name: g, expect: { shows: Try this, renders: { h: { open: false }, g: { open: false } } } }
 ```
 
 ```yaml case
@@ -83,6 +85,8 @@ steps:
     - { do: reload, expect: { shows: A B x, renders: { h: { open: false }, g: { open: true } } } }
     - { do: close, name: g, expect: { shows: A B, renders: { h: { open: false }, g: { open: false } } } }
     - { do: open, name: h, expect: { shows: A x B, renders: { h: { open: true }, g: { open: false } } } }
+    - { do: open, name: g, expect: { shows: A x B x, renders: { h: { open: true }, g: { open: true } } } }
+    - { do: close, name: h, expect: { shows: A B x, renders: { h: { open: false }, g: { open: true } } } }
 expectedFailures:
     cells:
         ref: "#4133"
@@ -94,4 +98,11 @@ expectedFailures:
             - "after step 2 (reload): renders h: open"
             - "after step 4 (open): shows"
             - "after step 4 (open): renders g: open"
+            - "after step 5 (open): Error: can't open \"g\": it is open already, and a click would close it"
+```
+
+```yaml case
+name: an extended hint's title property is the title written in it
+doenetML: <hint name="h"><title>A</title><p>x</p></hint><hint name="g" extend="$h"><title>B</title><p>y</p></hint><p>[$h.title] [$g.title]</p>
+expect: { shows: "A B [A] [B]" }
 ```

@@ -25,3 +25,21 @@ name: a paragraph's text is its content's text
 doenetML: <p name="p1">Hello <em>there</em></p><p>[$p1.text]</p>
 expect: { shows: "Hello there [Hello there]" }
 ```
+
+```yaml case
+name: a paragraph's text includes the text of a math in it
+doenetML: "<p name=\"p\">math in paragraph: <math simplify>x+x</math></p>"
+expect:
+    shows: "math in paragraph: 2 x"
+    references:
+        - { ref: $p.text, value: "math in paragraph: 2 x" }
+```
+
+```yaml case
+name: a space written between two tags is kept in a paragraph's text
+doenetML: <p name="p"><text>Hello</text> <math>x</math></p>
+expect:
+    shows: Hello x
+    references:
+        - { ref: $p.text, value: Hello x }
+```

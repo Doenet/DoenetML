@@ -9647,8 +9647,8 @@ doenetML: |
     </document>
 expect: { shows: "1: [answer], 2: [answer] 1 1" }
 steps:
-    - { do: typeMath, name: a1, value: "1", expect: {} }
-    - { do: typeMath, name: a2, value: "999", expect: {} }
+    - { do: typeMath, name: a1, value: "1", expect: { shows: "1: [answer], 2: [answer] 1 1" } }
+    - { do: typeMath, name: a2, value: "999", expect: { shows: "1: [answer], 2: [answer] 1 1" } }
     - { do: submit, name: d, expect: { shows: "1: [answer], 2: [answer] 1 1" } }
 ```
 
