@@ -375,7 +375,7 @@ expectedFailures:
         reason: "the point is refused as a point of one coordinate, the vertices shown by reference are 0, and a function has no domain property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\" xs=\"$nl\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"Q\" xs=\"$nl\"/>"'
             - 'after the load: unexpected error cells-unknown-prop at "$f.domain"'
 ```
 

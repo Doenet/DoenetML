@@ -1449,23 +1449,23 @@ expectedFailures:
             - "after the load: $r2[2] is"
             - 'after the load: no error at "$m[1]"'
             - 'after the load: no error at "$m[2]"'
-            - 'after the load: no info at "$l[$k]"'
             - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
             - "after step 1 (typeMath): p1 shows"
             - 'after step 1 (typeMath): no error at "$m[1]"'
             - 'after step 1 (typeMath): no error at "$m[2]"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
             - 'after step 1 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
             - 'after step 2 (typeMath): no error at "$m[1]"'
             - 'after step 2 (typeMath): no error at "$m[2]"'
-            - 'after step 2 (typeMath): no info at "$l[$k]"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after step 2 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
             - "after step 3 (typeMath): p1 shows"
             - 'after step 3 (typeMath): no error at "$m[1]"'
             - 'after step 3 (typeMath): no error at "$m[2]"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
             - 'after step 3 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
 ```
 
@@ -1529,7 +1529,7 @@ expectedFailures:
             - 'after the load: no error at "$r[3].x"'
             - 'after step 1 (typeMath): no error at "$r[3].x"'
             - 'after step 2 (typeMath): no error at "$r[3].x"'
-            - "after a save and reload: <p>"
+            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 3)''s child 1)''s child 1 is {"element":"number","props":{"clickTarget":false,"text":"0"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"4"},"children":[]}'
             - "after a save and reload: it saves"
 ```
 

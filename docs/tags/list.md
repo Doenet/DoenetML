@@ -685,12 +685,6 @@ expect:
     diagnostics:
         - { level: warning, marks: <mathList name="ml" displayDigits="5">3.14159265 2.718281828 <math>1.41421356</math></mathList> }
         - { level: warning, marks: <numberList name="nl" displayDecimals="1">3.14159265 2.718281828 <number>1.41421356</number></numberList> }
-expectedFailures:
-    cells:
-        ref: "#4277"
-        reason: "the list of maths' pieces, and its first entry by index, are shown unrounded"
-        fails:
-            - "after the load: shows"
 ```
 
 ## How many entries

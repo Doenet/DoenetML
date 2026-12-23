@@ -1004,9 +1004,7 @@ expectedFailures:
         ref: "#3536"
         reason: "a list in a boolean is unsupported: each boolean is an error, and there is no info"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$t[$five]"'
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ### boolean.intervals: an interval is the set of the reals in it

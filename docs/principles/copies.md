@@ -781,25 +781,15 @@ expectedFailures:
         reason: "the copyWithState of the lists of maths shows nothing; a point has no xs property; a copyWithState of an extend of a polygon's vertices follows a later drag; the piece typed into is lost on reload"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$P.xs"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$P.xs"'
             - "after step 3 (drag): shows"
-            - 'after step 3 (drag): unexpected error cells-unknown-prop at "$P.xs"'
             - "after step 4 (drag): shows"
-            - 'after step 4 (drag): unexpected error cells-unknown-prop at "$P.xs"'
             - "after step 5 (setBoolean): shows"
-            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$P.xs"'
             - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): unexpected error cells-unknown-prop at "$P.xs"'
             - "after step 7 (drag): shows"
-            - 'after step 7 (drag): unexpected error cells-unknown-prop at "$P.xs"'
             - "after step 8 (drag): shows"
-            - 'after step 8 (drag): unexpected error cells-unknown-prop at "$P.xs"'
             - "after step 9 (reload): shows"
-            - 'after step 9 (reload): unexpected error cells-unknown-prop at "$P.xs"'
 ```
 
 ```yaml case
@@ -845,9 +835,6 @@ expectedFailures:
         reason: "a math made with state from a list entry is refused (#4444), a point made with state follows its source's hide, read as a number (#4498), and a number made with state from a collect's entry has no hide and follows its source's"
         fails:
             - "after the load: shows"
-            - "after the load: $p1.hide is"
-            - "after the load: $p2.hide is"
-            - "after the load: $p3.hide is"
             - "after the load: $m1c.hide is"
             - "after the load: $m2c.hide is"
             - "after the load: $m3c.hide is"
@@ -858,8 +845,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
             - "after step 1 (setBoolean): $p1.hide is"
-            - "after step 1 (setBoolean): $p2.hide is"
-            - "after step 1 (setBoolean): $p3.hide is"
             - "after step 1 (setBoolean): $m1c.hide is"
             - "after step 1 (setBoolean): $m2c.hide is"
             - "after step 1 (setBoolean): $m3c.hide is"
@@ -871,7 +856,6 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
             - "after step 2 (setBoolean): $p1.hide is"
             - "after step 2 (setBoolean): $p2.hide is"
-            - "after step 2 (setBoolean): $p3.hide is"
             - "after step 2 (setBoolean): $m1c.hide is"
             - "after step 2 (setBoolean): $m2c.hide is"
             - "after step 2 (setBoolean): $m3c.hide is"
@@ -883,7 +867,6 @@ expectedFailures:
             - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
             - "after step 3 (setBoolean): $p1.hide is"
             - "after step 3 (setBoolean): $p2.hide is"
-            - "after step 3 (setBoolean): $p3.hide is"
             - "after step 3 (setBoolean): $m1c.hide is"
             - "after step 3 (setBoolean): $m2c.hide is"
             - "after step 3 (setBoolean): $m3c.hide is"
@@ -895,7 +878,6 @@ expectedFailures:
             - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
             - "after step 4 (setBoolean): $p1.hide is"
             - "after step 4 (setBoolean): $p2.hide is"
-            - "after step 4 (setBoolean): $p3.hide is"
             - "after step 4 (setBoolean): $m1c.hide is"
             - "after step 4 (setBoolean): $m2c.hide is"
             - "after step 4 (setBoolean): $m3c.hide is"
@@ -931,7 +913,6 @@ expectedFailures:
             - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
             - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 7 (setBoolean): $p1.hide is"
             - "after step 7 (setBoolean): $p2.hide is"
             - "after step 7 (setBoolean): $p3.hide is"
             - "after step 7 (setBoolean): $m1c.hide is"
@@ -943,8 +924,6 @@ expectedFailures:
             - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
             - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 8 (setBoolean): $p1.hide is"
-            - "after step 8 (setBoolean): $p2.hide is"
             - "after step 8 (setBoolean): $p3.hide is"
             - "after step 8 (setBoolean): $m1c.hide is"
             - "after step 8 (setBoolean): $m2c.hide is"
@@ -955,8 +934,6 @@ expectedFailures:
             - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
             - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 9 (setBoolean): $p1.hide is"
-            - "after step 9 (setBoolean): $p2.hide is"
             - "after step 9 (setBoolean): $p3.hide is"
             - "after step 9 (setBoolean): $m1c.hide is"
             - "after step 9 (setBoolean): $m2c.hide is"
@@ -967,8 +944,6 @@ expectedFailures:
             - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
             - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 10 (setBoolean): $p1.hide is"
-            - "after step 10 (setBoolean): $p2.hide is"
             - "after step 10 (setBoolean): $p3.hide is"
             - "after step 10 (setBoolean): $m1c.hide is"
             - "after step 10 (setBoolean): $m2c.hide is"
@@ -980,9 +955,6 @@ expectedFailures:
             - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
             - "after step 11 (setBoolean): shows"
-            - "after step 11 (setBoolean): $p1.hide is"
-            - "after step 11 (setBoolean): $p2.hide is"
-            - "after step 11 (setBoolean): $p3.hide is"
             - "after step 11 (setBoolean): $m1c.hide is"
             - "after step 11 (setBoolean): $m2c.hide is"
             - "after step 11 (setBoolean): $m3c.hide is"
@@ -1625,7 +1597,10 @@ expectedFailures:
         reason: "a point has no xs property: each list is an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" copy=\"$P.xs\" displayDigits=\"3\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" copy=\"$P.xs\" displayDecimals=\"3\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"number\" copy=\"$P.xs\" displayDigits=\"3\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" copy=\"$P.xs\"/>"'
 ```
 
 ```yaml case
@@ -2095,16 +2070,12 @@ expectedFailures:
         reason: "a value typed into the list's <math> reaches the copy and one typed into the copy the list; a point has no xs property, so the input bound to the copy's entry is refused and typing into it throws"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
             - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$P.xs"'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$P.xs"'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$P.xs"'
             - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
             - "after step 4 (typeMath): Error"
 ```

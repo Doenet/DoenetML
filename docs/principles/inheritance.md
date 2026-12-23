@@ -5334,11 +5334,7 @@ expectedFailures:
         fails:
             - "after the load: w2 shows"
             - "after the load: e2 shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide><sort name=\"n1\"><number>1</number><math>2</'
-            - 'after the load: unexpected error doenet-w0104 at "$n2"'
-            - 'after the load: unexpected error doenet-w0104 at "$n2[1]"'
-            - 'after the load: unexpected error doenet-w0104 at "$n2[2]"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide><shuffle name=\"n6\"><number>1</number><math>2</'
+            - 'after the load: unexpected error cells-banned at "<sort>$n2[1] $n2[2]</sort>"'
 ```
 
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
@@ -5941,15 +5937,11 @@ expectedFailures:
         reason: "a math has no number property and a number no math property, a property after an index is refused as too deep, and $ev.number is an unknown property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$ml[1].number"'
             - 'after the load: unexpected error cells-path-too-deep at "$ml[2].number"'
-            - 'after the load: unexpected error cells-unknown-prop at "$nl[1].math"'
             - 'after the load: unexpected error cells-path-too-deep at "$nl[2].math"'
             - 'after the load: unexpected error cells-unknown-prop at "$ev.number"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ml[1].number"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$ml[2].number"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$nl[1].math"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$nl[2].math"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
 ```

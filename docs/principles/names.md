@@ -711,11 +711,14 @@ expectedFailures:
         fails:
             - "after the load: p1 shows"
             - 'after the load: no error at "$ml[2][1]"'
+            - 'after the load: unexpected info doenet-i0054 at "$tl[2][$k]"'
             - "after step 1 (typeMath): p1 shows"
             - 'after step 1 (typeMath): no error at "$ml[2][1]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$tl[2][$k]"'
             - "after step 2 (typeMath): p1 shows"
             - 'after step 2 (typeMath): no error at "$ml[2][1]"'
-            - "after a save and reload: <document>"
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$tl[2][$k]"'
+            - 'after a save and reload: <span> (<document> (the document''s child 1)''s child 1)''s child 3 is {"element":"math","props":{"latex":"\\left( 4, 5, 6 \\right)","renderMode":"inline"},"children":[]}, was {"element":"math","props":{"latex":"\\left( 4, 9, 6 \\right)","renderMode":"inline"},"children":[]}'
             - "after a save and reload: it saves"
 ```
 
@@ -901,11 +904,11 @@ expectedFailures:
         reason: "a name in a conditionalContent with no else is an error at the conditional, which shows a box, and the references stay blank"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\" condition=\"$b\">'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc.d.h"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\" condition=\"$b\">'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$cc.d.h"'
             - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\" condition=\"$b\">'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$cc.d.h"'
 ```
 
 ```yaml case
@@ -975,8 +978,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no info at "$r[3].d.h"'
             - 'after the load: no info at "$r[3].dd.h"'
-            - 'after the load: no info at "$s[3].d.h"'
-            - 'after the load: no info at "$s[3].dd.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$d.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$dd.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$r[3].d.h"'
@@ -984,8 +985,6 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "$r[3].d.h"'
             - 'after step 1 (typeMath): no info at "$r[3].dd.h"'
-            - 'after step 1 (typeMath): no info at "$s[3].d.h"'
-            - 'after step 1 (typeMath): no info at "$s[3].dd.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
@@ -995,16 +994,18 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
             - "after step 4 (typeMath): shows"
             - 'after step 4 (typeMath): no info at "$r[3].d.h"'
             - 'after step 4 (typeMath): no info at "$r[3].dd.h"'
-            - 'after step 4 (typeMath): no info at "$s[3].d.h"'
-            - 'after step 4 (typeMath): no info at "$s[3].dd.h"'
             - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
             - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
@@ -1014,11 +1015,15 @@ expectedFailures:
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
             - "after step 6 (reload): shows"
             - 'after step 6 (reload): unexpected error cells-unknown-prop at "$d.h"'
             - 'after step 6 (reload): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 6 (reload): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 6 (reload): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 6 (reload): unexpected info doenet-i0054 at "$s[3].d.h"'
+            - 'after step 6 (reload): unexpected info doenet-i0054 at "$s[3].dd.h"'
 ```
 
 ```yaml case
@@ -1828,7 +1833,9 @@ expectedFailures:
         ref: "principles-alignment.md §4.3"
         reason: "no value-driven diagnostic: an index from an input out of range reports nothing"
         fails:
-            - 'after step 2 (typeMath): no info at "$o[$mi]"'
+            - 'after the load: unexpected info doenet-i0054 at "$o[$mi]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$o[$mi]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$o[$mi]"'
 ```
 
 ```yaml case

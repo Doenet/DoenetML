@@ -980,7 +980,7 @@ expectedFailures:
         ref: "#3462"
         reason: "the booleans set are saved, but those set in pieces are lost on reload"
         fails:
-            - "after a save and reload: <p>"
+            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 1 is {"element":"boolean","props":{"value":true},"children":[]}, was {"element":"boolean","props":{"value":false},"children":[]}'
             - "after a save and reload: it saves"
 ```
 
@@ -1123,7 +1123,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<searchSorted name=\"which\" target=\"$draws\">$cum</searchSorted>"'
             - "after step 3 (typeMath): shows"
             - "after step 3 (typeMath): p1 shows"
-            - "after step 3 (typeMath): p2 shows"
             - "after step 3 (typeMath): p3 shows"
             - "after step 3 (typeMath): p5 shows"
             - "after step 3 (typeMath): p4 shows"
@@ -1196,7 +1195,6 @@ expectedFailures:
         reason: "a sequence whose length a value gives among the items is an error, and a graph is sent no description"
         fails:
             - "after the load: shows"
-            - "after the load: renders g: description"
             - 'after the load: unexpected error cells-no-default-prop at "<cumulativeSum>$sq</cumulativeSum>"'
             - 'after the load: unexpected error cells-no-default-prop at "<sortIndices>$sq</sortIndices>"'
             - "after step 1 (typeMath): shows"
@@ -2603,11 +2601,12 @@ expectedFailures:
             - 'after the load: no error at "$c.styleNumber"'
             - 'after the load: unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
             - 'after the load: unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<p>$c[2].value|$c[2].text|$c[2].latex|$c[2].number|$c[$i].value|$c[5].text</p>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<p>$c[2].displayDigits $c[2].fixed $c[2].hidden $c[2].isNumber $c[2].styleNumber $c[2].anchor</p>"'
             - 'after the load: unexpected error cells-boxed-referent at "<text>$c[2].text</text>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<text>$c</text>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>$s[$i].text</text></p>"'
             - 'after the load: unexpected error cells-unknown-prop at "$ev.number"'
-            - 'after the load: unexpected error cells-boxed-referent at "<text>$s[$i].text</text>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "$c[5].text"'
             - 'after step 1 (typeMath): no error at "$c.value"'
@@ -2616,11 +2615,12 @@ expectedFailures:
             - 'after step 1 (typeMath): no error at "$c.styleNumber"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].value|$c[2].text|$c[2].latex|$c[2].number|$c[$i].value|$c[5].text</p>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].displayDigits $c[2].fixed $c[2].hidden $c[2].isNumber $c[2].styleNumber $c[2].anchor</p>"'
             - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<text>$c[2].text</text>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<text>$c</text>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>$s[$i].text</text></p>"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<text>$s[$i].text</text>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "$c[5].text"'
             - 'after step 2 (typeMath): no error at "$c.value"'
@@ -2629,11 +2629,12 @@ expectedFailures:
             - 'after step 2 (typeMath): no error at "$c.styleNumber"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].value|$c[2].text|$c[2].latex|$c[2].number|$c[$i].value|$c[5].text</p>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].displayDigits $c[2].fixed $c[2].hidden $c[2].isNumber $c[2].styleNumber $c[2].anchor</p>"'
             - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<text>$c[2].text</text>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<text>$c</text>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>$s[$i].text</text></p>"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<text>$s[$i].text</text>"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): no info at "$c[5].text"'
             - 'after step 3 (typeMath): no error at "$c.value"'
@@ -2642,11 +2643,12 @@ expectedFailures:
             - 'after step 3 (typeMath): no error at "$c.styleNumber"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].value|$c[2].text|$c[2].latex|$c[2].number|$c[$i].value|$c[5].text</p>"'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].displayDigits $c[2].fixed $c[2].hidden $c[2].isNumber $c[2].styleNumber $c[2].anchor</p>"'
             - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<text>$c[2].text</text>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<text>$c</text>"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat>"'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>$s[$i].text</text></p>"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<text>$s[$i].text</text>"'
             - "after step 4 (typeMath): shows"
             - 'after step 4 (typeMath): no info at "$c[2].value"'
             - 'after step 4 (typeMath): no info at "$c[2].text"'
@@ -2669,11 +2671,12 @@ expectedFailures:
             - 'after step 4 (typeMath): no error at "$c.styleNumber"'
             - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum name=\"c\" displayDigits=\"$dd\">$src</cumulativeSum>"'
             - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<sortIndices name=\"s\">$src</sortIndices>"'
+            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].value|$c[2].text|$c[2].latex|$c[2].number|$c[$i].value|$c[5].text</p>"'
+            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<p>$c[2].displayDigits $c[2].fixed $c[2].hidden $c[2].isNumber $c[2].styleNumber $c[2].anchor</p>"'
             - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<text>$c[2].text</text>"'
-            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<text>$c</text>"'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat>"'
+            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
+            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>$s[$i].text</text></p>"'
             - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
-            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<text>$s[$i].text</text>"'
 ```
 
 ```yaml case
@@ -4425,10 +4428,8 @@ expectedFailures:
         ref: "#4235, #4192, #4563"
         reason: "a sum and a count of an empty list are NaN, and the sum has no warning; a text holding the empty list of texts is a blank, ＿ (#4563)"
         fails:
-            - "after the load: s shows"
             - "after the load: t shows"
             - "after the load: c shows"
-            - 'after the load: no warning at "<sum>$empty</sum>"'
 ```
 
 ```yaml case
@@ -6063,7 +6064,7 @@ expectedFailures:
             - "after the load: ptl shows"
             - "after the load: no error"
             - "after the load: unexpected error cells-no-default-prop"
-            - "after the load: unexpected error cells-value-does-not-fit"
+            - 'after the load: unexpected error cells-boxed-referent at "<textInput name=\"tt\" bindValueTo=\"$tl[2]\"/>"'
             - "after step 1 (typeText)"
 ```
 
@@ -6468,11 +6469,10 @@ doenetML: <p><sort name="s"><point fixed>(3,4)</point><point>(1,2)</point></sort
 expect: { shows: "(1, 2), (3, 4) (3, 4) false true true" }
 expectedFailures:
     cells:
-        ref: "#4175, #4430"
-        reason: "an info for each coordinate of the sort's points (#4175); each sorted entry has the fixed of the point written in its place, true false (#4430)"
+        ref: "#4430"
+        reason: "each sorted entry has the fixed of the point written in its place, true false"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
 ```
 
 ```yaml case
@@ -6493,7 +6493,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<math name=\"m\" copy=\"$l[1]\"/>"'
-            - "after step 1 (typeMath): pl shows"
             - "after step 1 (typeMath): pi shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math name=\"m\" copy=\"$l[1]\"/>"'
 ```
@@ -6804,7 +6803,6 @@ expectedFailures:
         ref: "#4277"
         reason: "the list's pieces and both references are shown unrounded"
         fails:
-            - "after the load: pl shows"
             - "after the load: pr shows"
             - "after the load: pn shows"
 ```
@@ -6946,13 +6944,6 @@ doenetML: |
 expect: { shows: "[false] 1, 2 [graph: point, point] false false" }
 steps:
     - { do: setBoolean, name: h, value: true, expect: { shows: "[true] 2 [graph: point] true true" } }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "a point's hide, a boolean, shows as 0 and 1"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -7112,17 +7103,9 @@ expectedFailures:
             - "after the load: $ch20.text is"
             - "after the load: $ch21.text is"
             - "after the load: $ch22.text is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"g\" hide><text>q</text></group>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide><text>q</text></group>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide><textList>q</textList></group>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p>4: $g r</p>"'
             - 'after the load: unexpected error cells-uncopyable-type at "$c"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide><sequence from=\"1\" to=\"2\"/></group>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<choice name=\"ch18\"><pointList hide>(1,2)</pointList> r</choice>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<pointList hide>(1,2)</pointList>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<sampleRandomNumbers hide numSamples=\"2\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide><cumulativeSum>1 2</cumulativeSum></group>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide><repeatForSequence from=\"1\" to=\"2\" '
-            - 'after the load: unexpected error cells-uncopyable-type at "$rs"'
 ```
 
 ```yaml case
@@ -7192,29 +7175,32 @@ expectedFailures:
             - "after the load: $ch10.text is"
             - "after the load: $ch14.text is"
             - "after the load: $ch15.text is"
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m1[1]|$m1|$g1|$m1[1].hide $m1[1].hidden</p>"'
             - 'after the load: unexpected error cells-unknown-prop at "$m1[1].hidden"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide><number>1</number></group>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m2[1].hide"'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m2[1]|$m2|$g2|$m2[1].hide $m2[1].hidden</p>"'
             - 'after the load: unexpected error cells-unknown-prop at "$m2[1].hidden"'
             - 'after the load: unexpected error cells-no-default-prop at "<textList name=\"m3\"><collect hide componentType=\"text\" '
+            - 'after the load: unexpected error cells-boxed-referent at "<p>$m3[1]|$m3|$g3|$m3[1].hide $m3[1].hidden</p>"'
             - 'after the load: unexpected error cells-no-default-prop at "<textList><collect hide componentType=\"text\" from=\"$s\"/>'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m4[1]|$m4|$g4|$m4[1].hide $m4[1].hidden</p>"'
             - 'after the load: unexpected error cells-unknown-prop at "$m4[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m5[1].hide"'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m5[1]|$m5|$g5|$m5[1].hide $m5[1].hidden</p>"'
             - 'after the load: unexpected error cells-unknown-prop at "$m5[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m6[1].hide"'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m6[1]|$m6|$g6|$m6[1].hide $m6[1].hidden</p>"'
             - 'after the load: unexpected error cells-unknown-prop at "$m6[1].hidden"'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m7[1]|$m7|$g7|$m7[1].hide $m7[1].hidden</p>"'
             - 'after the load: unexpected error cells-unknown-prop at "$m7[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m8[1].hide"'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m8[1]|$m8|$g8|$m8[1].hide $m8[1].hidden</p>"'
             - 'after the load: unexpected error cells-unknown-prop at "$m8[1].hidden"'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"m9\"><repeatForSequence length=\"1\" hide><'
+            - 'after the load: unexpected error cells-boxed-referent at "<p>$m9[1]|$m9|$g9|$m9[1].hide $m9[1].hidden</p>"'
             - 'after the load: unexpected error cells-no-default-prop at "<sort><repeatForSequence length=\"1\" hide><number>1</'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide styleNumber=\"2\"><number>1</number></group>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m10[1].hide"'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m10[1]|$m10|$g10|$m10[1].hide $m10[1].hidden</p>"'
             - 'after the load: unexpected error cells-unknown-prop at "$m10[1].hidden"'
             - 'after the load: unexpected error cells-list-of-lists at "<group hide><numberList>1</numberList></group>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide><numberList>1</numberList></group>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m14[1].hide"'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m14[1]|$m14|$g14|$m14[1].hide $m14[1].hidden</p>"'
             - 'after the load: unexpected error cells-unknown-prop at "$m14[1].hidden"'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m15[1]|$m15|$g15|$m15[1].hide $m15[1].hidden</p>"'
             - 'after the load: unexpected error cells-unknown-prop at "$m15[1].hidden"'
 ```
 
@@ -7236,8 +7222,7 @@ expectedFailures:
         fails:
             - "after the load (variant 2): shows"
             - "after the load (variant 2): $ch11.text is"
-            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<group hide><number>1</number></group>"'
-            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$m11[1].hide"'
+            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m11[1]|$m11|$g11|$m11[1].hide $m11[1].hidden</p>"'
             - 'after the load (variant 2): unexpected error cells-unknown-prop at "$m11[1].hidden"'
 ```
 
@@ -7260,6 +7245,7 @@ expectedFailures:
             - "after the load (variant 2): shows"
             - "after the load (variant 2): $ch12.text is"
             - 'after the load (variant 2): unexpected error cells-no-default-prop at "<shuffle name=\"m12\"><repeatForSequence length=\"1\" hide><'
+            - 'after the load (variant 2): unexpected error cells-boxed-referent at "<p>$m12[1]|$m12|$g12|$m12[1].hide $m12[1].hidden</p>"'
             - 'after the load (variant 2): unexpected error cells-no-default-prop at "<shuffle><repeatForSequence length=\"1\" hide><number>1</'
 ```
 
@@ -7281,8 +7267,7 @@ expectedFailures:
         fails:
             - "after the load (variant 2): shows"
             - "after the load (variant 2): $ch13.text is"
-            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<group hide styleNumber=\"2\"><number>1</number></group>"'
-            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$m13[1].hide"'
+            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m13[1]|$m13|$g13|$m13[1].hide $m13[1].hidden</p>"'
             - 'after the load (variant 2): unexpected error cells-unknown-prop at "$m13[1].hidden"'
 ```
 
@@ -7307,6 +7292,7 @@ expectedFailures:
         fails:
             - "after the load (variant 2): shows"
             - "after the load (variant 2): $ch16.text is"
+            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m16[1]|$m16|$g16|$m16[1].hide $m16[1].hidden</p>"'
             - 'after the load (variant 2): unexpected error cells-unknown-prop at "$m16[1].hidden"'
 ```
 
@@ -7351,12 +7337,7 @@ expectedFailures:
         ref: "#2982"
         reason: "hide on a group is unsupported, so the hidden items are drawn"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><number>2</number></group>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><number>4</number></group>"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><number>2</number></group>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><number>4</number></group>"'
 ```
 
 ```yaml case
@@ -7381,28 +7362,14 @@ expectedFailures:
         ref: "#2982"
         reason: "hide on a group is unsupported, so the hidden items are drawn"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><number>2</number></group>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><math>4</math></group>"'
             - "after step 1 (setBoolean): shows"
             - "after step 1 (setBoolean): $ch.text is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><number>2</number></group>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><math>4</math></group>"'
             - "after step 2 (typeMath): shows"
             - "after step 2 (typeMath): $ch.text is"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><number>2</number></group>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><math>4</math></group>"'
             - "after step 3 (reload): shows"
             - "after step 3 (reload): $ch.text is"
-            - 'after step 3 (reload): unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><number>2</number></group>"'
-            - 'after step 3 (reload): unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><math>4</math></group>"'
             - "after step 4 (typeMath): shows"
             - "after step 4 (typeMath): $ch.text is"
-            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><number>2</number></group>"'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><math>4</math></group>"'
-            - "after step 5 (setBoolean): shows"
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><number>2</number></group>"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<group hide=\"$h\"><math>4</math></group>"'
 ```
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry
@@ -7531,21 +7498,15 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$l3[2].hidden"'
             - 'after the load: unexpected error cells-unknown-prop at "$l4[1].hidden"'
             - 'after the load: unexpected error cells-unknown-prop at "$l4[2].hidden"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<interval hide>(1,2)</interval>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l5[1].hide"'
             - 'after the load: unexpected error cells-unknown-prop at "$l5[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l5[2].hide"'
             - 'after the load: unexpected error cells-unknown-prop at "$l5[2].hidden"'
             - 'after the load: unexpected error cells-unknown-prop at "$l5.hide"'
             - 'after the load: unexpected error cells-unknown-prop at "$l6[1].hidden"'
             - 'after the load: unexpected error cells-unknown-prop at "$l6[2].hidden"'
             - 'after the load: unexpected error cells-unknown-prop at "$l7[1].hidden"'
             - 'after the load: unexpected error cells-unknown-prop at "$l7[2].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l7.hide"'
             - 'after the load: unexpected error cells-unsupported at "<vectorList name=\"l8\"><vector hide>(1,2)</vector><vector>('
-            - 'after the load: unexpected error cells-unknown-prop at "$l8[1].hide"'
             - 'after the load: unexpected error cells-unknown-prop at "$l8[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l8[2].hide"'
             - 'after the load: unexpected error cells-unknown-prop at "$l8[2].hidden"'
 ```
 
@@ -7581,7 +7542,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-path-too-deep at "$l10[2].hidden"'
             - 'after the load: unexpected error cells-list-of-lists at "<group><number hide>1</number><number>2</number></group>"'
             - 'after the load: unexpected error cells-bad-index at "$l11[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l11[1].hide"'
             - 'after the load: unexpected error cells-unknown-prop at "$l11[1].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l11[2].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l11[2].hidden"'
@@ -7695,7 +7655,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$s[3].hidden"'
             - 'after the load: unexpected error cells-unknown-prop at "$s[1].value"'
             - 'after the load: unexpected error cells-unknown-prop at "$s[2].text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[3].latex"'
             - 'after the load: unexpected error cells-path-too-deep at "$s[4].hidden"'
             - 'after the load: unexpected error cells-unknown-prop at "$sh[1].hidden"'
             - 'after the load: unexpected error cells-unknown-prop at "$sh[2].hidden"'
@@ -7705,7 +7664,6 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$s[3].hidden"'
             - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$s[1].value"'
             - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$s[2].text"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$s[3].latex"'
             - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[4].hidden"'
             - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$sh[1].hidden"'
             - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$sh[2].hidden"'
