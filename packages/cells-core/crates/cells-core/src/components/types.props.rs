@@ -1211,7 +1211,13 @@ impl ComponentType {
                 ("nextControlPoints", ListOf(Point)),
             ],
             PointListEntry => &[],
-            ClampFunction | WrapFunctionPeriodic | PiecewiseFunction => &[],
+            PiecewiseFunction => &[],
+            // How its function evaluates, as a `<function>`'s (#2866).
+            ClampFunction | WrapFunctionPeriodic => &[
+                ("symbolic", Is(Boolean)),
+                ("numInputs", Is(Integer)),
+                ("numOutputs", Is(Integer)),
+            ],
             // A field's function and lattice (ADR 0092).
             SlopeField | VectorField => &[
                 ("haveFunction", Is(Boolean)),
