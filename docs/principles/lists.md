@@ -608,8 +608,6 @@ expectedFailures:
         ref: "#3015, #3847"
         reason: "a reference to a collect, and a repeat over one, are refused, so its entries can't be typed into"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
             - "after step 1 (typeMath): Error"
 ```
 
@@ -3032,8 +3030,6 @@ expectedFailures:
         reason: "the warning is at the whole tag, and a group of several in a math is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "asList"'
-            - 'after the load: unexpected warning doenet-w0108 at "<group name=\"l\" asList><number hide>1</number><number>2</'
             - 'after the load: unexpected error cells-no-default-prop at "<math>$l</math>"'
 ```
 
@@ -7219,21 +7215,10 @@ expectedFailures:
         reason: "an entry has no hidden, a reference to a collect is refused, and a reference to a sort or copy of a list shows the hidden entry"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l13[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l13[2].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l13.hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l14[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l14[1].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l14[2].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l14[2].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l14.hide"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$l15"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l15[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l15[2].hidden"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>($l15)</math>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$l16"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l16[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l16[2].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[1].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[2].hide"'
