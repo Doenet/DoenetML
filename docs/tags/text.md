@@ -390,13 +390,6 @@ expect:
         - { ref: $t.positionFromAnchor, value: left }
         - { ref: $t.draggable, value: true }
         - { ref: $k.draggable, value: false }
-expectedFailures:
-    cells:
-        ref: "#3579"
-        reason: "a text's anchor, positionFromAnchor and draggable have no value"
-        fails:
-            - "after the load: $t.draggable is"
-            - "after the load: $k.draggable is"
 ```
 
 ```yaml case
