@@ -2482,7 +2482,9 @@ impl<'a> SourceReader<'a> {
         drop(path);
         // The interface name a path ends at is read through a stand-in of
         // its type: one none can be made for is refused here.
-        self.iface_stand_in(&steps)?;
+        if prop.is_none() {
+            self.iface_stand_in(&steps)?;
+        }
         // A `$mi` in a `<when>` that names an input stands for the answer's
         // submitted copy of it (`Settled::submitted`), a fact outlining
         // settled: the path planned to the input is planned to the copy,

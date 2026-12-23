@@ -521,6 +521,7 @@ pub(super) const fn definition(
             internal: false,
             owned: false,
             owner_reads_hide: false,
+            passes_disabled: false,
             not_extendable: false,
             located: false,
             style_scope: false,
@@ -541,6 +542,7 @@ pub(super) const fn definition(
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             shows_rounded_digits: false,
+            evaluated_numerically: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
@@ -612,7 +614,7 @@ impl ComponentDef {
     /// Whether its table ends with `disabled` (ADR 0122): what a reader
     /// works, and a container, which passes it on.
     pub(super) const fn has_disabled(&self) -> bool {
-        self.flags.worked || self.flags.container
+        self.flags.worked || self.flags.container || self.flags.passes_disabled
     }
     pub(super) const fn symbolic(mut self) -> Self {
         self.flags.symbolic = true;
@@ -845,6 +847,10 @@ impl ComponentDef {
         self.flags.style_scope = true;
         self
     }
+    pub(super) const fn passes_disabled(mut self) -> Self {
+        self.flags.passes_disabled = true;
+        self
+    }
     pub(super) const fn owner_reads_hide(mut self) -> Self {
         self.flags.owner_reads_hide = true;
         self
@@ -886,6 +892,12 @@ impl ComponentDef {
     /// It shows 14 digits by default ([`super::Flags::shows_rounded_digits`]).
     pub(super) const fn shows_rounded_digits(mut self) -> Self {
         self.flags.shows_rounded_digits = true;
+        self
+    }
+
+    /// An evaluation of it is a number ([`super::Flags::evaluated_numerically`]).
+    pub(super) const fn evaluated_numerically(mut self) -> Self {
+        self.flags.evaluated_numerically = true;
         self
     }
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).

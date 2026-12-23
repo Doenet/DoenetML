@@ -1647,6 +1647,18 @@ impl Engine {
                 _ => f64::NAN,
             };
         }
+        // A piecewise function's cases (ADR 0104): the formula of the row
+        // whose condition holds at `var`, NaN where none does, as a
+        // function outside its domain is.
+        if let Ok(row) = super::piecewise::chosen(&self.exprs[h.index()], var) {
+            return match row {
+                Some(formula) => {
+                    let formula = self.push(formula.clone());
+                    self.evaluate(formula, var)
+                }
+                None => f64::NAN,
+            };
+        }
         let e = &self.exprs[h.index()];
         // A number cannot hold a blank: one computed from it is missing
         // (VALUES-2.3, ADR 0046).

@@ -1473,6 +1473,11 @@ pub struct Flags {
     /// vectors, `hiddenControls`), not a setting that hides nothing (a
     /// point's constraint, ADR 0133).
     pub owner_reads_hide: bool,
+    /// What it makes reads its `disabled`, as what is in a container
+    /// reads the container's (INHERITANCE-1.4): a repeat's iterations, a
+    /// conditional content's case, as the current core's replacements
+    /// read their composite's. It has `disabled` (ADR 0122).
+    pub passes_disabled: bool,
     /// Cannot be extended: an `extend` of one is refused. A choice's interface
     /// names are referenced instead.
     pub not_extendable: bool,
@@ -1547,6 +1552,11 @@ pub struct Flags {
     /// so what it rounds to can be seen: a `<round>` (the current core's
     /// `displayDigitsDefault: 14`).
     pub shows_rounded_digits: bool,
+    /// An evaluation of it at an input (`$$f(2)`, `<evaluate>`) is a
+    /// number, never its formula with the input put in: a
+    /// `<piecewiseFunction>`, evaluated numerically as the current core's
+    /// (`symbolic` false).
+    pub evaluated_numerically: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).
