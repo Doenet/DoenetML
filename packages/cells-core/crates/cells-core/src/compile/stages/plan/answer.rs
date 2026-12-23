@@ -2948,9 +2948,30 @@ impl<'a> Planning<'a> {
         let response = input_type.response().expect("an answer's input");
         self.response_kinds.push((t, r, response));
         let math = matches!(response, ResponseKind::Math(_));
+        // A choice input beside other inputs (#4604): its response the
+        // text of the choice chosen, or of those chosen, joined by commas,
+        // as the current core records a choice input's response.
+        let choice_text = matches!(response, ResponseKind::Index(_))
+            .then(|| {
+                let multiple = self
+                    .rd
+                    .static_target(&self.ar, t, p)
+                    .and_then(|(rt, x)| self.parsed.record_ref(rt, x))
+                    .is_some_and(choice_input::selects_multiple);
+                let name = if multiple {
+                    "responseValues"
+                } else {
+                    "responseValue"
+                };
+                // Private: read by position.
+                input_type
+                    .prop_index(name)
+                    .map(|pi| PropSel::At(PropAt::Position(pi)))
+            })
+            .flatten();
         live.prop = Some(RefProp::of(
             input_type,
-            PropSel::At(PropAt::Position(response.prop())),
+            choice_text.unwrap_or(PropSel::At(PropAt::Position(response.prop()))),
         ));
         let live = Source::reference(self.ar.push_ref(live));
         let submitted_port = response::Props::PORTS.submitted;
@@ -2959,7 +2980,7 @@ impl<'a> Planning<'a> {
                 Source::Leaf(Leaf::given_math(None)),
                 Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![submitted_port]),
             )
-        } else if matches!(response, ResponseKind::Text(_)) {
+        } else if matches!(response, ResponseKind::Text(_)) || choice_text.is_some() {
             // A `<textInput>`'s submitted text (VALUES-1.4).
             (
                 Source::Leaf(Leaf::GivenText(None)),
