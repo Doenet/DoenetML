@@ -210,4 +210,11 @@ spec! {
         doenet r#"<list name="l" unordered>1 2</list><list name="l2" extend="$l"/>"#;
         expect { "l.unordered" = 1, "l2.unordered" = 1 }
     }
+
+    // A label written in a list of texts is an entry, its text, as in a
+    // `<text>` (#3163).
+    case "a label in a list of texts is its text" {
+        doenet r#"<list name="l" type="text"><label>hi</label> x</list>"#;
+        expect { "l.numItems" = 2, "l.text" = "hi, x" }
+    }
 }
