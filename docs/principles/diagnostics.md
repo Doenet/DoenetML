@@ -1765,6 +1765,26 @@ expectedFailures:
             - "after step 5 (click): Error: no click for a <_error>"
 ```
 
+```yaml case
+name: a type mix in a case not shown is a warning at load
+principle: VALUES-1.4
+doenetML: |
+    <setup><boolean name="b">true</boolean><number name="n">2</number></setup>
+    <conditionalContent><case condition="false"><math>$b + 1</math><boolean>$n</boolean></case></conditionalContent><p>end</p>
+expect:
+    shows: 'end'
+    diagnostics:
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$n' }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole tag or attribute"
+        fails:
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$n</boolean>"'
+```
+
 ---
 
 ## What a diagnostic says, and where

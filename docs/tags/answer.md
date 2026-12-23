@@ -4652,6 +4652,76 @@ expectedFailures:
             - "after step 2 (submit): shows"
 ```
 
+```yaml case
+name: an entry left blank in a tuple, set, vector or interval matches nothing, and the others earn their part
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="p1"/><mathInput name="p2"/><mathInput name="q"/>
+    <setup><math name="iv" createIntervals>($p1, $p2]</math></setup>
+    <answer name="t"><award matchPartial><when>$q = (1, 2)</when></award></answer>
+    <answer name="b"><award matchPartial><when>($p1, $p2) = (1, 2)</when></award></answer>
+    <answer name="s"><award matchPartial><when>{$p1, $p2} = {1, 2}</when></award></answer>
+    <answer name="v"><award matchPartial><when>⟨$p1, $p2⟩ = ⟨1, 2⟩</when></award></answer>
+    <answer name="i"><award matchPartial><when>$iv = (1, 2]</when></award></answer>
+    <p name="c">$t.creditAchieved $b.creditAchieved $s.creditAchieved $v.creditAchieved $i.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0 0 0 0 0" }] }
+steps:
+    - { do: typeMath, name: p1, value: "1", expect: {} }
+    - { do: typeMath, name: q, value: "(1,)", expect: {} }
+    - { do: submit, name: t, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: s, expect: {} }
+    - { do: submit, name: v, expect: {} }
+    - { do: submit, name: i, expect: { showsOf: [{ name: c, shows: "0.5 0.5 0.5 0.5 0.5" }] } }
+```
+
+```yaml case
+name: an entry left blank in a matrix matches nothing, and the others earn their part
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="p1"/><mathInput name="p2"/>
+    <setup><matrix name="mx"><row><math>$p1</math><math>$p2</math></row></matrix>
+      <matrix name="m12"><row><math>1</math><math>2</math></row></matrix></setup>
+    <answer name="m"><award matchPartial><when>$mx = $m12</when></award></answer>
+    <p name="c">$m.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0" }] }
+steps:
+    - { do: typeMath, name: p1, value: "1", expect: {} }
+    - { do: submit, name: m, expect: { showsOf: [{ name: c, shows: "0.5" }] } }
+    - { do: typeMath, name: p2, value: "2", expect: {} }
+    - { do: submit, name: m, expect: { showsOf: [{ name: c, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#4496"
+        reason: "a response that is a matrix of one row is saved again as a row, not a matrix, after a reload"
+        fails:
+            - "after a save and reload: it saves"
+```
+
+```yaml case
+name: an entry left blank in a list of inputs matches nothing, and the others earn their part
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="p1"/><mathInput name="p2"/>
+    <answer name="l"><award matchPartial><when><list type="math">$p1 $p2</list> = <list type="math">1 2</list></when></award></answer>
+    <p name="c">$l.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0" }] }
+steps:
+    - { do: typeMath, name: p1, value: "1", expect: {} }
+    - { do: submit, name: l, expect: { showsOf: [{ name: c, shows: "0.5" }] } }
+    - { do: typeMath, name: p2, value: "2", expect: {} }
+    - { do: submit, name: l, expect: { showsOf: [{ name: c, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#3536"
+        reason: "a list in a <when> is refused"
+        fails:
+            - "after the load: c shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"l\"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer name=\"l\"'
+            - "after step 2 (submit): Error"
+```
+
 ### answer.reading-settings: `splitSymbols` and `parseScientificNotation` say how an answer reads its text
 
 **Statement.** An answer's `splitSymbols` and `parseScientificNotation` say how the text written in

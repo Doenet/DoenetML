@@ -2067,6 +2067,29 @@ expectedFailures:
       - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$col.'
 ```
 
+```yaml case
+name: an index after a property of a list, or after its value, names nothing, as the property alone does
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><list name="pl" type="point">(1,2) (3,4)</list><list name="l" type="math">1 2</list><list name="tl" type="math">(1,2) (3,4)</list></setup>
+    <p name="p1">$pl.coords[1]|$pl.xs[1]|$l.value[2]|$pl.value[2].x|$tl.value[2][1]|$pl.value[2][1][1]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧' }
+    diagnostics:
+        - { level: error, marks: '$pl.coords[1]' }
+        - { level: error, marks: '$pl.xs[1]' }
+        - { level: error, marks: '$l.value[2]' }
+        - { level: error, marks: '$pl.value[2].x' }
+        - { level: error, marks: '$tl.value[2][1]' }
+        - { level: error, marks: '$pl.value[2][1][1]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - "after the load: p1 shows"
+```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
 
@@ -2516,6 +2539,27 @@ expectedFailures:
             - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<group extend=\"$a\" name=\"a1\"/>"'
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<group extend=\"$a\" name=\"a1\"/>"'
+```
+
+```yaml case
+name: an index after a group holding one number is an index into the number, an error reported once
+principle: NAMES-1.3
+doenetML: |
+    <setup><group name="g"><math>5</math></group></setup>
+    <p name="p1">$g[2]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: '⟦⟧' }
+    diagnostics:
+        - { level: error, marks: '$g[2]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - "after the load: p1 shows"
+            - 'after the load: no error at "$g[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$g[2]"'
 ```
 
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
@@ -5625,6 +5669,23 @@ expectedFailures:
       - "after the load: $E4.fixed is"
 ```
 
+```yaml case
+name: a point with a label and a style, named by an index in another list of points, is read there as the point
+doenetML: |
+    <setup><list type="point" name="pts"><point styleNumber="3"><label>A</label>(1,2)</point> (3,4)</list><list type="point" name="pl">(0,0) $pts[$i]</list></setup><mathInput name="i" prefill="1"/><p>$pts[$i]|$pl|$pl[2].coords</p>
+expect: { shows: "[1] (1,2)|(0,0), (1,2)|(1,2)" }
+steps:
+    - { do: typeMath, name: i, value: "2", expect: { shows: "[2] (3,4)|(0,0), (3,4)|(3,4)" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to an entry of a list of points at an index from an input is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "$pts[$i]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$pts[$i]"'
+```
 
 ### LISTS-2.6: a list entry is a target as the component it came from is
 
