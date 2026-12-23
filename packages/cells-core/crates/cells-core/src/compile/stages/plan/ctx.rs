@@ -1254,7 +1254,9 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The element's content read as math: its one element child's value
     /// when that is all it holds, else its text and references as math
-    /// text. None when it holds nothing, or what it holds is no math.
+    /// text. None when it holds nothing, what it holds is no math, or it
+    /// is one reference to a text, which a cell draws and no math reads
+    /// (`$ci.choiceTexts`, CORE-REQUESTS row 121).
     pub(crate) fn content_math(&mut self, nodes: &[NodeId]) -> Option<ExprId> {
         let children = self.elem().children.clone();
         let mut elems = children.iter().filter_map(|c| match c {
@@ -1264,12 +1266,12 @@ impl<'a> PlanCtx<'_, 'a> {
         // White space around the one element is no content (a cell's
         // `<mathInput/>` on a line of its own).
         let d = self.p.rd.dast;
-        let content = children
+        let content: Vec<&Child> = children
             .iter()
             .filter(|c| !matches!(c, Child::Text(s) if d.strings.get(*s).trim().is_empty()))
-            .count();
+            .collect();
         if let (Some(k), None) = (elems.next(), elems.next())
-            && content == 1
+            && content.len() == 1
         {
             let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
             ty.def().default_prop?;
@@ -1287,6 +1289,24 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let scope = self.scope_for(nodes);
+        if let [Child::Macro(id)] = content[..] {
+            let (t, node) = (self.t, self.p.rd.ref_children(self.t)[id.index()].node);
+            // Planned to read its type only, and let go.
+            let n = self.p.ar.refs.len();
+            let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node).ok()?;
+            // A text, or a list of texts, by the type its path gives.
+            let text = match self.p.rd.ref_type(&self.p.ar, t, p) {
+                crate::compile::read::Typed::Is(crate::components::PropType::ListOf(ty)) => {
+                    crate::components::PropType::Is(ty).value_kind() == Some(ValueKind::Text)
+                }
+                crate::compile::read::Typed::Is(ty) => ty.value_kind() == Some(ValueKind::Text),
+                _ => false,
+            };
+            self.p.ar.truncate_refs(n);
+            if text {
+                return None;
+            }
+        }
         self.p
             .rd
             .plan_math(&mut self.p.ar, self.t, scope, nodes)

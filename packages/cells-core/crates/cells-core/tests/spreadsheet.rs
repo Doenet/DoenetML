@@ -180,3 +180,27 @@ fn a_cell_extends_a_place_by_its_address() {
     assert_eq!(type_at(&mut doc, "s", 0, 2, "z"), 0);
     assert_eq!(shown(&doc, "p"), "x6 h z");
 }
+
+/// A cell, in a tabular or alone, draws what it holds, a list of texts
+/// too: its math is not made of a text (CORE-REQUESTS row 121, as the
+/// current core's `renderCommas` test).
+#[test]
+fn a_cell_holding_a_list_of_texts_draws_them() {
+    let doc = load(
+        r#"<choiceInput name="ci"><choice>yes</choice><choice>no</choice><choice>maybe</choice></choiceInput>
+        <cell name="c">$ci.choiceTexts</cell>
+        <tabular><row><cell name="d">$ci.choiceTexts</cell><cell name="e">2</cell></row></tabular>
+        <number name="n">$e.number+1</number>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    let shown = |p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(shown("c"), "yes, no, maybe");
+    assert_eq!(shown("d"), "yes, no, maybe");
+    assert_eq!(shown("n"), "3");
+}

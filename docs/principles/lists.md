@@ -1547,14 +1547,6 @@ expect:
         - { name: p2, shows: "false false false false false false" }
         - { name: p3, shows: "false false false false false" }
         - { name: p4, shows: "true true true true" }
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "a collection has no disabled"
-        fails:
-            - "after the load: p3 shows"
-            - 'after the load: unexpected error cells-banned at "$s.disabled"'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.disabled"'
 ```
 
 ```yaml case

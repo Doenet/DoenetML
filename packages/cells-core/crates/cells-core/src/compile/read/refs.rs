@@ -1092,7 +1092,8 @@ impl<'a> SourceReader<'a> {
                                 if self.outlined(cur_t).elems[e.index()]
                                     .component_type
                                     .prop_index(name)
-                                    .is_none() =>
+                                    .is_none()
+                                    && !crate::components::derived::of_every_type(name) =>
                             {
                                 Some(cid)
                             }

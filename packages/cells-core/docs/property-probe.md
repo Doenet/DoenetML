@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                         | count |   of | share |
 | --------------------------------------- | ----: | ---: | ----: |
 | tags probed                             |   266 |  266 |       |
-| properties missing                      |  2416 | 6372 |   38% |
+| properties missing                      |  2415 | 6372 |   38% |
 | … attribute echo                        |    99 |      |       |
-| … computed                              |  1380 |      |       |
+| … computed                              |  1379 |      |       |
 | … meta                                  |   645 |      |       |
 | … style                                 |   292 |      |       |
 | attributes refused                      |  1106 | 4829 |   23% |
-| property references failing otherwise   |    29 |      |       |
+| property references failing otherwise   |    22 |      |       |
 | attributes failing at the probe's value |    19 |      |       |
 
 Properties counted on the tags that take a name. 10 tags refuse `name`, so none of their 116 properties can be referenced: `attractTo`, `attractToConstraint`, `attractToGrid`, `bezierControls`, `constrainTo`, `constrainToGraph`, `constrainToGrid`, `constrainToInterior`, `constraintUnion`, `controlVectors`. Their attributes are probed unnamed.
@@ -38,7 +38,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `anyOrder`                       |           2/4 |    2 |     0 |    0 |        0 |           2/8 |
 | `argMax`                         |         33/50 |    4 |     3 |    2 |       24 |         13/29 |
 | `argMin`                         |         33/50 |    4 |     3 |    2 |       24 |         13/29 |
-| `aside`                          |         17/34 |    2 |     2 |    0 |       13 |         17/34 |
+| `aside`                          |         16/34 |    2 |     2 |    0 |       12 |         17/34 |
 | `atom`                           |         10/37 |    2 |     3 |    0 |        5 |          1/13 |
 | `attr`                           |           3/9 |    2 |     0 |    0 |        1 |           0/6 |
 | `attractTo`                      |       unnamed |    0 |     0 |    0 |        0 |           2/8 |
