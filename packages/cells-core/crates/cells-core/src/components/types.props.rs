@@ -1255,6 +1255,7 @@ impl ComponentType {
                 // Its points' control directions (a code, as `curveType`),
                 // control vectors and control points (ADR 0091).
                 ("vectorControlDirections", Code),
+                ("hiddenControls", ListOf(Boolean)),
                 ("previousControls", ListOf(Point)),
                 ("nextControls", ListOf(Point)),
                 ("previousControlPoints", ListOf(Point)),

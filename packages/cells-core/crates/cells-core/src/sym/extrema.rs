@@ -810,6 +810,12 @@ impl Engine {
         self.store(e)
     }
 
+    /// A list of points, a math cell (a curve's critical points).
+    pub(crate) fn points_value(&mut self, ps: &[(f64, f64)]) -> Handle {
+        let e = Expr::Seq(SeqKind::List, ps.iter().copied().map(point).collect());
+        self.store(e)
+    }
+
     /// The local extrema: the points of the lists `a` and `b` in order of
     /// their locations, as the current core sorts its minima and maxima
     /// together.
