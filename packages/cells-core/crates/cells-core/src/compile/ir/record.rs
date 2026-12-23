@@ -1126,7 +1126,7 @@ impl Reader<'_> {
             && decl
                 .groups
                 .iter()
-                .any(|g| g.types.contains(&ComponentType::Choice));
+                .any(|g| g.types.iter().any(|k| k.plays(Role::Choice)));
         let looked_through = orders_choices
             || ComponentType::from_tag(tag).is_some_and(|k| {
                 matches!(
