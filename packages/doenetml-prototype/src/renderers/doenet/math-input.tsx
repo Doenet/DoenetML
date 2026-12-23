@@ -121,13 +121,6 @@ export function latexToText(latex: string): string {
 }
 
 /**
- * Whether a math field is a box of a fraction or matrix input, which
- * provide it. A box enters text (`latexToText`) until the bridge enters a
- * box's LaTeX as typed, as it does a math input's (CORE-REQUESTS row 65).
- */
-export const MathBoxContext = React.createContext(false);
-
-/**
  * MathInput renders a MathQuill field for an expression. What is typed is
  * sent when the student commits it (on Enter or blur). As in `DoenetViewer`,
  * the field keeps what was typed; it shows the core's expression when that
@@ -144,7 +137,6 @@ export const MathBoxContext = React.createContext(false);
  */
 export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const send = useCoreAction("mathInput", node.data.id);
-    const inBox = React.useContext(MathBoxContext);
     const {
         text,
         latex,
@@ -250,10 +242,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         // what the slider can't take, #3972) or changes (a number rounded)
         // leaves its own value's LaTeX there: once the core has answered,
         // the field shows the core's value.
-        send("updateValue", inBox ? { text: latexToText(entered) } : {}).then(
-            () => setAnswered({ entered }),
-        );
-    }, [send, sendTyped, inBox]);
+        send("updateValue", {}).then(() => setAnswered({ entered }));
+    }, [send, sendTyped]);
 
     // The core's answer to an entry, decided on the render after the
     // action settled, so the core's view of it is in the props: taken, the
@@ -267,9 +257,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         awaiting.current = null;
         // The core has answered the typing before it too.
         sentTyped.current.clear();
-        if (rawFromCore === entered || (inBox && rawFromCore === fromCore)) {
-            // Taken: the field keeps the entry (a box's raw value is the
-            // core's LaTeX for the text it entered).
+        if (rawFromCore === entered) {
+            // Taken: the field keeps the entry.
             return;
         }
         agreed.current = fromCore;
