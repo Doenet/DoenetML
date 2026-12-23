@@ -1,3 +1,6 @@
-full by default, else its preset or the nearest to its width: cells 11 · essential 0 · constant 11 · instrs 0 · components 7
-its size is full by default, else the nearest to its width: cells 11 · essential 0 · constant 11 · instrs 0 · components 5
-a width that is no size is its default, with a warning: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
+full by default, else its preset or the nearest to its width: cells 132 · essential 111 · constant 15 · instrs 6 · components 7
+its size is full by default, else the nearest to its width: cells 93 · essential 74 · constant 15 · instrs 4 · components 5
+a width that is no size is its default, with a warning: cells 53 · essential 37 · constant 14 · instrs 2 · components 3
+a video starts initializing, at 0, with nothing watched: cells 54 · essential 37 · constant 15 · instrs 2 · components 3
+segments watched merge, and a fraction within the player's error is 1: cells 54 · essential 37 · constant 15 · instrs 2 · components 3
+a duration reported as 0 keeps the one known, and a new source clears what was watched: cells 54 · essential 37 · constant 15 · instrs 2 · components 3

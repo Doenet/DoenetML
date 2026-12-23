@@ -897,3 +897,23 @@ fn an_extended_hint_or_section_opens_on_its_own() {
         (1.0, 0.0)
     );
 }
+
+/// A bare `$c` of a collect shows copies of what it gathers, as the
+/// collect itself does (CORE-REQUESTS row 97): `Again: y, z.`.
+#[test]
+fn a_bare_reference_to_a_collect_shows_what_it_gathers() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<section name="s"><math>y</math><math>z</math></section><p name="a">Collected: <collect componentType="math" from="$s" name="c"/>.</p><p name="b">Again: $c.</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let text = |p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(text("a"), "Collected: y, z.");
+    assert_eq!(text("b"), "Again: y, z.");
+}

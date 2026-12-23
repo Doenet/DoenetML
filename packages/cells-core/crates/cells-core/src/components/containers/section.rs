@@ -423,6 +423,18 @@ pub(crate) fn unwritten_boxed(ctx: &PlanCtx<'_, '_>, tag: &str, on: bool) -> Res
     }
 }
 
+/// An `asList` on a division whose sections inside this core numbers
+/// among themselves, never as a list's items (an `<aside>`, a `<proof>`):
+/// off is accepted, on or a reference refused rather than ignored.
+pub(crate) fn refuse_as_list(as_list: Option<Option<bool>>, tag: &str) -> Result<()> {
+    match as_list {
+        None | Some(Some(false)) => Ok(()),
+        Some(_) => Err(Error::Unsupported(format!(
+            "'asList' on a <{tag}>: the sections inside it are not made the items of a list"
+        ))),
+    }
+}
+
 /// A text-valued join of `n` inputs with `sep` between them (ADR 0058).
 pub(super) fn join_with(n: usize, sep: Sep) -> OpSpec {
     OpSpec::Sym(SymKind::JoinWith {
