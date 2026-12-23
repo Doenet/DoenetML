@@ -249,6 +249,17 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("domainMinClosed", Is(C::Boolean)),
     ("domainMaxClosed", Is(C::Boolean)),
     ("minima", Is(C::Math)),
+    // A curve's analysis: lists of points, their counts, and how it is
+    // extrapolated, a text; whether each point's controls are hidden.
+    ("xCriticalPoints", Is(C::Math)),
+    ("yCriticalPoints", Is(C::Math)),
+    ("curvatureChangePoints", Is(C::Math)),
+    ("numXCriticalPoints", Is(C::Integer)),
+    ("numYCriticalPoints", Is(C::Integer)),
+    ("numCurvatureChangePoints", Is(C::Integer)),
+    ("extrapolateBackwardMode", Is(C::Text)),
+    ("extrapolateForwardMode", Is(C::Text)),
+    ("hiddenControls", ListOf(C::Boolean)),
     ("maxima", Is(C::Math)),
     ("extrema", Is(C::Math)),
     ("globalMinimum", Is(C::Math)),
@@ -1255,7 +1266,6 @@ impl ComponentType {
                 // Its points' control directions (a code, as `curveType`),
                 // control vectors and control points (ADR 0091).
                 ("vectorControlDirections", Code),
-                ("hiddenControls", ListOf(Boolean)),
                 ("previousControls", ListOf(Point)),
                 ("nextControls", ListOf(Point)),
                 ("previousControlPoints", ListOf(Point)),

@@ -835,7 +835,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, mut wires) = plan_curve(ctx, ComponentType::Curve)?;
     plan_analysis(ctx, &mut wiring, wires.spline.take());
-    for mode in [Props::PORTS.extrapolateBackwardMode, Props::PORTS.extrapolateForwardMode] {
+    for mode in [
+        Props::PORTS.extrapolateBackwardMode,
+        Props::PORTS.extrapolateForwardMode,
+    ] {
         let none = Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))));
         wiring.set_prop(mode, Wire::from(none));
     }
@@ -870,8 +873,18 @@ fn plan_analysis(
     let at = Props::PORTS;
     let mut spline = spline;
     let kinds = [
-        (at.xCriticalPoints, at.numXCriticalPoints, "xCriticalPoints", "numXCriticalPoints"),
-        (at.yCriticalPoints, at.numYCriticalPoints, "yCriticalPoints", "numYCriticalPoints"),
+        (
+            at.xCriticalPoints,
+            at.numXCriticalPoints,
+            "xCriticalPoints",
+            "numXCriticalPoints",
+        ),
+        (
+            at.yCriticalPoints,
+            at.numYCriticalPoints,
+            "yCriticalPoints",
+            "numYCriticalPoints",
+        ),
         (
             at.curvatureChangePoints,
             at.numCurvatureChangePoints,
@@ -902,7 +915,10 @@ fn plan_analysis(
             wiring.set_prop(list, Wire::own(points));
         }
         if reads_count {
-            wiring.set_prop(count, Wire::computed(OpSpec::Sym(SymKind::Count), vec![points]));
+            wiring.set_prop(
+                count,
+                Wire::computed(OpSpec::Sym(SymKind::Count), vec![points]),
+            );
         }
     }
 }
