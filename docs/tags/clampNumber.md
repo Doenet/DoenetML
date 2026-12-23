@@ -76,3 +76,42 @@ expectedFailures:
             - "after the load: $x1.isNumber is"
             - "after the load: $x2.isNumber is"
 ```
+
+## Bounds that can't work
+
+### clampNumber.impossible: a lowerValue above upperValue can't work
+
+**Statement.** When the DoenetML shows `lowerValue` above `upperValue`, a default included
+(`lowerValue="10"` alone is above the default upper bound 1), it is an error at load, at the
+clampNumber, with an error box in its place, as for a slider's `from` above `to`
+(slider.impossible): neither attribute alone is wrong. Equal bounds can work: the value is that
+bound.
+
+```yaml case
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-1.2]
+name: a lowerValue above upperValue, written or by default, is an error, with an error box in its place
+doenetML: <p>a|<clampNumber lowerValue="10" upperValue="0">5</clampNumber>|<clampNumber lowerValue="10">5</clampNumber>|<clampNumber upperValue="-1">5</clampNumber>|<clampNumber lowerValue="3" upperValue="3">5</clampNumber></p>
+expect:
+    shows: "a|⟦⟧|⟦⟧|⟦⟧|3"
+    diagnostics:
+        - { level: error, marks: <clampNumber lowerValue="10" upperValue="0">5</clampNumber> }
+        - { level: error, marks: <clampNumber lowerValue="10">5</clampNumber> }
+        - { level: error, marks: <clampNumber upperValue="-1">5</clampNumber> }
+expectedFailures:
+    js:
+        ref: "#4723"
+        reason: "no error; the value is the lower bound"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<clampNumber lowerValue=\"10\" upperValue=\"0\">5</clampNumber>"'
+            - 'after the load: no error at "<clampNumber lowerValue=\"10\">5</clampNumber>"'
+            - 'after the load: no error at "<clampNumber upperValue=\"-1\">5</clampNumber>"'
+    cells:
+        ref: "#4724"
+        reason: "no error; the value is the upper bound"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<clampNumber lowerValue=\"10\" upperValue=\"0\">5</clampNumber>"'
+            - 'after the load: no error at "<clampNumber lowerValue=\"10\">5</clampNumber>"'
+            - 'after the load: no error at "<clampNumber upperValue=\"-1\">5</clampNumber>"'
+```

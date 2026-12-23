@@ -4350,36 +4350,72 @@ expectedFailures:
 
 ```yaml case
 principle: INTERACTION-1.2
-name: a drag back through a floor, a ceil, a round and an abs, in a graph and in its extend, writes the snapped values
+name: a drag back through a floor, a ceil, a round and an abs, in a graph and in its extend, writes the snapped values, 0 for an abs asked for a negative value
 doenetML: |
-    <graph name="g"><point name="A" layer="1">(6.1,7.6)</point><point name="B">(<floor>$A.x</floor>, <ceil>$A.y</ceil>)</point><point name="C">(<abs>$B.y</abs>, <round>$A.x</round>)</point></graph><graph extend="$g" name="g2"/><p>$A $B $C</p>
-expect: { shows: "[graph: point, point, point][graph: point, point, point]( 6.1, 7.6 ) ( 6, 8 ) ( 8, 6 )" }
+    <graph name="g"><point name="A" layer="1">(6.1,7.6)</point><point name="B">(<floor>$A.x</floor>, <ceil>$A.y</ceil>)</point><point name="C">(<abs>$B.y</abs>, <round>$A.x</round>)</point></graph><graph extend="$g" name="g2"/><p>$A $B $C</p><p>$g2.A $g2.B $g2.C</p>
+expect: { shows: "[graph: point, point, point][graph: point, point, point]( 6.1, 7.6 ) ( 6, 8 ) ( 8, 6 ) ( 6.1, 7.6 ) ( 6, 8 ) ( 8, 6 )" }
 steps:
+    - do: drag
+      name: A
+      to: [-5.1, 0.3]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -5.1, 0.3 ) ( -6, 1 ) ( 1, -5 ) ( -5.1, 0.3 ) ( -6, 1 ) ( 1, -5 )" }
+    - do: drag
+      name: A
+      to: [-7.9, -5.8]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -7.9, -5.8 ) ( -8, -5 ) ( 5, -8 ) ( -7.9, -5.8 ) ( -8, -5 ) ( 5, -8 )" }
     - do: drag
       name: B
       to: [3.4, 8.6]
-      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 3, 9 ) ( 3, 9 ) ( 9, 3 )" }
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 3, 9 ) ( 3, 9 ) ( 9, 3 ) ( 3, 9 ) ( 3, 9 ) ( 9, 3 )" }
+    - do: drag
+      name: B
+      to: [7.7, -4.4]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 7, -4 ) ( 7, -4 ) ( 4, 7 ) ( 7, -4 ) ( 7, -4 ) ( 4, 7 )" }
     - do: drag
       name: C
       to: [9.4, -1.3]
-      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -1, 10 ) ( -1, 10 ) ( 10, -1 )" }
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -1, 10 ) ( -1, 10 ) ( 10, -1 ) ( -1, 10 ) ( -1, 10 ) ( 10, -1 )" }
+    - do: drag
+      name: C
+      to: [-8.9, -4.6]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -5, 0 ) ( -5, 0 ) ( 0, -5 ) ( -5, 0 ) ( -5, 0 ) ( 0, -5 )" }
+    - do: drag
+      name: g2.A
+      to: [6.8, 3.7]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 6.8, 3.7 ) ( 6, 4 ) ( 4, 7 ) ( 6.8, 3.7 ) ( 6, 4 ) ( 4, 7 )" }
+    - do: drag
+      name: g2.A
+      to: [1.2, -1.4]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 1.2, -1.4 ) ( 1, -1 ) ( 1, 1 ) ( 1.2, -1.4 ) ( 1, -1 ) ( 1, 1 )" }
+    - do: drag
+      name: g2.B
+      to: [-6.6, 3.2]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -7, 4 ) ( -7, 4 ) ( 4, -7 ) ( -7, 4 ) ( -7, 4 ) ( 4, -7 )" }
     - do: drag
       name: g2.B
       to: [-4.3, -8.9]
-      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -5, -8 ) ( -5, -8 ) ( 8, -5 )" }
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -5, -8 ) ( -5, -8 ) ( 8, -5 ) ( -5, -8 ) ( -5, -8 ) ( 8, -5 )" }
     - do: drag
       name: g2.C
       to: [6.4, 2.3]
-      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 2, 7 ) ( 2, 7 ) ( 7, 2 )" }
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 2, 7 ) ( 2, 7 ) ( 7, 2 ) ( 2, 7 ) ( 2, 7 ) ( 7, 2 )" }
+    - do: drag
+      name: g2.C
+      to: [-5.6, 7.8]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 8, 0 ) ( 8, 0 ) ( 0, 8 ) ( 8, 0 ) ( 8, 0 ) ( 0, 8 )" }
 expectedFailures:
     js:
         ref: "#3220"
         reason: "the value dragged is written to A, not the snapped value"
         fails:
-            - "after step 1 (drag): shows"
-            - "after step 2 (drag): shows"
             - "after step 3 (drag): shows"
             - "after step 4 (drag): shows"
+            - "after step 5 (drag): shows"
+            - "after step 6 (drag): shows"
+            - "after step 9 (drag): shows"
+            - "after step 10 (drag): shows"
+            - "after step 11 (drag): shows"
+            - "after step 12 (drag): shows"
 ```
 
 ```yaml case

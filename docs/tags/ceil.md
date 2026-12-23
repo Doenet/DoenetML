@@ -13,7 +13,11 @@ to each entry (LISTS-1.9); a blank is kept as a part of a math (VALUES-2.3).
 
 **Statement.** A ceil of a value with a numerical value is the smallest whole number not below it, an exact number or not
 (`sqrt(2)`, `pi`). A math with no numerical value stays an expression, shown with the ceil's
-brackets, a blank in it included.
+brackets, a blank in it included. A value that floating-point roundoff leaves just short of, or
+just past, a whole number counts as that whole number, as a sequence's count does (CHOICES-2.5):
+the ceil of `-6999.999999999999` is -7000. A value further from a whole number than roundoff is
+not moved: the ceil of `3.9999999999` is 4. How much error is allowed for where a
+calculation has magnified it isn't stated.
 
 ```yaml case
 name: the smallest whole number not below it
@@ -31,4 +35,11 @@ expect: { shows: "\\lceil x \\rceil \\lceil ＿ \\rceil" }
 name: the ceil of a quotient of a ceil and a floor, and an extend
 doenetML: <setup><floor name="f1">55.3252326</floor><ceil name="c1">log(31)</ceil></setup><p><ceil name="c2">$c1/$f1</ceil> <ceil extend="$c2"/> <ceil>-3.2y</ceil></p>
 expect: { shows: "1 1 \\lceil -3.2 y \\rceil" }
+```
+
+```yaml case
+principle: CHOICES-2.5
+name: a value within roundoff of a whole number counts as it, and one further away doesn't
+doenetML: <p><ceil>-6999.999999999999</ceil>|<ceil>4.000000000000001</ceil>|<ceil>0.29*100</ceil>|<ceil>3.9999999999</ceil></p>
+expect: { shows: "-7000|4|29|4" }
 ```

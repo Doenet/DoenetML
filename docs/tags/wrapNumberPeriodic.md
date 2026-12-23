@@ -15,7 +15,8 @@ to each entry (LISTS-1.9); a change back through it writes the wrapped value (IN
 the distance from `lowerValue` to `upperValue`, so that it lies from `lowerValue`, included, up to
 `upperValue`, not included; the bounds are `0` and `1` when not written. A value with no numerical
 value is `NaN`.
-The result is a number, so `isNumber` is `true`, except for `NaN` (math.number).
+The result is a number, so `isNumber` is `true`, except for `NaN` (math.number), and it is shown
+as a number is (number.display): `55.3` shows `0.3`.
 
 ```yaml case
 name: with the bounds 0 and 1
@@ -31,6 +32,19 @@ expectedFailures:
         reason: "a wrapNumberPeriodic has no isNumber"
         fails:
             - "after the load: $d.isNumber is"
+```
+
+```yaml case
+principle: number.display
+name: shown as a number is, with the default rounding
+doenetML: <p><wrapNumberPeriodic>55.3</wrapNumberPeriodic> <wrapNumberPeriodic lowerValue="10" upperValue="40">55.3</wrapNumberPeriodic></p>
+expect: { shows: "0.3 25.3" }
+expectedFailures:
+    cells:
+        ref: "#4233"
+        reason: "the result shows every digit"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

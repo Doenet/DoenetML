@@ -10,8 +10,9 @@ check it, run on the JavaScript core and the cells core.
 
 **Statement.** A convertSetToList of a set is a list of the set's elements, each once, in the
 order they are first written: `{1,2,3,2,1}` is `1, 2, 3`. A value that isn't a set, such as a
-tuple, is kept as it is. A set whose elements come from references to values written later in the
-document is converted as its elements resolve.
+tuple, is kept as it is. `{}`, the empty set (LISTS-2.9), has no elements, so it is an empty list,
+which shows nothing (LISTS-1.7). A set whose elements come from references to values written later
+in the document is converted as its elements resolve.
 
 ```yaml case
 principle: REFERENCES-2.4
@@ -36,4 +37,56 @@ doenetML: |
 expect:
     showsOf:
         - { name: p1, shows: "7, 3, -4|7, 3, -4" }
+```
+
+```yaml case
+principle: LISTS-2.9
+name: the empty set is an empty list, which shows nothing
+doenetML: <p>[<convertSetToList name="c">{}</convertSetToList>] [<convertSetToList extend="$c"/>]</p>
+expect: { shows: "[] []" }
+expectedFailures:
+    cells:
+        ref: "#4705"
+        reason: "a written {} is a set holding a blank, so the list is a blank"
+        fails:
+            - "after the load: shows"
+```
+
+### convertSetToList.unordered: the list compares in any order
+
+**Statement.** A convertSetToList is as a `<list unordered>` holding the set's elements: the tag
+sets `unordered` itself, and takes no such attribute. So wherever a `<list unordered>` compares
+in any order, so does it: in a `<boolean>` and as an answer's award (ANSWERS-1.8). It is still
+shown in the order its elements are first written.
+
+```yaml case
+name: in a boolean, a converted set equals a list of its elements in any order
+doenetML: <p><convertSetToList name="c">{1,2,3}</convertSetToList>|<boolean>$c = <list>3 2 1</list></boolean>|<boolean>$c = <list>1 2 3</list></boolean>|<boolean>$c = <list>1 2 4</list></boolean>|<boolean>$c = <list>3 2</list></boolean></p>
+expect: { shows: "1, 2, 3|true|true|false|false" }
+expectedFailures:
+    cells:
+        ref: "#4722"
+        reason: "the converted set is compared in order"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: ANSWERS-1.8
+name: as an answer's award, a converted set takes its elements in any order
+doenetML: <answer name="a"><mathInput name="mi" list/><award><convertSetToList>{1,2,3}</convertSetToList></award></answer><answer name="b"><mathInput name="mj" list/><award><convertSetToList>{1,2,3}</convertSetToList></award></answer><p>$a.creditAchieved $b.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - { do: typeMath, name: mi, value: "3, 2, 1", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: typeMath, name: mj, value: "3, 2, 4", expect: {} }
+    - do: submit
+      name: b
+      expect: { shows: "[answer] [answer] 1 0" }
+expectedFailures:
+    cells:
+        ref: "#4722"
+        reason: "the converted set is compared in order"
+        fails:
+            - "after step 4 (submit): shows"
 ```
