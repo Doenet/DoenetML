@@ -1252,7 +1252,9 @@ impl<'a> SourceReader<'a> {
                     && let Some(sheet) =
                         crate::components::containers::spreadsheet::placement::Sheet::of(sheet_ty)
                     && sheet_ty.prop_index(name).is_none()
-                    && let Some(address) = GridAddress::of(name)
+                    && let Some((address, evaluated)) = GridAddress::of(name)
+                        .map(|a| (a, false))
+                        .or_else(|| GridAddress::evaluated(name).map(|a| (a, true)))
                 {
                     let mut indices = Vec::new();
                     for expr in d.part_indices(part) {
@@ -1263,8 +1265,11 @@ impl<'a> SourceReader<'a> {
                     // A whole row, column, range or grid, where a copy
                     // reads it as cells: the reference ends at the grid,
                     // and the copy reads the address from it.
-                    let whole =
-                        placed.is_none() && ar.whole_grid && unindexed && i + 1 == parts.len();
+                    let whole = placed.is_none()
+                        && !evaluated
+                        && ar.whole_grid
+                        && unindexed
+                        && i + 1 == parts.len();
                     if placed.is_none() && !whole {
                         return Err(Error::Unsupported(format!(
                             "'${display}': a spreadsheet's whole row, column or range"
@@ -1336,6 +1341,34 @@ impl<'a> SourceReader<'a> {
                     steps.push(Step::Elem(item));
                     cur_t = cols;
                     at = At::Elem(item);
+                    // An evaluated cell (#2970): the place's text once its
+                    // formula is computed, its `text`, or that as a number.
+                    if evaluated {
+                        let place_ty = self.outlined(cols).elems[item.index()].component_type;
+                        let field = match names.get(i + 1).map(|&n| d.strings.get(n).trim()) {
+                            None => "evaluated",
+                            Some(f) if f.eq_ignore_ascii_case("text") => "evaluated",
+                            Some(f) if f.eq_ignore_ascii_case("number") => "evaluatedNumber",
+                            Some(_) => {
+                                return Err(Error::Unsupported(format!(
+                                    "'${display}': an evaluated cell's property other than its text or number"
+                                )));
+                            }
+                        };
+                        if parts.len() > i + 2
+                            || parts
+                                .get(i + 1)
+                                .is_some_and(|&p| d.part_indices(p).next().is_some())
+                        {
+                            return Err(Error::Unsupported(format!(
+                                "'${display}': more after an evaluated cell's text or number"
+                            )));
+                        }
+                        prop = Some(RefProp::named(place_ty, field).ok_or_else(|| {
+                            Error::Internal("a spreadsheet's place has its evaluated text".into())
+                        })?);
+                        break;
+                    }
                     continue;
                 }
                 let choice_here = match at {
@@ -3973,6 +4006,16 @@ impl SourceReader<'_> {
 }
 
 impl GridAddress {
+    /// The address `name` spells after `evaluated` (`evaluatedCellB1`,
+    /// `evaluatedRows`), a place once its formula is computed (#2970); a
+    /// whole row, column or range is no evaluated cell yet.
+    fn evaluated(name: &str) -> Option<GridAddress> {
+        let rest = name
+            .get(9..)
+            .filter(|_| name[..9].eq_ignore_ascii_case("evaluated"))?;
+        GridAddress::of(rest)
+    }
+
     /// The address `name` spells, in any case; none for any other name.
     fn of(name: &str) -> Option<GridAddress> {
         let lower = name.to_ascii_lowercase();
