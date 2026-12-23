@@ -2295,13 +2295,18 @@ impl<'a> SourceReader<'a> {
                 }
                 // `$l[k].hide`: a property of an entry the author wrote as
                 // a component, at a literal place among the list's
-                // children, is that component's (LISTS-1.5).
+                // children, is that component's (LISTS-1.5); and `$l[k]`
+                // alone, of one that writes its `hide`, a reference to it,
+                // hidden while it is (#2982).
                 if prop.is_none()
-                    && i + 1 < parts.len()
                     && let Some(kids) = self.authored_entries(cur_t, e)
                     && let Some(k) = self
                         .plan_index(ar, t, scope, expr, display)?
                         .entry_in(kids.len())
+                    && (i + 1 < parts.len() || {
+                        let node = self.outlined(cur_t).elems[kids[k - 1].index()].node;
+                        node != NodeId::NONE && self.dast.attr_peek(node, "hide").is_some()
+                    })
                 {
                     steps.push(Step::Elem(kids[k - 1]));
                     at = At::Elem(kids[k - 1]);

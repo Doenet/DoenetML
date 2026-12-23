@@ -91,4 +91,14 @@ spec! {
         request { "ti.value" = "c.png" }
         expect { "i.source" = "c.png" }
     }
+
+    // Its licenses' names and URLs, side by side, as `Image.js` derives
+    // them: of the codes, else of `licenseName` (#2866).
+    case "its licenseNames and licenseUrls" {
+        doenet r#"<image decorative name="a" source="x.png" licenseCodes="cc-by mit" licenseVersion="3.0" asFileName="f.png" mimeType="image/png"/>
+                  <image decorative name="b" source="y.png" licenseName="Mine"/>
+                  <text name="t">$a.licenseNames|$a.licenseUrls|$b.licenseNames|[$b.licenseUrls]|$a.asFileName</text>"#;
+        expect { "t.value" = "Creative Commons Attribution, MIT License|https://creativecommons.org/licenses/by/3.0/, https://opensource.org/license/mit|Mine|[]|f.png" }
+        diagnostics []
+    }
 }

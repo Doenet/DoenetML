@@ -59,11 +59,6 @@ expectedFailures:
         reason: "a count of no items is a blank"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4192"
-        reason: "a count of no items is NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
