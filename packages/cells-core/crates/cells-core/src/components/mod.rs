@@ -2220,7 +2220,10 @@ mod tests {
         // a spreadsheet, whose cells a reader types into (ADR 0133).
         // `last_child_written` finds a graph's `<xLabel>` and `<yLabel>`
         // children, one type told apart by its tag (#3000).
-        const PLAN_CTX_METHODS: usize = 116;
+        // `referent_without_commas`: a text of a list written
+        // `displayWithCommas="false"` joins its items with nothing between
+        // them (LISTS-1.1, #4311).
+        const PLAN_CTX_METHODS: usize = 117;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

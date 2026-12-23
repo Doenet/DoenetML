@@ -1140,6 +1140,27 @@ impl<'a> PlanCtx<'_, 'a> {
             .map(|n| (OpSpec::RoundDigits, n))
     }
 
+    /// Whether reference `p` names a list written `displayWithCommas="false"`
+    /// (or `asList="false"`), whose items a text holds with nothing between
+    /// them (LISTS-1.1, #4311), as the view shows them.
+    pub(crate) fn referent_without_commas(&self, p: RefId) -> bool {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let rd = &self.p.rd;
+        let Some((rt, re)) = rd.static_target(&self.p.ar, self.t, p) else {
+            return false;
+        };
+        let node = rd.referent_row(rt, re).node;
+        node != NodeId::NONE
+            && rd
+                .dast
+                .attr_peek(node, "displayWithCommas")
+                .and_then(|a| rd.attr_text(a))
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
+    }
+
     /// The text attribute `name` holds as the element writes it, when it
     /// is text alone.
     pub(crate) fn written_attr_text(&self, name: &str) -> Option<String> {

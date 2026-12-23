@@ -436,6 +436,43 @@ pub(crate) fn joined(wiring: &mut ElemWiring, entries: Vec<ListEntry>, booleans:
     join(ports, booleans)
 }
 
+/// [`joined`], or with nothing between the entries when not `commas`, as a
+/// list written `displayWithCommas="false"` shows them (LISTS-1.1, #4311):
+/// each entry's text (a boolean's `true` or `false`), then their texts
+/// one after the other.
+pub(crate) fn joined_as(
+    wiring: &mut ElemWiring,
+    entries: Vec<ListEntry>,
+    booleans: bool,
+    commas: bool,
+) -> Source {
+    if commas {
+        return joined(wiring, entries, booleans);
+    }
+    let ports: Vec<_> = entries
+        .into_iter()
+        .filter_map(|e| match e {
+            ListEntry::Ref(p) => {
+                let p = wiring.hidden(Source::reference(p));
+                Some(match booleans {
+                    true => wiring.hidden(join(vec![p], true)),
+                    false => p,
+                })
+            }
+            _ => None,
+        })
+        .collect();
+    if ports.is_empty() {
+        return Source::constant(crate::program::MISSING);
+    }
+    let op = crate::program::OpSpec::Sym(SymKind::JoinWith {
+        n: crate::limits::byte(ports.len()),
+        kinds: 0,
+        sep: crate::program::texts::Sep::Empty,
+    });
+    Source::computed(op, ports)
+}
+
 /// `ports` joined into one text, as a list's text joins its entries.
 pub(crate) fn join(ports: Vec<crate::compile::api::Port>, booleans: bool) -> Source {
     let op = crate::program::OpSpec::Sym(SymKind::Join {
