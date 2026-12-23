@@ -365,9 +365,7 @@ expectedFailures:
 
 ```yaml case
 name: an action whose target the DoenetML never shows is an error at load, an error box in its place
-# The cells core gives every <conditionalContent> target an error box (#4096), so its pass doesn't
-# show it reads the written condition; the info while a target a value decides isn't shown is
-# the case above.
+# The info while a target a value decides isn't shown is the case above.
 doenetML: <conditionalContent name="cc"><case condition="false"><number>1</number></case></conditionalContent><updateValue name="uc" target="$cc" newValue="5"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
     shows: "⟦⟧ 0"
@@ -384,6 +382,14 @@ expectedFailures:
     js:
         ref: "#4120"
         reason: "no error at load: the updateValue is a button whose click changes nothing, with a warning (w0043) that it can't find its target"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"5\"/>"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"5\"/>"'
+    cells:
+        ref: "#4120"
+        reason: "the target, a conditional content of one case, stands for that case's number, and a target never shown is no error: the updateValue stays a button"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"5\"/>"'
@@ -1541,7 +1547,7 @@ expectedFailures:
             - "after step 1 (click): shows"
     cells:
         ref: "#4096"
-        reason: "a conditionalContent as a target is refused as having no value: the updateValue is an error box, which can't be clicked"
+        reason: "the updateValue is the error box the case expects (e0097), which its click step can't press"
         fails:
             - "after step 1 (click): Error: no click for a <_error>"
 ```
@@ -1904,7 +1910,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4096"
-        reason: "a conditionalContent or a select as a target is refused as having no value (cells-no-default-prop): an error box"
+        reason: "a conditionalContent of several cases as a target is refused as having no value (cells-no-default-prop): an error box"
         fails:
             - "after the load: unexpected error cells-no-default-prop"
             - "after step 1 (click): Error: no click for a <_error>"
@@ -1934,13 +1940,6 @@ steps:
     - { do: click, name: u4, expect: { showsOf: [ { name: p3, shows: "true" } ] } }
     - { do: click, name: u5, expect: { showsOf: [ { name: p4, shows: "a, c d" } ] } }
     - { do: click, name: u1, expect: { showsOf: [ { name: p1, shows: "true" } ] } }
-expectedFailures:
-    cells:
-        ref: "#4096, #3592"
-        reason: "a group of one as a target is an error box, and a save and reload loses what was written"
-        fails:
-            - 'unexpected error cells-no-default-prop at "<updateValue name=\"u1\"'
-            - "after step 5 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -4147,14 +4146,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "9" }
-expectedFailures:
-    cells:
-        ref: "#4096"
-        reason: "a target of a group of one is refused as having no value (cells-no-default-prop): an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<updateValue name=\"uv\" target=\"$g\"'
-            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -4221,13 +4212,6 @@ steps:
     - { do: click, name: uv2, expect: { showsOf: [ { name: p2, shows: "9" } ] } }
     - { do: click, name: uv3, expect: { showsOf: [ { name: p3, shows: "6" } ] } }
     - { do: click, name: uv4, expect: { showsOf: [ { name: p4, shows: "5" } ] } }
-expectedFailures:
-    cells:
-        ref: "#4096"
-        reason: "a wrapper of one as a target is refused as having no value (cells-no-default-prop): each updateValue is an error box"
-        fails:
-            - "after the load: unexpected error cells-no-default-prop"
-            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -4241,18 +4225,6 @@ expect: { showsOf: [ { name: p, shows: "1" } ] }
 steps:
     - { do: click, name: uv1, expect: { showsOf: [ { name: p, shows: "8" } ] } }
     - { do: click, name: uv2, expect: { showsOf: [ { name: p, shows: "" } ], references: [ { ref: $n, value: 8 } ] } }
-expectedFailures:
-    cells:
-        ref: "#4096"
-        reason: "a group has no value or hide property: the targets are errors, and the clicks change nothing"
-        fails:
-            - "after the load: unexpected error cells-unknown-prop"
-            - "after step 1 (click): p shows"
-            - "after step 1 (click): unexpected error cells-unknown-prop"
-            - "after step 2 (click): $n is"
-            - "after step 2 (click): unexpected error cells-unknown-prop"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$g.value\" newValue=\"8\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$g.value\" newValue=\"8\"/>"'
 ```
 
 ```yaml case
@@ -4320,14 +4292,6 @@ expect:
 steps:
     - { do: click, name: s3, expect: { showsOf: [ { name: pr, shows: "0.4, 1" } ] } }
     - { do: click, name: s1, expect: { showsOf: [ { name: pg, shows: "3" } ] } }
-expectedFailures:
-    cells:
-        ref: "#4096"
-        reason: "a group of one as a target is refused as having no value: the animateFromSequence is an error box, and the callAction naming it one too"
-        fails:
-            - 'unexpected error cells-no-default-prop at "<animateFromSequence name=\"a1\"'
-            - 'unexpected error cells-boxed-referent at "<callAction name=\"s1\"'
-            - "after step 2 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -4397,14 +4361,6 @@ doenetML: <group name="g"><list name="l" type="number">1 2</list></group><update
 expect: { shows: "1, 2" }
 steps:
     - { do: click, name: uv, expect: { shows: "1, 2, 3" } }
-expectedFailures:
-    cells:
-        ref: "#4096"
-        reason: "a target of a group is refused as having no value (cells-no-default-prop): an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<updateValue name=\"uv\"'
-            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ### ACTIONS-2.1: actions run one after another, each seeing the result of the one before

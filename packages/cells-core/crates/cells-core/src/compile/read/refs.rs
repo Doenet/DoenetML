@@ -1333,6 +1333,17 @@ impl<'a> SourceReader<'a> {
                             at = At::Elem(child);
                         }
                         At::Elem(e) => {
+                            // `$g.value` of a group of one: a prop the wrapper
+                            // lacks is its one component's; a setting of its
+                            // own (`hide`) stays its own (LISTS-2.4).
+                            let mut e = e;
+                            while !after_iface
+                                && let Some(child) = self.one_stood_for(ar, cur_t, e, names[i])
+                            {
+                                steps.push(Step::Elem(child));
+                                e = child;
+                                at = At::Elem(child);
+                            }
                             let component_type =
                                 self.outlined(cur_t).elems[e.index()].component_type;
                             let component_type = match self.outlined(cur_t).elems[e.index()].body {
@@ -2656,6 +2667,36 @@ impl<'a> SourceReader<'a> {
     ) -> Result<Option<ComponentType>> {
         record_read(reads, t, e, p);
         self.read_referent(ar, boxes, t, p)
+    }
+
+    /// The one element wrapper `e` of template `t` stands for, when `name`
+    /// is no prop of the wrapper (ACTIONS-1.6, LISTS-2.4).
+    fn one_stood_for(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        name: StrId,
+    ) -> Option<ElemId> {
+        let ty = self.outlined(t).elems[e.index()].component_type;
+        if ar.prop_sel(self.dast, ty, name).is_some() {
+            return None;
+        }
+        self.one_held(t, e)
+    }
+
+    /// The one element wrapper `e` of template `t` holds and stands for
+    /// (ACTIONS-1.6, LISTS-2.4): a group, pick or case holding one element
+    /// and nothing else.
+    pub(in crate::compile) fn one_held(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let elem = &self.outlined(t).elems[e.index()];
+        if !elem.component_type.stands_for_its_one() {
+            return None;
+        }
+        match elem.children[..] {
+            [Child::Elem(k)] => Some(k),
+            _ => None,
+        }
     }
 
     /// The type of what `p` names, or, when it is a box this stage may see,

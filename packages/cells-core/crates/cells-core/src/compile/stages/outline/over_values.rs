@@ -253,6 +253,11 @@ impl Outlining<'_> {
             // A bare extend of a list passes the write to the list it
             // extends (#4106): that list is the one written, and the
             // extend is settled over the same value.
+            // A wrapper of one written is its component (LISTS-2.4).
+            let mut x = x;
+            while let Some(k) = self.rd().one_held(t, x) {
+                x = k;
+            }
             let x = self.bare_list_extend_source(t, x).unwrap_or(x);
             if made.contains(&(t, x)) {
                 continue;

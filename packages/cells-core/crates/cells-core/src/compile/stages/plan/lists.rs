@@ -128,9 +128,15 @@ impl<'a> Planning<'a> {
                 }
             }
         }
-        let Some(x) = last else {
+        let Some(mut x) = last else {
             return Splice::Value;
         };
+        // A wrapper of one read whole is its component (LISTS-2.4).
+        if plan.prop.is_none() && plan.entries.is_empty() {
+            while let Some(k) = self.rd.one_held(rt, x) {
+                x = k;
+            }
+        }
         let ty = self.rd.referent_row(rt, x).component_type;
         // A choice input's `choiceTexts` (or `choiceOrder`), one per
         // choice: as many entries as the choices written in it, when
@@ -895,7 +901,29 @@ impl<'a> Planning<'a> {
     }
 
     /// Plan `p`, which names a value list, with entry `k` taken: `$p[k]`.
+    /// Bare reference `p`, planned from template `t`, to a wrapper of one,
+    /// as a reference to the component the wrapper stands for (ACTIONS-1.6,
+    /// LISTS-2.4); None for any other reference.
+    pub(in crate::compile) fn through_one(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let mut plan = self.ar.refs[p.index()].clone();
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let &Step::Elem(mut x) = plan.steps.last()? else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let before = plan.steps.len();
+        while let Some(k) = self.rd.one_held(rt, x) {
+            plan.steps.push(Step::Elem(k));
+            x = k;
+        }
+        (plan.steps.len() > before).then(|| self.ar.push_ref(plan))
+    }
+
     pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
+        // An entry of a wrapper of one is its component's (LISTS-2.4).
+        let p = self.through_one(t, p).unwrap_or(p);
         let mut plan = self.ar.refs[p.index()].clone();
         // A `<functionIterates>`' entry `k` is entry `k` inside the list
         // its iterates (or them after its initial value) hold.
