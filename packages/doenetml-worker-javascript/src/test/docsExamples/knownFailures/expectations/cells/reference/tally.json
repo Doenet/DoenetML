@@ -4,11 +4,6 @@
         "reason": "2x and 2*x are two categories as maths, and the categories show only the first",
         "fails": ["after the load: shows"]
     },
-    "reference/tally.mdx#1f390ae0f2": {
-        "ref": "#3913",
-        "reason": "$t.categories shows only its first category, apple",
-        "fails": ["after the load: shows"]
-    },
     "reference/tally.mdx#7ab8f6d758": {
         "ref": "#4180",
         "reason": "no info that values matched none of the declared categories",
@@ -17,11 +12,8 @@
         ]
     },
     "reference/tally.mdx#ca714701f7": {
-        "ref": "#3913, #2960",
-        "reason": "$t.categories shows only its first category (#3913); size is unsupported on <chart> (#2960)",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unsupported-attribute at \"size=\\\"small\\\"\""
-        ]
+        "ref": "#4180",
+        "reason": "a tally with no categories keeps its operands' count, so the chart of it draws 3 counts and 3 blanks",
+        "fails": ["after the load: shows"]
     }
 }

@@ -158,6 +158,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("showBorder", Is(C::Boolean)),
     ("showControls", Is(C::Boolean)),
     ("showCoordsWhenDragging", Is(C::Boolean)),
+    ("hideOffGraphIndicator", Is(C::Boolean)),
     ("showFormatter", Is(C::Boolean)),
     ("showPreview", Is(C::Boolean)),
     ("showResults", Is(C::Boolean)),
@@ -248,6 +249,17 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("domainMinClosed", Is(C::Boolean)),
     ("domainMaxClosed", Is(C::Boolean)),
     ("minima", Is(C::Math)),
+    // A curve's analysis: lists of points, their counts, and how it is
+    // extrapolated, a text; whether each point's controls are hidden.
+    ("xCriticalPoints", Is(C::Math)),
+    ("yCriticalPoints", Is(C::Math)),
+    ("curvatureChangePoints", Is(C::Math)),
+    ("numXCriticalPoints", Is(C::Integer)),
+    ("numYCriticalPoints", Is(C::Integer)),
+    ("numCurvatureChangePoints", Is(C::Integer)),
+    ("extrapolateBackwardMode", Is(C::Text)),
+    ("extrapolateForwardMode", Is(C::Text)),
+    ("hiddenControls", ListOf(C::Boolean)),
     ("maxima", Is(C::Math)),
     ("extrema", Is(C::Math)),
     ("globalMinimum", Is(C::Math)),
@@ -638,6 +650,8 @@ impl ComponentType {
                 ("yLabelAlignment", Is(Text)),
                 // Its axis labels' text (#3000).
                 ("xLabel", Is(Text)),
+                ("xTickScaleFactor", Is(Math)),
+                ("yTickScaleFactor", Is(Math)),
                 ("yLabel", Is(Text)),
                 ("aspectRatio", Is(Number)),
                 ("size", Is(Text)),
@@ -1258,7 +1272,13 @@ impl ComponentType {
                 ("nextControlPoints", ListOf(Point)),
             ],
             PointListEntry => &[],
-            PiecewiseFunction => &[],
+            // How it evaluates, as a `<function>`'s (#2866).
+            PiecewiseFunction => &[
+                ("symbolic", Is(Boolean)),
+                ("numInputs", Is(Integer)),
+                ("numOutputs", Is(Integer)),
+                ("variablesExpr", Code),
+            ],
             // How its function evaluates, as a `<function>`'s (#2866).
             ClampFunction | WrapFunctionPeriodic => &[
                 ("symbolic", Is(Boolean)),
@@ -1617,6 +1637,7 @@ impl ComponentType {
                 ("aspectRatio", Is(Number)),
                 ("barWidth", Is(Number)),
                 ("title", Is(Text)),
+                ("categories", Is(Text)),
                 ("size", Is(Text)),
                 ("width", Is(Number)),
                 ("values", ListOf(Number)),

@@ -239,16 +239,20 @@ pub(crate) fn variables_of(
     let mut out = Vec::new();
     for entry in ctx.list_entries(pieces, f64::INFINITY)? {
         match entry {
+            // A comma separates variables as a space does (`x, y`, `x,y`),
+            // as a repeat's `for` is split (#4687).
             ListEntry::Text(_, text) => {
-                let text = text.trim().to_string();
-                if is_variable_name(&text) {
-                    out.push(Some(Variable::symbol(ctx, &text)));
-                } else {
-                    ctx.error_not_boxing(&Error::BadVariable {
-                        attr: name.to_string(),
-                        text,
-                    });
-                    out.push(None);
+                for text in text.split(',').map(str::trim).filter(|t| !t.is_empty()) {
+                    let text = text.to_string();
+                    if is_variable_name(&text) {
+                        out.push(Some(Variable::symbol(ctx, &text)));
+                    } else {
+                        ctx.error_not_boxing(&Error::BadVariable {
+                            attr: name.to_string(),
+                            text,
+                        });
+                        out.push(None);
+                    }
                 }
             }
             entry => {

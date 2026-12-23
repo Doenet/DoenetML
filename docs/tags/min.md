@@ -99,3 +99,26 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<min><sequence length=\"$n\"/></min>"'
 ```
+
+```yaml case
+principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4]
+name: items written as text, references side by side, a list or a min among them, and an extend
+doenetML: |
+    <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number></setup>
+    <p><min name="n">3 17 1</min>|<min>$a$b$c</min>|<min>$a $b $c</min>|<min><list type="number">3 17 5-4</list></min>|<min name="o"><math>3</math><min><number>17</number><number>1</number></min></min>|<min name="en" extend="$n"/>|<min name="s">x x+y x+y+z</min>|<min name="es" extend="$s"/></p>
+expect:
+    shows: "1|1|1|1|1|1|\\operatorname{min}( x, x + y, x + y + z )|\\operatorname{min}( x, x + y, x + y + z )"
+    references:
+        - { ref: $n.isNumber, value: true }
+        - { ref: $o.isNumber, value: true }
+        - { ref: $en.isNumber, value: true }
+        - { ref: $s.isNumber, value: false }
+        - { ref: $es.isNumber, value: false }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a list with no entries among the items adds none
+doenetML: <list name="e"/><p><min>8 $e 0</min> <min>$e 3</min></p>
+expect: { shows: "0 3" }
+```

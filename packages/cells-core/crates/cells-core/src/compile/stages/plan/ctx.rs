@@ -207,6 +207,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     latex,
                     boolean: false,
                     number: false,
+                    hide: false,
                 }),
             ),
             None => {
@@ -224,6 +225,7 @@ impl<'a> PlanCtx<'_, 'a> {
                                 latex,
                                 boolean: false,
                                 number: false,
+                                hide: false,
                             }),
                         ),
                         None => return,
@@ -1594,6 +1596,18 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(out)
     }
 
+    /// The nodes of attribute `name` when it is written as a condition: a
+    /// comparison (`$animal=cat`) or logic (`$t and not $f`), which reads
+    /// as the boolean it is, 1 or 0 (a credit, #3759).
+    pub(crate) fn condition_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
+        let nodes = self.written_attr_nodes(name)?;
+        let d = self.p.rd.dast;
+        nodes
+            .iter()
+            .any(|&n| d.kind(n) == NodeKind::Text && reads_as_condition(d.str(n)))
+            .then_some(nodes)
+    }
+
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
         let node = self.node();
         if node == NodeId::NONE {
@@ -1660,13 +1674,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The references in `nodes`, the element's content, by their place
     /// among them, that its `referencesAreFunctionSymbols` names, as a
     /// `<math>`'s (`Outline::ref_functions`, #2986): each one written as
-    /// one of the references listed. None when it writes none.
+    /// one of the references listed. None when it writes none. With no
+    /// `nodes`, its children's.
     pub(crate) fn ref_function_symbols(&self, nodes: &[NodeId]) -> Vec<u32> {
         let node = self.node();
         let d = self.p.rd.dast;
         if node == NodeId::NONE {
             return Vec::new();
         }
+        let nodes = if nodes.is_empty() {
+            d.children(node)
+        } else {
+            nodes
+        };
         let Some(a) = d.attr(node, "referencesAreFunctionSymbols") else {
             return Vec::new();
         };
@@ -2315,6 +2335,31 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let t = self.p.rd.template_up(self.t, r.hops);
         Some(self.p.rd.referent_row(t, last))
+    }
+
+    /// Whether the element reference `p` names by a path of names alone
+    /// writes one number as its content, references in it or not (`2$a`):
+    /// no tuple (`(2$n+1, 1)`, `$n(3,4)`), no free symbol (`y + x`), nothing
+    /// the tokenizer leaves to the engine (ADR 0141).
+    pub(crate) fn ref_content_one_number(&self, p: RefId) -> bool {
+        use crate::compile::expr::{Token, named_constant};
+        let Some(row) = self.ref_written_row(p) else {
+            return false;
+        };
+        if row.node == NodeId::NONE {
+            return false;
+        }
+        let nodes = self.p.rd.dast.children(row.node).to_vec();
+        self.math_text(&nodes).ok().is_some_and(|mt| {
+            let toks = mt.tokens();
+            toks.iter().enumerate().all(|(i, t)| match t {
+                Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
+                Token::Ident(name) => {
+                    named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
+                }
+                _ => true,
+            })
+        })
     }
 
     /// Whether the `<conditionalContent>` reference `p` names by a path of
@@ -4099,6 +4144,7 @@ fn math_latex(math: Port) -> Source {
         OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: false,
+            rounded: false,
         }),
         args,
     )
@@ -4146,4 +4192,13 @@ enum Joined {
     Shown,
     /// Its `text`, or its `latex`, where it has one, else as shown.
     Text { latex: bool },
+}
+
+/// Whether text `text`, written in a value, makes it a condition: a
+/// comparison sign, or `and`, `or` or `not` as a word.
+pub(crate) fn reads_as_condition(text: &str) -> bool {
+    text.contains(['<', '>', '=', '≠', '≤', '≥'])
+        || text
+            .split(|ch: char| !ch.is_alphanumeric())
+            .any(|w| matches!(w, "and" | "or" | "not"))
 }

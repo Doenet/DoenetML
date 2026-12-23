@@ -104,6 +104,10 @@ pub struct Built {
     /// All cells: the constants, then the essential cells, then the
     /// derived ones.
     pub cells: Vec<f64>,
+    /// The exact number a cell's value is, where a reader typed one into a
+    /// math lowered to numbers and exact arithmetic carried it (ADR 0141):
+    /// a math handle, beside the number. Empty unless one was typed.
+    pub exact: crate::fx::FxMap<CellIdx, u32>,
     /// Number of essential cells, which follow the constants.
     pub n_essential: usize,
     /// Number of constants, `cells[..n_const]`: values no tick changes.
@@ -228,6 +232,7 @@ impl Built {
             strings.push(s);
         }
         let mut built = Built {
+            exact: Default::default(),
             cells,
             n_essential,
             n_const,
@@ -542,16 +547,16 @@ impl Document {
     ) -> (String, crate::sym::ParseOpts, bool) {
         use crate::sym::latex_input;
         let flag = |doc: &Self, name: &str| {
-            doc.attr_text(input, name)
+            doc.box_attr(input, name)
                 .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "" | "true"))
         };
         let words = |doc: &Self, name: &str| {
-            doc.attr_text(input, name)
+            doc.box_attr(input, name)
                 .map(|v| v.split_whitespace().map(str::to_string).collect::<Vec<_>>())
         };
         let list = self.takes_list(input);
         // Its own `parseScientificNotation`, else its answer's (#2986).
-        let scientific = match self.attr_text(input, "parseScientificNotation") {
+        let scientific = match self.box_attr(input, "parseScientificNotation") {
             Some(_) => flag(self, "parseScientificNotation"),
             None => std::iter::successors(self.parent(input), |&p| self.parent(p))
                 .find(|&p| self.component_type(p).takes_submissions())
@@ -560,18 +565,7 @@ impl Document {
         };
         let removed =
             latex_input::remove_strings(latex, &words(self, "removeStrings").unwrap_or_default());
-        // Its own `unionFromU`, else, for a box of a fraction or a matrix
-        // input (a part the core makes, `_…`), that input's, as the
-        // current core passes it down.
-        let union_from_u = std::iter::successors(Some(input), |&c| {
-            self.component_type(c)
-                .tag()
-                .starts_with('_')
-                .then(|| self.parent(c))
-                .flatten()
-        })
-        .find_map(|c| self.attr_text(c, "unionFromU"))
-        .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "" | "true"));
+        let union_from_u = flag(self, "unionFromU");
         let normalized = latex_input::normalize(&removed, union_from_u);
         let wrapped = latex_input::wrap_words(&normalized, self.splits_symbols(input), scientific);
         let opts = crate::sym::ParseOpts {
@@ -581,6 +575,22 @@ impl Document {
             ..Default::default()
         };
         (wrapped, opts, list)
+    }
+
+    /// Attribute `name` of math input `input` as written, else, for a box
+    /// of a fraction or a matrix input (a part the core makes, `_…`), as
+    /// that input writes it, as the current core passes its reading
+    /// attributes down (`unionFromU`, `splitSymbols`, `functionSymbols`,
+    /// `parseScientificNotation`).
+    fn box_attr(&self, input: CompIdx, name: &str) -> Option<String> {
+        std::iter::successors(Some(input), |&c| {
+            self.component_type(c)
+                .tag()
+                .starts_with('_')
+                .then(|| self.parent(c))
+                .flatten()
+        })
+        .find_map(|c| self.attr_text(c, name))
     }
 
     /// Whether math input `input` takes a list (LISTS-1.7): a `<mathInput
@@ -619,7 +629,7 @@ impl Document {
     /// input, or on the answer that made it (ADR 0098).
     pub fn splits_symbols(&self, input: CompIdx) -> bool {
         let no_split = |c: CompIdx| {
-            self.attr_text(c, "splitSymbols")
+            self.box_attr(c, "splitSymbols")
                 .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
         };
         let made = self.components.dast_node[input.index()] == crate::dast::NodeId::NONE;

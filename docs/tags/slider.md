@@ -630,11 +630,15 @@ steps:
     - do: slide
       name: a
       to: 4.2
-      expect: { renders: { a: { value: 4 } } }
+      expect:
+          renders: { a: { value: 4 } }
+          diagnostics: [{ level: error, marks: step="0" }, { level: error, marks: step="-1" }]
     - do: slide
       name: b
       to: 4.2
-      expect: { renders: { b: { value: 4 } } }
+      expect:
+          renders: { b: { value: 4 } }
+          diagnostics: [{ level: error, marks: step="0" }, { level: error, marks: step="-1" }]
 expectedFailures:
     js:
         ref: "#4261"
@@ -643,15 +647,11 @@ expectedFailures:
             - 'after the load: no error at "step=\"0\""'
             - 'after the load: no error at "step=\"-1\""'
             - "after step 1 (slide): renders a: value"
+            - 'after step 1 (slide): no error at "step=\"0\""'
+            - 'after step 1 (slide): no error at "step=\"-1\""'
             - "after step 2 (slide): renders b: value"
-    cells:
-        ref: "#4261"
-        reason: "no error; a step of 0 holds the slider at 0, and one of -1 sends it to 10"
-        fails:
-            - 'after the load: no error at "step=\"0\""'
-            - 'after the load: no error at "step=\"-1\""'
-            - "after step 1 (slide): renders a: value"
-            - "after step 2 (slide): renders b: value"
+            - 'after step 2 (slide): no error at "step=\"0\""'
+            - 'after step 2 (slide): no error at "step=\"-1\""'
 ```
 
 ```yaml case
@@ -663,12 +663,6 @@ expect:
     diagnostics: [{ level: error, marks: <slider name="s" from="10" to="0"/> }]
 expectedFailures:
     js:
-        ref: "#4261"
-        reason: "the slider is made, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<slider name=\"s\" from=\"10\" to=\"0\"/>"'
-    cells:
         ref: "#4261"
         reason: "the slider is made, with no error"
         fails:
@@ -730,17 +724,12 @@ expectedFailures:
             - 'after step 5 (typeMath): no info at "step=\"$st\""'
     cells:
         ref: "#4261"
-        reason: "no info, and the slider leaves from, and keeps a move made meanwhile"
+        reason: "no info: what a value read from elsewhere makes impossible is a runtime fact, and diagnostics are the compile's (ADR 0013); the slider is held at from"
         fails:
-            - "after step 1 (typeMath): renders s: value"
             - 'after step 1 (typeMath): no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
-            - "after step 2 (slide): renders s: value"
             - 'after step 2 (slide): no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
-            - "after step 3 (typeMath): renders s: value"
             - 'after step 4 (typeMath): no info at "step=\"$st\""'
-            - "after step 5 (typeMath): renders s: value"
             - 'after step 5 (typeMath): no info at "step=\"$st\""'
-            - "after step 6 (typeMath): renders s: value"
 ```
 
 ## Values written in it

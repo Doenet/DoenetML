@@ -105,13 +105,15 @@ fn a_hold_flag_takes_a_condition() {
     assert_eq!(v(&doc, "P", "x"), 4.0);
 }
 
-/// Text that is no number stays an error, and so does a value bound to
-/// an expression an input would write through. Written empty, the credit
+/// A credit written as text that is no number is a warning at it, and
+/// the award gives 0 (`doenet-w0271`, #3734). Written empty, the credit
 /// is read as not written, with a warning at it (DIAGNOSTICS-2.8).
 #[test]
-fn text_that_is_no_number_stays_an_error() {
-    let (code, _) = load_error(r#"<answer><award credit="abc"><when>true</when></award></answer>"#);
-    assert_eq!(code, "cells-bad-attribute-value");
+fn a_credit_that_is_no_number_is_a_warning() {
+    let doc = load(r#"<answer><award credit="abc"><when>true</when></award></answer>"#).unwrap();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert!(codes.contains(&"doenet-w0271"), "{codes:?}");
+    assert!(!codes.contains(&"cells-bad-attribute-value"), "{codes:?}");
     let doc = load(r#"<answer><award credit=""><when>true</when></award></answer>"#).unwrap();
     let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert!(codes.contains(&"doenet-e0072"), "{codes:?}");

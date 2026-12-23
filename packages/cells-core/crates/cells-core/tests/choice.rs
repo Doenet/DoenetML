@@ -100,7 +100,10 @@ fn a_path_of_two_types_is_an_error_at_the_reference() {
 <number name="x">$cc.h.k</number>"#,
     );
     assert_eq!(code, "doenet-e0094");
-    assert!(message.contains("'h.k'"), "{message}");
+    assert!(
+        message.contains("`$cc.h.k`") && message.contains("`h.k`"),
+        "{message}"
+    );
 }
 
 /// An extend of a reactive choice whose cases each hold one component is of

@@ -71,3 +71,49 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<variance><sequence length=\"$n\"/></variance>"'
 ```
+
+```yaml case
+principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4, VALUES-2.11]
+name: items written as text, references side by side, a list among them, and an extend
+doenetML: |
+    <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number></setup>
+    <p><variance name="v">3 17 1</variance>|<variance name="n">$a$b$c</variance>|<variance>$a $b $c</variance>|<variance><list type="number">3 17 5-4</list></variance>|<variance name="ev" extend="$v"/></p>
+expect:
+    shows: "76|76|76|76|76"
+    references:
+        - { ref: $v.isNumber, value: true }
+        - { ref: $n.isNumber, value: true }
+        - { ref: $ev.isNumber, value: true }
+```
+
+```yaml case
+principle: VALUES-2.11
+name: a math and a variance among the items
+doenetML: <p><variance name="w"><math>3</math><variance><number>17</number><number>5-4</number></variance></variance> <variance name="wp" population><math>4</math><variance population><number>17</number><number>5-4</number></variance></variance></p>
+expect:
+    shows: "7812.5 900"
+    references:
+        - { ref: $w.isNumber, value: true }
+        - { ref: $wp.isNumber, value: true }
+```
+
+```yaml case
+principle: REFERENCES-2.4
+name: the sample and population variance of the first primes and of 1 to 100, in an extend and a copied paragraph
+doenetML: |
+    <p name="p"><variance name="v" displayDigits="10">2 3 5 7</variance> <variance name="h" displayDigits="10"><sequence to="100"/></variance> <variance population name="pv" displayDigits="10">2 3 5 7</variance> <variance population name="ph" displayDigits="10"><sequence to="100"/></variance></p>
+    <p name="q"><variance name="ev" extend="$v"/> <variance name="eh" extend="$h"/> <variance name="epv" extend="$pv"/> <variance name="eph" extend="$ph"/></p><p name="r" extend="$p"/>
+expect:
+    showsOf:
+        - { name: p, shows: "4.916666667 841.6666667 3.6875 833.25" }
+        - { name: q, shows: "4.916666667 841.6666667 3.6875 833.25" }
+        - { name: r, shows: "4.916666667 841.6666667 3.6875 833.25" }
+    references:
+        - { ref: $v, value: 4.916666666666667 }
+        - { ref: $h, value: 841.6666666666666 }
+        - { ref: $pv, value: 3.6875 }
+        - { ref: $ph, value: 833.25 }
+        - { ref: $ev, value: 4.916666666666667 }
+        - { ref: $eph, value: 833.25 }
+        - { ref: $epv.isNumber, value: true }
+```

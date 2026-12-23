@@ -461,8 +461,9 @@ function answerAround(
  * `colorCorrectness` holds and what it shows was just submitted, or no
  * attempts are left, its `creditAchieved` (exactly 1 correct, exactly 0
  * incorrect, else partial). The cells core: its `creditAchieved` (1 or more
- * correct, more than 0 partial), while the answer around it was just
- * submitted; none outside an answer. */
+ * correct, more than 0 partial), while the answer that reads it was just
+ * submitted (the `answerJustSubmitted` it is sent, else the answer around
+ * it); none outside an answer. */
 function inputCorrectness(
     flatDast: HeadlessFlatDast,
     input: HeadlessFlatDastElement,
@@ -480,10 +481,17 @@ function inputCorrectness(
               )
             : "none";
     }
-    const answer = answerAround(flatDast, input);
-    if (!answer) return "none";
-    const a = propsOf(answer);
-    const submitted = a.numSubmissions > 0 && a.justSubmitted !== false;
+    // An input outside its answer (`forAnswer`) is sent that answer's
+    // `answerJustSubmitted`; one inside it reads the answer around it.
+    let submitted: boolean;
+    if (typeof props.answerJustSubmitted === "boolean") {
+        submitted = props.answerJustSubmitted;
+    } else {
+        const answer = answerAround(flatDast, input);
+        if (!answer) return "none";
+        const a = propsOf(answer);
+        submitted = a.numSubmissions > 0 && a.justSubmitted !== false;
+    }
     if (
         !submitted ||
         typeof props.creditAchieved !== "number" ||

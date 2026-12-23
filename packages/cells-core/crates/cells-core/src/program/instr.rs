@@ -178,6 +178,18 @@ pub enum SymKind {
     /// d/dv of input 0, where input 1 is a math cell holding the symbol
     /// `v`: a derivative in a function's own variable.
     DerivativeBy,
+    /// A `<curve>`'s Bézier spline's analysis, its inputs
+    /// [`SymKind::SampleBezier`]'s: the list of points where coordinate
+    /// `kind`'s derivative is 0 (`xCriticalPoints` for 0,
+    /// `yCriticalPoints` for 1), or where the curvature changes sign
+    /// (`curvatureChangePoints`, 2), as the current core finds them, a
+    /// math cell.
+    BezierPoints {
+        /// 0 for x, 1 for y, 2 for curvature.
+        kind: u8,
+        /// The uniform spline instead of the centripetal one.
+        uniform: bool,
+    },
     /// Coordinate `coord` of a `<curve>`'s Bézier spline through `n`
     /// points (ADR 0049) at `SAMPLES` evenly spaced parameters from 0 to
     /// `n - 1`: input 0 is the spline's tension, then [`BEZIER_POINT_CELLS`]
@@ -870,6 +882,11 @@ pub enum SymKind {
         /// A number's: input 0 is not read, the value written as a
         /// number is (a `<number>`'s, whose value no handle holds).
         number: bool,
+        /// A `<round>`'s: 14 digits where neither digits nor decimals
+        /// are given, as it shows ([`Flags::shows_rounded_digits`]).
+        ///
+        /// [`Flags::shows_rounded_digits`]: crate::components::Flags::shows_rounded_digits
+        rounded: bool,
     },
     // An ODE system (`<odeSystem>`, ADR 0118). Inputs, both: the
     // independent variable (a math cell holding a symbol), its initial
@@ -1540,6 +1557,7 @@ impl SymKind {
                 | SymKind::AsWritten
                 | SymKind::MaskList
                 | SymKind::Extrema { .. }
+                | SymKind::BezierPoints { .. }
                 | SymKind::MergeExtrema
                 | SymKind::Grid
                 | SymKind::ListOfMath
@@ -1744,7 +1762,7 @@ impl OpSpec {
                 | SymKind::Entry
                 | SymKind::ListItem,
             ) => 2,
-            OpSpec::Sym(SymKind::Extrema { .. }) => usize::MAX,
+            OpSpec::Sym(SymKind::Extrema { .. } | SymKind::BezierPoints { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::PiecewiseCases) => usize::MAX,
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
             OpSpec::Sym(SymKind::Interpolate { n }) => 3 + INTERPOLATE_POINT_CELLS * *n as usize,
@@ -1850,8 +1868,8 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SampleFunction) => {
                 n > 2 + DOMAIN_CELLS && (n - 2 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
-            OpSpec::Sym(SymKind::SampleBezier { .. }) => {
-                n > 1 && (n - 1).is_multiple_of(BEZIER_POINT_CELLS)
+            OpSpec::Sym(SymKind::SampleBezier { .. } | SymKind::BezierPoints { .. }) => {
+                n >= 1 && (n - 1).is_multiple_of(BEZIER_POINT_CELLS)
             }
             // The `xscale`, the domain and any number of pieces.
             OpSpec::Sym(SymKind::Extrema { .. }) => {
@@ -2073,6 +2091,10 @@ mod arity {
                 of: crate::sym::extrema::Pieces::One,
             }),
             OpSpec::Sym(SymKind::MergeExtrema),
+            OpSpec::Sym(SymKind::BezierPoints {
+                kind: 2,
+                uniform: false,
+            }),
             OpSpec::Sym(SymKind::Interpolate { n: 2 }),
             OpSpec::Sym(SymKind::Grid),
             OpSpec::Sym(SymKind::ListOfMath),
@@ -2187,6 +2209,7 @@ mod arity {
             OpSpec::Sym(SymKind::MathText {
                 latex: false,
                 number: false,
+                rounded: false,
             }),
             OpSpec::Sym(SymKind::PeriodicSet { kinds: 0 }),
             OpSpec::Vec(VecOp::RegularVertex),
@@ -2395,13 +2418,14 @@ mod arity {
                     SymKind::HasLatex => 120,
                     SymKind::Coordinate => 121,
                     SymKind::AsWritten => 123,
+                    SymKind::BezierPoints { .. } => 125,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 153;
+    const N_TAGS: usize = 154;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2466,7 +2490,9 @@ mod arity {
             let n = match spec {
                 OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
-                OpSpec::Sym(SymKind::SampleBezier { .. }) => 1 + 2 * BEZIER_POINT_CELLS,
+                OpSpec::Sym(SymKind::SampleBezier { .. } | SymKind::BezierPoints { .. }) => {
+                    1 + 2 * BEZIER_POINT_CELLS
+                }
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,

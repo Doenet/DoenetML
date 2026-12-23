@@ -15,7 +15,7 @@ a text read as math in its own notation: cells 20 · essential 0 · constant 20 
 a math copy of a number prop: cells 29 · essential 7 · constant 22 · instrs 0 · components 5
 a list in a tuple is its items: cells 18 · essential 0 · constant 18 · instrs 0 · components 7
 format=latex reads LaTeX: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
-LaTeX holding a reference is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
+LaTeX holding a reference or a math reads each as its value; a math inside takes the reading settings but the format: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 symbols split unless splitSymbols is false: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
 functionSymbols are applied: cells 11 · essential 0 · constant 11 · instrs 0 · components 3
 a reading attribute bound to a reference is refused: cells 11 · essential 3 · constant 8 · instrs 0 · components 4
@@ -50,4 +50,4 @@ valueOnBlank: cells 37 · essential 7 · constant 15 · instrs 15 · components 
 its shape reads back as a list and a matrix: cells 35 · essential 0 · constant 35 · instrs 0 · components 14
 an m in a math or a list of maths is its math: cells 22 · essential 0 · constant 22 · instrs 0 · components 9
 a math's vector, x, assumptions, functionSymbols and draggable: cells 47 · essential 0 · constant 47 · instrs 0 · components 12
-an anchored value's anchor: cells 36 · essential 10 · constant 19 · instrs 7 · components 6
+an anchored value's anchor: cells 37 · essential 10 · constant 20 · instrs 7 · components 6

@@ -39,6 +39,11 @@ component! {
         barWidth: by_planner { derived },
         // Its last `<title>` child's text, else empty.
         title: by_planner { text, derived },
+        // The name of each of its positions, as the current core's: those
+        // `categories` writes, the rest their position (`1`, `2`, ...);
+        // none on a box plot or a histogram, whose positions are not its
+        // values. Made only where read (ADR 0127).
+        categories: by_planner { text, derived },
         // Its size preset and its width in pixels, as a graph's (the
         // current core's `componentSize`); made only where read (ADR 0127).
         size: by_planner { derived },
@@ -70,8 +75,14 @@ component! {
         width: LengthOrRef,
         aspectRatio: Value,
         barWidth: Value,
-        // Read by the current core's drawing alone.
+        // Read by the current core's drawing alone (its bins and the
+        // extent of its axes; #2866).
         categories: Written,
+        bins: Written,
+        xMin: Written,
+        xMax: Written,
+        yMin: Written,
+        yMax: Written,
     }
     children: List,
     planner: Plan(plan),
@@ -119,7 +130,7 @@ const NO_TYPE: &str = "cells-chart-no-type";
 /// and trimmed, when it is one of [`TYPES`], else none with a warning.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let (mut wiring, _) = plan_list(ctx, attrs.children, f64::INFINITY)?;
+    let (mut wiring, n) = plan_list(ctx, attrs.children, f64::INFINITY)?;
     let written = attrs.r#type.as_deref().map(|t| t.trim().to_lowercase());
     let r#type = match written.as_deref() {
         Some(t) if TYPES.contains(&t) => {
@@ -214,6 +225,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             },
         },
     };
+    let categories = match ctx.reads_prop("categories") {
+        false => Wire::absent(),
+        true => {
+            let declared = ctx.written_attr_text("categories").unwrap_or_default();
+            let declared: Vec<&str> = declared.split_whitespace().collect();
+            let named = !matches!(written.as_deref(), Some("box" | "histogram"));
+            let text = (0..if named { n } else { 0 })
+                .map(|i| {
+                    declared
+                        .get(i)
+                        .map_or((i + 1).to_string(), |c| c.to_string())
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            let id = ctx.intern(&text);
+            Source::Leaf(Leaf::GivenText(Some(id))).into()
+        }
+    };
     let (size, width) = if ctx.reads_prop("size") || ctx.reads_prop("width") {
         let l = layout_following(
             ctx,
@@ -235,6 +264,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         aspectRatio: aspect_ratio,
         barWidth: bar_width,
         title,
+        categories,
     });
     Ok(wiring)
 }

@@ -46,3 +46,56 @@ fn a_running_sum_shows_its_entries_by_its_display_settings() {
     assert_eq!(text(&doc, "p3"), "1.3611");
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A math or number whose whole content is one written math or number
+/// takes its display settings and its `unordered`, as one whose whole
+/// content is a reference to it does; its own win (#3478).
+#[test]
+fn a_value_written_as_the_whole_content_gives_its_display_settings() {
+    for (src, shows) in [
+        (
+            r#"<p name="p"><math><math displayDigits="5">8.5203845251</math></math>|<math><number displayDigits="5">8.5203845251</number></math>|<math displayDigits="2"><math displayDigits="5">8.5203845251</math></math></p>"#,
+            "8.5204|8.5204|8.5",
+        ),
+        (
+            r#"<p name="p"><number><math displaySmallAsZero="false">0.000000000000000015382487</math></number>|<number><number displayDigits="3" padZeros>8</number></number></p>"#,
+            "1.54 * 10^(-17)|8.00",
+        ),
+        (
+            r#"<p name="p"><math name="u"><math unordered>(2,3)</math></math> <boolean>$u = (3,2)</boolean></p>"#,
+            "(2, 3) true",
+        ),
+    ] {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            shows,
+            "{src}"
+        );
+    }
+}
+
+/// A math read where a number is, an `<integer>`'s content or a repeat's
+/// `length`, is the number it evaluates to, never its handle read as a
+/// number: a math input's `immediateValue` and an answer's
+/// `submittedResponse` that are no number are NaN (CORE-REQUESTS row 184).
+#[test]
+fn a_math_read_where_a_number_is_is_its_number_not_its_handle() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="ai"/>1</answer>
+        <p name="g"><integer>$a.submittedResponse</integer>|<integer>$ai.immediateValue</integer></p>
+        <p name="r">[<repeatForSequence length="$ai.immediateValue">x</repeatForSequence>]</p>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    for typed in ["2x^2/3", "b", "c"] {
+        common::type_into(&mut doc, "ai", typed);
+        doc.submit(a);
+        assert_eq!(text(&doc, "g"), "NaN|NaN", "{typed}");
+        assert_eq!(text(&doc, "r"), "[]", "{typed}");
+    }
+    common::type_into(&mut doc, "ai", "2.6");
+    doc.submit(a);
+    assert_eq!(text(&doc, "g"), "3|3");
+    assert_eq!(text(&doc, "r"), "[xx]");
+}

@@ -197,13 +197,6 @@ expect:
     shows: "[graph] 0 0"
     references:
         - { ref: $c.length, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#4140"
-        reason: "the length is NaN"
-        fails:
-            - "after the load: shows"
-            - "after the load: $c.length is"
 ```
 
 ```yaml case
@@ -215,13 +208,6 @@ expect:
     shows: "[graph] 0 0"
     references:
         - { ref: $c.length, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#4140"
-        reason: "the length is NaN"
-        fails:
-            - "after the load: shows"
-            - "after the load: $c.length is"
 ```
 
 ```yaml case
@@ -232,11 +218,6 @@ expect:
 expectedFailures:
     js:
         ref: "#3210"
-        reason: "the length is NaN"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#4140"
         reason: "the length is NaN"
         fails:
             - "after the load: shows"

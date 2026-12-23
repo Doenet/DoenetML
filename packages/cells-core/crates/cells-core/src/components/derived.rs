@@ -60,6 +60,9 @@ pub(crate) struct Echo {
     /// where that is no number (`valueOnNaN="0"`, as the current core's
     /// `layer`).
     pub(crate) integer: bool,
+    /// A list of words (`functionSymbols`): what is written as the
+    /// current core shows its text list ([`words_shown`]).
+    pub(crate) words: bool,
 }
 
 impl Echo {
@@ -208,6 +211,7 @@ const fn echo(of: &'static [ComponentType], name: &'static str, default: &'stati
             default,
             choices: None,
             integer: false,
+            words: false,
         }),
         up: None,
     }
@@ -222,6 +226,31 @@ const fn echo_integer(
     let mut row = echo(of, name, default);
     if let Some(echo) = row.echo.as_mut() {
         echo.integer = true;
+    }
+    row
+}
+
+/// A list of words as the current core's text list shows it (ADR 0041,
+/// decision 9): split at commas when there are any, each trimmed, else at
+/// spaces; joined with `, `.
+pub(crate) fn words_shown(text: &str) -> String {
+    let words: Vec<&str> = if text.contains(',') {
+        text.split(',').map(str::trim).collect()
+    } else {
+        text.split_whitespace().collect()
+    };
+    words.join(", ")
+}
+
+/// The row of a word-list echo ([`Echo::words`]) of `of` named `name`.
+const fn echo_words(
+    of: &'static [ComponentType],
+    name: &'static str,
+    default: &'static str,
+) -> Derived {
+    let mut row = echo(of, name, default);
+    if let Some(echo) = row.echo.as_mut() {
+        echo.words = true;
     }
     row
 }
@@ -241,6 +270,7 @@ const fn echo_choice(
             default: super::define::choice_value(choices[0]),
             choices: Some(choices),
             integer: false,
+            words: false,
         }),
         up: None,
     }
@@ -264,6 +294,40 @@ const POSITIONS: &[&str] = &[
 const NUMBER_SHOWN: &[&str] = &[
     "value",
     "value",
+    "displayDigits",
+    "displayDecimals",
+    "displaySmallAsZero",
+    "padZeros",
+    "avoidScientificNotation",
+    "displayBlanks",
+];
+
+/// The functions of one variable a formula makes, simplified `full` by
+/// default.
+const FORMULA_FUNCTIONS: &[ComponentType] = &[
+    ComponentType::Function,
+    ComponentType::Derivative,
+    ComponentType::PiecewiseFunction,
+];
+
+/// A function's `simplify` levels, `full` first: its default, and what a
+/// value it does not know is (`curve::post_code`).
+const FUNCTION_SIMPLIFY: &[&str] = &[
+    "full",
+    "none",
+    "numbers",
+    "numberspreserveorder=numbersPreserveOrder",
+    "normalizeorder=normalizeOrder",
+    "true=full",
+    "false=none",
+    "=full",
+];
+
+/// A function's formula and display settings, as `SymKind::MathText`
+/// reads them: no value but its formula.
+const FORMULA_SHOWN: &[&str] = &[
+    "expr",
+    "expr",
     "displayDigits",
     "displayDecimals",
     "displaySmallAsZero",
@@ -321,8 +385,7 @@ const MATH_VALUED_OPERATORS: &[ComponentType] = &[
 ];
 
 /// Those whose text and LaTeX show by the defaults a `<math>` shows by: not
-/// a `<round>`, which shows 14 digits by default, which `MathText` does
-/// not know.
+/// a `<round>`, which shows 14 digits by default (`MathText::rounded`).
 const MATH_SHOWN_OPERATORS: &[ComponentType] = &[
     // A matrix (#2866).
     ComponentType::Matrix,
@@ -530,6 +593,7 @@ const LAYERED_GRAPHICAL: &[ComponentType] = &[
 pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::Number,
     ComponentType::Math,
+    ComponentType::ElectronConfiguration,
     ComponentType::Evaluate,
     ComponentType::Text,
     // An input placed at an anchor in a graph (#4153).
@@ -651,6 +715,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: false,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN,
         echo: None,
@@ -662,6 +727,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN,
         echo: None,
@@ -669,6 +735,43 @@ pub(crate) const DERIVED: &[Derived] = &[
     },
     Derived {
         of: &[ComponentType::Number],
+        name: "math",
+        spec: OpSpec::Sym(SymKind::NumberAsMath {
+            writes: false,
+            symbolic: false,
+        }),
+        args: &["value"],
+        echo: None,
+        up: None,
+    },
+    // An `<integer>`'s, as a `<number>`'s: no `displayBlanks`, its value
+    // never blank.
+    Derived {
+        of: &[ComponentType::Integer],
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: true,
+            rounded: false,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::Integer],
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: true,
+            rounded: false,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::Integer],
         name: "math",
         spec: OpSpec::Sym(SymKind::NumberAsMath {
             writes: false,
@@ -686,6 +789,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: false,
             number: false,
+            rounded: false,
         }),
         args: MATH_SHOWN,
         echo: None,
@@ -697,6 +801,59 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: false,
+            rounded: false,
+        }),
+        args: MATH_SHOWN,
+        echo: None,
+        up: None,
+    },
+    // A function's formula as text and LaTeX, shown as a `<math>`'s; a
+    // piecewise function's LaTeX, its cases (the current core's text of
+    // one is blank).
+    Derived {
+        of: &[ComponentType::Function, ComponentType::Derivative],
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: false,
+            rounded: false,
+        }),
+        args: FORMULA_SHOWN,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: FORMULA_FUNCTIONS,
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: false,
+            rounded: false,
+        }),
+        args: FORMULA_SHOWN,
+        echo: None,
+        up: None,
+    },
+    // A `<round>`'s, which shows 14 digits where no setting says.
+    Derived {
+        of: &[ComponentType::Round],
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: false,
+            rounded: true,
+        }),
+        args: MATH_SHOWN,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::Round],
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: false,
+            rounded: true,
         }),
         args: MATH_SHOWN,
         echo: None,
@@ -740,6 +897,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: false,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN,
         echo: None,
@@ -751,6 +909,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN,
         echo: None,
@@ -762,6 +921,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: false,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN_NEVER_BLANK,
         echo: None,
@@ -773,6 +933,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: true,
+            rounded: false,
         }),
         args: NUMBER_SHOWN_NEVER_BLANK,
         echo: None,
@@ -821,6 +982,9 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(&[ComponentType::Point], "applyStyleToLabel", "false"),
     echo(&[ComponentType::Point], "maskLabel", "false"),
     echo(&[ComponentType::Point], "showCoordsWhenDragging", "true"),
+    // Whether the renderer leaves out the mark at the graph's edge that
+    // points to it while it is off the graph, as written.
+    echo(&[ComponentType::Point], "hideOffGraphIndicator", "false"),
     echo_choice(
         &[ComponentType::Point],
         "addControls",
@@ -1080,6 +1244,61 @@ pub(crate) const DERIVED: &[Derived] = &[
     // the types whose planner does not plan them: each row on every type
     // it lists. A list, a size or a math (`functionSymbols`,
     // `assumptions`, `width`) is no echo.
+    // The function symbols the operators over math and the math, fraction
+    // and matrix inputs read their text with (`over_math::reading`,
+    // `math_input`, `boxes_reading`), as written, else `f, g`.
+    echo_words(
+        &[
+            ComponentType::Abs,
+            ComponentType::Sign,
+            ComponentType::Floor,
+            ComponentType::Ceil,
+            ComponentType::Round,
+            ComponentType::SetSmallToZero,
+            ComponentType::Sum,
+            ComponentType::Product,
+            ComponentType::Mean,
+            ComponentType::Median,
+            ComponentType::Min,
+            ComponentType::Max,
+            ComponentType::Mod,
+            ComponentType::Gcd,
+            ComponentType::Lcm,
+            ComponentType::Count,
+            ComponentType::Variance,
+            ComponentType::StandardDeviation,
+            ComponentType::MathInput,
+            ComponentType::FractionInput,
+            ComponentType::MatrixInput,
+        ],
+        "functionSymbols",
+        "f, g",
+    ),
+    // How a function's formula is simplified and whether expanded (as
+    // `curve::post_code` reads them): `full` unless written otherwise.
+    echo_choice(FORMULA_FUNCTIONS, "simplify", FUNCTION_SIMPLIFY),
+    echo(FORMULA_FUNCTIONS, "expand", "false"),
+    // The other types the current core makes maths of, which read their
+    // text with the current core's default function symbols (#2866):
+    // what is written, else `f, g`.
+    echo_words(
+        &[
+            ComponentType::ClampNumber,
+            ComponentType::WrapNumberPeriodic,
+            ComponentType::ConvertSetToList,
+            ComponentType::ExtractMath,
+            ComponentType::ArgMin,
+            ComponentType::ArgMax,
+            ComponentType::ElectronConfiguration,
+            ComponentType::Interval,
+            ComponentType::Evaluate,
+            ComponentType::PeriodicSet,
+            ComponentType::SubsetOfReals,
+            ComponentType::Matrix,
+        ],
+        "functionSymbols",
+        "f, g",
+    ),
     echo_choice(MATH_OPERATORS, "format", &["text", "latex"]),
     echo_choice(
         MATH_OPERATORS,
@@ -1193,7 +1412,11 @@ pub(crate) const DERIVED: &[Derived] = &[
     // core's `variables`: its variable, or the entries of the tuple of them
     // a function of several takes.
     shape_row(
-        &[ComponentType::Function, ComponentType::Derivative],
+        &[
+            ComponentType::Function,
+            ComponentType::Derivative,
+            ComponentType::PiecewiseFunction,
+        ],
         "variables",
         SymKind::EntriesList,
         &["variablesExpr"],
@@ -1322,6 +1545,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             default: "false",
             choices: None,
             integer: false,
+            words: false,
         }),
         up: None,
     },

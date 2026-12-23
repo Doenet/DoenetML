@@ -106,6 +106,52 @@ pub(crate) fn limits() -> math_expressions::resource_limits::ResourceLimits {
     }
 }
 
+/// Below this, an `exp`'s argument takes the certified pipeline of the math
+/// crate past any bound (`1+exp(-150)` grinds for minutes and gigabytes,
+/// #4213); `e^(-560)` and `exp(-100)` are fine.
+const EXP_ARG_FLOOR: f64 = -100.0;
+
+/// Whether `e` holds an `exp(x)` whose argument, read as an `f64`, is below
+/// [`EXP_ARG_FLOOR`].
+fn exp_below_floor(e: &Expr) -> bool {
+    if let Expr::Apply(f, xs) = e
+        && **f == Expr::sym("exp")
+        && let [x] = xs.as_slice()
+        && me::evaluate_fast_f64(x, &HashMap::new()).is_some_and(|v| v.re < EXP_ARG_FLOOR)
+    {
+        return true;
+    }
+    // By hand for the common shapes, which allocate nothing: every
+    // constant the core folds is walked.
+    match e {
+        Expr::Num(_)
+        | Expr::Sym(_)
+        | Expr::Const(_)
+        | Expr::Bool(_)
+        | Expr::RootOf { .. }
+        | Expr::Blank
+        | Expr::Ldots => false,
+        Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) | Expr::Apply(_, xs) => {
+            xs.iter().any(exp_below_floor)
+        }
+        Expr::Div(a, b) | Expr::Pow(a, b) => exp_below_floor(a) || exp_below_floor(b),
+        Expr::Neg(x) => exp_below_floor(x),
+        _ => e.children().into_iter().any(exp_below_floor),
+    }
+}
+
+/// The math crate's value of closed expression `e`, but for one holding an
+/// `exp` it can't certify in bounded time ([`exp_below_floor`], #4213):
+/// that one's value is the `f64` walk's, which reads it as 0 against
+/// anything else. Every constant the core folds goes through here.
+pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
+    if exp_below_floor(e) {
+        me::evaluate_fast_f64(e, &HashMap::new())
+    } else {
+        me::evaluate_to_constant(e)
+    }
+}
+
 impl Engine {
     /// An engine holding no expression. Sets the math crate's limits for
     /// this thread to the core's ([`limits`]): the crate reads them from a
@@ -333,7 +379,7 @@ impl Engine {
             _ if reserved_leaf(text).is_some() => f64::NAN,
             Ok(Expr::Blank) | Err(_) => f64::NAN,
             Ok(e) if has_blank(&e) => f64::NAN,
-            Ok(e) => real(me::evaluate_to_constant(&e)),
+            Ok(e) => real(evaluate_to_constant(&e)),
         };
         if x.is_nan() {
             crate::program::MISSING
@@ -1410,6 +1456,81 @@ impl Engine {
         h
     }
 
+    /// Whether `h` is an exact number: an integer or a fraction, not a
+    /// decimal (which an entry writes as a decimal) or a float a numerical
+    /// evaluation made (ADR 0141).
+    pub fn is_exact_number(&self, h: Handle) -> bool {
+        fn exact(e: &Expr) -> bool {
+            match e {
+                // A decimal typed is written as a decimal: no exact form.
+                Expr::Num(n) => !matches!(
+                    n,
+                    Number::Float(_) | Number::Rat(_, _, me::num::Spelling::Decimal)
+                ),
+                Expr::Neg(x) => exact(x),
+                _ => false,
+            }
+        }
+        self.exprs.get(h.index()).is_some_and(exact)
+    }
+
+    /// Whether `h`, as parsed, is a decimal literal (`2.5`): a rational
+    /// number as written, which the parser keeps exact but a reader typed as
+    /// a decimal (ADR 0141). A fraction typed (`5/2`) is a quotient until
+    /// simplified.
+    pub fn is_decimal_literal(&self, h: Handle) -> bool {
+        fn decimal(e: &Expr) -> bool {
+            match e {
+                Expr::Num(n) => matches!(n, Number::Rat(..) | Number::Float(_)),
+                Expr::Neg(x) => decimal(x),
+                _ => false,
+            }
+        }
+        self.exprs.get(h.index()).is_some_and(decimal)
+    }
+
+    /// `a op b` simplified, each a math (`Some(handle)`) or a number, when
+    /// it is an exact number ([`Self::is_exact_number`]): a lowered math's
+    /// arithmetic on the exact number a reader typed (ADR 0141). `op` is
+    /// `+`, `-`, `*`, `/`, or `n` for the negation of `a`. None for another
+    /// result, or a number that is no finite one.
+    pub fn exact_arith(
+        &mut self,
+        op: char,
+        a: (Option<Handle>, f64),
+        b: (Option<Handle>, f64),
+    ) -> Option<Handle> {
+        let operand = |this: &Self, (h, v): (Option<Handle>, f64)| -> Option<Expr> {
+            match h {
+                Some(h) => this.exprs.get(h.index()).cloned(),
+                None if v.is_finite() && v.fract() == 0.0 && v.abs() < 9.0e15 => {
+                    Some(Expr::Num(Number::Int(v as i64)))
+                }
+                None if v.is_finite() => Some(number(v)),
+                None => None,
+            }
+        };
+        let x = operand(self, a)?;
+        let e = match op {
+            'n' => Expr::Neg(Box::new(x)),
+            _ => {
+                let y = operand(self, b)?;
+                match op {
+                    '+' => Expr::Add(vec![x, y]),
+                    '-' => Expr::Add(vec![x, Expr::Neg(Box::new(y))]),
+                    '*' => Expr::Mul(vec![x, y]),
+                    '/' => Expr::Mul(vec![
+                        x,
+                        Expr::Pow(Box::new(y), Box::new(Expr::Num(Number::Int(-1)))),
+                    ]),
+                    _ => return None,
+                }
+            }
+        };
+        let h = self.push(me::simplify(&e));
+        self.is_exact_number(h).then_some(h)
+    }
+
     /// `h` simplified.
     pub fn simplify(&mut self, h: Handle) -> Handle {
         let e = me::simplify(&self.exprs[h.index()]);
@@ -1849,7 +1970,7 @@ impl Engine {
     /// (`<abs>`, `<sign>`, `<floor>`, `<ceil>`), as the current core's
     /// computes one.
     pub fn apply_numeric(&mut self, h: Handle, name: &str, f: fn(f64) -> f64) -> Handle {
-        match real(me::evaluate_to_constant(&self.exprs[h.index()])) {
+        match real(evaluate_to_constant(&self.exprs[h.index()])) {
             v if v.is_finite() => self.num(f(v)),
             _ => {
                 let e = apply(name, self.exprs[h.index()].clone());
@@ -1874,7 +1995,7 @@ impl Engine {
         let z = if has_blank(e) {
             None
         } else {
-            me::evaluate_to_constant(e)
+            evaluate_to_constant(e)
         };
         match z {
             Some(z) if z.im.abs() <= 1e-12 * z.re.abs().max(1.0) => self.num(z.re),
@@ -1997,7 +2118,7 @@ impl Engine {
                 self.real_where_nan(h, name, &[x], &mut v);
                 or_f64(v[0], &self.exprs[h.index()], var)
             }
-            None => or_f64(real(me::evaluate_to_constant(e)), e, None),
+            None => or_f64(real(evaluate_to_constant(e)), e, None),
         }
     }
 
@@ -2155,9 +2276,15 @@ impl Engine {
     pub fn saved_form(&self, h: Handle, scratch: &mut Engine) -> serde_json::Value {
         let e = self.exprs[h.index()].clone();
         let text = self.text(h);
-        let same = scratch
-            .convert_text(&text)
-            .is_ok_and(|p| me::expr::flatten(p) == me::expr::flatten(e.clone()));
+        // A quotient of two numbers (`5/2`) is saved as its tree, as the
+        // rational number it reads back as from that tree is (a decimal
+        // typed, `2.5`): so a reload saves either the same way (ADR 0141).
+        let quotient = matches!(&e, Expr::Div(a, b)
+            if matches!(**a, Expr::Num(_)) && matches!(**b, Expr::Num(_)));
+        let same = !quotient
+            && scratch
+                .convert_text(&text)
+                .is_ok_and(|p| me::expr::flatten(p) == me::expr::flatten(e.clone()));
         if same {
             serde_json::Value::String(text)
         } else {

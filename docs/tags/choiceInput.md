@@ -835,7 +835,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#2995"
-        reason: "bindValueTo with selectMultiple is unsupported: the first input is an error, and there is nothing to choose in"
+        reason: "parked, feature work: selectMultiple with bindValueTo and shuffled choices is refused loudly (choice_input.rs `bound_chosen`, cells-unsupported); TextItemsNamed and its inverse read the choices as written, not as shown"
         fails:
             - "after the load (variant 3): o shows"
             - 'unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" shuffleOrder selectMultiple>'

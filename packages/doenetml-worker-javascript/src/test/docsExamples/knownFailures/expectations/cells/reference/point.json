@@ -19,14 +19,6 @@
         "reason": "the points are missing from their <m>",
         "fails": ["after the load: shows", "after step 3 (drag): shows"]
     },
-    "reference/point.mdx#4136b31943": {
-        "ref": "#3163",
-        "reason": "a point has no latex property",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$p.latex\""
-        ]
-    },
     "reference/point.mdx#43e4ec9302": {
         "ref": "#3320",
         "reason": "the point is missing from <m>p = $p</m>",

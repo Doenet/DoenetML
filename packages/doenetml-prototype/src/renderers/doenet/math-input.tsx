@@ -156,6 +156,12 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         ...labelProps
     } = node.data.props;
     const fromCore = latex ?? text ?? "";
+    // What the core's view says the field holds, as `DoenetViewer`'s field
+    // shows it: its `rawRendererValue`, the LaTeX as typed into it or into
+    // any input sharing its state (`<mathInput extend="$mi"/>`), and the
+    // value's LaTeX when the value changes from elsewhere; else the
+    // value's LaTeX.
+    const shownFromCore = node.data.props.rawRendererValue ?? fromCore;
     const { descriptionId, description } = useDescription(
         node.data.props,
         htmlId,
@@ -188,9 +194,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // (`rawRendererValue`): the entry as typed, which the core saves, so a
     // reload shows the field as the student typed it (CORE-REQUESTS row
     // 92, mathInput.box); else the value's LaTeX.
-    const [mountedLatex] = React.useState(
-        () => node.data.props.rawRendererValue ?? fromCore,
-    );
+    const [mountedLatex] = React.useState(() => shownFromCore);
     const [fieldLatex, setFieldLatex] = React.useState(mountedLatex);
     // The LaTeX the field and the core last agreed on, so a commit that
     // changed nothing sends nothing.
@@ -201,7 +205,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const [answered, setAnswered] = React.useState<{
         entered: string;
     } | null>(null);
-    const lastFromCore = React.useRef(fromCore);
+    const lastFromCore = React.useRef(shownFromCore);
     // The LaTeX the core last had from the field, typed or entered, so a
     // change the field didn't type (the core's own value set into it) is
     // not sent back as a keystroke.
@@ -229,18 +233,18 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const rawFromCore = node.data.props.rawRendererValue ?? "";
     const echoed = sentTyped.current.has(rawFromCore);
     React.useLayoutEffect(() => {
-        if (fromCore === lastFromCore.current) return;
-        lastFromCore.current = fromCore;
+        if (shownFromCore === lastFromCore.current) return;
+        lastFromCore.current = shownFromCore;
         if (echoed) return;
         // While an entry is with the core, its answer decides (below).
         if (awaiting.current) return;
-        agreed.current = fromCore;
-        typedKnown.current = fromCore;
+        agreed.current = shownFromCore;
+        typedKnown.current = shownFromCore;
         sentTyped.current.clear();
-        showCore(fromCore);
+        showCore(shownFromCore);
         // `showCore` reads only refs and a state setter.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [fromCore, echoed]);
+    }, [shownFromCore, echoed]);
     // The field has drawn what it was given by now: its own effects, which
     // set MathQuill's LaTeX, run before this one.
     React.useEffect(() => {
@@ -301,15 +305,15 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
             // Taken: the field keeps the entry.
             return;
         }
-        agreed.current = fromCore;
-        typedKnown.current = fromCore;
+        agreed.current = shownFromCore;
+        typedKnown.current = shownFromCore;
         const now = mathField.current;
-        if (now && now.latex() === entered && entered !== fromCore) {
+        if (now && now.latex() === entered && entered !== shownFromCore) {
             showingCore.current = true;
-            now.latex(fromCore);
+            now.latex(shownFromCore);
             showingCore.current = false;
         }
-        showCore(fromCore);
+        showCore(shownFromCore);
         // Only an answer, not the props it reads, runs this.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [answered]);
