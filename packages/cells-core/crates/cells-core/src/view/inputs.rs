@@ -280,9 +280,25 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // saves, while its value is still the edit it was typed as: after a
     // reload too, the field as the student typed it (CORE-REQUESTS row
     // 92). Once its value changes otherwise, the value's own LaTeX.
+    // Unless its display settings round a number in it: then the value's
+    // own LaTeX, rounded, as the current core's box shows after an entry
+    // (`mathInput.box`, #3630).
+    let rounds = expr.is_some_and(|cell| {
+        !handle.is_nan() && {
+            let full = crate::sym::Display {
+                digits: 17.0,
+                decimals: f64::NAN,
+                small_as_zero: 0.0,
+                pad_zeros: false,
+                avoid_scientific_notation: false,
+                ..display
+            };
+            r.doc.display_plain_text(cell, &display) != r.doc.display_plain_text(cell, &full)
+        }
+    });
     let mut saved = || {
         let edit = prop_cell(r.doc, c, "immediateEdit").map(|k| r.cell(k))?;
-        let typed = (!handle.is_nan() && edit.to_bits() == handle.to_bits())
+        let typed = (!handle.is_nan() && edit.to_bits() == handle.to_bits() && !rounds)
             .then(|| r.text(c, "typedLatex"))?;
         (!typed.is_empty()).then_some(typed)
     };
