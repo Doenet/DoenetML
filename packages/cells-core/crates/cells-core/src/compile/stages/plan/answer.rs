@@ -3360,13 +3360,19 @@ impl<'a> Planning<'a> {
         } else {
             (Source::given(0.0), Source::own(submitted_port))
         };
-        self.tables[t.index()].plans[r.index()].props = response::Props {
+        let plan = &mut self.tables[t.index()].plans[r.index()];
+        plan.props = response::Props {
             response: live,
             submitted,
             value,
             creditAchieved: Source::absent(),
         }
         .into_vec();
+        // A boolean input's response is a boolean where it is named
+        // (`$a.currentResponses.bi`, #3688), as a boolean answer is.
+        if matches!(response, ResponseKind::Boolean(_)) {
+            plan.reads_as = Some(Role::BooleanValue.ty());
+        }
     }
 
     /// Plans answer `e`'s implicit input, which outlining made.

@@ -6003,16 +6003,6 @@ steps:
     - { do: typeMath, name: mi, value: y, expect: {} }
     - { do: setBoolean, name: bi, value: false, expect: { shows: "[answer] y hi false | x hi true 1" } }
     - { do: reload, expect: { shows: "[answer] y hi false | x hi true 1" } }
-expectedFailures:
-    cells:
-        ref: "#3688"
-        reason: "a text response's field is typed as a math, so the text made from it is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 3 (setBoolean): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (setBoolean): shows"
-            - "after step 7 (reload): shows"
 ```
 
 ```yaml case
