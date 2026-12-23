@@ -7,6 +7,7 @@ mod answer;
 mod blank_text;
 mod choice;
 mod copies;
+mod index_exprs;
 mod inner;
 mod lists;
 mod over_iterations;
@@ -225,6 +226,7 @@ impl<'a> Outlining<'a> {
         };
         self.outlined_mut(TemplateId::new(0)).children = children;
         self.add_sites();
+        self.add_index_exprs();
         // What a reference reads of a child (`$s.title`) skips the ones
         // superseded: marked once the written tree stands, and again once
         // the clones and the answers' children are in place.

@@ -95,7 +95,9 @@ impl Planning<'_> {
         let has_item = self.has_item(t, e);
         let item = has_item.then(|| owner_ty.def().item).flatten();
         for (i, el) in body.iter().enumerate() {
-            if el.node != NodeId::NONE {
+            // An expression index's hidden `<number>` is planned as one
+            // written is.
+            if el.node != NodeId::NONE || el.source != NodeId::NONE {
                 continue;
             }
             let ty = el.component_type;
