@@ -839,7 +839,20 @@ pub(crate) mod evaluate {
             }
             _ => {
                 let expr_port = reference(ctx, &mut wiring, "expr")?;
-                let x = wiring.hidden(ctx.symbol("x"));
+                // Its own variable and domain where it has them (a
+                // piecewise function's: its first piece's variable), else
+                // `x` on the whole line.
+                let own = ty.filter(|&ty| has_prop(ty, "variable") && has_prop(ty, "domainMin"));
+                let (x, domain) = match own {
+                    Some(_) => {
+                        let mut fp = Vec::new();
+                        for name in FUNCTION_PROPS {
+                            fp.push(reference(ctx, &mut wiring, name)?);
+                        }
+                        (fp[0], Some([fp[1], fp[2], fp[3], fp[4]]))
+                    }
+                    None => (wiring.hidden(ctx.symbol("x")), None),
+                };
                 (
                     "expr",
                     Of {
@@ -847,7 +860,7 @@ pub(crate) mod evaluate {
                         eval_expr: expr_port,
                         variable: x,
                         variables: x,
-                        domain: None,
+                        domain,
                         domains: None,
                         symbolic: None,
                         post: None,
