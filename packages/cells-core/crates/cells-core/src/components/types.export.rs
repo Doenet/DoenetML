@@ -365,6 +365,14 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     if matches!(def.settle, Some(crate::components::Settle::FromMathText(_))) {
         add("referencesAreFunctionSymbols", None);
     }
+    // The compare attributes, on what compares nothing by them, and on a
+    // `<boolean>`, which compares by them (`compare_attrs`) or, a
+    // literal or a reference, compares nothing (`compares_nothing`).
+    if def.flags.compares_nothing || t == ComponentType::Boolean {
+        for &name in crate::components::COMPARE_ATTRS {
+            add(name, None);
+        }
+    }
     // The digits its credit shows, read where a reference reads the
     // credit (`credit_digits`).
     if t.prop_index("displayDigitsForCreditAchieved").is_some() {

@@ -1556,6 +1556,12 @@ pub struct Flags {
     /// so what it rounds to can be seen: a `<round>` (the current core's
     /// `displayDigitsDefault: 14`).
     pub shows_rounded_digits: bool,
+    /// It compares nothing by the compare attributes (`symbolicEquality`,
+    /// ..., [`super::COMPARE_ATTRS`]), which it takes all the same, as
+    /// the current core's boolean operators do (an `<and>`, an
+    /// `<isInteger>`): they change nothing, so they are accepted, not
+    /// refused as unread.
+    pub compares_nothing: bool,
     /// An evaluation of it at an input (`$$f(2)`, `<evaluate>`) is a
     /// number, never its formula with the input put in: a
     /// `<piecewiseFunction>`, evaluated numerically as the current core's
