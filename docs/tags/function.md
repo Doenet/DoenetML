@@ -647,13 +647,6 @@ expect:
     showsOf:
         - { name: p1, shows: "x^{2} + 1" }
         - { name: p2, shows: "x^{2} + 1" }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "a function in text has no view: a blank"
-        fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
 ```
 
 ```yaml case
