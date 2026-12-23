@@ -84,14 +84,6 @@ expectedFailures:
 name: a property of several values is one list
 doenetML: <point name="P">(1,2)</point><p>$P.xs</p><p>$P.xs[2]</p>
 expect: { shows: "(1, 2) 1, 2 2" }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §6.3"
-        reason: "$P.xs names nothing (cells-unknown-prop)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ```yaml case
@@ -104,7 +96,6 @@ expectedFailures:
         reason: "a point has no label or styleNumber prop (cells-unknown-prop)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$H.label"'
             - 'after the load: unexpected error cells-unknown-prop at "$H.styleNumber"'
 ```
 
@@ -118,8 +109,6 @@ expectedFailures:
         reason: "a slider has no items property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
 ```
 
 ```yaml case
@@ -139,7 +128,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
             - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.numItems"'
 ```
 
 ```yaml case
@@ -611,19 +599,19 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "\\frac{1}{2}|\\frac{1}{2}|1/2|1/2|(1/2, 2)|\\frac{1}{2}" }, { name: q, shows: "\\left( \\frac{1}{2}, 2 \\right)|\\left( \\frac{1}{2}, 2 \\right)" }] }
 expectedFailures:
     cells:
-        ref: "#4417, #2989, #2987"
-        reason: "a property after a property is cells-path-too-deep, a point has no xs or latex property, and a math no latex or text"
+        ref: "#4417, #2989"
+        reason: "a property after a property is cells-path-too-deep, and a point has no latex property"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
             - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.xs[1].latex"'
             - 'after the load: unexpected error cells-path-too-deep at "$Q.x.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.xs[1].text"'
             - 'after the load: unexpected error cells-path-too-deep at "$Q.coords.text"'
             - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$Q.latex"'
             - 'after the load: unexpected error cells-path-too-deep at "$Q.coords.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$Q.xs[1].latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$Q.xs[1].text"'
 ```
 
 ```yaml case
@@ -702,14 +690,13 @@ steps:
     - { do: typeMath, name: w, value: "9", expect: { showsOf: [{ name: r, shows: "(1, 2), (3, 4), (9, 6)" }] } }
 expectedFailures:
     cells:
-        ref: "#4378, #4417, #2989, #2987"
-        reason: "a property after an entry, and one after that, are refused (cells-path-too-deep): an error with a box; a point has no xs property, and a math no latex"
+        ref: "#4378, #4417, #4587"
+        reason: "a property after an entry, and one after that, are refused (cells-path-too-deep), and the list of points beside them is an error too"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
             - 'after the load: unexpected error cells-path-too-deep at "$pl[2].coords.latex"'
             - 'after the load: unexpected error cells-path-too-deep at "$pl[2].x.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pl[2].xs[2].latex"'
             - 'after the load: unexpected error cells-path-too-deep at "$c[2].coords.latex"'
             - 'after the load: unexpected error cells-path-too-deep at "$c[2].x.latex"'
             - 'after the load: unexpected error cells-path-too-deep at "$ml[2].latex.text"'
@@ -719,7 +706,6 @@ expectedFailures:
             - "after step 1 (typeMath): q shows"
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$pl[2].coords.latex"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$pl[2].x.latex"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pl[2].xs[2].latex"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].coords.latex"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].x.latex"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
@@ -729,7 +715,6 @@ expectedFailures:
             - "after step 2 (typeMath): q shows"
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$pl[2].coords.latex"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$pl[2].x.latex"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$pl[2].xs[2].latex"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].coords.latex"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].x.latex"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
@@ -738,13 +723,21 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].x.latex"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[2].coords.latex"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[2].x.latex"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$pl[2].xs[2].latex"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].coords.latex"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].x.latex"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$s[2].value.latex"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].coords.latex"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].x.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$pl[2].xs[2].latex"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$pl[2].xs[2].latex"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$pl[2].xs[2].latex"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
+            - "after step 3 (typeMath): r shows"
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[2].xs[2].latex"'
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
 ```
 
 ```yaml case
@@ -798,41 +791,21 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "7|7|9|8, 10|7, 9|(8, 10) (7, 9)" }] } }
 expectedFailures:
     cells:
-        ref: "#2989, #4417, #2987"
-        reason: "a vector has no xs property, a property after a property is cells-path-too-deep, and a math has no latex or text"
+        ref: "#4417, #4587"
+        reason: "a property after a property is cells-path-too-deep, and the whole paragraph is an error"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$v.xs[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.xs[2].value"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.xs[1].text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.xs[1].latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.xs[$n].latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$v.head.xs"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.xs"'
             - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.xs[2].value"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1].text"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1].latex"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.xs[$n].latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$v.head.xs"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.xs"'
             - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.xs[2].value"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1].text"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1].latex"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.xs[$n].latex"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$v.head.xs"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.xs"'
             - "after step 3 (typeMath): p shows"
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1]"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$v.xs[2].value"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1].text"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$v.xs[1].latex"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$v.xs[$n].latex"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$v.head.xs"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$v.xs"'
+            - 'after the load: unexpected error cells-path-too-deep at "$v.xs[2].value"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"p\"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$v.xs[2].value"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"p\"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$v.xs[2].value"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"p\"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$v.xs[2].value"'
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"p\"'
 ```
 
 ```yaml case
@@ -945,12 +918,20 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$Q.xs[0].latex"'
             - 'after the load: unexpected warning doenet-w0104 at "$Q.xs[0]"'
     cells:
-        ref: "#3075"
-        reason: "a literal index past the end of a property is silent, and a blank"
+        ref: "#3075, #4587"
+        reason: "a literal index past the end of a property is silent, and the whole paragraph is one arity error"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$l.points[3]"'
             - 'after the load: no error at "$l.points[3].x"'
+            - 'after the load: no error at "$l.points[3].coords"'
+            - 'after the load: no error at "$pg.vertices[4].x.latex"'
+            - 'after the load: no error at "$Q.xs[0]"'
+            - 'after the load: no error at "$Q.xs[0].latex"'
+            - 'after the load: no error at "$pl[5].x.latex"'
+            - 'after the load: no error at "$s[7].value.latex"'
+            - 'after the load: no error at "$v.xs[3].text"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<p>'
 ```
 
 ```yaml case
@@ -1023,14 +1004,6 @@ expect:
         - { ref: "$P.xs[1]", value: 2 }
         - { ref: "$P[1]", value: 2 }
         - { ref: $P.x, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property: an error box"
-        fails:
-            - "after the load: shows"
-            - "after the load: $P.xs[1] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ```yaml case
@@ -1041,13 +1014,6 @@ expect:
     shows: "[graph] (3, 4)"
     references:
         - { ref: "$g.vertices[3]", value: "(5,0)" }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "an indexed vertex is its first coordinate: 3, and 5"
-        fails:
-            - "after the load: shows"
-            - 'after the load: $g.vertices[3] is'
 ```
 
 ```yaml case
@@ -1258,13 +1224,6 @@ expect: { shows: 1.2 2 }
 name: a keyword attribute read as a property
 doenetML: <math name="m" simplify>x+x</math><p>$m.simplify</p>
 expect: { shows: 2 x full }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a math has no simplify prop (cells-unknown-prop)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.simplify"'
 ```
 
 ```yaml case
@@ -1291,13 +1250,6 @@ expect:
         - { ref: $P.fixed, value: false }
         - { ref: $S.fixLocation, value: true }
         - { ref: $P.fixLocation, value: false }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable reads as a number, 1 or 0"
-        fails:
-            - "after the load: $P.draggable is"
-            - "after the load: $Q.draggable is"
 ```
 
 ### PROPERTIES-1.4: `sectionNumber` is the number shown, a text; `ownNumber` is a section's own place, a number
@@ -1527,6 +1479,17 @@ expect: { showsOf: [{ name: p, shows: "3 4 5 6" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "5 6 7 8" }] } }
     - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "5 8 9 10" }] } }
+expectedFailures:
+    cells:
+        ref: "#1499"
+        reason: "an index into a repeat whose length a reader enters is an info (doenet-i0054) on the cells core"
+        fails:
+            - 'after the load: unexpected info doenet-i0054 at "<section extend=\"$r[2].x\" name=\"c\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "$r[2].x.sectionNumber"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0054 at "<section extend=\"$r[2].x\" name=\"c\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0054 at "$r[2].x.sectionNumber"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<section extend=\"$r[2].x\" name=\"c\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$r[2].x.sectionNumber"'
 ```
 
 ```yaml case

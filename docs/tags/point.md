@@ -50,15 +50,6 @@ expect:
     references:
         - { ref: $P.numDimensions, value: 3 }
         - { ref: $P.z, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has two coordinates: three are refused"
-        fails:
-            - "after the load: shows"
-            - "after the load: $P.numDimensions is"
-            - "after the load: $P.z is"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">(1,2,3)</point>"'
 ```
 
 ```yaml case
@@ -73,13 +64,6 @@ name: one value is a point of one dimension
 doenetML: <point name="P">1</point>
 expect:
     shows: "1"
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has two coordinates: one is an error, cells-bad-math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">1</point>"'
 ```
 
 ```yaml case
@@ -133,9 +117,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3326"
-        reason: "a matrix times a point is (NaN, NaN)"
+        reason: "the point is right, but a request on it can't land (each coordinate reads the matrix twice), and the core warns so"
         fails:
-            - "after the load: $Q is"
+            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<point name=\"Q\">$A$P</point>": a request on ''Q.x'' is refused'
+            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<point name=\"Q\">$A$P</point>": a request on ''Q.y'' is refused'
 ```
 
 ```yaml case
@@ -357,14 +342,6 @@ doenetML: |
     <point name="C" coords="1"/>
 expect:
     shows: "1 1"
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has two coordinates: one is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\" xs=\"1\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"C\" coords=\"1\"/>"'
 ```
 
 ```yaml case
@@ -372,13 +349,6 @@ name: z after a shorter xs leaves the coordinates between at 0
 doenetML: <point name="A" z="7" xs="1"/>
 expect:
     shows: "(1,0,7)"
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has two coordinates: z is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\" z=\"7\" xs=\"1\"/>"'
 ```
 
 ```yaml case
@@ -441,14 +411,6 @@ expect:
     shows: "3"
     diagnostics:
         - { level: warning, marks: '<point name="P" x="3">5</point>' }
-expectedFailures:
-    cells:
-        ref: "#2989, #3370"
-        reason: "a point has two coordinates: one is an error, cells-bad-math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<point name=\"P\" x=\"3\">5</point>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\" x=\"3\">5</point>"'
 ```
 
 ```yaml case
@@ -506,14 +468,6 @@ expect:
     references:
         - { ref: $P.z, value: 3 }
         - { ref: "$P[3]", value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has two coordinates: three are refused"
-        fails:
-            - "after the load: $P.z is"
-            - "after the load: $P[3] is"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">(1,2,3)</point>"'
 ```
 
 ```yaml case
@@ -528,16 +482,6 @@ expect:
     references:
         - { ref: "$P.xs[1]", value: 2 }
         - { ref: "$P.xs[2]", value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property: an error box"
-        fails:
-            - "after the load: shows"
-            - "after the load: xs shows"
-            - "after the load: $P.xs[1] is"
-            - "after the load: $P.xs[2] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
 ```
 
 ```yaml case
@@ -549,13 +493,6 @@ expect:
     references:
         - { ref: $P.numDimensions, value: 2 }
         - { ref: $Q.numDimensions, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no numDimensions property: an error box"
-        fails:
-            - "after the load: $P.numDimensions is"
-            - "after the load: $Q.numDimensions is"
 ```
 
 ```yaml case
@@ -569,17 +506,6 @@ expect:
         - { ref: $A.numDimensions, value: 1 }
         - { ref: $B.numDimensions, value: 1 }
         - { ref: $C.numDimensions, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has two coordinates, and no numDimensions property"
-        fails:
-            - "after the load: $A.numDimensions is"
-            - "after the load: $B.numDimensions is"
-            - "after the load: $C.numDimensions is"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"A\">1</point>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\" xs=\"1\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"C\">(1,2,3)</point>"'
 ```
 
 ```yaml case
@@ -810,15 +736,6 @@ steps:
       expect:
           references:
               - { ref: $Q.constraintUsed, value: false }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "constraintUsed reads as a number, 1 or 0"
-        fails:
-            - "after the load: $P.constraintUsed is"
-            - "after the load: $Q.constraintUsed is"
-            - "after the load: $R.constraintUsed is"
-            - "after step 1 (drag): $Q.constraintUsed is"
 ```
 
 ```yaml case
@@ -1349,16 +1266,6 @@ steps:
       expect:
           renders:
               P: { coords: [-4, 3] }
-expectedFailures:
-    cells:
-        ref: "#3380, #2982"
-        reason: "a <repeat> in <constrainTo> is refused, so the point is an error, and hide on a <line> is unsupported"
-        fails:
-            - "after the load: renders P: it is not drawn"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l1\" hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l2\" hide>'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" xs=\"3 2\">'
-            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case
@@ -1372,15 +1279,6 @@ expect:
     references:
         - { ref: $P1.coords, value: "1" }
         - { ref: $P2.coords, value: "4" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "only points of two dimensions"
-        fails:
-            - "after the load: $P1.coords is"
-            - "after the load: $P2.coords is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P1\" xs=\"1\"><constrainTo><function>x^2</function></constrainTo></point>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P2\" xs=\"4\"><constrainTo><line>y=2x</line></constrainTo></point>"'
 ```
 
 ```yaml case
@@ -1404,19 +1302,6 @@ steps:
       expect:
           renders:
               P: { coords: [-2, 0] }
-expectedFailures:
-    cells:
-        ref: "#3981"
-        reason: "a constraint whose object isn't a reference removes its point"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders P: it is"
-            - "after the load: renders Q: it is"
-            - "after the load: renders R: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"R\"'
-            - "after step 1 (drag): Error"
 ```
 
 ```yaml case
@@ -1443,15 +1328,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3981"
-        reason: "a constraint whose object isn't a reference removes its point"
+        reason: "an object in a case of a conditionalContent in the constraint removes its point"
         fails:
-            - "after the load: renders P: it is"
-            - "after the load: renders Q: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\"'
-            - "after step 1 (setBoolean): renders Q: it is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<point name=\"P\"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<point name=\"Q\"'
+            - "after the load: renders Q: coords is [1.2,2.9], expected [0,2.9]"
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo><conditionalContent><case condition=\"$b\">$l</'
+            - "after step 1 (setBoolean): renders Q: coords is [1.2,2.9], expected [1.2,0]"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<constrainTo><conditionalContent><case condition=\"$b\">$l</'
 ```
 
 ```yaml case
@@ -1477,13 +1359,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<constrainToGrid/>"'
             - "after step 1 (drag): renders P: coords"
             - 'after step 1 (drag): unexpected warning doenet-w0107 at "<constrainToGrid/>"'
-    cells:
-        ref: "#4239"
-        reason: "the point is an error, and isn't drawn"
-        fails:
-            - "after the load: renders P: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - "after step 1 (drag): Error"
 ```
 
 ```yaml case
@@ -1584,12 +1459,6 @@ expectedFailures:
         fails:
             - "after the load: renders P: coords"
             - "after the load: renders I: coords"
-    cells:
-        ref: "#4251"
-        reason: "the objects are compared by the distance in the graph's coordinates"
-        fails:
-            - "after the load: renders P: coords"
-            - "after the load: renders I: coords"
 ```
 
 ```yaml case
@@ -1665,15 +1534,6 @@ steps:
           showsOf: [{ name: mi, shows: "[(4, 4)]" }]
           renders:
               P: { coords: [4, 4] }
-expectedFailures:
-    cells:
-        ref: "#4241"
-        reason: "the input's entry is refused, with warnings at load"
-        fails:
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\"'
-            - "after step 1 (typeMath): mi shows"
-            - "after step 1 (typeMath): renders P: coords"
-            - 'after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
@@ -1756,24 +1616,13 @@ expectedFailures:
             - 'after step 1 (drag): unexpected warning doenet-w0107 at "<constrainTo>$n</constrainTo>"'
     cells:
         ref: "#4240"
-        reason: "an error at each point, and none is drawn"
+        reason: "the errors at the constraints stay after the drag, which the step doesn't list (the case's drag step lists no diagnostics)"
         fails:
-            - "after the load: renders P: it is"
-            - "after the load: renders Q: it is"
-            - "after the load: renders R: it is"
-            - "after the load: renders S: it is"
-            - "after the load: renders T: it is"
-            - 'after the load: no error at "<constrainTo/>"'
-            - 'after the load: no error at "<constrainTo>$n</constrainTo>"'
-            - 'after the load: no error at "<attractTo/>"'
-            - 'after the load: no error at "<constrainToInterior/>"'
-            - 'after the load: no error at "<constrainTo>$lg</constrainTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"R\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"S\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"T\"'
-            - "after step 1 (drag): Error"
+            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<constrainTo/>"'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$n</constrainTo>"'
+            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<attractTo/>"'
+            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<constrainToInterior/>"'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$lg</constrainTo>"'
 ```
 
 ```yaml case
@@ -1814,16 +1663,14 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
     cells:
         ref: "#3380"
-        reason: "a repeat in a constraint removes the point"
+        reason: "a repeat written in the constraint is no object: an error at the constraint, and the point isn't constrained once the repeat has lines; no info while it has none"
         fails:
-            - "after the load: renders P: it is"
             - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - "after step 1 (typeMath): renders P: it is"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<point name=\"P\"'
-            - "after step 2 (typeMath): renders P: it is"
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo><repeatForSequence'
+            - "after step 1 (typeMath): renders P: coords"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence'
             - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<point name=\"P\"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence'
 ```
 
 ```yaml case
@@ -1834,13 +1681,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "(1, 2), (3, 4)" }]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#4255"
-        reason: "the list is refused, with an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\" name=\"pl\">'
 ```
 
 ```yaml case
@@ -1856,16 +1696,6 @@ expect:
     diagnostics:
         - { level: warning, marks: '<graph><constrainToGrid/><point name="P">(1.2,2.9)</point></graph>' }
         - { level: warning, marks: '<p name="p">a<constrainTo>$P</constrainTo></p>' }
-expectedFailures:
-    cells:
-        ref: "#4254"
-        reason: "an error at each constraint, with a box, not a warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<graph><constrainToGrid/><point name=\"P\">(1.2,2.9)</point></graph>"'
-            - 'after the load: no warning at "<p name=\"p\">a<constrainTo>$P</constrainTo></p>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainToGrid/>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$P</constrainTo>"'
 ```
 
 ```yaml case
@@ -1904,27 +1734,6 @@ steps:
       expect:
           renders:
               Q: { coords: [-4, 1] }
-expectedFailures:
-    cells:
-        ref: "#2962"
-        reason: "constrainToAngles isn't supported, and its point has no coordinates"
-        fails:
-            - "after the load: renders P: coords"
-            - "after the load: renders Q: coords"
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>0, pi/2, pi, 3pi/2</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles center=\"(1,1)\">'
-            - "after step 1 (drag): renders P: coords"
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, pi/2, pi, 3pi/2</constrainToAngles>"'
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles center=\"(1,1)\">'
-            - "after step 2 (drag): renders P: coords"
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, pi/2, pi, 3pi/2</constrainToAngles>"'
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<constrainToAngles center=\"(1,1)\">'
-            - "after step 3 (drag): renders P: coords"
-            - 'after step 3 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, pi/2, pi, 3pi/2</constrainToAngles>"'
-            - 'after step 3 (drag): unexpected error doenet-e0002 at "<constrainToAngles center=\"(1,1)\">'
-            - "after step 4 (drag): renders Q: coords"
-            - 'after step 4 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, pi/2, pi, 3pi/2</constrainToAngles>"'
-            - 'after step 4 (drag): unexpected error doenet-e0002 at "<constrainToAngles center=\"(1,1)\">'
 ```
 
 ```yaml case
@@ -1985,51 +1794,6 @@ steps:
       expect:
           renders:
               V: { coords: [5, 0] }
-expectedFailures:
-    cells:
-        ref: "#2962"
-        reason: "constrainToAngles isn't supported, and its point has no coordinates"
-        fails:
-            - "after the load: renders P: coords"
-            - "after the load: renders Q: coords"
-            - "after the load: renders R: coords"
-            - "after the load: renders S: coords"
-            - "after the load: renders U: coords"
-            - "after the load: renders V: coords"
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
-            - "after step 1 (drag): renders P: coords"
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
-            - "after step 2 (drag): renders Q: coords"
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
-            - "after step 3 (drag): renders R: coords"
-            - 'after step 3 (drag): unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after step 3 (drag): unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after step 3 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after step 3 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
-            - "after step 4 (drag): renders S: coords"
-            - 'after step 4 (drag): unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after step 4 (drag): unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after step 4 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after step 4 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
-            - "after step 5 (drag): renders U: coords"
-            - 'after step 5 (drag): unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after step 5 (drag): unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after step 5 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after step 5 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
-            - "after step 6 (drag): renders V: coords"
-            - 'after step 6 (drag): unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after step 6 (drag): unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after step 6 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after step 6 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
 ```
 
 ```yaml case
@@ -2046,16 +1810,6 @@ expect:
         Q: { coords: [5, 0] }
     diagnostics:
         - { level: warning, marks: <constrainToAngles>0 / pi</constrainToAngles>, code: doenet-w0222 }
-expectedFailures:
-    cells:
-        ref: "#2962"
-        reason: "constrainToAngles isn't supported, and its point has no coordinates"
-        fails:
-            - "after the load: renders P: coords"
-            - "after the load: renders Q: coords"
-            - 'after the load: no warning at "<constrainToAngles>0 / pi</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>0 / pi</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>0, pi</constrainToAngles>"'
 ```
 
 ```yaml case
@@ -2071,15 +1825,6 @@ steps:
       expect:
           renders:
               P: { coords: [-5, 0] }
-expectedFailures:
-    cells:
-        ref: "#2962"
-        reason: "constrainToAngles isn't supported, and its point has no coordinates"
-        fails:
-            - "after the load: renders P: coords"
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>-pi, pi/2</constrainToAngles>"'
-            - "after step 1 (drag): renders P: coords"
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles>-pi, pi/2</constrainToAngles>"'
 ```
 
 ```yaml case
@@ -2125,31 +1870,10 @@ expectedFailures:
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
             - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
     cells:
-        ref: "#2962, #2989"
-        reason: "constrainToAngles and attractToAngles aren't supported, and a point has only two coordinates"
+        ref: "#2962"
+        reason: "no info while no angle is a number: the core gives diagnostics at load only, not as values change"
         fails:
-            - "after the load: renders P: coords"
-            - "after the load: renders N: coords"
-            - "after the load: renders M: coords"
-            - "after the load: $P.constraintUsed is"
-            - "after the load: $N.constraintUsed is"
-            - "after the load: $M.constraintUsed is"
-            - "after the load: $T is"
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>$a</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles center=\"($a,0)\">0</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<attractToAngles center=\"($a,0)\">0</attractToAngles>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"T\"'
-            - "after step 1 (typeMath): renders P: coords"
-            - "after step 1 (typeMath): renders N: coords"
-            - "after step 1 (typeMath): $P.constraintUsed is"
-            - "after step 1 (typeMath): $N.constraintUsed is"
-            - "after step 1 (typeMath): $M.constraintUsed is"
-            - "after step 1 (typeMath): $T is"
-            - 'after step 1 (typeMath): unexpected error doenet-e0002 at "<constrainToAngles>$a</constrainToAngles>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0002 at "<constrainToAngles center=\"($a,0)\">0</constrainToAngles>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0002 at "<attractToAngles center=\"($a,0)\">0</attractToAngles>"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<point name=\"T\"'
 ```
 
 ```yaml case
@@ -2163,16 +1887,6 @@ expect:
     renders: { P: { coords: [1, 0] } }
 steps:
     - { do: drag, name: P, to: [3.2, 1], expect: { showsOf: [{ name: p, shows: "false, false, true, false" }], renders: { P: { coords: [3, 0] } } } }
-expectedFailures:
-    cells:
-        ref: "#3380, #4556"
-        reason: "a repeat in a constrainTo is refused, and the point is an error; a comparison with a point written in it is refused too"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders P: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-bad-math at "<boolean>$P = <point>$pts[$j]</point></boolean>"'
-            - "after step 1 (drag): Error"
 ```
 
 ```yaml case
@@ -2674,16 +2388,6 @@ steps:
       expect:
           renders:
               P: { coords: [-9.05, -2.05] }
-expectedFailures:
-    cells:
-        ref: "#3380, #2982"
-        reason: "a <repeat> in <attractTo> is refused, so the point is an error, and hide on a <line> is unsupported"
-        fails:
-            - "after the load: renders P: it is not drawn"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l1\" hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l2\" hide>'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" xs=\"3 2\">'
-            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case
@@ -2820,24 +2524,6 @@ steps:
       expect:
           renders:
               A: { coords: [5, 0.4] }
-expectedFailures:
-    cells:
-        ref: "#2962"
-        reason: "attractToAngles isn't supported, and its point has no coordinates"
-        fails:
-            - "after the load: renders A: coords"
-            - "after the load: renders B: coords"
-            - "after the load: $A.constraintUsed is"
-            - "after the load: $B.constraintUsed is"
-            - 'after the load: unexpected error doenet-e0002 at "<attractToAngles>0</attractToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<attractToAngles threshold=\"5\">0</attractToAngles>"'
-            - "after step 1 (drag): $A.constraintUsed is"
-            - "after step 1 (drag): $A.y is"
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<attractToAngles>0</attractToAngles>"'
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<attractToAngles threshold=\"5\">0</attractToAngles>"'
-            - "after step 2 (drag): renders A: coords"
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<attractToAngles>0</attractToAngles>"'
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<attractToAngles threshold=\"5\">0</attractToAngles>"'
 ```
 
 ```yaml case
@@ -2973,13 +2659,6 @@ steps:
           renders:
               P1: { coords: [-3, -5] }
               P2: { coords: [9, 4] }
-expectedFailures:
-    cells:
-        ref: "#3328"
-        reason: "the drag solves x from the dropped y: (2,5) where (-3,-5) is meant"
-        fails:
-            - "after step 1 (drag): renders P1: coords"
-            - "after step 2 (drag): renders P1: coords"
 ```
 
 ```yaml case
@@ -3071,12 +2750,6 @@ doenetML: <graph><point name="A" labelIsName>(1,2)</point></graph>
 expect:
     references:
         - { ref: $A.label, value: "A" }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "a point has no label property: $A.label is a number with no value"
-        fails:
-            - "after the load: $A.label is"
 ```
 
 ```yaml case
@@ -3209,14 +2882,9 @@ expectedFailures:
         ref: "#3010"
         reason: "a labelPosition given by a reference stays the default; preselectChoice is an unsupported attribute (#2995)"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
             - "after step 2 (choose): renders P: labelPosition"
-            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
             - "after step 3 (choose): renders P: labelPosition"
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
             - "after step 4 (choose): renders P: labelPosition"
-            - 'after step 4 (choose): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
 ```
 
 ## Drawing

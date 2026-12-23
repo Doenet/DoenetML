@@ -132,13 +132,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "simplify=\"nonsense\""'
             - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"nonsense\">x+x</math>"'
-    cells:
-        ref: "#3075"
-        reason: "cells-unsupported at the whole tag, and the math is not shown"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "simplify=\"nonsense\""'
-            - 'after the load: unexpected error cells-unsupported at "<math simplify=\"nonsense\">x+x</math>"'
 ```
 
 ```yaml case
@@ -148,14 +141,6 @@ expect:
     references:
         - { ref: $t.tableName, value: Table 1 }
         - { ref: $u.tableName, value: Table 2 }
-expectedFailures:
-    cells:
-        ref: "#4028"
-        reason: "number with no value is refused as a number, at the whole table; a table has no tableName property (#3001)"
-        fails:
-            - "after the load: $t.tableName is"
-            - "after the load: $u.tableName is"
-            - 'after the load: unexpected error cells-bad-attribute-value at "<table name=\"t\" number>'
 ```
 
 ```yaml case
@@ -178,12 +163,11 @@ expectedFailures:
             - 'after the load: no error at "number=\"maybe\""'
     cells:
         ref: "#4028"
-        reason: "refused as a number, at the whole table; a table has no tableName property (#3001)"
+        reason: "silent; maybe is read as false, so t is unnumbered"
         fails:
             - "after the load: $t.tableName is"
             - "after the load: $u.tableName is"
             - 'after the load: no error at "number=\"maybe\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<table name=\"t\" number=\"maybe\">'
 ```
 
 ### ATTRIBUTES-2.1: a reader's change to an attribute written as plain text is kept
@@ -365,8 +349,8 @@ steps:
               - { ref: $c.hAlign, value: center }
 expectedFailures:
     cells:
-        ref: "#4032, #4023"
-        reason: "a reference in a layout attribute is cells-banned, and the cell an error box; a cell has no hAlign property"
+        ref: "#4032"
+        reason: "a reference in a layout attribute is cells-banned, and the cell an error box with no hAlign"
         fails:
             - "after the load: shows"
             - "after the load: $c.hAlign is"
@@ -620,13 +604,6 @@ expectedFailures:
         reason: "not in an attribute doesn't run backward: the input snaps back"
         fails:
             - "after step 1 (setBoolean): shows"
-    cells:
-        ref: "#3208"
-        reason: "not in an attribute doesn't run backward: an info at the input, and it snaps back"
-        fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
 ```
 
 ```yaml case
@@ -664,16 +641,6 @@ expectedFailures:
             - 'after the load: no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
             - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
             - 'after step 2 (setBoolean): no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "an info at the bound input, not a warning"
-        fails:
-            - 'after the load: no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
-            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
-            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
-            - 'after step 2 (setBoolean): no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
-            - 'after step 2 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
 ```
 
 ```yaml case
@@ -682,14 +649,6 @@ doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p n
 expect:
     shows: false false a [false]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`disabled` on a `<booleanInput>` is unsupported, an error, and the binding is an info"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
 ```
 
 ```yaml case
@@ -698,14 +657,6 @@ doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p n
 expect:
     shows: false false a [false]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`disabled` on a `<p>` is unsupported, an error, and the binding is an info"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<p disabled><booleanInput name=\"bi\"'
 ```
 
 ```yaml case
@@ -806,12 +757,6 @@ steps:
       name: bi
       value: true
       expect: { shows: "1 1 [true] false" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the change lands on the source"
-        fails:
-            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -829,12 +774,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[true]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the change lands on the source"
-        fails:
-            - "after step 1 (setBoolean): shows"
 ```
 
 ---

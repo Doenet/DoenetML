@@ -17,7 +17,10 @@ component! {
     /// `extend="$shape.points"`, its children are points aliasing the
     /// shape's (`extend_value: List`).
     tags: ["pointList"],
-    flags: [copyable, located, internal],
+    // Its constraints constrain each of its points (#4255).
+    flags: [copyable, located, internal, lends_owned],
+    // What a reference to a list of points whole shows as (#3447).
+    roles: [PointValues],
     over_value: OverValuePointList,
     // Extending a repeat's points, a point list over them (ADR 0091).
     over_iterations: PointListOverIterations,
@@ -25,6 +28,8 @@ component! {
     default_prop: points,
     props {
         numPoints: list_len { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     list {
         names: [points],
@@ -43,13 +48,29 @@ component! {
     attributes {
         maxNumber: Literal(f64::INFINITY),
     }
-    children: List,
+    // A point's constraints, written among its children, constrain each
+    // of its points (#4255), as they would a point (ADR 0080).
+    children: List {
+        constraints: [
+            ConstrainTo,
+            ConstrainToGrid,
+            AttractTo,
+            AttractToGrid,
+            ConstrainToGraph,
+            ConstrainToInterior,
+            ConstrainToAngles,
+            AttractToAngles,
+            AttractToConstraint,
+            ConstraintUnion,
+        ],
+    },
     planner: Plan(plan),
 }
 
 /// Plans the list from its children: each piece of text a point given by
 /// the list, each reference or element child the point it names (or a
-/// point list's points), at most `maxNumber`.
+/// point list's points), at most `maxNumber`; each constrained by the
+/// constraints among them (#4255).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let pieces = attrs.children;
@@ -57,11 +78,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let n = points.len();
     ctx.element_rows(&pieces, n);
     let mut wiring = ElemWiring::with_list(ComponentType::PointList, n);
-    let list = points
-        .iter()
-        .enumerate()
-        .map(|(k, p)| Wire::point_given(p, |j| GivenId::Children((2 * k + j) as u32)))
-        .collect();
+    let mut list = Vec::with_capacity(n);
+    for (k, p) in points.iter().enumerate() {
+        let [x, y] = Wire::point_given(p, |j| GivenId::Children((2 * k + j) as u32));
+        // Each point constrained as a point is (#4255).
+        let [x, y, _] = super::point::constrain(ctx, &mut wiring, [x, y], &attrs.constraints)?;
+        list.push([x, y]);
+    }
     wiring.set_list(list);
     wiring.set_planned(Planned {});
     Ok(wiring)

@@ -49,7 +49,7 @@ use crate::limits::byte;
 use crate::program::{OpSpec, Post, SymKind, VecOp};
 use crate::sym::Tree;
 use ir::boxes::{Boxes, Visible};
-use ir::expr::{Arena, Expr, ExprId, LeafShape, Token};
+use ir::expr::{Arena, Bracketed, Expr, ExprId, LeafShape, Token};
 use ir::names::*;
 use ir::record::{ChildValue, ValueChildren};
 use ir::*;
@@ -112,10 +112,11 @@ pub(crate) struct CompileOutput {
 }
 
 /// What a host sets at load that the planners read, its cap on
-/// submissions and the document's words: the compile's one input beside
+/// submissions, the document's words and whether correctness is shown:
+/// the compile's one input beside
 /// the source (ADR 0015, amended). The diagnostics and the version
 /// comparison, which are about the source, plan without it.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub(crate) struct HostSettings {
     /// The host's `maxNumAttempts`, normalized (`LoadOptions`): each answer
     /// and each section-wide check work allows at most this many
@@ -124,6 +125,25 @@ pub(crate) struct HostSettings {
     /// The words the host rendered in the document's language
     /// (`LoadOptions::words`, #2945); empty for English.
     pub(crate) words: std::sync::Arc<crate::Words>,
+    /// The host's `showCorrectness` flag (`LoadOptions`): false, no answer
+    /// or container shows correctness, whatever its author writes, and
+    /// `$a.showCorrectness` reads false (answer.show-correctness).
+    pub(crate) show_correctness: bool,
+    /// The host's `showFeedback` flag (`LoadOptions`): false, no award,
+    /// choice, choice input or answer gives feedback (#2993).
+    pub(crate) show_feedback: bool,
+}
+
+impl Default for HostSettings {
+    /// No host's flags: no cap, English, correctness shown.
+    fn default() -> Self {
+        HostSettings {
+            max_num_attempts: None,
+            words: Default::default(),
+            show_correctness: true,
+            show_feedback: true,
+        }
+    }
 }
 
 /// Compile `dast`: plan it, check it (`check`), and box
@@ -342,6 +362,16 @@ fn plan_and_check<T>(
                     }
                     continue;
                 }
+                // A name a branch lacks, or gives another type, is marked
+                // at the reference as written and boxes what holds it
+                // (CHOICES-1.5).
+                if let Error::NameMissingInBranch { mark, .. }
+                | Error::NameTypeChangesWithBranch { mark, .. } = &f.error
+                    && node.is_some()
+                {
+                    errors.push(Diagnostic::error(Some(*mark), &f.error));
+                    continue;
+                }
                 errors.push(Diagnostic::error(node, &f.error));
                 if node.is_none() {
                     unboxed.get_or_insert(f.error);
@@ -464,6 +494,10 @@ impl Compiler {
             &work.to_plan,
         );
         boxes.enter(Stage::Plan);
+        // A derived prop nothing in the document names is not planned
+        // (ADR 0127).
+        let names = read_names(dast);
+        READ_NAMES.with(|r| *r.borrow_mut() = Some(names));
         let prior = boxes.prior;
         let (mut tables, mut ar, boxes, mut planned) = stages::plan::plan(
             Reader::new(dast, &settled),
@@ -479,6 +513,8 @@ impl Compiler {
         let mut boxes = boxes.relink(prior);
         drop(parsed);
         boxes.restart_if_needed().map_err(one)?;
+        drop_unread_derived(&settled, &mut tables);
+        READ_NAMES.with(|r| *r.borrow_mut() = None);
         boxes.enter(Stage::Link);
         let root_warnings = stages::link::link(
             Reader::new(dast, &settled),
@@ -504,12 +540,17 @@ impl Compiler {
             sym_text,
             extra_strings,
             warnings,
+            list_answers,
+            latex_texts,
+            inlined_refs,
             ..
         } = ar;
         let Settled {
             templates, choices, ..
         } = settled;
         let mut plans = Plans {
+            echoes: std::mem::take(&mut planned.echoes),
+            echo_defaults: std::mem::take(&mut planned.echo_defaults),
             templates: (templates.into_iter().zip(tables).zip(sealed))
                 .map(|((outlined, tables), sealed)| Template {
                     outlined,
@@ -523,6 +564,8 @@ impl Compiler {
             sym_text,
             sym_trees: HashMap::new(),
             leaf_shapes,
+            latex_texts,
+            inlined_refs,
             choices: (choices.into_iter().zip(choice_seals))
                 .map(|(def, seal)| seal.into_def(def))
                 .collect(),
@@ -534,6 +577,7 @@ impl Compiler {
             fold: false,
             expr_class: Vec::new(),
             variants: Arc::new(variants),
+            list_answers: list_answers.into(),
         };
         // Equal computations share one cell (ADR 0033), once every port's
         // type is known.
@@ -555,4 +599,108 @@ impl Compiler {
             warnings,
         })
     }
+}
+
+/// Every derived prop ([`crate::components::PropDef::derived`]) the
+/// document reads no prop of its name of, by any reference written in it
+/// (a reference check declared at the load among them), planned as the
+/// missing value: it costs no element anything (ADR 0127). A choice's
+/// stand-in, an extend and a collect read a prop of the same name, so
+/// what one keeps another has.
+fn drop_unread_derived(settled: &Settled, tables: &mut [Tables]) {
+    for (ti, tpl) in settled.templates.iter().enumerate() {
+        for (ei, el) in tpl.elems.iter().enumerate() {
+            let ty = el.component_type;
+            let Some(plan) = tables[ti].plans.get_mut(ei) else {
+                continue;
+            };
+            for (pi, def) in ty.prop_defs().iter().enumerate() {
+                if unread_derived(def)
+                    && let Some(source) = plan.props.get_mut(pi)
+                {
+                    *source = Source::absent();
+                }
+            }
+        }
+    }
+}
+
+thread_local! {
+    /// The derived props' names the document being compiled reads, while
+    /// it is planned: a derived prop of another name is planned as the
+    /// missing value (ADR 0127). None outside a compile: every one is
+    /// planned.
+    static READ_NAMES: std::cell::RefCell<Option<Vec<&'static str>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Whether a reference in the document being compiled names a derived
+/// prop of `name` (ADR 0127); outside a compile, every name is read.
+pub(crate) fn name_read(name: &str) -> bool {
+    READ_NAMES.with(|r| r.borrow().as_ref().is_none_or(|read| read.contains(&name)))
+}
+
+/// Whether derived prop `def` goes unread in the document being compiled
+/// (ADR 0127).
+pub(crate) fn unread_derived(def: &crate::components::PropDef) -> bool {
+    def.derived
+        && READ_NAMES.with(|r| {
+            r.borrow()
+                .as_ref()
+                .is_some_and(|read| !read.contains(&def.name))
+        })
+}
+
+/// The names of the derived props of every type, once.
+fn derived_names() -> &'static [&'static str] {
+    static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    NAMES.get_or_init(|| {
+        let mut names: Vec<&'static str> = ComponentType::ALL
+            .iter()
+            .flat_map(|ty| ty.prop_defs().iter())
+            .filter(|d| d.derived)
+            .map(|d| d.name)
+            // And the echoes read where a reference names them.
+            .chain(
+                crate::components::derived::DERIVED
+                    .iter()
+                    .filter(|d| d.echo.is_some())
+                    .map(|d| d.name),
+            )
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        names
+    })
+}
+
+/// The derived props' names a reference in `dast` has in its path, a
+/// reference site's among them.
+fn read_names(dast: &Dast) -> Vec<&'static str> {
+    let all = derived_names();
+    let mut read = Vec::new();
+    for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+        if dast.kind(n) != crate::dast::NodeKind::Macro {
+            continue;
+        }
+        for &part in dast.macro_path(n) {
+            let part = dast.strings.get(part);
+            // A reference to an answer's credit shows the digits its
+            // `displayDigitsForCreditAchieved` asks, which the build reads
+            // through the echo (#3760): reading one reads the other.
+            let implied = matches!(part, "credit" | "creditAchieved")
+                .then_some("displayDigitsForCreditAchieved");
+            for part in std::iter::once(part).chain(implied) {
+                if let Some(&name) = all.iter().find(|&&a| a == part)
+                    && !read.contains(&name)
+                {
+                    read.push(name);
+                }
+            }
+        }
+        if read.len() == all.len() {
+            break;
+        }
+    }
+    read
 }

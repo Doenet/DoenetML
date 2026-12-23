@@ -1,18 +1,19 @@
-import { FieldInGraph } from "./doenet/graph-field";
 import React from "react";
+import { Label } from "./doenet/label";
+import type { GraphRenderers } from "./graph-renderers";
+import { graphRenderers, loadGraphRenderers } from "./load-graph-renderers";
 import { BasicComponent, BasicComponentWithPassthroughChildren } from "./types";
 import {
     Answer,
     Document,
-    Graph,
-    LineInGraph,
     M,
+    MathRow,
     P,
-    PointInGraph,
     PointInText,
     Problem,
     Division,
     Text,
+    TextValue,
     TextInput,
     Number,
     Boolean,
@@ -23,13 +24,12 @@ import {
     Li,
     Ul,
     ChoiceInput,
-    Em,
+    C,
     Feedback,
     Figure,
     Footnote,
     _Omit,
     _PassThroughWithTag,
-    _PassThroughWithLogging,
     Angle,
     Q,
     Tag,
@@ -46,29 +46,25 @@ import {
     Tabular,
     Cell,
     Row,
-    CircleInGraph,
     Hint,
-    LegendInGraph,
-    LineSegmentInGraph,
     MathInput,
     NumberInput,
-    PolygonInGraph,
-    PolylineInGraph,
-    RayInGraph,
     Ref,
-    VectorInGraph,
     SideBySide,
     Slider,
     Solution,
     Stack,
-    inGraphControl,
-    AngleInGraph,
-    ValueInGraph,
     FractionInput,
     MatrixInput,
     SummaryStatistics,
     Image,
     Video,
+    Embed,
+    Spreadsheet,
+    TabularOrSpreadsheet,
+    Insert,
+    Delete,
+    Matching,
     // inputs viewer group
     SubsetOfRealsInput,
     CodeEditor,
@@ -82,17 +78,58 @@ import {
     PaginatorControls,
     AnimateFromSequence,
     // graph-regions viewer group
-    CobwebPolylineInGraph,
-    PegboardInGraph,
-    RegionInGraph,
     // values viewer group
     Chart,
     OrbitalDiagramInput,
 } from "./doenet";
-export {
-    PRETEXT_TEXT_MODE_COMPONENTS,
-    PRETEXT_GRAPH_MODE_COMPONENTS,
-} from "@doenet/doenetml-to-pretext/pretext-xml";
+
+/** The graph renderer `name`, once the graph renderers have loaded. */
+function fromGraphRenderers(name: keyof GraphRenderers): BasicComponent<any> {
+    function FromGraphRenderers(
+        props: React.ComponentProps<BasicComponent<any>>,
+    ) {
+        const Component = (graphRenderers() ?? React.use(loadGraphRenderers()))[
+            name
+        ] as BasicComponent<any>;
+        return React.createElement(Component, props);
+    }
+    FromGraphRenderers.displayName = name;
+    return FromGraphRenderers;
+}
+
+const GraphRenderer = fromGraphRenderers("Graph");
+/** A graph, behind the boundary its renderers load at. */
+function LazyGraph(props: React.ComponentProps<BasicComponent<any>>) {
+    return React.createElement(
+        React.Suspense,
+        { fallback: null },
+        React.createElement(GraphRenderer, props),
+    );
+}
+const GraphInGraph = fromGraphRenderers("GraphInGraph");
+const BooleanInputInGraph = fromGraphRenderers("BooleanInputInGraph");
+const ButtonInGraph = fromGraphRenderers("ButtonInGraph");
+const ChoiceInputInGraph = fromGraphRenderers("ChoiceInputInGraph");
+const MathInputInGraph = fromGraphRenderers("MathInputInGraph");
+const NumberInputInGraph = fromGraphRenderers("NumberInputInGraph");
+const SliderInGraph = fromGraphRenderers("SliderInGraph");
+const TextInputInGraph = fromGraphRenderers("TextInputInGraph");
+const PaginatorControlsInGraph = fromGraphRenderers("PaginatorControlsInGraph");
+const AngleInGraph = fromGraphRenderers("AngleInGraph");
+const CircleInGraph = fromGraphRenderers("CircleInGraph");
+const CobwebPolylineInGraph = fromGraphRenderers("CobwebPolylineInGraph");
+const FieldInGraph = fromGraphRenderers("FieldInGraph");
+const LegendInGraph = fromGraphRenderers("LegendInGraph");
+const LineInGraph = fromGraphRenderers("LineInGraph");
+const LineSegmentInGraph = fromGraphRenderers("LineSegmentInGraph");
+const PegboardInGraph = fromGraphRenderers("PegboardInGraph");
+const PointInGraph = fromGraphRenderers("PointInGraph");
+const PolygonInGraph = fromGraphRenderers("PolygonInGraph");
+const PolylineInGraph = fromGraphRenderers("PolylineInGraph");
+const RayInGraph = fromGraphRenderers("RayInGraph");
+const RegionInGraph = fromGraphRenderers("RegionInGraph");
+const ValueInGraph = fromGraphRenderers("ValueInGraph");
+const VectorInGraph = fromGraphRenderers("VectorInGraph");
 
 export type CommonProps = {
     monitorVisibility?: boolean;
@@ -114,13 +151,6 @@ export type RendererObject = Record<
     Component | ComponentWithPassthroughChildren
 >;
 
-/**
- * A key used to identify the fallback renderer in the renderer object.
- * If a renderer is present with this key, it will be used in the case where no
- * specific renderer is found for a given tag name.
- */
-export const FALLBACK_RENDERER_KEY = Symbol("fallback");
-
 const NoProcessingConverter: ComponentWithPassthroughChildren = {
     component: _PassThroughWithTag,
     passthroughChildren: true,
@@ -132,14 +162,6 @@ const PassThroughWithoutTagConverter: ComponentWithPassthroughChildren = {
 const OmitElementConverter: Component = {
     component: _Omit,
 };
-/**
- * Special converter only used for logging.
- */
-const _DEBUG_PassThroughWithLoggingConverter: ComponentWithPassthroughChildren =
-    {
-        component: _PassThroughWithLogging,
-        passthroughChildren: true,
-    };
 
 /**
  * Pass through the element and all its children, but render it under a
@@ -178,20 +200,6 @@ function renderAs(
 }
 
 /**
- * Component that renders the value of `props[attr]` in a span that carries
- * the element's id. This can be used to render the `value` or `text` prop of
- * a component.
- */
-function showAttrOnly<T extends string>(
-    attr: T,
-): { component: BasicComponent<{ props: { [K in T]: string } }> } {
-    return {
-        component: ({ node, htmlId }) =>
-            React.createElement("span", { id: htmlId }, node.data.props[attr]),
-    };
-}
-
-/**
  * A sectioning component other than `section` itself, which the core sends
  * as `division`: drawn as a division under its own name.
  */
@@ -212,11 +220,17 @@ const GraphOnly: Component = renderAs(null, { wrapInSpanWithId: true });
  * tag name uniquely determines the component to render.
  */
 export const TEXT_MODE_COMPONENTS: RendererObject = {
+    // A `<label>` outside a graph, as DoenetViewer's span: an input's or
+    // an answer's own label, which it draws in its `<label for>`
+    // (`labelElementId`), or one written apart.
+    label: { component: Label, passthroughChildren: true },
     row: { component: Row, passthroughChildren: true },
     table: { component: Table, passthroughChildren: true },
-    tabular: { component: Tabular, passthroughChildren: true },
+    // A spreadsheet comes as a `tabular` with its cells (#2923).
+    tabular: { component: TabularOrSpreadsheet, passthroughChildren: true },
     cell: { component: Cell, passthroughChildren: true },
-    caption: PassThroughWithoutTagConverter,
+    // A span, as the JavaScript viewer draws it (`containerInline`).
+    caption: passThroughWithRenamedTag("span"),
     conclusion: passThroughWithRenamedTag("div"),
     // cell: passThroughWithRenamedTag("td"),
     _fragment: { component: _Fragment, passthroughChildren: true },
@@ -231,15 +245,16 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     aside: { component: Division, passthroughChildren: true },
     asList: { component: AsList, passthroughChildren: true },
     atom: { component: M },
-    attr: passThroughWithRenamedTag("code"),
+    attr: { component: C, passthroughChildren: true },
     blockQuote: { component: BlockQuote, passthroughChildren: true },
     boolean: { component: Boolean },
     booleanInput: { component: BooleanInput },
     br: { component: _PassThroughWithTag },
-    c: passThroughWithRenamedTag("code"),
+    c: { component: C, passthroughChildren: true },
     callAction: { component: Button },
     ceil: { component: M },
-    choice: PassThroughWithoutTagConverter,
+    // A span, as the JavaScript viewer draws it (`containerInline`).
+    choice: passThroughWithRenamedTag("span"),
     choiceInput: { component: ChoiceInput },
     circle: GraphOnly,
     curve: GraphOnly,
@@ -259,7 +274,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     document: { component: Document, passthroughChildren: true },
     electronConfiguration: { component: M },
     ellipsis: renderAs("…", { wrapInSpanWithId: true }),
-    em: { component: Em, passthroughChildren: true },
+    em: NoProcessingConverter,
     equilibriumCurve: GraphOnly,
     example: Section,
     exercise: Section,
@@ -272,19 +287,19 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     fractionInput: { component: FractionInput, passthroughChildren: true },
     function: { component: M },
     gcd: { component: M },
-    graph: { component: Graph },
+    graph: { component: LazyGraph },
     hasSameFactoring: { component: Boolean },
     hint: { component: Hint, passthroughChildren: true },
     hr: { component: _PassThroughWithTag },
     indexOf: { component: M },
     iff: { component: Boolean },
     implies: { component: Boolean },
-    image: { component: Image },
-    intComma: showAttrOnly("text"),
+    image: { component: Image, passthroughChildren: true },
+    intComma: { component: TextValue },
     // The operator of a math, as text (ADR 0104).
-    extractMathOperator: showAttrOnly("text"),
+    extractMathOperator: { component: TextValue },
     introduction: passThroughWithRenamedTag("div"),
-    integer: showAttrOnly("text"),
+    integer: { component: Number },
     interval: { component: M },
     ion: { component: M },
     ionicCompound: { component: M },
@@ -292,7 +307,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     isBlank: { component: Boolean },
     isInteger: { component: Boolean },
     isNumber: { component: Boolean },
-    latex: showAttrOnly("text"),
+    latex: { component: TextValue },
     lcm: { component: M },
     legend: GraphOnly,
     li: { component: Li, passthroughChildren: true },
@@ -303,20 +318,44 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     lsq: renderAs("‘"),
     m: { component: M, passthroughChildren: true },
     matchesPattern: { component: Boolean },
+    // Drawn by the current core's flat DAST (`flatDastFromJS`): the cells
+    // core has no matching or card sort yet (#3349).
+    matching: { component: Matching },
+    cardSort: { component: Matching },
+    // Its items, each a block of its content (the current core's
+    // `containerBlock`).
+    premise: passThroughWithRenamedTag("div"),
+    response: passThroughWithRenamedTag("div"),
+    // A `<match>` outside a matching shows its premise and response, as
+    // the current viewer's group does; the view calls its response
+    // `matchResponse`.
+    match: passThroughWithRenamedTag("span"),
+    matchResponse: passThroughWithRenamedTag("div"),
+    // An `<option>` outside a `<select>` draws nothing, as in the current
+    // viewer, which keeps its content for the select to choose from.
+    option: renderAs(null),
+    card: passThroughWithRenamedTag("div"),
+    // A `<description>` its owner draws where it belongs (a video's
+    // disclosure, a matching's popover): a block of its content, as the
+    // current core's `containerBlock`.
+    description: passThroughWithRenamedTag("div"),
     math: { component: M },
     mathInput: { component: MathInput },
     matrixInput: { component: MatrixInput, passthroughChildren: true },
     matrix: { component: M },
     max: { component: M },
-    md: { component: M },
+    md: { component: M, passthroughChildren: true },
     mdash: renderAs("—"),
-    mdn: { component: M },
-    me: { component: M },
+    mdn: { component: M, passthroughChildren: true },
+    me: { component: M, passthroughChildren: true },
     mean: { component: M },
     median: { component: M },
-    men: { component: M },
+    men: { component: M, passthroughChildren: true },
     min: { component: M },
     mod: { component: M },
+    // A row of a display that holds inputs: they are drawn over its slots
+    // in the display (`MathRow`).
+    mrow: { component: MathRow, passthroughChildren: true },
     nbsp: renderAs(" "),
     ndash: renderAs("–"),
     not: { component: Boolean },
@@ -331,7 +370,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     parabola: GraphOnly,
     piecewiseFunction: { component: M },
     paragraphs: Section,
-    pluralize: showAttrOnly("text"),
+    pluralize: { component: TextValue },
     point: { component: PointInText },
     polygon: GraphOnly,
     polyline: GraphOnly,
@@ -383,14 +422,19 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     updateValue: { component: Button },
     variance: { component: M },
     vector: { component: M },
-    video: { component: Video },
+    video: { component: Video, passthroughChildren: true },
+    // A GeoGebra material; the cells core has no `<embed>` yet (#2920).
+    embed: { component: Embed },
+    // A Handsontable grid; the cells core sends a spreadsheet as a
+    // `tabular` for now (#2923).
+    spreadsheet: { component: Spreadsheet },
     wrapFunctionPeriodic: { component: M },
     wrapNumberPeriodic: { component: M },
     xor: { component: Boolean },
 
     // markup-text group
-    delete: passThroughWithRenamedTag("del"),
-    insert: passThroughWithRenamedTag("ins"),
+    delete: { component: Delete, passthroughChildren: true },
+    insert: { component: Insert, passthroughChildren: true },
     lorem: { component: Lorem, passthroughChildren: true },
 
     // inputs viewer group
@@ -401,8 +445,9 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     _pretzelResponse: { component: PretzelResponse },
     // parsons viewer group
     parsons: { component: Parsons },
-    // A block is drawn by its problem, in the column it sits in.
-    block: PassThroughWithoutTagConverter,
+    // A block is drawn by its problem, in the column it sits in: a span of
+    // its content, as the current viewer's `containerInline`.
+    block: passThroughWithRenamedTag("span"),
     anyOrder: PassThroughWithoutTagConverter,
     // structure viewer group
     paginator: { component: Paginator, passthroughChildren: true },
@@ -455,6 +500,7 @@ const VALUES_AT_AN_ANCHOR = [
     "max",
     "md",
     "mdn",
+    "me",
     "mean",
     "median",
     "men",
@@ -498,15 +544,17 @@ const VALUES_NOT_IN_A_GRAPH = [
 
 export const GRAPH_MODE_COMPONENTS: RendererObject = {
     // Inputs and buttons, over the board's corner (see `inGraphControl`).
-    booleanInput: { component: inGraphControl(BooleanInput) },
-    callAction: { component: inGraphControl(Button) },
-    choiceInput: { component: inGraphControl(ChoiceInput) },
-    mathInput: { component: inGraphControl(MathInput) },
-    numberInput: { component: inGraphControl(NumberInput) },
-    slider: { component: inGraphControl(Slider) },
-    textInput: { component: inGraphControl(TextInput) },
-    triggerSet: { component: inGraphControl(Button) },
-    updateValue: { component: inGraphControl(Button) },
+    booleanInput: { component: BooleanInputInGraph },
+    callAction: { component: ButtonInGraph },
+    choiceInput: { component: ChoiceInputInGraph },
+    // A graph in a graph draws its children on the outer board.
+    graph: { component: GraphInGraph },
+    mathInput: { component: MathInputInGraph },
+    numberInput: { component: NumberInputInGraph },
+    slider: { component: SliderInGraph },
+    textInput: { component: TextInputInGraph },
+    triggerSet: { component: ButtonInGraph },
+    updateValue: { component: ButtonInGraph },
     circle: { component: CircleInGraph },
     legend: { component: LegendInGraph },
     line: { component: LineInGraph },
@@ -514,6 +562,10 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     point: { component: PointInGraph },
     polygon: { component: PolygonInGraph },
     polyline: { component: PolylineInGraph },
+    // Named for their own types, as DoenetViewer's renderers are: a curve
+    // through points and a line.
+    equilibriumCurve: { component: PolylineInGraph },
+    equilibriumLine: { component: LineInGraph },
     ray: { component: RayInGraph },
     // Polygons given another way: each sends its vertices as a polygon does.
     rectangle: { component: PolygonInGraph },
@@ -523,8 +575,8 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     angle: { component: AngleInGraph },
     slopeField: { component: FieldInGraph },
     vectorField: { component: FieldInGraph },
-    // A `<label>` placed in a graph (#3344): its text at its anchor, as
-    // a text is. Elsewhere a label is drawn as its owner's, never sent.
+    // A `<label>` the core sends in a graph (#3344): its text at its
+    // anchor, as a text is.
     label: { component: ValueInGraph },
     // A value placed in a graph is a label at its anchor. One whose core
     // sends no anchor is not drawn (`ValueInGraph`).
@@ -537,7 +589,7 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     // structure viewer group
     // Drawn as nothing wherever it is: its animation's clock.
     animateFromSequence: { component: AnimateFromSequence },
-    paginatorControls: { component: inGraphControl(PaginatorControls) },
+    paginatorControls: { component: PaginatorControlsInGraph },
     // graph-regions viewer group
     cobwebPolyline: { component: CobwebPolylineInGraph },
     pegboard: { component: PegboardInGraph },

@@ -13,6 +13,9 @@
     "scripts": {
         "test": "vitest",
         "dev": "npm run build:pre && next",
+        "dev:prototype": "npm run build:pre && npm run build:pre-copy-prototype && NEXT_PUBLIC_DOENET_VIEWER=prototype next",
+        "build:prototype": "npm run build:pre && npm run build:pre-copy-prototype && NEXT_PUBLIC_DOENET_VIEWER=prototype next build",
+        "build:pre-copy-prototype": "wireit",
         "build": "npm run build:pre && next build",
         "postbuild": "pagefind --site out --output-path out/_pagefind",
         "start": "next start",
@@ -36,6 +39,19 @@
                 "../doenetml-iframe:build",
                 "../standalone:build",
                 "../doenetml:build"
+            ]
+        },
+        "build:pre-copy-prototype": {
+            "command": "rm -rf ./public/bundle-prototype && mkdir -p ./public/bundle-prototype && cp -r ../doenetml-prototype/dist-standalone/* ./public/bundle-prototype/",
+            "files": [
+                "../doenetml-prototype/dist-standalone/**"
+            ],
+            "output": [
+                "public/bundle-prototype/**/*"
+            ],
+            "dependencies": [
+                "../doenetml-iframe:build",
+                "../doenetml-prototype:build:standalone"
             ]
         },
         "build:pre-scripts": {

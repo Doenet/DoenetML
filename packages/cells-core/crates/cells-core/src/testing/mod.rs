@@ -129,7 +129,7 @@ pub fn request_prop(doc: &mut crate::Document, path: &str, value: f64) -> crate:
         [c] => *c,
         cs => panic!("{path}: {} cells, not one", cs.len()),
     };
-    doc.tick_unchecked(&[crate::Request { cell, value }], &[])
+    doc.tick_unchecked(&[crate::Request { cell, value }])
 }
 
 #[cfg(feature = "testing")]
@@ -140,16 +140,7 @@ pub fn request_unchecked(
     doc: &mut crate::Document,
     requests: &[crate::Request],
 ) -> crate::TickOutcome {
-    doc.tick_unchecked(requests, &[])
-}
-
-#[cfg(feature = "testing")]
-/// A point group on any cells (`request_unchecked`).
-pub fn request_points_unchecked(
-    doc: &mut crate::Document,
-    points: &[crate::PointRequest],
-) -> crate::TickOutcome {
-    doc.tick_unchecked(&[], &[points.to_vec()])
+    doc.tick_unchecked(requests)
 }
 
 #[cfg(feature = "testing")]

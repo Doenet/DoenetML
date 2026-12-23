@@ -1,9 +1,15 @@
 import React from "react";
-import { BasicComponent } from "../types";
-import { useClickTarget } from "./_click-target";
-import "./media.css";
+import { BasicComponentWithPassthroughChildren } from "../types";
+import { ClickTarget } from "./_click-target";
+import { DescriptionAsDetails, DescriptionPopover } from "./_description";
+import { blockLayout, inlineLayout } from "./_media-layout";
+import { renderImageAttribution } from "./_image-attribution";
+import { useT } from "../../i18n";
+import { doenetImageUrl } from "../../host";
+import { useAppStore } from "../../state/hooks";
+import { useElementId } from "../utils";
 
-/** What an image and a video are laid out by in the flow (ADR 0078). */
+/** What an image is laid out by in the flow (ADR 0078). */
 type MediaLayout = {
     /** Its width: pixels when `isAbsolute`, else a percent of the line. */
     width: { size: number; isAbsolute: boolean };
@@ -17,23 +23,25 @@ type MediaLayout = {
 
 type ImageData = {
     props: MediaLayout & {
-        /** A URL, or a `doenet:` media reference, which this renderer
-         * cannot resolve. */
+        /** A URL, or a `doenet:` media reference. */
         source: string;
+        /** The id of the image of Doenet's media library its `doenet:`
+         * source names; none for any other source. */
+        imageId?: string | null;
         decorative: boolean;
         aspectRatio: number | null;
         /** Whether a click on it is waited on (ADR 0092). */
         clickTarget?: boolean;
-    };
-};
-
-type VideoData = {
-    props: MediaLayout & {
-        /** A YouTube video's id. */
-        youtube: string | null;
-        /** A video file's URL. */
-        source: string | null;
-        aspectRatio: number;
+        /** Its author and license, as the current core's image sends them;
+         * not sent by the cells core yet (#2920). */
+        imageName?: string | null;
+        authorName?: string | null;
+        authorUrl?: string | null;
+        originalUrl?: string | null;
+        licenseCodes?: string[] | null;
+        licenseVersion?: string;
+        licenseNames?: string[];
+        licenseUrls?: string[];
     };
 };
 
@@ -43,96 +51,135 @@ function widthCss({ size, isAbsolute }: MediaLayout["width"]) {
     return isAbsolute ? `${size}px` : `${size}%`;
 }
 
-/** A medium in the flow: in the line of text, or a block aligned left,
- * center or right, as the current core lays one out. */
-function MediaBox({
-    layout,
-    children,
-}: React.PropsWithChildren<{ layout: MediaLayout }>) {
-    if (layout.displayMode === "inline") {
-        return <span className="media media-inline">{children}</span>;
-    }
-    const align = ["left", "center", "right"].includes(layout.horizontalAlign)
-        ? layout.horizontalAlign
-        : "center";
-    return <div className={`media media-block media-${align}`}>{children}</div>;
-}
-
 /**
- * Image: the picture its source names, as wide as the core settled, with
- * its short description as its alternative text (none when decorative). A
- * `doenet:` source, which only a Doenet host resolves, is drawn as an
- * empty bordered box.
+ * Image: the picture its source names, laid out as the current viewer's
+ * image renderer lays one out (its `NonInlineMediaWrapper`: a
+ * `div#<id>-container` around the picture, centered, left or right, or
+ * inline in the line), with its short description as its alternative text
+ * (none when decorative) and its `<description>` in a disclosure under it,
+ * or behind a button when inline.
+ *
+ * A `doenet:<id>` source is the image of the host's media library
+ * (`doenetImagesUrl`). An image with no picture to show (a `doenet:` source
+ * of another form) is, as in the current viewer, a bordered box of its size
+ * holding its short description.
  */
-export const Image: BasicComponent<ImageData> = ({ node, htmlId }) => {
+export const Image: BasicComponentWithPassthroughChildren<ImageData> = ({
+    node,
+    htmlId,
+    children,
+}) => {
     const props = node.data.props;
-    const click = useClickTarget("image", node.data.id, props.clickTarget);
+    const store = useAppStore();
+    const id = useElementId(htmlId);
     if (props.hidden) return null;
-    const url = /^\s*doenet:/i.test(props.source ?? "") ? "" : props.source;
-    const style: React.CSSProperties = {
+    // As `DoenetViewer`'s `getUrlForImage`: a `doenet:` source names an
+    // image of the host's media library, or, in another form, nothing.
+    const url = props.imageId
+        ? doenetImageUrl(store.instance?.host, props.imageId)
+        : /^\s*doenet:/i.test(props.source ?? "")
+          ? ""
+          : props.source;
+    const mediaWidth = widthCss(props.width);
+    const imageStyle: React.CSSProperties = {
         maxWidth: "100%",
-        width: widthCss(props.width),
+        width: mediaWidth,
     };
     if ((props.aspectRatio ?? 0) > 0) {
-        style.aspectRatio = String(props.aspectRatio);
+        imageStyle.aspectRatio = String(props.aspectRatio);
+    }
+    if (!url) {
+        imageStyle.border = "var(--mainBorder)";
     }
     const alt = props.decorative ? "" : props.shortDescription || undefined;
-    return (
-        <MediaBox layout={props}>
-            {url ? (
-                <img id={htmlId} src={url} style={style} alt={alt} {...click} />
-            ) : (
-                <span
-                    id={htmlId}
-                    className="media-placeholder"
-                    style={style}
-                    role={alt ? "img" : undefined}
-                    aria-label={alt || undefined}
-                    {...click}
-                />
-            )}
-        </MediaBox>
-    );
-};
+    const inline = props.displayMode === "inline";
+    const t = useT();
 
-/**
- * Video: a YouTube video's player, or a video file with its controls, as
- * wide as the core settled, at its aspect ratio.
- */
-export const Video: BasicComponent<VideoData> = ({ node, htmlId }) => {
-    const props = node.data.props;
-    if (props.hidden) return null;
-    const style: React.CSSProperties = {
-        maxWidth: "100%",
-        width: widthCss(props.width),
-        aspectRatio: String(props.aspectRatio || 16 / 9),
-    };
-    const label = props.shortDescription || undefined;
-    let player: React.ReactNode;
-    if (props.youtube) {
-        player = (
-            <iframe
-                id={htmlId}
-                style={style}
-                src={`https://www.youtube.com/embed/${encodeURIComponent(props.youtube)}`}
-                title={label ?? "Video"}
-                allow="fullscreen; picture-in-picture"
-            />
+    // Its `<description>`, the one child drawn.
+    const descriptionChild = React.Children.toArray(children).find(
+        (child) => typeof child !== "string",
+    );
+    // Its author and license, at the bottom of the description; on their
+    // own they still make one, as in the current viewer.
+    const attribution = renderImageAttribution({
+        t,
+        idPrefix: id,
+        imageName: props.imageName,
+        authorName: props.authorName,
+        authorUrl: props.authorUrl,
+        originalUrl: props.originalUrl,
+        licenseCodes: props.licenseCodes,
+        licenseVersion: props.licenseVersion,
+        licenseNames: props.licenseNames,
+        licenseUrls: props.licenseUrls,
+    });
+    let descriptionId: string | undefined = undefined;
+    let description: React.ReactNode = null;
+    if (descriptionChild || attribution) {
+        descriptionId = `${id}-description-content`;
+        const content = (
+            <div id={descriptionId}>
+                {descriptionChild}
+                {attribution}
+            </div>
         );
-    } else if (props.source) {
-        player = (
-            <video
-                id={htmlId}
-                style={style}
-                src={props.source}
-                controls
-                aria-label={label}
-            />
-        );
-    } else {
-        player = (
-            <span id={htmlId} className="media-placeholder" style={style} />
+        description = inline ? (
+            <DescriptionPopover>{content}</DescriptionPopover>
+        ) : (
+            <DescriptionAsDetails>{content}</DescriptionAsDetails>
         );
     }
-    return <MediaBox layout={props}>{player}</MediaBox>;
+
+    const img = (
+        <img
+            id={id}
+            src={url}
+            style={imageStyle}
+            alt={alt}
+            aria-details={descriptionId}
+        />
+    );
+    // As the current viewer: the picture is a click target, a block unless
+    // the image is inline, when something waits on its click and its short
+    // description can name the button.
+    const media = url ? (
+        <ClickTarget
+            type="image"
+            id={node.data.id}
+            clickTarget={props.clickTarget && !!alt}
+            block={!inline}
+            ariaDetails={descriptionId}
+        >
+            {img}
+        </ClickTarget>
+    ) : (
+        <div id={id} style={imageStyle}>
+            {props.shortDescription}
+        </div>
+    );
+
+    if (inline) {
+        return (
+            <div id={`${id}-container`} style={inlineLayout.outerStyle}>
+                <div style={inlineLayout.innerStyle}>
+                    {media}
+                    {description}
+                </div>
+            </div>
+        );
+    }
+    const { outerStyle, innerStyle, mediaContainerStyle, mediaColumnStyle } =
+        blockLayout(props.horizontalAlign, mediaWidth);
+    return (
+        <div id={`${id}-container`} style={outerStyle}>
+            <div style={innerStyle}>
+                <div style={mediaContainerStyle}>{media}</div>
+                {description && (
+                    <div style={mediaContainerStyle}>
+                        <div style={mediaColumnStyle}>{description}</div>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
 };

@@ -24,8 +24,8 @@ component! {
         x2: by_planner { rendered },
         y2: by_planner { rendered },
         slope: by_planner,
-        xintercept: by_planner,
-        yintercept: by_planner,
+        xIntercept: by_planner,
+        yIntercept: by_planner,
         coeffvar1: by_planner,
         coeffvar2: by_planner,
         coeff0: by_planner,
@@ -35,6 +35,15 @@ component! {
         equation: by_planner { expr_of: equation },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
     }
     list {
         names: [points, endpoints],
@@ -58,6 +67,9 @@ component! {
         equation: Math,
         variables: Text,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { lineClicked: super::point::nothing [Click], lineFocused: super::point::nothing [Focus] }
     params {
         // The second point's distance along a slope or direction.
         DIST,
@@ -206,13 +218,14 @@ pub(super) fn plan_as(
         let yi = wiring.hidden(Source::computed(OpSpec::Div, vec![at.coeff0, at.coeffvar2]));
         wiring.set_public(
             Props {
+                hide: Wire::absent(),
                 x1,
                 y1,
                 x2,
                 y2,
                 slope: Wire::computed(OpSpec::Negate, vec![q]),
-                xintercept: Wire::computed(OpSpec::Negate, vec![xi]),
-                yintercept: Wire::computed(OpSpec::Negate, vec![yi]),
+                xIntercept: Wire::computed(OpSpec::Negate, vec![xi]),
+                yIntercept: Wire::computed(OpSpec::Negate, vec![yi]),
                 coeffvar1: a.into(),
                 coeffvar2: b.into(),
                 coeff0: c.into(),
@@ -220,13 +233,25 @@ pub(super) fn plan_as(
                 equation,
                 // Planned after (`plan_display`).
                 labelPosition: Wire::absent(),
+                label: Wire::absent(),
+                labelIsName: Wire::absent(),
+                applyStyleToLabel: Wire::absent(),
+                maskLabel: Wire::absent(),
             }
             .into_iter()
             .enumerate()
             // A type planned as this one without a label position of its
-            // own (an equilibrium point) has its own props there.
+            // own (an equilibrium point) has its own props there; the echoes
+            // (ADR 0124) are planned after, as display settings.
+            // Its `hide` is planned after (`plan_display`), at the type's
+            // own place for it, which a type planned as this one has
+            // elsewhere.
             .filter(|&(i, _)| {
-                i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
+                i != Props::AT.hide
+                    && (i != Props::AT.labelPosition
+                        || component_type.prop_index("labelPosition") == Some(i))
+                    && (i != Props::AT.label || component_type.prop_index("label") == Some(i))
+                    && i < Props::AT.labelIsName
             })
             .map(|(_, w)| w)
             .chain(extra),
@@ -285,26 +310,38 @@ pub(super) fn plan_as(
     let equation = equation_of(ctx, &mut wiring, &attrs);
     wiring.set_public(
         Props {
+            hide: Wire::absent(),
             x1,
             y1,
             x2,
             y2,
             slope: Wire::computed(OpSpec::Div, vec![dy, dx]),
-            xintercept: Wire::computed(OpSpec::Sub, vec![at.x1, q]),
-            yintercept: Wire::computed(OpSpec::Sub, vec![at.y1, mx]),
+            xIntercept: Wire::computed(OpSpec::Sub, vec![at.x1, q]),
+            yIntercept: Wire::computed(OpSpec::Sub, vec![at.y1, mx]),
             coeffvar1: Wire::own(dy),
             coeffvar2: Wire::computed(OpSpec::Sub, vec![at.x1, at.x2]),
             coeff0: Wire::computed(OpSpec::Negate, vec![sum]),
             basedOnDirection: based_on_direction,
             equation,
             labelPosition: Wire::absent(),
+            label: Wire::absent(),
+            labelIsName: Wire::absent(),
+            applyStyleToLabel: Wire::absent(),
+            maskLabel: Wire::absent(),
         }
         .into_iter()
         .enumerate()
         // A type planned as this one without a label position of its
-        // own (an equilibrium point) has its own props there.
+        // own (an equilibrium point) has its own props there; the echoes
+        // (ADR 0124) are planned after, as display settings.
+        // Its `hide` is planned after (`plan_display`), at the type's own
+        // place for it, which a type planned as this one has elsewhere.
         .filter(|&(i, _)| {
-            i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
+            i != Props::AT.hide
+                && (i != Props::AT.labelPosition
+                    || component_type.prop_index("labelPosition") == Some(i))
+                && (i != Props::AT.label || component_type.prop_index("label") == Some(i))
+                && i < Props::AT.labelIsName
         })
         .map(|(_, w)| w)
         .chain(extra),

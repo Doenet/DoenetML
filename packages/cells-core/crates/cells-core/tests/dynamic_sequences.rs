@@ -6,11 +6,8 @@ mod common;
 use cells_core::Document;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
+use common::text;
 use common::*;
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
 
 #[test]
 fn an_intersection_shows_its_points_up_to_its_live_length() {
@@ -120,8 +117,11 @@ fn an_index_into_a_capped_list_is_a_choose() {
     assert_eq!(v(&doc, "y", "value"), 4.0);
     set(&mut doc, "k", "value", 1.0);
     assert_eq!(v(&doc, "y", "value"), 6.0);
-    // Past the live length, or no integer: the missing value.
-    set(&mut doc, "k", "value", 1.5);
+    // An index is rounded (NAMES-1.3); past the live length, the
+    // missing value.
+    set(&mut doc, "k", "value", 1.4);
+    assert_eq!(v(&doc, "y", "value"), 6.0);
+    set(&mut doc, "k", "value", 9.0);
     assert!(v(&doc, "y", "value").is_nan());
     set(&mut doc, "k", "value", 2.0);
     move_point(&mut doc, "P", 3.0, 5.0);
@@ -168,9 +168,9 @@ fn a_math_inputs_entries_are_inside_its_handle() {
     assert_eq!(expr(&doc, "x4", "expr"), "y");
     set(&mut doc, "k", "value", 4.0);
     assert_eq!(expr(&doc, "mk", "expr"), "y");
-    // An index that is no integer names nothing.
-    set(&mut doc, "k", "value", 2.5);
-    assert!(v(&doc, "mk", "expr").is_nan());
+    // An index that is no integer is rounded (NAMES-1.3): 3.6 is 4.
+    set(&mut doc, "k", "value", 3.6);
+    assert_eq!(expr(&doc, "mk", "expr"), "y");
     // A scalar is a sequence of one.
     type_into(&mut doc, "m", "q");
     assert_eq!(expr(&doc, "x", "expr"), "q");
@@ -275,4 +275,24 @@ fn an_operator_reads_a_math_input_as_one_operand() {
     assert!(doc.parse_math("1, 2").is_err());
     assert_eq!(v(&doc, "s", "value"), 9.0);
     assert_eq!(reference::check(&doc), None);
+}
+
+/// A math value read in math lowered to numbers is the number its
+/// expression evaluates to, not its handle: an untyped list's entries as a
+/// repeat's value (#3818).
+#[test]
+fn a_math_value_in_numeric_math_is_its_number() {
+    let doc = load(
+        r#"<list name="nl">1 2</list>
+<repeat name="r" for="$nl" valueName="v"><number name="a">$v + 1</number><number name="b">2$v</number></repeat>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        (v(&doc, "r[1].a", "value"), v(&doc, "r[2].a", "value")),
+        (2.0, 3.0)
+    );
+    assert_eq!(
+        (v(&doc, "r[1].b", "value"), v(&doc, "r[2].b", "value")),
+        (2.0, 4.0)
+    );
 }

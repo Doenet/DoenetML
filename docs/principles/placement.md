@@ -297,32 +297,24 @@ steps:
 expectedFailures:
     cells:
         ref: "#3868"
-        reason: "an extend of a group holding a repeat is refused (cells-uncopyable-type), and the extend of that extend is boxed"
+        reason: "an extend of the extend of a group holding a repeat is cells-uncopyable-type (ADR 0128)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 5 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 6 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
             - "after step 7 (typeMath): shows"
-            - 'after step 7 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 7 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 7 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
 ```
 
 ```yaml case
@@ -363,29 +355,21 @@ expectedFailures:
         reason: "an extend of a container holding a repeat is refused (cells-uncopyable-type), and the extend of that extend is boxed"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 5 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 6 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
             - "after step 7 (typeMath): shows"
-            - 'after step 7 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"p2\" extend=\"$p1\"/>"'
-            - 'after step 7 (typeMath): unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
+            - 'after step 7 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>'
 ```
 
 ```yaml case
@@ -571,26 +555,11 @@ steps:
     - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "0 0" }, { name: q, shows: "2 2" }, { name: m, shows: "2 2" }] } }
 expectedFailures:
     cells:
-        ref: "#2991"
-        reason: "numSubmittedResponses is unknown"
+        ref: "#4338"
+        reason: "an entry an award reads beside an input isn't counted as a response"
         fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
-            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
-            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
             - "after step 3 (submit): q shows"
-            - 'after step 3 (submit): unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
-            - 'after step 3 (submit): unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
-            - 'after step 5 (submit): unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
-            - 'after step 5 (submit): unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
             - "after step 6 (submit): q shows"
-            - 'after step 6 (submit): unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
-            - 'after step 6 (submit): unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
 ```
 
 ```yaml case
@@ -616,12 +585,6 @@ expectedFailures:
             - "after step 2 (submit): p shows"
             - 'after step 2 (submit): unexpected error doenet-e0091 at "$d.submittedResponse"'
             - 'after step 2 (submit): unexpected error doenet-e0091 at "$e.submittedResponse"'
-    cells:
-        ref: "#4338, #3009"
-        reason: "an entry an award reads isn't recorded as the response, and the credit is given before a submission"
-        fails:
-            - "after the load: c shows"
-            - "after step 2 (submit): p shows"
 ```
 
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown

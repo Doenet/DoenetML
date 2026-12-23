@@ -29,9 +29,31 @@ fn input_with<const N: usize>(r: &mut Reader<'_>, c: CompIdx, more: [(&str, Valu
     out
 }
 
+/// A matrix input's box's row and column, from 1: its row's place among
+/// the matrix's rows and its place among that row's boxes.
+fn matrix_box_place(doc: &Document, c: CompIdx) -> Option<(usize, usize)> {
+    let row = doc
+        .parent(c)
+        .filter(|&p| is_tag(doc, p, "_matrixInputRow"))?;
+    let matrix = doc.parent(row)?;
+    let place = |of: CompIdx, tag: &str, k: CompIdx| {
+        doc.children(of)
+            .filter_map(|ch| match ch {
+                Child::Component(m) if is_tag(doc, m, tag) => Some(m),
+                _ => None,
+            })
+            .position(|m| m == k)
+            .map(|i| i + 1)
+    };
+    Some((
+        place(matrix, "_matrixInputRow", row)?,
+        place(row, "_matrixComponentInput", c)?,
+    ))
+}
+
 /// A short description: the text of the last `<shortDescription>` child,
 /// else the `shortDescription` attribute.
-fn short_description(doc: &Document, c: CompIdx) -> String {
+pub(crate) fn short_description(doc: &Document, c: CompIdx) -> String {
     match children_of_type(doc, c, "shortDescription").last() {
         Some(&k) => doc.rendered_text(k),
         None => doc.attr_text(c, "shortDescription").unwrap_or_default(),
@@ -323,6 +345,8 @@ fn cobweb_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("draggable", r.bool(c, "draggable").into()),
         ("numericalCurve", curve),
         ("vertexLabels", labels.into()),
+        // Its style (#2922): its polyline's color, width and dash.
+        ("selectedStyle", Value::Object(super::graph::style_of(r, c))),
     ])
 }
 
@@ -403,6 +427,8 @@ fn field_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("markLength", r.num(c, "markLength").into()),
         ("maxMarks", r.num(c, "maxMarks").into()),
         ("normalize", r.bool(c, "normalize").into()),
+        // Its style (#2922): its marks' color, width and dash.
+        ("selectedStyle", Value::Object(super::graph::style_of(r, c))),
     ])
 }
 
@@ -521,7 +547,7 @@ fn in_pretzel(doc: &Document, c: CompIdx) -> bool {
 
 /// Whether a container above `c` has a section-wide check work whose
 /// button submits it (ADR 0097), so it shows none of its own.
-fn under_check_work(r: &mut Reader<'_>, c: CompIdx) -> bool {
+pub(crate) fn under_check_work(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let mut p = r.doc.parent(c);
     while let Some(at) = p {
         if prop_cell(r.doc, at, "suppressAnswerSubmitButtons").is_some()
@@ -539,8 +565,18 @@ fn under_check_work(r: &mut Reader<'_>, c: CompIdx) -> bool {
 /// that names nothing.
 fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let to = r.doc.attr_text(c, "to");
+    // A link to another activity, `doenet:<id>` and what follows it (a
+    // query or a fragment), as the current core sends it: the host turns
+    // it into an address (its `doenetViewerUrl`), so no `url` is sent.
+    let activity = to
+        .as_deref()
+        .and_then(|t| t.strip_prefix("doenet:"))
+        .map(|rest| rest.split_at(rest.find(['?', '#']).unwrap_or(rest.len())))
+        .map(|(id, postfix)| (id.to_string(), postfix.to_string()));
+    // A web address, or a fragment of this page (`#n`), which the current
+    // core sends as written.
     let url = to
-        .filter(|t| t.starts_with("http:") || t.starts_with("https:"))
+        .filter(|t| t.starts_with("http:") || t.starts_with("https:") || t.starts_with('#'))
         .map_or(Value::Null, Value::from);
     let target = r
         .doc
@@ -548,7 +584,23 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .link_target(c)
         .and_then(|t| r.id_of(t))
         .map_or(Value::Null, Value::from);
-    props([("url", url), ("targetId", target)])
+    let mut out = props([
+        ("url", url),
+        ("targetId", target),
+        // What it shows when it has no content (ref.text, #4150): what
+        // the reader sees on its target, as its `linkText` holds it.
+        ("linkText", r.text(c, "linkText").into()),
+        // Drawn as a button (#3350).
+        (
+            "createButton",
+            super::graph::flag_or(r.doc, c, "createButton", false).into(),
+        ),
+    ]);
+    if let Some((id, postfix)) = activity {
+        out.insert("activityId".into(), id.into());
+        out.insert("activityUrlPostfix".into(), postfix.into());
+    }
+    out
 }
 
 /// The contracts of the rest of the types, by tag.
@@ -575,11 +627,6 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         no_children: true,
         ..Contract::default()
     };
-    let math_input_box = || Contract {
-        name: Some("mathInput"),
-        props: Some(math_input_props),
-        ..Contract::default()
-    };
     vec![
         (
             "image",
@@ -588,7 +635,12 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 media_layout(r, c, &mut out);
                 out.insert("decorative".into(), r.bool(c, "decorative").into());
                 out.insert("rotate".into(), r.num(c, "rotate").into());
-                out.insert("source".into(), r.text(c, "source").into());
+                let source = r.text(c, "source");
+                out.insert(
+                    "imageId".into(),
+                    doenet_image_id(&source).map_or(Value::Null, Value::from),
+                );
+                out.insert("source".into(), source.into());
                 let ratio = r.num(c, "aspectRatio");
                 out.insert(
                     "aspectRatio".into(),
@@ -599,6 +651,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     },
                 );
                 out.insert("clickTarget".into(), r.doc.click_target(c).into());
+                image_attribution(r.doc, c, &mut out);
                 out
             }),
         ),
@@ -679,7 +732,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             Contract {
                 props: Some(|r, c| {
                     let (rows, columns) = (r.num(c, "numRows"), r.num(c, "numColumns"));
-                    let show = flag(r.doc, c, "showSizeControls");
+                    // Shown unless written false: the core's default (`echo("true")`).
+                    let show = super::graph::flag_or(r.doc, c, "showSizeControls", true);
                     let mut out = input_with(
                         r,
                         c,
@@ -703,7 +757,25 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 ..Contract::default()
             },
         ),
-        ("_matrixComponentInput", math_input_box()),
+        (
+            "_matrixComponentInput",
+            Contract {
+                name: Some("mathInput"),
+                props: Some(|r, c| {
+                    let mut out = math_input_props(r, c);
+                    // Named by its place, as DoenetViewer's MatrixInput.js
+                    // names each box: "row 2, column 3".
+                    if let Some((row, column)) = matrix_box_place(r.doc, c) {
+                        out.insert(
+                            "shortDescription".into(),
+                            format!("row {row}, column {column}").into(),
+                        );
+                    }
+                    out
+                }),
+                ..Contract::default()
+            },
+        ),
         // A fraction input (ADR 0045): its label, and as its children its
         // numerator's and its denominator's math inputs.
         (
@@ -718,9 +790,31 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 ..Contract::default()
             },
         ),
-        ("_fractionInputComponent", math_input_box()),
+        // A box of a fraction input: a math input showing its fraction
+        // input's credit, as the current core's box mirrors its parent's.
+        (
+            "_fractionInputComponent",
+            Contract {
+                name: Some("mathInput"),
+                props: Some(|r, c| {
+                    let mut out = math_input_props(r, c);
+                    if let Some(parent) = r.doc.parent(c) {
+                        input_credit(r, parent, &mut out);
+                    }
+                    // Its fraction input says the credit; the box's own
+                    // description stays its part.
+                    out.insert(
+                        "includeValidationStateInShortDescription".into(),
+                        false.into(),
+                    );
+                    out
+                }),
+                ..Contract::default()
+            },
+        ),
         // A cascade (ADR 0062): a block around the steps it shows, its
-        // `<title>` not drawn; a message a block, when shown.
+        // `<title>` not drawn; a message, when shown, a paragraph, as the
+        // current core's `cascadeMessage` is a `<p>` (`Aliases.js`).
         (
             "cascade",
             Contract {
@@ -732,7 +826,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         (
             "cascadeMessage",
             Contract {
-                name: Some("div"),
+                name: Some("p"),
                 ..Contract::default()
             },
         ),
@@ -766,6 +860,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     ("showResults", flag(doc, c, "showResults").into()),
                     ("showFormatter", flag(doc, c, "showFormatter").into()),
                     ("resultsLocation", r.text(c, "resultsLocation").into()),
+                    ("initialOpenTab", r.text(c, "initialOpenTab").into()),
                 ])
             }),
         ),
@@ -956,6 +1051,74 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             },
         ),
     ]
+}
+
+/// The id of an image in Doenet's media library that a source names: the
+/// whole source, trimmed, is `doenet:` and an alphanumeric id, in any case,
+/// as the current core's `imageId`. Any other source (a URL, a legacy
+/// `doenet:cid=…`) names none.
+pub(crate) fn doenet_image_id(source: &str) -> Option<String> {
+    let s = source.trim();
+    let (scheme, id) = s.split_at_checked(7)?;
+    (scheme.eq_ignore_ascii_case("doenet:")
+        && !id.is_empty()
+        && id.chars().all(|ch| ch.is_ascii_alphanumeric()))
+    .then(|| id.to_string())
+}
+
+/// The licenses an image's `licenseCodes` may name, as the current core's
+/// `mediaLicenses` codes (`Image.js`).
+const LICENSE_CODES: &[&str] = &[
+    "cc-by",
+    "cc-by-sa",
+    "cc-by-nd",
+    "cc-by-nc",
+    "cc-by-nc-sa",
+    "cc-by-nc-nd",
+    "cc0",
+    "pdm",
+    "gfdl",
+    "fal",
+    "ogl",
+    "mit",
+    "apache-2.0",
+];
+
+/// The versions a Creative Commons `licenseVersion` may be, the first its
+/// default (`Image.js`).
+const LICENSE_VERSIONS: &[&str] = &["4.0", "1.0", "2.0", "2.5", "3.0"];
+
+/// What an image says of where it came from (#2920), its attributes as
+/// written, as the current core sends them to its renderer: `authorName`,
+/// `authorUrl`, `imageName` and `originalUrl` as text, null when not
+/// written; `licenseCodes` the codes it names, lower-cased, those it can't
+/// read left out, null when none is written; `licenseVersion` lower-cased,
+/// `4.0` when not written or not a version.
+fn image_attribution(doc: &Document, c: CompIdx, out: &mut Props) {
+    for name in ["authorName", "authorUrl", "imageName", "originalUrl"] {
+        let value = doc
+            .attr_text(c, name)
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty());
+        out.insert(name.into(), value.map_or(Value::Null, Value::from));
+    }
+    let codes = doc.attr_text(c, "licenseCodes").map(|t| {
+        t.split_whitespace()
+            .map(str::to_lowercase)
+            .filter(|code| LICENSE_CODES.contains(&code.as_str()))
+            .map(Value::from)
+            .collect::<Vec<_>>()
+    });
+    out.insert(
+        "licenseCodes".into(),
+        codes.map_or(Value::Null, Value::from),
+    );
+    let version = doc
+        .attr_text(c, "licenseVersion")
+        .map(|t| t.trim().to_lowercase())
+        .filter(|v| LICENSE_VERSIONS.contains(&v.as_str()))
+        .unwrap_or_else(|| LICENSE_VERSIONS[0].to_string());
+    out.insert("licenseVersion".into(), version.into());
 }
 
 #[cfg(test)]

@@ -86,21 +86,74 @@ fn a_conditional_content_of_more_cases_than_the_core_holds_is_an_error() {
 #[test]
 fn an_element_planned_with_more_ports_than_it_holds_is_an_error() {
     // Each condition is several comparisons, each a value of the
-    // conditional's own: past 256 of them, which a port is a byte of.
+    // conditional's own: past the 1024 an element holds.
     let cases: String = (0..60)
         .map(|i| {
+            let clauses: Vec<String> = (0..6)
+                .map(|k| format!("$n>{} and $n<{}", i + 100 * k, i + 100 * k + 50))
+                .collect();
             format!(
-                r#"<case condition="$n={i} or $n>{} and $n<{}">c{i}</case>"#,
-                i + 100,
-                i + 200
+                r#"<case condition="$n={i} or {}">c{i}</case>"#,
+                clauses.join(" or ")
             )
         })
         .collect();
     one_error(
         &format!(r#"<number name="n">1</number><conditionalContent>{cases}</conditionalContent>"#),
         "cells-too-large",
-        "more than the 256 one element holds",
+        "more than the 1024 one element holds",
     );
+}
+
+/// An answer's choice input takes ports per choice, made by the answer or
+/// written in it: one of forty choices is planned whole and credits the
+/// choice chosen; one past what an element holds is refused at load,
+/// wherever it was planned, never read past its last port.
+#[test]
+fn a_choice_input_of_many_choices_in_an_answer_is_planned_whole_or_refused() {
+    let choices = |n: usize| -> String {
+        (0..n)
+            .map(|i| format!(r#"<choice credit="{}">c{i}</choice>"#, u8::from(i == 7)))
+            .collect()
+    };
+    // Past port 255 every stage tells the ports apart (the share stage's
+    // classes, a copy's ports aliasing its referent's): no error at all,
+    // no loop of aliases.
+    for src in [
+        format!(r#"<answer name="a">{}</answer>"#, choices(40)),
+        format!(
+            r#"<answer name="a"><choiceInput name="ci">{}</choiceInput></answer>"#,
+            choices(40)
+        ),
+        format!(
+            r#"<choiceInput name="ci">{}</choiceInput><choiceInput name="c2" copy="$ci"/>"#,
+            choices(40)
+        ),
+    ] {
+        let doc = cells_core::testing::test_utils::load(&src).unwrap();
+        let errors: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .collect();
+        assert!(errors.is_empty(), "{src}: {errors:?}");
+    }
+    for src in [
+        format!(r#"<answer name="a">{}</answer>"#, choices(150)),
+        format!(
+            r#"<answer name="a"><choiceInput name="ci">{}</choiceInput></answer>"#,
+            choices(150)
+        ),
+    ] {
+        // Refused: too large, or past the most choices one holds.
+        let doc = cells_core::testing::test_utils::load(&src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| matches!(d.code, "cells-too-large" | "cells-unsupported")),
+            "{src}"
+        );
+    }
 }
 
 #[test]

@@ -1,0 +1,10 @@
+<!-- from cypress/tagSpecific/codeeditor.cy.js:353 -->
+
+    <text>a</text>
+    <codeEditor showResults renderedName="result" />
+
+    <p>$editor.immediateValue</p>
+    <p>$editor.value</p>
+
+    <p>The value of the entered math is $(/result/_math1.value{assignNames="m1"})</p>
+    

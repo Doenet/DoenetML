@@ -75,3 +75,77 @@ fn a_shuffled_choice_earns_the_credit_of_the_choice_shown_there() {
         assert_eq!(reference::check(&doc), None);
     }
 }
+
+/// Bound to a text (choiceInput.bind): the choice whose text it is, case
+/// and the spaces around ignored, is chosen, and choosing writes the text
+/// of the choice chosen; a text naming none chooses none (#3695).
+#[test]
+fn a_bound_choice_input_chooses_the_choice_its_value_names() {
+    let mut doc = load(
+        r#"<choiceInput name="ci" bindValueTo="$ti">
+             <choice>caT</choice><choice>  dog </choice><choice><text>Monkey</text></choice>
+           </choiceInput>
+           <textInput name="ti" prefill="monkey"/>"#,
+    )
+    .unwrap();
+    let index = |doc: &cells_core::Document| v(doc, "ci", "selectedIndex");
+    let text = |doc: &cells_core::Document| doc.text_value(doc.cell("ti", "value").unwrap());
+    assert_eq!(index(&doc), 3.0);
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0]);
+    assert_eq!(text(&doc), "caT");
+    assert_eq!(index(&doc), 1.0);
+    let ti = doc.resolve_path("ti").unwrap();
+    for (typed, place) in [
+        ("Dog", Some(2.0)),
+        ("no cat", None),
+        ("  monKey  ", Some(3.0)),
+    ] {
+        let id = doc.typed_text(typed);
+        doc.act(ti, "updateImmediateValue", &[id]);
+        doc.act(ti, "updateValue", &[]);
+        assert_eq!(text(&doc), typed);
+        match place {
+            Some(p) => assert_eq!(index(&doc), p, "{typed}"),
+            None => assert!(index(&doc).is_nan(), "{typed}"),
+        }
+    }
+}
+
+/// Bound to a math (choiceInput.bind): the choice whose text, read as
+/// math, is the math as written is chosen, and choosing writes it.
+#[test]
+fn a_choice_input_bound_to_a_math_writes_the_choice_read_as_math() {
+    let mut doc = load(
+        r#"<choiceInput name="ci" bindValueTo="$mi">
+             <choice><math>x^2/2</math></choice><choice><m>y</m></choice>
+             <choice>3</choice><choice><text>1/e^x</text></choice>
+           </choiceInput>
+           <mathInput name="mi" prefill="y"/>"#,
+    )
+    .unwrap();
+    let index = |doc: &cells_core::Document| v(doc, "ci", "selectedIndex");
+    let ci = doc.resolve_path("ci").unwrap();
+    for place in [1.0, 4.0, 3.0] {
+        doc.act(ci, "updateSelectedIndices", &[place]);
+        assert_eq!(index(&doc), place);
+    }
+}
+
+/// Bound to a number (a slider's value, choiceInput.bind): the choice
+/// whose text is that number is chosen, and choosing writes it.
+#[test]
+fn a_choice_input_bound_to_a_number_writes_the_number() {
+    let mut doc = load(
+        r#"<slider name="m" from="1" to="4"/>
+           <choiceInput name="ci" bindValueTo="$m">
+             <choice>1</choice><choice>2</choice><choice>3</choice><choice>4</choice>
+           </choiceInput>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "ci", "selectedIndex"), 1.0);
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[3.0]);
+    assert_eq!(v(&doc, "m", "value"), 3.0);
+    assert_eq!(v(&doc, "ci", "selectedIndex"), 3.0);
+}

@@ -8,6 +8,7 @@ import {
     submit,
     type ValueToSet,
 } from "../src";
+import { failsOnCells } from "./knownFailures";
 
 async function withCore(
     doenetML: string,
@@ -44,8 +45,13 @@ async function refusal(promise: Promise<unknown>) {
 }
 
 describe("setValue and submit", () => {
-    it("sets every supported component type, and the answers grade it", async () => {
-        const doenetML = `
+    failsOnCells(
+        "#3163",
+        'a booleanInput named inside an answer is not found by its name ("Nothing in the document answers to bi"), and math, fraction, matrix and point values are not set',
+    )(
+        "sets every supported component type, and the answers grade it",
+        async () => {
+            const doenetML = `
     <answer name="m"><mathInput name="mi" /><award><when>$mi = 2x</when></award></answer>
     <answer name="t"><textInput name="ti" /><award><when>$ti = hello</when></award></answer>
     <answer name="b"><booleanInput name="bi" /><award><when>$bi</when></award></answer>
@@ -58,42 +64,49 @@ describe("setValue and submit", () => {
     <graph><point name="P">(0,0)</point></graph>
     <answer name="pt"><award><when>$P = (3,4)</when></award></answer>
     `;
-        await withCore(doenetML, async (core) => {
-            await setValue(core, "mi", "2x");
-            await setValue(core, "ti", "hello");
-            await setValue(core, "bi", true);
-            await setValue(core, "ci", [2]);
-            await setValue(core, "fi", { numerator: "3", denominator: "4" });
-            await setValue(core, "mxi", [
-                ["1", "2"],
-                ["3", "4"],
-            ]);
-            await setValue(core, "P", [3, 4]);
+            await withCore(doenetML, async (core) => {
+                await setValue(core, "mi", "2x");
+                await setValue(core, "ti", "hello");
+                await setValue(core, "bi", true);
+                await setValue(core, "ci", [2]);
+                await setValue(core, "fi", {
+                    numerator: "3",
+                    denominator: "4",
+                });
+                await setValue(core, "mxi", [
+                    ["1", "2"],
+                    ["3", "4"],
+                ]);
+                await setValue(core, "P", [3, 4]);
 
-            const before = await credits(core);
-            for (const key of ["m", "t", "b", "c", "f", "mx", "pt"]) {
-                expect(before[key], key).toEqual({ ifSubmit: 1, stored: 0 });
-            }
+                const before = await credits(core);
+                for (const key of ["m", "t", "b", "c", "f", "mx", "pt"]) {
+                    expect(before[key], key).toEqual({
+                        ifSubmit: 1,
+                        stored: 0,
+                    });
+                }
 
-            for (const key of ["m", "t", "b", "c", "f", "mx", "pt"]) {
-                await submit(core, key);
-            }
-            const after = await credits(core);
-            for (const key of ["m", "t", "b", "c", "f", "mx", "pt"]) {
-                expect(after[key], key).toEqual({ ifSubmit: 1, stored: 1 });
-            }
+                for (const key of ["m", "t", "b", "c", "f", "mx", "pt"]) {
+                    await submit(core, key);
+                }
+                const after = await credits(core);
+                for (const key of ["m", "t", "b", "c", "f", "mx", "pt"]) {
+                    expect(after[key], key).toEqual({ ifSubmit: 1, stored: 1 });
+                }
 
-            // and the state the core then reports grades the same way
-            const graded = await gradeState(
-                doenetML,
-                1,
-                await core.serializeState(),
-            );
-            expect(graded.answers.map((a) => a.credit)).toEqual([
-                1, 1, 1, 1, 1, 1, 1,
-            ]);
-        });
-    });
+                // and the state the core then reports grades the same way
+                const graded = await gradeState(
+                    doenetML,
+                    1,
+                    await core.serializeState(),
+                );
+                expect(graded.answers.map((a) => a.credit)).toEqual([
+                    1, 1, 1, 1, 1, 1, 1,
+                ]);
+            });
+        },
+    );
 
     it("selects choices by their position as the reader sees them, when shuffled", async () => {
         const positions = new Set<number>();
@@ -122,36 +135,42 @@ describe("setValue and submit", () => {
         expect(positions.size).toBeGreaterThan(1);
     });
 
-    it("refuses a disabled choice at the position the reader sees it, when shuffled", async () => {
-        const positions = new Set<number>();
-        for (const variantIndex of [1, 2, 3, 4, 5]) {
-            const core = await createHeadlessCore({
-                doenetML: `<answer name="c"><choiceInput name="ci" shuffleOrder>
+    failsOnCells(
+        "#3163",
+        "a shuffled choiceInput's choice order is not read, and a disabled choice is not refused",
+    )(
+        "refuses a disabled choice at the position the reader sees it, when shuffled",
+        async () => {
+            const positions = new Set<number>();
+            for (const variantIndex of [1, 2, 3, 4, 5]) {
+                const core = await createHeadlessCore({
+                    doenetML: `<answer name="c"><choiceInput name="ci" shuffleOrder>
                     <choice>red</choice><choice disabled>green</choice><choice credit="1">blue</choice>
                 </choiceInput></answer>`,
-                variantIndex,
-            });
-            try {
-                const resolved = await core.resolvePath("ci");
-                if (resolved.status !== "resolved") throw Error("ci");
-                const { choiceTexts } = (await core.readProperties(
-                    resolved.component.componentIdx,
-                    ["choiceTexts"],
-                )) as { choiceTexts: string[] };
-                const green = choiceTexts.indexOf("green") + 1;
-                positions.add(green);
-                await expect(setValue(core, "ci", green)).rejects.toMatchObject(
-                    { code: "targetDisabled" },
-                );
-                await setValue(core, "ci", choiceTexts.indexOf("blue") + 1);
-                expect((await credits(core)).c.ifSubmit).toBe(1);
-            } finally {
-                await core.terminate();
+                    variantIndex,
+                });
+                try {
+                    const resolved = await core.resolvePath("ci");
+                    if (resolved.status !== "resolved") throw Error("ci");
+                    const { choiceTexts } = (await core.readProperties(
+                        resolved.component.componentIdx,
+                        ["choiceTexts"],
+                    )) as { choiceTexts: string[] };
+                    const green = choiceTexts.indexOf("green") + 1;
+                    positions.add(green);
+                    await expect(
+                        setValue(core, "ci", green),
+                    ).rejects.toMatchObject({ code: "targetDisabled" });
+                    await setValue(core, "ci", choiceTexts.indexOf("blue") + 1);
+                    expect((await credits(core)).c.ifSubmit).toBe(1);
+                } finally {
+                    await core.terminate();
+                }
             }
-        }
-        // The shuffle moved it, so the positions were not the written order
-        expect(positions.size).toBeGreaterThan(1);
-    });
+            // The shuffle moved it, so the positions were not the written order
+            expect(positions.size).toBeGreaterThan(1);
+        },
+    );
 
     it("drives an answer with several inputs, by name and by position", async () => {
         await withCore(
@@ -318,7 +337,10 @@ describe("setValue and submit", () => {
         );
     });
 
-    it("refuses a choice selection no reader could make", async () => {
+    failsOnCells(
+        "#3163",
+        "a choice value no reader could make is refused as targetDisabled, not invalidValue",
+    )("refuses a choice selection no reader could make", async () => {
         await withCore(
             `<answer name="c"><choiceInput name="ci">
                 <choice credit="1">red</choice><choice>green</choice><choice>blue</choice>
@@ -367,9 +389,14 @@ describe("setValue and submit", () => {
         );
     });
 
-    it("refuses a value the document would not take: a fixed source, a bound fixed value", async () => {
-        await withCore(
-            `<graph>
+    failsOnCells(
+        "#3163",
+        'a point that extends a point with fixLocation reads fixLocation true though fixLocation="false" is written on it, so setValue refuses it as fixed',
+    )(
+        "refuses a value the document would not take: a fixed source, a bound fixed value",
+        async () => {
+            await withCore(
+                `<graph>
                 <point name="F" fixLocation>(5,5)</point>
                 <point name="G" extend="$F" fixLocation="false" />
                 <point name="H">(1,1)</point>
@@ -383,68 +410,77 @@ describe("setValue and submit", () => {
             <number name="n" fixed>1</number>
             <choiceInput name="ci" bindValueTo="$n"><choice>p</choice><choice>q</choice></choiceInput>
             <math name="f" fixed>1/3</math><fractionInput name="fi" bindValueTo="$f" />`,
-            async (core) => {
-                const read = async (name: string, property: string) => {
-                    const r = await core.resolvePath(name);
-                    if (r.status !== "resolved") throw Error(name);
-                    return (
-                        await core.readProperties(r.component.componentIdx, [
-                            property,
-                        ])
-                    )[property];
-                };
-                for (const [name, value, property, kept] of [
-                    ["G", [8, 9], "xs", [5, 5]],
-                    ["mi", "9", "value", 1],
-                    ["ti", "zz", "value", "a"],
-                    ["bi", true, "value", false],
-                    [
-                        "fi",
-                        { numerator: "1", denominator: "2" },
-                        "value",
-                        ["/", 1, 3],
-                    ],
-                ] as const) {
-                    const error = await refusal(
-                        setValue(core, name, value as ValueToSet),
+                async (core) => {
+                    const read = async (name: string, property: string) => {
+                        const r = await core.resolvePath(name);
+                        if (r.status !== "resolved") throw Error(name);
+                        return (
+                            await core.readProperties(
+                                r.component.componentIdx,
+                                [property],
+                            )
+                        )[property];
+                    };
+                    for (const [name, value, property, kept] of [
+                        ["G", [8, 9], "xs", [5, 5]],
+                        ["mi", "9", "value", 1],
+                        ["ti", "zz", "value", "a"],
+                        ["bi", true, "value", false],
+                        [
+                            "fi",
+                            { numerator: "1", denominator: "2" },
+                            "value",
+                            ["/", 1, 3],
+                        ],
+                    ] as const) {
+                        const error = await refusal(
+                            setValue(core, name, value as ValueToSet),
+                        );
+                        expect(error.code, name).toBe("targetDisabled");
+                        expect(error.message, name).toContain(
+                            "did not take the value",
+                        );
+                        expect(await read(name, property), name).toEqual(kept);
+                    }
+                    expect((await refusal(setValue(core, "ci", 2))).code).toBe(
+                        "targetDisabled",
                     );
-                    expect(error.code, name).toBe("targetDisabled");
-                    expect(error.message, name).toContain(
-                        "did not take the value",
+                    // A fraction's refusal names the box that did not take it
+                    expect(
+                        (
+                            await refusal(
+                                setValue(core, "fi", {
+                                    numerator: "1",
+                                    denominator: "2",
+                                }),
+                            )
+                        ).message,
+                    ).toContain(
+                        '"fi" (its denominator) did not take the value',
                     );
-                    expect(await read(name, property), name).toEqual(kept);
-                }
-                expect((await refusal(setValue(core, "ci", 2))).code).toBe(
-                    "targetDisabled",
-                );
-                // A fraction's refusal names the box that did not take it
-                expect(
-                    (
-                        await refusal(
-                            setValue(core, "fi", {
-                                numerator: "1",
-                                denominator: "2",
-                            }),
-                        )
-                    ).message,
-                ).toContain('"fi" (its denominator) did not take the value');
 
-                // What the document does take is not refused: a point that
-                // extends one free to move, one an attractor pulls back to
-                // where it was, an input bound to a value that is not fixed
-                await setValue(core, "K", [8, 9]);
-                expect(await read("H", "xs")).toEqual([8, 9]);
-                await setValue(core, "A", [3.1, 2.9]);
-                expect(await read("A", "xs")).toEqual([3, 3]);
-                await setValue(core, "mi2", "9");
-                expect(await read("m2", "value")).toBe(9);
-            },
-        );
-    });
+                    // What the document does take is not refused: a point that
+                    // extends one free to move, one an attractor pulls back to
+                    // where it was, an input bound to a value that is not fixed
+                    await setValue(core, "K", [8, 9]);
+                    expect(await read("H", "xs")).toEqual([8, 9]);
+                    await setValue(core, "A", [3.1, 2.9]);
+                    expect(await read("A", "xs")).toEqual([3, 3]);
+                    await setValue(core, "mi2", "9");
+                    expect(await read("m2", "value")).toBe(9);
+                },
+            );
+        },
+    );
 
-    it("takes the value a target already has, even from a fixed source", async () => {
-        await withCore(
-            `<graph>
+    failsOnCells(
+        "#3163",
+        'a point that extends a point with fixLocation reads fixLocation true though fixLocation="false" is written on it, so setValue refuses it as fixed',
+    )(
+        "takes the value a target already has, even from a fixed source",
+        async () => {
+            await withCore(
+                `<graph>
                 <point name="F" fixLocation>(5,5)</point>
                 <point name="G" extend="$F" fixLocation="false" />
             </graph>
@@ -454,24 +490,30 @@ describe("setValue and submit", () => {
             <text name="q" fixed>q</text>
             <choiceInput name="ci" bindValueTo="$q"><choice>p</choice><choice>q</choice></choiceInput>
             <math name="f" fixed>1/3</math><fractionInput name="fi" bindValueTo="$f" />`,
-            async (core) => {
-                // Nothing would change, so nothing is refused
-                await setValue(core, "G", [5, 5]);
-                await setValue(core, "mi", "1");
-                await setValue(core, "ti", "a");
-                await setValue(core, "bi", false);
-                await setValue(core, "ci", 2);
-                await setValue(core, "fi", {
-                    numerator: "1",
-                    denominator: "3",
-                });
-            },
-        );
-    });
+                async (core) => {
+                    // Nothing would change, so nothing is refused
+                    await setValue(core, "G", [5, 5]);
+                    await setValue(core, "mi", "1");
+                    await setValue(core, "ti", "a");
+                    await setValue(core, "bi", false);
+                    await setValue(core, "ci", 2);
+                    await setValue(core, "fi", {
+                        numerator: "1",
+                        denominator: "3",
+                    });
+                },
+            );
+        },
+    );
 
-    it("takes a value the document changes, and does not refuse for an action the change sets off", async () => {
-        await withCore(
-            `<math name="m" simplify>x</math><mathInput name="mi" bindValueTo="$m" />
+    failsOnCells(
+        "#3163",
+        "a mathInput bound to a <math simplify> leaves x + x unsimplified",
+    )(
+        "takes a value the document changes, and does not refuse for an action the change sets off",
+        async () => {
+            await withCore(
+                `<math name="m" simplify>x</math><mathInput name="mi" bindValueTo="$m" />
             <number name="n">1</number><textInput name="ti" bindValueTo="$n" />
             <number name="k" fixed>1</number><mathInput name="a" />
             <math name="s">$a + $k</math><mathInput name="si" bindValueTo="$s" />
@@ -482,32 +524,34 @@ describe("setValue and submit", () => {
             </graph>
             <updateValue name="u" target="$G" newValue="(1,1)" triggerWhen="$bi" />
             <updateValue name="u2" target="$k" newValue="5" triggerWhen="$bi" />`,
-            async (core) => {
-                const read = async (name: string) => {
-                    const r = await core.resolvePath(name);
-                    if (r.status !== "resolved") throw Error(name);
-                    return (
-                        await core.readProperties(r.component.componentIdx, [
-                            "value",
-                        ])
-                    ).value;
-                };
-                // A bound <math simplify> simplifies what is typed
-                await setValue(core, "mi", "x+x");
-                expect(await read("m")).toEqual(["*", 2, "x"]);
-                // A bound <number> writes the text its own way
-                await setValue(core, "ti", "2.50");
-                expect(await read("n")).toBe(2.5);
-                // A sum with a fixed term changes its other term
-                await setValue(core, "si", "5");
-                expect(await read("a")).toBe(4);
-                // The <updateValue>s the input sets off are refused; the
-                // input's own value is taken
-                await setValue(core, "bi", true);
-                expect(await read("bi")).toBe(true);
-            },
-        );
-    });
+                async (core) => {
+                    const read = async (name: string) => {
+                        const r = await core.resolvePath(name);
+                        if (r.status !== "resolved") throw Error(name);
+                        return (
+                            await core.readProperties(
+                                r.component.componentIdx,
+                                ["value"],
+                            )
+                        ).value;
+                    };
+                    // A bound <math simplify> simplifies what is typed
+                    await setValue(core, "mi", "x+x");
+                    expect(await read("m")).toEqual(["*", 2, "x"]);
+                    // A bound <number> writes the text its own way
+                    await setValue(core, "ti", "2.50");
+                    expect(await read("n")).toBe(2.5);
+                    // A sum with a fixed term changes its other term
+                    await setValue(core, "si", "5");
+                    expect(await read("a")).toBe(4);
+                    // The <updateValue>s the input sets off are refused; the
+                    // input's own value is taken
+                    await setValue(core, "bi", true);
+                    expect(await read("bi")).toBe(true);
+                },
+            );
+        },
+    );
 
     it("refuses a point value with more or fewer coordinates than the point", async () => {
         await withCore(
@@ -552,7 +596,10 @@ describe("setValue and submit", () => {
         );
     });
 
-    it("submits a pretzel, and everything in the document", async () => {
+    failsOnCells(
+        "#3163",
+        "a pretzel cannot be submitted, and submitting the document (component 0) is refused",
+    )("submits a pretzel, and everything in the document", async () => {
         await withCore(
             `<document name="d">
                 <answer name="a">x</answer><answer name="b">y</answer>

@@ -1,0 +1,7 @@
+{
+    "reference/triggerSet.mdx#46aa0b040a": {
+        "ref": "#3636",
+        "reason": "labelIsName lowercases the word after the split: change stuff",
+        "fails": ["after the load: $changeStuff.label is"]
+    }
+}

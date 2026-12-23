@@ -13,6 +13,13 @@ spec! {
         expect { "t.value" = "3" }
     }
 
+    case "a number reference is shown as its source's display settings round it (VALUES-2.1)" {
+        doenet r#"<number name="n" displayDigits="5">5.123456</number><text name="t">$n</text>
+                  <number name="d" displayDecimals="1">0.6666</number><text name="u">$d</text>
+                  <number name="p">0.6666</number><text name="w">$p</text>"#;
+        expect { "t.value" = "5.1235", "u.value" = "0.7", "w.value" = "0.6666" }
+    }
+
     case "literal text is its value, no text the empty one" {
         doenet r#"<text name="t">hello there</text><text name="e"/>"#;
         expect { "t.value" = "hello there", "e.value" = "" }
@@ -125,7 +132,7 @@ spec! {
     }
 
     case "refused: an element inside that shows in no text" {
-        doenet r#"<text name="t">a <asList>x</asList></text>"#;
+        doenet r#"<text name="t">a <group displayWithCommas>x</group></text>"#;
         diagnostics["cells-unsupported"]
     }
 

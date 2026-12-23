@@ -1,10 +1,7 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext, LAYER_OFFSETS } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     finite,
     isPoints,
@@ -15,9 +12,11 @@ import {
     xy,
 } from "./jsxgraph/use-graph-objects";
 import { look } from "./jsxgraph/look";
+import type { StyleProps } from "./jsxgraph/style";
+import { useCoreAction } from "./_core-action";
 
 type CobwebData = {
-    props: {
+    props: StyleProps & {
         /** Its shown vertices: the initial point, then alternately on the
          * function's graph and on the diagonal, where the student put
          * them. */
@@ -40,13 +39,17 @@ type CobwebData = {
  * the core puts it where it belongs when it is near enough. A change in
  * the number of vertices draws it anew.
  */
-export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({ node }) => {
+export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({
+    node,
+    htmlId,
+}) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction(node.name, node.data.id);
     const id = node.data.id;
     const { numericalVertices } = node.data.props;
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalVertices, numericalCurve }) =>
             isPoints(numericalVertices) && isPoints(numericalCurve),
         remake: isPoints(numericalVertices) ? numericalVertices.length : 0,
@@ -88,13 +91,7 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({ node }) => {
                     showInfobox: true,
                 });
                 vertex.on("drag", () => {
-                    const action: Action = {
-                        component: node.name,
-                        actionName: "movePolyline",
-                        componentIdx: id,
-                        args: { pointCoords: { [i]: xy(vertex) } },
-                    };
-                    dispatch(coreActions.dispatchAction(action));
+                    send("movePolyline", { pointCoords: { [i]: xy(vertex) } });
                 });
                 vertex.on("up", resync);
                 return vertex;
@@ -130,6 +127,14 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({ node }) => {
                 setCoords(vertex, x, y);
             });
         },
+        // Its polyline and its vertex in its style (#2922); its function's
+        // graph and the diagonal keep their own colors, as the current
+        // viewer draws them.
+        style: ({ polyline, vertices }) => ({
+            stroke: [polyline],
+            markers: vertices,
+        }),
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

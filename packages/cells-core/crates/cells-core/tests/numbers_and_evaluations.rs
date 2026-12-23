@@ -3,13 +3,10 @@
 //! shows. The numbers themselves are in `src/components/values/`'s
 //! `number.spec.rs`, `evaluate.spec.rs` and `curve.spec.rs`.
 
-use cells_core::Document;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
+mod common;
+use common::text;
 
 #[test]
 fn an_evaluation_shows_its_value_as_its_function_says() {

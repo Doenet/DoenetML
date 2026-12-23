@@ -49,6 +49,9 @@ pub(crate) enum AttrValue {
 pub(crate) enum PointAttr {
     Point(GivenPoint),
     NotAPoint(Error),
+    /// A point of one or three coordinates (#2989): its coordinates, and
+    /// the error a type that takes a point of two meets reading it.
+    OtherDims(Vec<Source>, Error),
 }
 
 impl PointAttr {
@@ -56,19 +59,16 @@ impl PointAttr {
     pub(crate) fn point(self) -> Result<GivenPoint> {
         match self {
             PointAttr::Point(p) => Ok(p),
-            PointAttr::NotAPoint(e) => Err(e),
+            PointAttr::NotAPoint(e) | PointAttr::OtherDims(_, e) => Err(e),
         }
     }
 }
 
 /// An element's declared attributes, parsed, by the attribute's position
-/// among its type's declarations, and whether each is the element's own or
-/// taken from what it extends; and its children, as its type reads them.
+/// among its type's declarations; and its children, as its type reads them.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Record {
     values: Vec<AttrValue>,
-    /// Which values the element wrote itself.
-    own: Vec<bool>,
     children: Children,
     /// The tag the element is written with (`division` for a section).
     tag: String,
@@ -172,7 +172,6 @@ impl Record {
         for (i, decl) in component_type.def().attributes.iter().enumerate() {
             if names.contains(&decl.name) && i < self.values.len() {
                 self.values[i] = AttrValue::Absent;
-                self.own[i] = false;
             }
         }
         self
@@ -217,17 +216,13 @@ impl ValueChildren {
 pub(crate) struct Member {
     pub(crate) component_type: ComponentType,
     pub(crate) record: Record,
+    /// Where it is written, for a diagnostic about it alone.
+    pub(crate) node: NodeId,
 }
 
 impl Record {
     fn get(&self, attr: Attr) -> &AttrValue {
         self.values.get(attr.index()).unwrap_or(&AttrValue::Absent)
-    }
-
-    /// Whether the element wrote attribute `attr` itself.
-    #[allow(dead_code)]
-    pub(crate) fn is_own(&self, attr: Attr) -> bool {
-        self.own.get(attr.index()).copied().unwrap_or(false)
     }
 
     pub(crate) fn scalar(&self, attr: Attr) -> Option<Source> {
@@ -416,10 +411,20 @@ impl Record {
     /// way, each part on its own: the referent's math text or value when
     /// the element has none, and the referent's members of a group of which
     /// the element has none.
+    /// [`Self::merged_over`], where a list's entries this record writes
+    /// replace the referent's instead of following them: what a module's
+    /// attribute gives (ADR 0117, #4206).
+    pub(crate) fn replacing_over(self, referent: &Record) -> Record {
+        let mut theirs = referent.clone();
+        if matches!(self.children.content, Content::List(_)) {
+            theirs.children.content = Content::Absent;
+        }
+        self.merged_over(&theirs)
+    }
+
     pub(crate) fn merged_over(mut self, referent: &Record) -> Record {
         let n = self.values.len().max(referent.values.len());
         self.values.resize(n, AttrValue::Absent);
-        self.own.resize(n, false);
         for (i, v) in referent.values.iter().enumerate() {
             if matches!(self.values[i], AttrValue::Absent) {
                 self.values[i] = v.clone();
@@ -454,7 +459,6 @@ impl Record {
     pub(crate) fn given_attr(mut self, i: usize, value: AttrValue) -> Record {
         if self.values.len() <= i {
             self.values.resize(i + 1, AttrValue::Absent);
-            self.own.resize(i + 1, false);
         }
         if matches!(self.values[i], AttrValue::Absent) {
             self.values[i] = value;
@@ -545,8 +549,21 @@ impl Record {
             }
         }
         // Children name nodes planned where the referent sits, which a
-        // path cannot rewrite: a copy through a path takes none of them.
-        self.children = Children::default();
+        // path cannot rewrite: a copy through a path takes none of them,
+        // but math text alone (`<point>(1, 2)</point>`), which names no
+        // node and reads the same from any template.
+        let text = match &self.children.content {
+            Content::Math(nodes) => rw.text_only(nodes),
+            _ => false,
+        };
+        self.children = if text {
+            Children {
+                content: std::mem::take(&mut self.children.content),
+                groups: Vec::new(),
+            }
+        } else {
+            Children::default()
+        };
     }
 }
 
@@ -565,6 +582,7 @@ pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>
             | Flow::MathHandle(id, _)
             | Flow::MathValue(id)
             | Flow::SymExpr(id, _)
+            | Flow::MathWritten(id, _)
             | Flow::MathEntry(id),
         ) => rw.expr(id),
         Source::Leaf(Leaf::Scope(ScopeConst::Seed(p))) => rw.reference(p),
@@ -659,7 +677,6 @@ impl Reader<'_> {
             };
             return Ok(Record {
                 values: vec![AttrValue::Absent; decls.len()],
-                own: vec![false; decls.len()],
                 children,
                 tag: String::new(),
             });
@@ -758,7 +775,6 @@ impl Reader<'_> {
             let decls = planned_as.def().attributes;
             return Ok(Record {
                 values: vec![AttrValue::Absent; decls.len()],
-                own: vec![false; decls.len()],
                 children,
                 tag: String::new(),
             });
@@ -959,13 +975,11 @@ impl Reader<'_> {
         let decls: &'static [AttrDecl] = def.attributes;
         let mut record = Record {
             values: Vec::with_capacity(decls.len()),
-            own: Vec::with_capacity(decls.len()),
             children: Children::default(),
             tag: self.dast.str(node).to_string(),
         };
         for decl in decls {
             let value = self.parse_attr(ar, t, scope, node, decl)?;
-            record.own.push(!matches!(value, AttrValue::Absent));
             record.values.push(value);
         }
         record.children = self.parse_children(
@@ -1013,6 +1027,20 @@ impl Reader<'_> {
                 continue;
             }
             let tag = d.str(n);
+            // A `<group>` of members puts them among its parent's
+            // (PLACEMENT-1.2): `<point><group><constrainToGrid/></group>`.
+            if let Some(members) = self.grouped_members(n, decl) {
+                for m in members {
+                    let member = self.parse_member(ar, t, scope, m, decl, None)?;
+                    let g = decl
+                        .groups
+                        .iter()
+                        .position(|g| g.types.contains(&member.component_type))
+                        .expect("a member's group");
+                    children.groups[g].push(member);
+                }
+                continue;
+            }
             if let Some(g) = decl.groups.iter().position(|g| g.name == tag) {
                 for &m in d.children(n) {
                     if d.kind(m) == NodeKind::Element {
@@ -1020,6 +1048,17 @@ impl Reader<'_> {
                         children.groups[g].push(member);
                     }
                 }
+                continue;
+            }
+            // In a list, an element no group takes is an entry (a point
+            // list's `<point>`, beside its constraints, #4255).
+            if decl.kind == ChildrenKind::List
+                && !decl
+                    .groups
+                    .iter()
+                    .any(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))
+            {
+                content.push(n);
                 continue;
             }
             // An element in a value position is content, read as a
@@ -1067,6 +1106,49 @@ impl Reader<'_> {
         Ok(children)
     }
 
+    /// The members a `<group>` (a type looked through, choosing nothing)
+    /// written with no attribute but a name holds, when it holds members
+    /// of `decl`'s groups and nothing else; None otherwise. Nested groups
+    /// are looked through too.
+    fn grouped_members(&self, n: NodeId, decl: &ChildrenDecl) -> Option<Vec<NodeId>> {
+        let d = self.dast;
+        let looked_through = ComponentType::from_tag(d.str(n)).is_some_and(|k| {
+            matches!(
+                k.structure_kind(),
+                Some(StructureKind::Transparent { choice: None })
+            )
+        });
+        if !looked_through || d.attrs(n).any(|a| d.attr_name(a) != "name") {
+            return None;
+        }
+        let mut out = Vec::new();
+        for &m in d.children(n) {
+            if self.is_not_content(m) {
+                continue;
+            }
+            if d.kind(m) == NodeKind::Text && d.str(m).trim().is_empty() {
+                continue;
+            }
+            if d.kind(m) != NodeKind::Element {
+                return None;
+            }
+            if let Some(inner) = self.grouped_members(m, decl) {
+                out.extend(inner);
+                continue;
+            }
+            let tag = d.str(m);
+            if !decl
+                .groups
+                .iter()
+                .any(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))
+            {
+                return None;
+            }
+            out.push(m);
+        }
+        (!out.is_empty()).then_some(out)
+    }
+
     /// Element child `n` as a member of a group of `decl` (of group `g`
     /// when it sits in that group's wrapper): an error when no group (or
     /// not that one) takes its type.
@@ -1105,6 +1187,7 @@ impl Reader<'_> {
         Ok(Member {
             component_type,
             record,
+            node: n,
         })
     }
 
@@ -1430,7 +1513,10 @@ impl Reader<'_> {
                 // Not a point (`center="A"`): the planner's to warn about
                 // or refuse.
                 Err(e @ Error::BadMath { .. }) if self.single_macro(a).is_none() => {
-                    PointAttr::NotAPoint(e)
+                    match self.plan_other_dims(ar, t, scope, d.attr_children(a))? {
+                        Some(coords) => PointAttr::OtherDims(coords, e),
+                        None => PointAttr::NotAPoint(e),
+                    }
                 }
                 Err(e) => return Err(e),
             }),
@@ -1591,27 +1677,45 @@ impl SourceReader<'_> {
         let mut frags: Vec<PieceFrag> = Vec::new();
         let mut piece = String::new();
         let mut depth = 0i32;
-        // A comma outside brackets separates the entries, and then only a
-        // comma does (`x + 1, y` is two); else the spaces do.
-        let commas = {
-            let mut depth = 0i32;
+        // Brackets that don't balance are ignored: the separators split
+        // the text wherever they are (`doenet-i0058`, which outlining
+        // gives).
+        let text = || {
             nodes
                 .iter()
                 .filter(|&&n| d.kind(n) == NodeKind::Text)
                 .flat_map(|&n| d.str(n).chars())
-                .any(|c| {
-                    match c {
-                        '(' | '[' | '{' => depth += 1,
-                        ')' | ']' | '}' => depth -= 1,
-                        _ => {}
-                    }
-                    c == ',' && depth <= 0
-                })
         };
-        fn end(frags: &mut Vec<PieceFrag>, piece: &mut String, pieces: &mut Vec<ListPiece>) {
+        let balanced = crate::components::values::list::brackets_balance(text());
+        let bracket = |c: char| -> i32 {
+            match c {
+                '(' | '[' | '{' if balanced => 1,
+                ')' | ']' | '}' if balanced => -1,
+                _ => 0,
+            }
+        };
+        // A comma outside brackets separates the entries, and then only a
+        // comma does (`x + 1, y` is two); else the spaces do.
+        let commas = {
+            let mut depth = 0i32;
+            text().any(|c| {
+                depth += bracket(c);
+                c == ',' && depth <= 0
+            })
+        };
+        // With commas, every comma separates two entries, so `a,,b` has
+        // an empty one in the middle (LISTS-1.6); `filled` is whether an
+        // element child was the entry since the last comma.
+        let mut filled = false;
+        fn end(
+            frags: &mut Vec<PieceFrag>,
+            piece: &mut String,
+            pieces: &mut Vec<ListPiece>,
+            empty: bool,
+        ) {
             if frags.is_empty() {
                 let text = piece.trim();
-                if !text.is_empty() {
+                if !text.is_empty() || empty {
                     pieces.push(ListPiece::Text(text.to_string()));
                 }
             } else if let [PieceFrag::Ref(p)] = frags[..]
@@ -1638,22 +1742,28 @@ impl SourceReader<'_> {
             match d.kind(n) {
                 NodeKind::Text => {
                     for c in d.str(n).chars() {
-                        match c {
-                            '(' | '[' | '{' => depth += 1,
-                            ')' | ']' | '}' => depth -= 1,
-                            _ => {}
-                        }
+                        depth += bracket(c);
                         let at_top = depth <= 0;
                         if at_top && (if commas { c == ',' } else { c.is_whitespace() }) {
-                            end(&mut frags, &mut piece, &mut pieces);
+                            end(&mut frags, &mut piece, &mut pieces, commas && !filled);
+                            filled = false;
                         } else {
                             piece.push(c);
                         }
                     }
                 }
+                // Split by spaces, a reference with no space beside it is
+                // part of the entry the text there is (`2$a` is one
+                // entry, `2 $a` two; LISTS-1.6), and right after another
+                // reference an entry of its own (`$a$b` is two).
                 NodeKind::Macro if depth <= 0 && !commas => {
-                    end(&mut frags, &mut piece, &mut pieces);
-                    pieces.push(ListPiece::Reference(self.plan_ref(ar, t, scope, n)?));
+                    if piece.is_empty() && !frags.is_empty() {
+                        end(&mut frags, &mut piece, &mut pieces, false);
+                    }
+                    if !piece.is_empty() {
+                        frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
+                    }
+                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
                 }
                 NodeKind::Macro => {
                     frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
@@ -1664,9 +1774,15 @@ impl SourceReader<'_> {
                     if ComponentType::from_tag(owner)
                         .is_some_and(crate::components::values::list::is_list)
                         && crate::components::values::list::leaves_out(d.str(n)) => {}
+                // Only its owner reads it (a point's constraint): outlining
+                // left it out, with `doenet-w0107` (DIAGNOSTICS-2.1).
+                NodeKind::Element
+                    if ComponentType::from_tag(d.str(n))
+                        .is_some_and(ComponentType::only_in_owner) => {}
                 NodeKind::Element if depth <= 0 => {
-                    end(&mut frags, &mut piece, &mut pieces);
+                    end(&mut frags, &mut piece, &mut pieces, false);
                     pieces.push(element(ar, n)?);
+                    filled = true;
                 }
                 NodeKind::Element => {
                     return Err(Error::Unsupported(format!(
@@ -1678,7 +1794,7 @@ impl SourceReader<'_> {
                 _ => {}
             }
         }
-        end(&mut frags, &mut piece, &mut pieces);
+        end(&mut frags, &mut piece, &mut pieces, commas && !filled);
         Ok(pieces)
     }
 }
@@ -1823,14 +1939,13 @@ mod tests {
             component_type: ComponentType::from_tag("constrainToGrid").unwrap(),
             record: Record {
                 values: vec![AttrValue::Literal(Ok(v))],
-                own: vec![true],
                 children: Children::default(),
                 tag: String::new(),
             },
+            node: NodeId::NONE,
         };
         let record = |content: Content, members: Vec<Member>| Record {
             values: Vec::new(),
-            own: Vec::new(),
             children: Children {
                 content,
                 groups: vec![members],

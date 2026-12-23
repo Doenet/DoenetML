@@ -51,28 +51,6 @@ fn repeats_1_1_value_name_and_index_name_must_differ() {
     assert!(message.contains("valueName"), "{message}");
 }
 
-/// REFERENCES-1.9: an extend is the same component again. An extend of a repeat or
-/// of an answer is not built that way yet, so it is refused, not built
-/// empty or as a second answer.
-#[test]
-fn references_1_9_extends_of_a_repeat_or_an_answer_are_refused() {
-    let (code, _) = load_error(
-        r#"<repeatForSequence name="r" from="1" to="3" valueName="v"><number>$v</number></repeatForSequence>
-           <repeatForSequence name="b" extend="$r"/>"#,
-    );
-    assert_eq!(code, "cells-banned");
-    for extend in [
-        r#"<answer name="b" extend="$a"/>"#,
-        r#"<answer name="b" extend="$a"><award><when>$mi = y</when></award></answer>"#,
-    ] {
-        let (code, message) = load_error(&format!(
-            r#"<mathInput name="mi"/><answer name="a"><award><when>$mi = x</when></award></answer>{extend}"#
-        ));
-        assert_eq!(code, "cells-banned", "{extend}");
-        assert!(message.contains("<answer>"), "{message}");
-    }
-}
-
 /// REFERENCES-2.2: a boolean extends only a boolean value; of a number or a text it
 /// is refused, where it read the cell as a boolean.
 #[test]
@@ -130,9 +108,10 @@ fn inheritance_1_1_a_fixed_math_extend_follows_its_referent() {
            <p name="p">$f</p>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "p"), "2");
+    // A math shows what is written, its number in it (#3471).
+    assert_eq!(text(&doc, "p"), "1 + 1");
     set(&mut doc, "n", "value", 4.0);
-    assert_eq!(text(&doc, "p"), "5");
+    assert_eq!(text(&doc, "p"), "4 + 1");
     assert_eq!(set(&mut doc, "f", "value", 9.0).dropped.len(), 1);
     assert_eq!(v(&doc, "n", "value"), 4.0);
 }
@@ -333,8 +312,9 @@ fn values_1_2_a_lowered_math_shows_the_blank_in_its_expression() {
             .join(" "),
         "round(＿) + 1; floor(＿ + 1); min(＿, 3); max(1, ＿, 4)"
     );
+    // Filled in, it shows what is written, the number in it (#3471).
     set(&mut doc, "k", "value", 2.0);
-    assert_eq!(text(&doc, "c"), "1");
+    assert_eq!(text(&doc, "c"), "2 * 2 - 3");
 }
 
 /// TYPES-1.1, VALUES-1.1: a text read where a number is wanted never reads its
@@ -468,7 +448,8 @@ fn references_2_2_a_text_shows_a_value_of_another_type() {
 /// REFERENCES-2.2, VALUES-1.4: a list's entry of another type than its entries is
 /// converted where the principles allow (a text list shows a number, a
 /// boolean or a math), a type mix where a boolean meets a number or a
-/// number or a text meets a boolean, and refused where a text would be
+/// number or a text meets a boolean (false in a list of booleans, as a
+/// boolean is never blank, VALUES-1.3), and refused where a text would be
 /// read as a number, as `<number>$t</number>` is: never a string id read
 /// as a number, or a number as a string id.
 #[test]
@@ -485,7 +466,7 @@ fn references_2_2_d47_d68_a_list_entry_of_another_type() {
     assert_eq!(text(&doc, "tl"), "3, true, x, 4, hi");
     assert_eq!(text(&doc, "nl"), "＿, ＿, 2");
     assert_eq!(text(&doc, "ml"), "＿, 2");
-    assert_eq!(text(&doc, "bl"), "true, ＿, ＿, ＿, true");
+    assert_eq!(text(&doc, "bl"), "true, false, false, false, true");
     assert_eq!(warned(&doc, "doenet-w0203"), 6);
 }
 
@@ -871,7 +852,9 @@ fn d75_an_index_that_can_never_give_anything_is_an_error() {
         .filter(|d| d.code == "cells-no-entry")
         .map(|d| d.message.as_str())
         .collect();
-    assert_eq!(never.len(), 3, "{never:?}");
+    // `$P[3]` is the point's `z`, the blank for a point of two (#2989).
+    assert_eq!(never.len(), 2, "{never:?}");
+    assert_eq!(text(&doc, "a"), "＿");
     assert!(
         never
             .iter()
@@ -1150,6 +1133,26 @@ fn lists_2_8_an_extend_of_a_type_in_another_case_warns_once() {
     assert_eq!(warnings, 1, "{:?}", doc.diagnostics());
 }
 
+/// NAMES-2.1: an attribute resolves as if it were written in a child of its
+/// tag, so a child of the tag with the name comes first; on a copy, only
+/// the children written inside it, not its clones.
+#[test]
+fn names_2_1_an_attribute_sees_its_tags_children_first() {
+    let doc = load(
+        r#"<p name="q" hide="$h"><boolean name="h">true</boolean></p><boolean name="h">false</boolean>
+           <boolean name="g">false</boolean><p name="orig">hi</p>
+           <p name="c" copy="$orig" hide="$g"><boolean name="g">true</boolean></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code != "doenet-w0105"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(doc.value("q", "hide"), Some(1.0));
+    assert_eq!(doc.value("c", "hide"), Some(1.0));
+}
+
 /// NAMES-1.2: from outside, a name inside a component of the same name is
 /// behind it; inside, the same-named child comes first.
 #[test]
@@ -1166,4 +1169,348 @@ fn names_1_2_the_nearest_of_two_nested_names_wins() {
     );
     assert_eq!(doc.value("a", "value"), Some(1.0));
     assert_eq!(doc.value("b", "value"), Some(3.0));
+}
+
+/// NAMES-1.3 (#3078, decided on #2880): an index is rounded to an integer,
+/// read live or written as a literal, into a list, a point's coordinates
+/// and a repeat's iterations; one that rounds below 1 names nothing.
+#[test]
+fn names_1_3_an_index_is_rounded() {
+    let mut doc = load(
+        r#"<list name="l">10 20 30</list><mathInput name="i" prefill="2.4"/>
+           <number name="a">$l[$i]</number><number name="b">$l[2.6]</number>
+           <point name="P">(3,4)</point><number name="c">$P.coords[$i]</number>
+           <repeat name="r" for="1 2 3" valueName="v"><number name="n">$v</number></repeat>
+           <number name="d">$r[$i].n</number>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "a", "value"), 20.0);
+    assert_eq!(v(&doc, "b", "value"), 30.0);
+    assert_eq!(v(&doc, "c", "value"), 4.0);
+    assert_eq!(v(&doc, "d", "value"), 2.0);
+    type_into(&mut doc, "i", "1.5");
+    assert_eq!(v(&doc, "a", "value"), 20.0);
+    type_into(&mut doc, "i", "0.4");
+    assert!(v(&doc, "a", "value").is_nan());
+}
+
+/// REFERENCES-1.9 (#3015): an extend of an answer is the same answer, its
+/// input a clone of the source's, so a submission through either is both
+/// answers'; an attribute that decides how it grades is `doenet-e0083`, an
+/// award written inside it `doenet-e0084`, and an appearance setting is
+/// allowed.
+#[test]
+fn references_1_9_an_extend_of_an_answer_is_the_same_answer() {
+    let mut doc = load(
+        r#"<answer name="a1"><mathInput name="mi"/><award><when>$mi = x+y</when></award></answer>
+           <answer extend="$a1" name="a2" showCorrectness="false"/>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.kind == DiagnosticKind::Error)
+    );
+    type_into(&mut doc, "a2.mi", "x+y");
+    let a2 = doc.resolve_path("a2").unwrap();
+    doc.act(a2, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "a1", "creditAchieved"), 1.0);
+    assert_eq!(v(&doc, "a2", "creditAchieved"), 1.0);
+    let codes = |src: &str| -> Vec<String> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .map(|d| d.code.to_string())
+            .collect()
+    };
+    let a =
+        r#"<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>"#;
+    assert_eq!(
+        codes(&format!(r#"{a}<answer extend="$a" weight="2"/>"#)),
+        ["doenet-e0083"]
+    );
+    assert_eq!(
+        codes(&format!(
+            r#"{a}<answer extend="$a"><award><when>$mi = y</when></award></answer>"#
+        )),
+        ["doenet-e0084"]
+    );
+}
+
+/// CHOICES-1.5: over a repeat whose iterations hold several components,
+/// the item is a record: a name after it (`$d.P`) names that component of
+/// its iteration, from any depth in the body and through a group holding
+/// the repeat, and follows a length the reader enters. Read whole it is
+/// refused, not shown empty.
+#[test]
+fn choices_1_5_a_name_after_a_record_item_names_its_component() {
+    let doc = load(
+        r#"<repeat name="data" for="1 2" valueName="k"><point name="P">($k, 0)</point><text name="L">P$k</text></repeat>
+           <p name="a"><repeat for="$data" valueName="d">$d.P.x</repeat></p>
+           <p name="b"><repeat for="$data" valueName="d"><repeat for="5 6" valueName="z">[$d.L $z]</repeat></repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "1, 2");
+    assert_eq!(text(&doc, "b"), "[P1 5], [P1 6], [P2 5], [P2 6]");
+    let doc = load(
+        r#"<setup><group name="g"><repeat for="1 2 3" valueName="k"><point name="P">($k, 0)</point><text name="L">P$k</text></repeat></group></setup>
+           <p name="a"><repeat for="$g" valueName="d" indexName="i">[$i $d.L]</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "[1 P1], [2 P2], [3 P3]");
+    let mut doc = load(
+        r#"<mathInput name="mi" prefill="2"><label>n</label></mathInput><repeatForSequence name="data" length="$mi" valueName="k"><number name="N">$k^2</number><text>x</text></repeatForSequence>
+           <p name="a"><repeat for="$data" valueName="d">$d.N</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "1, 4");
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code != "doenet-i0054"),
+        "an iteration's own position names something always"
+    );
+    type_into(&mut doc, "mi", "3");
+    assert_eq!(text(&doc, "a"), "1, 4, 9");
+    let doc = load(
+        r#"<repeat name="data" for="1 2" valueName="k"><point>($k, 0)</point><text>a</text></repeat>
+           <p><repeat for="$data" valueName="d">$d</repeat></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.kind == DiagnosticKind::Error && d.code == "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// CHOICES-1.5: over several references whose items hold several
+/// components each, a name after the item must be declared by every kind
+/// of item, with one type: an error at the reference otherwise, the
+/// repeat still made, one iteration per item.
+#[test]
+fn choices_1_5_a_name_after_items_of_several_references_is_checked() {
+    let doc = load(
+        r#"<setup><group name="a"><point name="P">(1,2)</point><text>x</text></group><group name="b"><text name="P">y</text><text>z</text></group></setup>
+           <repeat name="r" for="$a $b" valueName="d"><p>$d.P</p></repeat>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "doenet-e0094"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(v(&doc, "r", "numItems"), 2.0);
+    let doc = load(
+        r#"<setup><repeat name="t" for="1 2" valueName="k"><point name="P">($k,0)</point><text>z</text></repeat><group name="b"><text name="Q">y</text><text>z</text></group></setup>
+           <repeat name="r" for="$t $b" valueName="d"><p>$d.P</p></repeat>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "doenet-e0093"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(v(&doc, "r", "numItems"), 3.0);
+}
+
+/// COPIES-1.4 (#4073): an answer inside a copied section is graded against
+/// the copy's own input, and the original's against its own.
+#[test]
+fn copies_1_4_an_answer_in_a_copied_section_grades_its_own_input() {
+    let mut doc = load(
+        r#"<section name="s"><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></section>
+           <section copy="$s" name="s2"/>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "s2.a.mi", "x");
+    let a = doc.resolve_path("s2.a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "s2.a", "creditAchieved"), 1.0);
+    assert_eq!(v(&doc, "s.a", "creditAchieved"), 0.0);
+    type_into(&mut doc, "s.a.mi", "y");
+    let a = doc.resolve_path("s.a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "s.a", "creditAchieved"), 0.0);
+    assert_eq!(v(&doc, "s2.a", "creditAchieved"), 1.0);
+}
+
+/// COPIES-1.4 (#3839): a conditional inside a copied section is the
+/// copy's own, deciding its case from the copy's input.
+#[test]
+fn copies_1_4_a_conditional_in_a_copied_section_reads_its_own_input() {
+    let mut doc = load(
+        r#"<section name="s"><booleanInput name="b"/><p name="p"><conditionalContent><case condition="$b">yes</case><else>no</else></conditionalContent></p></section>
+           <section copy="$s" name="s2"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "s.p"), "no");
+    assert_eq!(text(&doc, "s2.p"), "no");
+    set(&mut doc, "s.b", "value", 1.0);
+    assert_eq!(text(&doc, "s.p"), "yes");
+    assert_eq!(text(&doc, "s2.p"), "no");
+    set(&mut doc, "s2.b", "value", 1.0);
+    assert_eq!(text(&doc, "s2.p"), "yes");
+}
+
+/// REFERENCES-1.9 (#3839): an extend of what holds a conditional shows
+/// the case its original shows; one whose cases hold an input is refused,
+/// since its cases would be made anew.
+#[test]
+fn references_1_9_an_extend_of_what_holds_a_conditional() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><p name="p">G: <conditionalContent><case condition="$b">hi</case><else>bye</else></conditionalContent></p>
+           <p extend="$p" name="q"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "G: bye");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "q"), "G: hi");
+    let doc = load(
+        r#"<booleanInput name="b"/><group name="g"><conditionalContent condition="$b"><mathInput/></conditionalContent></group>
+           <p>$g</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported" && d.message.contains("conditional")),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// REFERENCES-1.2 (#3868): a bare `$g` written in a case shows the group
+/// again, as it does outside one.
+#[test]
+fn references_1_2_a_bare_group_reference_in_a_case_shows_it() {
+    let mut doc = load(
+        r#"<p name="a"><group name="g">Hello $n</group></p><number name="n">1</number>
+           <booleanInput name="b"/>
+           <p name="q"><conditionalContent condition="$b">$g</conditionalContent></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error)
+    );
+    assert_eq!(text(&doc, "q"), "");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "q"), "Hello 1");
+}
+
+/// REFERENCES-1.9 (#3868): an extend of a graph holding a collect gathers
+/// what the original's collect does, and its collect's `fixed` follows
+/// the reference written on the original's.
+#[test]
+fn references_1_9_an_extend_of_a_graph_holding_a_collect() {
+    let mut doc = load(
+        r#"<booleanInput name="f"/>
+           <graph name="g1"><point name="A">(1,2)</point><point name="B">(3,4)</point></graph>
+           <graph name="g2"><collect componentType="point" from="$g1" fixed="$f" name="c"/></graph>
+           <graph extend="$g2" name="g3"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error)
+    );
+    assert_eq!(v(&doc, "g3.c[2]", "x"), 3.0);
+    assert_eq!(v(&doc, "g3.c", "fixed"), 0.0);
+    set(&mut doc, "f", "value", 1.0);
+    assert_eq!(v(&doc, "g3.c", "fixed"), 1.0);
+    move_point(&mut doc, "A", 5.0, 6.0);
+    assert_eq!(v(&doc, "g3.c[1]", "x"), 5.0);
+}
+
+/// COPIES-1.1 (#3015): a copy of an answer is a new answer, its input its
+/// own: each grades what is submitted to it alone.
+#[test]
+fn copies_1_1_a_copy_of_an_answer_grades_on_its_own() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer copy="$a" name="b"/>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "b.mi", "x");
+    let b = doc.resolve_path("b").unwrap();
+    doc.act(b, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "b", "creditAchieved"), 1.0);
+    assert_eq!(v(&doc, "a", "creditAchieved"), 0.0);
+    type_into(&mut doc, "a.mi", "y");
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "a", "creditAchieved"), 0.0);
+    assert_eq!(v(&doc, "b", "creditAchieved"), 1.0);
+}
+
+/// REFERENCES-1.9: an extend of a repeat is the repeat again, rebuilt
+/// where it stands: it shows the same iterations, takes presentation
+/// settings, and refuses what would make other iterations (`for`: e0056;
+/// content: e0057).
+#[test]
+fn references_1_9_an_extend_of_a_repeat() {
+    let doc = load(
+        r#"<repeat name="r" for="1 2 3" valueName="v"><number>$v^2</number></repeat>
+           <p name="p"><repeat extend="$r" displayWithCommas="false"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "149");
+    for (src, code) in [
+        (
+            r#"<repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r" for="3 4"/>"#,
+            "doenet-e0056",
+        ),
+        (
+            r#"<repeat name="r" for="1 2" valueName="v">$v</repeat><repeat extend="$r"><math>9</math></repeat>"#,
+            "doenet-e0057",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics().iter().any(|d| d.code == code),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}
+
+/// REPEATS-2.1: over several references to components of one object type,
+/// the item is that type, each prop the one of the iteration's component.
+#[test]
+fn repeats_2_1_an_item_over_points_is_each_point() {
+    let doc = load(
+        r#"<setup><point name="A">(1,2)</point><point name="B">(3,4)</point></setup>
+           <p name="p"><repeat for="$A $B" valueName="v" indexName="i">$i:$v.y</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1:2, 2:4");
+}
+
+/// REFERENCES-1.9 (ADR 0128): an extend of a repeat, and a bare `$r`, show
+/// the repeat's own iterations: the same draws, and a write through the
+/// extend's iteration is the repeat's.
+#[test]
+fn references_1_9_a_linked_rebuild_is_the_repeats_iterations() {
+    let doc = load(
+        r#"<repeat name="r" for="1 2" valueName="v"><selectRandomNumbers from="1" to="1000"/></repeat>
+           <p name="a">$r</p><p name="b"><repeat extend="$r"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), text(&doc, "b"));
+    assert_eq!(
+        text(&doc, "a"),
+        doc.rendered_text(doc.resolve_path("r").unwrap())
+    );
+    let mut doc = load(
+        r#"<p name="p"><repeatForSequence name="r" from="1" to="3"><math>x</math></repeatForSequence></p>
+           <p name="q" extend="$p"/><mathInput name="mi" bindValueTo="$q.r[3]"><label>m</label></mathInput>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "mi", "30");
+    assert_eq!(text(&doc, "p"), "x, x, 30");
+    assert_eq!(text(&doc, "q"), "x, x, 30");
 }

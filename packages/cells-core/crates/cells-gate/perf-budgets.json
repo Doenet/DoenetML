@@ -12,7 +12,10 @@
         "the shape's element count, from the gate's counting allocator, with",
         "the core's shipped features (no `testing`). Set at today's value",
         "(2026-12-12); Doenet/DoenetML#3021's target is half of it, and each",
-        "of its steps lowers the budget to what it reached.",
+        "of its steps lowers the budget to what it reached. refs-10000 was",
+        "raised from 4440 to 4646 (4555 measured, +2%) on 2026-12-22 by the",
+        "orchestrator's decision under the maintainer's 'performance",
+        "secondary to parity' (#4057); revisit before 0.8.",
         "load_ms: a load of refs-10000 from its DAST on CI's runner, about",
         "1.5 times what the runner measured when it was set.",
         "tick_ms: a quarter of a 16 ms frame for the core's share of a tick",
@@ -22,7 +25,7 @@
         "the gate's own."
     ],
     "peak_heap_bytes_per_element": {
-        "refs-10000": 4440,
+        "refs-10000": 4646,
         "breadth-10000": 2590
     },
     "load_ms": {

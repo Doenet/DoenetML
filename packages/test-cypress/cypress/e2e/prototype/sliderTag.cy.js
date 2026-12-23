@@ -6,15 +6,14 @@
  * `DoenetViewer`'s, `#s`, holds the index of its value. A drag is the range
  * input's `input` event, as in the original.
  *
- * The prototype's slider has no tick labels, no previous and next
- * controls, and no items other than numbers from `from` to `to` by `step`
- * (#3348): those cases are recorded known failures.
+ * The prototype's slider has no items other than numbers from `from` to
+ * `to` by `step` (#3348): those cases are recorded known failures.
  *
- * The original's "enter x, ignored" step is its own known failure here
- * (#3972), so the rest of its case still runs.
+ * The original's "enter x, ignored" step is its own case here, "a math
+ * input bound to a slider goes back to the slider's value after an entry it
+ * refuses", so the rest of its case runs apart from it.
  *
- * Not ported here: "sizes an authored percentage width against the column"
- * (layout, family 6).
+ * Every case of the original is ported.
  */
 import { knownFailure, loadPrototype } from "./prototype";
 
@@ -39,12 +38,8 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#3348",
-        "a slider of items has no items in the prototype",
-        "move two number slider",
-        () => {
-            loadPrototype(`
+    it("move two number slider", () => {
+        loadPrototype(`
   <slider name="s">
     <number>1</number>
     <number>2</number>
@@ -52,20 +47,19 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
   <p>Value: <number name="sv">$s</number></p>
   `);
 
-            cy.get("#sv").should("have.text", "1");
-            cy.get("#s_input").should("have.value", "1");
+        cy.get("#sv").should("have.text", "1");
+        cy.get("#s_input").should("have.value", "1");
 
-            cy.log("less than half way, stays at 1");
-            drag("#s_input", "1.4");
-            cy.get("#sv").should("have.text", "1");
-            cy.get("#s_input").should("have.value", "1");
+        cy.log("less than half way, stays at 1");
+        drag("#s_input", "1.4");
+        cy.get("#sv").should("have.text", "1");
+        cy.get("#s_input").should("have.value", "1");
 
-            cy.log("past halfway, goes to 2");
-            drag("#s_input", "1.6");
-            cy.get("#sv").should("have.text", "2");
-            cy.get("#s_input").should("have.value", "2");
-        },
-    );
+        cy.log("past halfway, goes to 2");
+        drag("#s_input", "1.6");
+        cy.get("#sv").should("have.text", "2");
+        cy.get("#s_input").should("have.value", "2");
+    });
 
     it("no arguments, default to number slider from 0 to 10", () => {
         loadPrototype(`
@@ -112,40 +106,35 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#mi .mq-editable-field").should("contain.text", "10");
     });
 
-    knownFailure(
-        "#3972",
-        "the math input keeps the entry the slider refuses",
-        "a math input bound to a slider goes back to the slider's value after an entry it refuses",
-        () => {
-            loadPrototype(`
+    it("a math input bound to a slider goes back to the slider's value after an entry it refuses", () => {
+        loadPrototype(`
   <slider name="s" />
   <p>Value: <number name="sv">$s</number></p>
   <p>Change value: <mathInput name="mi" bindValueTo="$s" /></p>
   <p>
-    <booleanInput name="bi"/>
-    <boolean name="b" extend="$bi" />
+<booleanInput name="bi"/>
+<boolean name="b" extend="$bi" />
   </p>
-    `);
+`);
 
-            cy.get("#mi textarea").type("{end}{backspace}3{enter}", {
-                force: true,
-            });
-            cy.get("#sv").should("have.text", "3");
+        cy.get("#mi textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
+        cy.get("#sv").should("have.text", "3");
 
-            cy.log("enter x, ignored");
-            cy.get("#mi textarea").type(
-                "{ctrl+home}{shift+end}{backspace}x{enter}",
-                { force: true },
-            );
-            // The booleanInput is a wait, since the above has no effect.
-            cy.get("#bi_input").click();
-            cy.get("#b").should("have.text", "true");
-            cy.get("#sv").should("have.text", "3");
-            cy.get("#s_input").should("have.value", "3");
-            cy.get("#mi .mq-editable-field").should("contain.text", "3");
-            cy.get("#mi .mq-editable-field").should("not.contain.text", "x");
-        },
-    );
+        cy.log("enter x, ignored");
+        cy.get("#mi textarea").type(
+            "{ctrl+home}{shift+end}{backspace}x{enter}",
+            { force: true },
+        );
+        // The booleanInput is a wait, since the above has no effect.
+        cy.get("#bi_input").click({ force: true });
+        cy.get("#b").should("have.text", "true");
+        cy.get("#sv").should("have.text", "3");
+        cy.get("#s_input").should("have.value", "3");
+        cy.get("#mi .mq-editable-field").should("contain.text", "3");
+        cy.get("#mi .mq-editable-field").should("not.contain.text", "x");
+    });
 
     it("label with math", () => {
         loadPrototype(`
@@ -165,47 +154,37 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#s").should("contain.text", "1");
     });
 
-    knownFailure(
-        "#3348",
-        "the prototype's slider has no tick labels",
-        "change by clicking tick label",
-        () => {
-            loadPrototype(`
+    it("change by clicking tick label", () => {
+        loadPrototype(`
   <slider name="s" />
   <p>Value: <number name="sv">$s</number></p>
-    `);
+`);
 
-            cy.get("#sv").should("have.text", "0");
-            cy.get("#s-datalist option:nth-child(3)").click();
-            cy.get("#sv").should("have.text", "2");
-            cy.get("#s_input").should("have.value", "2");
-        },
-    );
+        cy.get("#sv").should("have.text", "0");
+        cy.get("#s-datalist option:nth-child(3)").click();
+        cy.get("#sv").should("have.text", "2");
+        cy.get("#s_input").should("have.value", "2");
+    });
 
-    knownFailure(
-        "#3348",
-        "the prototype's slider has no previous and next controls",
-        "show controls",
-        () => {
-            loadPrototype(`
+    it("show controls", () => {
+        loadPrototype(`
   <slider name="s" showControls />
   <p>Value: <number name="sv">$s</number></p>
-    `);
+`);
 
-            cy.get("#sv").should("have.text", "0");
-            cy.get("#s-prevbutton").should("be.disabled");
-            cy.get("#s-nextbutton").should("not.be.disabled");
+        cy.get("#sv").should("have.text", "0");
+        cy.get("#s-prevbutton").should("be.disabled");
+        cy.get("#s-nextbutton").should("not.be.disabled");
 
-            cy.get("#s-nextbutton").click();
-            cy.get("#sv").should("have.text", "1");
-            cy.get("#s_input").should("have.value", "1");
-            cy.get("#s-prevbutton").should("not.be.disabled");
+        cy.get("#s-nextbutton").click();
+        cy.get("#sv").should("have.text", "1");
+        cy.get("#s_input").should("have.value", "1");
+        cy.get("#s-prevbutton").should("not.be.disabled");
 
-            cy.get("#s-prevbutton").click();
-            cy.get("#sv").should("have.text", "0");
-            cy.get("#s-prevbutton").should("be.disabled");
-        },
-    );
+        cy.get("#s-prevbutton").click();
+        cy.get("#sv").should("have.text", "0");
+        cy.get("#s-prevbutton").should("be.disabled");
+    });
 
     it("slider handle snaps to core-constrained", () => {
         loadPrototype(`
@@ -231,82 +210,75 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#s2_input").should("have.value", "6");
     });
 
-    knownFailure(
-        "#3972",
-        "the handle shows the old value until the core answers",
-        "slider handle does not flash back to its old value after a click",
-        () => {
-            // The click below is dispatched within a single task: React renders
-            // between the events, in microtasks, but the core's answer arrives
-            // as a worker message, a later task. So the core cannot answer
-            // before mouseup, and every value React writes to the handle in
-            // between is recorded.
-            loadPrototype(`
+    it("slider handle does not flash back to its old value after a click", () => {
+        // The click below is dispatched within a single task: React renders
+        // between the events, in microtasks, but the core's answer arrives
+        // as a worker message, a later task. So the core cannot answer
+        // before mouseup, and every value React writes to the handle in
+        // between is recorded.
+        loadPrototype(`
   <slider name="s" />
   <p>Value: <number name="sv">$s</number></p>
     `);
 
-            cy.get("#sv").should("have.text", "0");
-            cy.get("#s_input").should("have.value", "0");
+        cy.get("#sv").should("have.text", "0");
+        cy.get("#s_input").should("have.value", "0");
 
-            const handleValues = [];
+        const handleValues = [];
 
-            cy.get("#s_input").then(async ($el) => {
-                const el = $el[0];
-                const win = el.ownerDocument.defaultView;
+        cy.get("#s_input").then(async ($el) => {
+            const el = $el[0];
+            const win = el.ownerDocument.defaultView;
 
-                // Wrap whatever setter is on the element (React's value tracker
-                // installs its own), so React's bookkeeping keeps working.
-                const descriptor =
-                    Object.getOwnPropertyDescriptor(el, "value") ??
-                    Object.getOwnPropertyDescriptor(
-                        win.HTMLInputElement.prototype,
-                        "value",
-                    );
-                Object.defineProperty(el, "value", {
-                    configurable: true,
-                    get() {
-                        return descriptor.get.call(this);
-                    },
-                    set(v) {
-                        handleValues.push(String(v));
-                        descriptor.set.call(this, v);
-                    },
-                });
-
-                async function flushMicrotasks() {
-                    for (let i = 0; i < 10; i++) {
-                        await Promise.resolve();
-                    }
-                }
-
-                el.dispatchEvent(
-                    new win.MouseEvent("mousedown", { bubbles: true }),
-                );
-                await flushMicrotasks();
-                // Set it as a reader's drag does, past React's tracker.
+            // Wrap whatever setter is on the element (React's value tracker
+            // installs its own), so React's bookkeeping keeps working.
+            const descriptor =
+                Object.getOwnPropertyDescriptor(el, "value") ??
                 Object.getOwnPropertyDescriptor(
                     win.HTMLInputElement.prototype,
                     "value",
-                ).set.call(el, "7");
-                el.dispatchEvent(new win.Event("input", { bubbles: true }));
-                await flushMicrotasks();
-                el.dispatchEvent(
-                    new win.MouseEvent("mouseup", { bubbles: true }),
                 );
-                await flushMicrotasks();
+            Object.defineProperty(el, "value", {
+                configurable: true,
+                get() {
+                    return descriptor.get.call(this);
+                },
+                set(v) {
+                    handleValues.push(String(v));
+                    descriptor.set.call(this, v);
+                },
             });
 
-            cy.get("#sv").should("have.text", "7");
-            cy.get("#s_input")
-                .should("have.value", "7")
-                .then(() => {
-                    // React never put the handle back at 0 while the core
-                    // caught up.
-                    expect(handleValues).not.to.include("0");
-                });
-        },
-    );
+            async function flushMicrotasks() {
+                for (let i = 0; i < 10; i++) {
+                    await Promise.resolve();
+                }
+            }
+
+            el.dispatchEvent(
+                new win.MouseEvent("mousedown", { bubbles: true }),
+            );
+            await flushMicrotasks();
+            // Set it as a reader's drag does, past React's tracker.
+            Object.getOwnPropertyDescriptor(
+                win.HTMLInputElement.prototype,
+                "value",
+            ).set.call(el, "7");
+            el.dispatchEvent(new win.Event("input", { bubbles: true }));
+            await flushMicrotasks();
+            el.dispatchEvent(new win.MouseEvent("mouseup", { bubbles: true }));
+            await flushMicrotasks();
+        });
+
+        cy.get("#sv").should("have.text", "7");
+        cy.get("#s_input")
+            .should("have.value", "7")
+            .then(() => {
+                // React never put the handle back at 0 while the core
+                // caught up.
+                expect(handleValues).not.to.include("0");
+            });
+    });
 
     it("slider computes values from its current from and step", () => {
         loadPrototype(`
@@ -359,4 +331,35 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
             cy.get("#vText").should("have.text", "q");
         },
     );
+
+    it("sizes an authored percentage width against the column", () => {
+        // A slider's authored percentage width is a share of the column
+        // it is in, not of its own content.
+        loadPrototype(`
+  <slider name="sPx" from="0" to="10" />
+  <slider name="sPct" from="0" to="10" width="50%" />
+  <p name="ready">ready</p>
+    `);
+
+        cy.get("#ready").should("have.text", "ready");
+
+        // A few px of slack: the range input's thumb overhangs its track.
+        cy.get("#sPx_input").should(($el) => {
+            expect($el[0].getBoundingClientRect().width).to.be.closeTo(300, 4);
+        });
+
+        cy.get(".doenet-document").then(($doc) => {
+            const style = getComputedStyle($doc[0]);
+            const columnWidth =
+                $doc[0].getBoundingClientRect().width -
+                parseFloat(style.paddingInlineStart) -
+                parseFloat(style.paddingInlineEnd);
+            cy.get("#sPct_input").should(($el) => {
+                expect($el[0].getBoundingClientRect().width).to.be.closeTo(
+                    columnWidth / 2,
+                    4,
+                );
+            });
+        });
+    });
 });

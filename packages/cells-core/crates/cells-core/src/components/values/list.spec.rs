@@ -15,6 +15,31 @@ spec! {
         expect { "l.numItems" = 3, "n.value" = 3 }
     }
 
+    // LISTS-1.6: with commas, every comma separates two entries; split by
+    // spaces, a space beside a reference decides the entries.
+    case "an empty entry between commas, and a reference beside text (LISTS-1.6)" {
+        doenet r#"<list name="t" type="text">a,,b</list>
+                  <math name="a">2</math><list name="l">2$a 2 $a</list>
+                  <number name="n">$l[1]</number>"#;
+        expect { "t.numItems" = 3, "l.numItems" = 3, "n.value" = 4 }
+    }
+
+    // DIAGNOSTICS-2.1: a point's constraint written in a list of other
+    // values is left out, with a warning at the list, and the list is
+    // made without it. In a list of points it constrains each (#4255).
+    case "a constraint written in a list of numbers is left out, with a warning" {
+        doenet r#"<graph><list type="number" name="nl"><constrainToGrid/>1 2</list></graph>"#;
+        diagnostics["doenet-w0107"]
+        expect { "nl.numComponents" = 2 }
+    }
+
+    // A module's list attribute replaced by a copy is a list with no
+    // node of its own: it reads with no splitSymbols written.
+    case "a module's list attribute replaced by a copy" {
+        doenet r#"<setup><module name="m"><moduleAttributes><list name="nl">1 2</list></moduleAttributes><p name="p">[$nl]</p></module></setup><module name="c" copy="$m" nl="7"/>"#;
+        expect { "c.nl.numComponents" = 1 }
+    }
+
     case "a literal type names the entry type" {
         doenet r#"<list name="l" type="number">1 2 3</list><number name="s">$l[1] + $l[3]</number>"#;
         expect { "l.numItems" = 3, "s.value" = 4 }
@@ -32,6 +57,16 @@ spec! {
         expect { "h1.value" = 1 }
         request { "bi.value" = 1 }
         expect { "b.hide" = 1, "h2.value" = 1 }
+    }
+
+    case "every comma separates two entries (LISTS-1.6)" {
+        doenet r#"<list name="l" type="text">a,,b</list><list name="m" type="text">a, b,</list>"#;
+        expect { "l.numItems" = 3, "m.numItems" = 3 }
+    }
+
+    case "a reference beside text is part of its entry; one with spaces around is its own (LISTS-1.6)" {
+        doenet r#"<math name="a">2</math><list name="l">2$a 2 $a</list><number name="n">$l[1]</number>"#;
+        expect { "l.numItems" = 3, "n.value" = 4 }
     }
 
     case "entries inside its extend come after the source's (REFERENCES-1.6)" {
@@ -147,6 +182,8 @@ spec! {
                   <numberInput name="k" value="2"><label>k</label></numberInput>
                   <number name="sk">$flat[$k].slope</number>
                   <list name="empty" type="line"/>"#;
+        // An index from an input can name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
         expect {
             "r2.value" = 3, "refs.numItems" = 2, "s3.value" = 3, "l.numItems" = 3,
             "sk.value" = 2, "empty.numItems" = 0,
@@ -165,5 +202,12 @@ spec! {
     case "items not of the type named are an error" {
         doenet r#"<list name="l" type="line"><p>a</p></list>"#;
         diagnostics["doenet-e0076"]
+    }
+
+    // LISTS-2.3: a list's `unordered` is its own property, which an
+    // extend carries.
+    case "a list's unordered" {
+        doenet r#"<list name="l" unordered>1 2</list><list name="l2" extend="$l"/>"#;
+        expect { "l.unordered" = 1, "l2.unordered" = 1 }
     }
 }

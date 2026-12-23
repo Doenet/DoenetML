@@ -20,8 +20,8 @@ component! {
         x2: by_planner { rendered },
         y2: by_planner { rendered },
         slope: by_planner,
-        xintercept: by_planner,
-        yintercept: by_planner,
+        xIntercept: by_planner,
+        yIntercept: by_planner,
         coeffvar1: by_planner,
         coeffvar2: by_planner,
         coeff0: by_planner,
@@ -29,6 +29,14 @@ component! {
         equation: by_planner { expr_of: equation },
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        labelPosition: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        switchable: echo("false"),
     }
     list {
         names: [points, endpoints],

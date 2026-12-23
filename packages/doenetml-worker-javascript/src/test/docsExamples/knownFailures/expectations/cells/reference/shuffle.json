@@ -1,0 +1,20 @@
+{
+    "reference/shuffle.mdx#2c52296f2f": {
+        "ref": "#4176",
+        "reason": "a <group> among the items is an error, cells-no-default-prop: an error box",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-no-default-prop at \"<shuffle>"
+        ]
+    },
+    "reference/shuffle.mdx#3894d6c470": {
+        "ref": "#4183",
+        "reason": "a shuffle of referenced items draws the same order in variants 1 and 2",
+        "fails": ["after step 1 (load): shows"]
+    },
+    "reference/shuffle.mdx#bbc1893b97": {
+        "ref": "#4183",
+        "reason": "a shuffle of referenced items draws the same order in variants 1 and 2",
+        "fails": ["after step 1 (load): shows"]
+    }
+}

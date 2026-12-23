@@ -36,6 +36,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("hide", Is(C::Boolean)),
     ("anchorX", Is(C::Number)),
     ("anchorY", Is(C::Number)),
+    // Where a value is drawn in a graph, both coordinates (#2987).
+    ("anchor", Is(C::Point)),
     // How a number shows (ADR 0058).
     ("displayDigits", Is(C::Integer)),
     ("displayDecimals", Is(C::Integer)),
@@ -43,6 +45,142 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("padZeros", Is(C::Boolean)),
     ("avoidScientificNotation", Is(C::Boolean)),
     ("displayBlanks", Is(C::Boolean)),
+    // An object's label, as text (INHERITANCE-1.9).
+    ("label", Is(C::Text)),
+    // A table's layout settings, as their words (`<tabular>`, `<row>`,
+    // `<cell>`).
+    ("hAlign", Is(C::Text)),
+    ("vAlign", Is(C::Text)),
+    ("topBorder", Is(C::Text)),
+    ("startBorder", Is(C::Text)),
+    ("bottomBorder", Is(C::Text)),
+    ("endBorder", Is(C::Text)),
+    ("header", Is(C::Boolean)),
+    // Attributes read back as props (ADR 0124).
+    ("actionName", Is(C::Text)),
+    ("addControls", Is(C::Text)),
+    ("allowImplicitIdentities", Is(C::Boolean)),
+    ("allowPermutations", Is(C::Boolean)),
+    ("allowReflection", Is(C::Boolean)),
+    ("allowRotation", Is(C::Boolean)),
+    ("allowTranslation", Is(C::Boolean)),
+    ("allowedErrorInNumbers", Is(C::Number)),
+    ("allowedErrorIsAbsolute", Is(C::Boolean)),
+    ("angleThreshold", Is(C::Number)),
+    ("animationMode", Is(C::Text)),
+    ("applyStyleToLabel", Is(C::Boolean)),
+    ("asFileName", Is(C::Text)),
+    ("asToggleButton", Is(C::Boolean)),
+    ("authorName", Is(C::Text)),
+    ("authorUrl", Is(C::Text)),
+    ("caseInsensitiveMatch", Is(C::Boolean)),
+    ("chooseReflexAngle", Is(C::Text)),
+    ("colNum", Is(C::Text)),
+    ("colSpan", Is(C::Integer)),
+    ("controlOrder", Is(C::Integer)),
+    ("controlsPosition", Is(C::Text)),
+    ("decorative", Is(C::Boolean)),
+    ("disableAfterCorrect", Is(C::Boolean)),
+    ("disableWrongChoices", Is(C::Boolean)),
+    ("displayDigitsForCreditAchieved", Is(C::Integer)),
+    ("displayDigitsForResponses", Is(C::Integer)),
+    ("displayMode", Is(C::Text)),
+    ("displayValues", Is(C::Boolean)),
+    ("displayWithAngleBrackets", Is(C::Boolean)),
+    ("expandOnCompare", Is(C::Boolean)),
+    ("expanded", Is(C::Boolean)),
+    ("extrapolateBackward", Is(C::Boolean)),
+    ("extrapolateForward", Is(C::Boolean)),
+    ("feedbackText", Is(C::Text)),
+    ("filled", Is(C::Boolean)),
+    ("flipFunction", Is(C::Boolean)),
+    ("forceFullCheckWorkButton", Is(C::Boolean)),
+    ("forceNumeric", Is(C::Boolean)),
+    ("forceSmallCheckWorkButton", Is(C::Boolean)),
+    ("forceSymbolic", Is(C::Boolean)),
+    ("hideNaN", Is(C::Boolean)),
+    ("hideOffGraphIndicators", Is(C::Boolean)),
+    ("horizontalAlign", Is(C::Text)),
+    ("identicalAxisScales", Is(C::Boolean)),
+    ("imageName", Is(C::Text)),
+    ("inDegrees", Is(C::Boolean)),
+    ("includeAutoName", Is(C::Boolean)),
+    ("includeAutoNameIfNoTitle", Is(C::Boolean)),
+    ("includeAutoNumber", Is(C::Boolean)),
+    ("includeAutoNumberIfNoTitle", Is(C::Boolean)),
+    ("includeErrorInNumberExponents", Is(C::Boolean)),
+    ("inline", Is(C::Boolean)),
+    ("isLatex", Is(C::Boolean)),
+    ("labelIsName", Is(C::Boolean)),
+    ("layout", Is(C::Text)),
+    ("legend", Is(C::Boolean)),
+    ("legendPosition", Is(C::Text)),
+    ("licenseCodes", Is(C::Text)),
+    ("licenseVersion", Is(C::Text)),
+    ("markers", Is(C::Boolean)),
+    ("maskLabel", Is(C::Boolean)),
+    ("matchBlanks", Is(C::Boolean)),
+    ("matchByExactPositions", Is(C::Boolean)),
+    ("matchCase", Is(C::Boolean)),
+    ("matchExpressionWithBlanks", Is(C::Boolean)),
+    ("matchPartial", Is(C::Boolean)),
+    ("matchWholeWord", Is(C::Boolean)),
+    ("maxIndexAsList", Is(C::Integer)),
+    ("mimeType", Is(C::Text)),
+    ("minIndexAsList", Is(C::Integer)),
+    ("minWidth", Is(C::Text)),
+    ("noAutoTitle", Is(C::Boolean)),
+    ("numAwardsCredited", Is(C::Integer)),
+    ("numDiscretizationPoints", Is(C::Number)),
+    ("numPeriodicSetMatchesRequired", Is(C::Integer)),
+    ("numSignErrorsMatched", Is(C::Number)),
+    ("originalUrl", Is(C::Text)),
+    ("periodic", Is(C::Boolean)),
+    ("pluralForm", Is(C::Text)),
+    ("positionFromAnchor", Is(C::Text)),
+    ("preserveCase", Is(C::Boolean)),
+    ("preserveLastChoice", Is(C::Boolean)),
+    ("readOnly", Is(C::Boolean)),
+    ("renderAsMath", Is(C::Boolean)),
+    ("rendered", Is(C::Boolean)),
+    ("renderer", Is(C::Text)),
+    ("requireNumericMatches", Is(C::Boolean)),
+    ("requireVariableMatches", Is(C::Boolean)),
+    ("rigid", Is(C::Boolean)),
+    ("rotateTickLabels", Is(C::Boolean)),
+    ("rowNum", Is(C::Text)),
+    ("selectMultiple", Is(C::Boolean)),
+    ("showBorder", Is(C::Boolean)),
+    ("showControls", Is(C::Boolean)),
+    ("showCoordsWhenDragging", Is(C::Boolean)),
+    ("showFormatter", Is(C::Boolean)),
+    ("showPreview", Is(C::Boolean)),
+    ("showResults", Is(C::Boolean)),
+    ("showSizeControls", Is(C::Boolean)),
+    ("showTicks", Is(C::Boolean)),
+    ("showValue", Is(C::Boolean)),
+    ("shuffleOrder", Is(C::Boolean)),
+    ("simplifyOnCompare", Is(C::Text)),
+    ("splineForm", Is(C::Text)),
+    ("splineTension", Is(C::Number)),
+    ("switchable", Is(C::Boolean)),
+    ("symbolicEquality", Is(C::Boolean)),
+    ("textType", Is(C::Text)),
+    ("type", Is(C::Text)),
+    ("unionFromU", Is(C::Boolean)),
+    ("unordered", Is(C::Boolean)),
+    ("unorderedCompare", Is(C::Boolean)),
+    ("xScale", Is(C::Number)),
+    ("yScale", Is(C::Number)),
+    // A math's attributes echoed as props (ADR 0124).
+    ("expand", Is(C::Boolean)),
+    ("createVectors", Is(C::Boolean)),
+    ("createIntervals", Is(C::Boolean)),
+    ("splitSymbols", Is(C::Boolean)),
+    ("parseScientificNotation", Is(C::Boolean)),
+    ("simplify", Is(C::Text)),
+    ("format", Is(C::Text)),
+    ("renderMode", Is(C::Text)),
     // Counts.
     ("numComponents", Is(C::Integer)),
     ("numVertices", Is(C::Integer)),
@@ -56,6 +194,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("count", Is(C::Integer)),
     // A repeat's or a list's count, as the current core names it.
     ("numItems", Is(C::Integer)),
+    // How many characters a text has.
+    ("numCharacters", Is(C::Integer)),
     // The most entries a list keeps.
     ("maxNumber", Is(C::Number)),
     // A section's own place among its siblings.
@@ -64,6 +204,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("matrixSize", ListOf(C::Integer)),
     // A value's text, an expression.
     ("text", Is(C::Text)),
+    ("latex", Is(C::Text)),
     ("expr", Is(C::Math)),
     // The flags that hold it, which every type has (ADR 0087).
     ("fixed", Is(C::Boolean)),
@@ -101,6 +242,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     // Coordinates and measures of a shape.
     ("x", Is(C::Number)),
     ("y", Is(C::Number)),
+    ("z", Is(C::Number)),
     ("x1", Is(C::Number)),
     ("y1", Is(C::Number)),
     ("x2", Is(C::Number)),
@@ -110,10 +252,12 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("cx", Is(C::Number)),
     ("cy", Is(C::Number)),
     ("coords", Is(C::Point)),
+    // A point's or a vector's coordinates, as a list (#2989).
+    ("xs", ListOf(C::Math)),
     ("center", Is(C::Point)),
     ("slope", Is(C::Number)),
-    ("xintercept", Is(C::Number)),
-    ("yintercept", Is(C::Number)),
+    ("xIntercept", Is(C::Number)),
+    ("yIntercept", Is(C::Number)),
     ("coeffvar1", Is(C::Number)),
     ("coeffvar2", Is(C::Number)),
     ("coeff0", Is(C::Number)),
@@ -156,15 +300,38 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("createSubmitAllButton", Is(C::Boolean)),
     ("justSubmitted", Is(C::Boolean)),
     ("disabled", Is(C::Boolean)),
+    // Whether it takes no more input: an answer out of submissions, a
+    // circuit's first box (ADR 0122).
+    ("closed", Is(C::Boolean)),
     ("delegateCheckWork", Is(C::Boolean)),
     ("delegateCheckWorkToAncestor", Is(C::Boolean)),
     ("delegateCheckWorkToInput", Is(C::Boolean)),
     ("creditAchievedForCheckWork", Is(C::Number)),
+    // Whether an answer, or the answers in a container, show correctness
+    // and color their inputs (answer.show-correctness,
+    // answer.color-correctness), and the `colorCorrectness` written.
+    ("showCorrectness", Is(C::Boolean)),
+    ("colorCorrectness", Is(C::Boolean)),
+    ("colorCorrectnessWritten", Is(C::Boolean)),
+    // What a check-work button says (answer.submit-label).
+    ("submitLabel", Is(C::Text)),
 ];
 
-/// The type of `name` in [`COMMON`].
+/// The type of `name` in [`COMMON`]: looked up in a sorted copy, as
+/// every reference's and planner's prop is (the table holds a few hundred).
 fn common(name: &str) -> Option<PropType> {
-    COMMON.iter().find(|(n, _)| *n == name).map(|&(_, t)| t)
+    static SORTED: std::sync::OnceLock<Vec<(&'static str, PropType)>> = std::sync::OnceLock::new();
+    let sorted = SORTED.get_or_init(|| {
+        let mut v = COMMON.to_vec();
+        // The first of a name, as `find` read it.
+        v.sort_by_key(|&(n, _)| n);
+        v.dedup_by_key(|&mut (n, _)| n);
+        v
+    });
+    sorted
+        .binary_search_by(|&(n, _)| n.cmp(name))
+        .ok()
+        .map(|i| sorted[i].1)
 }
 
 impl ComponentType {
@@ -215,6 +382,7 @@ impl ComponentType {
             | Error
             | Hint
             | Setup
+            | LooseOption
             | StyleDefinition
             | FeedbackDefinition
             | Module
@@ -269,13 +437,10 @@ impl ComponentType {
             | Introduction
             | Conclusion
             | Statement
-            | Figure
             | Caption
             | Footnote
             | PostponeRenderContainer
-            | Table
             | SbsGroup
-            | AsList
             | Latex
             | Pretext
             | Article
@@ -297,6 +462,8 @@ impl ComponentType {
             | AttractToGrid
             | ConstrainToGraph
             | ConstrainToInterior
+            | ConstrainToAngles
+            | AttractToAngles
             | BezierControls
             | ControlVectors => &[],
             // parsons group
@@ -305,8 +472,6 @@ impl ComponentType {
                 ("numBlocksNeeded", Is(Integer)),
                 ("numBlocksInSolution", Is(Integer)),
                 ("shuffle", Is(Boolean)),
-                ("layout", Is(Text)),
-                ("horizontalAlign", Is(Text)),
                 ("indentationGraded", Is(Boolean)),
                 ("maxIndent", Is(Integer)),
                 ("solutionTooShort", Is(Boolean)),
@@ -339,15 +504,33 @@ impl ComponentType {
                 ("currentResponses", ListOf(Text)),
                 ("submittedResponses", ListOf(Text)),
             ],
+            Matching => &[
+                ("numPremises", Is(Integer)),
+                ("numResponses", Is(Integer)),
+                ("responseOrder", Is(Math)),
+                ("allowMultipleMatches", Is(Boolean)),
+                ("showItemFeedback", Is(Boolean)),
+                ("itemFeedback", Is(Math)),
+                ("numItemFeedback", Is(Integer)),
+                ("premisesLabel", Is(Text)),
+                ("responsesLabel", Is(Text)),
+                ("creditAchievedIfSubmit", Is(Number)),
+                ("numIncorrectSubmissions", Is(Integer)),
+                ("responseHasBeenSubmitted", Is(Boolean)),
+                ("handGraded", Is(Boolean)),
+                ("responded", Is(Boolean)),
+                ("premiseOrder", ListOf(Integer)),
+                ("matchState", ListOf(Integer)),
+                ("currentResponses", ListOf(Math)),
+                ("submittedResponses", ListOf(Math)),
+            ],
+            Premise | MatchResponse | Match => &[],
             PretzelArranger => &[("mode", Is(Text))],
             PretzelProblem => &[("isDistractor", Is(Boolean)), ("response", Is(Text))],
             PretzelResponse => &[("value", Is(Text))],
             Image => &[
                 ("size", Is(Text)),
                 ("width", Is(Number)),
-                ("horizontalAlign", Is(Text)),
-                ("displayMode", Is(Text)),
-                ("decorative", Is(Boolean)),
                 ("rotate", Is(Number)),
                 ("source", Is(Text)),
                 ("aspectRatio", Is(Number)),
@@ -355,8 +538,6 @@ impl ComponentType {
             Video => &[
                 ("size", Is(Text)),
                 ("width", Is(Number)),
-                ("horizontalAlign", Is(Text)),
-                ("displayMode", Is(Text)),
                 ("youtube", Is(Text)),
                 ("source", Is(Text)),
             ],
@@ -367,13 +548,9 @@ impl ComponentType {
                 ("yLabelPosition", Is(Text)),
                 ("yLabelAlignment", Is(Text)),
                 ("grid", Is(Text)),
-                ("xScale", Is(Number)),
-                ("yScale", Is(Number)),
                 ("aspectRatio", Is(Number)),
                 ("size", Is(Text)),
                 ("width", Is(Number)),
-                ("horizontalAlign", Is(Text)),
-                ("displayMode", Is(Text)),
                 ("displayXAxis", Is(Boolean)),
                 ("displayYAxis", Is(Boolean)),
                 ("displayXAxisTicks", Is(Boolean)),
@@ -381,7 +558,6 @@ impl ComponentType {
                 ("displayXAxisTickLabels", Is(Boolean)),
                 ("displayYAxisTickLabels", Is(Boolean)),
                 ("showNavigation", Is(Boolean)),
-                ("showBorder", Is(Boolean)),
                 ("fixAxes", Is(Boolean)),
                 // A grid's two spacings (ADR 0100).
                 ("xGridSpacing", Is(Number)),
@@ -459,15 +635,19 @@ impl ComponentType {
             Math | Coords => &[
                 ("value", Is(Math)),
                 ("entries", ListOf(Math)),
-                // Whether it compares in any order (ADR 0104).
-                ("unordered", Is(Boolean)),
+                // Its value as a number, and whether it is one (#3646).
+                ("number", Is(Math)),
+                ("isNumber", Is(Boolean)),
+                ("isNumeric", Is(Boolean)),
             ],
             Interval => &[("value", Is(Math))],
             // inputs-ode group
             RightHandSide => &[
                 ("value", Is(Math)),
                 ("entries", ListOf(Math)),
-                ("unordered", Is(Boolean)),
+                ("number", Is(Math)),
+                ("isNumber", Is(Boolean)),
+                ("isNumeric", Is(Boolean)),
             ],
             CodeEditor => &[
                 ("value", Is(Text)),
@@ -491,6 +671,9 @@ impl ComponentType {
                 ("dx", Is(Number)),
             ],
             OdeSystem => &[
+                // An echo (ADR 0124): whether it numbers its equations, not
+                // the count COMMON says `number` is.
+                ("number", Is(Boolean)),
                 ("independentVariable", Is(Math)),
                 ("initialIndependentVariableValue", Is(Number)),
                 ("chunkSize", Is(Number)),
@@ -500,13 +683,20 @@ impl ComponentType {
                 ("numericalSolution", Is(Math)),
                 ("rhs", Is(Math)),
                 ("initialCondition", Is(Math)),
-                ("latex", Is(Text)),
                 ("numericalSolutions", ListOf(Math)),
                 ("rhss", ListOf(Math)),
                 ("initialConditions", ListOf(Math)),
                 ("variables", ListOf(Math)),
             ],
-            Text => &[("value", Is(Text))],
+            Text => &[
+                ("value", Is(Text)),
+                // What it reads as (#2988): its characters, words and list
+                // items counted, and the math it is.
+                ("numWords", Is(Integer)),
+                ("numListItems", Is(Integer)),
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+            ],
             Boolean | When => &[("value", Is(Boolean))],
             Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
             // A part of a math and its top operator (ADR 0104).
@@ -522,7 +712,6 @@ impl ComponentType {
                 ("numSolutions", Is(Integer)),
                 ("minVar", Is(Number)),
                 ("maxVar", Is(Number)),
-                ("numDiscretizationPoints", Is(Number)),
             ],
             EigenDecomposition => &[
                 ("eigenvalues", Is(Math)),
@@ -537,7 +726,7 @@ impl ComponentType {
                 ("patternMatches", Is(Math)),
                 ("numMatches", Is(Integer)),
             ],
-            ConvertSetToList => &[("value", Is(Math)), ("unordered", Is(Boolean))],
+            ConvertSetToList => &[("value", Is(Math))],
             Split => &[("original", Is(Text)), ("by", Is(Number))],
             Series => &[
                 ("values", ListOf(Number)),
@@ -628,6 +817,17 @@ impl ComponentType {
                 ("index", Is(Integer)),
                 ("scaled", Is(Number)),
                 ("value", Is(Number)),
+                // Its sizes, as written (slider.drawn).
+                ("width", Is(Text)),
+                ("height", Is(Text)),
+            ],
+            ItemSlider => &[
+                ("preliminaryValue", Is(Number)),
+                ("index", Is(Integer)),
+                ("value", Is(Number)),
+                ("items", ListOf(Number)),
+                ("width", Is(Text)),
+                ("height", Is(Text)),
             ],
             // Whether a student changed it (ADR 0094).
             BooleanInput => &[("value", Is(Boolean)), ("valueChanged", Is(Boolean))],
@@ -636,10 +836,19 @@ impl ComponentType {
                 ("immediateValue", Is(Text)),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
+                // What its value reads as (#2988).
+                ("numWords", Is(Integer)),
+                ("numListItems", Is(Integer)),
+                ("width", Is(Text)),
+                ("height", Is(Text)),
             ],
             MathInput => &[
                 ("value", Is(Math)),
                 ("immediateValue", Is(Math)),
+                ("x", Is(Math)),
+                ("y", Is(Math)),
+                ("z", Is(Math)),
+                ("vector", Is(Math)),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
             ],
@@ -649,6 +858,7 @@ impl ComponentType {
                 ("numerator", Is(Math)),
                 ("denominator", Is(Math)),
                 ("valueChanged", Is(Boolean)),
+                ("minComponentWidth", Is(Integer)),
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
             MatrixInputRow => &[],
@@ -658,14 +868,27 @@ impl ComponentType {
                 ("preliminaryIndex", Is(Integer)),
                 ("selectedIndex", Is(Integer)),
                 ("selectedChoice", Is(Integer)),
+                ("submittedChoice", Is(Integer)),
                 ("selectedValue", Is(Text)),
                 ("valueChanged", Is(Boolean)),
-                ("selectMultiple", Is(Boolean)),
                 ("numSelectedIndices", Is(Integer)),
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
+                ("choiceTexts", ListOf(Text)),
+                ("numChoices", Is(Integer)),
+                // Its submitted choice's feedbacks (#2993).
+                ("feedbacks", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
             ],
-            Choice => &[("selected", Is(Boolean)), ("selectedRank", Is(Integer))],
+            Choice => &[
+                ("selected", Is(Boolean)),
+                ("selectedRank", Is(Integer)),
+                ("submittedRank", Is(Integer)),
+                ("submitted", Is(Boolean)),
+                // Its feedbacks, while submitted (#2993).
+                ("feedbacks", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
+            ],
             Angle => &[
                 ("radians", Is(Math)),
                 ("degrees", Is(Math)),
@@ -692,6 +915,13 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
+                // Whether one of its inputs has focus.
+                ("focused", Is(Boolean)),
+                ("numSubmittedResponses", Is(Integer)),
+                ("numResponses", Is(Integer)),
+                // `creditByAttempt` (#3760).
+                ("numIncorrectSubmissions", Is(Integer)),
+                ("creditFactorUsed", Is(Number)),
                 // A list response, live and as submitted: the places a
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),
@@ -699,6 +929,7 @@ impl ComponentType {
                 // Its awards' feedbacks (the structure-pages group).
                 ("feedback", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
+                ("feedbacks", Is(Text)),
             ],
             Response => &[
                 ("response", ByElement),
@@ -710,8 +941,8 @@ impl ComponentType {
                 ("fractionSatisfied", Is(Number)),
                 // Its feedbacks (the structure-pages group).
                 ("feedback", Is(Text)),
-                ("feedbackText", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
+                ("feedbacks", Is(Text)),
             ],
             UpdateValue => &[
                 // The reference it writes, and a value of its type (ACTIONS-1.3).
@@ -769,6 +1000,8 @@ impl ComponentType {
                 ("tailY", Is(Number)),
                 ("headX", Is(Number)),
                 ("headY", Is(Number)),
+                ("tailZ", Is(Number)),
+                ("headZ", Is(Number)),
                 ("magnitude", Is(Number)),
                 ("tail", Is(Point)),
                 ("head", Is(Point)),
@@ -776,7 +1009,6 @@ impl ComponentType {
             ],
             Polygon | Polyline | Triangle => &[
                 ("vertices", ListOf(Point)),
-                ("allowReflection", Is(Boolean)),
             ],
             // Its vertices are the iterations' points (ADR 0075).
             PolylineOverIterations | PolygonOverIterations | PointListOverIterations => &[],
@@ -816,11 +1048,8 @@ impl ComponentType {
                 // Whether its graph is flipped, the variable its children
                 // take, a parametric curve's second coordinate's function
                 // (ADR 0092).
-                ("flipFunction", Is(Boolean)),
                 ("variableForChild", Is(Math)),
                 // A spline's form and tension, as written (ADR 0100).
-                ("splineForm", Is(Text)),
-                ("splineTension", Is(Number)),
                 ("functionExpr2", Is(Math)),
                 ("variable2", Is(Math)),
                 ("domainMin2", Is(Number)),
@@ -870,7 +1099,12 @@ impl ComponentType {
             ],
 
             // Lists and structure.
-            ConditionalContent => &[("choice", Is(Integer))],
+            ConditionalContent => &[
+                ("choice", Is(Integer)),
+                ("notChosen", Is(Boolean)),
+                ("hideWritten", Is(Boolean)),
+                ("hidden", Is(Boolean)),
+            ],
             Collect => &[],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
@@ -927,7 +1161,10 @@ impl ComponentType {
                 ("inOrderOfComponents", Is(Boolean)),
             ],
             Intersection => &[],
-            Sequence | NumberList | TextList | BooleanList | MathList | PointList
+            // Whether it compares in any order (LISTS-2.3).
+            NumberList | TextList | BooleanList => &[],
+            MathList => &[],
+            Sequence | PointList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
             | UntypedList => &[],
@@ -939,6 +1176,17 @@ impl ComponentType {
                 ("numbered", Is(Boolean)),
                 ("equationNumber", Is(Integer)),
                 ("equationTag", Is(Text)),
+            ],
+            // Its place among the figures and tables as text, and its
+            // name, "Figure 2" (#3001); a table's title.
+            Figure => &[
+                ("figureEnumeration", Is(Text)),
+                ("figureName", Is(Text)),
+            ],
+            Table => &[
+                ("tableEnumeration", Is(Text)),
+                ("tableName", Is(Text)),
+                ("title", Is(Text)),
             ],
             // How many items it holds (LISTS-2.5): `numItems`, as COMMON.
             ItemList => &[],
@@ -999,7 +1247,6 @@ impl ComponentType {
                 ("electronConfiguration", Is(ElectronConfiguration)),
                 ("orbitalDiagram", Is(OrbitalDiagram)),
                 ("math", Is(Math)),
-                ("latex", Is(Text)),
             ],
             Ion => &[
                 ("atomicNumber", Is(Integer)),
@@ -1011,10 +1258,9 @@ impl ComponentType {
                 ("groupName", Is(Text)),
                 ("period", Is(Integer)),
                 ("math", Is(Math)),
-                ("latex", Is(Text)),
             ],
-            IonicCompound => &[("math", Is(Math)), ("latex", Is(Text))],
-            ElectronConfiguration => &[("value", Is(Math)), ("latex", Is(Text))],
+            IonicCompound => &[("math", Is(Math))],
+            ElectronConfiguration => &[("value", Is(Math))],
             OrbitalDiagram => &[("value", Is(Text))],
             OrbitalDiagramInput => &[
                 ("value", Is(OrbitalDiagram)),
@@ -1117,14 +1363,14 @@ impl ComponentType {
                 ("maxIndex", Is(Number)),
                 ("redundantOffsets", Is(Boolean)),
                 ("asList", Is(Math)),
-                ("minIndexAsList", Is(Integer)),
-                ("maxIndexAsList", Is(Integer)),
             ],
             Chart => &[
                 ("values", ListOf(Number)),
                 ("numValues", Is(Integer)),
-                ("type", Is(Text)),
                 ("numSeries", Is(Integer)),
+                // Its `closed` attribute read back (ADR 0124): which end
+                // of its bins is closed, not COMMON's boolean.
+                ("closed", Is(Text)),
             ],
             CobwebPolyline => &[
                 ("vertices", ListOf(Point)),
@@ -1165,6 +1411,11 @@ impl PropType {
     /// reads a text as the number it writes (REFERENCES-2.2; ADR 0064 §3).
     pub(crate) fn is_number(self) -> bool {
         matches!(self, Is(t) if super::is_a(t, C::Number))
+    }
+
+    /// Whether a value of this type is true or false.
+    pub(crate) fn is_boolean(self) -> bool {
+        matches!(self, Is(t) if super::is_a(t, C::Boolean))
     }
 
     /// The type of `[k]` on a value of this type (ADR 0076 §6): an entry of

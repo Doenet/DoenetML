@@ -420,10 +420,15 @@ _Avoid_: value type, for this (a value type is how a cell holds a value)
 region in which names are looked up.
 
 **Branch interface** — The names a choice exposes to the rest of the
-document: those that every branch declares, each with the same component
-type in every branch. Everything else in a branch is private to it. The
-compile's seal stage checks the interface, and `$cc.x` is legal only if
-`x` is in it. A name inside an interface name is a path: `$cc.h.P` names
+document: those that every branch declares, with types that join (a
+number beside a math is a math). Everything else in a branch is private to
+it. A conditional content with no `<else>` has the names every case
+declares, the missing value while no case is shown. `$cc.x` is legal only
+if `x` is in it, and so is a bare `$x` that finds the choice: the name
+table registers a conditional content's branch names, and a select's that
+picks one, at the choice's ancestors (CHOICES-1.5). A reference that
+names one some branch lacks, or whose types don't join, is an error there
+(`e0093`, `e0094`); the compile's seal stage checks the planned types. A name inside an interface name is a path: `$cc.h.P` names
 the `P` inside each branch's `h`, and is legal when every branch has one,
 of one type. A choice whose content feeds a typed parent (a `<math>`, a
 `<function>`) must produce that same type from every branch.

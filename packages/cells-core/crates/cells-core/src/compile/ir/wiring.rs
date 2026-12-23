@@ -91,6 +91,9 @@ impl GivenId {
 pub(crate) struct DrawOn {
     pub(crate) attrs: &'static [Attr],
     pub(crate) children: bool,
+    /// A sampler's count of redraws (`resample`, #3011), which its draw is
+    /// drawn again by; none for a selection, which draws once.
+    pub(crate) resample: Option<Port>,
 }
 
 /// A point a planner uses when the author gives none: the parameters its
@@ -163,6 +166,11 @@ impl Wire {
         );
         Source::constant(v).into()
     }
+    /// The missing value (ADR 0046), the blank, as a constant: a point's
+    /// coordinate past its dimension (#2989).
+    pub(crate) fn missing() -> Self {
+        Source::constant(crate::program::MISSING).into()
+    }
     /// A value not given (`NO_VALUE`), as a constant.
     pub(crate) fn absent() -> Self {
         Source::absent().into()
@@ -184,6 +192,11 @@ impl Wire {
     pub(crate) fn from_table(component_type: ComponentType, port: Port) -> Self {
         let i = port.index();
         match component_type.prop_defs()[i].from {
+            PropFrom::Computed { .. }
+                if crate::compile::unread_derived(&component_type.prop_defs()[i]) =>
+            {
+                Source::absent().into()
+            }
             PropFrom::Computed { op, args } => Source::from_def(op, &args).into(),
             PropFrom::Aggregate(a) => Source::aggregate(a).into(),
             _ => unreachable!(
@@ -473,6 +486,18 @@ impl ElemWiring {
         self.set_hides(hides);
     }
 
+    /// A capped list's live length `live` (ADR 0041 decision 2), which
+    /// its live prop aliases, each row hidden past it or with the list
+    /// (its `hide`).
+    pub(crate) fn set_live(&mut self, live: Port) {
+        let ty = self.component_type;
+        if let Some(i) = ty.live_len() {
+            self.props[i] = Some(Source::own(live));
+        }
+        let hide = ty.prop_index("hide").map(Port::table);
+        self.hide_past(live, hide);
+    }
+
     /// Fills public ports `slots` with `wires`, one each.
     fn fill(&mut self, slots: std::ops::Range<usize>, wires: Vec<Wire>) {
         assert_eq!(wires.len(), slots.len(), "one per entry");
@@ -560,8 +585,13 @@ impl ElemWiring {
     /// rectangle's two opposite corners).
     pub(crate) fn hidden_vector(&mut self, op: VecOp, args: Vec<Port>) -> Vec<Port> {
         let head = self.hidden(Source::vector(op, args));
+        self.outputs(head, op.n_out())
+    }
+    /// The `n` consecutive hidden ports of a multi-output instruction
+    /// headed at `head`: the head, then each output after it.
+    pub(crate) fn outputs(&mut self, head: Port, n: usize) -> Vec<Port> {
         let mut ports = vec![head];
-        for k in 1..op.n_out() {
+        for k in 1..n {
             ports.push(self.hidden(Source::Flow(Flow::VecOut(head, byte(k)))));
         }
         ports
@@ -570,11 +600,7 @@ impl ElemWiring {
     /// as well as own ports: a point's constraint program (ADR 0080).
     pub(crate) fn hidden_vector_args(&mut self, op: VecOp, args: Vec<Arg>) -> Vec<Port> {
         let head = self.hidden(Source::op(OpSpec::Vec(op), args));
-        let mut ports = vec![head];
-        for k in 1..op.n_out() {
-            ports.push(self.hidden(Source::Flow(Flow::VecOut(head, byte(k)))));
-        }
-        ports
+        self.outputs(head, op.n_out())
     }
     /// A hidden port holding parameter `param` at `value`.
     pub(crate) fn param(&mut self, param: Param, value: f64) -> Port {
@@ -699,9 +725,15 @@ impl ElemWiring {
         &self.given
     }
 
-    /// Whether `port` is planned as a given value.
+    /// Whether `port` is planned as a given value: a number, or an
+    /// expression (a math input's typed one, which a copy shares or seeds).
+    /// A given text is not: a text setting a copy doesn't write (a
+    /// `<video>`'s `size`) follows the copy's own settings.
     pub(in crate::compile) fn is_given(&self, port: Port) -> bool {
-        matches!(self.props[port.index()], Some(Source::Leaf(Leaf::Given(_))))
+        matches!(
+            self.props[port.index()],
+            Some(Source::Leaf(Leaf::Given(_) | Leaf::GivenMath(_)))
+        )
     }
 
     /// Every port's source, by [`Port::index`], and how many points the list
@@ -722,7 +754,20 @@ impl ElemWiring {
             .collect()
     }
 
-    pub(crate) fn finish(self) -> (Vec<Source>, ListLen) {
+    pub(crate) fn finish(mut self) -> (Vec<Source>, ListLen) {
+        // A capped list whose planner sets no hide sequence (a selection
+        // of a literal count, ADR 0129): each row hidden with the list.
+        if self.component_type.live_len().is_some() && self.n_points > 0 {
+            let hide = self.component_type.prop_index("hide");
+            for slot in self.shape().hide_slots(self.n_public()) {
+                if self.props[slot].is_none() {
+                    self.props[slot] = Some(match hide {
+                        Some(i) => Source::own(Port::table(i)),
+                        None => Source::constant(0.0),
+                    });
+                }
+            }
+        }
         let list = if let Some(entry) = self.own_entry {
             ListLen::Entries(self.n_points as u32, entry)
         } else if self.component_type.given_coords().is_some() {
@@ -730,11 +775,21 @@ impl ElemWiring {
         } else {
             ListLen::None
         };
+        // A display setting the type's planner leaves alone (an echo past
+        // the prefix a reused planner fills) is absent, as `set_planned`
+        // leaves it: `plan_display` plans it after the planner.
+        let defs = self.component_type.prop_defs();
         let props = self
             .props
             .into_iter()
             .enumerate()
-            .map(|(i, p)| p.unwrap_or_else(|| panic!("public prop {i} left unplanned")))
+            .map(|(i, p)| match p {
+                Some(p) => p,
+                None if defs.get(i).is_some_and(|d| d.from == PropFrom::Display) => {
+                    Source::absent()
+                }
+                None => panic!("public prop {i} left unplanned"),
+            })
             .collect();
         (props, list)
     }

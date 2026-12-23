@@ -1,0 +1,39 @@
+<!-- from cypress/accessibility/basicTests.cy.js:36 -->
+
+                    <title name="title">This document</title>
+                    <section>
+                        <title>My first section</title>
+
+                        <p>A paragraph</p>
+
+                        <section>
+
+                            <p>No title in this sub-section.</p>
+                        </section>
+
+                        <section>
+                            <title>Another sub-section</title>
+
+                            <section>
+                                <title>Next further</title>
+
+                                Hello from here, no paragraph.
+
+                            </section>
+
+                            <section>
+                                <p>This sub-sub-section has no title</p>
+                            </section>
+
+                            <p>Extra text in sub-section</p>
+                        </section>
+
+                        End for first section
+                    </section>
+
+                    <section>
+                        <span>One more thing</span>
+                    </section>
+
+                    <div>Bye</div>
+  

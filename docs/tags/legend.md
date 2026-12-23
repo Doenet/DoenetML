@@ -44,16 +44,6 @@ expect:
                 - swatch: marker
                   label: second
                   style: { markerColor: "#D4042D", markerStyle: square }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "every label is a line swatch with no style"
-        fails:
-            - "after the load: renders lg: entry 1: style.lineColor"
-            - "after the load: renders lg: entry 1: style.lineStyle"
-            - "after the load: renders lg: entry 2: swatch"
-            - "after the load: renders lg: entry 2: its swatch is a line, whose style has no markerColor"
-            - "after the load: renders lg: entry 2: its swatch is a line, whose style has no markerStyle"
 ```
 
 ```yaml case
@@ -71,14 +61,6 @@ expect:
             entries:
                 - { swatch: line, label: a, style: { lineColor: "#1f5dff" } }
                 - { swatch: marker, label: b, style: { markerColor: "#D4042D" } }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "every label is a line swatch with no style"
-        fails:
-            - "after the load: renders lg: entry 1: style.lineColor"
-            - "after the load: renders lg: entry 2: swatch"
-            - "after the load: renders lg: entry 2: its swatch is a line, whose style has no markerColor"
 ```
 
 ```yaml case
@@ -96,13 +78,6 @@ expect:
             entries:
                 - { swatch: marker, label: points }
                 - { swatch: line, label: line, style: { lineColor: "#1f5dff" } }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "every label is a line swatch with no style"
-        fails:
-            - "after the load: renders lg: entry 1: swatch"
-            - "after the load: renders lg: entry 2: style.lineColor"
 ```
 
 ```yaml case
@@ -119,13 +94,6 @@ expect:
             entries:
                 - { swatch: line, label: first }
                 - { swatch: marker, label: second, style: { markerColor: "#D4042D" } }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "every label is a line swatch with no style"
-        fails:
-            - "after the load: renders lg: entry 2: swatch"
-            - "after the load: renders lg: entry 2: its swatch is a line, whose style has no markerColor"
 ```
 
 ```yaml case
@@ -140,13 +108,6 @@ expect:
         lg:
             entries:
                 - { label: '\(y=x\)', labelHasLatex: true }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "the label's math is sent as text"
-        fails:
-            - "after the load: renders lg: entry 1: label is"
-            - "after the load: renders lg: entry 1: labelHasLatex"
 ```
 
 ```yaml case
@@ -212,17 +173,6 @@ expectedFailures:
         reason: "the hidden line's entry is drawn"
         fails:
             - "after the load: renders lg: entries has"
-    cells:
-        ref: "#2982, #4068"
-        reason: "hide is refused on a line, with an error box, and the entries have no style"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders lg: entries has"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line through=\"(0,0) (1,1)\" hide=\"$b\"/>"'
-            - "after step 1 (setBoolean): shows"
-            - "after step 1 (setBoolean): renders lg: entry 1: style.lineColor"
-            - "after step 1 (setBoolean): renders lg: entry 2: style.lineColor"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<line through=\"(0,0) (1,1)\" hide=\"$b\"/>"'
 ```
 
 ### legend.unpaired-labels: a label with no style left to take isn't drawn, with a warning at it
@@ -258,7 +208,6 @@ expectedFailures:
         ref: "#4081, #4068"
         reason: "every label is drawn, with no warning"
         fails:
-            - "after the load: renders lg: entries has"
             - 'after the load: no warning at "<label>b</label>"'
             - 'after the load: no warning at "<label>c</label>"'
 ```
@@ -301,9 +250,8 @@ expectedFailures:
         ref: "#4081, #4068"
         reason: "every label is drawn, with no info, and the entries have no style"
         fails:
-            - "after the load: renders lg: entries has"
             - 'after the load: no info at "<label>b</label>"'
-            - "after step 1 (typeMath): renders lg: entry 2: style.lineColor"
+            - 'after step 1 (typeMath): renders lg: entries has 1 entry (["a"]), expected 2'
 ```
 
 ### legend.closed-swatches: with `displayClosedSwatches`, a closed shape is drawn as a filled rectangle swatch
@@ -367,12 +315,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3292"
-        reason: "forObject is refused, with error boxes, and every swatch is a line with no style"
+        reason: "forObject does not choose an entry's object: the entries follow the graph's objects in order"
         fails:
             - "after the load: renders lg: entry 1: swatch"
-            - "after the load: renders lg: entry 2: style.lineColor"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$P\">pt</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$l\">ln</label>"'
+            - 'after the load: renders lg: entry 2: swatch is "marker", expected "line"'
+            - "after the load: renders lg: entry 2: its swatch is a marker, whose style has no lineColor"
 ```
 
 ```yaml case
@@ -395,14 +342,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3292"
-        reason: "forObject is refused, with error boxes, and every swatch is a line with no style"
+        reason: "forObject does not choose an entry's object: the entries follow the graph's objects in order"
         fails:
-            - "after the load: renders lg: entry 1: swatch"
-            - "after the load: renders lg: entry 1: its swatch is a line, whose style has no markerColor"
-            - "after the load: renders lg: entry 2: swatch"
-            - "after the load: renders lg: entry 2: its swatch is a line, whose style has no markerColor"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$Q\">Q</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$p\">p</label>"'
+            - 'after the load: renders lg: entry 1: style.markerColor is "#1f5dff", expected "#D4042D"'
+            - 'after the load: renders lg: entry 2: style.markerColor is "#D4042D", expected "#1f5dff"'
 ```
 
 ## Placement

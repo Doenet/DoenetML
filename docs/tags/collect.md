@@ -235,19 +235,13 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $m is"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$q.x"'
-            - 'after the load: unexpected error cells-unknown-prop at "$q.y"'
             - "after step 1 (drag): shows"
             - "after step 1 (drag): $m is"
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<repeat for=\"$c\"'
-            - 'after step 1 (drag): unexpected error cells-unknown-prop at "$q.x"'
-            - 'after step 1 (drag): unexpected error cells-unknown-prop at "$q.y"'
             - "after step 2 (drag): shows"
             - "after step 2 (drag): $m is"
-            - 'after step 2 (drag): unexpected error cells-unsupported at "<repeat for=\"$c\"'
-            - 'after step 2 (drag): unexpected error cells-unknown-prop at "$q.x"'
-            - 'after step 2 (drag): unexpected error cells-unknown-prop at "$q.y"'
+            - 'after the load: unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</repeat></mean>"'
+            - 'after step 1 (drag): unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</repeat></mean>"'
+            - 'after step 2 (drag): unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</repeat></mean>"'
 ```
 
 ```yaml case
@@ -290,15 +284,10 @@ expectedFailures:
         reason: "a repeat over a collect is refused, so the second graph and what is collected from it are empty"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
 ```
 
 ```yaml case
@@ -341,15 +330,10 @@ expectedFailures:
         reason: "a repeat over a collect is refused, so the second group and what is collected from it are empty"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
 ```
 
 ```yaml case
@@ -604,14 +588,6 @@ doenetML: |
   <p>[$c.numItems] [$c2.numItems]</p>
 expect:
   shows: "1 2 1, 2 1 [2] [1]"
-expectedFailures:
-  cells:
-    ref: "#3003"
-    reason: "a collect has no numItems"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-unknown-prop at "$c.numItems"'
-      - 'after the load: unexpected error cells-unknown-prop at "$c2.numItems"'
 ```
 
 
@@ -744,12 +720,12 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no info at "<collect from=\"$c.g\"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c\"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"c\"'
             - "after step 2 (setBoolean): shows"
             - 'after step 2 (setBoolean): no info at "<collect from=\"$c.g\"'
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"c\"'
+            - 'after the load: unexpected error cells-unsupported at "<collect from=\"$c.g\" componentType=\"point\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$c.g\" componentType=\"point\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$c.g\" componentType=\"point\"/>"'
 ```
 
 ### collect.extend: an extend of what holds a collect holds a collect of the same source, with its attributes
@@ -798,22 +774,11 @@ steps:
               - { ref: "$B.fixed", value: false }
 expectedFailures:
     cells:
-        ref: "#3868"
-        reason: "an extend of a container holding a collect is refused"
+        ref: "#3851"
+        reason: "a collect's own fixed doesn't fill in its entries' (the extend's collect now gathers as the original's does)"
         fails:
-            - "after the load: shows"
-            - "after the load: $g3.c[2] is"
-            - "after the load: $g3.c[1].fixed is"
-            - 'after the load: unexpected error cells-uncopyable-type at "<graph extend=\"$g2\"'
-            - "after step 1 (setBoolean): $g3.c[2] is"
             - "after step 1 (setBoolean): $g3.c[1].fixed is"
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<graph extend=\"$g2\"'
-            - "after step 2 (drag): $g3.c[1] is"
             - "after step 2 (drag): $g3.c[2].fixed is"
-            - 'after step 2 (drag): unexpected error cells-uncopyable-type at "<graph extend=\"$g2\"'
-            - "after step 3 (setBoolean): $g3.c[1].fixed is"
-            - "after step 3 (setBoolean): $g3.c[2].fixed is"
-            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at "<graph extend=\"$g2\"'
 ```
 
 ## Diagnostics

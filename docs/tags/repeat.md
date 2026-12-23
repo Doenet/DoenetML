@@ -57,13 +57,6 @@ expect:
     {
         shows: "1, 2, 3 7 8 (1,1), (2,2), (3,3), (4,8), (5,7), (6,1), (7,2), (8,3)",
     }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for of several references and no literal is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l $m8 $m7 $l\"'
 ```
 
 ```yaml case
@@ -72,13 +65,6 @@ doenetML: |
     <setup><list name="ml">1 2</list><group name="g"><list>3 4</list></group><sequence name="s" from="5" to="6" /><number name="n7">7</number><math name="m8">8</math></setup>
     <p><repeat for="$ml $g $s $n7 $m8 9" valueName="n"><number>$n^2</number></repeat></p>
 expect: { shows: "1, 4, 9, 16, 25, 36, 49, 64, 81" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a group of one list in for is cells-list-of-lists, and the other items come out wrong"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-list-of-lists at "$g"'
 ```
 
 ```yaml case
@@ -87,13 +73,6 @@ doenetML: |
     <setup><group name="g"><repeat for="4 5" valueName="x"><math>$x</math></repeat></group></setup>
     <p><repeat for="$g" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
 expect: { shows: "(1,4), (2,5)" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a group of one repeat in for is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$g\"'
 ```
 
 ```yaml case
@@ -114,12 +93,6 @@ doenetML: |
     <p><repeat valueName="v" for="$tl"><text>Hello $v!</text></repeat></p>
     <p><repeat valueName="v" for="$bl"><boolean>not $v</boolean></repeat></p>
 expect: { shows: "2x, 2y 2, 3 2, 3, 4 Hello dog!, Hello cat! false, true" }
-expectedFailures:
-    cells:
-        ref: "#3818"
-        reason: "a number made from a value of an untyped list is off: $v + 1 over 1 2 shows 3, 4"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -173,15 +146,6 @@ steps:
       name: n
       value: "3"
       expect: { shows: "[3] [1: 1], [2: 2], [3: 3]" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a group in for is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$g\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$g\"'
 ```
 
 ```yaml case
@@ -205,17 +169,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "a for that is another repeat is cells-unsupported and $d.P cells-unknown-prop: an error box, $r[2].d a blank"
+        reason: "an item that holds several components read whole ($d) is cells-unsupported: an error box"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$s\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.P"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$s\"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.P"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$s\"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$d.P"'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "$d"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$d"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$d"'
 ```
 
 ```yaml case
@@ -229,14 +190,11 @@ expect:
     shows: "[graph] 1, 2, 3 12"
 expectedFailures:
     cells:
-        ref: "#3825"
-        reason: "a repeat whose for is another repeat is cells-unsupported, and $ev.x, $ev.y are cells-unknown-prop: an error box and NaN"
+        ref: "#3822"
+        reason: "a repeat in a <sum> is cells-no-default-prop: the sum is an error box"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.x'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.x"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.y'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.y"'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat for=\"$r\" valueName=\"ev\">$ev.y</repeat></'
 ```
 
 ```yaml case
@@ -276,14 +234,6 @@ doenetML: |
     <collect name="c" from="$g" componentType="point" hide/>
     <p><repeat for="$c" valueName="v" indexName="i">[$i: $v.y]</repeat></p>
 expect: { shows: "[graph: point, point] [1: 2], [2: 4]" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for that is a collect is cells-unsupported, and $v.y cells-unknown-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.y"'
 ```
 
 ```yaml case
@@ -292,13 +242,6 @@ doenetML: |
     <setup><select name="s" numToSelect="2"><option><math>5</math></option><option><math>5</math></option></select></setup>
     <p><repeat name="r" for="$s" valueName="v" indexName="i">[$i: $v]</repeat> $r.numItems</p>
 expect: { shows: "[1: 5], [2: 5] 2" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for that is a select of several is cells-banned (it needs an index): an error box, and numItems a blank"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"r\" for=\"$s\"'
 ```
 
 ### repeat.type: `type` says how to read literal text in `for`, and types every item when written
@@ -374,7 +317,8 @@ expectedFailures:
         reason: 'for="2 $n" shows [2], [number] (the tag''s name as text), and for="$n" is cells-unsupported'
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$n\" type=\"text\"'
+            - 'after the load: unexpected error doenet-e0081 at "for=\"2 $n\""'
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$n\""'
 ```
 
 ```yaml case
@@ -423,13 +367,6 @@ expect:
     shows: "[7] [a] ⟦e0081⟧ ＿"
     diagnostics:
         - { level: error, marks: for="$mi $ti", code: doenet-e0081 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for of several references is cells-unsupported: an error at the repeat, not at for"
-        fails:
-            - 'after the load: no error at "for=\"$mi $ti\""'
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$mi $ti\"'
 ```
 
 ```yaml case
@@ -440,13 +377,6 @@ expect:
     shows: "⟦e0081⟧"
     diagnostics:
         - { level: error, marks: for="$s", code: doenet-e0081 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a select of options of two types is cells-unsupported: an error at the repeat, not at for"
-        fails:
-            - 'after the load: no error at "for=\"$s\""'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$s\"'
 ```
 
 ```yaml case
@@ -457,13 +387,6 @@ expect:
     shows: "⟦e0081⟧"
     diagnostics:
         - { level: error, marks: for="$A $l", code: doenet-e0081 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for of several references is cells-unsupported: an error at the repeat, not at for"
-        fails:
-            - 'after the load: no error at "for=\"$A $l\""'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$A $l\"'
 ```
 
 ```yaml case
@@ -474,13 +397,6 @@ expect:
     shows: "⟦e0081⟧"
     diagnostics:
         - { level: error, marks: for="$g 3", code: doenet-e0081 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a group in a for of several references is cells-no-default-prop at the repeat, not an error at for"
-        fails:
-            - 'after the load: no error at "for=\"$g 3\""'
-            - 'after the load: unexpected error cells-no-default-prop at "<repeat for=\"$g 3\"'
 ```
 
 ### repeat.num-items: `numItems` is the number of iterations
@@ -514,12 +430,6 @@ doenetML: <repeat name="r" for="1 2" valueName="v" hide fixed><math>$v</math></r
 expect:
     shows: "[true] [true]"
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "a repeat's hide reads as a number: $r.hide shows 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -967,13 +877,11 @@ doenetML: <repeatForSequence from="1" to="3" indexName="i" name="rp"><point>($i,
 expect: { shows: "(1,2), (2,4), (3,6) (1,2), (2,4), (3,6) 2, 4, 6 12" }
 expectedFailures:
     cells:
-        ref: "#3425, #3825"
-        reason: "$rp is cells-uncopyable-type, and a for that is a repeat is cells-unsupported: error boxes"
+        ref: "#3015, #3822"
+        reason: "$rp is cells-uncopyable-type, and a repeat in a <sum> is cells-no-default-prop: error boxes"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$rp"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$rp\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.y"'
+            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat for=\"$rp\" valueName=\"ev\">$ev.y</repeat></'
 ```
 
 ```yaml case
@@ -986,7 +894,6 @@ expectedFailures:
         reason: "$r is cells-uncopyable-type, and <sum>$r</sum>, <max>$r</max> are cells-no-default-prop: error boxes"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
             - 'after the load: unexpected error cells-no-default-prop at "<sum>$r</sum>"'
             - 'after the load: unexpected error cells-no-default-prop at "<max>$r</max>"'
 ```
@@ -1035,15 +942,6 @@ doenetML: |
     <p><repeat for="$Ps" valueName="v">$v.x</repeat></p>
     <p><count>$Ps</count></p>
 expect: { shows: "(1,0), (2,0), (3,0) (1,0), (2,0), (3,0) 1, 2, 3 3" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a repeat whose for is a repeatForSequence is cells-unsupported: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$Ps\" valueName=\"v\">$v</repeat>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$Ps\" valueName=\"v\">$v.x</repeat>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.x"'
 ```
 
 ```yaml case
@@ -1052,14 +950,6 @@ doenetML: |
     <repeatForSequence from="1" to="3" valueName="v" name="Ps"><point>($v,0)</point></repeatForSequence>
     <p><repeat for="$Ps" valueName="w">$w.x</repeat></p>
 expect: { shows: "(1,0), (2,0), (3,0) 1, 2, 3" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a repeat whose for is a repeatForSequence is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$Ps\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$w.x"'
 ```
 
 ```yaml case
@@ -1090,7 +980,6 @@ expectedFailures:
         reason: "$r is cells-uncopyable-type, and $r[3].x is an error (unknown reference '$r.x'): error boxes"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
             - 'after the load: unexpected error doenet-w0104 at "$r[3].x"'
 ```
 
@@ -1388,8 +1277,8 @@ expectedFailures:
             - "after step 1 (drag): renders r[1].P: coords"
             - "after step 1 (drag): renders r[2].P: coords"
             - "after step 1 (drag): renders r[3].P: coords"
-            - "after a save and reload: <document>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -1467,8 +1356,8 @@ expectedFailures:
             - "after step 1 (drag): shows"
             - "after step 1 (drag): renders r[2].P: coords"
             - "after step 2 (drag): shows"
-            - "after a save and reload: <document>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -1508,8 +1397,8 @@ expectedFailures:
         ref: "#3462"
         reason: "the list entries written are lost at the save-and-reload round trip"
         fails:
-            - "after a save and reload: <document>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -1626,8 +1515,8 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
-            - "after a save and reload: <p>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -1663,8 +1552,8 @@ expectedFailures:
             - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
-            - "after a save and reload: <document>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ### repeat.literal-per-iteration: a literal in the template is each iteration's own
@@ -1864,6 +1753,12 @@ steps:
       expect: { shows: "[0] (0,0), (1,5), (2,0), (3,0) [(1,5)]" }
     - do: reload
       expect: { shows: "[0] (0,0), (1,5), (2,0), (3,0) [(1,5)]" }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
+        fails:
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -1883,10 +1778,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3821"
-        reason: "no write reaches a math nested in another: both inputs snap back"
+        reason: "no write reaches a math nested in another: both inputs snap back; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -1934,9 +1830,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3795"
-        reason: "the iteration withheld at the reload comes back without the values written: (3, 0) and 7"
+        reason: "the iteration withheld at the reload comes back without the values written: (3, 0) and 7; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
         fails:
             - "after step 5 (typeMath): shows"
+            - "unexpected info doenet-i0054"
 ```
 
 ## Responses
@@ -1966,9 +1863,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
             - "after step 2 (submit): Error"
 ```

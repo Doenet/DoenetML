@@ -1,0 +1,17 @@
+<!-- from docs/reference/group.mdx:62 -->
+<booleanInput name="hideGroup1">
+  <label>Hide group 1</label>
+</booleanInput>
+
+<graph name="graph1" size="small">
+  <shortDescription>A graph of different components</shortDescription>
+  <group name="group1" hide="$hideGroup1">
+    <line styleNumber="2">y = 2x + 3</line>
+    <point styleNumber="2">(6,6)</point>
+    <rectangle 
+      vertices="(-4,-2) (3,2)" 
+      styleNumber="2"/>
+  </group>
+  <circle radius="6"/>
+  <line>y = -x</line>
+</graph>

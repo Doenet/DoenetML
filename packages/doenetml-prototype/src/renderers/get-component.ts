@@ -1,6 +1,5 @@
 import type { FlatDastElement } from "@doenet/doenetml-worker";
 import {
-    FALLBACK_RENDERER_KEY,
     GRAPH_MODE_COMPONENTS,
     RendererObject,
     TEXT_MODE_COMPONENTS,
@@ -44,8 +43,7 @@ export function getComponent(
               ? GRAPH_MODE_COMPONENTS
               : TEXT_MODE_COMPONENTS;
 
-    const component =
-        componentLookup[node?.name] ?? componentLookup[FALLBACK_RENDERER_KEY];
+    const component = componentLookup[node?.name];
     if (!component) {
         return {
             component: makeNullComponentWithMessage(

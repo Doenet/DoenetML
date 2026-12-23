@@ -31,7 +31,7 @@ spec! {
                     <case condition="$n > 0"><number name="x">1</number></case>
                     <else><number name="x">0</number></else>
                   </conditionalContent>"#;
-        request { "n.value" = f64::NAN }
+        request { "n.value" = crate::program::MISSING }
         expect { "cc.choice" = 2, "cc.x.value" = 0 }
     }
 
@@ -94,7 +94,7 @@ spec! {
                   </conditionalContent>
                   <number name="out">$cc.r</number>"#;
         expect { "out.value" = 5 }
-        request { "n.value" = f64::NAN }
+        request { "n.value" = crate::program::MISSING }
         expect { "out.value" = 1 }
         request { "n.value" = 3 }
         expect { "out.value" = 2 }
@@ -169,38 +169,102 @@ spec! {
         expect { "cc.t.value" = "hi" }
     }
 
-    case "a name of another type in another branch is not named through it" {
+    case "a name of another type in another branch is an error at the reference (CHOICES-1.5)" {
         doenet r#"<numberInput name="ni"/>
                   <conditionalContent name="cc">
                     <case condition="$ni = 1"><math name="x">a + 2 b</math></case>
                     <else><text name="x">Hi there</text></else>
                   </conditionalContent>
                   <math>$cc.x</math>"#;
-        diagnostics["cells-not-in-interface"]
+        diagnostics["doenet-e0094"]
     }
 
-    case "a name missing from a branch is not named through it" {
+    case "a name missing from a branch is an error at the reference (CHOICES-1.5)" {
         doenet r#"<numberInput name="n"/>
                   <conditionalContent name="cc">
                     <case condition="$n > 0"><number name="x">1</number></case>
                     <else><number name="y">2</number></else>
                   </conditionalContent>
                   <number>$cc.x</number>"#;
-        diagnostics["cells-not-in-interface"]
+        diagnostics["doenet-e0093"]
     }
 
-    case "without an else, no name is named through it" {
+    case "a one-pick select stands for the component it picks in a branch" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><select name="x"><option><number>1</number></option><option><number>1</number></option></select></case>
+                    <else><number name="x">2</number></else>
+                  </conditionalContent>
+                  <number name="m">$cc.x</number>"#;
+        expect { "m.value" = 1 }
+    }
+
+    case "a conditional whose every case shows a number stands for the one it shows in a branch" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><conditionalContent name="x"><case condition="false"><number>1</number></case><else><number>7</number></else></conditionalContent></case>
+                    <else><number name="x">2</number></else>
+                  </conditionalContent>
+                  <conditionalContent name="dd">
+                    <case condition="$b"><conditionalContent name="y"><case condition="false"><number>1</number></case></conditionalContent></case>
+                    <else><number name="y">2</number></else>
+                  </conditionalContent>
+                  <number name="m">$cc.x</number><number name="n">$dd.y</number>"#;
+        expect { "m.value" = 7, "n.value" = crate::program::MISSING }
+    }
+
+    case "a one-pick select of a text and one of a number differ" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><select name="x"><option><text>a</text></option></select></case>
+                    <else><select name="x"><option><number>1</number></option></select></else>
+                  </conditionalContent>
+                  <p>$cc.x</p>"#;
+        diagnostics["doenet-e0094"]
+    }
+
+    case "a group of one component stands for it in a branch" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><group name="x"><group><number>1</number></group></group></case>
+                    <else><number name="x">2</number></else>
+                  </conditionalContent>
+                  <number name="m">$cc.x</number>"#;
+        expect { "m.value" = 1 }
+    }
+
+    case "without an else, a name every case declares is missing while none is shown" {
         doenet r#"<numberInput name="n"/>
                   <conditionalContent name="cc" condition="$n > 0"><number name="x">1</number></conditionalContent>
-                  <number>$cc.x</number>"#;
-        diagnostics["cells-not-in-interface"]
+                  <number name="m">$cc.x</number>"#;
+        expect { "m.value" = crate::program::MISSING }
+        request { "n.value" = 3 }
+        expect { "m.value" = 1 }
     }
 
-    case "a bare name inside a branch is private: it names nothing" {
+    case "a number in one case and a math in another are one type, a math" {
+        doenet r#"<booleanInput name="b"/>
+                  <conditionalContent><case condition="$b"><number name="x">1</number></case><else><math name="x">y</math></else></conditionalContent>
+                  <math name="m">$x</math>"#;
+        expect { "m.expr" = "y" }
+        request { "b.value" = 1 }
+        expect { "m.value" = 1 }
+    }
+
+    case "a bare name every branch declares names the active branch's (CHOICES-1.5)" {
         doenet r#"<numberInput name="n"/>
                   <conditionalContent name="cc"><case condition="$n > 0"><number name="x">1</number></case><else><number name="x">2</number></else></conditionalContent>
                   <number name="m">$x</number>"#;
-        diagnostics["doenet-w0104"]
+        expect { "m.value" = 2 }
+        request { "n.value" = 3 }
+        expect { "m.value" = 1 }
+    }
+
+    case "a bare name beside the choice and in it is ambiguous (NAMES-1.2)" {
+        doenet r#"<number name="x">3</number><numberInput name="n"/>
+                  <conditionalContent><case condition="$n > 0"><number name="x">1</number></case><else><number name="x">2</number></else></conditionalContent>
+                  <number name="m">$x</number>"#;
+        diagnostics["doenet-w0105"]
         expect { "m.value" = crate::program::MISSING }
     }
 

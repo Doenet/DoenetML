@@ -1,0 +1,10 @@
+{
+    "reference/tally.mdx#881d087229": {
+        "ref": "#3163",
+        "reason": "cells-arity-mismatch: prop 'value' of <searchSorted> expects 1 cell(s) but the reference supplies 60"
+    },
+    "reference/tally.mdx#ca714701f7": {
+        "ref": "#2960",
+        "reason": "doenet-e0002: unsupported tag <chart>"
+    }
+}

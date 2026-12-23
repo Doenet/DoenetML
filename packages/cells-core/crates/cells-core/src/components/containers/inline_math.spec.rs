@@ -39,4 +39,33 @@ spec! {
         expect { "n.value" = 1 }
         diagnostics["cells-unsupported-attribute"]
     }
+
+    case "its latex is the LaTeX it draws, and its text that LaTeX's text (#4266)" {
+        doenet r#"<math name="b">beta</math><number name="n">3</number>
+                  <m name="a">\frac{1}{2} \cdot 50\%</m><m name="c">x^2+y</m><m name="d">$b$n</m>
+                  <p>$a.latex $c.latex $c.text $d.latex</p>"#;
+        expect {
+            "a.latex" = "\\frac{1}{2} \\cdot 50\\%",
+            "c.latex" = "x^2+y",
+            "c.text" = "x² + y",
+            "d.latex" = "\\beta 3",
+        }
+    }
+
+    case "an input written in it is a blank until filled, then its value (#4266)" {
+        doenet r#"<m name="a">x = <mathInput name="mi"/></m><m name="b">y = <textInput name="ti"/></m>
+                  <p>$a.latex $a.text $b.latex</p>"#;
+        expect {
+            "a.latex" = "x = \\underline{\\hspace{2em}}",
+            "a.text" = "x = ＿",
+            "b.latex" = "y = \\underline{\\hspace{2em}}",
+        }
+        request { "mi.expr" = "5", "ti.value" = "abc" }
+        expect { "a.latex" = "x = 5", "a.text" = "x = 5", "b.latex" = "y = abc" }
+    }
+
+    case "with a block in it, its LaTeX is not made, with a warning" {
+        doenet r#"<m name="a">x <p>y</p></m><p>$a.latex</p>"#;
+        diagnostics["cells-unsupported"]
+    }
 }

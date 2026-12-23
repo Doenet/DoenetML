@@ -1,9 +1,11 @@
+@editor-preflight;
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Like preflight above, these element rules apply only inside the
-   prototype's roots (`.doenet-document`, the editor), and the utilities only
+/* Tailwind's preflight is the editor's alone (`@editor-preflight`): the
+   document is drawn on `DoenetViewer`'s base (#2929). These element rules
+   apply only inside the prototype's roots (its document, the editor), and the utilities only
    inside `.doenet-document`: `postcss.config.js` scopes them as they are
    emitted, so that this CSS leaves the page it is loaded into alone (#3967). */
 

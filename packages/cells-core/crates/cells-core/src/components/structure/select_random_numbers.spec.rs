@@ -45,7 +45,7 @@ spec! {
         diagnostics["cells-choice-not-constant"]
     }
 
-    case "a discrete sequence that excludes every value is refused" {
+    case "a discrete sequence that excludes every value is an error at exclude, its pick a blank (#3938)" {
         doenet r#"<selectRandomNumbers name="s" type="discreteUniform" from="1" to="2" exclude="1 2"/>"#;
         diagnostics["cells-choice-domain"]
     }
@@ -91,5 +91,15 @@ spec! {
         doenet r#"<selectRandomNumbers name="s" type="discreteUniform" to="5.5"/>
                   <isBetween name="in" limits="0.5 5.5">$s</isBetween>"#;
         expect { "s.mean" = 3, "in.value" = 1 }
+    }
+
+    case "a numToSelect from an input is refused" {
+        doenet r#"<mathInput prefill="2" name="n"/><selectRandomNumbers name="s" numToSelect="$n"/>"#;
+        diagnostics["cells-choice-not-constant"]
+    }
+
+    case "a numToSelect from another selection draws as many" {
+        doenet r#"<selectFromSequence name="n" from="3" to="3"/><selectRandomNumbers name="s" numToSelect="$n"/>"#;
+        expect { "s.numItems" = 3, "s.number4" = crate::program::MISSING }
     }
 }

@@ -25,11 +25,4 @@ expect: { shows: a b x + 1 c }
 name: an item's text is its content's text
 doenetML: <ol><li name="i">a <em>b</em> <number>3</number></li></ol><p>[$i.text]</p>
 expect: { shows: "a b 3 [a b 3]" }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "an <li> has no text property: an error at the reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$i.text"'
 ```

@@ -49,7 +49,6 @@ expectedFailures:
         ref: "#2994"
         reason: "level is refused: an error, and the heading goes by nesting, depth 2"
         fails:
-            - "after the load: renders a: depth"
             - 'after the load: unexpected error cells-unsupported-attribute at "<proof name=\"a\" level=\"5\"><title>A</title><p>x</p></proof>"'
 ```
 
@@ -67,11 +66,4 @@ expect: { showsOf: [{ name: a, shows: T }, { name: p, shows: "false" }] }
 steps:
     - { do: open, name: a, expect: { showsOf: [{ name: a, shows: T hi }, { name: p, shows: "true" }] } }
     - { do: close, name: a, expect: { showsOf: [{ name: a, shows: T }, { name: p, shows: "false" }] } }
-expectedFailures:
-    cells:
-        ref: "#4085, #4084"
-        reason: "open is 0 or 1, and no step opens it"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (open): Error"
 ```

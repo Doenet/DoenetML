@@ -73,9 +73,6 @@ component! {
         rendered: true,
         sequences: [componentOrder],
     }
-    alternate_names {
-        numValues: numComponents,
-    }
     // Whether a renderer shows the entries separated by commas, and
     // whether it hides them.
     presentation { asList, hide }
@@ -429,13 +426,13 @@ impl ItemType {
     }
 }
 
-/// LISTS-2.5: the operands of a `<sort>` or `<shuffle>` of type `ty` have one
+/// LISTS-2.5: the operands of a `<sort>`, `<shuffle>` or `<tally>` of type `ty` have one
 /// type, decided at load, else `doenet-e0076`. A piece of bare text is
 /// read as the type of the components beside it, so it changes `ops`
 /// (`<sort><text>b</text> a</sort>` is two texts, `<sort>$n x</sort>` two
 /// maths); when `type` is `written`, the pieces have that type and count
 /// among the types.
-fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) -> Result<()> {
+pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) -> Result<()> {
     let mut types: Vec<ItemType> = Vec::new();
     for o in ops.iter() {
         let counts = written || !matches!(o.entry, ListEntry::Text(..));
@@ -734,6 +731,7 @@ fn order_ports(wiring: &mut ElemWiring, drawn: bool, keys: &[Port]) -> Vec<Port>
         let draw = wiring.draw(DrawOn {
             attrs: &[attr::r#type],
             children: true,
+            resample: None,
         });
         let mut args = vec![draw];
         args.extend((1..=n).map(|k| wiring.hidden(Source::constant(k as f64))));
@@ -741,7 +739,7 @@ fn order_ports(wiring: &mut ElemWiring, drawn: bool, keys: &[Port]) -> Vec<Port>
             OpSpec::Vec(VecOp::Shuffle { n: byte(n) }),
             args,
         ));
-        return outputs(wiring, head, n);
+        return wiring.outputs(head, n);
     } else {
         OpSpec::Sym(SymKind::Order {
             n: byte(n),
@@ -749,17 +747,7 @@ fn order_ports(wiring: &mut ElemWiring, drawn: bool, keys: &[Port]) -> Vec<Port>
         })
     };
     let head = wiring.hidden(Source::computed(spec, keys.to_vec()));
-    outputs(wiring, head, n)
-}
-
-/// The `n` consecutive hidden ports of a multi-output instruction headed
-/// at `head`.
-fn outputs(wiring: &mut ElemWiring, head: Port, n: usize) -> Vec<Port> {
-    let mut ports = vec![head];
-    for k in 1..n {
-        ports.push(wiring.hidden(Source::Flow(Flow::VecOut(head, byte(k)))));
-    }
-    ports
+    wiring.outputs(head, n)
 }
 
 /// The number a piece of bare text is to the engine, when it is a real

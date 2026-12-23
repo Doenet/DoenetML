@@ -48,9 +48,10 @@ spec! {
         }
     }
 
-    case "no operands: no value, and a count of none" {
+    case "no operands: a sum of none is 0, a least the blank, and a count of none" {
         doenet r#"<sum name="s"/><count name="c"/><min name="m"></min>"#;
-        expect { "s.value" = f64::NAN, "c.value" = f64::NAN, "m.value" = f64::NAN }
+        diagnostics["doenet-w0268", "doenet-w0268"]
+        expect { "s.value" = 0, "c.value" = f64::NAN, "m.value" = crate::program::MISSING }
     }
 
     case "a count counts any piece" {

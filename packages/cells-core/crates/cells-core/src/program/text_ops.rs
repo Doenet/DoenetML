@@ -12,6 +12,15 @@ pub enum SplitBy {
     Word,
     /// At each comma and the white space around it (`/\s*,\s*/`).
     Comma,
+    /// Into the characters a reader sees ([`graphemes`]): a text's
+    /// `numCharacters` (#2988). No `splitBy` names it.
+    Character,
+    /// A text's `words` (#2988): what the white space separates, no
+    /// empty word; the empty text none.
+    TextWord,
+    /// A text's `list` (#2988): what the commas outside balanced brackets
+    /// separate, each trimmed ([`list_items`]); the empty text none.
+    ListItem,
 }
 
 impl SplitBy {
@@ -21,6 +30,9 @@ impl SplitBy {
             SplitBy::Letter => 0.0,
             SplitBy::Word => 1.0,
             SplitBy::Comma => 2.0,
+            SplitBy::Character => 3.0,
+            SplitBy::TextWord => 4.0,
+            SplitBy::ListItem => 5.0,
         }
     }
 
@@ -30,6 +42,12 @@ impl SplitBy {
             SplitBy::Word
         } else if v == 2.0 {
             SplitBy::Comma
+        } else if v == 3.0 {
+            SplitBy::Character
+        } else if v == 4.0 {
+            SplitBy::TextWord
+        } else if v == 5.0 {
+            SplitBy::ListItem
         } else {
             SplitBy::Letter
         }
@@ -46,6 +64,51 @@ impl SplitBy {
     }
 }
 
+/// Whether `c` joins the character before it: a combining mark, a
+/// variation selector, an emoji's skin tone, a tag, or a zero-width
+/// joiner.
+fn extends(c: char) -> bool {
+    matches!(c as u32,
+        0x0300..=0x036F | 0x0483..=0x0489 | 0x0591..=0x05BD | 0x0610..=0x061A
+        | 0x064B..=0x065F | 0x0E31 | 0x0E34..=0x0E3A | 0x0E47..=0x0E4E
+        | 0x1AB0..=0x1AFF | 0x1DC0..=0x1DFF | 0x200C | 0x200D | 0x20D0..=0x20FF
+        | 0xFE00..=0xFE0F | 0xFE20..=0xFE2F | 0x1F3FB..=0x1F3FF
+        | 0xE0020..=0xE007F | 0xE0100..=0xE01EF)
+}
+
+/// Whether `c` is a regional indicator, two of which make a flag.
+fn regional(c: char) -> bool {
+    (0x1F1E6..=0x1F1FF).contains(&(c as u32))
+}
+
+/// The characters a reader sees in `text`, in order: each a character
+/// with the marks, selectors, skin tones and tags that follow it, a
+/// zero-width joiner joining the next character too, and two regional
+/// indicators one flag. A close approximation of Unicode's extended
+/// grapheme clusters, without their tables.
+pub fn graphemes(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut join_next = false;
+    let mut open_flag = false;
+    for c in text.chars() {
+        let attach = match out.last() {
+            None => false,
+            Some(_) if join_next || extends(c) => true,
+            Some(_) if regional(c) && open_flag => true,
+            _ => false,
+        };
+        if attach {
+            out.last_mut().expect("a character before").push(c);
+            open_flag = false;
+        } else {
+            out.push(c.to_string());
+            open_flag = regional(c);
+        }
+        join_next = c == '\u{200d}';
+    }
+    out
+}
+
 /// White space as JavaScript's `\s` reads it.
 fn js_space(c: char) -> bool {
     c.is_whitespace() || c == '\u{feff}'
@@ -58,6 +121,7 @@ fn js_space(c: char) -> bool {
 pub fn split(text: &str, by: SplitBy) -> Vec<String> {
     match by {
         SplitBy::Letter => text.chars().map(String::from).collect(),
+        SplitBy::Character => graphemes(text),
         SplitBy::Word => {
             let mut out = Vec::new();
             let mut piece = String::new();
@@ -79,7 +143,57 @@ pub fn split(text: &str, by: SplitBy) -> Vec<String> {
             .split(',')
             .map(|p| p.trim_matches(js_space).to_string())
             .collect(),
+        SplitBy::TextWord => text
+            .split(js_space)
+            .filter(|w| !w.is_empty())
+            .map(str::to_string)
+            .collect(),
+        SplitBy::ListItem => list_items(text),
     }
+}
+
+/// The items of `text` as a text's `list` reads them (#2988, text.list):
+/// split at each comma outside brackets (`( [ {` and `⟨`, any closer
+/// closing any opener), each trimmed; when the brackets don't balance,
+/// at every comma. The empty text has none; an empty item between two
+/// commas is one.
+pub fn list_items(text: &str) -> Vec<String> {
+    if text.trim_matches(js_space).is_empty() {
+        return Vec::new();
+    }
+    let opens = |c: char| matches!(c, '(' | '[' | '{' | '⟨');
+    let closes = |c: char| matches!(c, ')' | ']' | '}' | '⟩');
+    let mut depth: i64 = 0;
+    let mut balanced = true;
+    for c in text.chars() {
+        if opens(c) {
+            depth += 1;
+        } else if closes(c) {
+            depth -= 1;
+            if depth < 0 {
+                balanced = false;
+            }
+        }
+    }
+    balanced &= depth == 0;
+    let mut out = Vec::new();
+    let mut piece = String::new();
+    let mut depth = 0;
+    for c in text.chars() {
+        if balanced && opens(c) {
+            depth += 1;
+        } else if balanced && closes(c) {
+            depth -= 1;
+        }
+        if c == ',' && depth == 0 {
+            out.push(piece.trim_matches(js_space).to_string());
+            piece.clear();
+        } else {
+            piece.push(c);
+        }
+    }
+    out.push(piece.trim_matches(js_space).to_string());
+    out
 }
 
 /// How a `<substitute type="text">` finds its match.
@@ -218,6 +332,19 @@ mod tests {
         assert_eq!(split(" a  b", SplitBy::Word), ["", "a", "b"]);
         assert_eq!(split("", SplitBy::Word), [""]);
         assert!(split("", SplitBy::Letter).is_empty());
+    }
+
+    #[test]
+    fn characters_are_what_a_reader_sees() {
+        assert_eq!(graphemes("👍🏽a"), ["👍🏽", "a"]);
+        assert_eq!(graphemes("e\u{301}!"), ["e\u{301}", "!"]);
+        assert_eq!(
+            graphemes("👨\u{200d}👩\u{200d}👧x"),
+            ["👨\u{200d}👩\u{200d}👧", "x"]
+        );
+        assert_eq!(graphemes("🇫🇷🇩🇪"), ["🇫🇷", "🇩🇪"]);
+        assert_eq!(graphemes("Hello there").len(), 11);
+        assert!(graphemes("").is_empty());
     }
 
     #[test]

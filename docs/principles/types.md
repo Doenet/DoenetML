@@ -120,13 +120,6 @@ expect:
     shows: (1, 2) ⟦e0065⟧
     diagnostics:
         - { level: error, marks: <text extend="$c.center"/>, code: doenet-e0065 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a text is made from a point, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<text extend=\"$c.center\"/>"'
 ```
 
 ```yaml case
@@ -290,11 +283,10 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "(1, 2)" }], diagnostics: [{ level: error, marks: '<point extend="$words"/>' }, { level: error, marks: '<point extend="$words.selectedValues[1]"/>' }] }
 expectedFailures:
     cells:
-        ref: "#3731, #2995"
-        reason: "a math choice input's value is a text, so no point is made from it, and preselectChoice is an unsupported attribute"
+        ref: "#3731"
+        reason: "a math choice input's value is a text, so no point is made from it"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"maths\"'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$maths\"/>"'
 ```
 
@@ -359,11 +351,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text has no numWords property"
+        reason: "numWords of a text made from the chosen choice is NaN"
         fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$t.numWords"'
             - "after step 1 (choose): p shows"
-            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$t.numWords"'
 ```
 
 ```yaml case
@@ -373,11 +363,10 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "＿" }] }
 expectedFailures:
     cells:
-        ref: "#2995, #3723"
-        reason: "preselectChoice is an unsupported attribute, and a choice holding an <m> is a text"
+        ref: "#3723"
+        reason: "a choice holding an <m> is a text"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\"'
 ```
 
 ```yaml case
@@ -483,13 +472,6 @@ are `e0091` though written; a missing list response isn't given its entry type).
 name: a math response and a text response, each reached by name with its own type
 doenetML: <mathInput name="mi" prefill="x"/><textInput name="ti" prefill="hi"/><answer name="a"><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend="$a.currentResponses.mi"/> <text extend="$a.currentResponses.ti"/></p>
 expect: { shows: "[x] [hi] [answer] x hi" }
-expectedFailures:
-    cells:
-        ref: "#3688"
-        reason: "a text response reached by name is typed as a math, so the text is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-value-does-not-fit at "<text extend=\"$a.currentResponses.ti\"/>"'
 ```
 
 ```yaml case
@@ -500,13 +482,6 @@ expect:
     shows: a, b [answer] ⟦e0065⟧
     diagnostics:
         - { level: error, marks: <boolean extend="$a.currentResponse"/>, code: doenet-e0065 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a text list entry in a condition is unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>$l[3]'
 ```
 
 ```yaml case
@@ -673,18 +648,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming a choice input or list entries is refused, and isResponse too (#2982)"
+        reason: "a point is not made from a response that is an entry of a point list, a missing text response shows empty, not a blank, and a number isResponse shows the blank, not NaN (#2982)"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when>$ci = dog</'
-            - 'unexpected error cells-unsupported-attribute at "<number isResponse>2$mi</number>'
-            - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award><when>true</when><'
-            - 'unexpected error cells-unsupported at "<answer name=\"a4\"><award><when>true</when><'
-            - 'unexpected error cells-unsupported at "<answer name=\"a5\"><award><when>true</when><'
-            - 'unexpected error cells-boxed-referent at "<text extend=\"$a1.submittedResponse\"/>'
-            - 'unexpected error cells-boxed-referent at "<text extend=\"$a3.submittedResponse\"/>'
-            - 'unexpected error cells-boxed-referent at "<point extend=\"$a4.submittedResponse\"/>'
-            - 'unexpected error cells-boxed-referent at "<math extend=\"$a5.submittedResponse\"/>'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'unexpected error cells-arity-mismatch at "<point extend=\"$a4.submittedResponse\"/>'
+            - "after step 5 (submit): shows"
 ```
 
 ```yaml case
@@ -738,34 +705,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#4338, #3688"
-        reason: "a number, a boolean or a list's entry an award reads isn't recorded as the response, and a text response is typed as a math"
+        reason: "a missing entry an award reads is recorded as a blank, not as its type's missing value, and a text response is typed as a math"
         fails:
-            - 'after the load: unexpected error cells-value-does-not-fit at "<text extend=\"$r[1].x.submittedResponse\"/>"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<text extend=\"$r[2].x.submittedResponse\"/>"'
-            - 'after step 1 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[1].x.submittedResponse\"/>"'
-            - 'after step 1 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[2].x.submittedResponse\"/>"'
-            - 'after step 2 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[1].x.submittedResponse\"/>"'
-            - 'after step 2 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[2].x.submittedResponse\"/>"'
-            - 'after step 3 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[1].x.submittedResponse\"/>"'
-            - 'after step 3 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[2].x.submittedResponse\"/>"'
-            - "after step 4 (submit): p shows"
-            - 'after step 4 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[1].x.submittedResponse\"/>"'
-            - 'after step 4 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[2].x.submittedResponse\"/>"'
-            - 'after step 5 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[1].x.submittedResponse\"/>"'
-            - 'after step 5 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[2].x.submittedResponse\"/>"'
-            - 'after step 6 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[1].x.submittedResponse\"/>"'
-            - 'after step 6 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[2].x.submittedResponse\"/>"'
-            - 'after step 7 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[1].x.submittedResponse\"/>"'
-            - 'after step 7 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[2].x.submittedResponse\"/>"'
-            - 'after step 8 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[1].x.submittedResponse\"/>"'
-            - 'after step 8 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[2].x.submittedResponse\"/>"'
-            - 'after step 9 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[1].x.submittedResponse\"/>"'
-            - 'after step 9 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[2].x.submittedResponse\"/>"'
-            - "after step 10 (submit): o shows"
             - "after step 10 (submit): o2 shows"
             - "after step 10 (submit): tx shows"
-            - 'after step 10 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[1].x.submittedResponse\"/>"'
-            - 'after step 10 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$r[2].x.submittedResponse\"/>"'
+            - "after step 10 (submit): o3 shows"
+            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -795,30 +740,12 @@ steps:
     - { do: submit, name: z, expect: { showsOf: [{ name: p, shows: "2 1|2 1|2 1" }, { name: q, shows: "3 2 1|x 3 4 1" }] } }
 expectedFailures:
     cells:
-        ref: "#3679, #2991, #4338"
-        reason: "a referencesAreResponses naming a list's entry is refused, so its answer is an error; a choice input's place and a number aren't recorded as responses, and numSubmittedResponses is unknown"
+        ref: "#4338"
+        reason: "a choice input's place, a number and the answer's own input beside them aren't all recorded as responses"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"w\"'
-            - 'after the load: unexpected error doenet-e0101 at "$k.submittedResponses.n"'
-            - 'after the load: unexpected error cells-unknown-prop at "$k.numSubmittedResponses"'
-            - 'after the load: unexpected error doenet-e0101 at "$w.submittedResponses.n"'
-            - 'after the load: unexpected error cells-unknown-prop at "$w.numSubmittedResponses"'
-            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer name=\"w\"'
-            - 'after step 1 (submit): unexpected error doenet-e0101 at "$k.submittedResponses.n"'
-            - 'after step 1 (submit): unexpected error cells-unknown-prop at "$k.numSubmittedResponses"'
-            - 'after step 1 (submit): unexpected error doenet-e0101 at "$w.submittedResponses.n"'
-            - 'after step 1 (submit): unexpected error cells-unknown-prop at "$w.numSubmittedResponses"'
-            - 'after step 2 (submit): unexpected error cells-unsupported at "<answer name=\"w\"'
-            - 'after step 2 (submit): unexpected error doenet-e0101 at "$k.submittedResponses.n"'
-            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$k.numSubmittedResponses"'
-            - 'after step 2 (submit): unexpected error doenet-e0101 at "$w.submittedResponses.n"'
-            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$w.numSubmittedResponses"'
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer name=\"w\"'
-            - 'after step 3 (submit): unexpected error doenet-e0101 at "$k.submittedResponses.n"'
-            - 'after step 3 (submit): unexpected error cells-unknown-prop at "$k.numSubmittedResponses"'
-            - 'after step 3 (submit): unexpected error doenet-e0101 at "$w.submittedResponses.n"'
-            - 'after step 3 (submit): unexpected error cells-unknown-prop at "$w.numSubmittedResponses"'
-            - "after step 4 (submit): Error"
+            - "after step 5 (submit): p shows"
+            - "after step 5 (submit): q shows"
+            - "after step 11 (submit): q shows"
 ```
 
 ```yaml case
@@ -857,102 +784,33 @@ steps:
       expect: { showsOf: [{ name: p1, shows: "6|y|6|6|6|6" }, { name: p2, shows: "NaN|＿|NaN|NaN|NaN|NaN" }, { name: c, shows: "1 1 1|0 0 0 0" }, { name: n, shows: "2 2" }] }
 expectedFailures:
     cells:
-        ref: "#3680, #3679, #2991"
-        reason: "a considerAsResponses or a referencesAreResponses naming a list's entry is refused, so its answer is an error, and numSubmittedResponses is unknown"
+        ref: "#3679, #4338"
+        reason: "referencesAreResponses on an award is refused, and an entry an award reads isn't always recorded, so it isn't counted, shows a blank and can earn credit"
         fails:
             - 'after the load: unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 1 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 1 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 1 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 1 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 2 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - 'after step 3 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 3 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 3 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 3 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 3 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 4 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 4 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 4 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 4 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 4 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - 'after step 5 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 5 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 5 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 5 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 5 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 5 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - 'after step 6 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 6 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 6 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 6 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 6 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 6 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 7 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 7 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 7 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 7 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 7 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - 'after step 8 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 8 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 8 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 8 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 8 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 8 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - 'after step 9 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 9 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 9 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 9 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 9 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 9 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - 'after step 10 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 10 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 10 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 10 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 10 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 10 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - 'after step 11 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 11 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 11 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 11 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 11 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 11 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - 'after step 12 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 12 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 12 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 12 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 12 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 12 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - 'after step 13 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 13 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 13 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 13 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 13 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 13 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - "after step 14 (submit): o shows"
             - "after step 14 (submit): u shows"
             - 'after step 14 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - 'after step 14 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
-            - 'after step 14 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
-            - 'after step 14 (submit): unexpected error cells-unknown-prop at "$r[2].w.numSubmittedResponses"'
-            - 'after step 14 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
-            - 'after step 14 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
-            - "after step 15 (submit): Error"
+            - 'after step 15 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - "after step 16 (submit): p1 shows"
+            - "after step 16 (submit): p2 shows"
+            - "after step 16 (submit): c shows"
+            - "after step 16 (submit): n shows"
+            - 'after step 16 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -973,15 +831,6 @@ expectedFailures:
         reason: "in the first iteration one response is counted, not two"
         fails:
             - "after step 3 (submit): q shows"
-    cells:
-        ref: "#3813, #2991"
-        reason: "an index written as a formula is refused, so the answer is an error, and numSubmittedResponses is unknown"
-        fails:
-            - 'after the load: unexpected error cells-dynamic-index at "<answer name=\"a\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r[1].a.numSubmittedResponses"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r[2].a.numSubmittedResponses"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r[3].a.numSubmittedResponses"'
-            - "after step 1 (submit): Error"
 ```
 
 ```yaml case
@@ -1011,17 +860,12 @@ expectedFailures:
         reason: "a conditionalContent among a choice input's choices is refused, a text response is typed as a math, and a property an award reads isn't recorded, so an answer with nothing entered earns credit; a feedbackText not written is an empty text, not a blank"
         fails:
             - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<text extend=\"$t.submittedResponse\"/>"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<text extend=\"$c.submittedResponse\"/>"'
             - "after step 1 (submit): p shows"
             - 'after step 1 (submit): unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
-            - 'after step 1 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$t.submittedResponse\"/>"'
-            - 'after step 1 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$c.submittedResponse\"/>"'
             - "after step 2 (submit): q shows"
             - 'after step 2 (submit): unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
-            - 'after step 2 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$t.submittedResponse\"/>"'
-            - 'after step 2 (submit): unexpected error cells-value-does-not-fit at "<text extend=\"$c.submittedResponse\"/>"'
             - "after step 3 (choose): Error"
+            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -1048,8 +892,8 @@ steps:
     - { do: submit, name: d, expect: { showsOf: [{ name: s, shows: "false 0" }], diagnostics: *d } }
 expectedFailures:
     cells:
-        ref: "#4457, #3680, #2991"
-        reason: "a boolean made from a conditionalContent is refused, and a considerAsResponses naming one too, so each answer is an error, and numSubmittedResponses is unknown"
+        ref: "#4457, #3680"
+        reason: "a boolean made from a conditionalContent is refused, and a considerAsResponses naming one too, so each answer is an error"
         fails:
             - 'after the load: no info at "<boolean name=\"k\" extend=\"$cc\"/>"'
             - 'after the load: no info at "<boolean extend=\"$cc\"/>"'
@@ -1060,8 +904,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"e\"'
             - 'after the load: unexpected error doenet-e0065 at "<boolean name=\"m\" extend=\"$cc\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"d\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.numSubmittedResponses"'
             - 'after the load: unexpected error cells-boxed-referent at "<boolean extend=\"$d.submittedResponse\"/>"'
             - 'after the load: unexpected error cells-boxed-referent at "<boolean extend=\"$e.submittedResponse\"/>"'
             - "after step 1 (submit): Error"
@@ -1149,12 +991,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <select> inside a <when> is refused, and a copy of an answer too (#3015)"
+        reason: "a <select> inside a <when> is refused, so the copy of that answer is refused with it"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$a1'
             - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when><select><'
-            - 'unexpected error cells-banned at "<answer name=\"a2\" copy=\"$a1\"/>'
+            - 'unexpected error cells-boxed-referent at "<answer name=\"a2\" copy=\"$a1\"/>'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -1285,12 +1127,6 @@ expectedFailures:
         reason: "componentType takes a reference, matched as the document runs"
         fails:
             - 'after the load: no error at "componentType=\"$t\""'
-    cells:
-        ref: "#3625"
-        reason: "the error is at the whole tag, not the attribute"
-        fails:
-            - 'after the load: no error at "componentType=\"$t\""'
-            - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"$t\"'
 ```
 
 ```yaml case
@@ -1488,13 +1324,6 @@ expect:
         - level: error
           marks: <tally><number>1</number><text>a</text></tally>
           code: doenet-e0076
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no error: the tally counts both"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<tally><number>1</number><text>a</text>'
 ```
 
 ---

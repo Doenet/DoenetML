@@ -65,8 +65,10 @@ const BLANK: PropDef = PropDef {
     span_when: None,
     infinite: false,
     private: false,
+    derived: false,
     expr: None,
     choices: None,
+    echo: None,
 };
 
 const fn prop_from(name: &'static str, default: f64, source: DeclaredSource) -> Prop {
@@ -95,6 +97,65 @@ pub(super) const fn choice(name: &'static str, choices: &'static [&'static str])
     p.def.text = true;
     p.def.choices = Some(choices);
     p
+}
+
+/// An attribute echoed as a prop of the same name ([`PropDef::echo`], ADR
+/// 0124): what the element writes, read as the prop's type says, else
+/// `default`, written as an author would write the attribute (`"true"`,
+/// `"3"`, `"text"`). A default of `"true"` or `"false"` makes it a flag,
+/// which shows as `true` or `false`.
+pub(super) const fn echo(name: &'static str, default: &'static str) -> Prop {
+    let mut p = prop_from(name, f64::NAN, DeclaredSource::Display);
+    p.def.echo = Some(default);
+    p.def.boolean = same(default, "true") || same(default, "false");
+    // Planned only in a document that reads a prop of its name (ADR 0127).
+    p.def.derived = true;
+    p
+}
+
+/// A keyword attribute echoed as a prop ([`PropDef::echo`], ADR 0124): a
+/// literal read among `choices` as [`choice`] reads one (trimmed, lower-
+/// cased, `written=value`), else the first; a reference to a text as it
+/// is. Peeked, as every echo is, so the attribute is still refused where
+/// its type does not act on it (ADR 0021).
+pub(super) const fn echo_choice(name: &'static str, choices: &'static [&'static str]) -> Prop {
+    let mut p = prop_from(name, f64::NAN, DeclaredSource::Display);
+    p.def.echo = Some(choice_value(choices[0]));
+    p.def.choices = Some(choices);
+    p.def.text = true;
+    // Planned only in a document that reads a prop of its name (ADR 0127).
+    p.def.derived = true;
+    p
+}
+
+/// The value a choice stands for: `written=value`'s `value`.
+pub(super) const fn choice_value(c: &'static str) -> &'static str {
+    let b = c.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'=' {
+            let (_, v) = c.split_at(i + 1);
+            return v;
+        }
+        i += 1;
+    }
+    c
+}
+
+/// Whether `a` and `b` are the same text, in a `const fn`.
+const fn same(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
 }
 
 /// Given by the attribute of the same name, else an alias of the prop `or`.
@@ -151,13 +212,18 @@ const fn hold_flag(name: &'static str) -> Prop {
 
 /// The props every table ends with, in order: the flags that hold the
 /// element ([`super::HOLD_PROPS`]).
-pub(super) const HOLD_FLAGS: [Prop; 2] = [
+pub(super) const HOLD_FLAGS: [Prop; 3] = [
     hold_flag(super::HOLD_PROPS[0]),
     hold_flag(super::HOLD_PROPS[1]),
+    hold_flag(super::HOLD_PROPS[2]),
 ];
 
 /// The table of a type that declares no props: the flags alone.
 pub(super) const ONLY_HOLD_FLAGS: &[PropDef] = &props(HOLD_FLAGS);
+
+/// The table of a type that declares no props and has no `disabled`:
+/// `fixed` and `fixLocation` alone (ADR 0122).
+pub(super) const ONLY_FIXED_FLAGS: &[PropDef] = ONLY_HOLD_FLAGS.split_at(2).0;
 
 /// A number display setting of the same name ([`PropFrom::Display`]): an
 /// output the renderer reads, so `rendered`; not given without the
@@ -182,10 +248,14 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                 Collection::ScoredItems
             ) | (
                 AggOp::Count,
-                Collection::SectionsThrough | Collection::Gathered | Collection::Equations
+                Collection::SectionsThrough
+                    | Collection::Gathered
+                    | Collection::Equations
+                    | Collection::Figures
             ) | (AggOp::ProgressCredit, Collection::ScoredItems)
                 | (AggOp::Completed, Collection::Steps)
                 | (AggOp::JustSubmitted, Collection::ScoredItems)
+                | (AggOp::CarriedWeight, Collection::ScoredItems)
         ),
         "an aggregate's operator does not fit its collection"
     );
@@ -240,6 +310,12 @@ impl Prop {
     /// ([`PropDef::private`]).
     pub(super) const fn private(mut self) -> Self {
         self.def.private = true;
+        self
+    }
+    /// A value derived from the other props, planned only in a document
+    /// that reads a prop of its name ([`PropDef::derived`]).
+    pub(super) const fn derived(mut self) -> Self {
+        self.def.derived = true;
         self
     }
     /// A renderer reads this prop: an output when its component is
@@ -363,6 +439,7 @@ pub(super) const fn definition(
         flags: Flags {
             copyable: false,
             container: false,
+            worked: false,
             symbolic: false,
             internal: false,
             owned: false,
@@ -373,14 +450,21 @@ pub(super) const fn definition(
             style_definition: false,
             style_palette: false,
             collapsible: false,
+            no_num_values: false,
+            lends_owned: false,
             derived_items: false,
+            rebuilt_on_copy: false,
             warns_when_dropped: false,
+            presses_in_turn: false,
+            navigation: false,
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
             hides_authored_order: false,
+            generated: false,
+            matrix: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -422,6 +506,7 @@ pub(super) const fn definition(
         scored: None,
         constrain_target: None,
         drag: super::DragDecl::NONE,
+        read_once: super::DESCRIBING,
         params: &[],
         planner_argument: None,
     }
@@ -435,6 +520,17 @@ impl ComponentDef {
     pub(super) const fn container(mut self) -> Self {
         self.flags.container = true;
         self
+    }
+    /// A reader works it (an input, a button, an answer): it has
+    /// `disabled` (ADR 0122).
+    pub(super) const fn worked(mut self) -> Self {
+        self.flags.worked = true;
+        self
+    }
+    /// Whether its table ends with `disabled` (ADR 0122): what a reader
+    /// works, and a container, which passes it on.
+    pub(super) const fn has_disabled(&self) -> bool {
+        self.flags.worked || self.flags.container
     }
     pub(super) const fn symbolic(mut self) -> Self {
         self.flags.symbolic = true;
@@ -461,6 +557,11 @@ impl ComponentDef {
     /// 0125).
     pub(super) const fn drag(mut self, drag: super::DragDecl) -> Self {
         self.drag = drag;
+        self
+    }
+    /// The children it uses only one of ([`super::ComponentDef::read_once`]).
+    pub(super) const fn read_once(mut self, read_once: &'static [super::ComponentType]) -> Self {
+        self.read_once = read_once;
         self
     }
     pub(super) const fn constrain_target(mut self, target: super::ConstrainTarget) -> Self {
@@ -650,6 +751,10 @@ impl ComponentDef {
         self.owner = Some(owner);
         self
     }
+    pub(super) const fn generated(mut self) -> Self {
+        self.flags.generated = true;
+        self
+    }
     pub(super) const fn located(mut self) -> Self {
         self.flags.located = true;
         self
@@ -670,6 +775,12 @@ impl ComponentDef {
         self.flags.style_palette = true;
         self
     }
+    /// A reader's navigation ([`super::Flags::navigation`]).
+    pub(super) const fn navigation(mut self) -> Self {
+        self.flags.navigation = true;
+        self
+    }
+
     pub(super) const fn collapsible(mut self) -> Self {
         self.flags.collapsible = true;
         self
@@ -686,9 +797,30 @@ impl ComponentDef {
         self.flags.warns_at_blank_content = true;
         self
     }
+    /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
+    pub(super) const fn no_num_values(mut self) -> Self {
+        self.flags.no_num_values = true;
+        self
+    }
+    /// Lends its items its owned children ([`super::Flags::lends_owned`]).
+    pub(super) const fn lends_owned(mut self) -> Self {
+        self.flags.lends_owned = true;
+        self
+    }
+    /// Its value is a matrix ([`super::Flags::matrix`]).
+    pub(super) const fn matrix(mut self) -> Self {
+        self.flags.matrix = true;
+        self
+    }
     /// A press whose write is dropped warns ([`super::Flags::warns_when_dropped`]).
     pub(super) const fn warns_when_dropped(mut self) -> Self {
         self.flags.warns_when_dropped = true;
+        self
+    }
+    /// Its press presses its children in turn
+    /// ([`super::Flags::presses_in_turn`]).
+    pub(super) const fn presses_in_turn(mut self) -> Self {
+        self.flags.presses_in_turn = true;
         self
     }
     /// An element among its value children is built and joined
@@ -711,6 +843,11 @@ impl ComponentDef {
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
     pub(super) const fn derived_items(mut self) -> Self {
         self.flags.derived_items = true;
+        self
+    }
+    /// A copy of it is it rebuilt ([`super::Flags::rebuilt_on_copy`]).
+    pub(super) const fn rebuilt_on_copy(mut self) -> Self {
+        self.flags.rebuilt_on_copy = true;
         self
     }
     /// Where a component of the type is drawn.
@@ -1059,7 +1196,8 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 ///
 /// A prop is `name: source`, the source one of `by_planner`, `children`,
 /// `attr(default)`, `attr_or(other)`, `choice(choices)` (a presentation
-/// setting, ADR 0089), `computed(op, [args])`,
+/// setting, ADR 0089), `echo(default)` (an attribute read back as a prop,
+/// ADR 0124), `computed(op, [args])`,
 /// `aggregate(op, collection)`, `anchor(coord)` or `list_len` (how many
 /// entries its list holds), where an arg is a prop or a literal in
 /// parentheses (`[radius, (2.0)]`), optionally followed by `{ attribute:
@@ -1213,6 +1351,7 @@ macro_rules! component {
         $(submit: $sbkind:ident ($($sbarg:tt)+),)?
         $(presentation { $($prname:ident),* $(,)? })?
         $(value_attributes { $($vaname:ident),* $(,)? })?
+        $(read_once { $($roty:ident),* $(,)? })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
         $(actions { $($actname:ident : $actfn:path $([$actev:ident])?),* $(,)? })?
         $(children: $ckind:ident $({ $($gname:ident : [$($gty:ident),* $(,)?]),* $(,)? })? $(,)?)?
@@ -1224,7 +1363,14 @@ macro_rules! component {
         pub(crate) const DEFINITION: $crate::components::ComponentDef =
             $crate::components::define::definition(
                 &[$($tag),+],
-                $crate::components::define::ONLY_HOLD_FLAGS,
+                if $crate::components::define::definition(&[], &[])
+                    $($(.$flag())*)?
+                    .has_disabled()
+                {
+                    $crate::components::define::ONLY_HOLD_FLAGS
+                } else {
+                    $crate::components::define::ONLY_FIXED_FLAGS
+                },
             )
                 $(.planner_argument({
                     const ARGUMENT: &$crate::components::PlannerArgument = &$argument;
@@ -1247,6 +1393,7 @@ macro_rules! component {
                 $(.submit($crate::components::define::component!(@submit $sbkind($($sbarg)+))))?
                 $(.presentation(&[$(stringify!($prname)),*]))?
                 $(.value_attributes(&[$(stringify!($vaname)),*]))?
+                $(.read_once(&[$($crate::components::ComponentType::$roty),*]))?
                 .attributes(ATTRS)
                 $(.actions(&[$($crate::components::ActionDecl {
                     name: stringify!($actname),
@@ -1349,6 +1496,7 @@ macro_rules! component {
             $(renames { $($rnfrom:ident : $rnto:ident),* $(,)? })?
             $(rule: $drule:path)? $(,)?
         })?
+        $(read_once { $($roty:ident),* $(,)? })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
         $(actions { $($actname:ident : $actfn:path $([$actev:ident])?),* $(,)? })?
         $(params { $($param:ident),* $(,)? })?
@@ -1485,6 +1633,7 @@ macro_rules! component {
                     renames: &[$($((stringify!($rnfrom), stringify!($rnto))),*)?],
                     rule: $crate::components::define::component!(@drag_rule $($drule)?),
                 }))?
+                $(.read_once(&[$($crate::components::ComponentType::$roty),*]))?
                 .attributes(ATTRS)
                 $(.actions(&[$($crate::components::ActionDecl {
                     name: stringify!($actname),
@@ -1507,7 +1656,9 @@ macro_rules! component {
                 $(.owner($crate::components::ComponentType::$owner))?
                 .planner($crate::components::define::component!(@planner [$($argument)?] $($pkind $(($pfn))?)?));
 
-        const PROPS: &[$crate::components::PropDef] = &$crate::components::define::props([
+        /// The table with every flag; a type with no `disabled` (ADR 0122)
+        /// leaves the last out.
+        const PROPS_WITH_DISABLED: &[$crate::components::PropDef] = &$crate::components::define::props([
             $(
                 $crate::components::define::component!(@prop $kind $pname $(($($karg)*))?)
                     $($(.$opt($(stringify!($oval))?))*)?,
@@ -1519,7 +1670,17 @@ macro_rules! component {
             // The flags that hold it, which every type has (ADR 0087).
             $crate::components::define::HOLD_FLAGS[0],
             $crate::components::define::HOLD_FLAGS[1],
+            $crate::components::define::HOLD_FLAGS[2],
         ]);
+        const PROPS: &[$crate::components::PropDef] =
+            if $crate::components::define::definition(&[], &[])
+                $($(.$flag())*)?
+                .has_disabled()
+            {
+                PROPS_WITH_DISABLED
+            } else {
+                PROPS_WITH_DISABLED.split_at(PROPS_WITH_DISABLED.len() - 1).0
+            };
 
         $(
             /// The parameters this type's planner introduces that no
@@ -1552,7 +1713,7 @@ macro_rules! component {
             /// The props in table order, then the flags that hold the
             /// element absent, for the compile to plan (ADR 0087).
             pub(crate) fn into_vec(self) -> Vec<T> {
-                vec![
+                let mut v = vec![
                     $(self.$pname,)*
                     $(
                         $crate::components::define::component!(@with $anch self.anchorX),
@@ -1560,14 +1721,19 @@ macro_rules! component {
                     )?
                     T::absent(),
                     T::absent(),
-                ]
+                ];
+                if PROPS.len() > v.len() {
+                    v.push(T::absent());
+                }
+                v
             }
         }
 
         /// The table's declared props, without the hold flags every table
         /// ends with (ADR 0087), which no planner writes.
         #[allow(dead_code)]
-        const PROPS_LEN: usize = PROPS.len() - $crate::components::define::HOLD_FLAGS.len();
+        const PROPS_LEN: usize =
+            PROPS_WITH_DISABLED.len() - $crate::components::define::HOLD_FLAGS.len();
 
         /// The props in table order, with no allocation.
         impl<T> IntoIterator for Props<T> {
@@ -1667,6 +1833,12 @@ macro_rules! component {
         $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
     };
     (@planned [$($acc:ident)*] choice $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
+    };
+    (@planned [$($acc:ident)*] echo $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
+    };
+    (@planned [$($acc:ident)*] echo_choice $name:ident $($rest:ident)*) => {
         $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
     };
     (@planned [$($acc:ident)*] list_len $name:ident $($rest:ident)*) => {
@@ -2164,6 +2336,12 @@ macro_rules! component {
     (@prop choice $name:ident ($choices:expr)) => {
         $crate::components::define::choice(stringify!($name), $choices)
     };
+    (@prop echo $name:ident ($default:expr)) => {
+        $crate::components::define::echo(stringify!($name), $default)
+    };
+    (@prop echo_choice $name:ident ($choices:expr)) => {
+        $crate::components::define::echo_choice(stringify!($name), $choices)
+    };
     (@prop anchor $name:ident ($coord:expr)) => {
         $crate::components::define::anchor(stringify!($name), $coord)
     };
@@ -2200,7 +2378,7 @@ macro_rules! component {
     (@prop $other:ident $name:ident $($rest:tt)*) => {
         compile_error!(concat!(
             "component!: prop `", stringify!($name), "` has source `", stringify!($other),
-            "`; a source is by_planner, children, attr(default), attr_or(other), choice(choices), computed(op, [args]), aggregate(op, collection), anchor(coord) or list_len"
+            "`; a source is by_planner, children, attr(default), attr_or(other), choice(choices), echo(default), computed(op, [args]), aggregate(op, collection), anchor(coord) or list_len"
         ))
     };
 }

@@ -74,12 +74,6 @@ fn choice_index(a: f64, n: f64) -> f64 {
     }
 }
 
-/// What `choice_index` gives over `a` and `n`: an `a` from 1 to `n`, or
-/// the missing value, which no span holds.
-fn choice_index_range(_a: Range, _n: Range) -> Range {
-    Range::Top
-}
-
 /// `a` rounded by `f` (`floor` or `ceil`), except that a value within a
 /// relative 1e-15 of an integer is that integer, as the current core's
 /// `<floor>` and `<ceil>` take it, so roundoff does not drop a whole unit.
@@ -200,6 +194,15 @@ fn abs_range(a: Range) -> Range {
 /// The input an inverse writes: every scalar operator writes its first.
 const A: usize = 0;
 
+/// Draw `a` drawn again `b` times: `a` for `b` 0 (or no whole number), else
+/// a value of `a`'s stream (`draw_stream`) at a place no sample reaches.
+fn reseed(a: f64, b: f64) -> f64 {
+    if !(b.is_finite() && b >= 1.0) || !a.is_finite() {
+        return a;
+    }
+    super::vector::draw_stream(a, (1usize << 30).wrapping_add(b as usize))
+}
+
 scalar_ops! {
     // A request through an operator whose other input is not a finite
     // number (an emptied input) is dropped: no value of `a` gives it, and
@@ -290,7 +293,6 @@ scalar_ops! {
         missing: reads,
         eval: choice_index(a, n),
         projection |d| Some((A, choice_index(d, n))),
-        range: choice_index_range(a, n),
     }
     /// `a` unless it is NaN, then `b`: `valueOnNaN`. A NaN ask has no
     /// inverse: it would be asking for the fallback.
@@ -351,10 +353,12 @@ scalar_ops! {
         drops,
         range: Range::UNIT,
     }
-    /// Equal within a relative error of `EQ_TOL`.
+    /// Equal within a relative error of `EQ_TOL`; an infinity equals only
+    /// itself (the error scaled by it would take in every number).
     Eq(a, b) {
         missing: reads,
-        eval: bit(a == b || (a - b).abs() <= EQ_TOL * a.abs().max(b.abs())),
+        eval: bit(a == b
+            || (a.is_finite() && b.is_finite() && (a - b).abs() <= EQ_TOL * a.abs().max(b.abs()))),
         drops,
         range: Range::UNIT,
     }
@@ -371,7 +375,9 @@ scalar_ops! {
         // `not ＿` is true (VALUES-1.3).
         missing: reads,
         eval: bit(!holds(a)),
-        drops,
+        // Its operand is the negation of what is asked (#3208): `not $b`
+        // runs backward.
+        exact |d| (!d.is_nan()).then(|| (A, bit(!holds(d)))),
         range: Range::UNIT,
     }
     /// `|a|`. An ask below zero, which no input gives, writes 0, the
@@ -415,6 +421,13 @@ scalar_ops! {
     SmallToZero(a, b) {
         eval: small_to_zero(a, b),
         projection |d| (!d.is_nan()).then(|| (A, small_to_zero(d, b))),
+    }
+    /// A sampler's draw `a` drawn again `b` times (`resample`, #3011): `a`
+    /// itself for no redraw, else a value in [0, 1) the stream of `a`
+    /// gives far past any sample it draws. A request cannot change it.
+    Reseed(a, b) {
+        eval: reseed(a, b),
+        drops,
     }
     /// `a mod b` (`modulo`). A request cannot change it.
     Mod(a, b) {
@@ -527,6 +540,14 @@ scalar_ops! {
     }
 }
 
+/// The values of cells `operands` into the start of `inp`.
+#[inline(always)]
+fn gather(cells: &[f64], operands: &[CellIdx], inp: &mut [f64]) {
+    for (slot, &c) in inp.iter_mut().zip(operands) {
+        *slot = cells[c.index()];
+    }
+}
+
 impl Op {
     /// Number of output cells (1 for every scalar operator).
     #[inline(always)]
@@ -545,15 +566,19 @@ impl Op {
             unreachable!()
         };
         let v = vecs[v.index()];
-        let mut inp = [0.0f64; crate::program::MAX_VEC_IN];
         let n_in = n_in as usize;
-        for (k, &c) in operands[start.index()..start.index() + n_in]
-            .iter()
-            .enumerate()
-        {
-            inp[k] = cells[c.index()];
+        let operands = &operands[start.index()..start.index() + n_in];
+        // Most read at most `MAX_VEC_IN`; a point's constraints to many
+        // points read more, gathered into a wider buffer.
+        if n_in <= crate::limits::MAX_VEC_IN {
+            let mut inp = [0.0f64; crate::limits::MAX_VEC_IN];
+            gather(cells, operands, &mut inp);
+            v.eval(&inp[..n_in], out);
+        } else {
+            let mut inp = [0.0f64; crate::limits::MAX_WIDE_VEC_IN];
+            gather(cells, operands, &mut inp);
+            v.eval(&inp[..n_in], out);
         }
-        v.eval(&inp[..n_in], out);
     }
 
     /// Range into [`Program::operands`](crate::program::Program::operands) of inputs kept there (vector and

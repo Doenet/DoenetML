@@ -75,14 +75,6 @@ expect:
         b: { marker: a. }
         c: { marker: i. }
         d: { marker: A. }
-expectedFailures:
-    cells:
-        ref: "#4126"
-        reason: "every level is numbered 1."
-        fails:
-            - "after the load: renders b: marker"
-            - "after the load: renders c: marker"
-            - "after the load: renders d: marker"
 ```
 
 ```yaml case
@@ -102,11 +94,8 @@ expectedFailures:
         ref: "#4123"
         reason: "marker is ignored, and level is refused with an error: every list is numbered 1."
         fails:
-            - "after the load: shows"
             - "after the load: renders d: marker"
             - "after the load: renders l2: marker"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<ol level=\"2\"><li name=\"l2\">x</li></ol>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<ol level=\"6\"><li name=\"l6\">x</li></ol>"'
 ```
 
 ```yaml case
@@ -119,13 +108,6 @@ expect:
     renders:
         p: { marker: a. }
         u: { marker: "◦" }
-expectedFailures:
-    cells:
-        ref: "#4126"
-        reason: "every list is marked as at the first level"
-        fails:
-            - "after the load: renders p: marker"
-            - "after the load: renders u: marker"
 ```
 
 ```yaml case
@@ -135,12 +117,6 @@ expect:
     shows: a c
     renders:
         c: { marker: "2." }
-expectedFailures:
-    cells:
-        ref: "#4126"
-        reason: "the hidden item keeps its place: c is 3."
-        fails:
-            - "after the load: renders c: marker"
 ```
 
 ```yaml case
@@ -152,14 +128,6 @@ expect:
         a: { marker: "1." }
         r[1].i: { marker: "2." }
         r[2].i: { marker: "3." }
-expectedFailures:
-    cells:
-        ref: "#4126"
-        reason: "commas between the repeat's items, each marked •"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders r[1].i: marker"
-            - "after the load: renders r[2].i: marker"
 ```
 
 ## Content
