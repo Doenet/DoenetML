@@ -468,10 +468,9 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
     cells:
         ref: "#2987"
-        reason: "the bridge reads what is typed into an input bound to a number with Number(), so 3/4 is dropped (bridge/actions.ts mathInput updateValue); the core takes 0.75 on its value"
+        reason: "an entry written to a number's value is not restored by a reload: the number shows its valueOnNaN again"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
+            - "after a save and reload: <document> (the document's child 1)'s child 1 is"
 ```
 
 ```yaml case
@@ -486,14 +485,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#2987, #3821"
-        reason: "the bridge reads what is typed into an input bound to a number with Number(), so 3/4 is dropped (bridge/actions.ts mathInput updateValue)"
+        reason: "an entry written to an empty number's value is not restored by a reload: the number shows its valueOnNaN again"
         fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): mn shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): mo shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 3 (typeMath): mi shows"
+            - "after a save and reload: <p> (<document> (the document's child 1)'s child 1)'s child 5 is"
 ```
 
 ```yaml case
