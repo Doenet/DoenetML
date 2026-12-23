@@ -66,6 +66,7 @@ const BLANK: PropDef = PropDef {
     span_when: None,
     infinite: false,
     private: false,
+    unnamed: false,
     derived: false,
     expr: None,
     choices: None,
@@ -321,6 +322,12 @@ impl Prop {
     /// ([`PropDef::private`]).
     pub(super) const fn private(mut self) -> Self {
         self.def.private = true;
+        self
+    }
+    /// An attribute the core reads by name, which no reference names
+    /// ([`PropDef::unnamed`]).
+    pub(super) const fn unnamed(mut self) -> Self {
+        self.def.unnamed = true;
         self
     }
     /// A value derived from the other props, planned only in a document
@@ -850,6 +857,12 @@ impl ComponentDef {
     /// ([`super::Flags::source_content`]).
     pub(super) const fn source_content(mut self) -> Self {
         self.flags.source_content = true;
+        self
+    }
+    /// It and its descendants would tell the order they were written in
+    /// ([`super::Flags::hides_authored_order`]).
+    pub(super) const fn hides_authored_order(mut self) -> Self {
+        self.flags.hides_authored_order = true;
         self
     }
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).

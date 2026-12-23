@@ -57,6 +57,10 @@ component! {
         values: number of Math, entries: children,
         rendered: true,
     }
+    alternate_names {
+        // Its count, as a collection's is named (LISTS-2.3).
+        numItems: numComponents,
+    }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
     attributes {

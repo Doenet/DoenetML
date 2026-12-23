@@ -918,6 +918,43 @@ impl<'a> SourceReader<'a> {
             }
             if i > 0 {
                 let name = d.strings.get(names[i]);
+                // `$r[1].fixed`, `$s[1].numItems`: after an index, a name
+                // that names nothing there is a property of the item, when
+                // the item is one component (LISTS-2.3).
+                match at {
+                    At::Iteration
+                        if self.child_named(cur_t, ROOT_SCOPE, names[i])?.is_none()
+                            && let Some(x) = self.one_elem(cur_t)
+                            && names_prop(
+                                self.outlined(cur_t).elems[x.index()].component_type,
+                                name,
+                            ) =>
+                    {
+                        steps.push(Step::Elem(x));
+                        at = At::Elem(x);
+                    }
+                    At::SelectPick(cid)
+                        if self.iface_step(cid, name, display).is_err()
+                            && let def = self.choice(cid)
+                            && !def.branches.is_empty()
+                            && def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                            && self
+                                .branches_type(&def.branches)
+                                // Read through the choice's interface, which
+                                // carries only a type it can copy.
+                                .is_some_and(|ty| {
+                                    names_prop(ty, name) && ty.copyable() && !ty.symbolic()
+                                }) =>
+                    {
+                        let b = def.branches[0];
+                        let x = self.one_elem(b).expect("each option holds one");
+                        steps.push(Step::Iface(cid, Box::new([])));
+                        cur_t = b;
+                        at = At::Elem(x);
+                        after_iface = true;
+                    }
+                    _ => {}
+                }
                 // What follows an element's name is read from its type,
                 // body or children, as outlining made them.
                 if let At::Elem(e) = at
@@ -1572,6 +1609,13 @@ impl<'a> SourceReader<'a> {
                                 component_type.canonical_prop(name) != "numItems"
                                     || !self.selects_one(cur_t, e)
                             });
+                            // An attribute the core reads is no property
+                            // (LISTS-2.3).
+                            let sel = sel.filter(|_| {
+                                component_type
+                                    .prop_index(component_type.canonical_prop(name))
+                                    .is_none_or(|i| !component_type.prop_defs()[i].unnamed)
+                            });
                             // A list's text and its older count name are no
                             // props of it (LISTS-2.3).
                             let sel = sel.filter(|_| {
@@ -2199,6 +2243,11 @@ impl<'a> SourceReader<'a> {
     }
 }
 
+/// Whether `name`, in any spelling the type takes, is a prop of `ty`.
+fn names_prop(ty: ComponentType, name: &str) -> bool {
+    ty.resolve_prop(ty.canonical_prop(name)).is_some()
+}
+
 /// Where a reference path stands while `plan_ref` walks it.
 #[derive(Clone, Copy)]
 enum At {
@@ -2661,6 +2710,7 @@ fn is_names_nothing(e: &Error) -> bool {
             | Error::AmbiguousName(_)
             | Error::NotInInterface { .. }
             | Error::UnknownProp { .. }
+            | Error::CollectionHasNoProp { .. }
             | Error::NotIndexable(_)
             | Error::PathTooDeep(_)
             | Error::NameMissingInBranch { .. }

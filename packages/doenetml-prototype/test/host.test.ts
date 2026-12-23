@@ -12,7 +12,9 @@
 import "../src/index";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+    flushPendingStateReport,
     listenForFlushState,
+    listenForPageHide,
     reportScoreAndState,
     requestSolutionView,
     sendEvent,
@@ -25,6 +27,7 @@ import { _coreReducerActions } from "../src/state/redux-slices/core";
 import { defaultFlags } from "../src/DoenetML";
 import { dastActions } from "../src/state/redux-slices/dast";
 import { doenetGlobalConfig } from "../src/global-config";
+import { terminateWorker } from "../src/state/instance";
 
 const HOST: HostSettings = {
     activityId: "act",
@@ -84,6 +87,118 @@ describe("the prototype's host API", () => {
         expect(posted.messages[1].hadState).toBe(false);
         stop();
         posted.stop();
+    });
+
+    it("hands the host what the throttle holds back when the page hides, at once and once (#1726)", () => {
+        const stop = listenForPageHide(store.instance);
+        const posted = postedMessages();
+        const heard: any[] = [];
+        const listener = (e: MessageEvent) => heard.push(e);
+        window.addEventListener("message", listener);
+
+        // Nothing held back: nothing to hand over.
+        window.dispatchEvent(new Event("pagehide"));
+        expect(heard).toHaveLength(0);
+
+        store.instance.pendingStateReport = { score: 0.5, state: { s: 1 } };
+        window.dispatchEvent(new Event("pagehide"));
+        // Delivered as the event was dispatched, not queued: a page being
+        // unloaded never runs a queued task.
+        expect(heard).toHaveLength(1);
+        expect(heard[0].data).toMatchObject({
+            subject: "SPLICE.reportScoreAndState",
+            score: 0.5,
+            state: { s: 1 },
+            activity_id: "act",
+            doc_id: "doc",
+        });
+        expect(heard[0].origin).toBe(window.location.origin);
+        expect(heard[0].source).toBe(window);
+        expect(posted.messages).toHaveLength(0);
+        expect(store.instance.pendingStateReport).toBeUndefined();
+
+        // A hidden page hands it over too, and an ordinary unload's second
+        // event finds nothing left.
+        store.instance.pendingStateReport = { score: 1, state: { s: 2 } };
+        const visibility = vi
+            .spyOn(document, "visibilityState", "get")
+            .mockReturnValue("hidden");
+        document.dispatchEvent(new Event("visibilitychange"));
+        window.dispatchEvent(new Event("pagehide"));
+        expect(heard.map((e) => e.data.state)).toEqual([{ s: 1 }, { s: 2 }]);
+        visibility.mockRestore();
+
+        stop();
+        store.instance.pendingStateReport = { score: 1, state: { s: 3 } };
+        window.dispatchEvent(new Event("pagehide"));
+        expect(heard).toHaveLength(2);
+        window.removeEventListener("message", listener);
+        posted.stop();
+    });
+
+    it("hands a host's callback what the throttle holds back", () => {
+        const callback = vi.fn();
+        store.instance.host = {
+            ...HOST,
+            reportScoreAndStateCallback: callback,
+        };
+        store.instance.pendingStateReport = { score: 0.5, state: { s: 1 } };
+        flushPendingStateReport(store.instance);
+        flushPendingStateReport(store.instance);
+        expect(callback).toHaveBeenCalledTimes(1);
+        expect(callback).toHaveBeenCalledWith({
+            score: 0.5,
+            state: { s: 1 },
+            activityId: "act",
+            docId: "doc",
+        });
+    });
+
+    it("hands the host what the throttle holds back when the worker doesn't end in time", async () => {
+        vi.useFakeTimers();
+        const callback = vi.fn();
+        store.instance.host = {
+            ...HOST,
+            reportScoreAndStateCallback: callback,
+        };
+        const end = vi.fn();
+        store.instance.worker = {
+            terminate: () => new Promise(() => {}),
+        } as any;
+        store.instance.terminate = end;
+        store.instance.pendingStateReport = { score: 0, state: { s: 1 } };
+        const ended = terminateWorker(store.instance);
+        await vi.runAllTimersAsync();
+        await ended;
+        expect(end).toHaveBeenCalled();
+        expect(callback).toHaveBeenCalledTimes(1);
+        vi.useRealTimers();
+    });
+
+    it("keeps the worker's mirror of what its throttle holds back, which its next report takes away", async () => {
+        const reporters: Record<string, (r: any) => void> = {};
+        store.instance.worker = {
+            initialize: vi.fn(async () => {}),
+            setStateReporter: vi.fn((r) => (reporters.report = r)),
+            setPendingStateReporter: vi.fn((r) => (reporters.pending = r)),
+            setEventSender: vi.fn(),
+            setSolutionViewRequester: vi.fn(),
+        } as any;
+        const callback = vi.fn();
+        store.instance.host = {
+            ...HOST,
+            reportScoreAndStateCallback: callback,
+        };
+        await store.dispatch(coreThunks.setFlags({ flags: defaultFlags }));
+
+        reporters.pending({ score: 0, state: { s: 1 } });
+        expect(callback).not.toHaveBeenCalled();
+        expect(store.instance.pendingStateReport?.state).toMatchObject({
+            s: 1,
+        });
+        reporters.report({ score: 0, state: { s: 2 } });
+        expect(callback).toHaveBeenCalledTimes(1);
+        expect(store.instance.pendingStateReport).toBeUndefined();
     });
 
     it("hands a report to reportScoreAndStateCallback, with the attempt's ids", () => {

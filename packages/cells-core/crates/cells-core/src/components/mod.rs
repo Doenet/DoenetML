@@ -395,6 +395,7 @@ component_types! {
     /// A `<sequence type="letters">` whose count follows a value: its
     /// items texts (ADR 0074).
     StructuralLetterSequence => values::structural_sequence::LETTERS,
+    StructuralMathSequence => values::structural_sequence::MATHS,
     /// `<label>`: a component's label, with its text as a value (ADR
     /// 0024, ADR 0075).
     Label => containers::label::DEFINITION,

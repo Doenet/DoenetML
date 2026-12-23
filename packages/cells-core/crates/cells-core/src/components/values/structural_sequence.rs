@@ -46,6 +46,10 @@ component! {
         // 1 when a sequence of letters shows them in lower case (ADR 0074).
         lowercase: by_planner,
     }
+    alternate_names {
+        // Its count, as a collection's is named (LISTS-2.3, #3003).
+        numItems: numComponents,
+    }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
     attributes {
@@ -85,9 +89,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     let kind = SeqKind::of(attrs.r#type.as_deref());
     if kind == SeqKind::Math {
-        return Err(Error::Unsupported(
-            "<sequence type=\"math\"> whose count follows a value: only numbers and letters".into(),
-        ));
+        return plan_maths(ctx, attrs);
     }
     let letters = kind == SeqKind::Letters;
     let mut wiring = ElemWiring::of(ctx.component_type());
@@ -305,6 +307,72 @@ fn letters_of(ctx: &PlanCtx<'_, '_>, attrs: &Attrs) -> Result<super::typed_seque
         length,
         exclude: Vec::new(),
     })
+}
+
+/// A math sequence whose length follows a value (CORE-REQUESTS row 96):
+/// `from` and `step` math written (1 by default), `length` any number, its
+/// count; each item `from + (k - 1) step` ([`SymKind::SequenceTerm`]).
+/// `to`, which would count it by dividing expressions, and `exclude` are
+/// refused.
+fn plan_maths(ctx: &mut PlanCtx<'_, '_>, attrs: Attrs) -> Result<ElemWiring> {
+    if attrs.to.is_some() || !attrs.exclude.is_empty() || attrs.length.is_none() {
+        return Err(Error::Unsupported(
+            "<sequence type=\"math\"> whose count follows a value with a `to` or an `exclude`, or no `length`"
+                .into(),
+        ));
+    }
+    let mut wiring = ElemWiring::of(ctx.component_type());
+    let math = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &str| -> Result<Wire> {
+        if let Some(nodes) = ctx.written_attr_nodes(name) {
+            let mt = ctx.math_text(&nodes)?;
+            let id = ctx.sym_math(&nodes, &mt)?;
+            return Ok(Wire::from(Source::sym_expr(id, crate::program::Post::None)));
+        }
+        let one = crate::sym::Tree::Num(1.0);
+        Ok(Wire::own(super::typed_sequence::math_port(wiring, one)))
+    };
+    let from = math(ctx, &mut wiring, "from")?;
+    let step = math(ctx, &mut wiring, "step")?;
+    let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
+    let length = attrs.length.expect("a length, checked above");
+    wiring.set_planned(Planned {
+        from,
+        step,
+        length: Wire::from(length.clone()),
+        exclude1: Wire::absent(),
+        exclude2: Wire::absent(),
+        exclude3: Wire::absent(),
+        exclude4: Wire::absent(),
+        exclude5: Wire::absent(),
+        exclude6: Wire::absent(),
+        exclude7: Wire::absent(),
+        exclude8: Wire::absent(),
+        exclude9: Wire::absent(),
+        exclude10: Wire::absent(),
+        numComponents: Wire::from(length),
+        hide,
+        lowercase: Wire::constant(1.0),
+    });
+    Ok(wiring)
+}
+
+/// The structural sequence of maths: its item a math value, term `k` of
+/// the sequence ([`plan_maths`]).
+pub(crate) const MATHS: ComponentDef = DEFINITION.item(ItemDecl {
+    ty: ComponentType::MathValue,
+    wire: math_item,
+});
+
+/// Entry `k` of a math sequence: `from + (k - 1) step`.
+fn math_item(ctx: &mut ItemCtx<'_>) -> Vec<(Port, Wire)> {
+    let at = Props::PORTS;
+    let args = vec![ctx.index(), ctx.owner(at.from), ctx.owner(at.step)];
+    let value = ctx.computed(OpSpec::Sym(SymKind::SequenceTerm), args);
+    super::math_value::Planned {
+        value: Wire::own(value),
+    }
+    .into_iter()
+    .collect()
 }
 
 /// The structural sequence of letters (ADR 0074): the same parameters and

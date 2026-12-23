@@ -2,9 +2,8 @@
 //! the shortest reference to it from the document, from the core's own
 //! name resolution, as the JavaScript core's `getRendererId` gives it;
 //! `_id_<n>` without one, kept across a rebuild; none for a withheld
-//! element, which does not count when a name is unique. (An opaque id for
-//! a component that hides its authored order is checked in `view/ids.rs`:
-//! no type hides it yet.)
+//! element, which does not count when a name is unique; an opaque id for
+//! a component inside one that hides its authored order (a `<matching>`).
 
 use std::collections::HashMap;
 
@@ -169,4 +168,28 @@ fn an_instance_keeps_its_id_when_its_repeat_has_one_iteration() {
     .unwrap();
     let (_, root) = view(&doc, DisplayFlags::default());
     assert_eq!(html_ids_of(&root, "math"), ["r:1"]);
+}
+
+/// What a matching's items hold has an opaque id, not one counted in the
+/// order written (`m:2:1`), which would tell which premise and response
+/// were written together (CORE-REQUESTS row 104); the matching keeps its
+/// name.
+#[test]
+fn a_matchings_items_have_opaque_ids() {
+    let doc = load(
+        r#"<matching name="m">
+<match><premise><p>one</p></premise><response><p>uno</p></response></match>
+<match><premise><p>two</p></premise><response><p>dos</p></response></match>
+</matching>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(html_id(&doc, &v, &root, "m").as_deref(), Some("m"));
+    let ids = html_ids_of(&root, "p");
+    assert_eq!(ids.len(), 4, "{ids:?}");
+    assert!(
+        ids.iter()
+            .all(|id| id.starts_with("_oid_") && id.len() == 17),
+        "{ids:?}"
+    );
 }
