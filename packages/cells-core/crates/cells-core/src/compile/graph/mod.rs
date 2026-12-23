@@ -1368,11 +1368,31 @@ impl<'c> Stamp<'c> {
                 }
             },
             Source::Flow(flow) => match flow {
-                Flow::Alias(arg) => Def::Alias(self.arg(t, e, pi, from, *arg)),
+                Flow::Alias(arg) => {
+                    let target = self.arg(t, e, pi, from, *arg);
+                    // A number port that names a math (an untyped list's
+                    // entry, through a point's coordinate) holds its value,
+                    // not its handle.
+                    if matches!(arg, Arg::Ref(..))
+                        && self.port_type(t, e, pi) == PortType::Num
+                        && self.value_type(target) == PortType::Math
+                    {
+                        Def::op(GraphOp::Spec(OpSpec::Sym(SymKind::Evaluate)), vec![target])
+                    } else {
+                        Def::Alias(target)
+                    }
+                }
                 Flow::Op(spec, args) => {
                     let mut inputs = Vec::with_capacity(args.len());
+                    // An operator over numbers reads a math as the number it
+                    // evaluates to, as the build wires it.
+                    let numeric =
+                        !matches!(**spec, OpSpec::Sym(_) | OpSpec::Vec(_) | OpSpec::Shown);
                     for &a in args {
-                        let input = self.arg(t, e, pi, from, a);
+                        let mut input = self.arg(t, e, pi, from, a);
+                        if numeric && self.value_type(input) == PortType::Math {
+                            input = self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![input]);
+                        }
                         // A reference read by an operator is a number: text
                         // compares only through the planned `Eq` of own ports.
                         if let Arg::Ref(p, _) = a

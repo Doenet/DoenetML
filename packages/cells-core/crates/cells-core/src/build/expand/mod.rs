@@ -2466,12 +2466,38 @@ impl<'c> Builder<'c> {
             },
             Source::Flow(flow) => match flow {
                 Flow::Alias(arg) => {
-                    BuiltSource::Alias(self.arg_slot(*arg, comp, inst.scope, component_type, pi)?)
+                    let target = self.arg_slot(*arg, comp, inst.scope, component_type, pi)?;
+                    // A math a number port names by reference (a `<number>`
+                    // reading a point's coordinate that holds an untyped
+                    // list's entry): the number it evaluates to, never its
+                    // handle read as a number (the type pass keeps the
+                    // port a number).
+                    if matches!(arg, Arg::Ref(..))
+                        && self.value_type(self.slot(comp, pi)) == ValueType::Number
+                        && self.value_type(target) == ValueType::Math
+                    {
+                        BuiltSource::Alias(self.op_slot(
+                            OpSpec::Sym(SymKind::Evaluate),
+                            &[target],
+                            inst.scope,
+                        ))
+                    } else {
+                        BuiltSource::Alias(target)
+                    }
                 }
                 Flow::Op(spec, args) => {
                     let start = OpInputIdx::from_index(self.op_inputs.len());
+                    // An operator over numbers reads a math as the number it
+                    // evaluates to (a circle's radius from an untyped
+                    // list's entry), never its handle.
+                    let numeric =
+                        !matches!(**spec, OpSpec::Sym(_) | OpSpec::Vec(_) | OpSpec::Shown);
                     for &a in args {
-                        let slot = self.arg_slot(a, comp, inst.scope, component_type, pi)?;
+                        let mut slot = self.arg_slot(a, comp, inst.scope, component_type, pi)?;
+                        if numeric && self.value_type(slot) == ValueType::Math {
+                            slot =
+                                self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[slot], inst.scope);
+                        }
                         // A reference read by an operator is a number: text
                         // compares only through the planned `Eq` of own slots.
                         if let Arg::Ref(p, _) = a
