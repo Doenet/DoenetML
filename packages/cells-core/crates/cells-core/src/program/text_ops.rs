@@ -319,63 +319,6 @@ pub fn preserved(found: &str, replacement: &str) -> String {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn splits_as_javascript() {
-        assert_eq!(split("abc,def ghi", SplitBy::Letter).len(), 11);
-        assert_eq!(split("abc,def ghi", SplitBy::Word), ["abc,def", "ghi"]);
-        assert_eq!(split("abc,def ghi", SplitBy::Comma), ["abc", "def ghi"]);
-        assert_eq!(split("a , b,", SplitBy::Comma), ["a", "b", ""]);
-        assert_eq!(split(" a  b", SplitBy::Word), ["", "a", "b"]);
-        assert_eq!(split("", SplitBy::Word), [""]);
-        assert!(split("", SplitBy::Letter).is_empty());
-    }
-
-    #[test]
-    fn characters_are_what_a_reader_sees() {
-        assert_eq!(graphemes("👍🏽a"), ["👍🏽", "a"]);
-        assert_eq!(graphemes("e\u{301}!"), ["e\u{301}", "!"]);
-        assert_eq!(
-            graphemes("👨\u{200d}👩\u{200d}👧x"),
-            ["👨\u{200d}👩\u{200d}👧", "x"]
-        );
-        assert_eq!(graphemes("🇫🇷🇩🇪"), ["🇫🇷", "🇩🇪"]);
-        assert_eq!(graphemes("Hello there").len(), 11);
-        assert!(graphemes("").is_empty());
-    }
-
-    #[test]
-    fn replaces_as_substitute() {
-        let o = |match_case, whole_word, preserve_case| ReplaceOpts {
-            match_case,
-            whole_word,
-            preserve_case,
-        };
-        let text = "Big banana BerAtes brown bErry.";
-        assert_eq!(
-            replace(text, "Be", "cHe", o(false, false, false)),
-            "Big banana cHerAtes brown cHerry."
-        );
-        assert_eq!(
-            replace(text, "Be", "cHe", o(true, false, false)),
-            "Big banana cHerAtes brown bErry."
-        );
-        assert_eq!(
-            replace(text, "Be", "cHe", o(false, false, true)),
-            "Big banana CHerAtes brown cHerry."
-        );
-        assert_eq!(
-            replace("a cat concat", "cat", "dog", o(false, true, false)),
-            "a dog concat"
-        );
-        assert_eq!(replace("ab", "", "-", o(false, false, false)), "-a-b-");
-        assert_eq!(replace("ab", "a", "[$&]", o(false, false, false)), "[a]b");
-    }
-}
-
 /// A size as a number and its unit, `px`, `%` or `em`: a bare number is
 /// pixels, and `in`, `cm`, `mm` and `pt` are converted to pixels at CSS's
 /// ratios. None for one that can't be read or is negative.
@@ -439,4 +382,61 @@ pub fn normal_size(text: &str, percent: bool) -> Option<String> {
         }
     }
     Some(format!("{}{unit}", size_number_text(v)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_as_javascript() {
+        assert_eq!(split("abc,def ghi", SplitBy::Letter).len(), 11);
+        assert_eq!(split("abc,def ghi", SplitBy::Word), ["abc,def", "ghi"]);
+        assert_eq!(split("abc,def ghi", SplitBy::Comma), ["abc", "def ghi"]);
+        assert_eq!(split("a , b,", SplitBy::Comma), ["a", "b", ""]);
+        assert_eq!(split(" a  b", SplitBy::Word), ["", "a", "b"]);
+        assert_eq!(split("", SplitBy::Word), [""]);
+        assert!(split("", SplitBy::Letter).is_empty());
+    }
+
+    #[test]
+    fn characters_are_what_a_reader_sees() {
+        assert_eq!(graphemes("👍🏽a"), ["👍🏽", "a"]);
+        assert_eq!(graphemes("e\u{301}!"), ["e\u{301}", "!"]);
+        assert_eq!(
+            graphemes("👨\u{200d}👩\u{200d}👧x"),
+            ["👨\u{200d}👩\u{200d}👧", "x"]
+        );
+        assert_eq!(graphemes("🇫🇷🇩🇪"), ["🇫🇷", "🇩🇪"]);
+        assert_eq!(graphemes("Hello there").len(), 11);
+        assert!(graphemes("").is_empty());
+    }
+
+    #[test]
+    fn replaces_as_substitute() {
+        let o = |match_case, whole_word, preserve_case| ReplaceOpts {
+            match_case,
+            whole_word,
+            preserve_case,
+        };
+        let text = "Big banana BerAtes brown bErry.";
+        assert_eq!(
+            replace(text, "Be", "cHe", o(false, false, false)),
+            "Big banana cHerAtes brown cHerry."
+        );
+        assert_eq!(
+            replace(text, "Be", "cHe", o(true, false, false)),
+            "Big banana cHerAtes brown bErry."
+        );
+        assert_eq!(
+            replace(text, "Be", "cHe", o(false, false, true)),
+            "Big banana CHerAtes brown cHerry."
+        );
+        assert_eq!(
+            replace("a cat concat", "cat", "dog", o(false, true, false)),
+            "a dog concat"
+        );
+        assert_eq!(replace("ab", "", "-", o(false, false, false)), "-a-b-");
+        assert_eq!(replace("ab", "a", "[$&]", o(false, false, false)), "[a]b");
+    }
 }
