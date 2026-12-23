@@ -3714,13 +3714,6 @@ steps:
           renders:
               B: { coords: [4, 4] }
               w: { tail: [2, 2], head: [4, 4] }
-expectedFailures:
-    cells:
-        ref: "#2870"
-        reason: "the core API takes a whole vector's drag as two changes, its tail and its head, and refuses the tail's alone (written from a fixed point) while writing the head, so the vector deforms; the core never sees the tail asked"
-        fails:
-            - "after step 1 (drag): renders B: coords is"
-            - "after step 1 (drag): renders v: head is"
 ```
 
 ```yaml case

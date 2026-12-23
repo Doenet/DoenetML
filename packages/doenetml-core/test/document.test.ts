@@ -1206,6 +1206,24 @@ describe("points and items", () => {
         doc.dispose();
     });
 
+    it("moves no part of a whole vector when a hold keeps one (#2870)", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><point name="A" fixed>(1,2)</point><point name="B">(3,4)</point><vector name="v" tail="$A" head="$B"/></graph>`,
+        });
+        const [B, v] = ["B", "v"].map((n) => idOf(doc, n));
+        const result = doc.request([
+            { component: v, prop: "tail", value: [2, 2] },
+            { component: v, prop: "head", value: [4, 4] },
+        ]);
+        expect(result.refusedChanges.map((r) => r.prop)).toEqual([
+            "tail",
+            "head",
+        ]);
+        expect(doc.readProperties(B, ["coords"])).toEqual({ coords: [3, 4] });
+        doc.dispose();
+    });
+
     it("holds a ray's other point where it is when one point moves", () => {
         const doc = core.createDocument({ render: false });
         doc.load({

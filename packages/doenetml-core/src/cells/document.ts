@@ -524,10 +524,35 @@ export class CellsDocument implements DoenetDocument {
                 parts.set(c, (parts.get(c) ?? 0) + 1);
             }
         }
-        for (const change of changes) {
+        const writes = changes.map((change) => {
             const c = bridge._componentById.get(change.component);
             const alone = c === undefined || (parts.get(c) ?? 0) <= 1;
-            const write = this._write(bridge, change, alone);
+            return this._write(bridge, change, alone);
+        });
+        // A whole drag of a shape given as its parts (a vector's tail and
+        // head) moves all of them or none: one part a hold keeps where it
+        // is keeps the others (#2870), as the current core's move does.
+        const heldWhole = new Set<number>();
+        changes.forEach((change, i) => {
+            const write = writes[i];
+            const c = bridge._componentById.get(change.component);
+            if (
+                c !== undefined &&
+                (parts.get(c) ?? 0) > 1 &&
+                "reason" in write &&
+                (write.reason === "fixed" || write.reason === "fixLocation")
+            ) {
+                heldWhole.add(change.component);
+            }
+        });
+        for (const [i, change] of changes.entries()) {
+            let write = writes[i];
+            if (heldWhole.has(change.component) && !("reason" in write)) {
+                const c = bridge._componentById.get(change.component)!;
+                write = {
+                    reason: this._isFixed(bridge, c) ? "fixed" : "fixLocation",
+                };
+            }
             if ("act" in write) {
                 acts.push({ component: change.component, ...write.act });
                 continue;
