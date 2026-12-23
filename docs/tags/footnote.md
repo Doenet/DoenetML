@@ -26,11 +26,4 @@ expect: { shows: "Text[1] more[2]." }
 name: a footnote's text is its content
 doenetML: <p>Text<footnote name="f">Note one</footnote>.</p><p>[$f.text]</p>
 expect: { shows: "Text[1]. [Note one]" }
-expectedFailures:
-    cells:
-        ref: "#4148"
-        reason: "a footnote has no text property: an error at the reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$f.text"'
 ```
