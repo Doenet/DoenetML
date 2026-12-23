@@ -2125,7 +2125,8 @@ button (`<div>`, `<p>`, `<span>`, `<li>`, `<section>`, `<problem>`, `<group>`, â
 `<repeat>` counts too. For a reference, the order is: written on the reference, then written on its
 source, then the container the reference sits in. For the display settings of an entry of a list,
 what is written on the list comes between the reference and its source: written on the entry, then
-written on the list, then written on its source, then the container around the list (LISTS-1.5). So
+written on the list, then what its source brings (its written setting, or a tag's own digits),
+then the container around the list (LISTS-1.5). So
 in
 `<text name="t" styleNumber="2">a</text><group styleNumber="3"><text extend="$t"/></group>` the
 extend has style 2, and with no `styleNumber` on `t` it has style 3.
@@ -6106,7 +6107,8 @@ takes that value's settings: VALUES-2.1.
 `<section>` they are attributes the tag doesn't have); #4049 (a math's `splitSymbols` and
 `functionSymbols` don't apply to a text it reads); #4277 (the cells core: a list of maths doesn't
 give its display settings to its entries); #4657 and #4658 (in a list, the usual default digits win
-over what a value brings, LISTS-1.5); #4283 (both cores: an extend of a list overrides an
+over what a value brings: a tag's own digits on both cores, and its source's written setting on
+the cells core, LISTS-1.5); #4283 (both cores: an extend of a list overrides an
 entry's own display settings, LISTS-1.5).
 
 **Cases.**

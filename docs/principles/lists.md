@@ -6541,8 +6541,9 @@ expect: { shows: "0" }
 ### LISTS-1.4: a list entry stands for the component it came from
 
 **Rule.** An entry of a list, a `<collect>`, a `<sort>` or a `<shuffle>` stands for the component
-it came from: its value, its label, `fixed`, `draggable`, its display settings (unless the list
-writes its own, LISTS-1.5), its own `styleNumber` and its own `hide` (LISTS-1.5). A property of a component, such as `$line.point1`, is a value, not
+it came from: its value, its label, `fixed`, `draggable`, its display settings (a display setting
+the list writes decides over what the value brings, but not over one written on the item itself,
+LISTS-1.5), its own `styleNumber` and its own `hide` (LISTS-1.5). A property of a component, such as `$line.point1`, is a value, not
 a component, so it has no label of its own (PROPERTIES-1.1).
 
 **Examples.**
@@ -6904,7 +6905,7 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
 **Related.** LISTS-2.7, LISTS-1.4, INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2.
 
 **Status.** Known violations: #4657 (the JavaScript core: a list's usual default digits win over
-what an entry's value brings, and a `<sort>` or `<shuffle>` takes no display settings), #4658 (the
+the digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` takes no display settings), #4658 (the
 cells core: a list's usual default digits win over what an entry's value brings, an extend written
 in a list keeps its source's settings over the list's, and a sort's or shuffle's settings win over
 an item written in it), #3851 (the cells core: a collect's own settings don't fill in its entries'), #4283

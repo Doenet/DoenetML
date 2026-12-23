@@ -613,8 +613,8 @@ expect:
         - { level: 1, marks: "<answer", code: doenet-a0004 }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "for is refused on a label (an error), and an answer's own input with no name isn't reported (#4246)"
+        ref: "#4246"
+        reason: "an answer's own input with no name isn't reported"
         fails:
             - 'after the load: no accessibility level 1 at "<answer"'
 ```
