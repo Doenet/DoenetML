@@ -241,7 +241,7 @@ impl<'c> Stamp<'c> {
         }
         if plans.is_empty() {
             self.origin = Some(MathOrigin::Constant(id, post));
-            return Def::Const(None);
+            return Def::Const(Known::NONE);
         }
         let mut leaves = Vec::with_capacity(plans.len());
         let mut math = Vec::with_capacity(plans.len());
@@ -442,12 +442,12 @@ impl<'c> Stamp<'c> {
         value: Option<GraphNode>,
     ) -> Def {
         if !self.makes_blank(id) {
-            return Def::Const(Some(f64::NAN));
+            return Def::Const(Known::of(f64::NAN));
         }
         let mut plans = Vec::new();
         occurrences(&self.c.plans.arena, id, &mut plans);
         if plans.is_empty() {
-            return Def::Const(Some(f64::NAN));
+            return Def::Const(Known::of(f64::NAN));
         }
         // A blank template reads the value first; a written one (#3471)
         // only its leaves.

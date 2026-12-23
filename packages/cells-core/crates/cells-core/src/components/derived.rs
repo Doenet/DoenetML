@@ -559,6 +559,7 @@ const LAYERED_GRAPHICAL: &[ComponentType] = &[
 pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::Number,
     ComponentType::Math,
+    ComponentType::ElectronConfiguration,
     ComponentType::Evaluate,
     ComponentType::Text,
     // An input placed at an anchor in a graph (#4153).
@@ -1206,6 +1207,27 @@ pub(crate) const DERIVED: &[Derived] = &[
             ComponentType::Variance,
             ComponentType::StandardDeviation,
             ComponentType::MathInput,
+        ],
+        "functionSymbols",
+        "f, g",
+    ),
+    // The other types the current core makes maths of, which read their
+    // text with the current core's default function symbols (#2866):
+    // what is written, else `f, g`.
+    echo_words(
+        &[
+            ComponentType::ClampNumber,
+            ComponentType::WrapNumberPeriodic,
+            ComponentType::ConvertSetToList,
+            ComponentType::ExtractMath,
+            ComponentType::ArgMin,
+            ComponentType::ArgMax,
+            ComponentType::ElectronConfiguration,
+            ComponentType::Interval,
+            ComponentType::Evaluate,
+            ComponentType::PeriodicSet,
+            ComponentType::SubsetOfReals,
+            ComponentType::Matrix,
         ],
         "functionSymbols",
         "f, g",

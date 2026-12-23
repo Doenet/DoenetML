@@ -440,7 +440,9 @@ describe("references and copies", () => {
         const labels = byName(bridge.flatDast(), "textInput").map(
             (e) => (e.data as any).props.label,
         );
-        expect(labels).toEqual(["the first input", "the second"]);
+        // The name's letter case is kept, so `theSecond` is "the Second"
+        // (INHERITANCE-1.9; the JavaScript core lowercases it, #3636).
+        expect(labels).toEqual(["the first input", "the Second"]);
     });
 
     // The input an answer makes shows the answer's label; an input the

@@ -380,7 +380,7 @@ impl Share<'_> {
                 for &n in nodes.iter() {
                     match self.dast.kind(n) {
                         NodeKind::Text => text.push_str(self.dast.str(n)),
-                        NodeKind::Macro => {
+                        NodeKind::Macro | NodeKind::Element => {
                             let p = *plans.next().expect("a plan per reference");
                             text.push('\u{0}');
                             text.push_str(&self.refs.class(&self.c.refs, p).to_string());

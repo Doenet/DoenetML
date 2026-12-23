@@ -830,19 +830,37 @@ impl SourceReader<'_> {
         // spelled for the engine as the compile reads them.
         // So is text holding a group of several, read as its content
         // (PLACEMENT-1.1): more leaves than references.
-        if mt
-            .macros
-            .iter()
-            .any(|&m| self.dast.kind(m) == NodeKind::Element)
-            || plans.iter().any(|p| ar.group_refs.contains(p))
-            // A reference read as text it inlines (a group of text, #3668):
-            // not one plan per reference written.
-            || plans.len()
-                != mt
-                    .macros
-                    .iter()
-                    .filter(|&&m| self.dast.kind(m) == NodeKind::Macro)
-                    .count()
+        // Read with options, an element that is one value (a `<math>`
+        // inside) is its plan, as a reference is, in the text the engine
+        // reads with them (#3473): every macro one plan, none inlined.
+        let d = self.dast;
+        let elements_are_plans = opts.is_some()
+            && plans.len() == mt.macros.len()
+            && !plans
+                .iter()
+                .any(|p| ar.group_refs.contains(p) || ar.inlined_refs.contains(p))
+            && mt.macros.iter().all(|&m| {
+                d.kind(m) != NodeKind::Element || !(d.str(m) == "evaluate" || splices_in_math(d, m))
+            })
+            && spliced(d, &mt.nodes)
+                .iter()
+                .filter(|&&n| matches!(d.kind(n), NodeKind::Macro | NodeKind::Element))
+                .count()
+                == plans.len();
+        if !elements_are_plans
+            && (mt
+                .macros
+                .iter()
+                .any(|&m| self.dast.kind(m) == NodeKind::Element)
+                || plans.iter().any(|p| ar.group_refs.contains(p))
+                // A reference read as text it inlines (a group of text,
+                // #3668): not one plan per reference written.
+                || plans.len()
+                    != mt
+                        .macros
+                        .iter()
+                        .filter(|&&m| self.dast.kind(m) == NodeKind::Macro)
+                        .count())
         {
             if opts.is_some() {
                 return Err(Error::Unsupported(
@@ -911,9 +929,7 @@ impl SourceReader<'_> {
                 });
                 let reads = match mt.read {
                     Some(_) => {
-                        !(latex && !constant)
-                            && !numeric_call
-                            && engine.reads(&spelled, text.opts().as_deref(), constant)
+                        !numeric_call && engine.reads(&spelled, text.opts().as_deref(), constant)
                     }
                     None => constant && engine.is_written(&spelled),
                 };
