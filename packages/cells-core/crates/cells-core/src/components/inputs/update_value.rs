@@ -18,7 +18,7 @@ component! {
     /// text; hidden when something else presses it (`triggerWhen`,
     /// `triggerWith`, a click or focus on what it names, ADR 0042).
     tags: ["updateValue"],
-    flags: [warns_when_dropped, worked],
+    flags: [copyable, warns_when_dropped, worked],
     triggers { when: triggerWhen }
     props {
         // Pressing it, or its `<triggerSet>`, requests it (`trigger`).

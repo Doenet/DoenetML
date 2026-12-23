@@ -362,13 +362,6 @@ steps:
       name: n
       value: "3"
       expect: { shows: "[3] 2, 1, 1" }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case

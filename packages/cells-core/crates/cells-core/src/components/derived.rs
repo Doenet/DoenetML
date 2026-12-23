@@ -179,10 +179,21 @@ const BOOLEAN_VALUED: &[ComponentType] = &[
 const TEXT_VALUED: &[ComponentType] =
     &[ComponentType::ExtractMathOperator, ComponentType::Pluralize];
 
+/// What holds a text a reference reads in pieces (`characters`, `words`,
+/// `list`): a `<text>`, a text input, the text operators and a `<latex>`,
+/// as the current core's `Text` and its kin (#2988, #2866).
+pub(crate) const TEXT_PIECED: &[ComponentType] = &[
+    ComponentType::Text,
+    ComponentType::TextInput,
+    ComponentType::ExtractMathOperator,
+    ComponentType::Pluralize,
+    ComponentType::Latex,
+];
+
 /// The row of a text's piece prop `name` (#2988): its text, one cell.
 const fn pieces_row(name: &'static str) -> Derived {
     Derived {
-        of: &[ComponentType::Text, ComponentType::TextInput],
+        of: TEXT_PIECED,
         name,
         spec: OpSpec::Sym(SymKind::Join {
             n: 1,
@@ -510,6 +521,10 @@ pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::Math,
     ComponentType::Evaluate,
     ComponentType::Text,
+    // An input placed at an anchor in a graph (#4153).
+    ComponentType::MathInput,
+    ComponentType::TextInput,
+    ComponentType::BooleanInput,
     ComponentType::InlineMath,
     ComponentType::DisplayMath,
     ComponentType::ClampNumber,
@@ -804,6 +819,18 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(&[ComponentType::Number], "renderAsMath", "false"),
     echo_choice(&[ComponentType::Number], "positionFromAnchor", POSITIONS),
     echo_choice(&[ComponentType::Math], "positionFromAnchor", POSITIONS),
+    // How a value drawn as math is typeset, as written (inline by
+    // default), what its view reads (#2866), as a `<math>`'s.
+    echo_choice(
+        &[
+            ComponentType::Interval,
+            ComponentType::SubsetOfReals,
+            ComponentType::Matrix,
+            ComponentType::ElectronConfiguration,
+        ],
+        "renderMode",
+        &["inline", "display"],
+    ),
     // A text operator's characters, words and comma-separated items, as a
     // `<text>`'s (#2988).
     shape_row(
