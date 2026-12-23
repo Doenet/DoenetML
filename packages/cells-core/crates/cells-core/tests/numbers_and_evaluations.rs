@@ -74,3 +74,45 @@ fn a_value_written_as_the_whole_content_gives_its_display_settings() {
         );
     }
 }
+
+/// A math read where a number is, an `<integer>`'s content or a repeat's
+/// `length`, is the number it evaluates to, never its handle read as a
+/// number: a math input's `immediateValue` and an answer's
+/// `submittedResponse` that are no number are NaN (CORE-REQUESTS row 184).
+#[test]
+fn a_math_read_where_a_number_is_is_its_number_not_its_handle() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="ai"/>1</answer>
+        <p name="g"><integer>$a.submittedResponse</integer>|<integer>$ai.immediateValue</integer></p>
+        <p name="r">[<repeatForSequence length="$ai.immediateValue">x</repeatForSequence>]</p>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    for typed in ["2x^2/3", "b", "c"] {
+        common::type_into(&mut doc, "ai", typed);
+        doc.submit(a);
+        assert_eq!(text(&doc, "g"), "NaN|NaN", "{typed}");
+        assert_eq!(text(&doc, "r"), "[]", "{typed}");
+    }
+    common::type_into(&mut doc, "ai", "2.6");
+    doc.submit(a);
+    assert_eq!(text(&doc, "g"), "3|3");
+    assert_eq!(text(&doc, "r"), "[xx]");
+}
+
+/// A text of a math, or of a number's math, shows it with the display
+/// settings written on it, and a math of a number's math keeps them
+/// (INHERITANCE-1.8, PROPERTIES-1.1); a text of a number's math is a text,
+/// not the math it holds.
+#[test]
+fn a_text_or_a_math_of_a_value_keeps_its_display_settings() {
+    let doc = load(
+        r#"<math name="m" displayDigits="2">1.23456</math><number name="n" displayDigits="1">1234.4</number>
+        <round name="r" numDecimals="3" displayDecimals="1">1.23456</round><math name="x">1.23456</math>
+        <p name="t"><text>$m</text>|<text>a $m</text>|<text>$r</text>|<text>$n.math</text>|<text>$x</text></p>
+        <p name="g"><math>$n.math</math>|<math simplify>$n.math</math>|<math extend="$n.math"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "t"), "1.2|a 1.2|1.2|1000|1.23456");
+    assert_eq!(text(&doc, "g"), "1000|1000|1000");
+}

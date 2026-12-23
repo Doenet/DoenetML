@@ -52,3 +52,34 @@ fn a_value_drawn_with_fixed_written_takes_a_write_while_it_is_false() {
     fresh.restore_state(&saved).unwrap();
     assert_eq!(shown(&fresh), ["5", "8", "1, 7"]);
 }
+
+/// Each pick of a select of several with `fixed` written reads the one
+/// draw, not the value written over the first: reading the first pick
+/// once loaded as a cycle (CORE-REQUESTS row 183). A write to one pick
+/// leaves the others as drawn.
+#[test]
+fn every_pick_of_a_select_with_fixed_written_reads_the_draw() {
+    const SRC: &str = r#"<p name="t"><selectFromSequence name="s" from="1" to="1000" numToSelect="3" fixed="false"/></p>
+<mathInput name="m1" bindValueTo="$s[1]"/><mathInput name="m3" bindValueTo="$s[3]"/>"#;
+    for seed in 0..4 {
+        let mut doc = cells_core::testing::test_utils::load_with_seed(SRC, seed).unwrap();
+        let drawn: Vec<String> = text(&doc, "t").split(", ").map(str::to_string).collect();
+        assert_eq!(drawn.len(), 3, "seed {seed}");
+        assert!(
+            drawn[0] != drawn[1] && drawn[1] != drawn[2] && drawn[0] != drawn[2],
+            "{drawn:?}"
+        );
+        doc.request(&[req(&doc, "m1", "value", 1001.0)]);
+        assert_eq!(
+            text(&doc, "t"),
+            format!("1001, {}, {}", drawn[1], drawn[2]),
+            "seed {seed}"
+        );
+        doc.request(&[req(&doc, "m3", "value", 1003.0)]);
+        assert_eq!(
+            text(&doc, "t"),
+            format!("1001, {}, 1003", drawn[1]),
+            "seed {seed}"
+        );
+    }
+}

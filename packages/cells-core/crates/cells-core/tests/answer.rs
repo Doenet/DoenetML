@@ -436,6 +436,37 @@ fn choice_inputs_for_an_answer_are_compared_by_its_when() {
     }
 }
 
+/// A choice input written outside its answer with `forAnswer` is an
+/// input of the answer (ADR 0094, amended): under `colorInputsSeparately`
+/// the award reading it gives it its own credit (#3879).
+#[test]
+fn a_choice_input_for_an_answer_takes_its_awards_credit() {
+    let mut doc = load(
+        r#"<choiceInput name="ci" forAnswer="$ans"><choice>A</choice><choice>B</choice></choiceInput>
+        <mathInput name="mi" forAnswer="$ans"/>
+        <answer name="ans" numAwardsCredited="2" colorInputsSeparately>
+          <award credit="0.5"><when>$ci = B</when></award>
+          <award credit="0.5"><when>$mi = x</when></award>
+        </answer>"#,
+    )
+    .unwrap();
+    let (a, ci, mi) = (
+        doc.resolve_path("ans").unwrap(),
+        doc.resolve_path("ci").unwrap(),
+        doc.resolve_path("mi").unwrap(),
+    );
+    assert_eq!(doc.answer_inputs(a), vec![mi, ci]);
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    doc.submit(a);
+    assert_eq!(doc.value("ans", "creditAchieved"), Some(0.5));
+    let credit = |doc: &Document, input| {
+        let cell = doc.answer_input_credit(a, input).unwrap();
+        doc.cells[cell.index()]
+    };
+    assert_eq!(credit(&doc, ci), 1.0);
+    assert_eq!(credit(&doc, mi), 0.0);
+}
+
 /// A copied award's `<when>` reads its references under the copy (ADR
 /// 0130): each answer holding the when, written or copied, credits from
 /// its own submission, and an award in a `<setup>` copied into several

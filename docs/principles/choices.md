@@ -226,7 +226,6 @@ expectedFailures:
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
-            - 'unexpected error cells-banned at "<select extend=\"$o\"/>"'
 ```
 
 ```yaml case
@@ -2807,14 +2806,12 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<list name=\"pts\" extend=\"$cc.x\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"paras\" extend=\"$cc2.y\"/>"'
-            - 'after the load: unexpected error cells-path-too-deep at "$paras[2].text"'
             - 'after the load: unexpected error doenet-e0094 at "$cc3.z"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): no info at "$paras[2].text"'
             - 'after step 1 (setBoolean): no info at "$atoms[2].symbol"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"pts\" extend=\"$cc.x\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"paras\" extend=\"$cc2.y\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$paras[2].text"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc3.z"'
 ```
 
@@ -3088,12 +3085,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$cl.x" quoting ["$cl.x"]'
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cl.x\"/>"'
-    cells:
-        ref: "#4625"
-        reason: "the every-branch error doesn't quote the reference"
-        fails:
-            - 'after the load: no error at "$cl.x" quoting ["$cl.x"]'
-            - 'after the load: unexpected error doenet-e0094 at "$cl.x"'
 ```
 
 ```yaml case
@@ -3120,15 +3111,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$cc.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<text extend=\"$cc.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$r[1].cc.x\"/>"'
-    cells:
-        ref: "#4625"
-        reason: "the every-branch error doesn't quote the reference"
-        fails:
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$r[1].cc.x" quoting ["$r[1].cc.x"]'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$r[1].cc.x"'
 ```
 
 ```yaml case
@@ -3274,23 +3256,11 @@ expectedFailures:
             - 'after step 5 (reload): unexpected error doenet-e0093 at "<math extend=\"$cc.x\"/>"'
     cells:
         ref: "#4594, #3045"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; its messages quote the name ('x'), not the reference as written, and name branches by number, not by tag"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
         fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
-            - 'after step 1 (setBoolean): no error at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0093 at "$cc.x"'
-            - 'after step 2 (reload): no error at "$cc.x"'
-            - 'after step 2 (reload): unexpected error doenet-e0093 at "$cc.x"'
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): no error at "$cc.x"'
-            - 'after step 3 (load): unexpected error doenet-e0093 at "$cc.x"'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): no error at "$cc.x"'
-            - 'after step 4 (setBoolean): unexpected error doenet-e0093 at "$cc.x"'
-            - 'after step 5 (reload): shows'
-            - 'after step 5 (reload): no error at "$cc.x"'
-            - 'after step 5 (reload): unexpected error doenet-e0093 at "$cc.x"'
+            - "after step 3 (load): shows"
+            - "after step 4 (setBoolean): shows"
+            - "after step 5 (reload): shows"
 ```
 
 ```yaml case
@@ -3700,7 +3670,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3840, #3045"
-        reason: "the name is compared by tag, and its messages quote the name ('x'), not the reference as written, and name the branches' tags, not the item types"
+        reason: "the name is compared by tag, so its message names the <repeat> and the <select>, not the item types (<math>, <text>)"
         fails:
             - 'after the load: no error at "$cc.x"'
             - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
@@ -4067,19 +4037,6 @@ steps:
           diagnostics:
               - { level: error, marks: $x, quotes: ["$x", "<math>", "<text>"], code: doenet-e0094 }
               - { level: error, marks: $cc.x, quotes: ["$cc.x", "<math>", "<text>"], code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "its messages quote the name ('x'), not the reference as written, and name branches by number, not by tag"
-        fails:
-            - 'after the load: no error at "$x"'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 1 (setBoolean): no error at "$x"'
-            - 'after step 1 (setBoolean): no error at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -4099,19 +4056,6 @@ steps:
           diagnostics:
               - { level: error, marks: $x, quotes: ["$x", "<else>"], code: doenet-e0093 }
               - { level: error, marks: $cc.x, quotes: ["$cc.x", "<else>"], code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "its messages quote the name ('x'), not the reference as written, and name branches by number, not by tag"
-        fails:
-            - 'after the load: no error at "$x"'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0093 at "$x"'
-            - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
-            - 'after step 1 (setBoolean): no error at "$x"'
-            - 'after step 1 (setBoolean): no error at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0093 at "$x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0093 at "$cc.x"'
 ```
 
 ```yaml case
@@ -4122,13 +4066,6 @@ expect:
     shows: "[false] 1 [⟦e0093⟧]"
     diagnostics:
         - { level: error, marks: $x, quotes: ["$x", "<conditionalContent>"], code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "e0093 is at $x, but its message quotes 'x', not $x"
-        fails:
-            - 'after the load: no error at "$x"'
-            - 'after the load: unexpected error doenet-e0093 at "$x"'
 ```
 
 ```yaml case
@@ -4173,11 +4110,9 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0093 at "<math extend=\"$cc.x\"/>"'
     cells:
         ref: "#4594, #3045"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; its messages quote the name ('x'), not the reference as written, and name branches by number, not by tag"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4578,15 +4513,6 @@ steps:
           diagnostics:
               - { level: error, marks: $x, quotes: ["$x", "<math>", "<text>"], code: doenet-e0094 }
               - { level: error, marks: $s.x, quotes: ["$s.x", "<math>", "<text>"], code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "its messages quote the name ('x'), not the reference as written, and name branches by number, not by tag"
-        fails:
-            - 'after step 1 (load): no error at "$x"'
-            - 'after step 1 (load): no error at "$s.x"'
-            - 'after step 1 (load): unexpected error doenet-e0094 at "$x"'
-            - 'after step 1 (load): unexpected error doenet-e0094 at "$s.x"'
 ```
 
 ```yaml case
@@ -4603,15 +4529,6 @@ steps:
           shows: "[false] «b», «c» [⟦e0093⟧]"
           diagnostics:
               - { level: error, marks: "$s[1].x", quotes: ["$s[1].x"], code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "its messages quote the name ('x'), not the reference as written"
-        fails:
-            - 'after the load: no error at "$s.x"'
-            - 'after the load: unexpected error doenet-e0093 at "$s.x"'
-            - 'after step 1 (load): no error at "$s[1].x"'
-            - 'after step 1 (load): unexpected error doenet-e0093 at "$s[1].x"'
 ```
 
 ```yaml case
@@ -4631,23 +4548,6 @@ steps:
           diagnostics:
               - { level: error, marks: "$s[1].x", quotes: ["$s[1].x", "<math>", "<text>"], code: doenet-e0094 }
               - { level: error, marks: "$s2[1].x", quotes: ["$s2[1].x", "<math>", "<text>"], code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3893, #4584, #3045"
-        reason: "an extend of a <select> is refused (cells-banned): an error box in place of its pick, and an index after it is cells-not-indexable; its messages quote the name ('x'), not the reference as written, and name branches by number, not by tag"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s.x"'
-            - 'after the load: no error at "$s2[1].x"'
-            - 'after the load: unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
-            - 'after the load: unexpected error doenet-e0094 at "$s.x"'
-            - 'after the load: unexpected error cells-not-indexable at "$s2[1].x"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s[1].x"'
-            - 'after step 1 (load): no error at "$s2[1].x"'
-            - 'after step 1 (load): unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
-            - 'after step 1 (load): unexpected error doenet-e0094 at "$s[1].x"'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$s2[1].x"'
 ```
 
 ```yaml case
@@ -4727,13 +4627,9 @@ expectedFailures:
             - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$cc.x\"/>"'
     cells:
         ref: "#4594, #4584, #3045"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $cc[1].x is cells-not-indexable; its messages quote the name ('x'), not the reference as written, and name branches by number, not by tag"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $cc[1].x is cells-not-indexable"
         fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$cc.x"'
-            - 'after step 1 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - "after step 1 (load): shows"
             - 'after step 2 (load): no error at "$cc[1].x"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$cc[1].x"'
 ```
@@ -4790,21 +4686,9 @@ expectedFailures:
             - 'after step 3 (load): unexpected error doenet-e0093 at "<math extend=\"$h.x\"/>"'
     cells:
         ref: "#4594, #4600, #3045"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $t.x, a name in a select's options in a case, is cells-unknown-prop; its messages quote the name ('x'), not the reference as written, and name branches by number, not by tag"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $t.x, a name in a select's options in a case, is cells-unknown-prop"
         fails:
-            - 'after the load: no error at "$h.x"'
-            - 'after the load: no error at "$cc.h.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$h.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.h.x"'
-            - 'after step 1 (setBoolean): no error at "$h.x"'
-            - 'after step 1 (setBoolean): no error at "$cc.h.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$h.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.h.x"'
-            - 'after step 2 (load): no error at "$h.x"'
-            - 'after step 2 (load): unexpected error doenet-e0093 at "$h.x"'
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): no error at "$h.x"'
-            - 'after step 3 (load): unexpected error doenet-e0093 at "$h.x"'
+            - "after step 3 (load): shows"
             - 'after step 4 (load): no error at "$t.x"'
             - 'after step 4 (load): unexpected error cells-unknown-prop at "$t.x"'
 ```
@@ -4824,13 +4708,6 @@ steps:
           shows: "[false] 1 [⟦e0093⟧]"
           diagnostics:
               - { level: error, marks: $h.x, quotes: ["$h.x", "<else>"], code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "its messages quote the name ('x'), not the reference as written, and name branches by number, not by tag"
-        fails:
-            - 'after step 2 (load): no error at "$h.x"'
-            - 'after step 2 (load): unexpected error doenet-e0093 at "$h.x"'
 ```
 
 ```yaml case
@@ -4926,13 +4803,6 @@ expect:
     shows: "[false] 2 3 [⟦e0093⟧]"
     diagnostics:
         - { level: error, marks: $cc.x, quotes: ["$cc.x", "<else>"], code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3836, #3045"
-        reason: "copy on an <else> is not read (cells-unsupported-attribute): an error box after it; its messages quote the name ('x'), not the reference as written, and name branches by number, not by tag"
-        fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
 ```
 
 ```yaml case
@@ -4963,9 +4833,8 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$t[1].x"'
             - 'after the load: no error at "$t.x"'
-            - 'after the load: unexpected error cells-banned at "<select name=\"t\" copy=\"$s\"><option><text name=\"x\">'
-            - 'after the load: unexpected error cells-not-indexable at "$t[1].x"'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.x"'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "name=\"x\""'
 ```
 
 ```yaml case
@@ -5223,18 +5092,10 @@ expectedFailures:
             - 'after step 3 (load): unexpected error doenet-e0094 at "<text extend=\"$x.value\"/>"'
     cells:
         ref: "#4594, #3045"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; its messages quote the name ('x'), not the reference as written, and name branches by number, not by tag"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
         fails:
-            - 'after the load: no error at "$x.value"'
-            - 'after the load: unexpected error doenet-e0094 at "$x.value"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$x.value"'
-            - 'after step 1 (load): unexpected error doenet-e0094 at "$x.value"'
-            - 'after step 2 (load): no error at "$x.value"'
-            - 'after step 2 (load): unexpected error doenet-e0094 at "$x.value"'
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): no error at "$x.value"'
-            - 'after step 3 (load): unexpected error doenet-e0094 at "$x.value"'
+            - "after step 1 (load): shows"
+            - "after step 3 (load): shows"
 ```
 
 ```yaml case
@@ -6275,20 +6136,16 @@ expectedFailures:
         ref: "#3893, #4584"
         reason: "an extend or a copy of a <select> is refused (cells-banned), and an index after it is cells-not-indexable, whose message doesn't quote the reference"
         fails:
-            - 'after the load: shows'
             - 'after the load: no error at "$s2[1]"'
             - 'after the load: no error at "$s3[1]"'
-            - 'after the load: unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
-            - 'after the load: unexpected error cells-banned at "<select name=\"s3\" copy=\"$s\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$s2[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$s3[1]"'
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$s2[1]"'
-            - 'after step 1 (load): unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$s2[1]"'
             - 'after step 2 (load): no error at "$s2[1]"'
-            - 'after step 2 (load): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\"/>"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$s2[1]"'
+            - 'after the load: unexpected error cells-unsupported at "$s2[1]"'
+            - 'after the load: unexpected error cells-unsupported at "$s3[1]"'
+            - 'after step 1 (load): unexpected error cells-unsupported at "<math extend=\"$s2[1]\"/>"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): unexpected error cells-unsupported at "<math extend=\"$s2[1]\"/>"'
 ```
 
 ```yaml case
@@ -6302,17 +6159,6 @@ expect:
     diagnostics:
         - { level: error, marks: $s2.x, quotes: ["$s2.x", "`s2`"], code: doenet-e0094 }
         - { level: error, marks: $s2.y, quotes: ["$s2.y", "`s2`"], code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "an extend of a <select> is refused (cells-banned), so $s2.x and $s2.y are unknown"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s2.x"'
-            - 'after the load: no error at "$s2.y"'
-            - 'after the load: unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s2.x"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s2.y"'
 ```
 
 ```yaml case
@@ -6336,11 +6182,11 @@ expectedFailures:
             - 'after the load: no error at "$g.x"'
             - 'after the load: no error at "$g.y"'
             - 'after the load: no error at "$h.x"'
-            - 'after the load: unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
             - 'after the load: unexpected error cells-unsupported at "$s"'
             - 'after the load: unexpected error cells-unknown-prop at "$g.x"'
             - 'after the load: unexpected error cells-unknown-prop at "$g.y"'
             - 'after the load: unexpected error cells-unknown-prop at "$h.x"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s2\"/>"'
 ```
 
 ```yaml case
@@ -6356,10 +6202,7 @@ expectedFailures:
         reason: "a copy of a <select> is refused (cells-banned), so its numItems and index are refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\" numToSelect=\"2\"/>"'
-            - 'after the load: unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
             - 'after the load: unexpected error cells-unknown-prop at "$s3.numItems"'
-            - 'after the load: unexpected error cells-not-indexable at "$s3[2]"'
 ```
 
 ```yaml case
@@ -6391,8 +6234,10 @@ expectedFailures:
         ref: "#3893"
         reason: "a copy of a <select> is refused (cells-banned), an error of its own beside the two at $s2[1]"
         fails:
-            - 'after the load: unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\" numToSelect=\"1\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\" numToSelect=\"1\"/>"'
+            - 'after the load: no error at "$s2[1]'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" extend=\"$s2[1]\"/>"'
+            - 'after step 1 (reload): no error at "$s2[1]'
+            - 'after step 1 (reload): unexpected error cells-unsupported at "<point name=\"P\" extend=\"$s2[1]\"/>"'
 ```
 
 ```yaml case

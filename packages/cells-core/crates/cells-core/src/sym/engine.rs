@@ -29,7 +29,39 @@ pub struct Engine {
     eq: EqOptions,
     /// The ODE systems integrated so far (`<odeSystem>`, ADR 0118).
     odes: super::ode::Cache,
+    /// What reclaims the handles nothing holds (ADR 0142).
+    reclaim: Reclaim,
 }
+
+/// The state of reclaiming handles (ADR 0142): every handle below
+/// `permanent`, made by a build, is kept; one above it that no root holds
+/// is freed at a quiet point and its slot reused.
+#[derive(Clone, Default)]
+struct Reclaim {
+    /// The handles below are kept for good: the engine's length when the
+    /// last build ended.
+    permanent: usize,
+    /// Freed slots, reused by `push`.
+    free: Vec<u32>,
+    /// Handles made outside a tick (a parse the host requests later),
+    /// held through the next reclaim.
+    pinned: Vec<u32>,
+    /// Whether a tick is running: what it makes needs no pin.
+    in_tick: bool,
+    /// Whether a build has ended: before, during a load, everything made
+    /// becomes permanent, and nothing is pinned.
+    armed: bool,
+    /// How many handles above `permanent` were live after the last
+    /// reclaim, which sets when the next runs.
+    live: usize,
+    /// For tests: reclaim at every quiet point, and leave a freed slot
+    /// poisoned rather than reuse it, so a handle a root misses shows.
+    stress: bool,
+}
+
+/// The expression a freed slot holds under stress: what a handle no root
+/// held reads as.
+pub(crate) const RECLAIMED: &str = "reclaimed_handle";
 
 impl Default for Engine {
     fn default() -> Self {
@@ -48,6 +80,7 @@ impl Clone for Engine {
             parser: parser(),
             eq: self.eq.clone(),
             odes: self.odes.clone(),
+            reclaim: self.reclaim.clone(),
         }
     }
 }
@@ -134,6 +167,10 @@ impl Engine {
             parser: parser(),
             eq: EqOptions::default(),
             odes: super::ode::Cache::default(),
+            reclaim: Reclaim {
+                stress: option_env!("CELLS_RECLAIM_STRESS").is_some(),
+                ..Reclaim::default()
+            },
         }
     }
 
@@ -143,15 +180,130 @@ impl Engine {
         let key = self.hasher.hash_one(&e);
         if let Some(&h) = self.index.get(&key) {
             if self.exprs[h.index()] == e {
+                self.pin(h);
                 return h;
             }
-            self.exprs.push(e);
-            return Handle::from_index(self.exprs.len() - 1);
+            return self.store_new(e);
         }
-        self.exprs.push(e);
-        let h = Handle::from_index(self.exprs.len() - 1);
+        let h = self.store_new(e);
         self.index.insert(key, h);
         h
+    }
+
+    /// `e` in a slot of its own: a freed one, else a new one.
+    fn store_new(&mut self, e: Expr) -> Handle {
+        let h = match self.reclaim.free.pop() {
+            Some(i) => {
+                self.exprs[i as usize] = e;
+                Handle::from_index(i as usize)
+            }
+            None => {
+                self.exprs.push(e);
+                Handle::from_index(self.exprs.len() - 1)
+            }
+        };
+        self.pin(h);
+        h
+    }
+
+    /// Hold `h` through the next reclaim when it is made or found outside
+    /// a tick: the host holds it until it requests it.
+    fn pin(&mut self, h: Handle) {
+        if self.reclaim.armed && !self.reclaim.in_tick && h.index() >= self.reclaim.permanent {
+            self.reclaim.pinned.push(h.get());
+        }
+    }
+
+    /// A build has ended: every handle so far is kept for good, and no
+    /// freed slot is reused below them (ADR 0142).
+    pub fn mark_permanent(&mut self) {
+        self.reclaim.permanent = self.exprs.len();
+        self.reclaim.armed = true;
+        self.reclaim.free = Vec::new();
+        self.reclaim.pinned = Vec::new();
+        self.reclaim.live = 0;
+    }
+
+    /// Whether `h` names a slot a reclaim freed: for the check that no
+    /// live value holds one (ADR 0142).
+    pub fn is_freed(&self, h: Handle) -> bool {
+        let i = h.index();
+        // A handle past the end names nothing a reclaim freed (a host's
+        // request of a number no handle is yet).
+        i >= self.reclaim.permanent
+            && i < self.exprs.len()
+            && (self.reclaim.free.contains(&h.get()) || self.exprs[i] == Expr::sym(RECLAIMED))
+    }
+
+    /// Whether a tick is running ([`Reclaim::in_tick`]).
+    pub fn set_in_tick(&mut self, in_tick: bool) {
+        self.reclaim.in_tick = in_tick;
+    }
+
+    /// Whether enough handles may be garbage that a reclaim is worth its
+    /// scan: twice those live after the last, and at least 4096; at every
+    /// quiet point under stress.
+    pub fn wants_reclaim(&self) -> bool {
+        let made = self.exprs.len() - self.reclaim.permanent - self.reclaim.free.len();
+        self.reclaim.stress || made > (2 * self.reclaim.live).max(4096)
+    }
+
+    /// Free every handle made since the last build that no root holds
+    /// (ADR 0142). `roots` calls its argument with every value a root
+    /// holds: a cell's, a memo's, a saved value's. It is read
+    /// conservatively: a symbolic number holds its payload, and any whole
+    /// number in range holds the handle of that index, whatever its type.
+    /// Returns how many it freed.
+    pub fn reclaim(&mut self, roots: impl FnOnce(&mut dyn FnMut(f64))) -> usize {
+        let base = self.reclaim.permanent;
+        let len = self.exprs.len();
+        if len <= base {
+            return 0;
+        }
+        let mut live = vec![false; len - base];
+        let mut mark = |i: usize| {
+            if (base..len).contains(&i) {
+                live[i - base] = true;
+            }
+        };
+        roots(&mut |v: f64| match crate::program::symbolic_handle(v) {
+            Some(h) => mark(h as usize),
+            None if v >= 0.0 && v.fract() == 0.0 && v < len as f64 => mark(v as usize),
+            None => {}
+        });
+        for &h in &std::mem::take(&mut self.reclaim.pinned) {
+            mark(h as usize);
+        }
+        let mut free = std::mem::take(&mut self.reclaim.free);
+        let mut already = vec![false; len - base];
+        for &i in &free {
+            already[i as usize - base] = true;
+        }
+        let mut freed = 0;
+        for k in 0..len - base {
+            if live[k] || already[k] {
+                continue;
+            }
+            let i = base + k;
+            let h = Handle::from_index(i);
+            let key = self.hasher.hash_one(&self.exprs[i]);
+            if self.index.get(&key) == Some(&h) {
+                self.index.remove(&key);
+            }
+            self.leaves.remove(&h);
+            self.exprs[i] = if self.reclaim.stress {
+                Expr::sym(RECLAIMED)
+            } else {
+                Expr::Blank
+            };
+            if !self.reclaim.stress {
+                free.push(i as u32);
+            }
+            freed += 1;
+        }
+        self.reclaim.free = free;
+        self.reclaim.live = live.iter().filter(|&&l| l).count();
+        freed
     }
 
     /// The expression `h` names, for an operation of the engine kept in a
@@ -1304,6 +1456,81 @@ impl Engine {
         h
     }
 
+    /// Whether `h` is an exact number: an integer or a fraction, not a
+    /// decimal (which an entry writes as a decimal) or a float a numerical
+    /// evaluation made (ADR 0141).
+    pub fn is_exact_number(&self, h: Handle) -> bool {
+        fn exact(e: &Expr) -> bool {
+            match e {
+                // A decimal typed is written as a decimal: no exact form.
+                Expr::Num(n) => !matches!(
+                    n,
+                    Number::Float(_) | Number::Rat(_, _, me::num::Spelling::Decimal)
+                ),
+                Expr::Neg(x) => exact(x),
+                _ => false,
+            }
+        }
+        self.exprs.get(h.index()).is_some_and(exact)
+    }
+
+    /// Whether `h`, as parsed, is a decimal literal (`2.5`): a rational
+    /// number as written, which the parser keeps exact but a reader typed as
+    /// a decimal (ADR 0141). A fraction typed (`5/2`) is a quotient until
+    /// simplified.
+    pub fn is_decimal_literal(&self, h: Handle) -> bool {
+        fn decimal(e: &Expr) -> bool {
+            match e {
+                Expr::Num(n) => matches!(n, Number::Rat(..) | Number::Float(_)),
+                Expr::Neg(x) => decimal(x),
+                _ => false,
+            }
+        }
+        self.exprs.get(h.index()).is_some_and(decimal)
+    }
+
+    /// `a op b` simplified, each a math (`Some(handle)`) or a number, when
+    /// it is an exact number ([`Self::is_exact_number`]): a lowered math's
+    /// arithmetic on the exact number a reader typed (ADR 0141). `op` is
+    /// `+`, `-`, `*`, `/`, or `n` for the negation of `a`. None for another
+    /// result, or a number that is no finite one.
+    pub fn exact_arith(
+        &mut self,
+        op: char,
+        a: (Option<Handle>, f64),
+        b: (Option<Handle>, f64),
+    ) -> Option<Handle> {
+        let operand = |this: &Self, (h, v): (Option<Handle>, f64)| -> Option<Expr> {
+            match h {
+                Some(h) => this.exprs.get(h.index()).cloned(),
+                None if v.is_finite() && v.fract() == 0.0 && v.abs() < 9.0e15 => {
+                    Some(Expr::Num(Number::Int(v as i64)))
+                }
+                None if v.is_finite() => Some(number(v)),
+                None => None,
+            }
+        };
+        let x = operand(self, a)?;
+        let e = match op {
+            'n' => Expr::Neg(Box::new(x)),
+            _ => {
+                let y = operand(self, b)?;
+                match op {
+                    '+' => Expr::Add(vec![x, y]),
+                    '-' => Expr::Add(vec![x, Expr::Neg(Box::new(y))]),
+                    '*' => Expr::Mul(vec![x, y]),
+                    '/' => Expr::Mul(vec![
+                        x,
+                        Expr::Pow(Box::new(y), Box::new(Expr::Num(Number::Int(-1)))),
+                    ]),
+                    _ => return None,
+                }
+            }
+        };
+        let h = self.push(me::simplify(&e));
+        self.is_exact_number(h).then_some(h)
+    }
+
     /// `h` simplified.
     pub fn simplify(&mut self, h: Handle) -> Handle {
         let e = me::simplify(&self.exprs[h.index()]);
@@ -2049,9 +2276,15 @@ impl Engine {
     pub fn saved_form(&self, h: Handle, scratch: &mut Engine) -> serde_json::Value {
         let e = self.exprs[h.index()].clone();
         let text = self.text(h);
-        let same = scratch
-            .convert_text(&text)
-            .is_ok_and(|p| me::expr::flatten(p) == me::expr::flatten(e.clone()));
+        // A quotient of two numbers (`5/2`) is saved as its tree, as the
+        // rational number it reads back as from that tree is (a decimal
+        // typed, `2.5`): so a reload saves either the same way (ADR 0141).
+        let quotient = matches!(&e, Expr::Div(a, b)
+            if matches!(**a, Expr::Num(_)) && matches!(**b, Expr::Num(_)));
+        let same = !quotient
+            && scratch
+                .convert_text(&text)
+                .is_ok_and(|p| me::expr::flatten(p) == me::expr::flatten(e.clone()));
         if same {
             serde_json::Value::String(text)
         } else {

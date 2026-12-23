@@ -307,6 +307,15 @@ pub enum Error {
         /// The keywords it takes.
         allowed: String,
     },
+    /// A slider whose literal `from` is above its literal `to`: it takes
+    /// no value, so it is not made (#4261, DIAGNOSTICS-1.2).
+    #[error("<slider> from=\"{from}\" is above to=\"{to}\", so it takes no value")]
+    SliderEmptyRange {
+        /// Its `from`, as a number.
+        from: String,
+        /// Its `to`, as a number.
+        to: String,
+    },
     /// An attribute that takes a literal number holds text that is no
     /// number: the element is made as if it were not written
     /// (DIAGNOSTICS-2.8).
@@ -724,13 +733,16 @@ pub enum Error {
     /// A reference names, through a `<select>` or `<conditionalContent>`,
     /// a name some branch lacks (`doenet-e0093`, CHOICES-1.5): an error at
     /// the reference.
-    #[error("'{name}' names nothing in every branch of '{choice}': {reason}")]
+    #[error("`{written}` can't be used: {reason}")]
     NameMissingInBranch {
+        /// The reference, as written (`$cc.x[1].value`).
+        written: String,
         /// The choice, as labelled for authors.
         choice: String,
         /// The interface name.
         name: String,
-        /// Which branch lacks it.
+        /// Which branch lacks it, and why that is an error, as the current
+        /// core says it.
         reason: String,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
@@ -738,13 +750,15 @@ pub enum Error {
     /// A reference names, through a `<select>` or `<conditionalContent>`,
     /// a name whose type differs between branches (`doenet-e0094`,
     /// CHOICES-1.5): an error at the reference.
-    #[error("'{name}' changes type with the branch of '{choice}': {reason}")]
+    #[error("`{written}` can't be used: {reason}")]
     NameTypeChangesWithBranch {
+        /// The reference, as written (`$cc.x[1].value`).
+        written: String,
         /// The choice, as labelled for authors.
         choice: String,
         /// The interface name.
         name: String,
-        /// Which branches give it which types.
+        /// Which branches give it which types, and why that is an error.
         reason: String,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,

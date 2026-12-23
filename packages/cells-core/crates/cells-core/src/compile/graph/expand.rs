@@ -77,7 +77,7 @@ impl<'c> Stamp<'c> {
             let plan = self.c.plans.templates[t.index()].plan(e);
             if matches!(plan.props.get(pi), Some(Source::Leaf(Leaf::Const(v))) if *v == 1.0) {
                 let s = self.g.port(t, e, pi);
-                self.set(s, Def::Const(Some(1.0)));
+                self.set(s, Def::Const(Known::of(1.0)));
             }
         }
         // And a choice input's `inline` written on it (#3692).
@@ -87,7 +87,7 @@ impl<'c> Stamp<'c> {
             && pi < n
         {
             let s = self.g.port(t, e, pi);
-            self.set(s, Def::Const(Some(v)));
+            self.set(s, Def::Const(Known::of(v)));
         }
     }
 
@@ -231,7 +231,7 @@ impl<'c> Stamp<'c> {
                     None => {
                         for pi in shape.hide_slots(n) {
                             let s = self.slot(Comp::Made(m), pi);
-                            self.set(s, Def::Const(Some(0.0)));
+                            self.set(s, Def::Const(Known::of(0.0)));
                         }
                     }
                 }
@@ -486,12 +486,12 @@ impl<'c> Stamp<'c> {
                     "numDimensions" => coords.len() as f64,
                     _ => v,
                 };
-                self.set(s, Def::Const(Some(v)));
+                self.set(s, Def::Const(Known::of(v)));
             }
         }
         for i in ty.setting_props() {
             let s = self.slot(Comp::Made(m), i);
-            self.set(s, Def::Const(Some(crate::program::MISSING)));
+            self.set(s, Def::Const(Known::of(crate::program::MISSING)));
         }
     }
 
@@ -619,7 +619,7 @@ impl<'c> Stamp<'c> {
             self.g.counted.push(count);
             self.reading(&counts, t)
         } else {
-            Def::Const(Some(copies.len() as f64))
+            Def::Const(Known::of(copies.len() as f64))
         };
         self.set(count, def);
         self.collected.insert((t, e), (copies, follows));
@@ -892,7 +892,7 @@ impl Stamp<'_> {
         }
         for pi in shape.hide_slots(n) {
             let s = self.slot(Comp::Made(m), pi);
-            self.set(s, Def::Const(Some(0.0)));
+            self.set(s, Def::Const(Known::of(0.0)));
         }
         let rows = self.rows_of(Comp::Made(m), t, &[]);
         if !rows.is_empty() {

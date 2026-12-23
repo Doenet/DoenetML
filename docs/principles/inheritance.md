@@ -750,14 +750,6 @@ steps:
           shows: "[graph: math, math] y [y]"
           renders:
               m: { anchor: [1, 2], text: y }
-expectedFailures:
-    cells:
-        ref: "#4237"
-        reason: "fixLocation isn't sent, so the math is drawn movable, and a drag moves it"
-        fails:
-            - "after the load: renders m: movable"
-            - "after step 1 (drag): renders m: anchor"
-            - "after step 3 (typeMath): renders m: anchor"
 ```
 
 ```yaml case
@@ -5698,19 +5690,6 @@ name: a math's reading settings pass down to a math inside it, unless it writes 
 doenetML: |
     <p><math splitSymbols="false"><math>xyz</math></math>|<math splitSymbols="false"><math splitSymbols>xyz</math></math>|<math functionSymbols="h"><math>h(x)</math></math>|<math functionSymbols="h"><math functionSymbols="f">h(x)</math></math>|<math simplify parseScientificNotation><math>2E3</math>+3</math>|<math simplify parseScientificNotation><math parseScientificNotation="false">2E3</math>+3</math>|<math format="latex">2+<math>sqrt(4)</math></math></p>
 expect: { shows: '\operatorname{xyz}|x y z|h(x)|h x|2003|2 \operatorname{E3} + 3|2 + \sqrt{4}' }
-expectedFailures:
-    cells:
-        ref: "#3473"
-        reason: "a math read with these settings can't hold a math: cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math splitSymbols=\"false\"><math>'
-            - 'after the load: unexpected error cells-unsupported at "<math splitSymbols=\"false\"><math splitSymbols>'
-            - 'after the load: unexpected error cells-unsupported at "<math functionSymbols=\"h\"><math>'
-            - 'after the load: unexpected error cells-unsupported at "<math functionSymbols=\"h\"><math functionSymbols'
-            - 'after the load: unexpected error cells-unsupported at "<math simplify parseScientificNotation><math>'
-            - 'after the load: unexpected error cells-unsupported at "<math simplify parseScientificNotation><math parseScientificNotation'
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">2+<math>'
 ```
 
 ```yaml case
@@ -5808,9 +5787,11 @@ expectedFailures:
         ref: "#2987, #4378"
         reason: "a number entry's math property, $nl[2].math, is refused as too deep, and $ev.number is an unknown property"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-path-too-deep at "$nl[2].math"'
             - 'after the load: unexpected error cells-unknown-prop at "$ev.number"'
+            - "after step 1 (typeMath): shows"
+            - 'after the load: shows'
             - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$nl[2].math"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'

@@ -7568,13 +7568,6 @@ steps:
               ans: { checkWork: { state: partial, percent: 50 } }
               ci: { correctness: correct }
               mi: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#2995, #3879"
-        reason: "parked, a design call (ADR 0098): a choice input's forAnswer makes its value a response the whens read, not an input of the answer (outline/answer.rs), so no answer reads ci and neither input is colored; tying that value response back to its input changes how an answer outlines responses"
-        fails:
-            - "after step 3 (submit): renders ci: correctness"
-            - "after step 3 (submit): renders mi: correctness"
 ```
 
 ```yaml case
@@ -7802,16 +7795,6 @@ steps:
     - { do: click, name: uv, expect: { shows: "[answer] [answer] 3 3 | 5 5" } }
     - { do: click, name: uvb, expect: { shows: "[answer] [answer] 3 3 | 3 3" } }
     - { do: reload, expect: { shows: "[answer] [answer] 3 3 | 3 3" } }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "a write with no attribute changes nothing, with w0223, and one through the attribute isn't rounded"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
-            - "after step 3 (reload): shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
 ```
 
 ### answer.host-attempts: the host's `maxNumAttempts` flag only lowers the limit
@@ -8021,13 +8004,6 @@ steps:
     - { do: click, name: uv, expect: { shows: "3 [answer] [answer] [answer] 2 2 | 2 2 3 | 2 2" } }
     - { do: click, name: uvb, expect: { shows: "1 [answer] [answer] [answer] 2 2 | 1 1 1 | 2 2" } }
     - { do: click, name: uvc, expect: { shows: "1 [answer] [answer] [answer] 2 2 | 1 1 1 | 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing (doenet-w0223)"
-        fails:
-            - "after step 3 (click): shows"
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uvc\\\" target=\\\"$c.maxNumAttempts\\\" newValue=\\\"1\\\"/>\""
 ```
 
 ### answer.disable-after-correct: `disableAfterCorrect` stops submission after full credit
@@ -8557,13 +8533,6 @@ steps:
               mi2: { correctness: none }
               ans3: { checkWork: { state: submitted } }
               mi3: { correctness: none }
-expectedFailures:
-    cells:
-        ref: "#3879"
-        reason: "an input outside its answer is never colored"
-        fails:
-            - "after step 1 (submit): renders mi1: correctness"
-            - "after step 3 (submit): renders mi1: correctness"
 ```
 
 ```yaml case
@@ -9120,16 +9089,6 @@ steps:
           shows: "[answer] ∞ 2 false"
           diagnostics:
               - { level: warning, marks: maxNumAttempts="1", code: doenet-w0070 }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "no warning at the ignored maxNumAttempts"
-        fails:
-            - 'after the load: no warning at "maxNumAttempts=\"1\""'
-            - 'after step 1 (typeMath): no warning at "maxNumAttempts=\"1\""'
-            - 'after step 2 (submit): no warning at "maxNumAttempts=\"1\""'
-            - 'after step 3 (typeMath): no warning at "maxNumAttempts=\"1\""'
-            - 'after step 4 (submit): no warning at "maxNumAttempts=\"1\""'
 ```
 
 ```yaml case
@@ -9154,14 +9113,6 @@ steps:
           shows: "[answer] 1 1 1"
           diagnostics:
               - { level: warning, marks: maxNumAttempts="5", code: doenet-w0081 }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "no warning at the ignored maxNumAttempts"
-        fails:
-            - 'after the load: no warning at "maxNumAttempts=\"5\""'
-            - 'after step 1 (typeMath): no warning at "maxNumAttempts=\"5\""'
-            - 'after step 2 (submit): no warning at "maxNumAttempts=\"5\""'
 ```
 
 ```yaml case
@@ -9182,14 +9133,6 @@ expect: { shows: "[answer] [answer] 3 3 ∞ ∞" }
 steps:
     - { do: click, name: uv1, expect: { shows: "[answer] [answer] 2 2 ∞ ∞" } }
     - { do: click, name: uv2, expect: { shows: "[answer] [answer] 2 2 3 3" } }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "a write to maxNumAttempts with no attribute changes nothing, with w0223, and one through the attribute isn't rounded"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$noAttr.maxNumAttempts\\\" newValue=\\\"2.5\\\" type=\\\"number\\\"/>\""
 ```
 
 ```yaml case
@@ -9387,12 +9330,11 @@ steps:
               mi2: { correctness: incorrect }
 expectedFailures:
     cells:
-        ref: "#3877, #3879"
-        reason: "each input is colored by its own answer's credit, not the section's (#3877), and an input written elsewhere with forAnswer isn't colored (#3879)"
+        ref: "#3877"
+        reason: "each input is colored by its own answer's credit, not the section's"
         fails:
             - "after step 2 (submit): renders mi1: correctness"
             - "after step 2 (submit): renders mi2: correctness"
-            - "after step 5 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9434,12 +9376,11 @@ steps:
               mi2: { correctness: incorrect }
 expectedFailures:
     cells:
-        ref: "#3877, #3879"
-        reason: "each input is colored by its own answer's credit, not the document's (#3877), and an input written elsewhere with forAnswer isn't colored (#3879)"
+        ref: "#3877"
+        reason: "each input is colored by its own answer's credit, not the document's"
         fails:
             - "after step 2 (submit): renders mi1: correctness"
             - "after step 2 (submit): renders mi2: correctness"
-            - "after step 5 (submit): renders mi2: correctness"
 ```
 
 ```yaml case

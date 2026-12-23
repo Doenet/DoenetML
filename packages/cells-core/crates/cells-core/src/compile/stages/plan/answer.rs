@@ -372,7 +372,7 @@ impl<'a> Planning<'a> {
         // Its `forAnswer` inputs (ADR 0094), a response each, first.
         let mut responses: Vec<((u32, ElemId), ElemId)> = Vec::new();
         for &(key, p) in self.rd.for_answer(t, e) {
-            let Some((_, input_type)) = self.rd.input_named(&self.ar, t, p) else {
+            let Some((_, input_type)) = self.rd.for_answer_input(&self.ar, t, p) else {
                 continue;
             };
             let r = self.outlined_response(t, e, key)?;
@@ -714,15 +714,23 @@ impl<'a> Planning<'a> {
             )?),
             None => None,
         };
-        // A literal under the host's cap is held in a hidden port, which
-        // saved state names by the attribute, so a write to it is kept
-        // through a reload (#3786).
-        let max = match max {
-            Some(Source::Leaf(Leaf::Given(v))) if self.host.max_num_attempts.is_some() => {
-                let id = GivenId::Attr(Attr::declared("maxNumAttempts", u8::MAX), 0);
-                Some(Source::own(wiring.hidden_wire(Wire::given(id, v))))
+        // Where the document may write it, a literal, or no limit when not
+        // written, is held in a hidden port, which saved state names by the
+        // attribute, so a write to it is kept through a reload (#3786), and
+        // stored rounded (#3678). Else a literal under the host's cap is
+        // held so.
+        let max = if d.mentions_part("maxNumAttempts") {
+            Some(crate::components::containers::check_work::stored_max(
+                wiring, max,
+            ))
+        } else {
+            match max {
+                Some(Source::Leaf(Leaf::Given(v))) if self.host.max_num_attempts.is_some() => {
+                    let id = GivenId::Attr(Attr::declared("maxNumAttempts", u8::MAX), 0);
+                    Some(Source::own(wiring.hidden_wire(Wire::given(id, v))))
+                }
+                max => max,
             }
-            max => max,
         };
         // Under the host's cap (#2498).
         let max = crate::components::containers::check_work::capped_max(
@@ -2741,8 +2749,9 @@ impl<'a> Planning<'a> {
                         None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
                     };
                     // With `forAnswer` inputs (ADR 0094), a reference is a
-                    // response only where outlining made one.
-                    let Some((key, input_type)) = self.rd.input_named(&self.ar, t, p) else {
+                    // response only where outlining made one (a choice
+                    // input's too, #3879).
+                    let Some((key, input_type)) = self.rd.for_answer_input(&self.ar, t, p) else {
                         continue;
                     };
                     if !reads.contains(&key) {
@@ -3585,6 +3594,19 @@ impl<'a> Planning<'a> {
                     matches!(ty.trim().to_ascii_lowercase().as_str(), "number" | "math")
                 })
             }),
+            // A chooser of a literal number of several from a sequence of
+            // numbers or maths (not letters): the list of them (#3668).
+            "selectFromSequence" => {
+                let several = d
+                    .attr_peek(n, "numToSelect")
+                    .and_then(|a| self.rd.attr_text(a))
+                    .is_some_and(|k| k.trim().parse::<u32>().is_ok_and(|k| k > 1));
+                let letters = d
+                    .attr_peek(n, "type")
+                    .and_then(|a| self.rd.attr_text(a))
+                    .is_some_and(|ty| ty.trim().eq_ignore_ascii_case("letters"));
+                several && !letters
+            }
             // A select of one whose options each hold one list of maths.
             "select"
                 if d.attr_peek(n, "numToSelect")

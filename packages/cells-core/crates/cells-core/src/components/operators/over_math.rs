@@ -85,12 +85,14 @@ pub(crate) fn operand_exprs(
 /// where that text writes none: its own text, its operands', the
 /// `<math>`s and the operators of this kind written in it, as the
 /// current core's maths fall back to their parent's
-/// (`fallBackToParentStateVariable`).
+/// (`fallBackToParentStateVariable`). A `<math>` gives them to the maths
+/// written in it too, but not its `format` (INHERITANCE-1.8, #3473).
 pub(crate) fn gives_math_read(ty: crate::components::ComponentType) -> bool {
     use crate::components::ComponentType as T;
     matches!(
         ty,
-        T::Abs
+        T::Math
+            | T::Abs
             | T::Sign
             | T::Floor
             | T::Ceil
@@ -109,6 +111,29 @@ pub(crate) fn gives_math_read(ty: crate::components::ComponentType) -> bool {
             | T::Variance
             | T::StandardDeviation
     )
+}
+
+/// Whether a `<math>` written in an element of type `ty` that writes no
+/// `referencesAreFunctionSymbols` reads the element's (#2986), as the
+/// current core's maths fall back to their parent's: the operators over
+/// math, and the other types the current core makes maths of.
+pub(crate) fn gives_function_refs(ty: crate::components::ComponentType) -> bool {
+    use crate::components::ComponentType as T;
+    gives_math_read(ty)
+        || matches!(
+            ty,
+            T::ClampNumber
+                | T::WrapNumberPeriodic
+                | T::ConvertSetToList
+                | T::ExtractMath
+                | T::ArgMin
+                | T::ArgMax
+                | T::UntypedList
+                | T::MathList
+                | T::Evaluate
+                | T::PeriodicSet
+                | T::Matrix
+        )
 }
 
 /// How an operator over a list of operands reads its text operands:

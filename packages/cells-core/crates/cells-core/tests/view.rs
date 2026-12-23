@@ -4885,6 +4885,34 @@ fn a_prefill_latex_naming_an_element_shows_its_latex() {
     );
 }
 
+/// An `<argMin>`'s and an `<argMax>`'s `renderMode` is drawn as a
+/// `<math>`'s, and a `<periodicSet>` takes one (#2866); an `<indexOf>`
+/// takes none, as the current core's, which is no math.
+#[test]
+fn an_arg_max_is_typeset_as_its_render_mode_says() {
+    let doc = load(
+        r#"<p><argMax name="a" renderMode="display">1 3 2</argMax>
+           <argMin name="b">1 3 2</argMin>
+           <indexOf name="i" target="3" renderMode="display">1 3</indexOf>
+           <periodicSet name="s" offsets="1" period="2" renderMode="display"/></p>"#,
+    )
+    .unwrap();
+    let unsupported: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-unsupported-attribute")
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(unsupported.len(), 1, "{unsupported:?}");
+    assert!(unsupported[0].contains("<indexOf>"), "{unsupported:?}");
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let a = props(element(&root, &v, &doc, "a"));
+    assert_eq!(a["latex"], Value::from("2"));
+    assert_eq!(a["renderMode"], Value::from("display"));
+    let b = props(element(&root, &v, &doc, "b"));
+    assert_eq!(b["renderMode"], Value::from("inline"));
+}
+
 #[test]
 fn a_generated_entrys_hide_and_an_entrys_value_index() {
     let text = |body: &str| {
@@ -4918,6 +4946,21 @@ fn a_generated_entrys_hide_and_an_entrys_value_index() {
         shown.ends_with("|true") && codes.is_empty(),
         "{shown} {codes:?}"
     );
+    // An entry of a sort of references keeps its source's hide, which
+    // this doesn't read: refused, not read as false.
+    let (_, codes) = text(
+        r#"<math name="a" hide>1</math><math name="b">2</math><sort name="s">$a $b</sort>|$s[1].hide"#,
+    );
+    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+    // An entry of a sort or shuffle of bare literals is a math (a number
+    // where each piece is one): its text, LaTeX, value and number
+    // (#4378).
+    assert_eq!(
+        text(
+            r#"<sort name="s">3 1 2</sort><sort name="m">x/y b</sort>|$s[1].text $s[2].latex $s[3].value $s[1].number|$m[1].text $m[2].latex $m[2].number"#
+        ),
+        ("1, 2, 3b, x/y|1 2 3 1|b \\frac{x}{y} NaN".into(), vec![])
+    );
     // An entry's value is the entry: an index after it indexes inside it,
     // as one after the entry does (#4378, LISTS-2.3).
     assert_eq!(
@@ -4929,4 +4972,75 @@ fn a_generated_entrys_hide_and_an_entrys_value_index() {
             vec![]
         )
     );
+}
+
+#[test]
+fn a_vector_list_entrys_displacement_is_the_entry() {
+    // An entry of a list of vectors is its displacement (#4378): read
+    // and written as the entry, and a vector's own name after it.
+    let mut doc = load(
+        r#"<p name="p"><list name="vl" type="vector">(1,2) <vector>(3,4)</vector></list>|$vl[1].displacement|$vl[2].displacement.x|$vl[2].x</p><updateValue name="u" target="$vl[1].displacement" newValue="(5,6)"/><updateValue name="w" target="$vl[2].displacement" newValue="(7,8)"/>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "(1, 2), (3, 4)|(1, 2)|3|3");
+    for name in ["u", "w"] {
+        let u = doc.resolve_path(name).unwrap();
+        doc.act(u, "updateValue", &[]);
+    }
+    assert_eq!(doc.rendered_text(p), "(5, 6), (7, 8)|(5, 6)|7|7");
+}
+
+/// The blank past a capped list's count is one constant no component owns:
+/// a list in a `<setup>` whose `fixed` is held doesn't hold it, so a load
+/// with a reference to a `fixed` anywhere builds (CORE-REQUESTS row 182).
+#[test]
+fn a_held_capped_list_in_a_setup_loads() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="2"/><setup><sequence name="src" length="$n" from="1.5"/><sortIndices name="s">$src</sortIndices></setup><p name="p">$s[2]|$n.fixed</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "2|false");
+}
+
+#[test]
+fn a_region_between_curves_sends_what_its_prefigure_drawing_reads() {
+    let doc = load(
+        r#"<graph>
+<function name="f">x^2</function>
+<function name="g" variables="t">2t+1</function>
+<regionBetweenCurves name="r" boundaryValues="3 -1">$f $g</regionBetweenCurves>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &view, &doc, "r"));
+    assert_eq!(p["haveFunctions"], Value::Bool(true));
+    assert_eq!(p["flipFunctions"], Value::Bool(false));
+    assert_eq!(p["boundaryValues"], serde_json::json!([3.0, -1.0]));
+    assert_eq!(
+        p["fDefinitions"],
+        serde_json::json!([
+            { "functionType": "formula", "formula": ["^", "x", 2], "variables": ["x"] },
+            { "functionType": "formula", "formula": ["+", ["*", 2, "t"], 1], "variables": ["t"] },
+        ])
+    );
+}
+
+#[test]
+fn a_flipped_region_between_curves_says_so() {
+    let doc = load(
+        r#"<graph>
+<function name="f">x^2</function>
+<function name="g">x</function>
+<regionBetweenCurves name="r" flipFunctions>$f $g</regionBetweenCurves>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &view, &doc, "r"));
+    assert_eq!(p["flipFunctions"], Value::Bool(true));
+    assert_eq!(p["boundaryValues"], serde_json::json!([0.0, 1.0]));
 }

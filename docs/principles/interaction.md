@@ -758,12 +758,6 @@ steps:
     - { do: typeMath, name: i3, value: "3", expect: {} }
     - { do: typeMath, name: i4, value: "\\pi", expect: {} }
     - { do: typeMath, name: i5, value: "1", expect: { showsOf: [{ name: p, shows: "1 1|2 2|3|180|90" }] } }
-expectedFailures:
-    cells:
-        ref: "#4371"
-        reason: "a typed π changes nothing back through the degrees"
-        fails:
-            - "after step 5 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1455,22 +1449,6 @@ steps:
               - { level: warning, marks: '<mathInput name="ms" list bindValueTo="$s"/>', quotes: [$s] }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning: the inputs snap back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\" list bindValueTo'
-            - 'after the load: no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-    cells:
         ref: "#3178"
         reason: "no warning: the inputs snap back silently"
         fails:
@@ -3481,13 +3459,6 @@ steps:
     - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}|5" }] } }
     - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}|\\frac{1}{3}" }] } }
     - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4371"
-        reason: "a decimal is written, and a typed fraction changes nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -3498,12 +3469,6 @@ steps:
     - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "2.5|5" }] } }
     - { do: typeMath, name: i, value: 1/4, expect: { showsOf: [{ name: p, shows: "0.125|0.25" }] } }
     - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4371"
-        reason: "a typed fraction changes nothing"
-        fails:
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -3735,13 +3700,6 @@ expect: { shows: "(p, a, b) [(p, a, b)] p|a, b" }
 steps:
     - { do: typeMath, name: ci, value: "(q, c, d)", expect: { shows: "(q, c, d) [(q, c, d)] q|c, d" } }
     - { do: typeMath, name: ci, value: "(r, s)", expect: { shows: "(q, c, d) [(q, c, d)] q|c, d" } }
-expectedFailures:
-    cells:
-        ref: "#4706"
-        reason: "the input takes no entry"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -4176,38 +4134,6 @@ expectedFailures:
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding: the inputs snap back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after the load: no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 6 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
 ```yaml case
@@ -4252,28 +4178,6 @@ expectedFailures:
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
             - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding: the inputs snap back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
-            - 'after the load: no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
-            - 'after the load: no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
             - 'after step 5 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
             - 'after step 5 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
             - 'after step 5 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'

@@ -86,6 +86,8 @@ spec! {
         request { "m1.value" = 4 }
         act("sec", "submitAllAnswers")
         expect { "sec.numAttemptsLeft" = 0, "sec.numSubmissions" = 2, "a1.numSubmissions" = 2 }
+        // The answer's own limit is ignored, a warning at it (#3678).
+        diagnostics["doenet-w0070"]
     }
 
     case "an outer section-wide check work controls the inner one" {
@@ -105,6 +107,8 @@ spec! {
             "outer.numAttemptsLeft" = 1, "inner.numAttemptsLeft" = 1, "a1.numAttemptsLeft" = 1,
             "a1.creditAchieved" = 1, "inner.justSubmitted" = 1, "outer.justSubmitted" = 1,
         }
+        // The inner limit is ignored, a warning at it (#3678).
+        diagnostics["doenet-w0081"]
     }
 
     case "an answer's own attempts outside a section-wide check work" {

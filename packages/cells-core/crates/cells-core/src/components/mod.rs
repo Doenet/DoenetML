@@ -2645,9 +2645,17 @@ mod tests {
         // (#3428).
         // `entry_hides`: the hide of each entry of a capped list whose
         // entries can hide but with it, which its text leaves out (#2982).
+        // `ref_content_one_number`: a math input bound to a lowered math of one
+        // number takes an exact entry (ADR 0141).
         // `condition_attr_nodes`: an attribute written as a condition, a
         // choice's credit `$animal=cat` read as 1 or 0 (#3759).
-        const PLAN_CTX_METHODS: usize = 165;
+        // `referent_display_text`: a `<text>` of a math, or of a number's
+        // math, shows it with the display settings written on it, its
+        // `text` (INHERITANCE-1.8).
+        // `attempts_may_be_written`: a container's unwritten
+        // `maxNumAttempts` is stored only where a reference may write it
+        // (#3678).
+        const PLAN_CTX_METHODS: usize = 168;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

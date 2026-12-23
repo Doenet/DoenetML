@@ -604,4 +604,14 @@ spec! {
         expect { "x.value" = "true true true true false false|Go|Check Work|Check Work|2" }
         diagnostics []
     }
+
+    // `renameTo` on a tag that isn't a list of divisions is an error at
+    // the attribute, and the division is made without it, numbered and
+    // titled as if not written (DIAGNOSTICS-2.8, CORE-REQUESTS row 179).
+    case "renameTo on a section or a problem is an error, and the division is made without it" {
+        doenet r#"<section name="s" renameTo="L"><p>a</p></section><problem name="pr" renameTo="L"><p>b</p></problem>
+                  <text name="x">$s.title|$pr.title</text>"#;
+        expect { "s.number" = 1, "pr.number" = 1, "x.value" = "Section 1|Problem 1" }
+        diagnostics ["cells-unsupported", "cells-unsupported"]
+    }
 }
