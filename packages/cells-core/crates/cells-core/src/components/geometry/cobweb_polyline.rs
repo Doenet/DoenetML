@@ -93,7 +93,7 @@ component! {
         numVertices: numPoints,
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth }
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     attributes {
         function: Ref,
         initialPoint: Point,

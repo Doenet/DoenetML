@@ -1115,6 +1115,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.plan_with_prop(&mut self.p.ar, self.t, p, prop)
     }
 
+    /// The name of the prop reference `p` reads (`$t.words`: `words`);
+    /// None for one that reads no prop.
+    pub(crate) fn ref_prop_name(&self, p: RefId) -> Option<std::borrow::Cow<'static, str>> {
+        self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
+    }
+
     /// A prop of the element a reference names, as an operator's argument.
     pub(crate) fn reference_prop(&mut self, p: RefId, prop: &'static str) -> Result<Arg> {
         Ok(Arg::Ref(self.with_prop(p, prop)?, Sel::Whole))
@@ -1298,6 +1304,12 @@ impl<'a> PlanCtx<'_, 'a> {
     /// numeric, else symbolic.
     pub(crate) fn plan_expr(&mut self, id: ExprId) -> Source {
         self.p.rd.plan_from_expr(&self.p.ar, id)
+    }
+
+    /// Whether math text `id` has no free symbols, so the build lowers it
+    /// to numbers.
+    pub(crate) fn expr_is_numeric(&self, id: ExprId) -> bool {
+        self.p.ar.arena.is_numeric(id)
     }
 
     /// Whether one of `nodes` is an input written there: drawn where it

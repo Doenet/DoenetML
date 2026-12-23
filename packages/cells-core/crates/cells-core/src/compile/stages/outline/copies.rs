@@ -707,6 +707,7 @@ impl Outlining<'_> {
         // A group of one stands in as its one component (§5): the extend
         // is of it.
         if !component_type.container()
+            && component_type.choice_prop().is_none()
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && let Some(one) = self.rd().stands_in_element(rt_t, re)
@@ -720,6 +721,7 @@ impl Outlining<'_> {
         // extended as that component of the case chosen (ADR 0076 §5): its
         // interface entry under the empty path.
         if !component_type.container()
+            && component_type.choice_prop().is_none()
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)

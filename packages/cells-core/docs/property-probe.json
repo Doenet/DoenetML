@@ -14,7 +14,7 @@
         "probed_tags": 268,
         "properties": 6151,
         "property_errors": 15,
-        "refused_attributes": 910,
+        "refused_attributes": 879,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -300,8 +300,6 @@
             "properties": 37,
             "refused": [
                 "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
                 "perpendicularTo",
                 "parallelTo",
                 "variables"
@@ -687,11 +685,8 @@
             "properties": 46,
             "refused": [
                 "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
                 "verticesDraggable",
                 "vertices",
-                "showCoordsWhenDragging",
                 "rigid",
                 "preserveSimilarity",
                 "rotationHandleVertices",
@@ -910,7 +905,6 @@
                 "periodic",
                 "extrapolateBackward",
                 "extrapolateForward",
-                "showCoordsWhenDragging",
                 "nearestPointAsCurve"
             ]
         },
@@ -1069,10 +1063,7 @@
             "properties": 40,
             "refused": [
                 "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
                 "z",
-                "showCoordsWhenDragging",
                 "addControls",
                 "hideOffGraphIndicator",
                 "controlOrder"
@@ -1107,14 +1098,11 @@
             ],
             "refused": [
                 "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
                 "draggable",
                 "numDiscretizationPoints",
                 "periodic",
                 "extrapolateBackward",
                 "extrapolateForward",
-                "showCoordsWhenDragging",
                 "nearestPointAsCurve"
             ]
         },
@@ -1125,12 +1113,7 @@
                 "meta": ["draggable"]
             },
             "properties": 38,
-            "refused": [
-                "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
-                "draggable"
-            ]
+            "refused": ["disabled", "draggable"]
         },
         "equilibriumPoint": {
             "attributes": 30,
@@ -1148,10 +1131,7 @@
             "properties": 40,
             "refused": [
                 "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
                 "z",
-                "showCoordsWhenDragging",
                 "addControls",
                 "hideOffGraphIndicator",
                 "controlOrder"
@@ -1763,12 +1743,7 @@
             "attributes": 28,
             "missing": {},
             "properties": 30,
-            "refused": [
-                "disabled",
-                "addControls",
-                "showCoordsWhenDragging",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "addControls", "controlOrder"]
         },
         "list": {
             "attributes": 19,
@@ -2274,8 +2249,6 @@
             "properties": 37,
             "refused": [
                 "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
                 "draggable",
                 "flipFunction",
                 "numDiscretizationPoints",
@@ -2284,7 +2257,6 @@
                 "extrapolateBackward",
                 "extrapolateForward",
                 "splineForm",
-                "showCoordsWhenDragging",
                 "nearestPointAsCurve"
             ]
         },
@@ -2447,7 +2419,6 @@
             "properties": 40,
             "refused": [
                 "disabled",
-                "showCoordsWhenDragging",
                 "rotationHandleVertices",
                 "addControls",
                 "controlOrder"
@@ -2457,11 +2428,7 @@
             "attributes": 32,
             "missing": {},
             "properties": 33,
-            "refused": [
-                "disabled",
-                "showCoordsWhenDragging",
-                "rotationHandleVertices"
-            ]
+            "refused": ["disabled", "rotationHandleVertices"]
         },
         "pre": {
             "attributes": 6,
@@ -2578,7 +2545,6 @@
             "properties": 42,
             "refused": [
                 "disabled",
-                "showCoordsWhenDragging",
                 "rigid",
                 "preserveSimilarity",
                 "rotationHandleVertices",
@@ -2610,7 +2576,7 @@
             "attributes": 15,
             "missing": {},
             "properties": 15,
-            "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
+            "refused": ["disabled"]
         },
         "regionBetweenCurves": {
             "attribute_errors": [
@@ -2620,7 +2586,7 @@
             "attributes": 15,
             "missing": {},
             "properties": 16,
-            "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
+            "refused": ["disabled"]
         },
         "regionHalfPlane": {
             "attributes": 13,
@@ -2640,7 +2606,6 @@
             "properties": 45,
             "refused": [
                 "disabled",
-                "showCoordsWhenDragging",
                 "rigid",
                 "rotationHandleVertices",
                 "rotateAround",
@@ -3288,7 +3253,6 @@
             "properties": 40,
             "refused": [
                 "disabled",
-                "showCoordsWhenDragging",
                 "rotationHandleVertices",
                 "addControls",
                 "controlOrder"
@@ -3353,7 +3317,6 @@
                 "disabled",
                 "addControls",
                 "displayWithAngleBrackets",
-                "showCoordsWhenDragging",
                 "controlOrder"
             ]
         },

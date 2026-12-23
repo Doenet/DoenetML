@@ -110,6 +110,7 @@ const WRAPPED_TAGS: &[&str] = &[
     "tally",
     "binCounts",
     "split",
+    "_textPieces",
 ];
 
 const TRANSPARENT_TAGS: &[&str] = &[
@@ -161,6 +162,7 @@ const TRANSPARENT_TAGS: &[&str] = &[
     "cellBlock",
     // A text's pieces, each a text.
     "split",
+    "_textPieces",
     // A module is a group, looked through as one (ADR 0117).
     "module",
 ];
@@ -199,6 +201,7 @@ const LIST_LIKE_TAGS: &[&str] = &[
     "tally",
     "binCounts",
     "split",
+    "_textPieces",
 ];
 
 const BLOCK_TAGS: &[&str] = &[

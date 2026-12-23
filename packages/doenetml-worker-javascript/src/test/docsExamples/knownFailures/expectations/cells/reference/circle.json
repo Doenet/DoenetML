@@ -1,7 +1,7 @@
 {
     "reference/circle.mdx#5bc83fa1c7": {
-        "ref": "#4162, #2982",
-        "reason": "draggable and hide are unsupported attributes on a circle: errors at the whole tag, the circle can be dragged, and it is still drawn when hidden",
+        "ref": "#4162",
+        "reason": "a circle written not draggable is sent movable",
         "fails": ["after the load: renders circleA: movable"]
     }
 }

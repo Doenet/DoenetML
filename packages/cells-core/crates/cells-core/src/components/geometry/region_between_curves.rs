@@ -65,7 +65,7 @@ component! {
         boundaryValues: [boundaryValue1, boundaryValue2],
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { fillOpacity, fillPatternOpacity, fillStyle }
+    presentation { fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel }
     constrain_target { by_element: constrain_target }
     attributes {
         boundaryValues: Scalars,

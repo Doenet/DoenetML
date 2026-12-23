@@ -41,11 +41,6 @@
             "after step 2 (typeMath): shows"
         ]
     },
-    "reference/mathInput.mdx#707c444488": {
-        "ref": "#3782, #3627",
-        "reason": "an edit typed into an empty input isn't its immediateValue (#3782); the box shows the value while an edit is typed (#3627)",
-        "fails": ["after step 1 (editMath): shows"]
-    },
     "reference/mathInput.mdx#91e8519947": {
         "ref": "#3630",
         "reason": "the box shows the value typed as text (x/2), where the JS core shows its LaTeX",

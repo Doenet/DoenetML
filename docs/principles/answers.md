@@ -487,14 +487,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] x hello" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a text response before the first submission is an empty text, not ＿"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeText): shows"
 ```
 
 ```yaml case
@@ -610,13 +602,6 @@ expectedFailures:
             - 'after step 1 (submit): no error at "$a.currentResponses.mi"'
             - 'after step 1 (submit): no error at "$a.submittedResponses.mi"'
             - 'after step 1 (submit): no error at "$b.currentResponses.mi"'
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses holding a repeat is refused, so answer a is an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$mi[1]'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -693,12 +678,12 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "3, 4 | 3, 4 | 3" }] } }
 expectedFailures:
     cells:
-        ref: "#3680"
-        reason: "a considerAsResponses holding a repeat is refused, and an entry of a list field isn't read (#3706)"
+        ref: "#3706"
+        reason: "an entry of a list field isn't read"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$mi <repeat'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.currentResponses.mi[1]"'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error."
+            - 'unexpected error cells-unknown-prop at "$a.currentResponses.mi[1]"'
+            - "after step 1 (submit): p shows"
+            - "after step 3 (submit): p shows"
 ```
 
 ```yaml case
@@ -5071,12 +5056,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "x|hello|true|1" }, { name: n, shows: "3" }] } }
     - { do: typeText, name: ti, value: bye, expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "x|bye|true|0" }, { name: n, shows: "3" }] } }
-expectedFailures:
-    cells:
-        ref: "#3743"
-        reason: "a text response missing before a submission shows nothing"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
