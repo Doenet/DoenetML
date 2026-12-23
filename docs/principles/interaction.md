@@ -145,12 +145,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(3,2)" }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "an entry that isn't a number, written to a coordinate, is refused; the input snaps back"
-        fails:
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1868,12 +1862,6 @@ steps:
       expect:
           renders:
               free: { coords: [1, 1] }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "a coordinate that isn't a number, a, is NaN"
-        fails:
-            - 'after step 2 (drag): $v3.head is [[2,3,"NaN"]], expected "(4,5,1+a)"'
 ```
 
 ```yaml case

@@ -64,7 +64,7 @@ component! {
         addControls: echo_choice(&["displacement", "headandtail=headAndTail", "headonly=headOnly", "tailonly=tailOnly", "none", "true", "false"]),
         // Whether it shows as ⟨1, 2⟩, a 0/1 cell that may be bound
         // (#3428).
-        displayWithAngleBrackets: by_planner { boolean },
+        displayWithAngleBrackets: by_planner { rendered, boolean },
         showCoordsWhenDragging: echo("true"),
         controlOrder: echo("0"),
     }
@@ -109,7 +109,7 @@ component! {
         draggable: Flag(true),
         headDraggable: OptFlag,
         tailDraggable: OptFlag,
-        displayWithAngleBrackets: Flag(false),
+        displayWithAngleBrackets: OptFlag,
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -123,12 +123,17 @@ component! {
 }
 
 /// Whether it shows in angle brackets: its `displayWithAngleBrackets`,
-/// which may be bound (#3428).
-fn angle_brackets(ctx: &PlanCtx<'_, '_>) -> Wire {
-    Wire::scalar(
-        Attrs::of(ctx.record()).displayWithAngleBrackets,
-        GivenId::Attr(attr::displayWithAngleBrackets, 0),
-    )
+/// which may be bound, else that of the vector whose prop it extends
+/// (`extend="$v.displacement"`), else not (#3428).
+fn angle_brackets(ctx: &mut PlanCtx<'_, '_>) -> Wire {
+    let id = GivenId::Attr(attr::displayWithAngleBrackets, 0);
+    match Attrs::of(ctx.record()).displayWithAngleBrackets {
+        Some(source) => Wire::scalar(source, id),
+        None => match ctx.extend_prop("displayWithAngleBrackets") {
+            Some(r) => Wire::from(Source::reference(r)),
+            None => Wire::given(id, 0.0),
+        },
+    }
 }
 
 /// Plans a vector from any two of `tail`, `head` and `displacement` (or

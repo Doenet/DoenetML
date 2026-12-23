@@ -1534,6 +1534,29 @@ fn an_index_into_a_several_choice_response_is_the_chosen_text() {
     assert_eq!(common::text(&doc, "s"), "z");
 }
 
+/// An index on a list input named as a field of its answer's record
+/// (`$a.submittedResponses.mi[2]`) is that entry of the response, as
+/// `$a.submittedResponse[2]` is (#3706).
+#[test]
+fn an_entry_of_a_list_field_is_the_responses_entry() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<answer name="a"><mathInput name="mi" list><label>m</label></mathInput><award><when>$mi = (1,2)</when></award></answer>
+        <p name="p">$a.submittedResponses.mi | $a.submittedResponse[2] | $a.submittedResponses.mi[2] | $a.currentResponses.mi[1]</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "＿ | ＿ | ＿ | ＿");
+    let mi = doc.resolve_path("mi").unwrap();
+    let h = doc.parse_math_for(mi, "1,2").unwrap();
+    doc.act(mi, "updateImmediateValue", &[h]);
+    doc.act(mi, "updateValue", &[]);
+    assert_eq!(doc.rendered_text(p), "＿ | ＿ | ＿ | 1");
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(doc.rendered_text(p), "1, 2 | 2 | 2 | 1");
+}
+
 /// A `<list type="boolean" isResponse>` of references in a when is one
 /// response holding its entries as booleans: `$a.submittedResponse[k]`
 /// is entry k as submitted, `true` or `false`, kept through a save and a
