@@ -1361,8 +1361,9 @@ is never such a mix.
 - In an `<answer>`'s awards, plain text is read as the answer's type: ANSWERS-1.3.
 - A `<sort>` or `<shuffle>` of components of more than one type, and a `type` written on one: LISTS-2.5.
 - How text is cut into pieces: LISTS-1.6.
+- A `<searchSorted>` target that doesn't parse has its one warning at `target`: LISTS-2.12.
 
-**Related.** TYPES-2.1, LISTS-2.5, LISTS-1.6, LISTS-1.8, REPEATS-2.1, ANSWERS-1.3.
+**Related.** TYPES-2.1, LISTS-2.5, LISTS-1.6, LISTS-1.8, LISTS-2.12, REPEATS-2.1, ANSWERS-1.3.
 
 **Status.** Holds on the JavaScript core. Known violations: #3163 (the cells core reads the pieces
 in a `<sort>` as texts, so `<sort>10 9 x</sort>` shows `10, 9, x`, and an `<indexOf>` of them
