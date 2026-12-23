@@ -3419,3 +3419,34 @@ fn an_image_in_a_graph_has_an_anchor_and_a_width_for_the_graph() {
         serde_json::json!([-5.0, -4.0])
     );
 }
+
+/// The LaTeX typed into a math input is saved with its edit: after a
+/// reload its field shows it as typed, not the value's own LaTeX, while
+/// the value is still that edit; once the value changes otherwise, the
+/// value's LaTeX (CORE-REQUESTS row 92).
+#[test]
+fn a_math_inputs_typed_latex_comes_back_after_a_reload() {
+    let src =
+        r#"<mathInput name="mi" prefill="x"/><updateValue name="uv" target="$mi" newValue="y"/>"#;
+    let mut doc = load(src).unwrap();
+    let mi = doc.resolve_path("mi").unwrap();
+    let typed = r"\frac{x2x^{2}}{3}";
+    let h = doc.parse_math_latex_for(mi, typed).unwrap();
+    let id = doc.typed_text(typed);
+    doc.act(mi, "updateImmediateValue", &[h, id]);
+    doc.act(mi, "updateValue", &[]);
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    let (v, root) = view(&fresh, DisplayFlags::default());
+    let p = props(element(&root, &v, &fresh, "mi"));
+    assert_eq!(p["rawRendererValue"], typed);
+    assert_ne!(p["latex"], typed);
+    // The value changed from elsewhere: its own LaTeX.
+    let uv = fresh.resolve_path("uv").unwrap();
+    fresh.act(uv, "updateValue", &[]);
+    let (v, root) = view(&fresh, DisplayFlags::default());
+    let p = props(element(&root, &v, &fresh, "mi"));
+    assert_eq!(p["rawRendererValue"], p["latex"]);
+    assert_eq!(p["text"], "y");
+}
