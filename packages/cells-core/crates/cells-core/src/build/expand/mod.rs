@@ -1760,7 +1760,10 @@ impl<'c> Builder<'c> {
                 self.allocate_value_slots(idx, component_type);
                 let s = self.slot(idx, value);
                 let source = if as_math && component_type == Role::MathValue.ty() {
-                    self.op_source(OpSpec::Sym(SymKind::NumberAsMath), &[targets[0]])
+                    self.op_source(
+                        OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                        &[targets[0]],
+                    )
                 } else {
                     BuiltSource::Alias(targets[0])
                 };

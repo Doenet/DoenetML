@@ -596,7 +596,10 @@ impl RequestEngine<'_> {
                 // evaluated, to the number, when it is a finite number;
                 // dropped otherwise (#3859).
                 Op::Sym(_, _, s, start)
-                    if matches!(self.program.syms[s.index()].kind, SymKind::NumberAsMath) =>
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::NumberAsMath { writes: true }
+                    ) =>
                 {
                     let input = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");

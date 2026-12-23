@@ -676,7 +676,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = if yes { 1.0 } else { 0.0 };
         }
-        SymKind::NumberAsMath => {
+        SymKind::NumberAsMath { .. } => {
             out[0] = if is_missing(v(0)) {
                 MISSING
             } else {

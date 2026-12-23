@@ -1168,7 +1168,11 @@ impl<'c> Stamp<'c> {
                         {
                             Some(q) => {
                                 let value = self.slot(m, q);
-                                self.op(t, OpSpec::Sym(SymKind::NumberAsMath), vec![value])
+                                self.op(
+                                    t,
+                                    OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                                    vec![value],
+                                )
                             }
                             None => self.missing(),
                         };

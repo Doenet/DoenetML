@@ -73,7 +73,10 @@ impl<'c> Builder<'c> {
 
                 let s = self.slot(m, pi);
                 let source = if as_math {
-                    self.op_source(OpSpec::Sym(SymKind::NumberAsMath), &[entry])
+                    self.op_source(
+                        OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                        &[entry],
+                    )
                 } else {
                     BuiltSource::Alias(entry)
                 };

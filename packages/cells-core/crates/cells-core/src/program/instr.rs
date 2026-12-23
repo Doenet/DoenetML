@@ -351,8 +351,12 @@ pub enum SymKind {
     /// (ADR 0076 §5), so a math leaf reading it has the number; the
     /// missing value stays missing; a sort's number operand among maths
     /// (#3859). Its inverse writes the number the expression written
-    /// evaluates to, and drops one that evaluates to none.
-    NumberAsMath,
+    /// evaluates to, and drops one that evaluates to none, when `writes`.
+    NumberAsMath {
+        /// Whether a request writes its number; a number read as math
+        /// elsewhere is one-way.
+        writes: bool,
+    },
     /// Inputs (expression, value): a math's value as a number, as math
     /// (`$m.number`, #3646): a real number, `a + b i` for a complex one,
     /// NaN where it has none; a math lowered to numbers its value.
@@ -1173,7 +1177,7 @@ impl SymKind {
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
             // A number read as math writes the number it evaluates to.
-            SymKind::NumberAsMath => 1,
+            SymKind::NumberAsMath { writes: true } => 1,
             // A `<matrix>` of its entries writes each (ADR 0060).
             SymKind::Instantiate {
                 post: Post::Matrix { .. },
@@ -1300,7 +1304,7 @@ impl SymKind {
                 | SymKind::ListItem
                 | SymKind::ListAtMost { .. }
                 | SymKind::LineEquation
-                | SymKind::NumberAsMath
+                | SymKind::NumberAsMath { .. }
                 | SymKind::MathNumber
                 | SymKind::MaskList
                 | SymKind::Extrema { .. }
@@ -1464,7 +1468,7 @@ impl OpSpec {
                 | SymKind::Count
                 | SymKind::ListCount
                 | SymKind::ListAtMost { .. }
-                | SymKind::NumberAsMath
+                | SymKind::NumberAsMath { .. }
                 | SymKind::MaskList,
             ) => 1,
             OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
@@ -1833,7 +1837,7 @@ mod arity {
             OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::LineEquation),
-            OpSpec::Sym(SymKind::NumberAsMath),
+            OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
             OpSpec::Sym(SymKind::MathNumber),
             OpSpec::Sym(SymKind::MathIs { numeric: false }),
             OpSpec::Sym(SymKind::MaskList),
@@ -2035,7 +2039,7 @@ mod arity {
                     SymKind::SimplifyAssuming { .. } => 66,
                     SymKind::TextChoice { .. } => 67,
                     SymKind::LineEquation => 68,
-                    SymKind::NumberAsMath => 69,
+                    SymKind::NumberAsMath { .. } => 69,
                     SymKind::SetRelation { .. } => 70,
                     SymKind::IsBlank => 71,
                     SymKind::TextOnBlank => 72,
