@@ -3523,12 +3523,6 @@ expectedFailures:
         reason: "the error box takes the item's place, with no `＿`: `⟦e0100⟧`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "the input is shown, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<mathInput/>"'
 ```
 
 ```yaml case
