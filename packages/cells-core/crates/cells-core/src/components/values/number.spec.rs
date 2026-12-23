@@ -232,6 +232,8 @@ spec! {
                   <mathInput name="n" bindValueTo="$a"><label>a</label></mathInput>"#;
         expect { "a.value" = 6, "r.value" = 5, "d.value" = 10 }
         request { "n.value" = 9 }
-        expect { "a.value" = 9, "Q.x" = "9" }
+        expect { "a.value" = 9, "Q.x" = 9 }
+        request { "C.radius" = 2 }
+        expect { "r.value" = 2, "d.value" = 4, "a.value" = 9 }
     }
 }
