@@ -4043,13 +4043,6 @@ expect:
 name: a text in a group in a list of points is read as `<point>` reads it
 doenetML: <list type="point"><group><text>(1,2)</text></group> (3,4)</list>
 expect: { shows: "(1, 2), (3, 4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a group in a list of values: cells-no-default-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"point\"><group><text>(1,2)'
 ```
 
 ```yaml case
@@ -4604,12 +4597,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group>$r</group>"'
-    cells:
-        ref: "#3163"
-        reason: "no error: the repeat the group holds is copied as an item"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group>$r</group>"'
 ```
 
 ```yaml case
@@ -4645,12 +4632,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group>a, b, c</group>"'
-    cells:
-        ref: "#3163"
-        reason: "split and joined, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group>a, b, c</group>"'
 ```
 
 ```yaml case
@@ -4664,12 +4645,6 @@ expectedFailures:
     js:
         ref: "#2847"
         reason: "split and joined, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group>a, b, c</group>"'
-    cells:
-        ref: "#3309"
-        reason: "shows `a, b, c` and drops `d`, with no error"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group>a, b, c</group>"'
@@ -4842,13 +4817,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$l"'
-    cells:
-        ref: "#3163"
-        reason: "an error at the <list>, for another reason: `l` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$l"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\">$l</list>"'
 ```
 
 ```yaml case

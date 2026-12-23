@@ -580,6 +580,14 @@ fn handle(v: f64) -> Option<Handle> {
     (!v.is_nan()).then_some(Handle::from_value(v))
 }
 
+/// The math input 0 holds, else, where a second input is given, the
+/// number it holds: a math lowered to a number has no math of its own
+/// (`expr` NaN) and its number in `value`.
+fn shaped(engine: &mut Engine, cells: &[f64], inputs: &[CellIdx]) -> Option<Handle> {
+    let v = |k: usize| inputs.get(k).map_or(f64::NAN, |c| cells[c.index()]);
+    handle(v(0)).or_else(|| v(1).is_finite().then(|| engine.num(v(1))))
+}
+
 /// One symbolic operation. A NaN handle, missing or a blank input's, is a
 /// blank expression: evaluating it gives the missing value, comparing it
 /// gives 0 (ADR 0046).
@@ -910,19 +918,19 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
         }
         SymKind::EntriesList => {
-            out[0] = match handle(v(0)) {
+            out[0] = match shaped(engine, cells, inputs) {
                 Some(h) => crate::sym::math_ops::entries_list(engine, h).to_value(),
                 None => v(0),
             };
         }
         SymKind::AsMatrix => {
-            out[0] = match handle(v(0)) {
+            out[0] = match shaped(engine, cells, inputs) {
                 Some(h) => engine.as_matrix(h).to_value(),
                 None => v(0),
             };
         }
         SymKind::MatrixLines { cols } => {
-            out[0] = match handle(v(0)) {
+            out[0] = match shaped(engine, cells, inputs) {
                 Some(h) => engine.matrix_lines(h, cols).to_value(),
                 None => v(0),
             };
@@ -999,6 +1007,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextListEquals { .. }
         | SymKind::TextChoice { .. }
         | SymKind::TextPlace { .. }
+        | SymKind::TextItemsNamed { .. }
         | SymKind::SizeText { .. }
         | SymKind::TextOnBlank
         | SymKind::TextNumber
@@ -1432,6 +1441,28 @@ fn run_text(
                     .map_or(0.0, |i| (i + 1) as f64)
             };
         }
+        SymKind::TextItemsNamed { n } => {
+            let t = texts.as_deref();
+            let text_of = |x: f64| {
+                if is_missing(x) {
+                    ""
+                } else {
+                    t.and_then(|t| t.get(x)).unwrap_or("")
+                }
+            };
+            let items: Vec<String> = text_of(v(0))
+                .split(',')
+                .map(|item| item.trim().to_lowercase())
+                .filter(|item| !item.is_empty())
+                .collect();
+            out[0] = (0..n as usize)
+                .filter(|&i| {
+                    let text = text_of(v(1 + i)).trim().to_lowercase();
+                    !text.is_empty() && items.contains(&text)
+                })
+                .map(|i| 2f64.powi(i as i32))
+                .sum();
+        }
         SymKind::TextOnBlank => {
             let t = texts.as_deref();
             let empty =
@@ -1760,9 +1791,11 @@ pub fn eval_function_at(
     let Some(names) = handle(vars).and_then(|v| engine.symbols(v)) else {
         return blank;
     };
+    // An input with no value (an empty math input) is the blank, which a
+    // symbolic evaluation puts in.
     let Some(mut xs) = inputs
         .iter()
-        .map(|&x| handle(x))
+        .map(|&x| handle(x).or(symbolic.then_some(blank)))
         .collect::<Option<Vec<_>>>()
     else {
         return blank;
@@ -1774,7 +1807,13 @@ pub fn eval_function_at(
     {
         xs = entries;
     }
-    if xs.len() != names.len() || xs.iter().any(|&x| engine.is_blank(x)) {
+    if xs.len() != names.len() {
+        return blank;
+    }
+    // A blank input is put in where a symbolic evaluation substitutes
+    // (`＿^{2} + 1`), as the current core does; a numeric one has no
+    // number.
+    if !symbolic && xs.iter().any(|&x| engine.is_blank(x)) {
         return blank;
     }
     let values: Vec<f64> = xs.iter().map(|&x| engine.evaluate(x, None)).collect();

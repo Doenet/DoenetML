@@ -47,4 +47,39 @@ spec! {
         request { "n.value" = 3 }
         expect { "d.eigenvalues" = "-1, 3", "d.eigenvectors" = "(0, 1), (1, 0)" }
     }
+
+    // An eigenvector's coordinates by name, as the current core's
+    // `indexAliases` give them, and an eigenvector as a vector's head
+    // (CORE-REQUESTS row 161).
+    case "an eigenvector's coordinates by name" {
+        doenet r#"<matrix name="A"><row>3 1</row><row>0 2</row></matrix>
+                  <eigenDecomposition name="eig">$A</eigenDecomposition>
+                  <math name="x1">$eig.eigenvectors[1][1]</math>
+                  <math name="vx">$eig.eigenvectors[1].x</math>
+                  <math name="vy">$eig.eigenvectors[2].y</math>
+                  <graph><vector name="V" tail="(0,0)" head="$eig.eigenvectors[2]"/></graph>"#;
+        expect {
+            "x1.expr" = "-0.7071067811865475",
+            "vx.expr" = "-0.7071067811865475",
+            "vy.expr" = "0",
+            "V.x" = 1
+        }
+        diagnostics []
+    }
+
+    case "no other name of an eigenvector's coordinate" {
+        doenet r#"<matrix name="A"><row>3 1</row><row>0 2</row></matrix>
+                  <eigenDecomposition name="eig">$A</eigenDecomposition>
+                  <p>$eig.eigenvectors[1].w</p><p>$eig.eigenvalues[1].x</p>"#;
+        diagnostics ["cells-path-too-deep", "cells-path-too-deep"]
+    }
+
+    // The reference page's examples (reference/eigenDecomposition.mdx).
+    case "the reference page's eigenvector coordinates" {
+        doenet r#"<math name="A" format="latex">\begin{pmatrix} 2 &amp; 0\\ 0 &amp; 5 \end{pmatrix}</math>
+                  <eigenDecomposition name="eig">$A</eigenDecomposition>
+                  <p><math name="v">$eig.eigenvectors[1]</math> <math name="x">$eig.eigenvectors[1].x</math></p>"#;
+        expect { "v.expr" = "(1, 0)", "x.expr" = "1" }
+        diagnostics []
+    }
 }

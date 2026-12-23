@@ -52,6 +52,10 @@ component! {
         controlOrder: echo("0"),
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // How a drag may move it, as `rigid` decides them over what is
+        // written (`plan_vertices`).
+        preserveSimilarity: by_planner { boolean },
+        allowDilation: by_planner { boolean },
     }
     combined_props {
         center: [cx, cy],
@@ -70,6 +74,8 @@ component! {
     alternate_names {
         centerX1: cx,
         centerX2: cy,
+        // A side for each vertex, as the current core counts them.
+        numSides: numVertices,
     }
     // Whether the renderer fills it.
     presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel }
@@ -291,6 +297,25 @@ pub(super) fn plan_vertices(
     // A triangle's and a polyline's tables are laid out as this one
     // (`triangle.rs`, `polyline.rs`) up to the measures, which only a
     // closed shape has.
+    // `rigid` keeps the shape, so it is similar and not dilated, whatever
+    // is written of those (the current core's `preserveSimilarity` and
+    // `allowDilation`).
+    let [similar_at, dilate_at] = match component_type {
+        ComponentType::Triangle => {
+            let p = super::triangle::Props::PORTS;
+            [p.preserveSimilarity, p.allowDilation]
+        }
+        ComponentType::Polyline => {
+            let p = super::polyline::Props::PORTS;
+            [p.preserveSimilarity, p.allowDilation]
+        }
+        ComponentType::Polygon => [Props::PORTS.preserveSimilarity, Props::PORTS.allowDilation],
+        _ => unreachable!("`plan_vertices` plans a polygon, a triangle or a polyline"),
+    };
+    wiring.set_planned([
+        (similar_at, flag(rigid || similar)),
+        (dilate_at, flag(!rigid && attrs.allowDilation)),
+    ]);
     let ports = Props::PORTS;
     wiring.set_planned([
         (ports.cx, cx),

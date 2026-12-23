@@ -220,4 +220,20 @@ spec! {
         request { "mi.expr" = "3.6" }
         expect { "n.value" = 3.6, "i.value" = 4 }
     }
+
+    // A math held where a number is read is the number it evaluates to,
+    // never its handle read as a number: an untyped list's entries are
+    // maths, and a point's coordinate or a circle's radius may hold one.
+    case "a number of a coordinate or a radius that holds a list's math entry is its value" {
+        doenet r#"<list name="l">5 6</list>
+                  <point name="Q" x="$l[2]" y="3"/><number name="a">$Q.x</number>
+                  <circle name="C" radius="$l[1]"/><number name="r">$C.radius</number>
+                  <number name="d">$C.diameter</number>
+                  <mathInput name="n" bindValueTo="$a"><label>a</label></mathInput>"#;
+        expect { "a.value" = 6, "r.value" = 5, "d.value" = 10 }
+        request { "n.value" = 9 }
+        expect { "a.value" = 9, "Q.x" = 9 }
+        request { "C.radius" = 2 }
+        expect { "r.value" = 2, "d.value" = 4, "a.value" = 9 }
+    }
 }

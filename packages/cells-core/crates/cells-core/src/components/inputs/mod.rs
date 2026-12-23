@@ -236,6 +236,11 @@ pub mod choice {
             // 1: named, so a write saves and reloads (#3758).
             writtenCredit: by_planner { private },
             text: by_planner { text, rendered },
+            // Its one child's value as math, where that is a math or a
+            // number (`<choice><math>x</math></choice>`), else blank, as
+            // the current core reads it. Planned only where the document
+            // names it (ADR 0127).
+            math: by_planner { derived },
             // Whether it is chosen: of a `selectMultiple` input, whether
             // its `selectedRank` is set; else whether its input's one
             // choice is it.
@@ -334,12 +339,38 @@ pub mod choice {
         let mut rank = Wire::constant(0.0);
         let selected = match (chosen, ctx.place_among(Role::Choice)) {
             (Some(Some(_)), Some(k)) if multiple => {
-                // A `preSelect` choice starts chosen (choiceInput.preselect,
-                // #3693), ranked by its place among those written so.
-                let start = ctx
+                let bound = ctx
                     .parent_record()
-                    .map_or(0.0, |r| super::choice_input::preselect_rank(r, k));
-                rank = Wire::param(param::SELECTED_RANK, start);
+                    .is_some_and(super::choice_input::binds_multiple)
+                    .then(|| {
+                        ctx.ancestor_prop(|ty| ty == ComponentType::ChoiceInput, "boundChosen")
+                    })
+                    .flatten()
+                    .flatten();
+                rank = match bound {
+                    // Of an input bound to a text, its bit of the choices
+                    // the text names (choiceInput.bind): chosen, all at
+                    // rank 1, in the order shown.
+                    Some(chosen) => {
+                        let chosen = wiring.hidden(chosen);
+                        let shifted = wiring.hidden(Source::computed_k(
+                            OpSpec::Div,
+                            chosen,
+                            2f64.powi(k as i32 - 1),
+                        ));
+                        let whole = wiring.hidden(Source::computed(OpSpec::Floor, vec![shifted]));
+                        Source::computed_k(OpSpec::Mod, whole, 2.0).into()
+                    }
+                    // A `preSelect` choice starts chosen
+                    // (choiceInput.preselect, #3693), ranked by its place
+                    // among those written so.
+                    None => {
+                        let start = ctx
+                            .parent_record()
+                            .map_or(0.0, |r| super::choice_input::preselect_rank(r, k));
+                        Wire::param(param::SELECTED_RANK, start)
+                    }
+                };
                 Wire::from(Source::op(
                     OpSpec::Lt,
                     vec![Arg::Const(0.0), Arg::Own(Props::PORTS.selectedRank)],
@@ -422,10 +453,15 @@ pub mod choice {
                 )),
             )
         };
+        let math = match ctx.reads_prop("math") {
+            true => ctx.only_child_math()?.map_or_else(Wire::absent, Wire::from),
+            false => Wire::absent(),
+        };
         wiring.set_planned(Planned {
             credit: credit.into(),
             writtenCredit: written.into(),
             text,
+            math,
             selected,
             submitted,
             selectedRank: rank,

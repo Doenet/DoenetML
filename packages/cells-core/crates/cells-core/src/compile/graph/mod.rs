@@ -358,6 +358,10 @@ pub(crate) struct TemplateGraph {
     /// The counted values' nodes (ADR 0028); a node may be listed more
     /// than once.
     pub(crate) counted: Vec<GraphNode>,
+    /// The spreadsheet cells a later cell at their place displaces, where
+    /// every build places them alike: nothing in their spreadsheet is
+    /// looked through.
+    pub(crate) displaced_cells: Vec<NodeId>,
     /// The nodes whose plan gives a document constant if they are one.
     pub(crate) document: Vec<GraphNode>,
     /// The symbolic templates, by [`GraphOp::Template`].
@@ -1608,6 +1612,18 @@ impl<'c> Stamp<'c> {
                     });
                 }
                 (nodes.get(j as usize).copied().flatten(), label)
+            }
+            Arg::Ref(p, Sel::Dims) => {
+                let (nodes, label) = self.resolve_ref(p, t, Some(2));
+                // One math whose tuple is known only as the document runs:
+                // its count.
+                if let &[Some(node)] = nodes.as_slice()
+                    && let Some(expr) = self.math_target(node)
+                {
+                    return (self.op(t, OpSpec::Sym(SymKind::Count), vec![expr]), None);
+                }
+                let n = self.constant(nodes.len() as f64);
+                (Some(n), label)
             }
             Arg::Ref(p, Sel::Item(i, j)) => {
                 let (items, label) = self.resolve_items(p, t);

@@ -638,8 +638,8 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
                 cells.types.get(j as usize).copied().unwrap_or_default()
             }
-            // A list's points are numbers.
-            Arg::Ref(_, Sel::Item(..)) => PortType::Num,
+            // A list's points are numbers; so is a count of coordinates.
+            Arg::Ref(_, Sel::Item(..) | Sel::Dims) => PortType::Num,
             // Port `k` of the element the path names: its type there.
             Arg::Ref(p, Sel::Port(k)) => {
                 let Target { at, .. } = self.walk(t, p);
@@ -877,16 +877,26 @@ impl<'s, 'a> Types<'s, 'a> {
         let ok = match of {
             // One cell may stand for a math, whose entries are the
             // coordinates where it runs (#3444): the graph and the build
-            // tell, and refuse one that doesn't. A collection read as a
-            // value (a repeat's list of its iterations', #3822) holds no
-            // point's coordinates.
+            // tell, and refuse one that doesn't. A repeat read as a value
+            // (the list of its iterations' values, #3822) holds no point's
+            // coordinates; a collect of points (a polygon's vertices) and
+            // a prop of a repeat-like type (an iterate) are read.
             ArityOf::Coords => {
                 got >= 2
                     || (got == 1
-                        && cells
-                            .at
-                            .iter()
-                            .all(|&(t, e, _)| !self.row(t, e).component_type.lists_items()))
+                        && cells.at.iter().all(|&(t, e, port)| {
+                            let ty = self.row(t, e).component_type;
+                            // Read whole: it has no default prop, or the
+                            // port is its default prop.
+                            let whole = ty.default_prop().is_none_or(|name| {
+                                ty.prop_defs().get(port).is_some_and(|d| d.name == name)
+                            });
+                            !(whole
+                                && matches!(
+                                    ty.structure_kind(),
+                                    Some(crate::components::StructureKind::Repeat { .. })
+                                ))
+                        }))
             }
             _ => got == expected,
         };

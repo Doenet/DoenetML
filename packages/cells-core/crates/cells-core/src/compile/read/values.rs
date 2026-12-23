@@ -459,7 +459,18 @@ impl<'a> SourceReader<'a> {
             .all(|&n| d.kind(n) != NodeKind::Text || d.str(n).trim().is_empty());
         if macros.len() == 1 && text_blank {
             // `<point>$q</point>`: alias the referent's coordinates.
-            let p = self.plan_ref(ar, t, scope, macros[0])?;
+            let mut p = self.plan_ref(ar, t, scope, macros[0])?;
+            // A text: the math it writes, read as `<math>$t</math>` reads
+            // it (LISTS-2.8: a text read as `<point>` reads it).
+            if ar.refs[p.index()].prop.is_none()
+                && self.ref_value_kind(ar, t, p) == Some(ValueKind::Text)
+                && let Ok(Some(ty)) = self.ref_target_type(ar, t, p)
+                && let Some(math) = RefProp::named(ty, "math")
+            {
+                let mut plan = ar.refs[p.index()].clone();
+                plan.prop = Some(math);
+                p = ar.push_ref(plan);
+            }
             return Ok([Source::coord(p, 0), Source::coord(p, 1)]);
         }
         let (toks, src) = self.math_tokens(ar, t, scope, nodes)?;

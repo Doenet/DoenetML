@@ -1224,7 +1224,6 @@ expectedFailures:
             - "after step 1 (drag): renders r[1].P: coords"
             - "after step 1 (drag): renders r[2].P: coords"
             - "after step 1 (drag): renders r[3].P: coords"
-            - "after a save and reload: <graph>"
 ```
 
 ```yaml case
@@ -1302,7 +1301,6 @@ expectedFailures:
             - "after step 1 (drag): shows"
             - "after step 1 (drag): renders r[2].P: coords"
             - "after step 2 (drag): shows"
-            - "after a save and reload: <graph>"
 ```
 
 ```yaml case

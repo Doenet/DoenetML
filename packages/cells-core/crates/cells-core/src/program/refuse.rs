@@ -80,6 +80,11 @@ pub(crate) trait Graph {
     /// which writes the point asked, constrained): its outputs read
     /// together are one path to what it writes.
     fn joint(&self, node: Self::Node) -> bool;
+    /// Whether symbolic node `node` inverts entry by entry, a cell two
+    /// entries read taking the first entry's write (a tuple of
+    /// references, `($a, $a)`, INTERACTION-2.4): the cell read twice is
+    /// one path through it.
+    fn first_wins(&self, node: Self::Node) -> bool;
     fn is_essential(&self, cell: Self::Cell) -> bool;
     /// Whether a constant flag holds `cell`, so no request reaches it and
     /// its inverse writes nothing.
@@ -171,6 +176,16 @@ impl Graph for ProgramGraph<'_> {
         matches!(
             self.instrs[node.index()].op,
             Op::Vec(_, _, v, _) if matches!(self.vecs[v.index()], VecOp::Constrain { .. })
+        )
+    }
+
+    fn first_wins(&self, node: InstrIdx) -> bool {
+        matches!(
+            self.instrs[node.index()].op,
+            Op::Sym(_, _, s, _) if matches!(
+                self.syms[s.index()].kind,
+                super::SymKind::Tuple { .. } | super::SymKind::ListOf { .. }
+            )
         )
     }
 
@@ -634,7 +649,16 @@ impl<G: Graph> Walker<'_, G> {
             // The same output read twice is two.
             let mut sum = 0u32;
             let mut joint: Vec<(G::Node, Vec<G::Cell>, u32)> = Vec::new();
+            // A cell an entry-by-entry node reads again is one path.
+            let first_wins = graph.first_wins(node);
+            let mut read_once: Vec<G::Cell> = Vec::new();
             for (c, &k) in graph.inputs(node).zip(&counts) {
+                if first_wins {
+                    if read_once.contains(&c) {
+                        continue;
+                    }
+                    read_once.push(c);
+                }
                 let producer = graph.producer(c).filter(|&p| p != node && graph.joint(p));
                 match producer {
                     None => sum += k,

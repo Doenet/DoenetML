@@ -62,13 +62,6 @@ expect:
     shows: x
     renders:
         s: { depth: 3 }
-expectedFailures:
-    cells:
-        ref: "#2994"
-        reason: "level is refused: an error, and the heading is depth 1"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "level=\"3\""'
 ```
 
 ## Number

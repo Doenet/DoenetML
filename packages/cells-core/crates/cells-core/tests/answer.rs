@@ -932,3 +932,28 @@ fn a_comparison_in_credit_is_its_boolean() {
     }
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A component written in a `<considerAsResponses>` is a response of its
+/// value, as a reference to it is (#3680): a subset of the reals, written
+/// or extended, recorded at submit by its name.
+#[test]
+fn a_component_written_in_consider_as_responses_is_a_response() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<subsetOfReals name="sor">(0,1)</subsetOfReals><answer name="ans"><considerAsResponses><subsetOfReals name="s1">[2,3)</subsetOfReals><subsetOfReals name="s2" extend="$sor" /> $sor</considerAsResponses><award><when>true</when></award></answer>
+        <p name="p">$ans.submittedResponses.s1 | $ans.submittedResponses.s2 | $ans.submittedResponses.sor</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells") || d.code == "doenet-e0101"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let a = doc.resolve_path("ans").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "[2, 3) | (0, 1) | (0, 1)"
+    );
+}

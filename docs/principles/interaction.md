@@ -1730,13 +1730,6 @@ steps:
       name: m
       value: (1,2,3)
       expect: { shows: "[(1,2,3)] (1,2,3) (1,2,3) 3 3" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point's dimension is set at the load: coords from a math input is an error"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3149,6 +3142,7 @@ binding to one of these is a warning (INTERACTION-1.1).
 | `<boolean name="b">false</boolean><boolean name="x">$b xor true</boolean><booleanInput name="bi">$x</booleanInput>` | shows `false true [true]`, no diagnostic. Uncheck `bi`: `true false [false]` |
 | `<boolean name="a">false</boolean><boolean name="b">false</boolean><boolean name="x">$a xor $b</boolean><booleanInput name="bi">$x</booleanInput>` | shows `false false false [false]`, a warning at the `<booleanInput>` quoting `$x`. Check `bi`: `false false false [false]` |
 | `<math name="n">3</math><math name="t" simplify>$n(3,4)</math><mathInput name="mi" bindValueTo="$t"/>` | shows `3 (9, 12) [(9, 12)]`. Type `(6,8)` in `mi`: the same |
+| `<math name="u">1</math><math name="c" fixed>-2</math><graph><point name="P" x="$u+$c" y="0"/></graph>` | shows `1 -2 [graph]`, `P` at (-1, 0). Drag `P` to (5, 0): `7 -2 [graph]`, `P` at (5, 0): `c` is fixed, so `u` is the one changeable value |
 
 **Exceptions.** A tuple writes the coordinates that run backward: INTERACTION-1.3.
 
@@ -3434,6 +3428,23 @@ steps:
 ```
 
 ```yaml case
+name: a sum of one changeable value and a fixed one runs backward to the changeable one
+doenetML: <math name="u">1</math><math name="c" fixed>-2</math><graph><point name="P" x="$u+$c" y="0"/></graph>
+expect:
+    shows: "1 -2 [graph]"
+    references:
+        - { ref: $P.x, value: -1 }
+steps:
+    - do: drag
+      name: P
+      to: [5, 0]
+      expect:
+          shows: "7 -2 [graph]"
+          references:
+              - { ref: $P.x, value: 5 }
+```
+
+```yaml case
 name: "a comparison of numbers doesn't run backward: a warning, and the input snaps back"
 doenetML: <mathInput name="n" prefill="5"/><boolean name="c">$n > 3</boolean><booleanInput name="ci">$c</booleanInput><booleanInput name="free"/>
 expect:
@@ -3509,14 +3520,6 @@ steps:
       name: mi
       value: (3,5)
       expect: { shows: "3 (3,3) [(3,3)]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a warning that the request reaches a twice, and the edit is refused"
-        fails:
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\">$m</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ### INTERACTION-1.4: dragging a whole object moves it rigidly, or not at all

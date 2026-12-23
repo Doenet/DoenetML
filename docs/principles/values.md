@@ -848,14 +848,6 @@ expect:
     shows: ＿ end
     diagnostics:
         - { level: info, marks: <math extend="$g"/>, code: doenet-i0055 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <math> extend of a <group> is an error (e0065)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<math extend=\"$g\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
 ```
 
 ```yaml case
@@ -880,12 +872,6 @@ steps:
       name: mi
       value: (1,2)
       expect: { shows: "[(1,2)] (1,2)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point's dimension is set at the load: content from a math input is an error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

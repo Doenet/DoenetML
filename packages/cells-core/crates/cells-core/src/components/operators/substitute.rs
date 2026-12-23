@@ -42,6 +42,12 @@ component! {
         matchWholeWord: echo("false"),
         matchCase: echo("false"),
         preserveCase: echo("false"),
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
         ..anchor
     }
     attributes {
