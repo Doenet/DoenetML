@@ -4,7 +4,11 @@
   "instructions": 2002,
   "kept_bytes": 3540253,
   "load_allocs": 381304,
+<<<<<<< HEAD
   "load_bytes": 40984029,
+=======
+  "load_bytes": 40982057,
+>>>>>>> d6f0d3ca1 (cells: an index that is an expression is read as a number (CORE-REQUESTS row 134))
   "load_peak_bytes": 3366567,
   "tick_bytes": 47967050
 }
