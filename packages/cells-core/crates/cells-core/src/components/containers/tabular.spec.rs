@@ -107,4 +107,15 @@ spec! {
                   <text name="t">$a.height|$a.width|$b.height|$b.width</text>"#;
         expect { "t.value" = "50%|80%||100%" }
     }
+
+    // A column's place, alignment and borders, and a cell block's place,
+    // read back as written; a word not of the setting's, blank.
+    case "a column's and a cell block's attributes read back as written" {
+        doenet r#"<tabular><column name="c" colNum="2" hAlign="Center" topBorder="major" endBorder="wide"/><column name="d"/>
+                    <row><cell>a</cell></row></tabular>
+                  <spreadsheet><cellBlock name="b" rowNum="2" colNum="C"><cell>x</cell></cellBlock></spreadsheet>
+                  <text name="x">[$c.colNum $c.hAlign $c.topBorder $c.endBorder] [$d.colNum $d.hAlign] [$b.rowNum $b.colNum]</text>"#;
+        expect { "x.value" = "[2 center major ] [ ] [2 C]" }
+        diagnostics []
+    }
 }
