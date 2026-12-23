@@ -177,8 +177,6 @@ expectedFailures:
             - 'after the load: no info at "<point name=\"P\">$mi</point>"'
             - "after step 1 (drag): shows"
             - "after step 1 (drag): no info at \"<point name=\\\"P\\\">$mi</point>\" quoting [\"(5, 6)\"]"
-            - "after step 3 (drag): shows"
-            - "after step 3 (drag): renders P: coords"
 ```
 
 ```yaml case
@@ -438,14 +436,6 @@ expect:
     shows: "3"
     diagnostics:
         - { level: warning, marks: '<point name="P" x="3"><math>5</math></point>' }
-expectedFailures:
-    cells:
-        ref: "#2989, #3370"
-        reason: "a point has two coordinates: one is an error, cells-bad-math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<point name=\"P\" x=\"3\"><math>5</math></point>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\" x=\"3\"><math>5</math></point>"'
 ```
 
 ### point.properties: its coordinates are its properties, and an index selects one

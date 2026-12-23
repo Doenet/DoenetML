@@ -189,6 +189,15 @@ pub enum Error {
         /// The types its items have, as named for an author.
         kinds: String,
     },
+    /// The cases of a `<conditionalContent>` an answer records a response
+    /// of hold components of several types (CHOICES-1.5, TYPES-2.2).
+    #[error(
+        "the cases of this <conditionalContent> hold {kinds}, so the response an answer records of it would change its type with the case shown"
+    )]
+    ResponseTypesInCases {
+        /// The types its cases hold, as named for an author.
+        kinds: String,
+    },
     /// A bare `$name` is read as a value, but its type has no default prop.
     #[error("'{0}' has no default prop, so a bare reference to it cannot supply a value")]
     NoDefaultProp(String),

@@ -206,7 +206,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .reference_type(p)
             .ok()
             .flatten()
-            .is_some_and(crate::components::values::over_value::is_over_value)
+            // A `<collect>`: the list of what it gathers, a value no write
+            // reaches, so typing snaps back with a warning (#3178).
+            .is_some_and(|ty| {
+                crate::components::values::over_value::is_over_value(ty) || ty.gathers()
+            })
     {
         let bound = Source::reference(p);
         let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {

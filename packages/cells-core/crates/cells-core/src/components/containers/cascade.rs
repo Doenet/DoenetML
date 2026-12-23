@@ -46,6 +46,9 @@ component! {
         // Its parent's `asList`, which it passes through, else false, as
         // the current core's.
         asList: by_planner { boolean, derived },
+        // Whether its heading bar shows its credit rather than its
+        // progress: its own, else the nearest section's around it.
+        completedColorRequiresCredit: by_planner { boolean, derived },
     }
     // The colors a step's heading bar shows its progress in, and whether
     // every step is boxed: the renderer's.
@@ -100,6 +103,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         revealAll: reveal_all,
         hideFutureSections: Wire::constant(future),
         asList: super::blocks::page::parent_as_list(ctx),
+        completedColorRequiresCredit: super::section::completed_color_requires_credit(ctx),
     });
     Ok(wiring)
 }

@@ -295,3 +295,23 @@ fn a_prefill_from_a_reference_is_followed_until_typed_over() {
     fresh.restore_state(&saved).unwrap();
     assert_eq!(text(&fresh, "x", "value"), " ab true x^2");
 }
+
+/// A cell read as a point (`pointsInCells`, #2970): a tuple of two its
+/// coordinates, by any address a cell has; anything else a point with
+/// none.
+#[test]
+fn the_cells_read_as_points() {
+    let doc = load(
+        r#"<spreadsheet name="s" minNumRows="1" minNumColumns="1">
+          <row><cell>(1,2)</cell><cell>3</cell></row>
+          <row><cell>(3,4)</cell></row>
+        </spreadsheet>
+        <p name="p">$s.pointsInCellA1 $s.pointsInCells[2][1] $s.pointsInRows[1][1] $s.pointsInColumns[1][2] $s.pointsInColumn1[2]</p>
+        <p name="q">$s.pointsInCellB1</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let shows = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(shows("p"), "(1, 2) (3, 4) (1, 2) (3, 4) (3, 4)");
+    assert_eq!(shows("q"), "(＿, ＿)");
+}

@@ -2310,6 +2310,19 @@ impl<'c> Builder<'c> {
                 self.set_source(s, BuiltSource::Const(1.0));
             }
         }
+        // A choice input's `inline` written on the copy, as `false`, is its
+        // own (#3692).
+        if let Some(v) = crate::components::own_copy_inline(component_type, |pi| {
+            self.compiled.plans.templates[inst.template.index()]
+                .plan(inst.elem)
+                .props
+                .get(pi)
+                .cloned()
+        }) && v.0 < n
+        {
+            let s = self.slot(inst.comp, v.0);
+            self.set_source(s, BuiltSource::Const(v.1));
+        }
         Ok(())
     }
 

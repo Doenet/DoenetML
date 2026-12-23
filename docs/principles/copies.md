@@ -1211,12 +1211,8 @@ expectedFailures:
         ref: "#4437, #4438"
         reason: "$c.h is an unknown property, and a value typed into the source reaches the copy"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$c.h"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c.h"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$c.h"'
 ```
 
 ```yaml case
@@ -1229,17 +1225,6 @@ expect: { shows: "[1][false] false, true | (1, 5), [2, 3] | (1, 2), (3, 4) | (1,
 steps:
     - { do: typeMath, name: mi, value: "7", expect: { shows: "[7][false] false, true | (7, 5), [2, 3] | (7, 2), (3, 4) | (7, 2) | (7, 9)" } }
     - { do: setBoolean, name: bi, value: true, expect: { shows: "[7][true] true, true | (7, 5), [2, 3] | (7, 2), (3, 4) | (7, 2) | (7, 9)" } }
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: 'unsupported: a <list type="vector">, an error box in its place and its copy shows nothing'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
 ```
 
 ```yaml case
@@ -1686,14 +1671,14 @@ expectedFailures:
         fails:
             - 'after the load: unexpected error cells-unsupported at "$mc.simplify"'
             - "after step 1 (click): q shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 1 (click): unexpected error cells-unsupported at "$mc.simplify"'
             - "after step 2 (setBoolean): p shows"
-            - 'after step 2 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$mc.simplify"'
             - "after step 3 (click): p shows"
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 3 (click): unexpected error cells-unsupported at "$mc.simplify"'
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
+            - "after step 2 (setBoolean): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
+            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag

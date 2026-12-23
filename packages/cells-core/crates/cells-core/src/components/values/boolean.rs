@@ -93,7 +93,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => None,
     };
     let value = match (literal, children.value) {
-        (Some(v), _) => Wire::given(GivenId::Children(0), v),
+        (Some(v), _) => {
+            ctx.compares_nothing();
+            Wire::given(GivenId::Children(0), v)
+        }
         // A reference to a number, a math or a text is not true or false
         // (VALUES-1.4): a type mix, suggesting the comparison, and
         // false (VALUES-1.3).
@@ -122,7 +125,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ctx.type_mix(Some(p), &message);
                 Source::constant(0.0).into()
             }
-            _ => Source::reference(p).into(),
+            _ => {
+                ctx.compares_nothing();
+                Source::reference(p).into()
+            }
         },
         // A condition: comparisons and connectives.
         (None, _) => Wire::own(ctx.condition(&children.nodes, &mut wiring)?),

@@ -79,6 +79,9 @@ spec! {
         request { "mj.value" = 9 }
         dropped(1)
         expect { "n.value" = 4, "m.value" = 4, "s.value" = 4 }
+        // The max of several values can never take a change: a warning at
+        // its binding (INTERACTION-2.2, #3178).
+        diagnostics["cells-request-lands-nowhere"]
     }
 
     case "a copy has its value" {
