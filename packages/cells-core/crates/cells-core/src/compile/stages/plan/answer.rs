@@ -602,6 +602,36 @@ impl<'a> Planning<'a> {
     /// at the answer's count of incorrect submissions before the last, the
     /// last entry past the list; 1 without it. A literal list of numbers:
     /// one given by reference is refused.
+    /// Whether one of answer `e`'s inputs has the reader's focus, as the
+    /// current core's `focused`: its inputs (its children, made or
+    /// written, and those inside its content, `inputs_inside`), each one's own
+    /// `focused` (`focusChanged`); false with none.
+    fn answer_focused(&mut self, t: TemplateId, e: ElemId, wiring: &mut ElemWiring) -> Source {
+        let mut inputs = Vec::new();
+        for k in self.rd.elem_children(t, e) {
+            let row = self.rd.owned_row(t, e, k);
+            // Written, or made by the answer (`<answer>x</answer>`).
+            if row.component_type.response().is_some() {
+                inputs.push(k);
+            } else if let Some(more) = self.rd.inputs_inside(t, k) {
+                inputs.extend(more);
+            }
+        }
+        let mut focused: Option<Port> = None;
+        for k in inputs {
+            let ty = self.rd.owned_row(t, e, k).component_type;
+            let Some(pi) = ty.prop_index("focused") else {
+                continue;
+            };
+            let one = wiring.hidden(Source::alias(Arg::Elem(k, Port::table(pi))));
+            focused = Some(match focused {
+                None => one,
+                Some(before) => wiring.hidden(Source::computed(OpSpec::Max, vec![before, one])),
+            });
+        }
+        focused.map_or(Source::constant(0.0), Source::own)
+    }
+
     fn credit_factor(&mut self, el: NodeId, wiring: &mut ElemWiring) -> Result<Port> {
         let d = self.rd.dast;
         let Some(a) = d.attr(el, "creditByAttempt") else {
@@ -958,7 +988,7 @@ impl<'a> Planning<'a> {
             showCorrectness: correctness.show,
             colorCorrectness: correctness.color,
             colorCorrectnessWritten: correctness.color_written,
-            focused: Source::constant(0.0),
+            focused: self.answer_focused(t, e, wiring),
             numSubmittedResponses: Source::computed(
                 OpSpec::Mul,
                 vec![ports.responseHasBeenSubmitted, ports.numResponses],
@@ -2367,7 +2397,8 @@ impl<'a> Planning<'a> {
                     labelPosition: Source::absent(),
                     label: Source::absent(),
                     labelIsName: Source::absent(),
-                    focused: Source::absent(),
+                    // Stored, as the input's own (`focusChanged`).
+                    focused: Source::given(0.0),
                     asToggleButton: Source::absent(),
                     positionFromAnchor: Source::absent(),
                     // Placed nowhere: at the origin, as unwritten.
@@ -2435,6 +2466,7 @@ impl<'a> Planning<'a> {
                 ));
             }
             let mut planned = Vec::with_capacity(awards.len());
+            let mut when_responses: Vec<(u32, ElemId)> = Vec::new();
             for (j, &a) in awards.iter().enumerate() {
                 let form = self.rd.award_form(&self.ar, t, a)?;
                 if form.when_beside {
@@ -2442,28 +2474,65 @@ impl<'a> Planning<'a> {
                         "an <award> with both a <when> and content".into(),
                     ));
                 }
-                if form.when.is_some() {
-                    return Err(Error::Unsupported(
-                        "a <when> in an <award> of a boolean answer".into(),
-                    ));
-                }
                 let mut award_wiring = ElemWiring::of(Role::Award.ty());
                 let mut els = form.attr_els();
                 els.push(el);
                 let compare = self.compare_attrs(&els)?;
-                let correct = match form.boolean {
-                    Some(b) => award_wiring
-                        .hidden(Source::alias(Arg::Elem(b, boolean::Props::PORTS.value))),
-                    None => {
-                        self.plan_condition_content(t, a, &form.nodes, compare, &mut award_wiring)?
-                    }
-                };
                 let credit = self.award_credit(t, a, &form.attr_els(), &mut award_wiring)?;
                 let (written, credit) = clamp_credit(&mut award_wiring, credit);
-                let holds = award_wiring.hidden(Source::op(
-                    OpSpec::Eq,
-                    vec![Arg::Elem(e, ports.submitted), Arg::Own(correct)],
-                ));
+                let holds = match form.when {
+                    // A condition (`<when>$bi</when>`, CORE-REQUESTS row
+                    // 180): it holds or not, as a text answer's does; the
+                    // answer's credit is recorded at the submission.
+                    Some((w, w_el)) => {
+                        let mut els = vec![w_el];
+                        els.extend(form.attr_els());
+                        els.push(el);
+                        let compare = self.compare_attrs(&els)?;
+                        // Each input a `$bi` in it names has its response,
+                        // planned once (as a math answer's are).
+                        for (m, scope) in form.when_macros(&self.rd, t)? {
+                            let p = match self.rd.when_ref((t, scope, m)) {
+                                Some(p) => p,
+                                None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
+                            };
+                            let Some((key, input_type)) = self.rd.input_named(&self.ar, t, p)
+                            else {
+                                continue;
+                            };
+                            if !when_responses.contains(&key)
+                                && let Some(r) = self.rd.answer_response(t, e, key)
+                            {
+                                self.plan_response(t, r, p, input_type);
+                                when_responses.push(key);
+                            }
+                        }
+                        self.plan_when(t, w, w_el, compare)?;
+                        self.plan_superseded_whens(t, &form.superseded);
+                        award_wiring.hidden(Source::alias(Arg::Elem(
+                            w,
+                            when::Props::PORTS.fractionSatisfied,
+                        )))
+                    }
+                    // What it holds, compared with the submitted value.
+                    None => {
+                        let correct = match form.boolean {
+                            Some(b) => award_wiring
+                                .hidden(Source::alias(Arg::Elem(b, boolean::Props::PORTS.value))),
+                            None => self.plan_condition_content(
+                                t,
+                                a,
+                                &form.nodes,
+                                compare,
+                                &mut award_wiring,
+                            )?,
+                        };
+                        award_wiring.hidden(Source::op(
+                            OpSpec::Eq,
+                            vec![Arg::Elem(e, ports.submitted), Arg::Own(correct)],
+                        ))
+                    }
+                };
                 let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring);
                 let awarded = award_awarded(&mut award_wiring, e, awards, j, credited);
                 award_wiring.set_public_sources(award::Props {
@@ -3166,27 +3235,72 @@ impl<'a> Planning<'a> {
     fn plan_entry_response(&mut self, t: TemplateId, r: ElemId, items: &[RefId]) {
         let n = items.len();
         let mut w = ElemWiring::with_list(Role::Response.ty(), n);
+        // A list of booleans keeps its entries as booleans, in its flags;
+        // of texts, as texts. The other pair is blank.
+        let booleans = items
+            .first()
+            .is_some_and(|&q| self.rd.ref_value_kind(&self.ar, t, q) == Some(ValueKind::Boolean));
+        let (own, other) = if booleans {
+            (
+                ("responseFlags", "submittedFlags"),
+                ("responseEntries", "submittedEntries"),
+            )
+        } else {
+            (
+                ("responseEntries", "submittedEntries"),
+                ("responseFlags", "submittedFlags"),
+            )
+        };
+        // Nothing yet: a boolean's missing value, or a text's.
+        let blank = |boolean: bool| -> Wire {
+            if boolean {
+                Source::given(crate::program::MISSING).into()
+            } else {
+                Source::Leaf(Leaf::missing_text()).into()
+            }
+        };
         w.set_sequence(
-            "responseEntries",
+            own.0,
             items.iter().map(|&q| Source::reference(q).into()).collect(),
         );
-        w.set_sequence(
-            "submittedEntries",
-            (0..n)
-                .map(|_| Source::Leaf(Leaf::missing_text()).into())
-                .collect(),
-        );
-        let join = OpSpec::Sym(SymKind::JoinWith {
-            n: n as u8,
-            kinds: 0,
-            sep: crate::program::texts::Sep::Commas,
-        });
-        let live = w.sequence_ports("responseEntries");
-        let submitted = w.sequence_ports("submittedEntries");
+        w.set_sequence(own.1, (0..n).map(|_| blank(booleans)).collect());
+        for name in [other.0, other.1] {
+            w.set_sequence(name, (0..n).map(|_| blank(!booleans)).collect());
+        }
+        let live = w.sequence_ports(own.0);
+        let submitted = w.sequence_ports(own.1);
+        // The entries joined by commas, a boolean's as `true` or `false`.
+        let joined = |w: &mut ElemWiring, ports: Vec<Port>| -> Source {
+            if booleans {
+                let texts: Vec<Port> = ports
+                    .into_iter()
+                    .map(|p| w.hidden(crate::components::values::join(vec![p], true)))
+                    .collect();
+                Source::computed(
+                    OpSpec::Sym(SymKind::JoinWith {
+                        n: n as u8,
+                        kinds: 0,
+                        sep: crate::program::texts::Sep::Commas,
+                    }),
+                    texts,
+                )
+            } else {
+                Source::computed(
+                    OpSpec::Sym(SymKind::JoinWith {
+                        n: n as u8,
+                        kinds: 0,
+                        sep: crate::program::texts::Sep::Commas,
+                    }),
+                    ports,
+                )
+            }
+        };
+        let response_joined = joined(&mut w, live);
+        let submitted_joined = joined(&mut w, submitted);
         let at = response::Props::PORTS;
         w.set_public_sources(response::Props {
-            response: Source::computed(join, live),
-            submitted: Source::computed(join, submitted),
+            response: response_joined,
+            submitted: submitted_joined,
             value: Source::own(at.submitted),
             creditAchieved: Source::absent(),
         });

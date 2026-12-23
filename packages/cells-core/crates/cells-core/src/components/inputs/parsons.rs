@@ -76,9 +76,9 @@ component! {
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },
         labelIsName: echo("false"),
-        // Whether it has focus: the core follows no focus, as an answer's
-        // `focused` says, so never; no attribute gives it.
-        focused: echo("false"),
+        // Whether the reader's focus is in it: written by its
+        // `focusChanged`, never saved (`Document::save_state`).
+        focused: by_planner { interactive, boolean },
     }
     alternate_names {
         immediateValueChanged: valueChanged,
@@ -90,8 +90,8 @@ component! {
         layout: Choice(LAYOUTS),
         maxIndent: Value,
     }
-    actions { updateArrangement: arrange }
-    params { VALUE_CHANGED }
+    actions { updateArrangement: arrange, focusChanged: crate::components::inputs::focus_changed [Edit] }
+    params { VALUE_CHANGED, FOCUSED }
     planner: Plan(plan),
 }
 
@@ -462,6 +462,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         correct: Source::computed_k(OpSpec::Eq, credit, 1.0).into(),
         partialCredit: Wire::own(credit),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        focused: Wire::param(param::FOCUSED, 0.0),
     });
     Ok(wiring)
 }

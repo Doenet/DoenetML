@@ -88,6 +88,11 @@ impl Document {
             let Some(prop) = self.loaded.keys.prop_key(key, prop) else {
                 continue;
             };
+            // Where the reader's focus is is not saved, as the current core
+            // does not save it (`doNotSave`): a reload starts unfocused.
+            if prop == "focused" {
+                continue;
+            }
             // The essential cells follow the constants.
             let c = self.n_const + i;
             let cell = CellIdx::from_index(c);

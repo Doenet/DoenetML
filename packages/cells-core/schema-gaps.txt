@@ -39,7 +39,6 @@
 *@disableAfterCorrect              #2866
 *@displayDigitsForResponses        #2866
 *@displayValues                    #2866
-*@displayWithAngleBrackets         #2866
 *@dz                               #2866
 *@expandOnCompare                  #2866
 *@extrapolateBackward              #2866
@@ -519,16 +518,8 @@ pretzel@showCorrectness            #2866
 product@assumptions                #2866
 product@createIntervals            #2866
 product@createVectors              #2866
-rectangle@allowDilation            #2866
 rectangle@allowReflection          #2866
 rectangle@allowRotation            #2866
-rectangle@allowTranslation         #2866
-rectangle@minShrink                #2866
-rectangle@preserveSimilarity       #2866
-rectangle@rigid                    #2866
-rectangle@rotateAround             #2866
-rectangle@rotationCenter           #2866
-rectangle@rotationVertex           #2866
 ref.text                           #2866
 regionHalfPlane@applyStyleToLabel  #2866
 regularPolygon@allowDilation       #2866

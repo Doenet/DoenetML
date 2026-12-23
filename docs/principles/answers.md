@@ -418,26 +418,6 @@ expectedFailures:
             - 'after step 13 (submit): no warning at "forAnswer=\"$m\"'
             - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
             - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
-    cells:
-        ref: "#3686"
-        reason: "no warning at a forAnswer naming what isn't an answer"
-        fails:
-            - 'after the load: no warning at "forAnswer=\"$m\"'
-            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 2 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 3 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 4 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 5 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 6 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 7 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 8 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 9 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 10 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 11 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 12 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 13 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
-            - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
 ```
 
 ```yaml case
@@ -4041,12 +4021,6 @@ steps:
     - { do: typeMath, name: mi2, value: "x+y", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[z] [x + y] [answer] [answer] [false] [false] [answer] [answer] 0.5 0.5 0.5 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a list of booleans marked isResponse is its references' responses, not one response holding the list"
-        fails:
-            - 'after step 14 (submit): $c.submittedResponse[2] is ["<_error> with no value"], expected true'
 ```
 
 ```yaml case

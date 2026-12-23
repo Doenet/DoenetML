@@ -13,6 +13,7 @@ import { useDescription } from "./_description";
 import "../../../../doenetml/src/Viewer/renderers/booleanInput.css";
 import { suffixedId } from "../utils";
 import { useCoreAction } from "./_core-action";
+import { OnBoardContext } from "./on-board";
 
 type BooleanInputData = {
     props: {
@@ -46,6 +47,7 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
         htmlId,
     );
     const inputRef = React.useRef<HTMLInputElement>(null);
+    const onBoard = React.useContext(OnBoardContext);
     const {
         immediateValue: fromCore,
         asToggleButton,
@@ -89,6 +91,32 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
     const hasLabel = !!labelProps.label?.trim();
     const aria = controlAriaProps(htmlId, labelProps);
     const labelId = suffixedId(htmlId, "-label");
+
+    // On a graph's board, a checkbox as `DoenetViewer` draws it there,
+    // JSXGraph's: the checkbox itself, then its label.
+    if (onBoard && !asToggleButton) {
+        return (
+            <span id={htmlId} style={{ display: "inline" }}>
+                <input
+                    ref={inputRef}
+                    type="checkbox"
+                    id={inputId}
+                    checked={immediateValue}
+                    disabled={disabled}
+                    onChange={toggle}
+                    aria-label={aria["aria-label"]}
+                    aria-description={aria["aria-description"]}
+                    aria-labelledby={hasLabel ? labelId : undefined}
+                    aria-details={descriptionId}
+                />
+                <label id={labelId} htmlFor={inputId}>
+                    {label}
+                </label>
+                {checkWork}
+                {description}
+            </span>
+        );
+    }
 
     // `DoenetViewer`'s markup (its `booleanInput.tsx`): a toggle button,
     // or a checkbox drawn by its `span.checkmark`, the real one hidden.

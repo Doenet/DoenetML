@@ -12,15 +12,6 @@
             "origin": "docs/reference/textInput.mdx:195",
             "known": [
                 {
-                    "diff": "dom:(page)",
-                    "issue": 4153,
-                    "note": "textInput anchor unsupported"
-                },
-                {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:textInput",
                     "issue": 3348
                 },
