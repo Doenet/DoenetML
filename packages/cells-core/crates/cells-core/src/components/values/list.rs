@@ -321,6 +321,20 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     use crate::components::types::{StandsIn, TypeKind};
     let w = written.trim();
     let (t, _) = TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w))?;
+    // An `<m>` among maths is the math its LaTeX writes, as a `<math>`
+    // reads it (#3163).
+    if *t == "math" && item.def().default_prop.is_none() && item.prop_index("math").is_some() {
+        return None;
+    }
+    // A component whose value is a text (a `<label>`) among texts is that
+    // text, as a `<text>` reads it (#3163).
+    if *t == "text"
+        && item.def().default_prop.is_some_and(|p| {
+            item.prop_type(p) == Some(crate::components::PropType::Is(ComponentType::Text))
+        })
+    {
+        return None;
+    }
     let refused = !is_read_as_entry(item)
         && item.typing().is_some_and(|ty| {
             !matches!(ty.stands_in, Some(StandsIn::IsItsValue { .. }))

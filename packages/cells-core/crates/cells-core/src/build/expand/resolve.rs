@@ -658,7 +658,7 @@ impl<'c> Builder<'c> {
             if held != ValueType::Number {
                 self.typed_slots.push((slot, held));
             }
-            if crate::components::derived::matrix_line(op).is_some() {
+            if crate::components::derived::indexed_in_handle(op) {
                 let mut slots = vec![slot];
                 for entry in &entries {
                     slots = self.entry_of(&slots, entry, scope)?;

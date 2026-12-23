@@ -556,37 +556,36 @@ fn a_selects_num_to_select_is_a_document_constant() {
     );
 }
 
-/// An element written where a reference reads an index or an argument
-/// (`$pts[<number>2</number>]`, `$$f(<math>3</math>)`) is refused, as one
-/// inside a list's entry index is, never read as no index or no argument
-/// and shown as the missing value with nothing said.
+/// An element written where a reference reads an index
+/// (`$pts[<number>2</number>]`) is refused, as one inside a list's entry
+/// index is, never read as no index and shown as the missing value with
+/// nothing said. One written as a function reference's argument
+/// (`$$f(<math>3</math>)`) is made, and read as the argument (NAMES-1.2).
 #[test]
-fn an_element_in_an_index_or_an_argument_is_refused() {
-    for (source, message) in [
+fn an_element_in_an_index_is_refused_and_one_in_an_argument_is_read() {
+    let doc = load(
+        r#"<list type="point" name="pts">(1,2) (3,4)</list>
+           <p name="p">$pts[<number>2</number>].x</p>"#,
+    )
+    .unwrap();
+    let found = errors(&doc);
+    assert!(found.iter().any(|e| e.contains("bad index")), "{found:?}");
+    for (source, shows) in [
         (
-            r#"<list type="point" name="pts">(1,2) (3,4)</list>
-               <p name="p">$pts[<number>2</number>].x</p>"#,
-            "bad index",
+            r#"<function name="f" variables="x">x^2</function>
+               <p name="p">$$f(3)</p>"#,
+            "9",
         ),
         (
             r#"<function name="f" variables="x">x^2</function>
                <p name="p">$$f(<math>3</math>)</p>"#,
-            "a <math> inside an attribute's value",
+            "9",
         ),
     ] {
         let doc = load(source).unwrap();
-        let errors = errors(&doc);
-        assert!(
-            errors.iter().any(|e| e.contains(message)),
-            "{source}: {errors:?}"
-        );
+        assert!(errors(&doc).is_empty(), "{source}");
+        assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), shows);
     }
-    let doc = load(
-        r#"<function name="f" variables="x">x^2</function>
-           <p name="p">$$f(3)</p>"#,
-    )
-    .unwrap();
-    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "9");
 }
 
 // A document has one root, the outer `<document>`. Another, written inside

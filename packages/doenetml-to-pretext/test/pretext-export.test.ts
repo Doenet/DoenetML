@@ -1268,18 +1268,12 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"<m>\\text{Na}</m>"`);
     });
 
-    failsOnCells(
-        "#2952",
-        "the cells core refuses <choiceInput selectMultiple bindValueTo> (CORE-REQUESTS row 144, #2995)",
-    )(
-        "inline select-multiple choiceInput renders multiple selected choices",
-        async () => {
-            source = `<text hide name="selectedChoices">Apple, Pear</text><choiceInput inline selectMultiple bindValueTo="$selectedChoices"><choice>Apple</choice><choice>Banana</choice><choice>Pear</choice></choiceInput>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(`"Apple, Pear"`);
-        },
-    );
+    it("inline select-multiple choiceInput renders multiple selected choices", async () => {
+        source = `<text hide name="selectedChoices">Apple, Pear</text><choiceInput inline selectMultiple bindValueTo="$selectedChoices"><choice>Apple</choice><choice>Banana</choice><choice>Pear</choice></choiceInput>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(`"Apple, Pear"`);
+    });
 
     // The `<asList>` tag is gone on the cells core, which reads it as
     // `<group displayWithCommas>` (LISTS-1.1); the JavaScript core has only

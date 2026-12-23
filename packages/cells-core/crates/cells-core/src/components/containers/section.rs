@@ -136,6 +136,8 @@ component! {
         includeParentNumber: LiteralFlag,
         asList: LiteralFlag,
         renameTo: Text,
+        // Its heading's depth, as written (section.depth); the view reads it.
+        level: Text,
         // Which words its title shows (ADR 0058); the renderer reads them
         // for its heading too.
         includeAutoName: LiteralFlag,

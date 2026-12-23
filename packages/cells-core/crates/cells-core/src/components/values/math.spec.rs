@@ -513,4 +513,13 @@ spec! {
             "a.expr" = "[[1], [x]]", "b.expr" = "[[3]]", "s.numItems" = 2,
         }
     }
+
+    // An `<m>` written in a math, or in a list of maths, is the math its
+    // LaTeX writes (#3163).
+    case "an m in a math or a list of maths is its math" {
+        doenet r#"<math name="a"><m>x^2</m></math>
+                  <math name="b"><m>y</m>+1</math>
+                  <list name="l" type="math"><m>x^2</m> 2</list>"#;
+        expect { "a.expr" = "x^2", "b.expr" = "y + 1", "l.numItems" = 2 }
+    }
 }

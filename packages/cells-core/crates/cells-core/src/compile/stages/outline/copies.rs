@@ -617,6 +617,21 @@ impl Outlining<'_> {
         Ok(out)
     }
 
+    /// Whether element `g` of template `t` is a `<group>` that holds
+    /// nothing: no element, no reference and no text but white space.
+    fn empty_group(&self, t: TemplateId, g: ElemId) -> bool {
+        let el = &self.outlined(t).elems[g.index()];
+        let ty = el.component_type;
+        ty.type_decl() == crate::components::TypeDecl::ByElement
+            && ty.structure_kind().is_some()
+            && matches!(el.body, Body::Plain)
+            && !ty.plays(Role::ItemList)
+            && el.children.iter().all(|c| match c {
+                Child::Text(id) => self.dast.strings.get(*id).trim().is_empty(),
+                _ => false,
+            })
+    }
+
     /// The body of clone `ne` of a repeat whose items follow its table
     /// alone (ADR 0091): its declared item, as outlining gives the
     /// original. Its iterations are keyed by its own element key (the
@@ -717,12 +732,62 @@ impl Outlining<'_> {
                 Ok((_, Some((rt_t, re)))) if this.rd().point_per_iteration(rt_t, re, item).is_some()
             )
         };
+        // A value made from a `<group>` that holds nothing is missing, with
+        // an info at it (`doenet-i0055`): it extends nothing.
+        if !component_type.container()
+            && crate::components::PropType::Is(component_type)
+                .value_kind()
+                .is_some()
+            && self.ar.refs[p.index()].prop.is_none()
+            && let Some((rt_t, g)) = self.rd().static_target(&self.ar, t, p)
+            && self.empty_group(rt_t, g)
+        {
+            let referent = self.rd().dast.macro_display(m);
+            let message = format!(
+                "`${referent}` holds nothing: a <{}> of it is missing",
+                component_type.tag()
+            );
+            let node = self.outlined(t).elems[e.index()].node;
+            self.ar.warn(node, "doenet-i0055", &message);
+            let r = self.ar.ref_mut(p);
+            r.steps = vec![Step::Nothing];
+            r.hops = 0;
+        }
         if !component_type.container()
             && self.ar.refs[p.index()].prop.is_none()
             && !over_points(self)
             && let Ok((Some(rt), at)) = self.rd().ref_target(&self.ar, t, p)
         {
             let referent = self.rd().dast.macro_display(m);
+            // A `<group>` holding nothing: the element is missing, a blank,
+            // with an info (VALUES-1.2, `doenet-i0055`).
+            if let Some((rt_t, re)) = at
+                && rt.plays(Role::Group)
+                && self.ar.refs[p.index()]
+                    .steps
+                    .iter()
+                    .all(|s| matches!(s, Step::Elem(_)))
+                && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)
+                && !component_type.plays(Role::Group)
+                && self.outlined(rt_t).elems[re.index()].children.iter().all(
+                    |c| matches!(c, Child::Text(s) if self.dast.strings.get(*s).trim().is_empty()),
+                )
+            {
+                let node = self.outlined(t).elems[e.index()].node;
+                self.ar.warn(
+                    node,
+                    "doenet-i0055",
+                    &format!(
+                        "`${referent}` holds nothing now, so this `<{}>` is missing until it holds one component.",
+                        component_type.tag()
+                    ),
+                );
+                let r = self.ar.ref_mut(p);
+                r.steps = vec![Step::Nothing];
+                r.hops = 0;
+                self.outlined_mut(t).elems[e.index()].extend = Some(p);
+                return Ok(Some(p));
+            }
             let held = at.and_then(|(rt_t, re)| self.rd().held_entries(&self.ar, rt_t, re));
             match crate::components::types::extend_as(rt, component_type, &referent) {
                 ExtendAs::Copy => {}

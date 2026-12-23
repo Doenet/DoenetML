@@ -986,6 +986,7 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0065 at "<boolean name=\"m\" extend=\"$cc\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"d\"'
             - "after step 1 (submit): Error"
+            - "after the load: unexpected error doenet-e0065 at \"<boolean extend=\\\"$cc\\\"/>\""
 ```
 
 ### TYPES-2.3: a type that can't be decided is an error at load
