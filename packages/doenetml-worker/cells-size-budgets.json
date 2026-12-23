@@ -20,11 +20,11 @@
     ],
     "files": {
         "dist-cells/cells_wasm_bg.wasm": {
-            "maxBytes": 7801000,
-            "observedBytes": 7429500,
-            "maxBrotliBytes": 2073300,
-            "observedBrotliBytes": 1974600,
-            "note": "The cells core, Rust compiled to wasm with link-time optimization and wasm-opt -O (packages/cells-core/crates/cells-wasm). Fetched by the worker beside its script, never inlined. Raised to 5% over CI's 7429.5 / 1974.6 kB at 3751783ac (from 7406.6 / 1977.2 kB, set at 29bbf0059): orchestrator decision 2026-12-22 in #4057; feature growth during the exit push; size reduction pass before 0.8. Tighten once trimmed."
+            "maxBytes": 8163300,
+            "observedBytes": 7774600,
+            "maxBrotliBytes": 2179400,
+            "observedBrotliBytes": 2075600,
+            "note": "The cells core, Rust compiled to wasm with link-time optimization and wasm-opt -O (packages/cells-core/crates/cells-wasm). Fetched by the worker beside its script, never inlined. Raised to 5% over CI's 7774.6 / 2075.6 kB on the claude/cells-exit tip (from 7429.5 / 1974.6 kB at 3751783ac): maintainer-approved 2026-12-23 in #4057; parity feature growth during the exit push (spreadsheet, capped lists, matching, text lists, styleNumber). Size reduction pass before 0.8; tighten once trimmed."
         },
         "dist-cells/cells-worker.js": {
             "maxBytes": 248800,

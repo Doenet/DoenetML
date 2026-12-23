@@ -25,8 +25,17 @@ spec! {
         expect { "sum.value" = crate::program::MISSING, "plus.value" = crate::program::MISSING, "three.value" = crate::program::MISSING }
     }
 
-    case "refused: an index that subtracts a reference" {
-        doenet r#"<sequence name="s" from="1" to="5"/><number name="j">1</number><number name="i">2</number><p>$s[$i-$j]</p>"#;
+    case "an index that subtracts a reference, read when the document runs" {
+        doenet r#"<sequence name="s" from="1" to="5"/><numberInput name="j" value="1"/><numberInput name="i" value="4"/>
+                  <number name="d" extend="$s[$i-$j]"/><number name="n" extend="$s[6-$i-$j]"/>"#;
+        diagnostics["doenet-i0054", "doenet-i0054"]
+        expect { "d.value" = 3, "n.value" = 1 }
+        request { "j.value" = 2 }
+        expect { "d.value" = 2, "n.value" = crate::program::MISSING }
+    }
+
+    case "refused: a sign with nothing after it" {
+        doenet r#"<sequence name="s" from="1" to="5"/><number name="i">2</number><p>$s[$i-]</p>"#;
         diagnostics["cells-dynamic-index"]
     }
 

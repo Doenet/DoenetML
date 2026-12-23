@@ -432,7 +432,7 @@ impl Outlining<'_> {
         let base = &self.ar.refs[p.index()];
         let dynamic = |s: &Step| match s {
             Step::Iter(ix) | Step::Item(_, ix) => {
-                ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(_)))
+                ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
             }
             _ => false,
         };
