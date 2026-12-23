@@ -1344,6 +1344,30 @@ impl<'a> Outlining<'a> {
                     {
                         self.math_choices.insert(n, o_node);
                     }
+                    // A `<shuffle>` or a `<sort>` among a choice input's
+                    // choices orders them: its choices are the input's
+                    // own, and the input reads the order from where they
+                    // are written (#3694).
+                    if matches!(tag, "shuffle" | "sort")
+                        && owner.is_some_and(|o| {
+                            self.outlined(t).elems[o.index()].component_type
+                                == ComponentType::ChoiceInput
+                        })
+                    {
+                        let names: Vec<String> =
+                            d.attrs(n).map(|a| d.attr_name(a).to_string()).collect();
+                        for name in names {
+                            d.attr(n, &name);
+                        }
+                        kids.extend(self.add_children(
+                            t,
+                            owner,
+                            name_scope,
+                            d.children(n),
+                            keep_blank,
+                        ));
+                        continue;
+                    }
                     kids.push(Child::Elem(self.add_elem(t, n, name_scope)));
                 }
                 // Among the children of a type that does not keep it,

@@ -1696,10 +1696,19 @@ impl<'a> Planning<'a> {
         // The submitted index is a choice's place as shown: with
         // `shuffleOrder` the choice there is the one `choiceOrder` names
         // (ADR 0053), as the current core's `childIndicesSelected`.
-        let shuffled = self
-            .parsed
-            .record_ref(t, ci)
-            .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
+        // A `<shuffle>` or a `<sort>` among its choices orders them too
+        // (#3694).
+        let d = self.rd.dast;
+        let ci_node = self.rd.owned_row(t, e, ci).node;
+        let ordered = ci_node != NodeId::NONE
+            && d.children(ci_node)
+                .iter()
+                .any(|&k| d.kind(k) == NodeKind::Element && matches!(d.str(k), "shuffle" | "sort"));
+        let shuffled = ordered
+            || self
+                .parsed
+                .record_ref(t, ci)
+                .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
         let multiple = self
             .parsed
             .record_ref(t, ci)

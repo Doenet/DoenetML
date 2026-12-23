@@ -806,6 +806,54 @@ impl<'a> PlanCtx<'_, 'a> {
         self.elem().node
     }
 
+    /// The runs of a choice input's `<choice>` children written in a
+    /// `<shuffle>` or a `<sort>` (#3694): where each starts and ends among
+    /// the choices, and each choice's literal text (None for one with
+    /// more than text). The outline makes their choices the input's own.
+    pub(crate) fn choice_runs(&self) -> Vec<ChoiceRun> {
+        let d = self.p.rd.dast;
+        let literal = |c: NodeId| -> Option<String> {
+            d.children(c)
+                .iter()
+                .map(|&k| (d.kind(k) == NodeKind::Text).then(|| d.str(k)))
+                .collect::<Option<String>>()
+                .map(|s| s.trim().to_string())
+        };
+        let is_choice = |k: NodeId| d.kind(k) == NodeKind::Element && d.str(k) == "choice";
+        let mut runs = Vec::new();
+        // An input an answer makes has no node of its own.
+        if self.node() == NodeId::NONE {
+            return runs;
+        }
+        let mut at = 0;
+        for &k in d.children(self.node()) {
+            if d.kind(k) != NodeKind::Element {
+                continue;
+            }
+            match d.str(k) {
+                "choice" => at += 1,
+                tag @ ("shuffle" | "sort") => {
+                    let texts: Vec<Option<String>> = d
+                        .children(k)
+                        .iter()
+                        .filter(|&&c| is_choice(c))
+                        .map(|&c| literal(c))
+                        .collect();
+                    let start = at;
+                    at += texts.len();
+                    runs.push(ChoiceRun {
+                        shuffle: tag == "shuffle",
+                        start,
+                        end: at,
+                        texts,
+                    });
+                }
+                _ => {}
+            }
+        }
+        runs
+    }
+
     /// An error about the element that boxes nothing: it is made all the
     /// same (DIAGNOSTICS-2.5, DIAGNOSTICS-2.8).
     pub(crate) fn error_not_boxing(&mut self, error: &Error) {
@@ -2993,4 +3041,16 @@ fn math_latex(math: Port) -> Source {
         }),
         args,
     )
+}
+
+/// A run of a choice input's choices written in a `<shuffle>` or a
+/// `<sort>` ([`PlanCtx::choice_runs`]).
+pub(crate) struct ChoiceRun {
+    /// A shuffle, else a sort.
+    pub(crate) shuffle: bool,
+    /// Where it starts and ends among the choices, from 0.
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+    /// Each choice's literal text.
+    pub(crate) texts: Vec<Option<String>>,
 }

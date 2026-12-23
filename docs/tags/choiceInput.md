@@ -297,12 +297,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3694"
-        reason: "a <shuffle> or a <sort> among the choices is an error, and there is no choice input"
+        reason: "an input whose choices a shuffle or a sort orders shows its value, chosen nothing, as empty text, not the blank"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\">'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"s\">'
-            - 'after step 1 (choose): Error: "ci" is a <_error>: a choose step chooses'
+            - "after step 1 (choose): shows"
 ```
 
 ```yaml case

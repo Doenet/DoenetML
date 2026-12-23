@@ -364,10 +364,65 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             order_ports.push(wiring.hidden(Source::constant(k as f64)));
         }
     }
+    // A `<shuffle>` or a `<sort>` among the choices orders its run of them
+    // (#3694): a sort by their texts, written literally, when compiled; a
+    // shuffle drawn at load from the seed, as `shuffleOrder` draws.
+    let runs = if shuffled > 1 {
+        Vec::new()
+    } else {
+        ctx.choice_runs()
+    };
+    let permuted = shuffled > 1 || !runs.is_empty();
+    if !runs.is_empty() {
+        if runs.iter().filter(|r| r.shuffle).count() > 1 {
+            return Err(Error::Unsupported(
+                "more than one <shuffle> among the choices".into(),
+            ));
+        }
+        let mut places: Vec<usize> = (1..=n).collect();
+        for r in runs.iter().filter(|r| !r.shuffle) {
+            let Some(texts) = r.texts.iter().cloned().collect::<Option<Vec<String>>>() else {
+                return Err(Error::Unsupported(
+                    "a <sort> of choices that hold more than text".into(),
+                ));
+            };
+            let mut run: Vec<usize> = (r.start..r.end).collect();
+            run.sort_by(|&a, &b| texts[a - r.start].cmp(&texts[b - r.start]));
+            for (j, k) in run.into_iter().enumerate() {
+                places[r.start + j] = k + 1;
+            }
+        }
+        let mut ports: Vec<Port> = places
+            .iter()
+            .map(|&k| wiring.hidden(Source::constant(k as f64)))
+            .collect();
+        if let Some(r) = runs.iter().find(|r| r.shuffle)
+            && r.end - r.start > 1
+        {
+            let draw = wiring.draw(DrawOn {
+                attrs: &[],
+                children: true,
+                resample: None,
+            });
+            let mut args = vec![draw];
+            args.extend((r.start + 1..=r.end).map(|k| wiring.hidden(Source::constant(k as f64))));
+            let drawn = wiring.hidden_vector(
+                VecOp::Shuffle {
+                    n: byte(r.end - r.start),
+                },
+                args,
+            );
+            for (j, p) in drawn.into_iter().enumerate() {
+                ports[r.start + j] = p;
+            }
+        }
+        order = ports.iter().map(|&p| Wire::own(p)).collect();
+        order_ports = ports;
+    }
     // The choice at place `place` (as shown), by its place among the
     // choices: `choiceOrder` there; missing for no place.
     let choice_at = |wiring: &mut ElemWiring, place: Port| -> Port {
-        if shuffled > 1 {
+        if permuted {
             let mut args = vec![place];
             args.extend(order_ports.iter().copied());
             wiring.hidden(Source::computed(
@@ -410,7 +465,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // The rank of the choice shown at each place.
         let shown: Vec<Port> = (1..=n)
             .map(|j| {
-                if shuffled > 1 {
+                if permuted {
                     let mut args = vec![order_ports[j - 1]];
                     args.extend(ranks.iter().copied());
                     wiring.hidden(Source::computed(
@@ -424,7 +479,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .collect();
         // Whether the choice shown at each place is chosen: in document
         // order, the choice's own `selected`.
-        let chosen: Vec<Port> = if shuffled > 1 {
+        let chosen: Vec<Port> = if permuted {
             shown
                 .iter()
                 .map(|&r| wiring.hidden(Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(r)])))
@@ -628,8 +683,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .choices
         .iter()
         .position(|m| super::choice::Attrs::of(&m.record).preSelect)
-        .filter(|_| shuffled <= 1);
-    preselect_warnings(ctx, &attrs, &choices, multiple, shuffled > 1);
+        .filter(|_| !permuted);
+    preselect_warnings(ctx, &attrs, &choices, multiple, permuted);
     let start: Wire = match (attrs.selectedIndex, preselected, attrs.preselectChoice) {
         (Some(s), _, _) => s.into(),
         (None, Some(j), _) => Source::given((j + 1) as f64).into(),
@@ -651,7 +706,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // their own.
     let shown_ports: Vec<Port> = if texts.is_empty() {
         Vec::new()
-    } else if shuffled > 1 {
+    } else if permuted {
         order_ports
             .iter()
             .map(|&k| {
