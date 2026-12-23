@@ -1171,6 +1171,13 @@ pub(crate) fn holds(op: u8) -> u8 {
     }
 }
 
+/// Whether an index on derived prop `op` takes an entry inside the value
+/// its one cell holds: a matrix's rows or columns, and any derived prop
+/// that holds a math (a math's `list`, a math input's `matrix`, #2996).
+pub(crate) fn indexed_in_handle(op: u8) -> bool {
+    matrix_line(op).is_some() || holds(op) == 1
+}
+
 /// Whether derived prop `op` is a matrix's rows (`Some(false)`) or columns
 /// (`Some(true)`), whose two indices name an entry of the matrix itself:
 /// `$A.rows[i][j]` is `$A[i][j]`, `$A.columns[j][i]` is it too.

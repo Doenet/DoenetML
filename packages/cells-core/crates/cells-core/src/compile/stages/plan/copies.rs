@@ -482,9 +482,9 @@ impl<'a> Planning<'a> {
         }
         // An extend of what names no one element (a name in a pick, read
         // through the choice's interface) that writes display settings
-        // alone (`hide`): a bare copy, those settings its own, which
-        // display planning reads from its attributes (INHERITANCE-2.4,
-        // #3894).
+        // and style settings alone (`hide`, `styleNumber`): a bare copy,
+        // those settings its own, which display and style planning read
+        // from its attributes (INHERITANCE-2.4, #3894, #3163).
         if let Some(p) = extend
             && !has_children
             && bare
@@ -495,9 +495,10 @@ impl<'a> Planning<'a> {
             let display: Vec<usize> = own_attrs
                 .iter()
                 .filter_map(|o| {
-                    ty.prop_defs()
-                        .iter()
-                        .position(|d| d.from == PropFrom::Display && d.name.eq_ignore_ascii_case(o))
+                    ty.prop_defs().iter().position(|d| {
+                        matches!(d.from, PropFrom::Display | PropFrom::Style)
+                            && d.name.eq_ignore_ascii_case(o)
+                    })
                 })
                 .collect();
             if display.len() == own_attrs.len() {

@@ -111,9 +111,6 @@
 *.caption                          #2866
 *.characters                       #2866
 *.choiceMaths                      #2866
-*.circumRadius                     #2866
-*.coeffVar1                        #2866
-*.coeffVar2                        #2866
 *.colNum                           #2866
 *.colorCorrectness                 #2866
 *.columns                          #2866
@@ -160,7 +157,6 @@
 *.hiddenRows                       #2866
 *.hideOffGraphIndicator            #2866
 *.includeGridlines                 #2866
-*.inRadius                         #2866
 *.isNumber                         #2866
 *.isNumeric                        #2866
 *.items                            #2866
@@ -675,7 +671,6 @@ list.numItems                      #2866
 lq.text                            #2866
 lsq.text                           #2866
 m.draggable                        #2866
-m.math                             #2866
 math.draggable                     #2866
 math.x                             #2866
 math.y                             #2866
@@ -835,7 +830,6 @@ pluralize.draggable                #2866
 pluralize.math                     #2866
 point.latex                        #2866
 point.value                        #2866
-polygon.numSides                   #2866
 pretzel@colorCorrectness           #2866
 pretzel@matchPartial               #2866
 pretzel@showCorrectness            #2866
@@ -865,7 +859,6 @@ rectangle@rigid                    #2866
 rectangle@rotateAround             #2866
 rectangle@rotationCenter           #2866
 rectangle@rotationVertex           #2866
-rectangle.numSides                 #2866
 ref.text                           #2866
 regionBetweenCurves@applyStyleToLabel #2866
 regionBetweenCurveXAxis@applyStyleToLabel #2866
@@ -1001,7 +994,6 @@ textInput@anchor                   #2866
 textInput@draggable                #2866
 textInput@positionFromAnchor       #2866
 textInput.draggable                #2866
-triangle.numSides                  #2866
 triggerSet@anchor                  #2866
 triggerSet@draggable               #2866
 triggerSet@positionFromAnchor      #2866

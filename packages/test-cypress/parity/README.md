@@ -184,7 +184,8 @@ math to be typeset, and a page that changes by itself between two looks a
 second apart (an animation) is listed under `unstable`, not compared.
 Controls named by an id React's `useId` made, which differs from one load
 to the next, are named by their place. `--recheck FILE` scans only the
-documents an earlier result flagged, and `--shard k/n` every n-th document
+documents an earlier result flagged (by their text, so a moved line still
+matches), and `--shard k/n` every n-th document
 from the k-th, so a long scan can run in parts.
 The page before is compared after a blur, once its state is taken: a reload
 enters an edit not entered (SAVING-2.4), and nothing on it has focus. A board's labels are compared as a set: after a pan one comes last, or twice,

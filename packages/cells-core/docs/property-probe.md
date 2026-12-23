@@ -7,9 +7,9 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   842 | 6164 |   14% |
+| properties missing                                  |   831 | 6164 |   13% |
 | … attribute echo                                    |    96 |      |       |
-| … computed                                          |   644 |      |       |
+| … computed                                          |   633 |      |       |
 | … meta                                              |    61 |      |       |
 | … style                                             |    41 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
@@ -46,7 +46,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
 | `award`                          |          3/33 |    0 |     0 |    1 |        2 |          6/25 |
-| `bestFitLine`                    |         10/37 |    1 |     2 |    0 |        7 |          6/22 |
+| `bestFitLine`                    |          8/37 |    1 |     2 |    0 |        5 |          6/22 |
 | `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
 | `binCounts`                      |          1/14 |    0 |     0 |    0 |        1 |          1/14 |
 | `block`                          |          0/10 |    0 |     0 |    0 |        0 |           0/8 |
@@ -106,7 +106,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `em`                             |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
 | `endpoint`                       |          9/40 |    0 |     2 |    0 |        7 |          8/30 |
 | `equilibriumCurve`               |         14/49 |    1 |     2 |    0 |       11 |         10/35 |
-| `equilibriumLine`                |          8/38 |    1 |     2 |    0 |        5 |          4/26 |
+| `equilibriumLine`                |          6/38 |    1 |     2 |    0 |        3 |          4/26 |
 | `equilibriumPoint`               |          9/40 |    0 |     2 |    0 |        7 |          8/30 |
 | `evaluate`                       |         20/53 |    1 |     0 |    2 |       17 |         11/32 |
 | `example`                        |          1/33 |    0 |     1 |    0 |        0 |          2/33 |
@@ -150,7 +150,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `lcm`                            |          6/52 |    1 |     0 |    2 |        3 |         11/30 |
 | `legend`                         |          1/15 |    0 |     0 |    0 |        1 |          2/13 |
 | `li`                             |          1/20 |    0 |     0 |    0 |        1 |          1/15 |
-| `line`                           |          6/36 |    1 |     0 |    0 |        5 |          2/25 |
+| `line`                           |          4/36 |    1 |     0 |    0 |        3 |          2/25 |
 | `lineSegment`                    |          0/30 |    0 |     0 |    0 |        0 |          4/28 |
 | `list`                           |           0/8 |    0 |     0 |    0 |        0 |          5/19 |
 | `lorem`                          |           0/7 |    0 |     0 |    0 |        0 |          1/13 |
@@ -203,7 +203,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `pile`                           |           0/3 |    0 |     0 |    0 |        0 |           0/8 |
 | `pluralize`                      |          7/27 |    1 |     0 |    0 |        6 |          2/13 |
 | `point`                          |          4/38 |    0 |     0 |    0 |        4 |          4/29 |
-| `polygon`                        |          1/40 |    0 |     0 |    0 |        1 |          5/38 |
+| `polygon`                        |          0/40 |    0 |     0 |    0 |        0 |          5/38 |
 | `polyline`                       |          0/33 |    0 |     0 |    0 |        0 |          3/32 |
 | `pre`                            |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
 | `premise`                        |           0/8 |    0 |     0 |    0 |        0 |           0/7 |
@@ -215,12 +215,12 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `q`                              |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
 | `question`                       |          1/33 |    0 |     1 |    0 |        0 |          3/34 |
 | `ray`                            |          1/25 |    1 |     0 |    0 |        0 |          2/22 |
-| `rectangle`                      |          3/42 |    0 |     0 |    0 |        3 |         15/41 |
+| `rectangle`                      |          2/42 |    0 |     0 |    0 |        2 |         15/41 |
 | `ref`                            |          1/11 |    0 |     0 |    0 |        1 |           1/9 |
 | `regionBetweenCurveXAxis`        |          0/15 |    0 |     0 |    0 |        0 |          3/15 |
 | `regionBetweenCurves`            |          0/16 |    0 |     0 |    0 |        0 |          3/15 |
 | `regionHalfPlane`                |          0/15 |    0 |     0 |    0 |        0 |          3/13 |
-| `regularPolygon`                 |          4/45 |    0 |     0 |    0 |        4 |         14/47 |
+| `regularPolygon`                 |          2/45 |    0 |     0 |    0 |        2 |         14/47 |
 | `repeat`                         |           0/7 |    0 |     0 |    0 |        0 |           1/9 |
 | `repeatForSequence`              |           0/7 |    0 |     0 |    0 |        0 |          1/15 |
 | `rightHandSide`                  |         12/50 |    1 |     0 |    2 |        9 |          1/28 |
@@ -281,7 +281,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `textInput`                      |          7/30 |    1 |     0 |    0 |        6 |          3/17 |
 | `theorem`                        |          1/33 |    0 |     1 |    0 |        0 |          2/33 |
 | `title`                          |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
-| `triangle`                       |          1/40 |    0 |     0 |    0 |        1 |          5/38 |
+| `triangle`                       |          0/40 |    0 |     0 |    0 |        0 |          5/38 |
 | `triggerSet`                     |          2/12 |    1 |     0 |    0 |        1 |          3/14 |
 | `ul`                             |          1/19 |    0 |     0 |    0 |        1 |          1/17 |
 | `updateValue`                    |          2/13 |    1 |     0 |    0 |        1 |          3/18 |

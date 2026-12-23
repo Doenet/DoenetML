@@ -476,6 +476,13 @@ impl<'a> SourceReader<'a> {
         // A reference inside content another document gave sees that
         // document's names, and none of the document around it: it reaches
         // no further out than the edge holding it (NAMES-1.6).
+        // Whether the reference is written in the source, in elements
+        // written there all the way up: written beside a copy's clones,
+        // in the copy's own children, it doesn't see them (NAMES-1.4);
+        // in content a copy made or rebuilt, it does.
+        let written =
+            |el: &Elem| el.node != NodeId::NONE && el.source == NodeId::NONE && !el.cloned;
+        let mut in_written = from != ROOT_SCOPE && written(&self.outlined(t).elems[from.index()]);
         loop {
             let tpl = self.outlined(t);
             let mut a = from;
@@ -492,11 +499,17 @@ impl<'a> SourceReader<'a> {
                 // Inside a component, a descendant of its name comes before
                 // it (NAMES-1.2).
                 match names.at_id(t, a, id) {
+                    NameHit::One(e)
+                        if in_written
+                            && a != from
+                            && tpl.elems[e.index()].cloned
+                            && tpl.elems[e.index()].node == NodeId::NONE => {}
                     NameHit::One(e) => return Ok(Some((hops, e))),
                     NameHit::Ambiguous => return Err(()),
                     NameHit::None => {}
                 }
                 if a != ROOT_SCOPE {
+                    in_written &= written(&tpl.elems[a.index()]);
                     let own = tpl.elems[a.index()].name;
                     if own != StrId::NONE && names.id_of(self.dast, own) == Some(id) {
                         return Ok(Some((hops, a)));
@@ -624,7 +637,16 @@ impl<'a> SourceReader<'a> {
             // written (DIAGNOSTICS-2.7), and missing: the element it is in still
             // builds, the blank in its place (DIAGNOSTICS-2.5, VALUES-1.2; ADR 0046).
             Err(e) if is_names_nothing(&e) => {
-                ar.error_at(m, &e);
+                // An index on what is indexed through a prop is a warning,
+                // as the current core gives (`doenet-w0182`).
+                if let Error::IndexThroughProp(..) = e {
+                    let d = crate::Diagnostic::warning(e.code(), Some(m), e.to_string());
+                    if !ar.warnings.contains(&d) {
+                        ar.warnings.push(d);
+                    }
+                } else {
+                    ar.error_at(m, &e);
+                }
                 Ok(ar.push_ref(RefPlan {
                     hops: 0,
                     steps: vec![Step::Nothing],
@@ -653,6 +675,7 @@ impl<'a> SourceReader<'a> {
                 if !self.through_record(t, scope, m) {
                     self.info_index_from_input(ar, t, r, m);
                 }
+                self.check_grid_address(ar, t, r, m);
                 Ok(r)
             }
             other => other,
@@ -922,7 +945,43 @@ impl<'a> SourceReader<'a> {
                 .lookup_in_doc(t, scope, names[0], doc)?
                 .ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?,
         };
+        // Written in the content of a copy written in the source, beside
+        // the clones the copy holds, a reference doesn't see them: it
+        // looks from outside the copy (NAMES-1.4).
+        let (hops, e0) = {
+            let els = &self.outlined(t).elems;
+            let written = |x: ElemId| {
+                let el = &els[x.index()];
+                el.node != NodeId::NONE && el.source == NodeId::NONE && !el.cloned
+            };
+            if hops == 0
+                && own_child.is_none()
+                && !self.settled.attr_owner.contains_key(&m)
+                && scope != ROOT_SCOPE
+                && written(scope)
+                && els[e0.index()].cloned
+                && els[e0.index()].node == NodeId::NONE
+                && self.names().id_of(d, names[0]).is_some_and(
+                    |id| matches!(self.names().at_id(t, scope, id), NameHit::One(x) if x == e0),
+                )
+            {
+                self.lookup_in_doc(t, els[scope.index()].name_scope, names[0], doc)?
+                    .ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?
+            } else {
+                (hops, e0)
+            }
+        };
         let mut cur_t = self.template_up(t, hops);
+        // A child written in a copy of a repeat doesn't see the iteration
+        // names the copy takes from its source (NAMES-1.4).
+        if self
+            .settled
+            .copy_written
+            .get(&cur_t)
+            .is_some_and(|(macros, src)| macros.contains(&m) && src.contains(&e0))
+        {
+            return Err(Error::UnknownName(d.strings.get(names[0]).into()));
+        }
         drop(g);
         let path = crate::trace::tally("path");
         let mut steps = vec![Step::Elem(e0)];
@@ -1693,7 +1752,7 @@ impl<'a> SourceReader<'a> {
                             let in_handle = |s: PropSel| match s {
                                 PropSel::At(PropAt::Position(_)) => true,
                                 PropSel::Derived { op, .. } => {
-                                    crate::components::derived::matrix_line(op).is_some()
+                                    crate::components::derived::indexed_in_handle(op)
                                 }
                                 _ => false,
                             };
@@ -2170,6 +2229,24 @@ impl<'a> SourceReader<'a> {
                         let ip = self.plan_index(ar, t, scope, expr, display)?;
                         steps.push(Step::Item(Collection::ListPoints, ip));
                     }
+                    // A spreadsheet's cells are indexed through `cells`.
+                    _ if crate::components::containers::spreadsheet::placement::Sheet::of(
+                        self.outlined(cur_t).elems[e.index()].component_type,
+                    )
+                    .is_some() =>
+                    {
+                        let written = display.to_string();
+                        let base = written.split('[').next().unwrap_or(&written).to_string();
+                        return Err(Error::IndexThroughProp(
+                            written,
+                            self.outlined(cur_t).elems[e.index()]
+                                .component_type
+                                .tag()
+                                .to_string(),
+                            "cells".into(),
+                            base,
+                        ));
+                    }
                     _ => return Err(Error::NotIndexable(display.to_string())),
                 }
             }
@@ -2583,8 +2660,9 @@ pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: E
 }
 
 /// Whether index `nodes` are an expression the build reads as a number
-/// (`round($s+3)`, `2*$k`, CORE-REQUESTS row 134): text holding a name,
-/// a function or an operator other than `+` and `-`. Outlining makes a
+/// (`round($s+3)`, `2*$k`, CORE-REQUESTS row 134): text holding a
+/// function call or an operator other than `+` and `-`; a bare letter
+/// (`$l[x]`) names nothing (DIAGNOSTICS-2.7). Outlining makes a
 /// hidden `<number>` of each, which the index reads as a cell.
 pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
     let text: String = nodes
@@ -2596,7 +2674,7 @@ pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
     !names_nothing(&text)
         && text
             .chars()
-            .any(|c| c.is_alphabetic() || matches!(c, '(' | ')' | '*' | '/' | '^'))
+            .any(|c| matches!(c, '(' | ')' | '*' | '/' | '^'))
 }
 
 /// Whether index text that is no integer is still a number (`NaN`), so the
@@ -3095,6 +3173,7 @@ fn is_names_nothing(e: &Error) -> bool {
             | Error::UnknownProp { .. }
             | Error::CollectionHasNoProp { .. }
             | Error::NotIndexable(_)
+            | Error::IndexThroughProp(..)
             | Error::PathTooDeep(_)
             | Error::NameMissingInBranch { .. }
             | Error::NameTypeChangesWithBranch { .. }
@@ -3400,6 +3479,162 @@ enum GridAddress {
     Row(i64),
     /// `column2`, `columnB`, indexed by row.
     Column(i64),
+}
+
+/// A spreadsheet's element tree as outlining made it, for placing its
+/// cells at compile: `unknown` once something a build decides is met (a
+/// `$ref` child, a copy).
+struct OutlinePlaces<'r, 'a> {
+    rd: &'r SourceReader<'a>,
+    t: TemplateId,
+    unknown: std::cell::Cell<bool>,
+}
+
+impl crate::components::containers::spreadsheet::placement::PlaceTree for OutlinePlaces<'_, '_> {
+    type C = ElemId;
+
+    fn part(&self, c: ElemId) -> crate::components::containers::spreadsheet::placement::Part {
+        use crate::components::containers::spreadsheet::placement::{Part, part_of};
+        let el = &self.rd.outlined(self.t).elems[c.index()];
+        let part = part_of(el.component_type);
+        // What places: a copy, a repeat or a choice is a build's.
+        if part != Part::Other && (el.extend.is_some() || !matches!(el.body, Body::Plain)) {
+            self.unknown.set(true);
+        }
+        part
+    }
+
+    fn children(&self, c: ElemId) -> Vec<ElemId> {
+        let el = &self.rd.outlined(self.t).elems[c.index()];
+        el.children
+            .iter()
+            .filter_map(|k| match k {
+                Child::Elem(k) => Some(*k),
+                Child::Macro(_) => {
+                    self.unknown.set(true);
+                    None
+                }
+                Child::Text(_) => None,
+            })
+            .collect()
+    }
+
+    fn attr(&self, c: ElemId, name: &str) -> Option<String> {
+        let node = self.rd.outlined(self.t).elems[c.index()].node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        crate::components::containers::spreadsheet::placement::written_attr(
+            self.rd.dast,
+            node,
+            name,
+        )
+    }
+}
+
+impl SourceReader<'_> {
+    /// At reference `m`, planned as `p` from template `t`: when it names a
+    /// place of a spreadsheet's grid at a literal row and column
+    /// (`$s.cellC1`), whether that is past the grid's edge
+    /// ([`Self::past_grid_edge`]).
+    fn check_grid_address(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) {
+        use crate::components::containers::spreadsheet::placement::Sheet;
+        let plan = &ar.refs[p.index()];
+        let rt = self.template_up(t, plan.hops);
+        // The spreadsheet, then its grid, a row, an item and a column;
+        // only elements before them, so the sheet is in template `rt`.
+        let lead = plan
+            .steps
+            .iter()
+            .take_while(|s| matches!(s, Step::Elem(_)))
+            .count();
+        let found = plan.steps[lead.saturating_sub(2)..]
+            .windows(4)
+            .take(1)
+            .find_map(|w| match w {
+                [
+                    Step::Elem(sheet),
+                    Step::Elem(grid),
+                    Step::Iter(r),
+                    Step::Elem(_),
+                ] => {
+                    let els = &self.outlined(rt).elems;
+                    let ty = els.get(sheet.index())?.component_type;
+                    (Sheet::of(ty)?.grid == els.get(grid.index())?.component_type)
+                        .then(|| (*sheet, r.constant_value()))
+                }
+                _ => None,
+            });
+        let Some((sheet, Some(r))) = found else {
+            return;
+        };
+        let col = plan.steps.iter().rev().find_map(|s| match s {
+            Step::Iter(c) => Some(c.constant_value()),
+            _ => None,
+        });
+        if let Some(Some(c)) = col {
+            self.past_grid_edge(ar, rt, sheet, m, r, c);
+        }
+    }
+
+    /// At reference `m`, to the place at row `r` and column `c` (from 1)
+    /// of spreadsheet `e` of template `t`: an error when it is past an
+    /// edge the DoenetML fixes, a literal least size and cells every build
+    /// places alike; an info when it is past the cells' reach and a value
+    /// decides the least size, for while it is past (DIAGNOSTICS-2.7,
+    /// DIAGNOSTICS-2.2). Nothing where a build decides where cells land.
+    fn past_grid_edge(&self, ar: &mut Arenas, t: TemplateId, e: ElemId, m: NodeId, r: i64, c: i64) {
+        use crate::components::containers::spreadsheet::placement;
+        let el = &self.outlined(t).elems[e.index()];
+        if el.extend.is_some() || el.node == NodeId::NONE || r < 1 || c < 1 {
+            return;
+        }
+        let tree = OutlinePlaces {
+            rd: self,
+            t,
+            unknown: std::cell::Cell::new(false),
+        };
+        let placed = placement::place(&tree, e);
+        if tree.unknown.get() || placed.looked_through {
+            return;
+        }
+        // A least size: its literal number, rounded a half up, the default
+        // when below 0 or not a number; None when a value decides it.
+        let least = |name: &str| -> Option<i64> {
+            let Some(text) = placement::written_attr(self.dast, el.node, name) else {
+                return Some(4);
+            };
+            let has_ref = self
+                .dast
+                .attr_peek(el.node, name)
+                .is_some_and(|a| self.attr_text(a).is_none());
+            if has_ref {
+                return None;
+            }
+            Some(match text.trim().parse::<f64>() {
+                Ok(n) if n.is_finite() && (n + 0.5).floor() >= 0.0 => (n + 0.5).floor() as i64,
+                _ => 4,
+            })
+        };
+        let (min_rows, min_cols) = (least("minNumRows"), least("minNumColumns"));
+        let past = |min: Option<i64>, reach: i64, k: i64| match min {
+            Some(min) => (k > min.max(reach)).then_some(true),
+            None => (k > reach).then_some(false),
+        };
+        let (pr, pc) = (
+            past(min_rows, placed.rows, r),
+            past(min_cols, placed.cols, c),
+        );
+        let written = self.dast.macro_written(m);
+        if pr == Some(true) || pc == Some(true) {
+            ar.error_at(m, &Error::BadIndex(written));
+        } else if pr.is_some() || pc.is_some() {
+            let message = format!(
+                "'${written}' names nothing while the spreadsheet is smaller, and its size is read from a value: it shows a blank then"
+            );
+            ar.warn(m, "doenet-i0054", &message);
+        }
+    }
 }
 
 impl GridAddress {

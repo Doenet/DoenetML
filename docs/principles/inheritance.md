@@ -2603,13 +2603,6 @@ expect: { shows: "2" }
 name: a repeat of extends sets an attribute on many components
 doenetML: <graph name="g"><point name="A" styleNumber="3">(1,2)</point></graph><collect name="c" componentType="point" from="$g"/><graph><repeat name="r" for="$c" valueName="P"><point name="Q" extend="$P" styleNumber="2"/></repeat></graph><p>$r[1].Q.styleNumber $A.styleNumber</p>
 expect: { shows: "[graph] (1,2) [graph] 2 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an extend of a repeat's item with attributes of its own is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\" extend=\"$P\" styleNumber=\"2\"/>"'
 ```
 
 ```yaml case
