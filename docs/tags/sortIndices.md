@@ -104,7 +104,6 @@ expectedFailures:
         reason: "a repeat among the items is an error, cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sortIndices><repeatForSequence length=\"3\" valueName=\"v\"><number>4-$v</number></repeatForSequence></sortIndices>"'
 ```
 
 ```yaml case

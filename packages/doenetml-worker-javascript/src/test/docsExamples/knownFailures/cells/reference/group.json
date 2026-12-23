@@ -1,6 +1,0 @@
-{
-    "reference/group.mdx#e6bfd15899": {
-        "ref": "#3845",
-        "reason": "cells-no-default-prop: 'points' has no default prop, so a bare reference to it cannot supply a value"
-    }
-}

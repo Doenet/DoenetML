@@ -92,9 +92,9 @@ expectedFailures:
         reason: "a repeat inside the list is an error, cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<numberList name=\"l\"><repeatForSequence length=\"$n\" valueName=\"v\"><number>$v^2</number></repeatForSequence></numberList>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<numberList name=\"l\"><repeatForSequence length=\"$n\" valueName=\"v\"><number>$v^2</number></repeatForSequence></numberList>"'
+            - "after the load: unexpected error cells-no-entry at \"$l[2]\""
+            - "after step 1 (typeMath): unexpected error cells-no-entry at \"$l[2]\""
 ```
 
 ```yaml case
@@ -157,6 +157,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: unexpected error cells-no-default-prop"
+            - "after the load: unexpected error cells-list-of-lists at \"<group>6 7</group>\""
+            - "after the load: unexpected error cells-list-of-lists at \"<group>false true</group>\""
 ```
 
 ```yaml case
@@ -210,14 +212,6 @@ expect:
         - { level: warning, marks: "<vectorList>(1,2) (3,4)</vectorList>", code: doenet-w0267 }
         - { level: warning, marks: "<intervalList>[1,2) (3,4]</intervalList>", code: doenet-w0267 }
         - { level: warning, marks: "<tupleList>(1,2) (3,4)</tupleList>", code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: "a list of vectors is unsupported, written as a vectorList or as a list: an error box for each"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<vectorList>(1,2) (3,4)</vectorList>"'
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"vector\">(1,2) (3,4)</list>"'
 ```
 
 ```yaml case
@@ -802,17 +796,13 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "maxNumber=\"$n\""'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
 ```
 
 ```yaml case

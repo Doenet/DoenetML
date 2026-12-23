@@ -87,18 +87,6 @@ steps:
     - { do: open, name: h, expect: { shows: A x B, renders: { h: { open: true }, g: { open: false } } } }
     - { do: open, name: g, expect: { shows: A x B x, renders: { h: { open: true }, g: { open: true } } } }
     - { do: close, name: h, expect: { shows: A B x, renders: { h: { open: false }, g: { open: true } } } }
-expectedFailures:
-    cells:
-        ref: "#4133"
-        reason: "the extend shares its source's open: opening g opens h"
-        fails:
-            - "after step 1 (open): shows"
-            - "after step 1 (open): renders h: open"
-            - "after step 2 (reload): shows"
-            - "after step 2 (reload): renders h: open"
-            - "after step 4 (open): shows"
-            - "after step 4 (open): renders g: open"
-            - "after step 5 (open): Error: can't open \"g\": it is open already, and a click would close it"
 ```
 
 ```yaml case

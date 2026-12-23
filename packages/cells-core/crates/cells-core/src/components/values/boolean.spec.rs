@@ -382,4 +382,15 @@ spec! {
         diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203"]
         expect { "b.value" = 0, "l.numItems" = 3, "l.text" = "false, false, true" }
     }
+
+    // The compare attributes: a literal compares nothing by them, so they
+    // are taken, changing nothing, as in the current core; a comparison
+    // reads them, but not numSignErrorsMatched, which is refused there.
+    case "a literal takes the compare attributes; a comparison refuses one it can't make" {
+        doenet r#"<boolean name="a" symbolicEquality numSignErrorsMatched="1">true</boolean>
+                  <boolean name="c" symbolicEquality expandOnCompare>(x+1)^2=x^2+2x+1</boolean>
+                  <boolean name="e" numSignErrorsMatched="1">x=-x</boolean>"#;
+        diagnostics ["cells-unsupported-attribute"]
+        expect { "a.value" = 1, "c.value" = 1, "e.value" = 0 }
+    }
 }

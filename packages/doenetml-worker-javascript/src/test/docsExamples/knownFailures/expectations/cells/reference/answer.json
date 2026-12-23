@@ -7,11 +7,6 @@
             "after step 1 (submit): shows"
         ]
     },
-    "reference/answer.mdx#1bcfb88825": {
-        "ref": "#3640",
-        "reason": "caseInsensitiveMatch on a math answer doesn't match maths without regard to case",
-        "fails": ["after step 8 (submit): $c.creditAchieved is"]
-    },
     "reference/answer.mdx#58fdb52773": {
         "ref": "#2991",
         "reason": "a bare $ans is a copy of the answer",
