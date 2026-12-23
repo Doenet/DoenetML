@@ -60,6 +60,7 @@ measures.
 - **`mainRealmJsHeapMB`**: the top page realm's `performance.memory` JS heap.
   It does *not* include worker or iframe heaps, so use PSS for conclusions.
 - **`workers` / `frames`**: live worker and frame counts.
+- **`speechWorkers` / `workerKinds`** (the summary's `speech` column): how many of the workers are MathJax's speech worker (one per document it typesets, so one per iframe; about 2.4 MB fixed and 8.5–12 MB of heap each, below), and every worker by its script's file name.
 
 The summary printed to stderr includes the **marginal cost per additional
 viewer** and the **document-scaling cost** of each `repeat-S` scenario over
@@ -152,10 +153,12 @@ The marginal from 1 to 4 viewers goes from about 89 to about 67 MB, so about −
 | ----- | ---------------- | -------------------- |
 | Before (9bcc903f) | 341 / 433 / 607 | 343 / 409 / 543 |
 | After (ee43106a0) | 340 / 426 / 598 | 340 / 408 / 537 |
-| Cache on the top window (local experiment, not committed) | 339 / 418 / 568 | 340 / 406 / 537 |
+| Cache on the top window (local experiment, before 5853b671) | 339 / 418 / 568 | 340 / 406 / 537 |
+| Top window, finished modules only (64dd8373) | 340 / 428 / 599 | 342 / 408 / 538 |
+| Top window, pending compiles shared too (37f53701, at 5fd10ebb) | 342 / 419 / 573 | 341 / 409 / 539 |
 
 - As committed, the module is compiled once per realm, and each iframe is a realm of its own. So the marginal barely moves (89 → 86 MB per viewer); it helps several viewers in one realm.
-- Kept on the topmost same-origin window instead, the cache is shared by the iframes. The marginal falls to about 76 MB, the ~10 MB expected.
+- Kept on the topmost same-origin window instead, the cache is shared by the iframes. Storing only finished modules shares nothing when the iframes start together (each looks before any compile has finished). Sharing the pending compile as well brings the marginal to about 77 MB, the ~10 MB expected.
 - With one core worker, there is only one module to share, so compiling once adds nothing.
 
 **One MathJax speech worker, probed; future work** (a page of 12 expressions per iframe, MathJax only, no viewer). Parked: the 20 MB budget is a goal for later, not a switch gate (2026-12-23), and the context menu below would need MathJax patched.
@@ -164,6 +167,13 @@ The marginal from 1 to 4 viewers goes from about 89 to about 67 MB, so about −
 - Pointing every document at one speech worker (`doc.webworker = MathJax.startup.document.webworker`) costs about 5–7 MB per extra iframe, with speech on every expression and each document's CHTML styles in its own head.
 - What it still lacks: MathJax's context menu fails in an iframe document. Its `instanceof HTMLElement` check is the parent realm's, and its popup lives in the parent document.
 - Layout: a CHTML output per document renders 46.5 px wide where MathJax's own renders 50.2 px, even built from the startup output's options. With the one startup output shared instead, and a copy of its stylesheet (`chtmlStyles`) put in each iframe's head after typesetting, every iframe renders at 50.2 px. The copy is a snapshot: characters typeset later add rules to the shared sheet, so the copy must be refreshed after each typeset.
+
+**What each iframe repeats at boot; future levers** (2026-12-23, at cc893a7ff; test-cypress pages in 3 or 4 same-origin iframes in Chromium, warm HTTP cache, network logged per frame). Parked with the speech worker above: the 20 MB budget is a goal for later, and both levers change packages the legacy viewer uses too.
+
+- **Speech maps nobody asked for.** Each iframe's speech worker fetches and parses SRE's `base`, `en` and `nemeth` mathmaps; Nemeth is braille, loaded with braille off. The config is `@doenet/utils`' `mathjaxConfig`, the legacy viewer's too. Levers: start speech when it is first needed, or leave Nemeth out unless braille is turned on. Both are accessibility choices. The speech worker's cost is in the table above (2.4 MB fixed, 8.5–12 MB heap); what the maps add is not measured apart.
+- **Keyboard keys typeset at mount.** On a one-formula page, 20 of the 21 `mjx-container`s are the virtual keyboard's key labels, typeset when it mounts with its tray closed (height 0). Under `@doenet/doenetml-iframe` this happens once, not per iframe: the wrapper hosts the keyboard and sets `externalVirtualKeyboardProvided` in each iframe, which the prototype honours. A host that puts viewers in iframes itself pays it per iframe. Lever: typeset the keys when the tray first opens (`@doenet/virtual-keyboard`).
+- **Not repeated:** no schema or locale fetch (both bundled for English), and the cells wasm is compiled once for the page (37f537016).
+- **Time, not memory:** from the document's message to its text, 0.6 s for one iframe, and 1.5–1.85 s each for four started together. Same-origin iframes share one renderer main thread, so their bundle evaluation and MathJax startup run one after another; the host's lazy mount is what helps there.
 
 ## Caveats
 

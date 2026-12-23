@@ -173,7 +173,8 @@ pub(crate) fn compile(
     // planned (ADR 0084).
     let (styles, style_diagnostics) = crate::style::settle(&dast);
     list.extend(style_diagnostics);
-    let (plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
+    let styles = Arc::new(styles);
+    let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;
         plans.fold = fold;
         let _s = crate::trace::span("check");
@@ -205,6 +206,7 @@ pub(crate) fn compile(
         }
         Ok((found.warnings, found.written_maths))
     })?;
+    plans.styles = styles.clone();
     let (warnings, written_maths) = warnings;
     // The check's warnings are the document's: no build finds one the
     // check did not (ADR 0014). With them, the lint findings,
@@ -233,7 +235,7 @@ pub(crate) fn compile(
             plans,
             diagnostics: Arc::new(list),
             site_diagnostics: Arc::new(sites),
-            styles: Arc::new(styles),
+            styles,
         }),
     })
 }
@@ -519,6 +521,7 @@ impl Compiler {
             templates, choices, ..
         } = settled;
         let mut plans = Plans {
+            styles: Arc::default(),
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
             templates: (templates.into_iter().zip(tables).zip(sealed))
@@ -650,19 +653,6 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
     let all = derived_names();
     let mut read = Vec::new();
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
-        // A style number written with a reference (`styleNumber="$n"`),
-        // which a point's style reads through its echo (#3292).
-        if dast.kind(n) == crate::dast::NodeKind::Element
-            && let Some(a) = dast.attr_peek(n, "styleNumber")
-            && dast
-                .attr_children(a)
-                .iter()
-                .any(|&c| dast.kind(c) != crate::dast::NodeKind::Text)
-            && let Some(&name) = all.iter().find(|&&a| a == "styleNumber")
-            && !read.contains(&name)
-        {
-            read.push(name);
-        }
         if dast.kind(n) != crate::dast::NodeKind::Macro {
             continue;
         }
@@ -671,9 +661,16 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
             // A reference to an answer's credit shows the digits its
             // `displayDigitsForCreditAchieved` asks, which the build reads
             // through the echo (#3760): reading one reads the other.
-            let implied = matches!(part, "credit" | "creditAchieved")
-                .then_some("displayDigitsForCreditAchieved");
-            for part in std::iter::once(part).chain(implied) {
+            // A style's description that tells whether its shape is filled
+            // reads `filled`, and a regular polygon's with its noun its
+            // sides (ADR 0126, decision 2).
+            let implied: &[&str] = match part {
+                "credit" | "creditAchieved" => &["displayDigitsForCreditAchieved"],
+                "styleDescriptionWithNoun" => &["filled", "numSides"],
+                "styleDescription" | "fillStyleDescription" => &["filled"],
+                _ => &[],
+            };
+            for &part in std::iter::once(&part).chain(implied) {
                 if let Some(&name) = all.iter().find(|&&a| a == part)
                     && !read.contains(&name)
                 {

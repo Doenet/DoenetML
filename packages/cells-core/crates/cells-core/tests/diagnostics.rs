@@ -244,7 +244,11 @@ fn accessibility_findings_are_structural() {
     assert_eq!(a11y[0].code, "doenet-a0001");
     assert_eq!(a11y[0].level, Some(1));
     assert_eq!(
-        a11y[0].args.get("component").map(String::as_str),
+        a11y[0]
+            .args
+            .get("component")
+            .map(ToString::to_string)
+            .as_deref(),
         Some("graph")
     );
     assert!(a11y[0].message.contains("`<graph>`"));
@@ -801,4 +805,30 @@ fn an_error_about_an_attribute_names_it() {
             .collect();
         assert_eq!(found, [(code, Some(attribute))], "{src}");
     }
+}
+
+/// A list a coded message names is sent as a list, which the caller joins
+/// and counts in its own language, never joined in English here
+/// (CORE-REQUESTS row 94).
+#[test]
+fn a_list_in_a_coded_message_is_sent_as_a_list() {
+    let doc = load(r#"<graph><point x="1" y="2">(3,4)</point></graph>"#).unwrap();
+    let d = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "doenet-w0202")
+        .expect("content not used");
+    assert_eq!(
+        d.args.get("attributes"),
+        Some(&cells_core::DiagnosticArg::List(vec![
+            "`x`".to_string(),
+            "`y`".to_string()
+        ]))
+    );
+    assert!(!d.args.contains_key("attributesCount"));
+    let json = serde_json::to_value(d).unwrap();
+    assert_eq!(
+        json["args"]["attributes"],
+        serde_json::json!(["`x`", "`y`"])
+    );
 }

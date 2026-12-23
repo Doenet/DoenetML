@@ -195,13 +195,15 @@ impl Engine {
     /// dropped and its `\tag{n}` written after it as ` (n)`, the rows'
     /// texts joined by `\\` and a line break; each read as math and
     /// written as a math's text is, numbers' subscripts and superscripts in
-    /// Unicode. LaTeX that is no math is itself, as the current core hands
-    /// it back.
+    /// Unicode. A word holding a digit (`x2y`) is one symbol, as the
+    /// current core's `latexToMathFactory` reads it. LaTeX that is no math
+    /// is itself, as the current core hands it back.
     pub fn notation_text(&self, latex: &str, rows: bool) -> String {
         let display = super::Display::default();
         let text_of = |latex: &str| -> Option<String> {
             let mut p = me::LatexToAst::new(latex_options());
-            let e = p.convert(latex).ok().map(me::expr::flatten)?;
+            let wrapped = super::latex_input::wrap_words(latex, true, false);
+            let e = p.convert(&wrapped).ok().map(me::expr::flatten)?;
             Some(display.text(&e))
         };
         let blanked = latex.replace(super::MATH_BLANK_LATEX, "\u{ff3f}");
@@ -232,14 +234,16 @@ impl Engine {
     }
 
     /// The expression `latex` is, read as LaTeX, stored once: a `<text
-    /// isLatex>`'s `math` (#2988). LaTeX that is no math is the blank
-    /// expression, as [`Engine::math_of_text`]'s text is.
+    /// isLatex>`'s `math` (#2988), a word holding a digit (`x2y`) one
+    /// symbol, as the current core's `latexToMathFactory` reads it. LaTeX
+    /// that is no math is the blank expression, as
+    /// [`Engine::math_of_text`]'s text is.
     pub fn math_of_latex(&mut self, latex: &str) -> Handle {
         let e = if latex.trim().is_empty() {
             Expr::Blank
         } else {
             let mut p = me::LatexToAst::new(latex_options());
-            p.convert(latex)
+            p.convert(&super::latex_input::wrap_words(latex, true, false))
                 .map(me::expr::flatten)
                 .unwrap_or(Expr::Blank)
         };

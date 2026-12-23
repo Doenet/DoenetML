@@ -262,7 +262,6 @@ expectedFailures:
         fails:
             - "after the load: renders i: shortDescription"
             - "after the load: $g.shortDescription is"
-            - 'after the load: no accessibility level 2 at "<shortDescription"'
 ```
 
 ```yaml case
