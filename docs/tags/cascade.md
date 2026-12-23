@@ -251,11 +251,11 @@ steps:
 
 ```yaml case
 name: with hideFutureSections, the step's own message is hidden and the cascade's shows, and neither once the step is revealed
-doenetML: <cascade hideFutureSections><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><section><cascadeMessage>own</cascadeMessage><p>second</p></section></cascade>
+doenetML: <cascade hideFutureSections><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><section><title>Two</title><cascadeMessage>own</cascadeMessage><p>second</p></section></cascade>
 expect: { shows: "first [answer] outer" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] outer" } }
-    - { do: submit, name: q1, expect: { shows: "first [answer] second" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] Two second" } }
 ```
 
 ```yaml case

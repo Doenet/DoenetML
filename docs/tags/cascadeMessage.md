@@ -138,18 +138,18 @@ doenetML: |
     <section boxed name="s3"><title>Three</title><cascadeMessage>finish two</cascadeMessage><p>q4 <answer name="a4">-1</answer></p></section>
     </cascade>
     <p>$w.numCompleted of 3</p>
-expect: { shows: "One q1 [answer] q2 [answer] Two finish one Three 0 of 3" }
+expect: { shows: "One q1 [answer] q2 [answer] Two finish one Three 0 of 3", renders: { s1: { titleColor: "var(--mainGray)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--mainGray)" } } }
 steps:
     - { do: typeMath, name: a1, value: "2", expect: {} }
-    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] Two finish one Three 0 of 3" } }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] Two finish one Three 0 of 3", renders: { s1: { titleColor: "var(--mainGray)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--mainGray)" } } } }
     - { do: typeMath, name: a2, value: "0", expect: {} }
-    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three finish two 1 of 3" } }
+    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three finish two 1 of 3", renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--mainGray)" } } } }
     - { do: typeMath, name: a1, value: "3", expect: {} }
-    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] Two finish one Three 0 of 3" } }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] Two finish one Three 0 of 3", renders: { s1: { titleColor: "var(--mainGray)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--mainGray)" } } } }
     - { do: typeMath, name: a1, value: "2", expect: {} }
-    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three finish two 1 of 3" } }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three finish two 1 of 3", renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--mainGray)" } } } }
     - { do: typeMath, name: a3, value: "7", expect: {} }
-    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 2 of 3" } }
+    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 2 of 3", renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--lightGreen)" }, s3: { titleColor: "var(--mainGray)" } } } }
     - { do: typeMath, name: a2, value: "-1", expect: {} }
     - do: submit
       name: a2
@@ -157,9 +157,9 @@ steps:
           shows: "One q1 [answer] q2 [answer] Two finish one Three 0 of 3"
           renders: { s1: { titleColor: "var(--mainGray)" }, s2: { titleColor: "var(--lightGreen)" }, s3: { titleColor: "var(--mainGray)" } }
     - { do: typeMath, name: a2, value: "0", expect: {} }
-    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 2 of 3" } }
+    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 2 of 3", renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--lightGreen)" }, s3: { titleColor: "var(--mainGray)" } } } }
     - { do: typeMath, name: a4, value: "-1", expect: {} }
-    - { do: submit, name: a4, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 3 of 3" } }
+    - { do: submit, name: a4, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 3 of 3", renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--lightGreen)" }, s3: { titleColor: "var(--lightGreen)" } } } }
     - { do: typeMath, name: a3, value: "11", expect: {} }
     - do: submit
       name: a3
@@ -167,18 +167,45 @@ steps:
           shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three finish two 1 of 3"
           renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--lightGreen)" } }
     - { do: typeMath, name: a3, value: "7", expect: {} }
-    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 3 of 3" } }
+    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 3 of 3", renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--lightGreen)" }, s3: { titleColor: "var(--lightGreen)" } } } }
 expectedFailures:
     cells:
         ref: "#3880"
         reason: "no title color is sent"
         fails:
+            - "after the load: renders s1: titleColor"
+            - "after the load: renders s2: titleColor"
+            - "after the load: renders s3: titleColor"
+            - "after step 2 (submit): renders s1: titleColor"
+            - "after step 2 (submit): renders s2: titleColor"
+            - "after step 2 (submit): renders s3: titleColor"
+            - "after step 4 (submit): renders s1: titleColor"
+            - "after step 4 (submit): renders s2: titleColor"
+            - "after step 4 (submit): renders s3: titleColor"
+            - "after step 6 (submit): renders s1: titleColor"
+            - "after step 6 (submit): renders s2: titleColor"
+            - "after step 6 (submit): renders s3: titleColor"
+            - "after step 8 (submit): renders s1: titleColor"
+            - "after step 8 (submit): renders s2: titleColor"
+            - "after step 8 (submit): renders s3: titleColor"
+            - "after step 10 (submit): renders s1: titleColor"
+            - "after step 10 (submit): renders s2: titleColor"
+            - "after step 10 (submit): renders s3: titleColor"
             - "after step 12 (submit): renders s1: titleColor"
             - "after step 12 (submit): renders s2: titleColor"
             - "after step 12 (submit): renders s3: titleColor"
+            - "after step 14 (submit): renders s1: titleColor"
+            - "after step 14 (submit): renders s2: titleColor"
+            - "after step 14 (submit): renders s3: titleColor"
+            - "after step 16 (submit): renders s1: titleColor"
+            - "after step 16 (submit): renders s2: titleColor"
+            - "after step 16 (submit): renders s3: titleColor"
             - "after step 18 (submit): renders s1: titleColor"
             - "after step 18 (submit): renders s2: titleColor"
             - "after step 18 (submit): renders s3: titleColor"
+            - "after step 20 (submit): renders s1: titleColor"
+            - "after step 20 (submit): renders s2: titleColor"
+            - "after step 20 (submit): renders s3: titleColor"
 ```
 
 ```yaml case
