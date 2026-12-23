@@ -113,7 +113,10 @@ impl Built {
     /// document that resolves to it, as `$path` would, with `:k` for an
     /// index so it is a valid HTML id (`a.b[2].c` is `a.b:2.c`). The
     /// paths are found breadth first, a level's names before its indices,
-    /// so a name is preferred to an index. None for a component no path
+    /// so a name is preferred to an index; of a level's paths to one
+    /// component, the one through its nearest named ancestor, as the
+    /// current core names it (`prob1.ol`, not `exercises.ol` around it,
+    /// CORE-REQUESTS row 114). None for a component no path
     /// names alone. Only components `keep` keeps are named, or count when
     /// a name is unique. A case that is not the active one hides nothing,
     /// so the names are those of the build, whatever a tick switches.
@@ -159,6 +162,11 @@ impl Built {
         )];
         while !level.is_empty() {
             let mut next = Vec::new();
+            // Each component this level reaches, with its best path so far:
+            // a name before an index, then the nearest ancestor it steps
+            // from.
+            let mut found: Vec<(CompIdx, (bool, usize), String, Walk)> = Vec::new();
+            let mut found_at: HashMap<CompIdx, usize> = HashMap::new();
             for by_name in [true, false] {
                 for (path, at) in &level {
                     let steps: Vec<String> = if by_name {
@@ -183,11 +191,16 @@ impl Built {
                         };
                         match self.walk_end_in(to, Some(&by_iteration)) {
                             Some(c) if (look.keep)(c) => {
-                                if let Some(slot) = names.get_mut(c.index())
-                                    && slot.is_none()
-                                {
-                                    *slot = Some(step.replace('[', ":").replace(']', ""));
-                                    next.push((step, to));
+                                if names.get(c.index()).is_some_and(|n| n.is_none()) {
+                                    let key = (!by_name, self.ancestor_distance(c, at.cur));
+                                    match found_at.get(&c) {
+                                        Some(&i) if found[i].1 <= key => {}
+                                        Some(&i) => found[i] = (c, key, step, to),
+                                        None => {
+                                            found_at.insert(c, found.len());
+                                            found.push((c, key, step, to));
+                                        }
+                                    }
                                 }
                             }
                             // An iteration of several: a later step picks.
@@ -203,9 +216,25 @@ impl Built {
                     }
                 }
             }
+            for (c, _, step, to) in found {
+                names[c.index()] = Some(step.replace('[', ":").replace(']', ""));
+                next.push((step, to));
+            }
             level = next;
         }
         names
+    }
+
+    /// How many parents up from `c` the component `from` is: 0 for the
+    /// document (`None`) only when nothing nearer is, `usize::MAX` when
+    /// `from` is not an ancestor of `c` (a path through a reference).
+    fn ancestor_distance(&self, c: CompIdx, from: Option<CompIdx>) -> usize {
+        let Some(from) = from else {
+            return usize::MAX - 1;
+        };
+        std::iter::successors(self.parent(c), |&p| self.parent(p))
+            .position(|p| p == from)
+            .unwrap_or(usize::MAX)
     }
 
     /// The names a step from `at` may take, in document order: of the

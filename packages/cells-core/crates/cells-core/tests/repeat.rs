@@ -132,10 +132,10 @@ fn a_forward_lag_is_a_cycle_and_a_dynamic_index_is_rejected() {
     cells_core::testing::test_utils::load_cycle(
         r#"<repeatForSequence name="r" length="2" indexName="i"><number name="x">-$r[$i+1].y</number><number name="y">-$r[$i-1].x</number></repeatForSequence>"#,
     );
-    // A cell subtracted is no index the core plans (a sum is, row 8 of
-    // the viewer's core requests).
+    // A sign with nothing after it is no index the core plans (a sum
+    // and a difference are, row 8 of the viewer's core requests).
     let (code, m) = load_error(
-        r#"<numberInput name="k" value="1"/><point name="p" x="3" y="4"/><number>$p[2-$k]</number>"#,
+        r#"<numberInput name="k" value="1"/><point name="p" x="3" y="4"/><number>$p[$k-]</number>"#,
     );
     assert_eq!(code, "cells-dynamic-index", "{m}");
 }

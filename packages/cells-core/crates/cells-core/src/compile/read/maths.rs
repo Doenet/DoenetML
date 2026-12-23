@@ -285,6 +285,36 @@ impl SourceReader<'_> {
         Ok((out, plans))
     }
 
+    /// For each entry of tuple text `nodes`, whether it holds an
+    /// evaluation (`$$f(2)`): a value the current core computes and a drag
+    /// can't write through, though inlined (ADR 0088) it may read as a
+    /// literal. Empty when the text is no tuple.
+    pub(in crate::compile) fn evaluated_entries(&self, nodes: &[NodeId]) -> Vec<bool> {
+        let d = self.dast;
+        let is_evaluation = |m: NodeId| d.kind(m) == NodeKind::Element && d.str(m) == "evaluate";
+        if !nodes.iter().any(|&n| is_evaluation(n)) {
+            return Vec::new();
+        }
+        let Ok((toks, macros)) = self.tokenize_math(nodes) else {
+            return Vec::new();
+        };
+        let Some(entries) = expr::tuple_entries(&toks) else {
+            return Vec::new();
+        };
+        let mut next = macros.into_iter();
+        entries
+            .iter()
+            .map(|entry| {
+                entry
+                    .iter()
+                    .filter(|tok| matches!(tok, Token::Cell(_)))
+                    .fold(false, |any, _| {
+                        next.next().is_some_and(is_evaluation) || any
+                    })
+            })
+            .collect()
+    }
+
     /// Evaluation `ev` (an `<evaluate>`, as a function macro `$$f(a, b)`
     /// is read) in math text planned from `scope`, inlined (ADR 0088): the
     /// formula of the `<function>` it names, read where the function
