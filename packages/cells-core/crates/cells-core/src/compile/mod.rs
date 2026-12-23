@@ -705,7 +705,27 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
         }
         let reads_values = ComponentType::from_tag(dast.str(n))
             .is_some_and(|ty| !ty.container() && !ty.plays(crate::components::Role::Root));
-        values_read |= reads_values && dast.children(n).iter().any(|&c| is_collection(c));
+        // Through groups of one, each standing for what it holds
+        // (LISTS-2.4, #3668).
+        let held = |mut c: crate::dast::NodeId| {
+            for _ in 0..8 {
+                if is_collection(c) {
+                    return true;
+                }
+                if dast.kind(c) != crate::dast::NodeKind::Element || dast.str(c) != "group" {
+                    return false;
+                }
+                let mut kids = dast.children(c).iter().copied().filter(|&k| {
+                    !(dast.kind(k) == crate::dast::NodeKind::Text && dast.str(k).trim().is_empty())
+                });
+                match (kids.next(), kids.next()) {
+                    (Some(one), None) => c = one,
+                    _ => return false,
+                }
+            }
+            false
+        };
+        values_read |= reads_values && dast.children(n).iter().any(|&c| held(c));
         if is_collection(n)
             && let Some(a) = dast.attr_peek(n, "name")
         {
@@ -726,6 +746,26 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
         }
     }
     if values_read && let Some(&name) = all.iter().find(|&&a| a == "values") {
+        read.push(name);
+    }
+    // What math reads of a repeat whose iterations each hold several
+    // (ADR 0136): read as `values` is, where a collection writes more
+    // than one element in its template.
+    let several = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            is_collection(n)
+                && dast
+                    .children(n)
+                    .iter()
+                    .filter(|&&c| dast.kind(c) == crate::dast::NodeKind::Element)
+                    .count()
+                    > 1
+        });
+    if values_read
+        && several
+        && let Some(&name) = all.iter().find(|&&a| a == "products")
+    {
         read.push(name);
     }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {

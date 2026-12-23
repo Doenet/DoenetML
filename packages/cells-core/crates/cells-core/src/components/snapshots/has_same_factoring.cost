@@ -1,3 +1,4 @@
 the factoring of x^2 - 1, by each mode: cells 29 · essential 6 · constant 15 · instrs 8 · components 7
 text after a reference is one math; anything but two maths is false: cells 31 · essential 6 · constant 20 · instrs 5 · components 7
 in an answer's condition: cells 43 · essential 11 · constant 17 · instrs 14 · components 7
+it compares within an allowed error: cells 31 · essential 0 · constant 31 · instrs 0 · components 19

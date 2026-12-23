@@ -4297,14 +4297,45 @@ fn a_maths_list_among_pieces_is_its_entries() {
     assert_eq!(shown(&root).iter().filter(|n| *n == "number").count(), 4);
 }
 
+/// A line, a ray and a circle send whether a reader may drag them, which
+/// their renderers read (ADR 0070): `draggable`, and `movable` false
+/// where it is false.
+#[test]
+fn a_line_ray_circle_and_curve_send_draggable() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription>
+           <line name="l" through="(0,0) (1,1)" draggable="false"/><line name="m" through="(0,0) (1,2)"/>
+           <ray name="r" endpoint="(0,0)" through="(1,1)" draggable="false"/>
+           <circle name="c" draggable="false"/>
+           <curve name="u" through="(0,0) (1,1) (2,0)" draggable="false"/></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for n in ["l", "r", "c"] {
+        let p = props(element(&root, &v, &doc, n));
+        assert_eq!(p["draggable"], Value::Bool(false), "{n}");
+        assert_eq!(p["movable"], Value::Bool(false), "{n}");
+    }
+    // A curve is drawn as a polyline through its samples, which a reader
+    // does not drag: no `draggable`, and not movable.
+    let p = props(element(&root, &v, &doc, "u"));
+    assert!(p.get("draggable").is_none());
+    assert_eq!(p["movable"], Value::Bool(false));
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["draggable"], Value::Bool(true));
+    assert_eq!(p["movable"], Value::Bool(true));
+}
+
 /// A style number read from an input colors a text's words, a function's
 /// drawn as text in a group it writes, and a point, and follows what is
-/// typed (#4227): its cell is kept though no renderer reads it.
+/// typed (#4227): its cell is kept though no renderer reads it. One
+/// nothing writes colors nothing.
 #[test]
 fn a_style_number_read_from_an_input_colors_words_and_follows_it() {
     let mut doc = load(
         r#"<mathInput name="sn" prefill="2"/><graph><point name="P" styleNumber="$sn"/><point name="P2" styleNumber="2"/><point name="P3" styleNumber="3"/></graph>
-           <p><text name="t" styleNumber="$sn">a</text> <group styleNumber="$sn"><function name="f">x^2</function></group></p>"#,
+           <p><text name="t" styleNumber="$sn">a</text> <group styleNumber="$sn"><function name="f">x^2</function></group></p>
+           <p><function name="g">x</function></p>"#,
     )
     .unwrap();
     let color = |doc: &Document, name: &str| {
@@ -4322,6 +4353,14 @@ fn a_style_number_read_from_an_input_colors_words_and_follows_it() {
         props(element(&root, &view, doc, name))["selectedStyle"]["markerColor"].clone()
     };
     assert_eq!(marker(&doc, "P"), marker(&doc, "P2"));
+    // A function whose style number no one writes, its default 1, is in
+    // the page's text color: no text style is sent.
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let g = props(element(&root, &v, &doc, "g"));
+    assert!(
+        g.get("selectedStyle").is_none() && g.get("textStyleWhereDrawn").is_none(),
+        "{g:?}"
+    );
     let sn = doc.cell("sn", "expr").unwrap();
     let three = doc.parse_math("3").unwrap();
     doc.request(&[Request {

@@ -8,3 +8,4 @@ a graph's axis labels load: cells 27 · essential 8 · constant 19 · instrs 0 �
 a table's title, number and name, after a figure: cells 19 · essential 0 · constant 19 · instrs 0 · components 11
 a table's number given by a reference counts it while on: cells 24 · essential 2 · constant 16 · instrs 6 · components 8
 an extend of a table takes a number of its own: cells 18 · essential 0 · constant 18 · instrs 0 · components 17
+a latex's value, math and number: cells 22 · essential 0 · constant 22 · instrs 0 · components 7

@@ -883,12 +883,6 @@ expectedFailures:
         reason: "the errors show no box: ＿ in their place"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3015"
-        reason: "an extend of a repeat as a list is refused (e0065), an error box in its place, and its copy shows nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"er\" extend=\"$rr\"/>"'
 ```
 
 ```yaml case

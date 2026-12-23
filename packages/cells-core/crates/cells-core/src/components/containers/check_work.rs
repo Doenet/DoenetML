@@ -272,7 +272,7 @@ const PRESENTATION: [&str; 3] = [
 /// does: its check work's wires, its correctness flags, and whether it
 /// aggregates scores (off unless written, or with section-wide check
 /// work), with the weight it writes. Its props are those of
-/// [`scored_container!`]'s, by the same names.
+/// `scored_container!`'s, by the same names.
 macro_rules! sectioning_scoring {
     ($ctx:expr, $wiring:expr, $attrs:expr, $at:expr) => {{
         use $crate::components::containers::check_work as cw;
