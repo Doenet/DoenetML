@@ -281,6 +281,40 @@ expectedFailures:
             - 'after the load: no error at "$e.conditionSatisfied"'
 ```
 
+## In math
+
+### conditionalContent.in-math: in a math, the case shown is math text read where the conditional is written
+
+**Statement.** A `<conditionalContent>` written in a `<math>`, whose cases are text and references,
+is read as the text of the case shown, written where the conditional is: the math follows the
+case as the conditions change (PLACEMENT-1.1, CHOICES-1.3).
+
+```yaml case
+name: a conditional in a math is the text of the case shown
+doenetML: |
+    <booleanInput name="b"/>
+    <p><math name="m">2<conditionalContent><case condition="$b">x</case><else>y</else></conditionalContent></math></p>
+    <number name="n">2</number>
+    <p><math name="k"><conditionalContent><case condition="$n > 1">$n</case><else>0</else></conditionalContent>+1</math> <number>$k</number></p>
+expect: { shows: "[false] 2 y 2 2 + 1 3" }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] 2 x 2 2 + 1 3" } }
+```
+
+```yaml case
+name: a conditional in a math spliced into an expression keeps the current core's precedence
+doenetML: |
+    <booleanInput name="b"/>
+    <p><math name="m">2<conditionalContent><case condition="$b">x</case><else>y+1</else></conditionalContent></math></p>
+expect: { shows: "[false] 2 y + 1" }
+expectedFailures:
+    cells:
+        ref: "#4504"
+        reason: "the case shown is read as a value written there: 2(y+1), not the spliced 2y+1"
+        fails:
+            - "after the load: shows"
+```
+
 ## Extends
 
 ### conditionalContent.extend: an extend shows the case its source shows, linked to it
@@ -713,21 +747,15 @@ expectedFailures:
         reason: "an extend of a <conditionalContent> is refused, and a <p> has no text property"
         fails:
             - "after the load: shows"
-            - "after the load: $pa.text is"
             - "after the load: $pPieces.text is"
             - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
             - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $pa.text is"
             - "after step 1 (typeMath): $pPieces.text is"
             - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
             - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $pa.text is"
             - "after step 2 (typeMath): $pPieces.text is"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
             - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pPieces\\\">pieces: <conditionalContent extend=\\\"$cc\\\" name=\\\"cc2\\\" /></p>\""
-            - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
             - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pPieces\\\">pieces: <conditionalContent extend=\\\"$cc\\\" name=\\\"cc2\\\" /></p>\""
-            - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
             - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pPieces\\\">pieces: <conditionalContent extend=\\\"$cc\\\" name=\\\"cc2\\\" /></p>\""
 ```

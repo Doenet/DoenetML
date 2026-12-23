@@ -201,3 +201,32 @@ fn a_written_fixed_takes_a_change_where_it_is_named() {
         assert_eq!(v(&doc, "P", "x"), 3.0, "{src}");
     }
 }
+
+/// A `<case>`'s flags hold what it holds, as a container's do; on a
+/// constraint, which nothing writes through, they are accepted and hold
+/// nothing, as in the current core.
+#[test]
+fn a_cases_flags_hold_its_content_and_a_constraints_are_accepted() {
+    let doc = load_unpruned(
+        r#"<conditionalContent><case condition="true" fixed><math name="m">x</math></case></conditionalContent>
+           <conditionalContent><case condition="false" fixLocation><math name="n">x</math></case><else fixed="false"><math name="k">y</math></else></conditionalContent>
+           <conditionalContent fixed><case condition="true"><math name="j">x</math></case></conditionalContent>
+           <conditionalContent><case condition="true" fixed/></conditionalContent>
+           <graph><point name="P">(1,2)<constrainToGrid fixed fixLocation/></point></graph>"#,
+    )
+    .unwrap();
+    for (name, fixed, fix_location) in [
+        ("m", 1.0, 0.0),
+        ("n", 0.0, 1.0),
+        ("k", 0.0, 0.0),
+        ("j", 1.0, 0.0),
+        ("P", 0.0, 0.0),
+    ] {
+        assert_eq!(v(&doc, name, "fixed"), fixed, "{name}.fixed");
+        assert_eq!(
+            v(&doc, name, "fixLocation"),
+            fix_location,
+            "{name}.fixLocation"
+        );
+    }
+}

@@ -231,6 +231,7 @@ impl<'a> Planning<'a> {
                 row,
                 attr,
                 hops: 0,
+                case: None,
             };
             let own = self.giver_flag(own, name)?;
             // A reference is fixed when its source is: `false` written on
@@ -379,6 +380,7 @@ impl<'a> Planning<'a> {
             row,
             attr,
             hops: 0,
+            case: None,
         };
         Ok(Some(Some(self.giver_flag(giver, name)?)))
     }
@@ -533,9 +535,10 @@ impl<'a> Planning<'a> {
     fn static_flag(&self, t: TemplateId, e: ElemId, k: usize, depth: u32) -> Option<f64> {
         let name = HOLD_PROPS[k];
         let literal = |giver: Giver<'_>| {
-            self.rd
-                .attr_text(giver.attr)
-                .map(|_| f64::from(u8::from(self.rd.attr_flag(giver.row.node, name))))
+            self.rd.attr_text(giver.attr).map(|_| {
+                let node = giver.case.unwrap_or(giver.row.node);
+                f64::from(u8::from(self.rd.attr_flag(node, name)))
+            })
         };
         let row = self.rd.referent_row(t, e);
         if row.node != NodeId::NONE
@@ -547,6 +550,7 @@ impl<'a> Planning<'a> {
                 row,
                 attr,
                 hops: 0,
+                case: None,
             });
         }
         // A copy takes its referent's own `disabled`, not what the
@@ -578,6 +582,7 @@ impl<'a> Planning<'a> {
                                 row: source,
                                 attr,
                                 hops: 0,
+                                case: None,
                             })
                         })
                 }
@@ -624,8 +629,9 @@ impl<'a> Planning<'a> {
                 },
             attr: a,
             hops,
+            case,
         } = giver;
-        let node = row.attr_node(self.rd.dast, name);
+        let node = case.unwrap_or_else(|| row.attr_node(self.rd.dast, name));
         // A literal is a constant, which a fixed value counted as one
         // relies on (INTERACTION-1.3); where a reference names the flag, a
         // value of the element's own, which a change goes through to: a
@@ -650,6 +656,11 @@ impl<'a> Planning<'a> {
         // An expression a container wrote (ATTRIBUTES-1.3, ADR 0113): the
         // container's own flag, which its plan makes a condition.
         if self.is_attr_expression(a) {
+            if case.is_some() {
+                return Err(Error::Unsupported(format!(
+                    "'{name}' written as an expression on a <case>: write it on each element it should hold"
+                )));
+            }
             if component_type.prop_index(name).is_none() {
                 return Err(Error::Unsupported(format!(
                     "'{name}' written as an expression on a <{}>, which has no '{name}' of its own: write it on each element it should hold",

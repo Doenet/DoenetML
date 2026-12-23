@@ -186,9 +186,8 @@ impl<'a> SourceReader<'a> {
                                 terms.push(IndexTerm::Iter(path_plan.hops + *k - down))
                             }
                             // The cell is read from where the referent sits.
-                            IndexTerm::Cell(p) => {
-                                terms.push(IndexTerm::Cell(self.rebase_ref(ar, path, down, *p)))
-                            }
+                            IndexTerm::Cell(p, neg) => terms
+                                .push(IndexTerm::Cell(self.rebase_ref(ar, path, down, *p), *neg)),
                         }
                     }
                     let ip = IndexPlan { terms };
@@ -213,8 +212,8 @@ impl<'a> SourceReader<'a> {
                         .terms
                         .iter()
                         .map(|term| match term {
-                            IndexTerm::Cell(p) => {
-                                IndexTerm::Cell(self.rebase_ref(ar, path, down, *p))
+                            IndexTerm::Cell(p, neg) => {
+                                IndexTerm::Cell(self.rebase_ref(ar, path, down, *p), *neg)
                             }
                             other => other.clone(),
                         })

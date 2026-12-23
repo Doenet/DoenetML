@@ -3,9 +3,9 @@ segments: none when one stops short: cells 37 · essential 12 · constant 20 · 
 hidden by the author: cells 38 · essential 14 · constant 19 · instrs 3 · components 7
 hidden by the author, in text: cells 41 · essential 14 · constant 22 · instrs 3 · components 8
 a line and a circle: two points, one where tangent: cells 53 · essential 15 · constant 24 · instrs 10 · components 11
-two circles: none when they share a center: cells 40 · essential 8 · constant 23 · instrs 5 · components 9
+two circles: none when they share a center: cells 42 · essential 10 · constant 21 · instrs 7 · components 9
 two polygons: the edges' crossings, each once: cells 108 · essential 14 · constant 39 · instrs 28 · components 17
-a polygon and a circle: cells 67 · essential 12 · constant 28 · instrs 14 · components 11
+a polygon and a circle: cells 68 · essential 13 · constant 27 · instrs 15 · components 11
 one item or none: nothing: cells 24 · essential 8 · constant 16 · instrs 0 · components 5
 three lines: a warning: cells 32 · essential 16 · constant 16 · instrs 0 · components 6
 a point: a warning: cells 29 · essential 10 · constant 19 · instrs 0 · components 5

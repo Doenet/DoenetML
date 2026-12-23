@@ -1,9 +1,12 @@
 import type * as Comlink from "comlink";
-import type { DoenetCoreWorker } from "@doenet/doenetml-worker";
+import type {
+    DoenetCoreWorker,
+    ScoreAndStateReport,
+} from "@doenet/doenetml-worker";
 import type { DiagnosticFormatter } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
 import type { HostSettings } from "../host";
-import { defaultHost } from "../host";
+import { defaultHost, flushPendingStateReport } from "../host";
 
 /** The cells core's worker, wrapped in Comlink. */
 export type CoreWorker = Comlink.Remote<DoenetCoreWorker>;
@@ -22,6 +25,20 @@ export type DoenetInstance = {
     worker?: CoreWorker;
     /** Ends the worker's thread; none for a worker this did not start. */
     terminate?: () => void;
+    /** The latest report the worker's throttle holds back from the host
+     * (`setPendingStateReporter`), for `flushPendingStateReport` to hand
+     * over if the page goes away first; the worker's next report takes it
+     * away. */
+    pendingStateReport?: ScoreAndStateReport;
+    /**
+     * Set while the reports are held back from the host because the saved
+     * work it holds could not be restored, and the document on screen
+     * started without it (#2759, `holdStateSaves`): what this document
+     * would report would replace that work for good. `held` is the newest
+     * report kept back, the throttle's mirror included, for the reader's
+     * `replaceSavedState` to hand over.
+     */
+    stateSaveHold?: { held?: ScoreAndStateReport };
     /**
      * Counts the loads started (`setSourceAndStartWorker`). A load holds
      * the count it started at, and once another has started it is stale:
@@ -72,7 +89,8 @@ export const GRACEFUL_TERMINATE_TIMEOUT_MS = 2000;
  * Any load still running is overtaken, so it reports nothing more. The
  * worker first gets its own `terminate`, which hands the host the state
  * it has not reported yet (the cells worker holds a report back for
- * `STATE_REPORT_DELAY_MS`), as `DocViewer` does when it unmounts (#1726);
+ * `STATE_REPORT_DELAY_MS`, and `STATE_REPORT_THROTTLE_MS` after the one
+ * before), as `DocViewer` does when it unmounts (#1726);
  * its thread is ended once that is done, or after
  * `GRACEFUL_TERMINATE_TIMEOUT_MS`, so a wedged worker is ended too.
  */
@@ -97,6 +115,10 @@ export async function terminateWorker(instance: DoenetInstance) {
             clearTimeout(timer);
         }
     }
+    // The worker's `terminate` reported what its throttle held back, which
+    // took the pending report away; one still here is what a worker that
+    // didn't answer in time would have lost.
+    flushPendingStateReport(instance);
     terminate();
 }
 

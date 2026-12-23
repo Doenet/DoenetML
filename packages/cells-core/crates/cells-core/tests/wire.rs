@@ -306,10 +306,18 @@ mod bad_bytes {
         assert!(refused(&nested(ok + 1)).contains("deeply"));
         assert!(refused(&nested(1_000)).contains("deeply"));
         // A document as deep as the loader reads loads on a 1 MB stack,
-        // wasm32's: the compile's walks of it recurse.
+        // wasm32's: the compile's walks of it recurse. An optimized build
+        // needs under 192 KB of it; an unoptimized one's frames are about
+        // five times as large (the outline's walk alone, about 8.7 KB a
+        // level, 860 KB at the limit), so a debug test gets 4 MB.
         let bytes = nested(ok);
+        let stack = if cfg!(debug_assertions) {
+            4 << 20
+        } else {
+            1 << 20
+        };
         std::thread::Builder::new()
-            .stack_size(1 << 20)
+            .stack_size(stack)
             .spawn(move || cells_core::Document::from_bytes(&bytes).map(|_| ()))
             .unwrap()
             .join()

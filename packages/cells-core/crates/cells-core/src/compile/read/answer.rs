@@ -249,6 +249,18 @@ impl SourceReader<'_> {
         Ok(text)
     }
 
+    /// The children of award `a`: its own, then, for a copy, those of the
+    /// award it is made from, as the written-out award has them (#3705).
+    fn award_children(&self, t: TemplateId, a: ElemId) -> Vec<ElemId> {
+        let mut kids = self.elem_children(t, a);
+        let mut at = a;
+        while let Some(&source) = self.settled.award_sources.get(&(t, at)) {
+            kids.extend(self.elem_children(t, source));
+            at = source;
+        }
+        kids
+    }
+
     /// Whether answer `e` (at `el`), with no `type` and no input written in
     /// it, has an award whose typed content is a `<text>`: the awards'
     /// typed content then decides a text answer, and every award's plain
@@ -267,7 +279,7 @@ impl SourceReader<'_> {
         }
         kids.iter().any(|&a| {
             row(a).component_type.plays(Role::Award)
-                && self.elem_children(t, a).into_iter().any(|k| {
+                && self.award_children(t, a).into_iter().any(|k| {
                     let kid = row(k);
                     kid.node != NodeId::NONE
                         && (kid.component_type.plays(Role::TextValue)
@@ -306,7 +318,7 @@ impl SourceReader<'_> {
         // A typed component beside other content decides the type
         // (ANSWERS-1.3, #3666): `not <boolean>false</boolean>`.
         let lone_boolean = |k: ElemId, _node: NodeId| {
-            let kids = self.elem_children(t, k);
+            let kids = self.award_children(t, k);
             kids.len() == 1
                 && self.outlined(t).elems[kids[0].index()]
                     .component_type
@@ -562,13 +574,25 @@ impl SourceReader<'_> {
             if depth > 8 {
                 return Err(unsupported("of a chain of more than 8 awards"));
             }
-            if !self.elem_children(t, a).is_empty() || !self.content_nodes(el).is_empty() {
-                return Err(unsupported("with content of its own"));
-            }
+            let own_content =
+                !self.elem_children(t, a).is_empty() || !self.content_nodes(el).is_empty();
             self.reject_compare_attrs(el, "award", false)?;
             let base = self.award_form_within(ar, t, r, depth + 1)?;
             let mut based_on = vec![base.el];
             based_on.extend(base.based_on);
+            if own_content {
+                // A copy of an award holding a `<when>` alone, with
+                // content of its own: the content is what it compares,
+                // not the copied condition (COPIES-1.1, #3705).
+                if base.when.is_none() || !base.nodes.is_empty() || base.boolean.is_some() {
+                    return Err(unsupported("with content of its own"));
+                }
+                let own = self.written_award_form(t, a, el)?;
+                if own.when.is_some() {
+                    return Err(unsupported("with content of its own"));
+                }
+                return Ok(AwardForm { based_on, ..own });
+            }
             return Ok(AwardForm {
                 e: a,
                 el,
@@ -577,6 +601,11 @@ impl SourceReader<'_> {
             });
         }
         self.reject_compare_attrs(el, "award", false)?;
+        self.written_award_form(t, a, el)
+    }
+
+    /// The form of award `a` (at `el`) from what is written in it.
+    fn written_award_form(&self, t: TemplateId, a: ElemId, el: NodeId) -> Result<AwardForm> {
         let mut when: Option<(ElemId, NodeId)> = None;
         let mut superseded = Vec::new();
         // `<award><math>2 + $a</math></award>`: the math is the content;
@@ -777,7 +806,10 @@ impl SourceReader<'_> {
                 match term {
                     IndexTerm::Const(k) => write!(s, "{k};").ok()?,
                     IndexTerm::Iter(h) => write!(s, "i{h};").ok()?,
-                    IndexTerm::Cell(q) => {
+                    IndexTerm::Cell(q, neg) => {
+                        if *neg {
+                            write!(s, "-").ok()?;
+                        }
                         let q_plan = &ar.refs[q.index()];
                         match self.static_target(ar, t, *q) {
                             Some((qt, x)) => {

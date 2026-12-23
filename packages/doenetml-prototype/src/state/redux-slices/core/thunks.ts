@@ -17,7 +17,7 @@ import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 import {
-    reportScoreAndState,
+    receiveStateReport,
     requestSolutionView,
     sendEvent,
 } from "../../../host";
@@ -194,12 +194,25 @@ export const coreThunks = {
                 );
                 if (isStaleLoad(instance, generation)) return;
                 await worker.initialize({ flags, ...attempt });
+                // A report supersedes the mirror of what the throttle held
+                // back before it; a new mirror replaces the last. Both are
+                // kept back while the saves are held (`receiveStateReport`).
+                instance.pendingStateReport = undefined;
                 await worker.setStateReporter(
                     Comlink.proxy((report: ScoreAndStateReport) =>
-                        reportScoreAndState(
-                            instance.host,
-                            withCid(report, cid),
-                        ),
+                        receiveStateReport(instance, withCid(report, cid)),
+                    ),
+                );
+                // The cells worker has it (the prototype runs no other).
+                await (
+                    worker as Partial<
+                        Comlink.Remote<Required<DoenetCoreWorker>>
+                    >
+                ).setPendingStateReporter?.(
+                    Comlink.proxy((report: ScoreAndStateReport) =>
+                        receiveStateReport(instance, withCid(report, cid), {
+                            pending: true,
+                        }),
                     ),
                 );
                 await worker.setEventSender(

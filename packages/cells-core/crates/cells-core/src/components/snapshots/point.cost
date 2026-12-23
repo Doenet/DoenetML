@@ -6,7 +6,7 @@ an object in a group in the constraint: cells 43 · essential 16 · constant 21 
 a constraint in a group applies: cells 28 · essential 6 · constant 19 · instrs 1 · components 4
 constrained to the points of a repeat, the nearest of them: cells 55 · essential 9 · constant 43 · instrs 1 · components 10
 constrained to a line or the points of a repeat over a sequence: cells 64 · essential 9 · constant 48 · instrs 2 · components 35
-on a circle, attracted to the points of a long repeat: cells 197 · essential 38 · constant 156 · instrs 1 · components 65
+on a circle, attracted to the points of a long repeat: cells 197 · essential 39 · constant 154 · instrs 2 · components 65
 no attributes: the origin, free to drag: cells 25 · essential 6 · constant 19 · instrs 0 · components 3
 children, coords, xs, and x and y: cells 33 · essential 14 · constant 19 · instrs 0 · components 7
 x and y override coords and children: cells 27 · essential 8 · constant 19 · instrs 0 · components 4
@@ -23,7 +23,7 @@ a point is held inside its graph: cells 30 · essential 6 · constant 21 · inst
 outside a graph, constrainToGraph holds nothing: cells 13 · essential 2 · constant 11 · instrs 0 · components 2
 the nearest of several targets: cells 44 · essential 12 · constant 21 · instrs 3 · components 5
 a vector is a segment, and a ray a half line: cells 46 · essential 16 · constant 22 · instrs 4 · components 6
-an interior holds the point inside: cells 33 · essential 8 · constant 22 · instrs 1 · components 4
+an interior holds the point inside: cells 34 · essential 9 · constant 21 · instrs 2 · components 4
 a polygon's edges and interior, and a polyline's edges: cells 61 · essential 24 · constant 24 · instrs 5 · components 7
 constrained to a function, a point rides its graph: cells 229 · essential 5 · constant 22 · instrs 3 · components 4
 a curve that is a function's graph is ridden as the function's: cells 438 · essential 6 · constant 24 · instrs 8 · components 6

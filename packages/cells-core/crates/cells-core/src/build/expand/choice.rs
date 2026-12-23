@@ -61,6 +61,11 @@ impl<'c> Builder<'c> {
                     let flag = self.slot(case, at);
                     self.set_source(flag, BuiltSource::Const(0.0));
                 }
+                // Its `hide`, which every type has (ADR 0133): not given.
+                if let Some(at) = Role::Case.ty().prop_index("hide") {
+                    let hide = self.slot(case, at);
+                    self.set_source(hide, BuiltSource::Const(f64::NAN));
+                }
                 let active = Role::Case.ty().gate_prop().expect("a case is a gate");
                 let active_slot = self.slot(case, active);
                 let source = self.op_source(OpSpec::Eq, &[choice, pos]);
@@ -164,6 +169,44 @@ impl<'c> Builder<'c> {
         self.choice_insts[i].iface_comps.push(w);
         self.shown_stand_ins.insert(m, w);
         w
+    }
+
+    /// What member `m` of a branch interface stands for, as [`Self::picked`]
+    /// made it: a one-pick select's pick, followed down, or the stand-in
+    /// already made for a conditional; else `m`.
+    fn picked_now(&self, mut m: CompIdx) -> CompIdx {
+        for _ in 0..64 {
+            if let Some(&w) = self.shown_stand_ins.get(&m) {
+                return w;
+            }
+            let Some(&i) = self.comp_choice.get(&m) else {
+                return m;
+            };
+            let inst = &self.choice_insts[i];
+            let c = self.compiled.plans;
+            let def = &c.choices[inst.cid.index()];
+            if def.reactive || def.num_to_select != Some(1) || inst.scopes.len() != 1 {
+                return m;
+            }
+            let s = inst.scopes[0];
+            let ones: Vec<ElemId> = c.templates[def.branches[inst.branch_of[0]].index()]
+                .children
+                .iter()
+                .filter_map(|c| match c {
+                    &Child::Elem(y) => Some(y),
+                    _ => None,
+                })
+                .collect();
+            let [y] = ones[..] else {
+                return m;
+            };
+            let next = self.scope_comps[s.index()][y.index()];
+            if next == CompIdx::NONE {
+                return m;
+            }
+            m = next;
+        }
+        m
     }
 
     /// A component standing for `members`, of their type, with as many
@@ -369,10 +412,11 @@ impl<'c> Builder<'c> {
                     .position(|&x| x == s)
                     .expect("a pick of this select");
                 let s = inst.scopes[j];
-                (
-                    Resolved::Comp(self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()]),
-                    s,
-                )
+                // What the name stands for in that pick, as the interface's
+                // stand-in has it (`picked`): a one-pick select is what it
+                // picked (CORE-REQUESTS row 71).
+                let m = self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()];
+                (Resolved::Comp(self.picked_now(m)), s)
             }
             Resolved::Comp(c) => {
                 let inst = &self.choice_insts[self.comp_choice[&c]];

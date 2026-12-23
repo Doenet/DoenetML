@@ -1440,10 +1440,12 @@ export class CellsDocument implements DoenetDocument {
         };
         const answerNumber = this._answerNumbers.get(table.node(c));
         const name = table.name(c);
+        const componentType = table.componentType(c);
         const maxNumAttempts = value("maxNumAttempts");
         const numAttemptsLeft = value("numAttemptsLeft");
         return {
             component: id,
+            ...(componentType !== "answer" ? { componentType } : {}),
             ...(answerNumber !== undefined ? { answerNumber } : {}),
             ...(name ? { name } : {}),
             rootName: bridge.rootName(c),
@@ -1490,8 +1492,25 @@ export class CellsDocument implements DoenetDocument {
             this._reportedAnswers.size === 0 || this._rebuiltSinceReport;
         this._rebuiltSinceReport = false;
         const near = all ? null : this._answersNear(bridge);
-        for (const c of bridge.answers()) {
-            if (near && !near.has(c) && !submitted.has(c)) continue;
+        const answers = bridge.answers();
+        const answerSet = new Set(answers);
+        // An answer as it changes; a block scored as one (a `<matching>`)
+        // when it is submitted, as the current core records it.
+        const blocks = bridge
+            .scored()
+            .filter(
+                (c) =>
+                    !answerSet.has(c) &&
+                    submitted.has(bridge._idByComponent.get(c) ?? -1),
+            );
+        for (const c of [...answers, ...blocks]) {
+            if (
+                near &&
+                !near.has(c) &&
+                !submitted.has(c) &&
+                !blocks.includes(c)
+            )
+                continue;
             const answer = this._answer(bridge, c);
             if (!answer) continue;
             const json = JSON.stringify(answer);
