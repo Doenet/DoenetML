@@ -1732,10 +1732,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "a matrixInput exports as one fillin, not its matrix",
-    )("<matrixInput> renders as math fillin", async () => {
+    it("<matrixInput> renders as math fillin", async () => {
         source = `<matrixInput><label>Enter a matrix</label></matrixInput>`;
         expect(
             await coreRunner.processToFlatDastAsFragment(source),
