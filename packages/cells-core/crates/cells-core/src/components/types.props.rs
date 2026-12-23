@@ -374,6 +374,19 @@ impl ComponentType {
                 };
             }
         }
+        // An attribute echoed where a reference reads it (ADR 0124, 0127)
+        // holds what its row reads it as, whatever the props of that name
+        // elsewhere hold (a matrix input's `prefill` is math, a boolean
+        // input's a flag).
+        if let Some(echo) = crate::components::derived::echo_named(self, name) {
+            return Some(Is(if echo.boolean() {
+                C::Boolean
+            } else if echo.text() {
+                C::Text
+            } else {
+                C::Number
+            }));
+        }
         common(name)
     }
 
@@ -1248,6 +1261,9 @@ impl ComponentType {
             // The parameters of the distribution it draws from, those it
             // has (ADR 0079).
             SelectRandomNumbers | SampleRandomNumbers => &[
+                ("from", Is(Number)),
+                ("to", Is(Number)),
+                ("step", Is(Number)),
                 ("logMean", Is(Number)),
                 ("logStandardDeviation", Is(Number)),
                 ("logVariance", Is(Number)),
@@ -1331,6 +1347,26 @@ impl ComponentType {
                 ("exclude8", Is(Number)),
                 ("exclude9", Is(Number)),
                 ("exclude10", Is(Number)),
+                ("exclude11", Is(Number)),
+                ("exclude12", Is(Number)),
+                ("exclude13", Is(Number)),
+                ("exclude14", Is(Number)),
+                ("exclude15", Is(Number)),
+                ("exclude16", Is(Number)),
+                ("exclude17", Is(Number)),
+                ("exclude18", Is(Number)),
+                ("exclude19", Is(Number)),
+                ("exclude20", Is(Number)),
+                ("exclude21", Is(Number)),
+                ("exclude22", Is(Number)),
+                ("exclude23", Is(Number)),
+                ("exclude24", Is(Number)),
+                ("exclude25", Is(Number)),
+                ("exclude26", Is(Number)),
+                ("exclude27", Is(Number)),
+                ("exclude28", Is(Number)),
+                ("exclude29", Is(Number)),
+                ("exclude30", Is(Number)),
                 ("indexStored", Is(Number)),
                 ("zeroBased", Is(Number)),
                 ("quotient", Is(Number)),
@@ -1340,8 +1376,8 @@ impl ComponentType {
                 ("letters", Is(Boolean)),
                 ("lowercase", Is(Boolean)),
                 ("hasTarget", Is(Boolean)),
-                ("mode", Code),
                 ("direction", Code),
+                ("currentAnimationDirection", Is(Text)),
             ],
             // regions-geometry group
             AttractToConstraint | ConstraintUnion => &[],

@@ -378,6 +378,15 @@ pub enum SymKind {
         /// How many (written, value) pairs follow the default.
         n: u8,
     },
+    /// Input 0 a size written as a text, input 1 the default, both string
+    /// ids: input 0 in its normal form
+    /// ([`crate::program::text_ops::normal_size`]), else the default, as
+    /// a size written with a reference is read (textInput.size). A
+    /// percentage is read only where `percent`. Makes its string.
+    SizeText {
+        /// Whether a percentage is a share of something here.
+        percent: bool,
+    },
     /// The place, from 1, of the first of the `n` texts after input 0
     /// that is the text of input 0, letter case and the spaces around
     /// each ignored, else 0: the choice a choice input bound to a text
@@ -1152,6 +1161,7 @@ impl SymKind {
                 | SymKind::Letters
                 | SymKind::MathOperator
                 | SymKind::TextChoice { .. }
+                | SymKind::SizeText { .. }
                 | SymKind::TextOnBlank
                 | SymKind::Lorem
                 | SymKind::EmptyText
@@ -1193,6 +1203,7 @@ impl SymKind {
                 | SymKind::TextEquals { .. }
                 | SymKind::TextListEquals { .. }
                 | SymKind::TextChoice { .. }
+                | SymKind::SizeText { .. }
                 | SymKind::TextPlace { .. }
                 | SymKind::TextOnBlank
                 | SymKind::TextNumber
@@ -1460,6 +1471,7 @@ impl OpSpec {
             }
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::SizeText { .. }) => 2,
             OpSpec::Sym(SymKind::MathPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::NumberPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
@@ -1775,6 +1787,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextNumber),
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextPlace { n: 2 }),
+            OpSpec::Sym(SymKind::SizeText { percent: true }),
             OpSpec::Sym(SymKind::MathPlace { n: 2 }),
             OpSpec::Sym(SymKind::NumberPlace { n: 2 }),
             OpSpec::Sym(SymKind::TextOnBlank),
@@ -2020,12 +2033,13 @@ mod arity {
                     SymKind::AsMatrix => 104,
                     SymKind::MatrixSizeList => 105,
                     SymKind::TextListEquals { .. } => 106,
+                    SymKind::SizeText { .. } => 107,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 135;
+    const N_TAGS: usize = 136;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

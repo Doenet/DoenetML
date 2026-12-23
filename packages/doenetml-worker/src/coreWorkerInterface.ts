@@ -120,6 +120,13 @@ export interface DoenetCoreWorker {
     setStateReporter(
         reporter: ((report: ScoreAndStateReport) => unknown) | null,
     ): void;
+    /** Send `reporter` a mirror of each report a core's throttle holds back
+     * from the host (the JavaScript core's `pending` report), for the viewer
+     * to hand the host if the page goes away first (#1726); the next report
+     * supersedes it. The cells core's worker has it. */
+    setPendingStateReporter?(
+        reporter: ((report: ScoreAndStateReport) => unknown) | null,
+    ): void;
     /** Send every event the document records (an xAPI-like statement, as
      * the viewer's `sendEvent`) to `send`; `null` stops them. Set before
      * `returnDast`. */

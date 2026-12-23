@@ -393,6 +393,12 @@ pub enum RefusalReason {
 pub struct AnswerChange {
     /// The component.
     pub component: ComponentIdx,
+    /// Its type when it is not an `<answer>`: a component scored as one
+    /// block (a `<matching>`, a `<pretzel>`), which submits as an answer
+    /// does (CORE-REQUESTS row 102).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub component_type: Option<String>,
     /// Its place among the answers written in the source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]

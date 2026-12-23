@@ -11,6 +11,15 @@ import type { Attempt } from "../core/thunks";
 import { DoenetMLFlags } from "../../../DoenetML";
 import { selfSelector as coreSelector } from "../core";
 import { isStaleLoad } from "../../instance";
+import {
+    CORE_START_FAILED_MESSAGE,
+    HandshakeTimeout,
+    bootHook,
+    killWedgedWorker,
+    maxBootAttempts,
+    retryDelayMs,
+    withHandshakeBudget,
+} from "../../boot";
 import { initMathWasm } from "math-expressions";
 import { loadGraphRenderers } from "../../../renderers/load-graph-renderers";
 
@@ -113,7 +122,7 @@ export const dastThunks = {
             // A load started after this one makes this one stale: it calls
             // the worker no more, and what it gets back is dropped
             // (`DoenetInstance.loadGeneration`).
-            const generation = ++instance.loadGeneration;
+            let generation = ++instance.loadGeneration;
             instance.loadSource = source;
             instance.diagnosticsSent = undefined;
             leaveErrorState(dispatch, getState(), instance);
@@ -122,9 +131,70 @@ export const dastThunks = {
             const goOn = () =>
                 !isStaleLoad(instance, generation) &&
                 !coreSelector(getState()).inErrorState;
-            await dispatch(dastThunks.setSource({ source, generation }));
+
+            const stateLoadHook = bootHook("stateLoad", 0);
+            if (stateLoadHook) await stateLoadHook;
             if (!goOn()) return;
-            await dispatch(coreThunks.setFlags({ flags, attempt, generation }));
+
+            // The handshake, time-boxed and retried with a fresh worker when
+            // it hangs, as `DocViewer` does (`../../boot`). Each attempt is a
+            // load of its own, so a hung one that wakes up late is stale.
+            const maxAttempts = maxBootAttempts();
+            for (let tries = 0; ; tries++) {
+                try {
+                    // This attempt's own, which a retry overtakes.
+                    const g = generation;
+                    const live = () =>
+                        !isStaleLoad(instance, g) &&
+                        !coreSelector(getState()).inErrorState;
+                    await withHandshakeBudget(async () => {
+                        const handshakeHook = bootHook("handshake", tries);
+                        if (handshakeHook) await handshakeHook;
+                        if (!live()) return;
+                        await dispatch(
+                            dastThunks.setSource({ source, generation: g }),
+                        );
+                        if (!live()) return;
+                        await dispatch(
+                            coreThunks.setFlags({
+                                flags,
+                                attempt,
+                                generation: g,
+                            }),
+                        );
+                    });
+                    break;
+                } catch (e) {
+                    if (isStaleLoad(instance, generation)) return;
+                    if (!(e instanceof HandshakeTimeout)) {
+                        failLoad(dispatch, instance, generation, e);
+                        return;
+                    }
+                    console.warn(
+                        `The core's worker hung starting (attempt ${tries + 1} of ${maxAttempts})`,
+                        e,
+                    );
+                    killWedgedWorker(instance);
+                    if (tries + 1 >= maxAttempts) {
+                        failLoad(
+                            dispatch,
+                            instance,
+                            generation,
+                            new Error(CORE_START_FAILED_MESSAGE),
+                        );
+                        return;
+                    }
+                    // The hung attempt is overtaken by the next.
+                    generation = ++instance.loadGeneration;
+                    await new Promise((r) =>
+                        setTimeout(r, retryDelayMs(tries)),
+                    );
+                    if (!goOn()) return;
+                }
+            }
+            if (!goOn()) return;
+            const generateHook = bootHook("generate", 0);
+            if (generateHook) await generateHook;
             if (!goOn()) return;
             await dispatch(coreThunks.retrieveDast({ generation }));
         },
