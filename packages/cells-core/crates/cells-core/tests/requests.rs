@@ -119,6 +119,9 @@ fn round_floor_min_max_div_inverses() {
     assert_eq!(reference::check(&doc), None);
 }
 
+/// A product's and a quotient's inverse writes its first argument when
+/// both lead to state (ADR 0026, decision 3); a sum's and a difference's
+/// doesn't run backward, its request dropped (ADR 0026, amended).
 #[test]
 fn binary_inverses_write_the_first_argument() {
     let mut doc = load(
@@ -129,13 +132,18 @@ fn binary_inverses_write_the_first_argument() {
            <number name="q">$a / $b</number>"#,
     )
     .unwrap();
-    round_trip(&mut doc, "s", "value", 12.0);
-    assert_eq!(
-        (doc.value("a", "value"), doc.value("b", "value")),
-        (Some(7.0), Some(5.0))
-    );
-    round_trip(&mut doc, "d", "value", 1.0);
-    assert_eq!(doc.value("a", "value"), Some(6.0));
+    for name in ["s", "d"] {
+        let tick = doc.request_unchecked(&[req(&doc, name, "value", 12.0)]);
+        assert_eq!(
+            tick.dropped.len(),
+            1,
+            "{name}: a sum of two changeable values"
+        );
+        assert_eq!(
+            (doc.value("a", "value"), doc.value("b", "value")),
+            (Some(2.0), Some(5.0))
+        );
+    }
     round_trip(&mut doc, "m", "value", 20.0);
     assert_eq!(doc.value("a", "value"), Some(4.0));
     round_trip(&mut doc, "q", "value", 2.0);

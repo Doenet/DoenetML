@@ -929,17 +929,6 @@ expect:
         - { ref: $s.cellA1.text, value: hello }
         - { ref: $s.cellB1.text, value: "5" }
         - { ref: $s.cellC1.text, value: "true" }
-expectedFailures:
-    cells:
-        ref: "#4032, #3367"
-        reason: "a reference in a spreadsheet cell's prefill is refused (cells-unsupported, 118d492c9)"
-        fails:
-            - "after the load: $s.cellA1.text is"
-            - "after the load: $s.cellB1.text is"
-            - "after the load: $s.cellC1.text is"
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
 ```
 
 ```yaml case
@@ -983,32 +972,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#4032"
-        reason: "a reference in a spreadsheet cell's prefill is refused (cells-unsupported, 118d492c9)"
+        reason: "a math prefill is written as its expression prints (x^2, REFERENCES-2.2), not as the math's text (x²)"
         fails:
             - "after the load: renders s: rows[1][1] is"
-            - "after the load: renders s: rows[1][2] is"
-            - "after the load: renders s: rows[1][3] is"
-            - "after the load: renders s: rows[1][4] is"
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
-            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
 ```
 
 ## What the reader types
