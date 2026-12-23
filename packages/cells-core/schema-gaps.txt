@@ -374,7 +374,6 @@ ionicCompound@symbol               #2866
 lcm@assumptions                    #2866
 lcm@createIntervals                #2866
 lcm@createVectors                  #2866
-legend.label                       #2866
 legend@applyStyleToLabel           #2866
 list@functionSymbols               #2866
 list@parseScientificNotation       #2866

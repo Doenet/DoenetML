@@ -13,7 +13,10 @@ fn a_legends_label_is_its_last_label() {
             "[second]",
         ),
         (r#"<legend name="l"/>"#, "[]"),
-        (r#"<legend name="l" labelIsName><label>z</label></legend>"#, "[z]"),
+        (
+            r#"<legend name="l" labelIsName><label>z</label></legend>"#,
+            "[z]",
+        ),
         (r#"<legend name="l" labelIsName/>"#, "[l]"),
     ] {
         let d = load(&format!(
