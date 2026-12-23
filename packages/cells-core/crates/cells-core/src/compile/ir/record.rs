@@ -1686,8 +1686,8 @@ impl Reader<'_> {
                 }
                 Err(e) => return Err(e),
             }),
-            AttrKind::Points { .. } => {
-                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a)?)
+            AttrKind::Points { planar, .. } => {
+                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, planar)?)
             }
             AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
             AttrKind::Entries => {

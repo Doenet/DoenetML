@@ -73,7 +73,7 @@ component! {
     presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel }
     constrain_target { polygon: true, vertices: 4 }
     attributes {
-        vertices: Points,
+        vertices: PlanarPoints,
         center: Point,
         width: Scalar,
         height: Scalar,
