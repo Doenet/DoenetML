@@ -174,14 +174,6 @@ steps:
       expect: { shows: "[false] t: [hi] m: [7]" }
     - do: reload
       expect: { shows: "[false] t: [hi] m: [7]" }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <p> named in every branch is refused, an error at the <conditionalContent>"
-        fails:
-            - "after the load: shows"
-            - 'after step 1 (typeMath): Error: "cp.a" does not resolve'
-            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
 ```
 
 ```yaml case

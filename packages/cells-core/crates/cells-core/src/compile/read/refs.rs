@@ -2992,7 +2992,7 @@ impl<'a> SourceReader<'a> {
         // The interface name a path ends at is read through a stand-in of
         // its type: one none can be made for is refused here.
         if prop.is_none() {
-            self.iface_stand_in(&steps)?;
+            self.iface_stand_in(&steps, ar.case_copy)?;
         }
         // A `$mi` in a `<when>` that names an input stands for the answer's
         // submitted copy of it (`Settled::submitted`), a fact outlining
@@ -3896,7 +3896,7 @@ impl<'a> SourceReader<'a> {
     /// A path ending at an interface name is read through a stand-in of
     /// its type: a type none can be made for is refused at the reference,
     /// which the choice outlives (sealing refuses the planned type).
-    fn iface_stand_in(&self, steps: &[Step]) -> Result<()> {
+    fn iface_stand_in(&self, steps: &[Step], case_copy: bool) -> Result<()> {
         if let Some(Step::Iface(cid, id)) = steps.last()
             && !id.is_empty()
             && let Some(ty) = self.iface_join(*cid, id)
@@ -3904,9 +3904,9 @@ impl<'a> SourceReader<'a> {
             // copied, is sealing's to decide.
             && !ty.plays(crate::components::Role::Group)
             && !self.iface_is_choice(*cid, id)
-            // A container is copied case by case by outlining (#3840);
-            // read whole anywhere else, sealing refuses it.
-            && !ty.container()
+            // A container a copy or extend reads is copied case by case
+            // by outlining (#3840); read whole anywhere else, refused here.
+            && !(case_copy && ty.container())
             && (!ty.copyable() || ty.symbolic())
         {
             return Err(Error::Unsupported(format!(
