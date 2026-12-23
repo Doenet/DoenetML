@@ -2217,11 +2217,6 @@ expectedFailures:
             - "after the load: renders b: minWidth"
             - 'after the load: no error at "minWidth=\"abc\""'
             - 'after the load: no error at "minWidth=\"-5\""'
-    cells:
-        ref: "#2995"
-        reason: "an error at a size is shown as an error box beside the input"
-        fails:
-            - "after the load: shows"
 ```
 
 ### mathInput.label-position: `labelPosition` places the label before or after the box, before it by default
