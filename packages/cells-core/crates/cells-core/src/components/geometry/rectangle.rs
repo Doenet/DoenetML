@@ -6,7 +6,8 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::program::{PairBy, VecOp};
+use crate::limits::byte;
+use crate::program::{PairBy, RigidOpts, VecOp};
 
 component! {
     /// `<rectangle vertices="(0,0) (4,2)"/>`, or by its `center`, `width`
@@ -79,6 +80,17 @@ component! {
         height: Scalar,
         draggable: Flag(true),
         verticesDraggable: OptFlag,
+        // A drag of a rigid rectangle translates it, of a similar one
+        // scales it too, about `rotateAround`'s pivot and no smaller than
+        // `minShrink` (#4063). Never turned: it stays axis-aligned.
+        rigid: Bool(false),
+        preserveSimilarity: Bool(false),
+        rotationCenter: Point,
+        rotateAround: Text,
+        rotationVertex: Number(1.0),
+        minShrink: Number(0.1),
+        allowDilation: Bool(true),
+        allowTranslation: Bool(true),
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -219,13 +231,47 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         draggable,
         verticesDraggable: vertices_draggable,
     });
-    let corner = |x: Port, y: Port| [Wire::own(x), Wire::own(y)];
-    wiring.set_list(vec![
-        corner(px, py),
-        corner(qx, py),
-        corner(qx, qy),
-        corner(px, qy),
-    ]);
+    let corners = [(px, py), (qx, py), (qx, qy), (px, qy)];
+    let (rigid, similar) = (attrs.rigid, attrs.preserveSimilarity);
+    if !(rigid || similar) {
+        let corner = |(x, y): (Port, Port)| [Wire::own(x), Wire::own(y)];
+        wiring.set_list(corners.map(corner).to_vec());
+        return Ok(wiring);
+    }
+    // Rigid or similar: one instruction owns the four vertices, as a
+    // rigid polygon's does, and writes back to the corners they come from.
+    let rotate_around = attrs.rotateAround.unwrap_or_default();
+    let pivot_point = match attrs.rotationCenter {
+        Some(p) if super::polygon::rotates_about_point(&rotate_around) => Some(p.point()?),
+        _ => None,
+    };
+    let opts = RigidOpts {
+        dilate: !rigid && attrs.allowDilation,
+        rotate: false,
+        translate: attrs.allowTranslation,
+        pivot: super::polygon::pivot(&rotate_around, attrs.rotationVertex, pivot_point.is_some()),
+    };
+    let mut args: Vec<Port> = corners.iter().flat_map(|&(x, y)| [x, y]).collect();
+    match &pivot_point {
+        Some(pp) => args.extend(wiring.hidden_point(pp)),
+        None => {
+            args.push(wiring.hidden(Source::absent()));
+            args.push(wiring.hidden(Source::absent()));
+        }
+    }
+    let [first, _] = wiring.item(0);
+    let mut outputs = ElemWiring::vector_from(
+        first,
+        VecOp::Shape { n: byte(4), opts },
+        args,
+        &[attrs.minShrink],
+    )
+    .into_iter();
+    wiring.set_list(
+        (0..4)
+            .map(|_| [outputs.next().unwrap(), outputs.next().unwrap()])
+            .collect(),
+    );
     Ok(wiring)
 }
 

@@ -1830,6 +1830,41 @@ impl<'a> Planning<'a> {
             );
             // `choiceOrder`, its first sequence, after its table's props.
             let first = ci_type.prop_defs().len();
+            // The texts of the choices at those places (#4551): live, the
+            // input's `selectedValues`, its third sequence; as submitted,
+            // the text of the choice each submitted place shows.
+            wiring.set_sequence(
+                "responseTexts",
+                ci_type
+                    .sequence_slots(ci_public, 2)
+                    .map(|pi| Source::alias(Arg::Elem(ci, Port::table(pi))).into())
+                    .collect(),
+            );
+            let texts: Vec<Arg> = choices
+                .iter()
+                .map(|&c| Arg::Elem(c, choice::Props::PORTS.text))
+                .collect();
+            let places = wiring.sequence_ports("submittedIndices");
+            let submitted_texts = places
+                .into_iter()
+                .map(|place| {
+                    let shown =
+                        if shuffled {
+                            let mut args = vec![Arg::Own(place)];
+                            args.extend((0..n).map(|j| Arg::Elem(ci, Port::table(first + j))));
+                            Arg::Own(wiring.hidden(Source::op(
+                                OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+                                args,
+                            )))
+                        } else {
+                            Arg::Own(place)
+                        };
+                    let mut args = vec![shown];
+                    args.extend(texts.iter().copied());
+                    Source::op(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into()
+                })
+                .collect();
+            wiring.set_sequence("submittedTexts", submitted_texts);
             let credit =
                 Self::multiple_choice_credit(&mut wiring, ci, first, &choices, shuffled, partial);
             let props = self.answer_props(

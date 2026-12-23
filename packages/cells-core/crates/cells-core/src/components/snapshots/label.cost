@@ -3,3 +3,4 @@ its text writes its math as text, its latex as LaTeX: cells 18 · essential 0 ·
 a label of text takes a change to its text or latex: cells 28 · essential 11 · constant 11 · instrs 6 · components 5
 a label of one math reads its text and latex: cells 15 · essential 0 · constant 15 · instrs 0 · components 4
 whether it holds latex: cells 39 · essential 6 · constant 33 · instrs 0 · components 9
+an axis label's latex: cells 31 · essential 6 · constant 25 · instrs 0 · components 8

@@ -1,5 +1,5 @@
 counts declared categories, in the order declared: cells 27 · essential 0 · constant 27 · instrs 0 · components 15
-the result is an ordinary list: cells 33 · essential 0 · constant 33 · instrs 0 · components 21
+the result is an ordinary list: cells 38 · essential 0 · constant 38 · instrs 0 · components 21
 a category written as an expression names its number: cells 18 · essential 0 · constant 18 · instrs 0 · components 8
 texts compare as text: cells 17 · essential 0 · constant 17 · instrs 0 · components 9
 booleans compare as true and false: cells 17 · essential 0 · constant 17 · instrs 0 · components 8

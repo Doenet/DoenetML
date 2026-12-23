@@ -247,3 +247,37 @@ fn an_inputs_focus_follows_the_reader_and_is_not_saved() {
     assert_eq!(plain(&reloaded, "p"), "false false 0");
     assert_eq!(plain(&reloaded, "q"), "false false");
 }
+
+/// A button's label with none written is a property an `updateValue` can
+/// change, and a reload keeps the change (INHERITANCE-1.9, #2984).
+#[test]
+fn a_buttons_unwritten_label_takes_an_update_and_keeps_it() {
+    let src = r#"<updateValue name="uv" target="$uv.label" newValue="Hello!"/><p name="p">[$uv.label]</p>"#;
+    let mut doc = load(src).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(plain(&doc, "p"), "[]");
+    let uv = doc.resolve_path("uv").unwrap();
+    let _ = doc.trigger(uv);
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(plain(&doc, "p"), "[Hello!]");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(plain(&fresh, "p"), "[Hello!]");
+}
+
+/// A label of one `<text>` is that text: a change written to the input's
+/// label sets it (INHERITANCE-1.9, #2984).
+#[test]
+fn a_label_holding_a_text_takes_a_change_in_that_text() {
+    let mut doc = load(
+        r#"<textInput name="ti"><label><text name="t">Hello</text></label></textInput><updateValue name="uv" target="$ti.label" newValue="Bye" type="text"/><p name="p">$ti.label|$t</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(plain(&doc, "p"), "Hello|Hello");
+    let uv = doc.resolve_path("uv").unwrap();
+    let _ = doc.trigger(uv);
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(plain(&doc, "p"), "Bye|Bye");
+}
