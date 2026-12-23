@@ -2826,7 +2826,15 @@ impl<'a> SourceReader<'a> {
             let At::Elem(x) = at else {
                 return Err(none());
             };
-            if prop.is_some() || !entries.is_empty() {
+            // An index on the input (`.mi[2]`) is an entry of its value, an
+            // entry of the response: the one it names of the list it
+            // records (#3706).
+            let value_entry = !entries.is_empty()
+                && prop.as_ref().is_some_and(|p| {
+                    let x_ty = self.outlined(cur_t).elems[x.index()].component_type;
+                    x_ty.resolve_prop("value").is_some_and(|v| p.sel == v)
+                });
+            if !value_entry && (prop.is_some() || !entries.is_empty()) {
                 return Err(none());
             }
             let name = if submitted { "submitted" } else { "response" };
@@ -2835,18 +2843,58 @@ impl<'a> SourceReader<'a> {
                     *steps.last_mut().expect("a path to the input") = Step::Elem(r);
                     r
                 }
-                _ if cur_t == answer_t => {
-                    let r = self
-                        .answer_response(answer_t, answer, (0, x))
-                        .ok_or_else(none)?;
-                    steps.truncate(n);
-                    steps.push(Step::Elem(r));
-                    r
-                }
+                _ if cur_t == answer_t => match self.answer_response(answer_t, answer, (0, x)) {
+                    Some(r) => {
+                        steps.truncate(n);
+                        steps.push(Step::Elem(r));
+                        r
+                    }
+                    // An answer that reads its one input itself, with an
+                    // index on it: its own response (#3706).
+                    None if value_entry
+                        && self.answer_responses_of(answer_t, answer).is_empty()
+                        && self.elem_children(answer_t, answer).into_iter().any(|k| {
+                            k == x
+                                || self
+                                    .inputs_inside(answer_t, k)
+                                    .is_some_and(|inside| inside.contains(&x))
+                        }) =>
+                    {
+                        steps.truncate(n);
+                        answer
+                    }
+                    None => return Err(none()),
+                },
                 _ => return Err(none()),
             };
             let ty = self.outlined(cur_t).elems[r.index()].component_type;
-            let sel = ty.resolve_prop(name).ok_or_else(none)?;
+            let mut sel = ty.resolve_prop(name).ok_or_else(none)?;
+            if value_entry {
+                // A list of its entries, one cell each, where the response
+                // keeps one (#3668); else the entry inside the value.
+                let entry_seq = self
+                    .settled
+                    .entry_responses
+                    .contains_key(&(cur_t, r))
+                    .then(|| {
+                        ty.shape().sequence_position(if submitted {
+                            "submittedEntries"
+                        } else {
+                            "responseEntries"
+                        })
+                    })
+                    .flatten();
+                let width = match entry_seq {
+                    Some(seq) => {
+                        sel = PropSel::At(PropAt::Sequence(seq));
+                        1
+                    }
+                    None => EntryIndex::IN_HANDLE,
+                };
+                for entry in &mut entries {
+                    entry.width = width;
+                }
+            }
             prop = Some(RefProp::of(ty, sel));
             at = At::Elem(r);
         }

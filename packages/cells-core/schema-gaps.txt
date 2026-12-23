@@ -67,7 +67,6 @@
 *@showCoordsWhenDragging           #2866
 *@simplifyOnCompare                #2866
 *@symbolicEquality                 #2866
-*@unionFromU                       #2866
 *@unorderedCompare                 #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
@@ -142,8 +141,6 @@
 *.outliers                         #2866
 *.pointNumber                      #2866
 *.prefigureXML                     #2866
-*.prefillDenominator               #2866
-*.prefillNumerator                 #2866
 *.preserveSimilarity               #2866
 *.removedFunctionNames             #2866
 *.resetFunctionNames               #2866
@@ -154,7 +151,6 @@
 *.styleDescriptionWithNoun         #2866
 *.submittedResponse                #2866
 *.vAligns                          #2866
-*.valueToRecordOnSubmit            #2866
 *.widths                           #2866
 *.words                            #2866
 *.xCriticalPoints                  #2866
