@@ -2152,6 +2152,36 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
     assert_eq!(t["fixedRowsTop"], serde_json::json!(0));
 }
 
+/// A cell's `fixed` and a row's `header` written as a reference follow it:
+/// as the boolean turns true, the cell is fixed and the row a header in
+/// what the spreadsheet sends (CORE-REQUESTS row 135).
+#[test]
+fn a_spreadsheets_cell_flags_follow_a_reference() {
+    let mut doc = load(
+        r#"<booleanInput name="bi"/>
+<spreadsheet name="s" minNumRows="2" minNumColumns="2"><row header="$bi"><cell fixed="$bi">maybe</cell><cell>open</cell></row></spreadsheet>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    let none = serde_json::json!([[false, false], [false, false]]);
+    assert_eq!(s["cellsFixed"], none);
+    assert_eq!(s["cellsInHeader"], none);
+    let b = doc.resolve_path("bi").unwrap();
+    let cell = doc.prop_cells(b, "value").unwrap()[0];
+    doc.request(&[Request { cell, value: 1.0 }]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s["cellsFixed"],
+        serde_json::json!([[true, false], [false, false]])
+    );
+    assert_eq!(
+        s["cellsInHeader"],
+        serde_json::json!([[true, true], [false, false]])
+    );
+}
+
 /// A spreadsheet's extend that writes nothing of its own shares its
 /// source's grid (ADR 0134): it draws the same cells, typed text included,
 /// and the same fixed ones.
@@ -3537,8 +3567,8 @@ fn a_label_in_a_caption_title_or_code_text_is_drawn_in_place() {
 /// A function drawn in text is its formula, typeset inline
 /// (function.text, CORE-REQUESTS row 123), not a math with no LaTeX,
 /// which the prototype typeset as the word `undefined`. Its formula is
-/// read here where something reads it (`$f.formula`): one nothing else
-/// reads is not yet live in text (#3645).
+/// read here where something reads it (`$f.formula`); one nothing else
+/// reads is live too (row 130, below).
 #[test]
 fn a_function_in_text_is_drawn_as_its_formula() {
     let doc = load(
@@ -3808,4 +3838,19 @@ fn a_function_curve_is_broken_at_a_pole() {
     };
     assert_eq!(gaps("f"), vec![100]);
     assert!(gaps("g").is_empty());
+}
+
+/// A function in text that nothing else reads is drawn as its formula
+/// (function.text, CORE-REQUESTS 130): its formula is an output there,
+/// though a function is rendered only in a graph; its samples are not.
+#[test]
+fn a_function_in_text_nothing_reads_sends_its_formula() {
+    let doc = load(r#"<p><function name="f">x</function></p><p><piecewiseFunction name="g"><function domain="(-inf,0)">-x</function><function domain="[0,inf)">x^2</function></piecewiseFunction></p>"#)
+        .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let f = props(element(&root, &view, &doc, "f"));
+    assert_eq!(f.get("latex"), Some(&serde_json::json!("x")));
+    assert_eq!(f.get("renderMode"), Some(&serde_json::json!("inline")));
+    let g = props(element(&root, &view, &doc, "g"));
+    assert_ne!(g.get("latex"), Some(&serde_json::json!("＿")), "{g:?}");
 }
