@@ -5,12 +5,13 @@
 
 use cells_core::CompIdx;
 use std::collections::BTreeSet;
-use std::path::Path;
 
 use cells_core::build::Repeat;
 use cells_core::components::ComponentType;
 use cells_core::dast::NodeId;
-use cells_core::testing::test_utils::{dast_json, load, load_with_seed, repo_root};
+use cells_core::testing::test_utils::{
+    dast_json, golden_paths, load, load_with_seed, repo_root, stem,
+};
 use cells_core::{Diagnostic, DiagnosticKind, Document, LoadOptions, Request, diagnose};
 
 fn diagnose_src(src: &str) -> Vec<Diagnostic> {
@@ -178,7 +179,7 @@ fn a_document_with_an_attribute_nothing_reads_loads() {
 #[test]
 fn every_unread_attribute_is_reported_at_once() {
     let src = r#"<number name="a" simplify>1</number>
-        <p name="p" disabled><number name="b" simplify>2</number></p>
+        <p name="p" fixAxes><number name="b" simplify>2</number></p>
         <number name="c">3</number>"#;
     let doc = load(src).unwrap();
     assert_eq!(doc.value("c", "value"), Some(3.0));
@@ -187,7 +188,7 @@ fn every_unread_attribute_is_reported_at_once() {
     let mut messages: Vec<_> = errs.iter().map(|d| d.message.as_str()).collect();
     messages.sort();
     assert_eq!(errs.len(), 3, "{messages:?}");
-    assert!(messages[0].contains("'disabled'") && messages[0].contains("<p>"));
+    assert!(messages[0].contains("'fixAxes'") && messages[0].contains("<p>"));
     assert!(messages[1].contains("'simplify'") && messages[1].contains("<number>"));
     assert!(messages[2].contains("'simplify'") && messages[2].contains("<number>"));
 }
@@ -366,15 +367,7 @@ fn count_cell(doc: &Document, r: &Repeat) -> cells_core::CellIdx {
 /// generated fixture present.
 fn documents() -> Vec<(String, Vec<u8>)> {
     let root = repo_root();
-    let mut sources: Vec<_> = std::fs::read_dir(root.join("crates/cells-bench/golden"))
-        .unwrap()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "doenet"))
-        .collect();
-    sources.sort();
-    sources.push(root.join("fixtures/sir.doenet"));
-    let mut out: Vec<(String, Vec<u8>)> = sources
+    let mut out: Vec<(String, Vec<u8>)> = golden_paths()
         .iter()
         .filter(|p| p.exists())
         .map(|p| {
@@ -391,10 +384,6 @@ fn documents() -> Vec<(String, Vec<u8>)> {
         out.push((stem(&p), std::fs::read(&p).unwrap()));
     }
     out
-}
-
-fn stem(p: &Path) -> String {
-    p.file_stem().unwrap().to_string_lossy().into_owned()
 }
 
 /// Errors planning finds are boxed where they arise, so a document with
@@ -508,12 +497,13 @@ fn a_failure_under_a_cloned_subtree_compiles_once() {
             1,
             "1+",
         ),
-        // Fails while outlining, as a container copy of a repeat (an
-        // extend that names nothing no longer fails, ADR 0073); the unread
+        // Fails while outlining, as a container copy of a select (an
+        // extend that names nothing no longer fails, ADR 0073; a repeat, a
+        // conditional and a collect are made again, ADR 0128); the unread
         // attribute is boxed in place, and takes no plan of its own (ADR
         // 0030).
         (
-            r#"<graph name="R"><repeatForSequence length="2"><point/></repeatForSequence></graph><graph name="C" extend="$X"/><graph name="A" extend="$R"><graph name="X"><point name="p" x="1"/></graph></graph><number name="n" bogus="1">2</number><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
+            r#"<graph name="R"><point name="q"/><select><option><point/></option></select></graph><graph name="C" extend="$X"/><graph name="A" extend="$R"><graph name="X"><point name="p" x="1"/></graph></graph><number name="n" bogus="1">2</number><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
             1,
             "cannot copy",
         ),
@@ -721,6 +711,56 @@ fn a_line_that_inlines_a_boxed_math_is_boxed_with_it() {
             assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()));
         }
     }
+}
+
+/// A tag placed where no parent uses it does nothing: a warning
+/// (`doenet-w0107`) at the parent that holds it, past a group, and the rest
+/// renders (DIAGNOSTICS-2.1). An award outside an answer gets none
+/// (ANSWERS-2.2).
+#[test]
+fn a_tag_placed_where_no_parent_uses_it_is_a_warning_at_the_parent() {
+    for (src, parent) in [
+        (
+            r#"<section><constrainToGrid/></section><p name="p">a</p>"#,
+            "section",
+        ),
+        (
+            r#"<section><group><constrainToGrid/></group></section><p name="p">a</p>"#,
+            "section",
+        ),
+    ] {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "a", "{src}");
+        let found: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| !d.code.starts_with("doenet-a"))
+            .collect();
+        assert_eq!(found.len(), 1, "{src}: {found:?}");
+        assert_eq!(found[0].code, "doenet-w0107", "{src}");
+        assert_eq!(found[0].kind, DiagnosticKind::Warning, "{src}");
+        assert!(
+            found[0].message.contains(&format!("`<{parent}>`")),
+            "{src}: {}",
+            found[0].message
+        );
+    }
+}
+
+/// An award outside an answer does nothing and gets no warning: a copy may
+/// write it into one (ANSWERS-2.2).
+#[test]
+fn an_award_outside_an_answer_gets_no_warning() {
+    let doc =
+        cells_core::testing::test_utils::load(r#"<p name="p"><award>1</award>a</p>"#).unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "a");
+    let found: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .collect();
+    assert!(found.is_empty(), "{found:?}");
 }
 
 /// DIAGNOSTICS-2.3: an error about an attribute names it, so a viewer

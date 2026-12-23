@@ -20,7 +20,9 @@
 //! ([`SymKind::TallyDistinct`]), the rest the missing value and their
 //! rows hidden, and `categories` the distinct values themselves.
 
-use super::sort::{Mode, Operand, mode_of, operand_ports, operands_of, pieces_of, real_number};
+use super::sort::{
+    Mode, Operand, mode_of, one_type, operand_ports, operands_of, pieces_of, real_number,
+};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::{Error, Result};
@@ -49,9 +51,6 @@ component! {
         rendered: true,
         live: numComponents,
         sequences: [categories],
-    }
-    alternate_names {
-        numValues: numComponents,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
@@ -110,7 +109,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         return Ok(wiring);
     }
     let pieces = pieces_of(ctx, attrs.r#type.as_deref(), &entries, false);
-    let ops = operands_of(ctx, entries, pieces)?;
+    let mut ops = operands_of(ctx, entries, pieces)?;
+    // Its operands have one type, decided at load (LISTS-2.5); a written
+    // `type` types every one of them.
+    if attrs.r#type.is_none() {
+        one_type(ty, &mut ops, false)?;
+    }
     let mode = mode_of(ty, &ops)?;
     if mode == Mode::Point {
         return Err(Error::Unsupported(
@@ -195,11 +199,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }),
             args,
         ));
-        let mut ports = vec![head];
-        for j in 1..k {
-            ports.push(wiring.hidden(Source::Flow(Flow::VecOut(head, byte(j)))));
-        }
-        ports.into_iter().map(Wire::own).collect()
+        wiring.outputs(head, k).into_iter().map(Wire::own).collect()
     };
     wiring.set_entries(counts);
     wiring.set_sequence("categories", shown);

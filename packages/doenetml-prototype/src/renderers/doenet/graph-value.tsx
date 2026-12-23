@@ -1,17 +1,16 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext, LAYER_OFFSETS } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     finite,
     isPoints,
     setTextCoords,
+    sendClicked,
     setVisible,
     useGraphObjects,
 } from "./jsxgraph/use-graph-objects";
+import { useCoreAction } from "./_core-action";
 
 type ValueData = {
     props: {
@@ -66,6 +65,14 @@ export function moveActionOf(name: string): string {
     return "moveMath";
 }
 
+/** The core's click action of each value drawn in a graph that has one
+ * (#3346); math has none. */
+const CLICKED: Record<string, string> = {
+    label: "labelClicked",
+    text: "textClicked",
+    number: "numberClicked",
+};
+
 /** What a value shows: its LaTeX, typeset, or its text. */
 function content({
     latex,
@@ -114,13 +121,14 @@ export function inlineLatex(
  * as a label at its anchor, which a drag moves. Drawn only when the core
  * sends its anchor (`numericalAnchor`).
  */
-export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
+export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction(node.name, node.data.id);
     const id = node.data.id;
     const name = node.name;
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalAnchor }) => isPoints([numericalAnchor]),
         create: (board, props, resync) => {
             const [anchorX, anchorY] =
@@ -144,15 +152,12 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
                 },
             );
             label.on("drag", () => {
-                const action: Action = {
-                    component: name,
-                    actionName: moveActionOf(name),
-                    componentIdx: id,
-                    args: { x: label.X(), y: label.Y() },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send(moveActionOf(name), { x: label.X(), y: label.Y() });
             });
             label.on("up", resync);
+            if (CLICKED[name]) {
+                sendClicked(label, send, CLICKED[name]);
+            }
             return { objects: [label], label, shown: content(props) };
         },
         update: (made, props) => {
@@ -166,5 +171,6 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
             setTextCoords(made.label, x, y);
         },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

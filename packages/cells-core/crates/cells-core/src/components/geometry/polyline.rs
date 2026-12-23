@@ -23,12 +23,22 @@ component! {
         cx: by_planner { interactive },
         cy: by_planner { interactive },
         // Whether a whole drag, and a vertex's, may move it (ADR 0070).
-        draggable: by_planner { rendered },
-        verticesDraggable: by_planner { rendered },
+        draggable: by_planner { rendered, boolean },
+        verticesDraggable: by_planner { rendered, boolean },
         // The sum of its edges' lengths.
         length: by_planner,
         // Whether its reflect action may reflect it (ADR 0107).
         allowReflection: by_planner { boolean },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        showCoordsWhenDragging: echo("true"),
+        rigid: echo("false"),
+        allowRotation: echo("true"),
+        allowTranslation: echo("true"),
     }
     combined_props {
         center: [cx, cy],
@@ -68,6 +78,9 @@ component! {
         draggable: Flag(true),
         verticesDraggable: OptFlag,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { polylineClicked: super::point::nothing [Click], polylineFocused: super::point::nothing [Focus] }
     children: None,
     planner: Plan(plan),
 }
@@ -81,9 +94,6 @@ const _: () = assert!(
         && Props::AT.verticesDraggable == super::polygon::VERTICES_DRAGGABLE,
     "a polyline's props must be laid out as a polygon's"
 );
-
-/// The position of `numVertices`: how many vertices the polyline holds.
-pub const NUM_VERTICES: usize = Props::AT.numVertices;
 
 /// Plans a polyline as a polygon, then its length: the sum over its edges
 /// of `sqrt(dx^2 + dy^2)`, missing with no vertex.

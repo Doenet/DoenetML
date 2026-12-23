@@ -1,0 +1,13 @@
+{
+    "extends": "../../../tsconfig.build.json",
+    // Not a composite project: the standalone entry imports the prototype's
+    // source and `@doenet/standalone`'s resize watcher from another package.
+    // Vite builds it (`vite.standalone.config.ts`); this only checks it.
+    "compilerOptions": {
+        "composite": false,
+        "incremental": false,
+        "noEmit": true,
+        "types": ["vite/client"]
+    },
+    "include": ["./**/*.ts", "./**/*.tsx", "../src/**/*.d.ts"]
+}

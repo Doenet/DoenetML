@@ -21,7 +21,7 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2927",
-        "the prototype draws no description on a matrix input",
+        "the prototype's matrix input is no table in an `<id>-container`, as DoenetViewer's is",
         "with description",
         () => {
             loadPrototype(`
@@ -70,24 +70,19 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2927",
-        "the prototype draws no description on a matrix input",
-        "without description",
-        () => {
-            loadPrototype(`
+    it("without description", () => {
+        loadPrototype(`
     <matrixInput name="mi">
         <shortDescription>Enter something</shortDescription>
     </matrixInput>
 
     `);
 
-            cy.get("#mi").should("be.visible");
-            cy.get("#mi [data-test='Description Button']").should("not.exist");
-            cy.get("#mi [data-test='Description']").should("not.exist");
-            cy.get("#mi table").should("not.have.attr", "aria-details");
-        },
-    );
+        cy.get("#mi").should("be.visible");
+        cy.get("#mi [data-test='Description Button']").should("not.exist");
+        cy.get("#mi [data-test='Description']").should("not.exist");
+        cy.get("#mi table").should("not.have.attr", "aria-details");
+    });
 
     knownFailure(
         "#2927",
@@ -117,6 +112,18 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
                 .and("not.have.attr", "aria-labelledby");
         },
     );
+
+    it("a matrixInput's table is named by a <label for> written apart from it", () => {
+        loadPrototype(`
+    <p><label name="matrixExternalLabel" for="$matExternal">Matrix A</label></p>
+    <p><matrixInput name="matExternal" /></p>
+    `);
+
+        cy.get("#matrixExternalLabel").should("contain.text", "Matrix A");
+        cy.get("#matExternal table")
+            .should("have.attr", "aria-labelledby", "matrixExternalLabel")
+            .and("not.have.attr", "aria-label");
+    });
 
     knownFailure(
         "#3348",

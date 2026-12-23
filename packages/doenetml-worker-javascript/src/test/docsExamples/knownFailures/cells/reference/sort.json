@@ -1,0 +1,6 @@
+{
+    "reference/sort.mdx#ae40cf201b": {
+        "ref": "#3163",
+        "reason": "cells-banned: not allowed: 'sortByComponent' must be a literal number: it is read before any value is computed"
+    }
+}

@@ -12,8 +12,10 @@
 //! and children, is [`decl`]'s.
 
 pub(crate) mod containers;
+pub(crate) mod current_actions;
 mod decl;
 pub(crate) mod define;
+pub(crate) mod derived;
 pub(crate) mod geometry;
 pub(crate) mod inputs;
 pub mod one_value;
@@ -95,12 +97,14 @@ pub const ANCHOR_PRESENTATION_ATTRS: &[&str] = &["positionFromAnchor", "draggabl
 /// cells): its props that no element gives, each a constant: shown, not
 /// constrained, draggable and not held (ADR 0080, ADR 0070, ADR 0087). Not
 /// state, so a made point has no essential key.
-pub const MADE_POINT: [(&str, f64); 5] = [
+pub const MADE_POINT: [(&str, f64); 6] = [
     ("hide", 0.0),
     ("constraintUsed", 0.0),
     ("draggable", 1.0),
     ("fixed", 0.0),
     ("fixLocation", 0.0),
+    // A point of two coordinates, unless the build says otherwise (#2989).
+    ("numDimensions", 2.0),
 ];
 pub use geometry::{MAX_RIGID_VERTICES, MAX_VERTICES};
 pub use values::MAX_TUPLE;
@@ -165,6 +169,7 @@ component_types! {
     Number => values::number::DEFINITION,
     NumberInput => inputs::number_input::DEFINITION,
     Slider => inputs::slider::DEFINITION,
+    ItemSlider => inputs::item_slider::DEFINITION,
     RepeatForSequence => structure::repeat_for_sequence::DEFINITION,
     Collect => structure::collect::DEFINITION,
     BooleanInput => inputs::boolean_input::DEFINITION,
@@ -188,6 +193,7 @@ component_types! {
     Error => containers::error::DEFINITION,
     Hint => containers::hint::DEFINITION,
     Setup => containers::setup::DEFINITION,
+    LooseOption => containers::loose_option::DEFINITION,
     StickyGroup => containers::sticky_group::DEFINITION,
     Function => values::curve::TAGS["function"],
     Derivative => values::curve::TAGS["derivative"],
@@ -202,14 +208,14 @@ component_types! {
     Title => containers::title::DEFINITION,
     Ref => containers::reference::DEFINITION,
     List => containers::check_work::block::TAGS["ul"],
-    ListItem => containers::check_work::block::TAGS["li"],
+    ListItem => containers::check_work::list_item::TAGS["li"],
     InlineMath => containers::inline_math::DEFINITION,
     DisplayMath => containers::display_math::DEFINITION,
     MathRow => containers::math_row::DEFINITION,
     Aside => containers::aside::DEFINITION,
     SideBySide => containers::side_by_side::DEFINITION,
     Stack => containers::stack::DEFINITION,
-    Tabular => containers::tabular::DEFINITION,
+    Tabular => containers::tabular::TABULAR,
     Spreadsheet => containers::spreadsheet::DEFINITION,
     Row => containers::row::DEFINITION,
     Cell => containers::cell::DEFINITION,
@@ -302,7 +308,6 @@ component_types! {
     Pluralize => values::pluralize::DEFINITION,
     Table => containers::layout::TABLE,
     SbsGroup => containers::layout::SBS_GROUP,
-    AsList => containers::group::TAGS["asList"],
     Latex => containers::layout::LATEX,
     Pretext => containers::layout::wrapper::TAGS["pretext"],
     Article => containers::layout::wrapper::TAGS["article"],
@@ -349,8 +354,8 @@ component_types! {
     ItemList => values::item_list::DEFINITION,
     StructuralSequence => values::structural_sequence::DEFINITION,
     Matrix => values::matrix::DEFINITION,
-    MatrixRow => values::matrix::row::DEFINITION,
-    MatrixColumn => values::matrix::column::DEFINITION,
+    MatrixRow => values::matrix::line::TAGS["matrixRow"],
+    MatrixColumn => values::matrix::line::TAGS["matrixColumn"],
     MatrixInput => inputs::matrix_input::DEFINITION,
     BoundMatrixInput => inputs::matrix_input::bound::DEFINITION,
     MatrixInputRow => inputs::matrix_input::row::DEFINITION,
@@ -409,6 +414,8 @@ component_types! {
     ConstrainToGraph => geometry::constrain_to_graph::DEFINITION,
     /// `<constrainToInterior>` among a point's constraints (ADR 0080).
     ConstrainToInterior => geometry::constrain_to_interior::DEFINITION,
+    ConstrainToAngles => geometry::constrain_to_angles::DEFINITION,
+    AttractToAngles => geometry::attract_to_angles::DEFINITION,
     /// `<styleDefinition>`: what a style number means in its scope,
     /// settled at load (ADR 0084).
     StyleDefinition => containers::style::style_definition::DEFINITION,
@@ -468,6 +475,14 @@ component_types! {
     Block => inputs::parsons::block::DEFINITION,
     /// `<anyOrder>`: a `<parsons>`' blocks that may come in any order.
     AnyOrder => inputs::parsons::any_order::DEFINITION,
+    /// `<matching>`: premises a student matches to responses.
+    Matching => inputs::matching::DEFINITION,
+    /// `<premise>` in a `<matching>`.
+    Premise => inputs::matching::premise::DEFINITION,
+    /// `<response>` in a `<matching>`.
+    MatchResponse => inputs::matching::response::DEFINITION,
+    /// `<match>`: premises and their response, in a `<matching>`.
+    Match => inputs::matching::group::DEFINITION,
     /// `<pretzel>`: problems a student numbers back into order.
     Pretzel => inputs::pretzel::DEFINITION,
     /// `_pretzelArranger`: what the parser wraps a `<pretzel>`'s children in.
@@ -680,6 +695,13 @@ impl ComponentType {
             || self.def().machinery == Some(Machinery::Collect)
     }
 
+    /// Whether a component of the type gathers components of their own (a
+    /// collect's copies): an entry of it is a component, held as its source
+    /// plans it, not as the gathering element is (#3292).
+    pub fn gathers_components(self) -> bool {
+        self.def().machinery == Some(Machinery::Collect)
+    }
+
     /// How many of the `n` components a gathering element of this type
     /// (a collect), planned with `props`, finds it gathers: at most its
     /// literal `maxNumber`, the first ones; all of them without one.
@@ -732,13 +754,56 @@ impl ComponentType {
         self.prop_defs().iter().position(|p| p.name == name)
     }
 
+    /// Of `children`, each with its type, in the order written, the ones
+    /// this type supersedes (REFERENCES-1.7): of each type of child it uses
+    /// only one of ([`ComponentDef::read_once`]), every one but the last.
+    /// The one rule the compile pass, the planners and the view all read.
+    pub fn superseded<K>(
+        self,
+        children: impl DoubleEndedIterator<Item = (K, ComponentType)>,
+    ) -> Vec<K> {
+        let read_once = self.def().read_once;
+        let mut seen: Vec<ComponentType> = Vec::new();
+        let mut out = Vec::new();
+        for (k, ty) in children.rev() {
+            if !read_once.contains(&ty) {
+                continue;
+            }
+            if seen.contains(&ty) {
+                out.push(k);
+            } else {
+                seen.push(ty);
+            }
+        }
+        out.reverse();
+        out
+    }
+
     /// A prop name with the current core's spellings mapped to ours.
     pub fn canonical_prop(self, name: &str) -> &str {
-        self.def()
-            .alternate_names
-            .iter()
+        // `numValues` alone needs the table read (`alternate_names`).
+        if name != "numValues" {
+            return self
+                .def()
+                .alternate_names
+                .iter()
+                .find(|(from, _)| *from == name)
+                .map_or(name, |(_, to)| to);
+        }
+        self.alternate_names()
             .find(|(from, _)| *from == name)
             .map_or(name, |(_, to)| to)
+    }
+
+    /// The current core's spellings of its props, each with ours: the
+    /// type's own, and `numValues` for a `numComponents` prop unless the
+    /// type opts out ([`Flags::no_num_values`]).
+    pub fn alternate_names(self) -> impl Iterator<Item = (&'static str, &'static str)> {
+        let def = self.def();
+        let num_values = (!def.flags.no_num_values
+            && self.prop_defs().iter().any(|p| p.name == "numComponents"))
+        .then_some(("numValues", "numComponents"));
+        def.alternate_names.iter().copied().chain(num_values)
     }
 
     /// A prop made of several single-cell props: one of the type's combined
@@ -799,8 +864,12 @@ impl ComponentType {
     /// and so is a prop declared to hold one (ADR 0077).
     pub fn shows_as(self, sel: PropSel) -> Option<Role> {
         match sel {
+            // A boolean flag, or a prop the type declares a boolean (a
+            // `<boolean>`'s `value`, #3544).
             PropSel::At(PropAt::Position(i))
-                if self.prop_defs().get(i).is_some_and(|d| d.boolean) =>
+                if self.prop_defs().get(i).is_some_and(|d| {
+                    d.boolean || self.prop_type(d.name).is_some_and(PropType::is_boolean)
+                }) =>
             {
                 Some(Role::BooleanValue)
             }
@@ -809,7 +878,42 @@ impl ComponentType {
             {
                 Some(Role::BooleanValue)
             }
+            // A flag echoed where a reference reads it (ADR 0124, 0127).
+            PropSel::Derived { op, .. }
+                if derived::echo_of(op).is_some_and(|e| {
+                    e.boolean()
+                        || self
+                            .prop_type(derived::DERIVED[op as usize].name)
+                            .is_some_and(PropType::is_boolean)
+                }) =>
+            {
+                Some(Role::BooleanValue)
+            }
             _ => None,
+        }
+    }
+
+    /// Where an answer keeps the digits its credit shows, when `sel` is
+    /// its credit (`displayDigitsForCreditAchieved`, #3760).
+    pub fn credit_digits(self, sel: PropSel) -> Option<usize> {
+        let credit = self.prop_index("credit")?;
+        (self.def().machinery == Some(Machinery::Answer)
+            && sel == PropSel::At(PropAt::Position(credit)))
+        .then(|| self.prop_index("displayDigitsForCreditAchieved"))
+        .flatten()
+    }
+
+    /// Whether the prop at `sel` is one its element types
+    /// ([`PropType::ByElement`]): an answer's `submitted` and `response`,
+    /// which planning decides (#3706).
+    pub fn prop_by_element(self, sel: PropSel) -> bool {
+        match sel {
+            PropSel::At(PropAt::Position(i)) => self
+                .prop_defs()
+                .get(i)
+                .and_then(|d| self.prop_type(d.name))
+                .is_some_and(|ty| ty == PropType::ByElement),
+            _ => false,
         }
     }
 
@@ -864,10 +968,45 @@ impl ComponentType {
     /// a point's two coordinates.
     pub fn entry_ports(self) -> Vec<usize> {
         match self.default_sel() {
+            // A point's first two coordinates: an entry of a list of points
+            // is two cells (#2989).
+            Some(sel @ PropSel::Parts { .. })
+                if matches!(self.text_kind(), Some(TextKind::Coords(..))) =>
+            {
+                sel.parts()
+                    .iter()
+                    .take(2)
+                    .map(|&p| usize::from(p))
+                    .collect()
+            }
             Some(sel @ PropSel::Parts { .. }) => {
                 sel.parts().iter().map(|&p| usize::from(p)).collect()
             }
             _ => self.scalar_prop().into_iter().collect(),
+        }
+    }
+
+    /// How many of combined prop `sel`'s parts a component of this type
+    /// has, given its plan's props (`None` for a made component): a
+    /// point's `coords` its `numDimensions` (#2989), else every part.
+    pub(crate) fn parts_used(
+        self,
+        sel: PropSel,
+        props: Option<&[crate::compile::api::Source]>,
+    ) -> usize {
+        use crate::compile::api::{Leaf, Source};
+        let all = sel.parts().len();
+        let Some(TextKind::Coords(n, ..)) = self.text_kind() else {
+            return all;
+        };
+        // A point's `coords`, a vector's `tail`, `head` and
+        // `displacement`: each a part for every coordinate.
+        if all != crate::limits::MAX_POINT_DIMS {
+            return all;
+        }
+        match props.and_then(|props| props.get(n)) {
+            Some(Source::Leaf(Leaf::Const(v))) => (*v as usize).clamp(1, all),
+            _ => 2,
         }
     }
 
@@ -916,12 +1055,20 @@ impl ComponentType {
             return None;
         }
         if let Some(parts) = self.combined_prop(name) {
-            return Some(self.parts_sel(parts));
+            // A combined prop typed as a list is read as a list of its
+            // parts (a point's `xs`, #2989).
+            let mut sel = self.parts_sel(parts);
+            if let PropSel::Parts { list, .. } = &mut sel {
+                *list = matches!(self.prop_type(name), Some(PropType::ListOf(_)));
+            }
+            return Some(sel);
         }
         if let Some(at) = self.prop_at(name) {
             return Some(PropSel::At(at));
         }
-        self.table_list(name).map(|_| PropSel::TableList)
+        self.table_list(name)
+            .map(|_| PropSel::TableList)
+            .or_else(|| self.derived_sel(name))
     }
 
     /// The `Parts` of the table props named `parts`.
@@ -938,6 +1085,7 @@ impl ComponentType {
         PropSel::Parts {
             idx,
             len: parts.len() as u8,
+            list: false,
         }
     }
 
@@ -996,10 +1144,16 @@ impl ComponentType {
                 format!("{}{k}", self.given_coords().map_or("", |c| c[j])).into()
             }
             PropSel::At(PropAt::List) | PropSel::TableList => list_name().into(),
+            PropSel::Derived { op, .. } => derived::DERIVED[op as usize].name.into(),
             PropSel::At(PropAt::Sequence(i)) => self.shape().sequence_name(i).unwrap_or("").into(),
             PropSel::Parts { .. } => {
-                let named = |parts: &[&str]| self.parts_sel(parts) == sel;
-                if let Some((name, _)) = self.def().combined_props.iter().find(|(_, p)| named(p)) {
+                let named = |parts: &[&str]| self.parts_sel(parts).parts() == sel.parts();
+                if let Some((name, _)) = self
+                    .def()
+                    .combined_props
+                    .iter()
+                    .find(|(name, p)| named(p) && self.resolve_prop(name) == Some(sel))
+                {
                     return (*name).into();
                 }
                 match self
@@ -1139,6 +1293,9 @@ impl ComponentType {
     pub fn is_rendered_prop(self, n_props: usize, pi: usize) -> bool {
         (self.is_marked(n_props, pi, |d| d.rendered, |l| l.rendered) && !self.is_quiet(n_props, pi))
             || (self.is_graphical() && (0..HOLD_PROPS.len()).any(|k| self.hold_prop(k) == Some(pi)))
+            || (self.draws_disabled()
+                && self.hold_prop(DISABLED) == Some(pi)
+                && !self.is_quiet(n_props, pi))
     }
 
     /// Whether prop `pi` of an element with `n_props` public props is in
@@ -1176,6 +1333,9 @@ impl ComponentType {
     /// Whether prop `pi` is one an action reads.
     pub fn is_read_by_action_prop(self, pi: usize) -> bool {
         self.prop_defs().get(pi).is_some_and(|d| d.read_by_action)
+            // What a reader works reads its `disabled` when it acts (ADR
+            // 0122).
+            || (self.reader_works() && self.disabled_is_flag() && self.hold_prop(DISABLED) == Some(pi))
     }
 
     /// Whether it is a graphical object (INHERITANCE-1.5): one drawn only in a graph,
@@ -1305,6 +1465,63 @@ impl ComponentType {
         self.def().flags.symbolic
     }
 
+    /// Whether a reader works a component of the type (`flags: [worked]`):
+    /// an input (one another type makes included), a button, an answer,
+    /// a Parsons problem, a paginator's controls.
+    pub fn reader_works(self) -> bool {
+        self.def().flags.worked
+    }
+
+    /// Whether `disabled` is an attribute of the type (INHERITANCE-1.4):
+    /// what a reader works, or a container, which passes it to what is
+    /// inside (`<ref>`, `<solution>` and the spreadsheet among them). A
+    /// `<choice>`'s is not modelled.
+    pub fn takes_disabled(self) -> bool {
+        self.def().has_disabled() && self != ComponentType::Choice
+    }
+
+    /// The position of the type's `disabled`: one it declares itself (a
+    /// Parsons problem's, a paginator's), which its planner plans, else
+    /// the flag every table ends with (ADR 0122).
+    pub fn disabled_prop(self) -> Option<usize> {
+        self.prop_index("disabled")
+    }
+
+    /// Whether the flag every table ends with is the type's `disabled`:
+    /// it declares none of its own.
+    pub fn disabled_is_flag(self) -> bool {
+        self.hold_prop(DISABLED).is_some() && self.disabled_prop() == self.hold_prop(DISABLED)
+    }
+
+    /// Whether a renderer draws the type's `disabled` flag (ADR 0122):
+    /// what a reader works, but not a type that declares a `disabled` of
+    /// its own. A container's is what it passes on, which nothing draws.
+    pub fn draws_disabled(self) -> bool {
+        self.reader_works() && self.disabled_is_flag()
+    }
+
+    /// Whether a reader submits to a component of the type: an answer,
+    /// whose submit copies its responses (not a response it makes).
+    pub fn takes_submissions(self) -> bool {
+        self.def().submit.is_some() && !self.def().flags.internal
+    }
+
+    /// Whether the type is an input another type owns ([`InnerInput`],
+    /// ADR 0045): a fraction input's box, a pretzel's.
+    pub fn is_inner_input(self) -> bool {
+        ComponentType::ALL
+            .iter()
+            .any(|owner| owner.inner().iter().any(|i| i.ty == self))
+    }
+
+    /// Whether the type is a button: a reader presses it, and it acts.
+    pub fn is_button(self) -> bool {
+        matches!(
+            self,
+            ComponentType::UpdateValue | ComponentType::CallAction | ComponentType::TriggerSet
+        )
+    }
+
     /// Whether every value it holds is a location.
     pub fn located(self) -> bool {
         self.def().flags.located
@@ -1317,13 +1534,19 @@ impl ComponentType {
         self.prop_type(name) == Some(PropType::Is(ComponentType::Boolean))
     }
 
-    /// The table position of flag `k` of [`HOLD_PROPS`]: `fixed` (0) or
-    /// `fixLocation` (1), which every table ends with (ADR 0087); none on
+    /// The table position of flag `k` of [`HOLD_PROPS`]: `fixed` (0),
+    /// `fixLocation` (1) or `disabled` (2), which every table ends with (ADR 0087); none on
     /// a type with no props (the refused box).
     pub fn hold_prop(self, k: usize) -> Option<usize> {
         debug_assert!(k < HOLD_PROPS.len());
+        // A type with no `disabled` ends with the other two (ADR 0122).
+        let flags = if self.def().has_disabled() {
+            HOLD_PROPS.len()
+        } else {
+            DISABLED
+        };
         let n = self.prop_defs().len();
-        (n >= HOLD_PROPS.len()).then(|| n - HOLD_PROPS.len() + k)
+        (k < flags && n >= flags).then(|| n - flags + k)
     }
 
     /// The type a bare reference to a component of this type reads as.
@@ -1417,7 +1640,10 @@ impl ComponentType {
     /// a reference to it is its value (REFERENCES-1.3).
     pub fn is_input(self) -> bool {
         self.response().is_some()
-            || matches!(self, ComponentType::NumberInput | ComponentType::Slider)
+            || matches!(
+                self,
+                ComponentType::NumberInput | ComponentType::Slider | ComponentType::ItemSlider
+            )
     }
 
     /// The inputs a component of the type owns ([`InnerInput`], ADR 0045).
@@ -1452,6 +1678,18 @@ impl ComponentType {
         matches!(self.encloses(), Some(Encloses::Notation))
     }
 
+    /// The part of a tabular the type is (`docs/tags/tabular.md`): where a
+    /// table's layout reads it (#4023).
+    pub fn table_part(self) -> Option<TablePart> {
+        match self {
+            ComponentType::Tabular => Some(TablePart::Tabular),
+            ComponentType::Row => Some(TablePart::Row),
+            ComponentType::Cell => Some(TablePart::Cell),
+            ComponentType::Col => Some(TablePart::Column),
+            _ => None,
+        }
+    }
+
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
     pub fn is_sticky_group(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Sticky { .. }))
@@ -1465,6 +1703,15 @@ impl ComponentType {
             Some((attr, to)) if has_attr(attr) => to,
             _ => self,
         }
+    }
+
+    /// Whether an element of the type is only ever its owner's, which reads
+    /// it from its own children, never built (a point's constraints): one
+    /// built anywhere does nothing there, so it is left out, with
+    /// `doenet-w0107` at its parent (DIAGNOSTICS-2.1).
+    pub fn only_in_owner(self) -> bool {
+        let def = self.def();
+        def.flags.owned && def.owner.is_some_and(|o| !o.def().children.built())
     }
 
     /// Why an element of an owned type standing free is refused: what owns
@@ -1761,6 +2008,36 @@ mod tests {
 
     /// [`PlanCtx`]'s planner methods match a recorded count, so the API
     /// grows only deliberately.
+    /// REFERENCES-1.7: of each type of child a type uses only one of, every
+    /// one but the last is superseded; a type it reads many of is not.
+    #[test]
+    fn of_a_child_read_once_the_earlier_ones_are_superseded() {
+        use ComponentType as T;
+        let children = [
+            (0, T::Label),
+            (1, T::Math),
+            (2, T::Label),
+            (3, T::Title),
+            (4, T::Label),
+        ];
+        assert_eq!(T::Point.superseded(children.into_iter()), vec![0, 2]);
+        // A matrix reads one `<math>`, an award one `<when>`.
+        assert_eq!(
+            T::Matrix.superseded([(0, T::Math), (1, T::Math)].into_iter()),
+            vec![0]
+        );
+        assert_eq!(
+            T::Award.superseded([(0, T::When), (1, T::When)].into_iter()),
+            vec![0]
+        );
+        // A legend takes a label per curve.
+        assert!(
+            T::Legend
+                .superseded([(0, T::Label), (1, T::Label)].into_iter())
+                .is_empty()
+        );
+    }
+
     #[test]
     fn plan_ctx_grows_deliberately() {
         // 25: ADR 0045 added `inner`, `plan_inner`, `inner_quotient` and
@@ -1777,7 +2054,7 @@ mod tests {
         // sort compares and what a text joins. 38: ADR 0053 added
         // `ref_prop`, `ref_of_elem` and `ref_cells`, for a sort by a prop
         // of its operands (`sortByProp`, a vector's displacement or tail).
-        // 40: ADR 0058 added `ancestor_prop` and `last_child_text`, for a
+        // 40: ADR 0058 added `ancestor_prop` and `kept_child_text`, for a
         // section's full number and title as text. 41: ADR 0062 added
         // `is_step`, for a step of a cascade, which aggregates its scores.
         // 44: ADR 0064 added `ref_kind`, `not_a_boolean` and `type_mix`, for
@@ -1829,7 +2106,7 @@ mod tests {
         // flag, which a section-wide check work's limit is under.
         // #2945 added `host_word`, a word of the document's language the
         // host gave the load (a section's name and title template).
-        // `last_child` came with a section's title that is not literal
+        // `kept_child` came with a section's title that is not literal
         // text, which reads its `<title>` child's `value`.
         // The markup-text group (ADR 0119) added `children_doenetml`, a
         // `<displayDoenetML>`'s children as DoenetML; the parsons group
@@ -1847,8 +2124,67 @@ mod tests {
         // `sole_literal_text`, a label written as one literal text, a
         // given value a change through `$P.label` sets. `list_pieces`
         // reads an attribute's text and references as a list's children
-        // (an `<updateValue>`'s `newValue="$l 4"`, ACTIONS-1.4).
-        const PLAN_CTX_METHODS: usize = 81;
+        // (an `<updateValue>`'s `newValue="$l 4"`, ACTIONS-1.4). The
+        // read-once declaration (REFERENCES-1.7) renamed `last_child` and
+        // `last_child_text` to `kept_child` and `kept_child_text`, and added
+        // `supersedes` and `superseded_ref`, which a matrix reads its one
+        // `<math>` through. REFERENCES-1.9 added `extend_shown` and
+        // `writes_child`: what a choice input's extend can't write, choices
+        // of its own and `shuffleOrder`. `stand_in` plans a group or
+        // conditional content of one component, read for its text, as that
+        // component. `error_not_boxing` reports an attribute in error on an
+        // element made without it (DIAGNOSTICS-2.8: `<math simplify="banana">`).
+        // The constraints family (#2962) added `element_refs`: the elements
+        // written in a point's constraint (`<constrainTo><line/>`), each read
+        // as a reference to it.
+        // `correctness` is whether a container's answers show and color
+        // correctness, its own or its container's (INHERITANCE-1.5), and
+        // `submit_label` what its check-work button says.
+        // `referent_rounding` reads the digits a number reference's
+        // source shows, which its text keeps (VALUES-2.1).
+        // `coords` reads a point's content of one or three coordinates
+        // (#2989).
+        // `warn_at_attribute` marks an attribute, not the element (a
+        // math input's function names, #2996).
+        // The constraints family (#2962) added `element_refs`: the
+        // elements written in a point's constraint (`<constrainTo><line/>`),
+        // each read as a reference to it.
+        // #2993 added `feedback_texts`, a `<choice>`'s feedbacks: the texts
+        // its `feedbackCodes` name in the definitions around it, then its
+        // `feedbackText`. The copy of a repeat (#3464) and `<matching>`
+        // (#3497) added two more.
+        // `holds_input` says a cell's content holds an input it draws
+        // (REFERENCES-1.11), which it does not read as math.
+        // `condition_of_tokens` reads a boolean list's entry written as a
+        // condition (`!$p.open`), whose references are planned already.
+        // `list_read_opts` reads how a math list reads its items' text, its
+        // `splitSymbols` and `functionSymbols` (#2986).
+        // A label's text with its elements shown (`children_shown`,
+        // #2984) one more.
+        // `shows_correctness` reads whether an element writing no
+        // `showCorrectness` shows it, a matching's item feedback (#3349).
+        // `ref_list_parts` says a reference names a point's `xs`, which an
+        // `<updateValue>` writes as the point (#2989).
+        // `object_refs` reads a constraint's objects through a `<group>`
+        // (PLACEMENT-1.2).
+        // `element_refs` was dropped again (object_refs replaced it,
+        // 852498180).
+        // `rendered_text` is a `<p>`'s or an `<li>`'s content as it shows
+        // in text (#3837). `ref_written_tag` and `ref_written_text` read the
+        // tag and the heading flags written on a ref's target (#4150).
+        // `error_at_member`: a point's constraint it can't plan is an
+        // error at the constraint, and the point is made without it
+        // (#4240).
+        // `warn_at_member` marks a constraint's own warning at it
+        // (`doenet-w0222` at a `<constrainToAngles>`, #2962).
+        // `warn_at_child_attribute` marks a child's attribute, a choice's
+        // ignored `preSelect` (choiceInput.preselect).
+        // `extend_input_in` finds an input in a referent's choice, which
+        // an inline extend can't show (choiceInput.inline), and
+        // `extend_attr_text` the `inline` its referent writes.
+        // `notation_latex` is math notation's LaTeX, an `<m>`'s and an
+        // `<md>`'s `latex` (#4266).
+        const PLAN_CTX_METHODS: usize = 112;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
@@ -1923,6 +2259,24 @@ mod tests {
     /// No file outside `components/` names a type or reads a prop's
     /// position (ADR 0038): what the core needs of a type it reads from the
     /// type's definition, a role, a declaration or a machinery.
+    /// What a reader works says so (`worked`, ADR 0122): an input, one a
+    /// type makes, a button and an answer have `disabled`.
+    #[test]
+    fn an_input_a_button_and_an_answer_have_disabled() {
+        for t in ComponentType::ALL {
+            let works =
+                t.is_input() || t.is_inner_input() || t.is_button() || t.takes_submissions();
+            if works {
+                assert!(t.reader_works(), "<{}> is worked: flags: [worked]", t.tag());
+                assert!(
+                    t.hold_prop(super::DISABLED).is_some(),
+                    "<{}> has disabled",
+                    t.tag()
+                );
+            }
+        }
+    }
+
     #[test]
     fn the_core_names_no_type() {
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");

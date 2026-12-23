@@ -165,10 +165,7 @@ impl<'c> Builder<'c> {
                     _ => unreachable!(),
                 };
                 if ip.is_dynamic() {
-                    let [IndexTerm::Cell(cell)] = ip.terms[..] else {
-                        unreachable!("a dynamic index is one cell")
-                    };
-                    let index = self.resolve_one(cell, w.scope)?;
+                    let index = self.dynamic_index(ip, w.scope)?;
                     return Ok(Resolved::Chosen {
                         index,
                         items: entries,
@@ -181,6 +178,35 @@ impl<'c> Builder<'c> {
                 }
             }
         })
+    }
+
+    /// The slot holding a dynamic index's value in `scope`: its one cell,
+    /// or the sum of its cells and literals (`$s[$i+$j]`, `$s[$i+1]`),
+    /// as the template graph sums them (`Walker::dynamic_index`).
+    fn dynamic_index(&mut self, ip: &IndexPlan, scope: ScopeId) -> Result<SlotId> {
+        let mut index = None;
+        let mut k = 0i64;
+        for term in &ip.terms {
+            match term {
+                IndexTerm::Cell(cell) => {
+                    let s = self.resolve_one(*cell, scope)?;
+                    index = Some(match index {
+                        None => s,
+                        Some(a) => self.op_slot(OpSpec::Add, &[a, s], scope),
+                    });
+                }
+                IndexTerm::Const(c) => k += c,
+                IndexTerm::Iter(_) => {
+                    unreachable!("planning refuses an iteration's position beside a cell")
+                }
+            }
+        }
+        let mut index = index.expect("a dynamic index reads a cell");
+        if k != 0 {
+            let c = self.const_slot(k as f64);
+            index = self.op_slot(OpSpec::Add, &[index, c], scope);
+        }
+        Ok(index)
     }
 
     /// `$s[k]` on select `c`: the pick.
@@ -398,6 +424,65 @@ impl<'c> Builder<'c> {
         expected: Option<usize>,
         scope: ScopeId,
     ) -> Result<Vec<SlotId>> {
+        // An echo (ADR 0124): what the element writes, else its referent's,
+        // else the default, read here (ADR 0127).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && crate::components::derived::echo_of(op).is_some()
+        {
+            let mut at = match target {
+                Resolved::Comp(c) => Some(c),
+                _ => None,
+            };
+            for _ in 0..64 {
+                let Some(c) = at else { break };
+                let node = self.components.dast_node[c.index()];
+                if let Some(&port) = self.compiled.plans.echoes.get(&(node, op)) {
+                    return Ok(vec![self.slot(c, port.index())]);
+                }
+                at = Some(self.components.referent[c.index()]).filter(|r| *r != CompIdx::NONE);
+            }
+            let Some(&v) = self.compiled.plans.echo_defaults.get(&op) else {
+                return Ok(vec![self.missing_slot()]);
+            };
+            let slot = self.const_slot(v);
+            let held = match crate::components::derived::holds(op) {
+                2 => ValueType::Text,
+                _ => ValueType::Number,
+            };
+            self.derived.insert(slot, held);
+            if held != ValueType::Number {
+                self.typed_slots.push((slot, held));
+            }
+            return Ok(vec![slot]);
+        }
+        // A derived prop: its operator over the props it reads, made here
+        // (ADR 0127).
+        if let Some(RefProp { of, sel }) = prop
+            && let Some((op, parts)) = sel.derived()
+        {
+            let mut inputs = Vec::with_capacity(parts.len());
+            for &k in parts {
+                let part = RefProp::of(of, PropSel::At(PropAt::Position(k as usize)));
+                let slots = self.targets_of(target.clone(), Some(part), plan, Some(1), scope)?;
+                match slots.first() {
+                    Some(&s) => inputs.push(s),
+                    None => return Ok(vec![self.missing_slot()]),
+                }
+            }
+            let spec = crate::components::derived::DERIVED[op as usize].spec;
+            let slot = self.op_slot(spec, &inputs, scope);
+            let held = match crate::components::derived::holds(op) {
+                2 => ValueType::Text,
+                1 => ValueType::Math,
+                _ => ValueType::Number,
+            };
+            self.derived.insert(slot, held);
+            if held != ValueType::Number {
+                self.typed_slots.push((slot, held));
+            }
+            return Ok(vec![slot]);
+        }
         let entries = &self.compiled.plans.refs[plan.index()].entries;
         if entries.is_empty() || matches!(target, Resolved::Missing) {
             return self.targets_of(target, prop, plan, expected, scope);
@@ -423,8 +508,8 @@ impl<'c> Builder<'c> {
         }
         let width = usize::from(entry.width);
         let n = slots.len() / width;
-        if let [IndexTerm::Cell(cell)] = entry.index.terms[..] {
-            let index = self.resolve_one(cell, scope)?;
+        if entry.index.is_dynamic() {
+            let index = self.dynamic_index(&entry.index, scope)?;
             let mut out = Vec::with_capacity(width);
             for j in 0..width {
                 let column: Vec<SlotId> = (0..n).map(|k| slots[k * width + j]).collect();
@@ -454,9 +539,10 @@ impl<'c> Builder<'c> {
         let &[slot] = slots else {
             return Ok(vec![self.missing_slot()]);
         };
-        let cell = match entry.index.terms[..] {
-            [IndexTerm::Cell(cell)] => Some(self.resolve_one(cell, scope)?),
-            _ => None,
+        let cell = if entry.index.is_dynamic() {
+            Some(self.dynamic_index(&entry.index, scope)?)
+        } else {
+            None
         };
         if let Some(expr) = self.math_target(slot) {
             let index = match cell {

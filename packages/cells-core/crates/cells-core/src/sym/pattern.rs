@@ -61,16 +61,15 @@ pub(crate) fn matches(
         VarKind::Any
     };
     let options = MatchOptions {
-        variables: Some(placeholders.iter().map(|p| (p.clone(), kind)).collect()),
+        variables: placeholders.iter().map(|p| (p.clone(), kind)).collect(),
         allow_permutations: opts.permutations,
         implicit_identities: if opts.implicit_identities {
             placeholders.iter().cloned().collect()
         } else {
             HashSet::new()
         },
-        implicit_identities_all: false,
     };
-    let found = match_template_with_options(&tree, &pattern, &options).ok()??;
+    let found = match_template_with_options(&tree, &pattern, &options)?;
     // No match binds a variable `excludeMatches` names.
     let excluded: Vec<Expr> = match exclude {
         Some(Expr::Seq(_, xs)) => xs.clone(),
@@ -246,28 +245,6 @@ fn all_children<'a>(tree: &'a Value, out: &mut Vec<&'a Value>) {
     }
 }
 
-/// Collect the wildcard names of a pattern: every distinct string leaf in
-/// operand position (mirrors JS `variables_in(pattern)`, which drops
-/// operators and `apply` heads).
-fn pattern_variables(pattern: &Value, out: &mut HashSet<String>) {
-    match pattern {
-        Value::String(s) => {
-            out.insert(s.clone());
-        }
-        Value::Array(arr) => {
-            let is_apply = arr.first().and_then(Value::as_str) == Some("apply");
-            for (i, operand) in arr.iter().enumerate().skip(1) {
-                // The function name of an `apply` is not a variable.
-                if is_apply && i == 1 && operand.is_string() {
-                    continue;
-                }
-                pattern_variables(operand, out);
-            }
-        }
-        _ => {}
-    }
-}
-
 /// What a declared parameter is allowed to bind.
 ///
 /// The closed replacement for legacy's predicate-function and `RegExp`
@@ -284,35 +261,21 @@ pub(crate) enum VarKind {
     /// Must be a bare variable, i.e. a string leaf — DoenetML's
     /// `requireVariableMatches`. `x` qualifies; `x+x` does not.
     Variable,
-    /// Admits nothing: a parameter declared with an unusable condition (JS
-    /// `false`, an unknown kind string, or a deprecated `RegExp`/predicate). A
-    /// pattern that must bind it therefore cannot match, so `match` fails
-    /// gracefully (returns no match) rather than throwing — the legacy contract
-    /// tested by `invalid matching conditions fail gracefully`.
-    #[allow(dead_code)]
-    Nothing,
 }
 
 /// Options for [`match_template_with_options`].
 #[derive(Clone, Debug, Default)]
 pub(crate) struct MatchOptions {
-    /// Declared parameters and their kinds. `None` keeps the legacy default,
-    /// where *every* string leaf in the pattern is a wildcard. `Some(map)`
-    /// means only these names bind and every other leaf is a literal — so an
-    /// empty map declares no placeholders and only an exact match succeeds.
-    pub variables: Option<HashMap<String, VarKind>>,
+    /// Declared parameters and their kinds. Only these names bind and every
+    /// other leaf is a literal — so an empty map declares no placeholders and
+    /// only an exact match succeeds.
+    pub variables: HashMap<String, VarKind>,
     /// Match operands of `+` and `*` in any order.
     pub allow_permutations: bool,
     /// Parameters that may bind the operator's identity (`0` for `+`, `1` for
     /// `*`) when the tree has no operand for them, so `a x + b` matches `x`
     /// with `a = 1`, `b = 0`.
     pub implicit_identities: HashSet<String>,
-    /// Every parameter may take an identity — the legacy `true` spelling.
-    ///
-    /// Separate from stuffing all the names into `implicit_identities` because
-    /// in default mode the parameters are the *pattern's* string leaves, which
-    /// a caller cannot enumerate; only the matcher knows them.
-    pub implicit_identities_all: bool,
 }
 
 /// Everything the recursion needs: the declared wildcards, the two flags, and
@@ -321,7 +284,6 @@ struct Ctx {
     wildcards: HashMap<String, VarKind>,
     allow_permutations: bool,
     implicit_identities: HashSet<String>,
-    implicit_identities_all: bool,
     /// Steps left in this search, and whether one was ever refused.
     ///
     /// `Cell` rather than `&mut` because the recursion threads `&Ctx` through
@@ -337,9 +299,9 @@ impl Ctx {
         self.wildcards.get(name).copied()
     }
     /// Charge one step, or refuse once the budget is gone. A refusal unwinds
-    /// the whole search as "no match", and the `exhausted` flag is what turns
-    /// that into [`MatchBudgetExceeded`] at the entry point rather than a
-    /// silent — and wrong — "the tree did not match".
+    /// the whole search as "no match", and the `exhausted` flag is what makes
+    /// the entry point report no match even if a branch that spent nothing
+    /// would still have bound.
     fn spend(&self) -> bool {
         match self.budget.get() {
             0 => {
@@ -354,16 +316,9 @@ impl Ctx {
     }
     fn is_implicit(&self, pattern: &Value) -> bool {
         matches!(pattern, Value::String(s)
-            if (self.implicit_identities_all || self.implicit_identities.contains(s))
-                && self.wildcards.contains_key(s))
+            if self.implicit_identities.contains(s) && self.wildcards.contains_key(s))
     }
 }
-
-/// The search ran past [`MAX_MATCH_STEPS`], so no answer was reached. Distinct
-/// from `Ok(None)` — "the tree does not match" — because on a grading path the
-/// two must never be confused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct MatchBudgetExceeded;
 
 /// Ceiling on the steps (one per [`match_inner`] entry) that a single
 /// `match_template*` call may take.
@@ -419,24 +374,17 @@ fn orient_relations(v: &Value) -> Value {
 }
 
 /// `match_template` with the JS `match` options honored rather than dropped.
+/// None when the tree does not match, or when the search ran past
+/// [`MAX_MATCH_STEPS`] before reaching an answer.
 pub(crate) fn match_template_with_options(
     tree: &Value,
     pattern: &Value,
     opts: &MatchOptions,
-) -> Result<Option<Map<String, Value>>, MatchBudgetExceeded> {
-    let wildcards = match &opts.variables {
-        Some(declared) => declared.clone(),
-        None => {
-            let mut names = HashSet::new();
-            pattern_variables(pattern, &mut names);
-            names.into_iter().map(|n| (n, VarKind::Any)).collect()
-        }
-    };
+) -> Option<Map<String, Value>> {
     let ctx = Ctx {
-        wildcards,
+        wildcards: opts.variables.clone(),
         allow_permutations: opts.allow_permutations,
         implicit_identities: opts.implicit_identities.clone(),
-        implicit_identities_all: opts.implicit_identities_all,
         budget: Cell::new(MAX_MATCH_STEPS),
         exhausted: Cell::new(false),
     };
@@ -456,19 +404,14 @@ pub(crate) fn match_template_with_options(
         (tree, pattern)
     };
     let found = match_inner(tree, pattern, &ctx);
-    // A refused step unwinds as `None`, so an exhausted search is
-    // indistinguishable from a genuine non-match here — report it as neither.
-    if ctx.exhausted.get() {
-        return Err(MatchBudgetExceeded);
-    }
-    Ok(found)
+    // An exhausted search reached no answer, whatever it bound on the way.
+    found.filter(|_| !ctx.exhausted.get())
 }
 
 /// Does `tree` satisfy the declared kind for a parameter?
 fn kind_admits(kind: VarKind, tree: &Value) -> bool {
     match kind {
         VarKind::Any => true,
-        VarKind::Nothing => false,
         VarKind::Variable => tree.is_string(),
         // Mirrors DoenetML's `isNumericConstant(fromAst(m).evaluate_to_constant())`,
         // which is a *finiteness* test. `evaluate_to_constant` deliberately

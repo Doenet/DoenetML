@@ -7,7 +7,8 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::program::VecOp;
+use crate::limits::MAX_POINT_DIMS;
+use crate::program::{OpSpec, PairBy, VecOp};
 
 component! {
     /// `<vector tail="(1,2)" head="(3,4)"/>`, `<vector>(2,2)</vector>`: its
@@ -16,8 +17,9 @@ component! {
     /// elsewhere.
     tags: ["vector"],
     flags: [copyable, located],
-    // It shows as its displacement, rounded by its settings (ADR 0107).
-    text: Pair(x, y),
+    // It shows as its displacement, rounded by its settings (ADR 0107), as
+    // many coordinates as it has (#2989).
+    text: Coords(numDimensions, x, y, z),
     // `<vector extend="$r.direction"/>`: the value is its displacement
     // (ADR 0073).
     extend_value: Attr(displacement),
@@ -38,24 +40,50 @@ component! {
         // What a drag may move (ADR 0070): the whole vector, its head
         // alone and its tail alone, 0/1 cells, each end's as given, else
         // the vector's.
-        draggable: by_planner { rendered },
-        headDraggable: by_planner { rendered },
-        tailDraggable: by_planner { rendered },
+        draggable: by_planner { rendered, boolean },
+        headDraggable: by_planner { rendered, boolean },
+        tailDraggable: by_planner { rendered, boolean },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
+        // The third coordinates, the blank for a vector of fewer (#2989).
+        tailZ: by_planner { interactive, rendered },
+        headZ: by_planner { interactive, rendered },
+        z: by_planner { rendered },
+        // How many coordinates it has, 1 to 3, fixed at the load; the
+        // blank when its pieces disagree (#2989).
+        numDimensions: by_planner { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        addControls: echo_choice(&["displacement", "headandtail=headAndTail", "headonly=headOnly", "tailonly=tailOnly", "none", "true", "false"]),
+        displayWithAngleBrackets: echo("false"),
+        showCoordsWhenDragging: echo("true"),
+        controlOrder: echo("0"),
     }
     combined_props {
-        tail: [tailX, tailY],
-        head: [headX, headY],
-        displacement: [x, y],
+        // Each its first `numDimensions` (`TextKind::Coords`).
+        tail: [tailX, tailY, tailZ],
+        head: [headX, headY, headZ],
+        displacement: [x, y, z],
+        // The displacement's components, as a list (#2989).
+        xs: [x, y, z],
     }
     alternate_names {
         tailX1: tailX,
         tailX2: tailY,
+        tailX3: tailZ,
         headX1: headX,
         headX2: headY,
+        headX3: headZ,
         x1: x,
         x2: y,
+        x3: z,
     }
     // A point constrained to it is moved onto the segment from its tail
     // to its head (ADR 0080).
@@ -70,11 +98,15 @@ component! {
         // as the current core reads them (ADR 0080).
         x: Scalar,
         y: Scalar,
+        z: Scalar,
         xs: Scalars,
         draggable: Flag(true),
         headDraggable: OptFlag,
         tailDraggable: OptFlag,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { vectorClicked: super::point::nothing [Click], vectorFocused: super::point::nothing [Focus] }
     params {
         // The tail and displacement when not given: (0, 0) and (1, 0).
         TAILX, TAILY, DISPLACEMENTX, DISPLACEMENTY,
@@ -89,43 +121,201 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
-    let point = |p: Option<PointAttr>, a: Attr| -> Result<Option<[Wire; 2]>> {
+    // Each piece's coordinates as given, one to three of them (#2989).
+    let point = |p: Option<PointAttr>, a: Attr| -> Result<Option<Vec<Wire>>> {
         Ok(match p {
-            Some(p) => Some(Wire::point(&p.point()?, a, 0)),
+            Some(PointAttr::OtherDims(coords, _)) => {
+                Some(super::point::given_coords(coords, |j| {
+                    GivenId::Attr(a, j as u32)
+                }))
+            }
+            Some(p) => Some(Wire::point(&p.point()?, a, 0).into()),
             None => None,
         })
     };
-    // The displacement: `displacement`, else the `(a, b)` children, else
-    // `xs`, else `x` and `y`, a coordinate not given 0, as in the current
-    // core.
-    let displacement = match (attrs.displacement, &attrs.children) {
-        (Some(d), _) => Some(Wire::point(&d.point()?, attr::displacement, 0)),
-        // The `(a, b)` children, which a copy then shares.
-        (None, Some(nodes)) => {
-            let p = GivenPoint::Tuple(ctx.tuple(nodes)?);
-            Some(Wire::point_given(&p, |j| GivenId::Children(j as u32)))
+    // The displacement: `displacement`, else `xs`, else the content, which
+    // a copy then shares; `x`, `y` and `z` override each coordinate, as
+    // a point's do (VALUES-2.6, #3432); and how the message of a mismatch
+    // names it.
+    let names = [attr::x, attr::y, attr::z];
+    let coordinate_attrs = [attrs.x, attrs.y, attrs.z];
+    let written: Vec<&str> = ["`x`", "`y`", "`z`"]
+        .into_iter()
+        .zip(&coordinate_attrs)
+        .filter(|(_, a)| a.is_some())
+        .map(|(n, _)| n)
+        .collect();
+    let has_content =
+        attrs.children.as_ref().is_some_and(|n| !n.is_empty()) && !ctx.content_nodes().is_empty();
+    let (has_displacement, has_xs) = (attrs.displacement.is_some(), !attrs.xs.is_empty());
+    let (base, base_named) = if let Some(d) = attrs.displacement {
+        (
+            point(Some(d), attr::displacement)?,
+            Named::Attr("displacement"),
+        )
+    } else if has_xs {
+        let n = attrs.xs.len();
+        if n > MAX_POINT_DIMS {
+            return Err(Error::Unsupported(format!("a vector with {n} coordinates")));
         }
-        (None, None) if !attrs.xs.is_empty() => {
-            let [x, y] = <[Source; 2]>::try_from(attrs.xs).map_err(|xs| {
-                Error::Unsupported(format!("a vector with {} coordinates", xs.len()))
-            })?;
-            Some([
-                Wire::scalar(x, GivenId::Attr(attr::xs, 0)),
-                Wire::scalar(y, GivenId::Attr(attr::xs, 1)),
-            ])
+        (
+            Some(super::point::given_coords(attrs.xs, |j| {
+                GivenId::Attr(attr::xs, j as u32)
+            })),
+            Named::Attr("xs"),
+        )
+    } else if let Some(nodes) = &attrs.children {
+        let coords = ctx.coords(nodes)?;
+        (
+            Some(super::point::given_coords(coords, |j| {
+                GivenId::Children(j as u32)
+            })),
+            Named::Content,
+        )
+    } else {
+        (None, Named::Content)
+    };
+    // Content its attributes give every coordinate of isn't used: a
+    // warning at the vector (VALUES-2.6, `doenet-w0202`).
+    if has_content {
+        let content_dims = if !has_displacement && !has_xs {
+            base.as_ref().map_or(2, Vec::len)
+        } else {
+            2
+        };
+        let list = |names: &[&str]| match names {
+            [] => String::new(),
+            [one] => one.to_string(),
+            [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        };
+        let covered = ["`x`", "`y`", "`z`"][..content_dims.min(MAX_POINT_DIMS)].to_vec();
+        let unused = if has_displacement {
+            Some(("displacement", "`displacement` gives this `<vector>` its whole value, so its content isn't used. Remove the content or `displacement`.".to_string(), None))
+        } else if has_xs {
+            Some(("xs", "`xs` gives every coordinate of this `<vector>`, so its content isn't used. Remove the content or `xs`.".to_string(), None))
+        } else if coordinate_attrs[..content_dims.min(MAX_POINT_DIMS)]
+            .iter()
+            .all(Option::is_some)
+        {
+            let attributes = list(&covered);
+            Some((
+                "coordinates",
+                format!(
+                    "Every coordinate the content of this `<vector>` would give is given by {attributes}, so its content isn't used. Remove the content or {attributes}."
+                ),
+                Some(attributes),
+            ))
+        } else {
+            None
+        };
+        if let Some((reason, message, attributes)) = unused {
+            let mut args = vec![
+                ("componentType", "vector".to_string()),
+                ("reason", reason.to_string()),
+            ];
+            if let Some(attributes) = attributes {
+                args.push(("attributes", attributes));
+                args.push(("attributesCount", content_dims.to_string()));
+            }
+            ctx.warn_with("doenet-w0202", &message, &args);
         }
-        (None, None) if attrs.x.is_some() || attrs.y.is_some() => {
-            let coord = |a: Attr, s: Option<Source>| {
-                Wire::attr(a, s).unwrap_or_else(|| Wire::given_by(a, 0.0))
-            };
-            Some([coord(attr::x, attrs.x), coord(attr::y, attrs.y)])
+    }
+    let last_given = coordinate_attrs
+        .iter()
+        .rposition(Option::is_some)
+        .map_or(0, |j| j + 1);
+    let (displacement, displacement_named) = match base {
+        Some(b) => {
+            let n = b.len().max(last_given);
+            let mut b = b.into_iter();
+            let coords = coordinate_attrs
+                .into_iter()
+                .zip(names)
+                .take(n)
+                .map(|(s, a)| {
+                    let from_base = b.next();
+                    Wire::attr(a, s)
+                        .or(from_base)
+                        .unwrap_or_else(|| Wire::given_by(a, 0.0))
+                })
+                .collect();
+            (Some(coords), base_named)
         }
-        (None, None) => None,
+        None if last_given > 0 => {
+            let n = last_given.max(2);
+            let coords = coordinate_attrs
+                .into_iter()
+                .zip(names)
+                .take(n)
+                .map(|(s, a)| Wire::attr(a, s).unwrap_or_else(|| Wire::given_by(a, 0.0)))
+                .collect();
+            (Some(coords), Named::Coordinates)
+        }
+        None => (None, Named::Content),
+    };
+    let tail = point(attrs.tail, attr::tail)?;
+    let head = point(attrs.head, attr::head)?;
+    let len = |p: &Option<Vec<Wire>>| p.as_ref().map(Vec::len);
+    // Two pieces of different dimensions: no value, with a warning
+    // (`doenet-w0008`), the first named as written.
+    let mismatch = match (len(&displacement), len(&tail), len(&head)) {
+        (Some(d), Some(t), _) if d != t => Some((displacement_named, d, "tail", t)),
+        (Some(d), None, Some(h)) if d != h => Some((displacement_named, d, "head", h)),
+        (None, Some(t), Some(h)) if t != h => Some((Named::Attr("tail"), t, "head", h)),
+        _ => None,
+    };
+    let mut wiring = ElemWiring::of(ComponentType::Vector);
+    let draggable_flags = |wiring: &mut ElemWiring| {
+        let [draggable, head_draggable] = super::drag::flags(
+            attrs.draggable.clone(),
+            attr::draggable,
+            attrs.headDraggable.clone(),
+            attr::headDraggable,
+            at.draggable,
+        );
+        let tail_draggable = Wire::attr(attr::tailDraggable, attrs.tailDraggable.clone())
+            .unwrap_or(Wire::own(at.draggable));
+        let _ = wiring;
+        (draggable, head_draggable, tail_draggable)
+    };
+    if let Some((first, first_count, second, second_count)) = mismatch {
+        warn_mismatch(ctx, first, &written, first_count, second, second_count);
+        let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
+        wiring.set_planned(Planned {
+            tailX: Wire::missing(),
+            tailY: Wire::missing(),
+            headX: Wire::missing(),
+            headY: Wire::missing(),
+            x: Wire::missing(),
+            y: Wire::missing(),
+            magnitude: Wire::missing(),
+            draggable,
+            headDraggable: head_draggable,
+            tailDraggable: tail_draggable,
+            tailZ: Wire::missing(),
+            headZ: Wire::missing(),
+            z: Wire::missing(),
+            numDimensions: Wire::missing(),
+        });
+        return Ok(wiring);
+    }
+    let n = len(&displacement)
+        .or(len(&tail))
+        .or(len(&head))
+        .unwrap_or(2);
+    if n != 2 {
+        return plan_dims(ctx, wiring, n, tail, head, displacement, draggable_flags);
+    }
+    let two = |p: Option<Vec<Wire>>| {
+        p.map(|p| match <[Wire; 2]>::try_from(p) {
+            Ok(p) => p,
+            Err(_) => unreachable!("every piece of a vector of two has two"),
+        })
     };
     let given = PairGiven {
-        start: point(attrs.tail, attr::tail)?,
-        end: point(attrs.head, attr::head)?,
-        offset: displacement,
+        start: two(tail),
+        end: two(head),
+        offset: two(displacement),
         start_default: Wire::point_or_default(
             None,
             attr::tail,
@@ -139,16 +329,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ([param::DISPLACEMENTX, param::DISPLACEMENTY], [1.0, 0.0]),
         ),
     };
-    let mut wiring = ElemWiring::of(ComponentType::Vector);
     let [tx, ty, hx, hy, x, y] = plan_pair(
         ctx,
         &mut wiring,
         [at.tailX, at.tailY, at.headX, at.headY, at.x, at.y],
         given,
-        (
-            "doenet-w0007",
-            "Vector is prescribed by head, tail, and displacement.  Ignoring specified head.",
-        ),
+        OVERPRESCRIBED,
     );
     // The magnitude is a circle's radius about the tail through the head:
     // a request on it moves the head along the vector.
@@ -156,15 +342,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         VecOp::CircleCenterPoint,
         vec![at.tailX, at.tailY, at.headX, at.headY],
     );
-    let [draggable, head_draggable] = super::drag::flags(
-        attrs.draggable.clone(),
-        attr::draggable,
-        attrs.headDraggable,
-        attr::headDraggable,
-        at.draggable,
-    );
-    let tail_draggable =
-        Wire::attr(attr::tailDraggable, attrs.tailDraggable).unwrap_or(Wire::own(at.draggable));
+    let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
     wiring.set_planned(Planned {
         tailX: tx,
         tailY: ty,
@@ -176,6 +354,189 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         draggable,
         headDraggable: head_draggable,
         tailDraggable: tail_draggable,
+        // A vector of two coordinates (#2989).
+        tailZ: Wire::missing(),
+        headZ: Wire::missing(),
+        z: Wire::missing(),
+        numDimensions: Wire::constant(2.0),
+    });
+    Ok(wiring)
+}
+
+const OVERPRESCRIBED: (&str, &str) = (
+    "doenet-w0007",
+    "Vector is prescribed by head, tail, and displacement.  Ignoring specified head.",
+);
+
+/// How a mismatch's message names the displacement: as its attribute, as
+/// the content, or as the coordinate attributes written.
+#[derive(Clone, Copy)]
+enum Named {
+    Attr(&'static str),
+    Content,
+    Coordinates,
+}
+
+/// `doenet-w0008`: two pieces of the vector have different numbers of
+/// coordinates, the first named as written; with coordinate attributes
+/// that give fewer than the second, the ones to add (#2737).
+fn warn_mismatch(
+    ctx: &mut PlanCtx<'_, '_>,
+    first: Named,
+    written: &[&str],
+    first_count: usize,
+    second: &str,
+    second_count: usize,
+) {
+    let list = |names: &[&str]| match names {
+        [] => String::new(),
+        [one] => one.to_string(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    };
+    let (first_name, first_names) = match first {
+        Named::Attr(a) => (format!("`{a}`"), 1),
+        Named::Content => ("content".to_string(), 1),
+        Named::Coordinates => (list(written), written.len()),
+    };
+    let (mut add, mut remove) = ("none".to_string(), "none".to_string());
+    if let Named::Coordinates = first {
+        if first_count < second_count && second_count <= MAX_POINT_DIMS {
+            let missing: Vec<&str> = ["`x`", "`y`", "`z`"][first_count..second_count]
+                .iter()
+                .copied()
+                .filter(|n| !written.contains(n))
+                .collect();
+            add = list(&missing);
+        } else if second_count < 2 {
+            remove = first_name.clone();
+        }
+    }
+    let shown_first = match first {
+        Named::Content => format!(
+            "The content of this `<vector>` gives it {first_count} coordinate{}",
+            if first_count == 1 { "" } else { "s" }
+        ),
+        _ => format!(
+            "{first_name} give{} this `<vector>` {first_count} coordinate{}",
+            if first_names == 1 { "s" } else { "" },
+            if first_count == 1 { "" } else { "s" }
+        ),
+    };
+    let fix = if remove != "none" {
+        format!("Give its `{second}` {first_count} coordinates, or remove {remove}.")
+    } else if add != "none" {
+        format!("Write {add} too, so that both have {second_count}.")
+    } else {
+        "Give them the same number of coordinates.".to_string()
+    };
+    let message = format!(
+        "{shown_first}, and its `{second}` has {second_count}, so the vector has no value. {fix}"
+    );
+    let first_arg = match first {
+        Named::Content => "content".to_string(),
+        _ => first_name,
+    };
+    ctx.warn_with(
+        "doenet-w0008",
+        &message,
+        &[
+            ("first", first_arg),
+            ("firstNames", first_names.to_string()),
+            ("firstCount", first_count.to_string()),
+            ("second", second.to_string()),
+            ("secondCount", second_count.to_string()),
+            ("add", add),
+            ("remove", remove),
+        ],
+    );
+}
+
+/// Plans a vector of `n` coordinates, one or three (#2989), as `plan_pair`
+/// plans one of two: its tail and head one `Pair` instruction of `n`
+/// coordinates, hidden, which the public coordinates alias.
+fn plan_dims(
+    ctx: &mut PlanCtx<'_, '_>,
+    mut wiring: ElemWiring,
+    n: usize,
+    tail: Option<Vec<Wire>>,
+    head: Option<Vec<Wire>>,
+    displacement: Option<Vec<Wire>>,
+    draggable_flags: impl Fn(&mut ElemWiring) -> (Wire, Wire, Wire),
+) -> Result<ElemWiring> {
+    let at = Props::PORTS;
+    let tail_ports = [at.tailX, at.tailY, at.tailZ];
+    let head_ports = [at.headX, at.headY, at.headZ];
+    let offset_ports = [at.x, at.y, at.z];
+    let default = |param: Param, v: &[f64]| -> Vec<Wire> {
+        (0..n)
+            .map(|j| {
+                Wire::given(
+                    GivenId::ParamAt(param, j as u32),
+                    v.get(j).copied().unwrap_or(0.0),
+                )
+            })
+            .collect()
+    };
+    let start_default = default(param::TAILX, &[0.0]);
+    let offset_default = default(param::DISPLACEMENTX, &[1.0]);
+    let dim = crate::limits::byte(n);
+    let pair = |wiring: &mut ElemWiring, p: Vec<Wire>, by: PairBy| -> Vec<Wire> {
+        let mut args: Vec<Port> = p.into_iter().map(|w| wiring.hidden_wire(w)).collect();
+        args.extend_from_slice(&offset_ports[..n]);
+        wiring
+            .hidden_vector(VecOp::Pair { by, dim }, args)
+            .into_iter()
+            .map(Wire::own)
+            .collect()
+    };
+    let (points, offset) = match (displacement, tail, head) {
+        (Some(o), Some(s), end) => {
+            if end.is_some() {
+                let _ = ctx.warn(OVERPRESCRIBED.0, OVERPRESCRIBED.1);
+            }
+            (pair(&mut wiring, s, PairBy::Offset), o)
+        }
+        (Some(o), None, Some(e)) => (pair(&mut wiring, e, PairBy::Back), o),
+        (Some(o), None, None) => (pair(&mut wiring, start_default, PairBy::Offset), o),
+        // Both points are what was given; the offset is their difference,
+        // and a request on it moves the end.
+        (None, s, Some(e)) => {
+            let mut points = s.unwrap_or(start_default);
+            points.extend(e);
+            let offset = (0..n)
+                .map(|j| Wire::computed(OpSpec::Sub, vec![head_ports[j], tail_ports[j]]))
+                .collect();
+            (points, offset)
+        }
+        (None, s, None) => (
+            pair(&mut wiring, s.unwrap_or(start_default), PairBy::Offset),
+            offset_default,
+        ),
+    };
+    let coords = |from: &[Wire]| -> [Wire; 3] {
+        std::array::from_fn(|j| from.get(j).cloned().unwrap_or_else(Wire::missing))
+    };
+    let [tx, ty, tz] = coords(&points[..n]);
+    let [hx, hy, hz] = coords(&points[n..]);
+    let [x, y, z] = coords(&offset);
+    let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
+    wiring.set_planned(Planned {
+        tailX: tx,
+        tailY: ty,
+        headX: hx,
+        headY: hy,
+        x,
+        y,
+        // The length of a vector of other than two coordinates is not
+        // computed yet.
+        magnitude: Wire::missing(),
+        draggable,
+        headDraggable: head_draggable,
+        tailDraggable: tail_draggable,
+        tailZ: tz,
+        headZ: hz,
+        z,
+        numDimensions: Wire::constant(n as f64),
     });
     Ok(wiring)
 }

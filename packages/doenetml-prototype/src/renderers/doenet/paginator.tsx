@@ -1,14 +1,11 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import {
     BasicComponent,
     BasicComponentWithPassthroughChildren,
 } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
-
-import "./_button.css";
-import "./paginator.css";
+import { Button as UiButton } from "@doenet/ui-components";
+import { useContentT } from "../../i18n";
+import { useCoreAction } from "./_core-action";
 
 type PaginatorData = {
     props: {
@@ -30,11 +27,7 @@ export const Paginator: BasicComponentWithPassthroughChildren<
     const pages = React.Children.toArray(children).filter(
         (child) => typeof child !== "string",
     );
-    return (
-        <div className="paginator" id={htmlId}>
-            {pages}
-        </div>
-    );
+    return <div id={htmlId}>{pages}</div>;
 };
 
 type PaginatorControlsData = {
@@ -58,7 +51,11 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
+    // The document's words, as the core would write them: the labels are
+    // the author's, in the document's language (`paginator-*` in the
+    // `content` catalogs), so the words around them are too.
+    const t = useContentT();
+    const send = useCoreAction(node.name, node.data.id);
     const {
         currentPage,
         numPages,
@@ -70,40 +67,49 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
 
     const setPage = React.useCallback(
         (number: number) => {
-            const action: Action = {
-                component: node.name,
-                componentIdx: node.data.id,
-                actionName: "setPage",
-                args: { number },
-            };
-            dispatch(coreActions.dispatchAction(action));
+            send("setPage", { number });
         },
-        [dispatch, node.name, node.data.id],
+        [send],
     );
 
+    // The current viewer's markup: each button the shared `Button` of
+    // `@doenet/ui-components` in an inline-block, and the status between
+    // them as text.
+    const buttonBox: React.CSSProperties = {
+        display: "inline-block",
+        margin: "12px 0",
+    };
     return (
-        <div className="paginator-controls" id={htmlId}>
-            <button
-                type="button"
-                className="button action-button"
-                id={htmlId ? `${htmlId}_previous` : undefined}
-                disabled={disabled || !(currentPage > 1)}
-                onClick={() => setPage(currentPage - 1)}
-            >
-                {previousLabel ?? "Previous"}
-            </button>{" "}
-            <span className="paginator-status">
-                {`${pageLabel ?? "Page"} ${currentPage} of ${numPages}`}
-            </span>{" "}
-            <button
-                type="button"
-                className="button action-button"
-                id={htmlId ? `${htmlId}_next` : undefined}
-                disabled={disabled || !(currentPage < numPages)}
-                onClick={() => setPage(currentPage + 1)}
-            >
-                {nextLabel ?? "Next"}
-            </button>
+        <div id={htmlId}>
+            <div style={buttonBox}>
+                <UiButton
+                    id={htmlId ? `${htmlId}_previous` : undefined}
+                    onClick={() => setPage(currentPage - 1)}
+                    disabled={disabled || !(currentPage > 1)}
+                    value={
+                        previousLabel ??
+                        t("paginator-previous", undefined, "Previous")
+                    }
+                />
+            </div>
+            {` ${t(
+                "paginator-page-status",
+                {
+                    pageLabel:
+                        pageLabel ?? t("paginator-page", undefined, "Page"),
+                    currentPage,
+                    numPages,
+                },
+                `${pageLabel ?? "Page"} ${currentPage} of ${numPages}`,
+            )} `}
+            <div style={buttonBox}>
+                <UiButton
+                    id={htmlId ? `${htmlId}_next` : undefined}
+                    onClick={() => setPage(currentPage + 1)}
+                    disabled={disabled || !(currentPage < numPages)}
+                    value={nextLabel ?? t("paginator-next", undefined, "Next")}
+                />
+            </div>
         </div>
     );
 };

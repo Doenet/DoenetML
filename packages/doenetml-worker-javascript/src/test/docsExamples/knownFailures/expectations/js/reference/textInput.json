@@ -1,0 +1,7 @@
+{
+    "reference/textInput.mdx#08213df71f": {
+        "ref": "#4006",
+        "reason": "a size property is a <componentSize>, which shows nothing and has no text value",
+        "fails": ["after the load: $ti.width is"]
+    }
+}

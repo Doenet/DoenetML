@@ -628,16 +628,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [hello] hello" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on a <textInput> is an unsupported attribute: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
-            - 'after step 1 (editText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
 ```
 
 ```yaml case

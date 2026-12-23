@@ -1,10 +1,8 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action, PointPropsInGraph } from "@doenet/doenetml-worker";
+import { PointPropsInGraph } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { numberFromSerializedAst } from "../../utils/math/math-expression-utils";
 import {
     finite,
@@ -12,10 +10,19 @@ import {
     setCoords,
     setFixed,
     useGraphObjects,
+    sendClicked,
 } from "./jsxgraph/use-graph-objects";
 import { look, POINT_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import type { StyleProps } from "./jsxgraph/style";
+import {
+    clampToBoard,
+    isOff,
+    placeOnBoard,
+    type Sides,
+    useRedrawOnBoxChange,
+} from "./jsxgraph/off-graph";
+import { useCoreAction } from "./_core-action";
 
 type PointData = {
     props: GraphLabelProps &
@@ -27,20 +34,32 @@ type PointData = {
             switchable?: boolean;
             /** False when a drag may not move it (ADR 0070). */
             draggable?: boolean;
+            /** Off the board, drawn nowhere rather than at its edge. */
+            hideOffGraphIndicator?: boolean;
         };
 };
 
-/** A point. Dragging it moves it; clicking a `switchable` one switches
- * whether it is `open`, which is drawn hollow. */
+/** A point. Dragging it moves it, kept just inside the board; clicking a
+ * `switchable` one switches whether it is `open`, which is drawn hollow.
+ * Off the board it is drawn at the edge as a triangle pointing the way it
+ * went (#2921), as in `DoenetViewer`. */
 export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("point", node.data.id);
     const id = node.data.id;
     // Read when the point is clicked, after the props it was made with.
     const latest = React.useRef(node.data.props);
     latest.current = node.data.props;
+    // The edges of the board the point was last drawn off.
+    const drawnSides = React.useRef<Sides>([0, 0]);
+    // Drawn again when a pan or zoom moves the board's edges past it.
+    useRedrawOnBoxChange(board, (board) => {
+        const { sides } = place(latest.current, board);
+        return isOff(sides) || isOff(drawnSides.current);
+    });
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ x, y }) => x != null && y != null,
         create: (board, _props, resync) => {
             const point: JSG.Point = board.create(
@@ -49,31 +68,23 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
                 look.point(),
             );
             point.on("drag", () => {
-                const action: Action = {
-                    component: "point",
-                    actionName: "move",
-                    componentIdx: id,
-                    args: { x: point.X(), y: point.Y() },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                const [x, y] = clampToBoard(point.X(), point.Y(), board);
+                if (x !== point.X() || y !== point.Y()) setCoords(point, x, y);
+                send("move", { x, y });
             });
             point.on("up", resync);
             onClick(point, () => {
                 if (!latest.current.switchable) {
                     return;
                 }
-                const action: Action = {
-                    component: "point",
-                    actionName: "switchPoint",
-                    componentIdx: id,
-                    args: {},
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send("switchPoint");
             });
+            sendClicked(point, send, "pointClicked");
             return {
                 objects: [point],
                 point,
                 wasOffGraph: false,
+                sides: [0, 0] as Sides,
                 open: false,
                 filled: {
                     fillColor: point.getAttribute("fillColor"),
@@ -92,8 +103,10 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
                 point.setAttribute(open ? look.hollow() : made.filled);
                 made.open = open;
             }
-            const x = numberFromSerializedAst(props.x.math_object);
-            const y = numberFromSerializedAst(props.y.math_object);
+            const placed = place(props, point.board);
+            const { x, y } = placed;
+            made.sides = placed.sides;
+            drawnSides.current = placed.sides;
             if (point.hasLabel) {
                 // Move the label with the point
                 point.label!.needsUpdate = true;
@@ -107,11 +120,31 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
             }
             made.wasOffGraph = !finite(x, y);
         },
-        style: ({ point }, props) =>
-            props.selectedStyle
-                ? { marker: point, open: props.open, drag: [point] }
-                : { drag: [point] },
+        style: ({ point, sides }, props) => ({
+            marker: point,
+            open: props.selectedStyle ? props.open : undefined,
+            offSides: sides,
+            drag: [point],
+        }),
         label: { of: (made) => made.point, kind: "point", color: POINT_COLOR },
     });
     return null;
 };
+
+/** The point's coordinates, as numbers (NaN where one is not). */
+function coordsOf(props: PointData["props"]): [number, number] {
+    return [
+        numberFromSerializedAst(props.x.math_object),
+        numberFromSerializedAst(props.y.math_object),
+    ];
+}
+
+/** Where the point is drawn: at its coordinates, or, off the board, at its
+ * edge unless `hideOffGraphIndicator`. */
+function place(props: PointData["props"], board: JSG.Board) {
+    const [x, y] = coordsOf(props);
+    if (props.hideOffGraphIndicator) {
+        return { x, y, sides: [0, 0] as Sides };
+    }
+    return placeOnBoard(x, y, board);
+}

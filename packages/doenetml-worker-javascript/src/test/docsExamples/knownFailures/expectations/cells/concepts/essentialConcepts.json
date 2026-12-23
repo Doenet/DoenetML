@@ -1,0 +1,24 @@
+{
+    "concepts/essentialConcepts.mdx#20338cbf15": {
+        "ref": "#2995",
+        "reason": "expanded, width and height are unsupported attributes: error boxes beside the input, and no size is sent",
+        "fails": [
+            "after the load: renders essay: width is not sent",
+            "after the load: renders essay: height is not sent"
+        ]
+    },
+    "concepts/essentialConcepts.mdx#7c5aae89a4": {
+        "ref": "#2995",
+        "reason": "a size written with a reference is doenet-e0090 (sizes are read at load) and boxes the input; an unreadable size on an extend takes the default, not its source's",
+        "fails": [
+            "renders cp: width",
+            "renders q: it is not drawn",
+            "renders t: it is not drawn",
+            "renders r: it is not drawn",
+            "unexpected error doenet-e0090 at",
+            "no warning at \"width=\\\"$m\\\"\"",
+            "no warning at \"width=\\\"$s\\\"\"",
+            "no info at \"width=\\\"$w px\\\"\""
+        ]
+    }
+}

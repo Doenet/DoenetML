@@ -19,6 +19,7 @@ const CELLS_CORE = path.resolve(__dirname, "../../cells-core");
 const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     point: {
         move: [{ x: 2, y: 3 }],
+        movePoint: [{ x: 1, y: 2, pointRole: "point" }],
         pointClicked: [{}],
         pointFocused: [{}],
     },
@@ -39,6 +40,10 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { point1coords: [1, 1], point2coords: [2, 3] },
             { point2coords: [4, 4] },
         ],
+        moveLineSegmentSinglePoint: [
+            { x: 1, y: 2, pointRole: "endpoint1" },
+            { x: 3, y: 4, pointRole: "endpoint2" },
+        ],
     },
     circle: { moveCircle: [{ center: [1, 1] }] },
     polyline: {
@@ -54,6 +59,7 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { pointCoords: { 1: [3, 1] } },
         ],
         reflectPolygon: [{}],
+        movePolygonCenter: [{ center: [1, 1] }],
     },
     slider: { changeValue: [{ value: 4 }] },
     numberInput: { updateValue: [{ value: 3 }] },
@@ -64,6 +70,16 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     hint: { toggle: [{ open: true }], revealHint: [{}], closeHint: [{}] },
     answer: { submitAnswer: [{}] },
     triggerSet: { triggerActions: [{}] },
+    video: {
+        recordVideoReady: [{ duration: 60 }],
+        recordVideoStarted: [{ beginTime: 0, duration: 60, rate: 1 }],
+        recordVideoWatched: [{ beginTime: 0, endTime: 10, duration: 60 }],
+        recordVideoPaused: [{ endTime: 10, duration: 60 }],
+        recordVideoSkipped: [{ beginTime: 10, endTime: 30, duration: 60 }],
+        recordVideoCompleted: [{ duration: 60 }],
+        recordVideoSourceChanged: [{}],
+        setTime: [{ time: 5 }],
+    },
     solution: { revealSolution: [{}], closeSolution: [{}] },
     // A click or a focus (ADR 0092).
     text: { textClicked: [{}], textFocused: [{}] },
@@ -86,18 +102,29 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { headcoords: [4, 4] },
             { tailcoords: [0, 1] },
         ],
+        moveVectorSinglePoint: [
+            { x: 2, y: 2, pointRole: "head" },
+            { x: 0, y: 0, pointRole: "tail" },
+            { x: 1, y: 1, pointRole: "displacement" },
+        ],
     },
     rectangle: {
         movePolygon: [
             { pointCoords: { 0: [1, 1], 1: [2, 1], 2: [2, 2], 3: [1, 2] } },
             { pointCoords: { 1: [3, 1] } },
         ],
+        movePolygonCenter: [{ center: [1, 1] }],
+        moveRectangleCenter: [{ center: [2, 2] }],
+        changeWidth: [{ width: 3 }],
+        changeHeight: [{ height: 1 }],
     },
     regularPolygon: {
         movePolygon: [
             { pointCoords: { 0: [1, 1], 1: [2, 1], 2: [1, 2] } },
             { pointCoords: { 1: [3, 1] } },
         ],
+        movePolygonCenter: [{ center: [1, 1] }],
+        changeRadius: [{ radius: 2 }],
     },
     triangle: {
         movePolygon: [
@@ -105,6 +132,8 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { pointCoords: { 1: [3, 1] } },
         ],
         reflectPolygon: [{}],
+        movePolygonCenter: [{ center: [1, 1] }],
+        moveTriangleCenter: [{ center: [0, 0] }],
     },
     bestFitLine: {
         moveLine: [{ point1coords: [1, 1], point2coords: [2, 3] }],
@@ -118,7 +147,10 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     callAction: { callAction: [{}] },
     updateValue: { updateValue: [{}] },
     _fractionInputComponent: { updateValue: [{ text: "3" }] },
-    _matrixComponentInput: { updateValue: [{ text: "3" }] },
+    _matrixComponentInput: {
+        updateValue: [{ text: "3" }, {}],
+        updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
+    },
     matrixInput: {
         updateNumRows: [{ numRows: 2 }],
         updateNumColumns: [{ numColumns: 3 }],
@@ -180,6 +212,14 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { order: [], indents: [] },
         ],
     },
+    matching: {
+        setMatch: [
+            { premiseSlot: 1, responseSlot: 2, matched: true },
+            { premiseSlot: 1, responseSlot: 2, matched: false },
+        ],
+        clearMatches: [{}],
+        submitAnswer: [{}],
+    },
     // structure viewer group
     paginator: { setPage: [{ number: 2 }] },
     paginatorControls: { setPage: [{ number: 1 }] },
@@ -210,6 +250,31 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
         selectBox: [{ index: 1 }, { index: 0 }],
     },
 };
+
+// A graph object's click and focus take no arguments (#3346).
+for (const [type, name] of [
+    ["line", "line"],
+    ["lineSegment", "lineSegment"],
+    ["ray", "ray"],
+    ["vector", "vector"],
+    ["circle", "circle"],
+    ["polygon", "polygon"],
+    ["triangle", "polygon"],
+    ["rectangle", "polygon"],
+    ["regularPolygon", "polygon"],
+    ["polyline", "polyline"],
+    ["curve", "curve"],
+    ["endpoint", "point"],
+    ["equilibriumPoint", "point"],
+    ["bestFitLine", "line"],
+    ["equilibriumLine", "line"],
+]) {
+    ARGS[type] = {
+        ...ARGS[type],
+        [`${name}Clicked`]: [{}],
+        [`${name}Focused`]: [{}],
+    };
+}
 
 /** A document with an element of every interactive kind (the removed cells
  * viewer's `interactive.test.tsx` document). */
@@ -272,6 +337,7 @@ const DOC = `
 <proof><p>reason</p></proof>
 <boolean name="k"/>
 <triggerSet name="t"><label>Go</label><updateValue target="$k" newValue="true"/></triggerSet>
+<video name="vid" youtube="tJ4ypc5L6uU"/>
 <answer name="a">2x</answer>
 <callAction name="ca" target="$a" actionName="submitAnswer"><label>Check</label></callAction>
 <number name="clicks">0</number><number name="clicks1">$clicks + 1</number>
@@ -301,6 +367,7 @@ const DOC = `
   <problem><statement>2+1</statement><answer>3</answer></problem>
   <problem isDistractor><statement>2+2</statement><answer>5</answer></problem>
 </pretzel>
+<matching name="mtc"><match><premise>A</premise><response>1</response></match><match><premise>B</premise><response>2</response></match></matching>
 <parsons name="prs"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>
 <paginatorControls name="pc" paginator="$pgn"/>
 <paginator name="pgn"><p>page one</p><p>page two</p></paginator>

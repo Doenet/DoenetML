@@ -1,0 +1,78 @@
+/* The current viewer's `utils/Description.css`, unchanged. */
+.description summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+/*
+ * Both description surfaces paint the canvas color rather than a surface of
+ * their own. Style-definition contrast is checked statically against the canvas
+ * (see `styleContrastAccessibility.ts`), so authored colors only carry their
+ * WCAG AA guarantee onto a background the check actually knows about. Borders
+ * and shadows, which no text sits on, still carry the raised-panel look.
+ */
+.description[open] {
+    background-color: var(--canvas);
+    color: var(--canvasText);
+}
+.description .details-content {
+    background-color: var(--canvas);
+    color: var(--canvasText);
+    border: 1px solid var(--panelBorder);
+    border-radius: var(--mainBorderRadius);
+    padding: 10px;
+}
+
+.description-popover-button {
+    background-color: var(--canvas);
+    color: var(--canvasText);
+    border: none;
+    padding: 0 4px 0 0;
+    cursor: pointer;
+}
+
+.description-popover {
+    z-index: 100;
+    display: flex;
+    max-width: min(calc(100vw - 16px), 320px);
+    flex-direction: column;
+    gap: 1rem;
+    border-radius: 0.5rem;
+    border-width: 1px;
+    border-style: solid;
+    border-color: var(--panelBorder);
+    background-color: var(--canvas);
+    padding: 1rem;
+    color: var(--canvasText);
+    box-shadow:
+        0 10px 15px -3px rgb(0 0 0 / 0.1),
+        0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+
+.description-popover:focus-visible,
+.description-popover[data-focus-visible] {
+    outline: 2px solid hsl(204 100% 40%);
+    outline-offset: 2px;
+}
+
+.description-popover:where([data-theme="dark"], [data-theme="dark"] *) {
+    box-shadow:
+        0 10px 15px -3px rgb(0 0 0 / 0.25),
+        0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+
+.description-popover .arrow > svg {
+    fill: var(--canvas);
+    stroke: var(--panelBorder);
+}
+
+/*
+ * Links in description content, both the attribution's author, subject, and
+ * license anchors and any authored `<ref>`. Without this the generated anchors
+ * fall through to the user agent's `#0000EE` (and `#551A8B` once visited),
+ * neither of which changes with the theme.
+ */
+.description .details-content a,
+.description-popover a {
+    color: var(--linkText);
+}

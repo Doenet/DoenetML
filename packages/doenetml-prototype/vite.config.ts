@@ -23,6 +23,11 @@ const require = createRequire(import.meta.url);
 // side, where the sibling that ends up carrying the copies is
 // `doenet-standalone.js`; standalone does not consume this package.)
 //
+// `@doenet/i18n` is external for its own reason: a page must hold one copy
+// of it, or the catalogs its loaders install are not the ones the viewers
+// read (`npm run check:i18n-instances`). Its consumer's bundle resolves the
+// one `@doenet/doenetml` resolves.
+//
 // `@doenet/doenetml` is the legacy editor that `DoenetEditor`
 // (`src/doenet-editor.tsx`) mounts around `DoenetML` (#3967). Bundling it
 // would put a second copy of the editor, CodeMirror and the JavaScript
@@ -33,6 +38,7 @@ const EXTERNAL_DEPS = [
     "react",
     "react-dom",
     "math-expressions",
+    "@doenet/i18n",
     "@doenet/doenetml",
 ];
 
@@ -96,7 +102,14 @@ export default defineConfig({
                 },
             ],
         }),
-        dts({ rollupTypes: true }),
+        dts({
+            rollupTypes: true,
+            // The `@doenet/*` packages stay package names in the
+            // declarations, as in `packages/doenetml/vite.config.ts`: as
+            // relative paths into this repository the rollup could not
+            // resolve them (`dist/codemirror.d.ts`).
+            pathsToAliases: false,
+        }),
         visualizer() as PluginOption,
         suppressLogPlugin(),
     ],
@@ -113,6 +126,12 @@ export default defineConfig({
             entry: {
                 index: "./src/index.ts",
                 "doenetml-inline-worker": "./src/index-inline-worker.ts",
+                // The other entries `@doenet/doenetml` has, by its names, so
+                // that this package can take its place (docs/switch-plan.md).
+                "doenetml-external-worker": "./src/index-external-worker.ts",
+                codemirror: "./src/codemirror.ts",
+                i18n: "./src/i18n-entry.ts",
+                "source-navigation": "./src/source-navigation-entry.ts",
             },
             formats: ["es"],
             cssFileName: "style",

@@ -83,6 +83,28 @@ pub(crate) enum Step {
     Nothing,
 }
 
+impl Step {
+    /// The step read from `by` templates further down: each iteration's
+    /// position it names is that many levels further up.
+    pub(crate) fn shifted(&self, by: u32) -> Step {
+        let shift = |ix: &IndexPlan| IndexPlan {
+            terms: ix
+                .terms
+                .iter()
+                .map(|t| match *t {
+                    IndexTerm::Iter(k) => IndexTerm::Iter(k + by),
+                    ref other => other.clone(),
+                })
+                .collect(),
+        };
+        match self {
+            Step::Iter(ix) => Step::Iter(shift(ix)),
+            Step::Item(c, ix) => Step::Item(*c, shift(ix)),
+            other => other.clone(),
+        }
+    }
+}
+
 /// One term of an index: a constant, an iteration's position, or a cell's
 /// value.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -180,6 +202,24 @@ pub(crate) struct RefPlan {
 }
 
 impl RefPlan {
+    /// A plan the compile makes itself, from no macro: `steps` from `hops`
+    /// templates up, ending on `prop`, shown as `display` in an error.
+    pub(crate) fn made(
+        hops: u32,
+        steps: Vec<Step>,
+        prop: Option<RefProp>,
+        display: RefDisplay,
+    ) -> Self {
+        RefPlan {
+            hops,
+            steps,
+            prop,
+            entries: Vec::new(),
+            display,
+            node: NodeId::NONE,
+        }
+    }
+
     /// Whether the plan names nothing (an unknown name or prop, ADR
     /// 0046): an `extend` of it extends nothing (ADR 0073).
     pub(crate) fn names_nothing(&self) -> bool {
@@ -235,7 +275,23 @@ impl RefProp {
     /// Whether it is two cells that are a point (a circle's `center`, a
     /// segment's `midpoint`).
     pub(crate) fn is_pair(&self) -> bool {
-        matches!(self.sel, crate::components::PropSel::Parts { .. }) && self.sel.parts().len() == 2
+        matches!(
+            self.sel,
+            crate::components::PropSel::Parts { list: false, .. }
+        ) && (self.sel.parts().len() == 2 || self.is_coords())
+    }
+
+    /// Whether it is a point's or a vector's coordinates, a part for each
+    /// of up to three (#2989): as many cells as it has.
+    pub(crate) fn is_coords(&self) -> bool {
+        matches!(
+            self.sel,
+            crate::components::PropSel::Parts { list: false, .. }
+        ) && self.sel.parts().len() == crate::limits::MAX_POINT_DIMS
+            && matches!(
+                self.of.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            )
     }
 
     /// Whether this is the table prop `name` (`value`, `expr`): for the

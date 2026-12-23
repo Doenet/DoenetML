@@ -66,6 +66,8 @@ component! {
         maxMarks: by_planner { rendered },
         // A vector field's: every arrow drawn the same length.
         normalize: by_planner { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     // Its style overrides, over its style's (ADR 0084).
     presentation { lineStyle, lineWidth }

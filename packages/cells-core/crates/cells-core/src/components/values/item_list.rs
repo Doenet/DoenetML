@@ -16,6 +16,10 @@ component! {
     roles: [ItemList],
     props {
         numItems: by_planner,
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        rendered: echo("true"),
     }
     presentation { asList }
     planner: Plan(plan),

@@ -36,7 +36,6 @@
 /// See the module documentation.
 macro_rules! scalar_ops {
     (@cell $x:ident) => { CellIdx };
-    (@zero $x:ident) => { CellIdx::new(0) };
     // The inverse's body, and its kind.
     (@inverse drops $desired:ident) => { None };
     (@inverse $kind:ident $desired:ident |$d:ident| $inv:expr) => {{
@@ -157,17 +156,6 @@ macro_rules! scalar_ops {
                 }
             }
 
-            /// A scalar operator with its inputs left out: what it computes,
-            /// whatever cells it reads. None for a vector or symbolic one,
-            /// which says what it computes through the program's tables.
-            #[allow(unused_variables)]
-            pub fn unbound(&self) -> Option<Op> {
-                match *self {
-                    $(Op::$name($($in),+) => Some(Op::$name($(scalar_ops!(@zero $in)),+)),)*
-                    Op::Sym(..) | Op::Vec(..) => None,
-                }
-            }
-
             /// A scalar operator's input cells without allocating: the first
             /// `n` of the array.
             #[inline(always)]
@@ -249,3 +237,21 @@ macro_rules! scalar_ops {
     };
 }
 pub(super) use scalar_ops;
+
+use super::OpSpec;
+
+impl OpSpec {
+    /// The operator computing the same value with its two inputs swapped,
+    /// for the binary operators whose inverse writes their first input
+    /// (the orientation of `build/orient.rs` and the template graph's).
+    pub(crate) fn swapped(self) -> Option<OpSpec> {
+        Some(match self {
+            OpSpec::Add | OpSpec::Mul | OpSpec::Min | OpSpec::Max => self,
+            OpSpec::Sub => OpSpec::RSub,
+            OpSpec::RSub => OpSpec::Sub,
+            OpSpec::Div => OpSpec::RDiv,
+            OpSpec::RDiv => OpSpec::Div,
+            _ => return None,
+        })
+    }
+}

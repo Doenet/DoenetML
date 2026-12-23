@@ -91,7 +91,7 @@ expect:
 - It checks only what the page says. An example the page says nothing particular about needs
   none: it is still loaded on both cores, and fails on an error.
 - A core's known failures of an expectation are listed in the docs-example runner,
-  `packages/doenetml-worker-javascript/src/test/docsExamples/knownFailures/expectations.ts`, with
+  `packages/doenetml-worker-javascript/src/test/docsExamples/knownFailures/expectations/<core>/<page>.json`, with
   the issue and a reason, not on the page: a fix in a core doesn't change a docs page, and a
   reader of the MDX doesn't see failing or edge cases as patterns.
 - An animated example is checked at its first state, and after a `wait` step that lets its

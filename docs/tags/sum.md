@@ -27,12 +27,6 @@ as a number where one is read: in an attribute, a `<number>` or a comparison.
 name: numbers give a number, shown with the default rounding
 doenetML: <p><sum>1 2 3</sum> <sum>0.1 0.2</sum> <sum forceNumeric>1/2 1/3</sum> <sum>5</sum></p>
 expect: { shows: "6 0.3 0.833 5" }
-expectedFailures:
-    cells:
-        ref: "#4233"
-        reason: "every digit is shown, not the default rounding"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -92,16 +86,9 @@ expect:
 expectedFailures:
     js:
         ref: "#4235"
-        reason: "no warning, and a blank, not 0"
+        reason: "a blank, not 0"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<sum/>"'
-    cells:
-        ref: "#4235"
-        reason: "NaN, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<sum/>"'
 ```
 
 ```yaml case

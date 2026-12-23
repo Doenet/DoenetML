@@ -8,16 +8,17 @@
     "steps": [
         {
             "action": "movePoint",
-            "target": "Ipt",
+            "target": "Spt",
             "x": 0,
-            "y": 20
+            "y": 8000
         },
         {
             "action": "movePoint",
-            "target": "Ipt",
+            "target": "Spt",
             "x": 0,
-            "y": 30
+            "y": 9000
         }
     ],
-    "notes": "The three initial-condition points are named (Spt, Ipt, Rpt) so the manifest can address them."
+    "start": [0, 9990],
+    "notes": "The three initial-condition points are named (Spt, Ipt, Rpt) so the manifest can address them. The drag moves Spt, at the top of the graph: Ipt (10) and Rpt (0) are drawn on the same pixels at this scale, so a pointer on Ipt grabs Rpt. `start` is Spt's place, S0 = 9990, so the JS page need not read every state variable to find it, which crashes the tab."
 }

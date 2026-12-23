@@ -127,8 +127,6 @@ expectedFailures:
         reason: "the value property is 1 or 0, and shows as 1 or 0; a boolean input has no text or prefill property"
         fails:
             - "after the load: shows"
-            - "after the load: $bi.value is [0]"
-            - "after the load: $bt.value is [1]"
             - "after the load: $bi.text is"
             - "after the load: $bi.prefill is"
             - "after the load: $bt.prefill is"
@@ -160,8 +158,6 @@ expectedFailures:
         reason: "valueChanged is 1 or 0, not a boolean, and checking a boolean input never sets it"
         fails:
             - "after step 1 (setBoolean): $x.valueChanged is"
-            - "after step 1 (setBoolean): $y.valueChanged is"
-            - "after step 1 (setBoolean): $z.valueChanged is"
 ```
 
 ```yaml case
@@ -246,8 +242,6 @@ expectedFailures:
         reason: "asToggleButton is an unsupported attribute: an error box, and no property"
         fails:
             - "after the load: shows"
-            - "after the load: $bi.asToggleButton is"
-            - "after the load: $c.asToggleButton is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton/>"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton/>"'

@@ -1,7 +1,7 @@
-a logistic cobweb, vertices placed, attracted and graded: cells 434 · essential 41 · constant 41 · instrs 133 · components 24
-a bad initial point, locked to the solution: cells 342 · essential 9 · constant 76 · instrs 57 · components 23
-more points than a cobweb holds: cells 330 · essential 6 · constant 76 · instrs 48 · components 22
-a vertex with no numeric value is never marked correct: cells 257 · essential 10 · constant 31 · instrs 14 · components 7
-without an initial point, the first vertex is its own: cells 261 · essential 10 · constant 31 · instrs 18 · components 7
-a repeat over its iterate values counts their live length: cells 268 · essential 10 · constant 36 · instrs 20 · components 14
-the variable the iterates are named by: cells 442 · essential 8 · constant 30 · instrs 5 · components 7
+a logistic cobweb, vertices placed, attracted and graded: cells 453 · essential 41 · constant 60 · instrs 133 · components 24
+a bad initial point, locked to the solution: cells 362 · essential 9 · constant 96 · instrs 57 · components 23
+more points than a cobweb holds: cells 348 · essential 6 · constant 94 · instrs 48 · components 22
+a vertex with no numeric value is never marked correct: cells 260 · essential 10 · constant 34 · instrs 14 · components 7
+without an initial point, the first vertex is its own: cells 264 · essential 10 · constant 34 · instrs 18 · components 7
+a repeat over its iterate values counts their live length: cells 271 · essential 10 · constant 39 · instrs 20 · components 14
+the variable the iterates are named by: cells 444 · essential 8 · constant 32 · instrs 5 · components 7

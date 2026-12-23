@@ -36,14 +36,14 @@ component! {
     /// `responseIndices`). A bare `$ci` is the text of its
     /// choice, `selectedValue`, as the current core's `selectedValues`.
     tags: ["choiceInput"],
-    flags: [copyable],
+    flags: [copyable, worked],
     reads_as: Text,
     roles: [ImplicitChoiceInput],
     response: Index(selectedIndex),
     needs: Label,
     list_item: Choices,
     default_prop: selectedValue,
-    sequence: [choiceOrder, selectedIndices, selectedValues] quiet [selectedValues],
+    sequence: [choiceOrder, selectedIndices, selectedValues, choiceTexts] quiet [selectedValues, choiceTexts],
     props {
         // Shown or not, a display setting (ADR 0071).
         hide: display,
@@ -54,18 +54,43 @@ component! {
         // The place among its choices, from 1, of the one chosen (the one
         // `choiceOrder` names at `selectedIndex`), 0 for none (ADR 0077).
         selectedChoice: by_planner,
+        // The place among its choices, from 1, of the one its answer
+        // last submitted, 0 for none or outside an answer (#3755, #3979).
+        submittedChoice: by_planner,
         // The chosen choice's text, empty for none (ADR 0077).
         selectedValue: by_planner { text },
+        // The text of the chosen choice, and of the one its answer last
+        // submitted, blank for none: its answer's current and submitted
+        // response, read by position.
+        responseValue: by_planner { private, text },
+        submittedValue: by_planner { private, text },
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
-        valueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         // Whether several may be chosen (ADR 0077, amended).
         selectMultiple: by_planner { boolean, rendered },
         // How many are chosen: the live length of `selectedIndices` and
         // `selectedValues`.
         numSelectedIndices: by_planner { rendered },
+        // How many choices it has (#2995).
+        numChoices: by_planner,
+        // Whether it is a dropdown (choiceInput.inline): written on it or
+        // its source, else its answer's.
+        inline: by_planner { boolean },
+        // Its choices' feedbacks, of the one submitted (#2993), joined by
+        // spaces, and how many.
+        feedbacks: by_planner { text },
+        numFeedbacks: by_planner,
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        matchPartial: echo("false"),
+        shuffleOrder: echo("false"),
+        preserveLastChoice: echo("false"),
     }
     alternate_names {
         immediateValueChanged: valueChanged,
@@ -80,6 +105,11 @@ component! {
         matchPartial: On,
         shuffleOrder: On,
         preserveLastChoice: On,
+        // The place, as shown, it starts chosen at (#2995).
+        preselectChoice: Value,
+        // The value it is bound to: the choice whose text it is is
+        // chosen, and choosing writes that text (choiceInput.bind).
+        bindValueTo: Ref,
     }
     actions { updateSelectedIndices: select }
     params { VALUE_CHANGED }
@@ -89,10 +119,6 @@ component! {
     },
     planner: Plan(plan),
 }
-
-/// The position of `selectedIndex`: the 1-based position of the chosen
-/// `<choice>` as shown, missing for none.
-pub const SELECTED_INDEX: usize = Props::AT.selectedIndex;
 
 /// `updateSelectedIndices`: a student's choice of the places `args` (as
 /// shown, from 1), in the order given, which marks the input changed (ADR
@@ -106,15 +132,30 @@ pub const SELECTED_INDEX: usize = Props::AT.selectedIndex;
 /// so none is.
 fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let changed = view.request(Props::AT.valueChanged, 1.0);
-    if view.value(Props::AT.selectMultiple) != 1.0 {
-        let first = args.first().copied().unwrap_or(0.0);
-        return vec![view.request(SELECTED_INDEX, first), changed];
-    }
     let choices: Vec<CompIdx> = view
         .children()
         .filter(|&k| view.type_of(k) == ComponentType::Choice)
         .collect();
     let order = view.sequence(0);
+    // A disabled choice can't be chosen (choiceInput.choice-disabled,
+    // #3760): its place is passed over.
+    let disabled = |place: f64| {
+        place.fract() == 0.0
+            && place >= 1.0
+            && order
+                .get(place as usize - 1)
+                .and_then(|&j| choices.get((j as usize).wrapping_sub(1)))
+                .is_some_and(|&k| view.value_of(k, super::choice::Props::AT.disabled) == 1.0)
+    };
+    if view.value(Props::AT.selectMultiple) != 1.0 {
+        let first = args.first().copied().unwrap_or(0.0);
+        if disabled(first) {
+            return Vec::new();
+        }
+        return vec![view.request(Props::AT.selectedIndex, first), changed];
+    }
+    let args: Vec<f64> = args.iter().copied().filter(|&p| !disabled(p)).collect();
+    let args = &args[..];
     let mut rank = vec![0.0; choices.len()];
     let mut next = 1.0;
     for &place in args {
@@ -131,7 +172,7 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let mut out: Vec<Request> = choices
         .iter()
         .zip(rank)
-        .map(|(&k, r)| view.request_of(k, super::choice::SELECTED_RANK, r))
+        .map(|(&k, r)| view.request_of(k, super::choice::Props::AT.selectedRank, r))
         .collect();
     out.push(changed);
     out
@@ -151,12 +192,116 @@ pub(crate) fn matches_partial(record: &Record) -> bool {
     Attrs::of(record).matchPartial
 }
 
+/// What an `extend` of a choice input can't write (REFERENCES-1.9): it
+/// shares its selection with its referent, so it takes neither choices
+/// of its own (`doenet-e0058`) nor `shuffleOrder` (`doenet-e0059`).
+fn extend_errors(ctx: &PlanCtx<'_, '_>) -> Result<()> {
+    let Some(referent) = ctx.extend_shown() else {
+        return Ok(());
+    };
+    if ctx.written_attr_nodes("shuffleOrder").is_some() {
+        return Err(Error::ExtendChoiceInputShuffleOrder { referent });
+    }
+    if ctx.writes_child("choice") {
+        return Err(Error::ExtendChoiceInputChoices { referent });
+    }
+    Ok(())
+}
+
+/// What starts a choice input chosen and is ignored, a warning at the
+/// attribute ignored (choiceInput.preselect, DIAGNOSTICS-2.8): with
+/// `bindValueTo`, its `preselectChoice` and every `preSelect`, as the
+/// binding decides; else a `preselectChoice` a `preSelect` wins over, and
+/// in an input that chooses one in written order, each `preSelect` after
+/// the first. A `preselectChoice` the DoenetML fixes at a place naming no
+/// choice does nothing, a warning too.
+fn preselect_warnings(
+    ctx: &mut PlanCtx<'_, '_>,
+    attrs: &Attrs,
+    choices: &[Inner],
+    multiple: bool,
+    shuffled: bool,
+) {
+    let pre: Vec<usize> = attrs
+        .choices
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| super::choice::Attrs::of(&m.record).preSelect)
+        .map(|(j, _)| j)
+        .collect();
+    let written = attrs.preselectChoice.is_some();
+    let ignored_pre: &[usize] = match () {
+        _ if attrs.bindValueTo.is_some() => &pre,
+        _ if multiple || shuffled || pre.is_empty() => &[],
+        _ => &pre[1..],
+    };
+    for &j in ignored_pre {
+        if let Some(child) = choices.get(j) {
+            ctx.warn_at_child_attribute(
+                child,
+                "preSelect",
+                PRESELECT_IGNORED,
+                "preSelect ignored: another choice starts chosen, or the choice input is bound",
+            );
+        }
+    }
+    if !written {
+        return;
+    }
+    if attrs.bindValueTo.is_some() || !pre.is_empty() {
+        ctx.warn_at_attribute(
+            "preselectChoice",
+            PRESELECT_IGNORED,
+            "preselectChoice ignored: a choice with preSelect starts chosen, or the choice input is bound",
+            &[],
+        );
+        return;
+    }
+    let n = attrs.choices.len() as f64;
+    if let Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) = attrs.preselectChoice
+        && !(v.fract() == 0.0 && v >= 1.0 && v <= n)
+    {
+        ctx.warn_at_attribute(
+            "preselectChoice",
+            PRESELECT_NO_CHOICE,
+            "preselectChoice names no choice: nothing starts chosen",
+            &[],
+        );
+    }
+}
+
+/// An ignored `preselectChoice` or `preSelect`.
+const PRESELECT_IGNORED: &str = "cells-preselect-ignored";
+/// A `preselectChoice` naming no choice.
+const PRESELECT_NO_CHOICE: &str = "cells-preselect-no-choice";
+
 /// Its choices must be `<choice>` elements. `choiceOrder` is the
 /// positions in order, or a shuffle of them by a draw (of all but the
 /// last, with `preserveLastChoice`). With `selectMultiple`, what is
 /// chosen is its choices' flags.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    extend_errors(ctx)?;
     let attrs = Attrs::of(ctx.record());
+    // Written on it or its source, else its answer's (choiceInput.inline).
+    let written = |text: String| !text.trim().eq_ignore_ascii_case("false");
+    let inline = match (
+        ctx.written_attr_text("inline"),
+        ctx.extend_attr_text("inline"),
+    ) {
+        (Some(text), _) | (None, Some(text)) => written(text),
+        (None, None) => ctx.extend_shown().is_none() && ctx.parent_flag("inline"),
+    };
+    // A dropdown shows its choices as text: an inline extend of a source
+    // with an input in a choice can't (REFERENCES-1.11).
+    if inline
+        && ctx.extend_shown().is_some()
+        && let Some(input) = ctx.extend_input_in("choice")
+    {
+        return Err(Error::InputNotShown {
+            input,
+            tag: "choiceInput".into(),
+        });
+    }
     let multiple = attrs.selectMultiple;
     if multiple && attrs.selectedIndex.is_some() {
         return Err(Error::Unsupported(
@@ -196,6 +341,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let draw = wiring.draw(DrawOn {
             attrs: &[attr::shuffleOrder, attr::preserveLastChoice],
             children: true,
+            resample: None,
         });
         let mut args = vec![draw];
         args.extend((1..=shuffled).map(|k| wiring.hidden(Source::constant(k as f64))));
@@ -205,9 +351,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     order.extend((order.len() + 1..=n).map(|k| Wire::constant(k as f64)));
     // The order as ports: what is shown at each place, among the choices.
+    // Only a shuffled order is read by its ports: written order is its
+    // places themselves.
     let mut order_ports: Vec<Port> = shuffled_ports.clone();
-    for k in shuffled_ports.len() + 1..=n {
-        order_ports.push(wiring.hidden(Source::constant(k as f64)));
+    if shuffled > 1 {
+        for k in shuffled_ports.len() + 1..=n {
+            order_ports.push(wiring.hidden(Source::constant(k as f64)));
+        }
     }
     // The choice at place `place` (as shown), by its place among the
     // choices: `choiceOrder` there; missing for no place.
@@ -357,6 +507,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let first_choice = choice_at(&mut wiring, first_place);
     let selected_choice = Source::computed_k(OpSpec::NanTo, first_choice, 0.0);
+    // The choice its answer last submitted, by its place among the
+    // choices, as `selectedChoice` reads `selectedIndex`; 0 for none, and
+    // outside an answer or of one choosing several (#3755).
+    let submitted_choice = match ctx.ancestor_prop(|ty| ty == ComponentType::Answer, "submitted") {
+        Some(Some(submitted)) if !multiple => {
+            let place = wiring.hidden(submitted);
+            let choice = choice_at(&mut wiring, place);
+            Source::computed_k(OpSpec::NanTo, choice, 0.0)
+        }
+        _ => Source::constant(0.0),
+    };
     // Its text, the empty text for none (the first branch).
     let selected_value = if texts.is_empty() {
         Source::absent()
@@ -366,6 +527,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         args.extend(texts.iter().copied());
         Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n + 1) }), args)
     };
+    // The chosen and the submitted choice's text as its answer's
+    // response, blank for none (the first branch), as the current core's
+    // response is.
+    let mut response_text = |place: Port| {
+        if texts.is_empty() {
+            return Source::absent();
+        }
+        let mut args = vec![wiring.hidden(Source::computed_k(OpSpec::Add, place, 1.0))];
+        // The missing value, a value of every type, shown blank (ADR 0046).
+        args.push(wiring.hidden(Source::constant(crate::program::MISSING)));
+        args.extend(texts.iter().copied());
+        Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n + 1) }), args)
+    };
+    let response_value = response_text(at.selectedChoice);
+    let submitted_value = response_text(at.submittedChoice);
     // The first is the choice chosen first's.
     let values: Vec<Wire> = indices
         .iter()
@@ -379,24 +555,167 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             text_of(choice)
         })
         .collect();
+    // Where it starts chosen (#2995): its `selectedIndex`; else, in
+    // written order, the first of its choices written `preSelect`; else
+    // its `preselectChoice`, a place as shown, or a value it starts as;
+    // else none.
+    let preselected = attrs
+        .choices
+        .iter()
+        .position(|m| super::choice::Attrs::of(&m.record).preSelect)
+        .filter(|_| shuffled <= 1);
+    preselect_warnings(ctx, &attrs, &choices, multiple, shuffled > 1);
+    let start: Wire = match (attrs.selectedIndex, preselected, attrs.preselectChoice) {
+        (Some(s), _, _) => s.into(),
+        (None, Some(j), _) => Source::given((j + 1) as f64).into(),
+        (
+            None,
+            None,
+            Some(Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))),
+        ) => Source::Leaf(Leaf::Scope(ScopeConst::Seed(p))).into(),
+        (None, None, Some(s)) => s.into(),
+        (None, None, None) => Source::given(0.0).into(),
+    };
     wiring.set_sequence("choiceOrder", order);
     wiring.set_sequence(
         "selectedIndices",
         indices.into_iter().map(Wire::own).collect(),
     );
     wiring.set_sequence("selectedValues", values);
+    // The choices' texts in the order shown (#2995): in written order,
+    // their own.
+    let shown_ports: Vec<Port> = if texts.is_empty() {
+        Vec::new()
+    } else if shuffled > 1 {
+        order_ports
+            .iter()
+            .map(|&k| {
+                let mut args = vec![k];
+                args.extend(texts.iter().copied());
+                wiring.hidden(Source::computed(
+                    OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+                    args,
+                ))
+            })
+            .collect()
+    } else {
+        texts.clone()
+    };
+    let shown_texts: Vec<Wire> = if shown_ports.is_empty() {
+        (0..n).map(|_| Wire::absent()).collect()
+    } else {
+        shown_ports.iter().map(|&t| Wire::own(t)).collect()
+    };
+    // Bound to a value (choiceInput.bind): the place of the choice shown
+    // whose text is its text, letter case and the spaces around ignored
+    // (#3695), 0 for none; choosing writes the text of the choice chosen.
+    let bound: Option<Wire> = match attrs.bindValueTo {
+        Some(p) if !multiple && own_choices && n <= usize::from(u8::MAX) => {
+            use crate::program::SymKind;
+            // A math names the choice whose text, read as math, it is as
+            // written, and choosing writes that math.
+            // A number names the choice whose text is that number.
+            let kind = ctx.entry_kind(&ListEntry::Ref(p));
+            let (math, number) = match kind {
+                Some(ValueKind::Math) => (true, false),
+                Some(ValueKind::Number) => (false, true),
+                Some(ValueKind::Text) => (false, false),
+                // A list, a point, a boolean: no one text names a choice
+                // that choosing can write back.
+                _ => {
+                    return Err(Error::Unsupported(
+                        "<choiceInput bindValueTo> of a list, a boolean, or of what is no one value"
+                            .into(),
+                    ));
+                }
+            };
+            let (value, op) = if number {
+                (Source::reference(p), SymKind::NumberPlace { n: byte(n) })
+            } else if math {
+                // The expression, not its numeric value.
+                let bound = Source::reference(p);
+                let expr = match ctx.operand_expr(&bound) {
+                    Some(id) => Source::Flow(Flow::MathHandle(id, crate::program::Post::None)),
+                    None => bound,
+                };
+                (expr, SymKind::MathPlace { n: byte(n) })
+            } else {
+                let text = crate::components::values::text::text_of(ctx, &mut wiring, p);
+                (text, SymKind::TextPlace { n: byte(n) })
+            };
+            let mut args = vec![wiring.hidden(value)];
+            for &t in &shown_ports {
+                args.push(match () {
+                    _ if math => {
+                        wiring.hidden(Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![t]))
+                    }
+                    _ if number => wiring.hidden(Source::computed(
+                        OpSpec::Sym(SymKind::TextAsNumber),
+                        vec![t],
+                    )),
+                    _ => t,
+                });
+            }
+            Some(Source::computed(OpSpec::Sym(op), args).into())
+        }
+        Some(_) if multiple => {
+            return Err(Error::Unsupported(
+                "<choiceInput selectMultiple bindValueTo>".into(),
+            ));
+        }
+        _ => None,
+    };
+    wiring.set_sequence("choiceTexts", shown_texts);
+    // Its choices' feedbacks: each empty, and none counted, but the
+    // submitted one's (#2993). A copy whose choices are its referent's
+    // has none to read; past what a join reads, none either.
+    let (feedbacks, num_feedbacks) = if own_choices && n <= 64 {
+        let each: Vec<Port> = choices
+            .iter()
+            .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.feedbacks)))
+            .collect();
+        let counts: Vec<Port> = choices
+            .iter()
+            .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.numFeedbacks)))
+            .collect();
+        (
+            Wire::from(Source::computed(
+                crate::program::texts::words_joined(n),
+                each,
+            )),
+            Wire::from(Source::vector(
+                VecOp::Reduce {
+                    op: crate::program::Reduction::Sum,
+                    n: byte(n),
+                },
+                counts,
+            )),
+        )
+    } else {
+        (
+            Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))),
+            Wire::constant(0.0),
+        )
+    };
     wiring.set_planned(Planned {
+        feedbacks,
+        numFeedbacks: num_feedbacks,
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
-        preliminaryIndex: if multiple {
-            Wire::constant(0.0)
-        } else {
-            attrs.selectedIndex.unwrap_or(Source::given(0.0)).into()
+        preliminaryIndex: match bound {
+            _ if multiple => Wire::constant(0.0),
+            Some(bound) => bound,
+            None => start,
         },
         selectedIndex: first,
         selectedChoice: selected_choice.into(),
+        submittedChoice: submitted_choice.into(),
         selectedValue: selected_value.into(),
+        responseValue: response_value.into(),
+        submittedValue: submitted_value.into(),
         selectMultiple: Wire::constant(if multiple { 1.0 } else { 0.0 }),
         numSelectedIndices: count,
+        numChoices: Wire::constant(n as f64),
+        inline: Wire::constant(if inline { 1.0 } else { 0.0 }),
     });
     Ok(wiring)
 }

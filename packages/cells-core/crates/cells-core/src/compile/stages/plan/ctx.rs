@@ -5,6 +5,9 @@ use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
 use crate::components::ConstrainTarget;
 
+mod table;
+pub(crate) use table::ColumnSetting;
+
 /// What a planner is given: the element's record (its own attributes and
 /// children merged over its `extend` referent's), the planning of what the
 /// record holds, the port makers' facts, and `warn`; never the DAST, a
@@ -118,10 +121,53 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (ADR 0053, ADR 0075): a text piece as written, a reference's and an
     /// element child's value as `Join` writes it (a number as shown, a
     /// boolean as `true` or `false`, an expression as printed, a text as
-    /// it is), in hidden ports of
-    /// `wiring`. None when an element child has no value to join (no
-    /// default prop, an `<m>`).
+    /// it is), in hidden ports of `wiring`; an element child with no value
+    /// of its own as it shows in text (an `<em>` its children's text, a
+    /// `<q>` that between its quotes, a character itself). None when an
+    /// element child has no value to join and is no such tag (an `<m>`).
     pub(crate) fn children_joined(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
+        self.children_joined_as(wiring, false)
+    }
+
+    /// [`children_joined`](Self::children_joined), an element child as it
+    /// shows in a label's text (INHERITANCE-1.9): `<em>` its children's
+    /// text, an `<m>` of written text that LaTeX in `\(` and `\)`.
+    pub(crate) fn children_shown(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
+        self.children_joined_as(wiring, true)
+    }
+
+    /// Element `k` as it shows in a label's text: an `<m>` written as text
+    /// alone its LaTeX in `\(` and `\)`, else as
+    /// [`elem_shown`](Self::elem_shown) shows it, a value as a `<text>` of
+    /// it.
+    fn label_shown(&mut self, k: ElemId, wiring: &mut ElemWiring) -> Result<Option<Source>> {
+        let d = self.p.rd.dast;
+        let row = self.p.rd.own_row(self.t, k);
+        if row.node != NodeId::NONE && d.str(row.node) == "m" {
+            let mut latex = String::new();
+            for ch in &row.children {
+                match *ch {
+                    Child::Text(s) => latex.push_str(d.strings.get(s)),
+                    _ => return Ok(None),
+                }
+            }
+            let id = self
+                .p
+                .ar
+                .intern_literal(d, &format!("\\({}\\)", latex.trim()));
+            return Ok(Some(Source::Leaf(Leaf::GivenText(Some(id)))));
+        }
+        let show = |ctx: &mut Self, w: &mut ElemWiring, p: RefId| {
+            crate::components::values::text::text_of(ctx, w, p)
+        };
+        self.elem_shown(k, wiring, &show)
+    }
+
+    fn children_joined_as(
+        &mut self,
+        wiring: &mut ElemWiring,
+        shown: bool,
+    ) -> Result<Option<Source>> {
         let (t, e) = (self.t, self.e);
         let d = self.p.rd.dast;
         let scope = self.p.rd.child_scope(t, e);
@@ -138,19 +184,42 @@ impl<'a> PlanCtx<'_, 'a> {
                     let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
                     self.joined_ref(wiring, p)
                 }
+                Child::Elem(k) if shown => match self.label_shown(k, wiring)? {
+                    Some(source) => source,
+                    None => return Ok(None),
+                },
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(t, e, k).component_type;
+                    // One with no value of its own as it shows in text:
+                    // an `<em>` its children's text, a `<q>` that between
+                    // its quotes (a choice of `dark <em>blue</em>` is
+                    // `dark blue`, as it shows).
                     if ty.def().default_prop.is_none() {
-                        return Ok(None);
+                        // Any other (an `<m>`) has no text to join.
+                        if !ty.is_inline_markup()
+                            && !matches!(
+                                ty.text_kind(),
+                                Some(crate::components::TextKind::Delimited(..))
+                            )
+                        {
+                            return Ok(None);
+                        }
+                        let show =
+                            |ctx: &mut Self, w: &mut ElemWiring, p: RefId| ctx.joined_ref(w, p);
+                        match self.elem_shown(k, wiring, &show)? {
+                            Some(source) => {
+                                parts.push(wiring.hidden(source));
+                                continue;
+                            }
+                            None => return Ok(None),
+                        }
                     }
-                    let p = self.p.ar.push_ref(RefPlan {
-                        hops: 0,
-                        steps: vec![Step::Elem(k)],
-                        prop: None,
-                        entries: Vec::new(),
-                        display: RefDisplay::Spelled("(a child)".into()),
-                        node: NodeId::NONE,
-                    });
+                    let p = self.p.ar.push_ref(RefPlan::made(
+                        0,
+                        vec![Step::Elem(k)],
+                        None,
+                        RefDisplay::Spelled("(a child)".into()),
+                    ));
                     self.joined_ref(wiring, p)
                 }
             };
@@ -265,6 +334,11 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Result<Option<Source>> {
         use crate::components::TextKind;
         let row = self.p.rd.own_row(self.t, k);
+        // One the core makes, written nowhere (an answer's input): no
+        // reference reads it here.
+        if row.node == NodeId::NONE && row.source == NodeId::NONE {
+            return Ok(None);
+        }
         let ty = row.component_type;
         let def = ty.def();
         let (before, after) = match ty.text_kind() {
@@ -281,14 +355,12 @@ impl<'a> PlanCtx<'_, 'a> {
                 ("", "")
             }
             Some(_) | None => {
-                let p = self.p.ar.push_ref(RefPlan {
-                    hops: 0,
-                    steps: vec![Step::Elem(k)],
-                    prop: None,
-                    entries: Vec::new(),
-                    display: RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
-                    node: NodeId::NONE,
-                });
+                let p = self.p.ar.push_ref(RefPlan::made(
+                    0,
+                    vec![Step::Elem(k)],
+                    None,
+                    RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+                ));
                 return Ok(Some(show(self, wiring, p)));
             }
         };
@@ -311,9 +383,15 @@ impl<'a> PlanCtx<'_, 'a> {
                     let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, node)?;
                     show(self, wiring, p)
                 }
-                Child::Elem(j) => match self.elem_shown(j, wiring, show)? {
-                    Some(source) => source,
+                // One hidden by its own `hide` shows nothing
+                // (INHERITANCE-1.12).
+                Child::Elem(j) => match self.written_hide(j) {
+                    Some(true) => continue,
                     None => return Ok(None),
+                    Some(false) => match self.elem_shown(j, wiring, show)? {
+                        Some(source) => source,
+                        None => return Ok(None),
+                    },
                 },
             };
             parts.push(wiring.hidden(source));
@@ -323,6 +401,249 @@ impl<'a> PlanCtx<'_, 'a> {
             parts.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))));
         }
         Ok(self.joined_parts(parts))
+    }
+
+    /// The element's children as they show in text (a `<p>`'s and an
+    /// `<li>`'s `text`, #3837): a text piece as written, a reference's
+    /// value as it shows, an element as it shows in text
+    /// ([`elem_shown`](Self::elem_shown)), an element hidden by its own
+    /// `hide` left out (INHERITANCE-1.12). None when only a build knows:
+    /// an element that shows in no text a join makes (a choice, an input,
+    /// a list), or one whose `hide` is a reference.
+    pub(crate) fn rendered_text(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
+        let (t, e) = (self.t, self.e);
+        let d = self.p.rd.dast;
+        let scope = self.p.rd.child_scope(t, e);
+        let children = self.elem().children.clone();
+        let show = |ctx: &mut Self, w: &mut ElemWiring, p: RefId| ctx.joined_ref(w, p);
+        let mut parts = Vec::with_capacity(children.len());
+        for ch in children {
+            let source = match ch {
+                Child::Text(s) => {
+                    let id = self.p.ar.intern_literal(d, d.strings.get(s));
+                    Source::Leaf(Leaf::GivenText(Some(id)))
+                }
+                Child::Macro(id) => {
+                    let node = self.p.rd.ref_children(t)[id.index()].node;
+                    let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
+                    show(self, wiring, p)
+                }
+                Child::Elem(k) => match self.written_hide(k) {
+                    Some(true) => continue,
+                    None => return Ok(None),
+                    Some(false) => match self.elem_shown(k, wiring, &show)? {
+                        Some(source) => source,
+                        None => return Ok(None),
+                    },
+                },
+            };
+            parts.push(wiring.hidden(source));
+        }
+        Ok(self.joined_parts(parts))
+    }
+
+    /// Math notation's LaTeX, as the current core writes it (#4266): an
+    /// `<m>`'s or an `<me>`'s children's, or, with `rows` (the row type
+    /// and whether a row writing no `number` is numbered) and children of
+    /// that type, an `<md>`'s rows', `\\\\` apart, each after its
+    /// `\\tag{n}` when it is numbered and `\\notag ` when not; and
+    /// whether it is rows. Of the children, a text piece is as written
+    /// (the first's start and the last's end trimmed), a reference's value
+    /// and an element's its LaTeX, a space between two side by side, and
+    /// an input written there and left empty a blank to write on
+    /// (`MATH_BLANK_LATEX`). In hidden ports of `wiring`. None when only a
+    /// build knows: an element that has no LaTeX or text (a `<p>`), or a
+    /// row's `number` that is a reference.
+    pub(crate) fn notation_latex(
+        &mut self,
+        wiring: &mut ElemWiring,
+        rows: Option<(ComponentType, bool)>,
+    ) -> Result<Option<(Source, bool)>> {
+        let (t, e) = (self.t, self.e);
+        let children = self.elem().children.clone();
+        let row_elems: Vec<ElemId> = match rows {
+            Some((row_type, _)) => children
+                .iter()
+                .filter_map(|ch| match *ch {
+                    Child::Elem(k) if self.p.rd.own_row(t, k).component_type == row_type => Some(k),
+                    _ => None,
+                })
+                .collect(),
+            None => Vec::new(),
+        };
+        let Some((row_type, numbered_default)) = rows.filter(|_| !row_elems.is_empty()) else {
+            let scope = self.p.rd.child_scope(t, e);
+            return Ok(match self.latex_parts(&children, scope, wiring)? {
+                Some(parts) => self.joined_parts(parts).map(|s| (s, false)),
+                None => None,
+            });
+        };
+        let mut parts = Vec::new();
+        for (i, &row) in row_elems.iter().enumerate() {
+            if i > 0 {
+                parts.push(self.literal_port(wiring, "\\\\"));
+            }
+            let numbered = match self.written_flag(row, "number") {
+                None => return Ok(None),
+                Some(on) => on.unwrap_or(numbered_default),
+            };
+            if numbered {
+                let Some(tag) = RefProp::named(row_type, "equationTag") else {
+                    return Ok(None);
+                };
+                let p = self.p.ar.push_ref(RefPlan::made(
+                    0,
+                    vec![Step::Elem(row)],
+                    Some(tag),
+                    RefDisplay::Spelled(format!("<{}>", row_type.tag()).into()),
+                ));
+                parts.push(self.literal_port(wiring, "\\tag{"));
+                parts.push(wiring.hidden(Source::reference(p)));
+                parts.push(self.literal_port(wiring, "}"));
+            } else {
+                parts.push(self.literal_port(wiring, "\\notag "));
+            }
+            let row_children = self.p.rd.own_row(t, row).children.clone();
+            let scope = self.p.rd.child_scope(t, row);
+            match self.latex_parts(&row_children, scope, wiring)? {
+                Some(row_parts) => parts.extend(row_parts),
+                None => return Ok(None),
+            }
+        }
+        Ok(self.joined_parts(parts).map(|s| (s, true)))
+    }
+
+    /// The pieces of math notation's LaTeX that `children` are
+    /// ([`notation_latex`](Self::notation_latex)), in hidden ports of
+    /// `wiring`; None when an element among them has no LaTeX or text.
+    fn latex_parts(
+        &mut self,
+        children: &[Child],
+        scope: ElemId,
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<Vec<Port>>> {
+        let d = self.p.rd.dast;
+        let last = children.len().saturating_sub(1);
+        let mut parts = Vec::with_capacity(children.len());
+        let mut after_value = false;
+        for (i, ch) in children.iter().enumerate() {
+            let source = match *ch {
+                Child::Text(s) => {
+                    let mut text = d.strings.get(s);
+                    if i == 0 {
+                        text = text.trim_start();
+                    }
+                    if i == last {
+                        text = text.trim_end();
+                    }
+                    after_value = false;
+                    if !text.is_empty() {
+                        parts.push(self.literal_port(wiring, text));
+                    }
+                    continue;
+                }
+                Child::Macro(id) => {
+                    let node = self.p.rd.ref_children(self.t)[id.index()].node;
+                    let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, node)?;
+                    self.ref_latex(wiring, p)
+                }
+                Child::Elem(k) => match self.elem_latex(k, wiring) {
+                    Some(source) => source,
+                    None => return Ok(None),
+                },
+            };
+            if after_value {
+                parts.push(self.literal_port(wiring, " "));
+            }
+            parts.push(wiring.hidden(source));
+            after_value = true;
+        }
+        Ok(Some(parts))
+    }
+
+    /// The LaTeX of what reference `p` names, in math notation: its
+    /// `latex` when it names an element that has one, a math value's
+    /// LaTeX, else its text.
+    fn ref_latex(&mut self, wiring: &mut ElemWiring, p: RefId) -> Source {
+        if let Some(q) = self.ref_prop(p, "latex") {
+            return Source::reference(q);
+        }
+        if self.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Math)
+            && let Some(id) = self.entry_math(&ListEntry::Ref(p))
+        {
+            let math = wiring.hidden(Source::sym_expr(id, Post::None));
+            return math_latex(math);
+        }
+        self.joined_ref(wiring, p)
+    }
+
+    /// The LaTeX of element `k` written in math notation: its `latex`, or
+    /// its text; an input left empty a blank to write on. None for one
+    /// with neither.
+    fn elem_latex(&mut self, k: ElemId, wiring: &mut ElemWiring) -> Option<Source> {
+        let ty = self.p.rd.own_row(self.t, k).component_type;
+        let spelled = || RefDisplay::Spelled(format!("<{}>", ty.tag()).into());
+        let source = if let Some(prop) = RefProp::named(ty, "latex") {
+            let p =
+                self.p
+                    .ar
+                    .push_ref(RefPlan::made(0, vec![Step::Elem(k)], Some(prop), spelled()));
+            Source::reference(p)
+        } else if ty.def().default_prop.is_some() {
+            let p = self
+                .p
+                .ar
+                .push_ref(RefPlan::made(0, vec![Step::Elem(k)], None, spelled()));
+            self.joined_ref(wiring, p)
+        } else {
+            return None;
+        };
+        if ty.is_input() {
+            let latex = wiring.hidden(source);
+            let blank = self.literal_port(wiring, crate::sym::MATH_BLANK_LATEX);
+            return Some(Source::computed(
+                OpSpec::Sym(SymKind::TextOnBlank),
+                vec![latex, blank],
+            ));
+        }
+        Some(source)
+    }
+
+    /// `text`, a literal, in a hidden port of `wiring`.
+    fn literal_port(&mut self, wiring: &mut ElemWiring, text: &str) -> Port {
+        let d = self.p.rd.dast;
+        let id = self.p.ar.intern_literal(d, text);
+        wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
+    }
+
+    /// Whether element `k` of the template is hidden by the `hide` it
+    /// writes, a literal (`hide`, `hide="true"`): false when it writes
+    /// none; None when it is a reference, which only a build reads.
+    fn written_hide(&self, k: ElemId) -> Option<bool> {
+        self.written_flag(k, "hide").map(|on| on.unwrap_or(false))
+    }
+
+    /// The flag `name` element `k` of the template writes, a literal
+    /// (`hide`, `hide="true"`, `hide="false"`): `Some(None)` when it
+    /// writes none; None when it is a reference, which only a build reads.
+    fn written_flag(&self, k: ElemId, name: &str) -> Option<Option<bool>> {
+        let rd = &self.p.rd;
+        let node = rd.own_row(self.t, k).attr_node(rd.dast, name);
+        if node == NodeId::NONE {
+            return Some(None);
+        }
+        let Some(a) = rd.dast.attr_peek(node, name) else {
+            return Some(None);
+        };
+        let text = rd.attr_text(a)?;
+        let text = text.trim();
+        if text.is_empty() || text.eq_ignore_ascii_case("true") {
+            Some(Some(true))
+        } else if text.eq_ignore_ascii_case("false") {
+            Some(Some(false))
+        } else {
+            None
+        }
     }
 
     /// The element's record: every attribute its type declares and its
@@ -337,6 +658,63 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The element's node, for a diagnostic: no planner reads it.
     fn node(&self) -> NodeId {
         self.elem().node
+    }
+
+    /// An error about the element that boxes nothing: it is made all the
+    /// same (DIAGNOSTICS-2.5, DIAGNOSTICS-2.8).
+    pub(crate) fn error_not_boxing(&mut self, error: &Error) {
+        let node = self.node();
+        if node != NodeId::NONE {
+            self.p.ar.error_at(node, error);
+        }
+    }
+
+    /// An error about member `member` of the element (a point's
+    /// constraint) alone, at it, boxing nothing: the element is made
+    /// without it (DIAGNOSTICS-2.5).
+    pub(crate) fn error_at_member(&mut self, member: &record::Member, error: &Error) {
+        if member.node != NodeId::NONE {
+            self.p.ar.error_at(member.node, error);
+        }
+    }
+
+    /// [`Self::warn_with`], about member `member` of the element (a
+    /// point's constraint): a viewer marks the member, not the element.
+    /// At the element when the member has no node.
+    pub(crate) fn warn_at_member(
+        &mut self,
+        member: &record::Member,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) -> Warned {
+        let node = if member.node != NodeId::NONE {
+            member.node
+        } else {
+            self.node()
+        };
+        let args = args.iter().cloned().collect();
+        self.p.ar.warn_with(node, code, message, args)
+    }
+
+    /// Parameters written as literals that describe no distribution: an
+    /// error with the current core's `code` at attribute `attr` when the
+    /// element writes it, at the tag otherwise, boxing nothing: what it
+    /// draws is blanks (DIAGNOSTICS-2.1, 2.2; #3938).
+    pub(crate) fn unusable_parameters(
+        &mut self,
+        code: &'static str,
+        attr: Option<&str>,
+        message: &str,
+    ) {
+        let attr = attr
+            .filter(|a| self.written_attr_nodes(a).is_some())
+            .map(str::to_string);
+        self.error_not_boxing(&Error::UnusableParameters {
+            code,
+            attr,
+            message: message.into(),
+        });
     }
 
     /// The element's component type.
@@ -367,11 +745,32 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes)
     }
 
+    /// Math text that is a point's coordinates: a pair as [`Self::tuple`]
+    /// reads it, or one or three coordinates, `1`, `(1)`, `(1, 2, 3)`
+    /// (#2989).
+    pub(crate) fn coords(&mut self, nodes: &[NodeId]) -> Result<Vec<Source>> {
+        let scope = self.scope_for(nodes);
+        match self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes) {
+            Ok(xy) => Ok(xy.into()),
+            Err(e @ Error::BadMath { .. }) => {
+                match self
+                    .p
+                    .rd
+                    .plan_other_dims(&mut self.p.ar, self.t, scope, nodes)?
+                {
+                    Some(coords) => Ok(coords),
+                    None => Err(e),
+                }
+            }
+            Err(e) => Err(e),
+        }
+    }
+
     /// Children or an attribute read as a value, not blank: a reference,
     /// a literal, or math text, as a table prop of `children` is planned.
     pub(crate) fn value_of(&mut self, v: &ValueChildren) -> Result<Source> {
         let scope = self.scope_for(&v.nodes);
-        self.p.plan_value_children(self.t, self.e, scope, v)
+        self.p.plan_value_children(self.t, self.e, scope, v, false)
     }
 
     /// Math text written as intervals one after another, `(-4, 2] [1, 3)`:
@@ -409,6 +808,81 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(Source::sym_expr(id, crate::program::Post::None))
     }
 
+    /// The objects `nodes` name, each a reference to it: an element
+    /// written there, a reference, and what a `<group>` written with no
+    /// attribute but a name holds, looked through (PLACEMENT-1.2: a group
+    /// puts its children in its parent's). None when one is anything
+    /// else (text, a group with attributes), or, when `grouped_only`,
+    /// when none is in a group.
+    pub(crate) fn object_refs(
+        &mut self,
+        nodes: &[NodeId],
+        grouped_only: bool,
+    ) -> Result<Option<Vec<RefId>>> {
+        let d = self.p.rd.dast;
+        let in_group = |n: NodeId| {
+            d.kind(n) == crate::dast::NodeKind::Element
+                && ComponentType::from_tag(d.str(n)).is_some_and(|k| {
+                    matches!(
+                        k.structure_kind(),
+                        Some(crate::components::StructureKind::Transparent { choice: None })
+                    )
+                })
+        };
+        if grouped_only && !nodes.iter().any(|&n| in_group(n)) {
+            return Ok(None);
+        }
+        let mut out = Vec::new();
+        let mut stack: Vec<NodeId> = nodes.iter().rev().copied().collect();
+        while let Some(n) = stack.pop() {
+            match d.kind(n) {
+                // Space, or commas, between objects.
+                crate::dast::NodeKind::Text
+                    if d.str(n).chars().all(|c| c.is_whitespace() || c == ',') => {}
+                crate::dast::NodeKind::Macro => {
+                    let (toks, _) = self.math_tokens(&[n])?;
+                    let [Token::Cell(p)] = toks[..] else {
+                        return Ok(None);
+                    };
+                    out.push(p);
+                }
+                crate::dast::NodeKind::Element => {
+                    if in_group(n) {
+                        if d.attrs(n).any(|a| d.attr_name(a) != "name") {
+                            return Ok(None);
+                        }
+                        stack.extend(d.children(n).iter().rev().copied());
+                        continue;
+                    }
+                    let Some(x) = self.built_descendant(self.e, n) else {
+                        return Err(Error::Internal(format!(
+                            "<{}> was never outlined",
+                            d.str(n)
+                        )));
+                    };
+                    out.push(self.p.rd.plan_value_elem(&mut self.p.ar, x, n));
+                }
+                _ => return Ok(None),
+            }
+        }
+        Ok(Some(out))
+    }
+
+    /// The element built for node `n` under element `at`, its child or
+    /// one inside a child.
+    fn built_descendant(&self, at: ElemId, n: NodeId) -> Option<ElemId> {
+        self.p
+            .rd
+            .own_row(self.t, at)
+            .children
+            .iter()
+            .find_map(|ch| match *ch {
+                Child::Elem(k) if self.p.rd.own_row(self.t, k).node == n => Some(k),
+                Child::Elem(k) => self.built_descendant(k, n),
+                _ => None,
+            })
+    }
+
     /// A reference to a prop of the element `p` names (`$l` -> `$l.x2`);
     /// an error when what it names has no such prop.
     pub(crate) fn with_prop(&mut self, p: RefId, prop: &'static str) -> Result<RefId> {
@@ -418,6 +892,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// A prop of the element a reference names, as an operator's argument.
     pub(crate) fn reference_prop(&mut self, p: RefId, prop: &'static str) -> Result<Arg> {
         Ok(Arg::Ref(self.with_prop(p, prop)?, Sel::Whole))
+    }
+
+    /// The plan the component reference `p` stands in as (ADR 0076 §5):
+    /// a group of one's element, or a reactive choice's chosen one-element
+    /// case. None for any other reference.
+    pub(crate) fn stand_in(&mut self, p: RefId) -> Option<RefId> {
+        self.p.rd.stand_in_plan(&mut self.p.ar, self.t, p)
     }
 
     /// The component type of the element a reference names, when it
@@ -441,8 +922,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `constrain_target` declaration; an error when it names
     /// no component in this template or one of a type that is no target.
     pub(crate) fn constrain_target(&mut self, p: RefId) -> Result<ConstrainTarget> {
-        let target = self.reference_type(p)?.ok_or_else(|| {
-            Error::Unsupported("<constrainTo> must name a component in the same scope".into())
+        // In this template, or up the template nesting by names alone (a
+        // point in a repeat attracted to one outside it).
+        let target = match self.reference_type(p)? {
+            Some(target) => Some(target),
+            None => self
+                .p
+                .rd
+                .static_target(&self.p.ar, self.t, p)
+                .filter(|_| self.p.ar.refs[p.index()].prop.is_none())
+                .map(|(rt, re)| self.p.rd.referent_row(rt, re).component_type),
+        };
+        let target = target.ok_or_else(|| {
+            Error::Unsupported("a constraint's object must name a component by its names".into())
         })?;
         let declared = target
             .def()
@@ -477,6 +969,17 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.plan_from_expr(&self.p.ar, id)
     }
 
+    /// Whether one of `nodes` is an input written there: drawn where it
+    /// is written, it stands for no value (a `<cell>` holding a
+    /// `<mathInput>`, REFERENCES-1.11).
+    pub(crate) fn holds_input(&self, nodes: &[NodeId]) -> bool {
+        let d = self.p.rd.dast;
+        nodes.iter().any(|&n| {
+            d.kind(n) == crate::dast::NodeKind::Element
+                && ComponentType::from_tag(d.str(n)).is_some_and(ComponentType::is_input)
+        })
+    }
+
     /// The element's own children as written, blanks left out: what a
     /// container's value props read as its content (a `<cell>`'s `text`,
     /// `math`). None written for a clone.
@@ -502,6 +1005,39 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let d = self.p.rd.dast;
         d.attr_peek(node, name).map(|a| d.attr_children(a).to_vec())
+    }
+
+    /// How the number reference `p` names shows its digits, when the
+    /// element it names writes `displayDecimals` or `displayDigits` as a
+    /// literal (VALUES-2.1: a whole-content reference keeps its source's
+    /// display): the operator that rounds it so, and the count.
+    pub(crate) fn referent_rounding(&self, p: RefId) -> Option<(OpSpec, f64)> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let rd = &self.p.rd;
+        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let node = rd.referent_row(rt, re).node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let literal = |name: &str| {
+            let text = rd
+                .dast
+                .attr_peek(node, name)
+                .and_then(|a| rd.attr_text(a))?;
+            text.trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|n| n.fract() == 0.0 && *n >= 0.0)
+        };
+        if let Some(n) = literal("displayDecimals") {
+            return Some((OpSpec::RoundDecimals, n));
+        }
+        literal("displayDigits")
+            .filter(|&n| n >= 1.0)
+            .map(|n| (OpSpec::RoundDigits, n))
     }
 
     /// The text attribute `name` holds as the element writes it, when it
@@ -535,19 +1071,24 @@ impl<'a> PlanCtx<'_, 'a> {
             Child::Elem(k) => Some(*k),
             _ => None,
         });
+        // White space around the one element is no content (a cell's
+        // `<mathInput/>` on a line of its own).
+        let d = self.p.rd.dast;
+        let content = children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(s) if d.strings.get(*s).trim().is_empty()))
+            .count();
         if let (Some(k), None) = (elems.next(), elems.next())
-            && children.len() == 1
+            && content == 1
         {
             let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
             ty.def().default_prop?;
-            let p = self.p.ar.push_ref(RefPlan {
-                hops: 0,
-                steps: vec![Step::Elem(k)],
-                prop: None,
-                entries: Vec::new(),
-                display: RefDisplay::Spelled("(a child)".into()),
-                node: NodeId::NONE,
-            });
+            let p = self.p.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(k)],
+                None,
+                RefDisplay::Spelled("(a child)".into()),
+            ));
             let id = self.p.ar.arena.push(Expr::Cell(p));
             self.p.ar.sym_text.insert(id, SymText::Leaf(p));
             return Some(id);
@@ -664,9 +1205,27 @@ impl<'a> PlanCtx<'_, 'a> {
     /// A condition over the element's content (comparisons and
     /// connectives, `=` compared under the element's compare attributes),
     /// in a hidden port of `wiring` holding 1 while it holds.
+    /// A condition written as math text with references already planned
+    /// (`!$p.open`, a boolean list's entry): its tokens, a
+    /// [`Token::Cell`] per reference, as hidden ports of `wiring`.
+    pub(crate) fn condition_of_tokens(
+        &mut self,
+        toks: &[Token],
+        wiring: &mut ElemWiring,
+    ) -> Result<Port> {
+        let kinds = self.p.ref_kinds(self.t, toks);
+        self.p.plan_condition_tokens(
+            wiring,
+            toks,
+            MathSrc(&[]),
+            super::condition::Compare::default(),
+            kinds,
+        )
+    }
+
     pub(crate) fn condition(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<Port> {
         let scope = self.scope_for(nodes);
-        let compare = self.p.compare_attrs(&[self.node()])?;
+        let compare = self.p.compare_attrs(&self.extend_chain_nodes())?;
         // An operator written with nothing on one side (`2+ = 3`) is likely
         // a typo: a warning at the element (#3509, DIAGNOSTICS-2.2).
         if let Some(text) = self.dangling_text(nodes) {
@@ -677,6 +1236,28 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         self.p
             .plan_condition_content(self.t, scope, nodes, compare, wiring)
+    }
+
+    /// The element's node, then, along its chain of extends, each
+    /// referent's, nearest first: a setting one link doesn't write is the
+    /// next one's (REFERENCES-1.9, #3535).
+    fn extend_chain_nodes(&self) -> Vec<NodeId> {
+        let rd = &self.p.rd;
+        let mut nodes = vec![self.node()];
+        let (mut t, mut row) = (self.t, self.elem());
+        while nodes.len() < 32
+            && row.copy == crate::dast::CopyKind::Extend
+            && let Some(p) = row.extend
+            && let Some((rt, re)) = rd.static_target(&self.p.ar, t, p)
+        {
+            row = rd.referent_row(rt, re);
+            t = rt;
+            if row.node != NodeId::NONE && !nodes.contains(&row.node) {
+                nodes.push(row.node);
+            }
+        }
+        nodes.retain(|&n| n != NodeId::NONE);
+        nodes
     }
 
     /// The text of content `nodes`, when it has an operator written with
@@ -764,6 +1345,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.item_refs(self.t, p)
     }
 
+    /// How this list reads the text of its items: its literal
+    /// `splitSymbols` and `functionSymbols` (#2986), read.
+    pub(crate) fn list_read_opts(&self) -> Option<crate::sym::ParseOpts> {
+        self.p.rd.list_read_opts(self.node())
+    }
+
     /// An entry of a list read as math: a piece of text as written
     /// (`1+1`, `pi`, `x`), none when it is no math; a reference alone, its
     /// one cell or the expression that cell stands for.
@@ -838,6 +1425,46 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.rd.referent_row(t, last?).component_type)
     }
 
+    /// The row of the element reference `p` names by a path of names
+    /// alone, reading no prop: None for any other reference.
+    fn ref_written_row(&self, p: RefId) -> Option<&Elem> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some()
+            || !r.entries.is_empty()
+            || !r.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(last)) = r.steps.last() else {
+            return None;
+        };
+        let t = self.p.rd.template_up(self.t, r.hops);
+        Some(self.p.rd.referent_row(t, last))
+    }
+
+    /// The tag written for the element reference `p` names by a path of
+    /// names alone (a `<subsection>` of the section type): None for any
+    /// other reference, or an element written nowhere.
+    pub(crate) fn ref_written_tag(&self, p: RefId) -> Option<&str> {
+        let node = self.ref_written_row(p)?.node;
+        (node != NodeId::NONE).then(|| self.p.rd.dast.str(node))
+    }
+
+    /// The literal text the element reference `p` names by a path of names
+    /// alone writes for attribute `name` (`includeAutoName`, a division's
+    /// `type`), trimmed: None when it does not write it, writes it as a
+    /// reference, or `p` names no element so.
+    pub(crate) fn ref_written_text(&self, p: RefId, name: &str) -> Option<String> {
+        let row = self.ref_written_row(p)?;
+        let rd = &self.p.rd;
+        let node = row.attr_node(rd.dast, name);
+        if node == NodeId::NONE {
+            return None;
+        }
+        let a = rd.dast.attr_peek(node, name)?;
+        rd.attr_text(a).map(|text| text.trim().to_string())
+    }
+
     /// Reference `p`, which names an element by a path of names alone
     /// ([`PlanCtx::ref_elem_type`]), reading that element's prop `name`
     /// instead, its spelling in any case (`sortByProp`): None when it
@@ -850,7 +1477,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 .iter()
                 .map(|d| d.name)
                 .chain(ty.def().combined_props.iter().map(|(n, _)| *n))
-                .chain(ty.def().alternate_names.iter().map(|(n, _)| *n))
+                .chain(ty.alternate_names().map(|(n, _)| n))
                 .find(|n| n.eq_ignore_ascii_case(name))?;
             ty.resolve_prop(spelled)
         })?;
@@ -911,6 +1538,13 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Whether reference `p` names a combined prop read as a list of its
+    /// parts (a point's `xs`, #2989), with no index after it.
+    pub(crate) fn ref_list_parts(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        r.entries.is_empty() && r.prop.is_some_and(|rp| rp.sel.is_list_parts())
+    }
+
     /// The entries reference `p` contributes when it names a static
     /// sequence (ADR 0041, decision 5): one reference per entry (`$p[k]`);
     /// None when it names one value.
@@ -922,6 +1556,15 @@ impl<'a> PlanCtx<'_, 'a> {
                     .collect(),
             ),
             Splice::Value | Splice::Nothing => None,
+        }
+    }
+
+    /// The element of the element's own template that reference `p`
+    /// names, if it names one.
+    pub(crate) fn target_elem(&self, p: RefId) -> Option<ElemId> {
+        match self.p.rd.static_target(&self.p.ar, self.t, p) {
+            Some((t, e)) if t == self.t => Some(e),
+            _ => None,
         }
     }
 
@@ -993,6 +1636,64 @@ impl<'a> PlanCtx<'_, 'a> {
         found.map(str::to_string)
     }
 
+    /// The reference the element extends, as written, when it is an
+    /// `extend` written in the source.
+    pub(crate) fn extend_shown(&self) -> Option<String> {
+        let p = self.elem().extend?;
+        (self.node() != NodeId::NONE && self.elem().copy == crate::dast::CopyKind::Extend)
+            .then(|| format!("${}", self.p.ar.ref_display(self.p.rd.dast, p)))
+    }
+
+    /// Whether the element writes an element of tag `tag` among its own
+    /// children.
+    /// The node the element's `extend` names, as written.
+    fn extend_node(&self) -> Option<NodeId> {
+        let p = self.elem().extend?;
+        let rd = &self.p.rd;
+        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        Some(rd.referent_row(rt, re).node).filter(|&n| n != NodeId::NONE)
+    }
+
+    /// Attribute `name` as written on the element's `extend` referent
+    /// (a presentation setting its extend takes, `inline`).
+    pub(crate) fn extend_attr_text(&self, name: &str) -> Option<String> {
+        let node = self.extend_node()?;
+        let rd = &self.p.rd;
+        rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
+    }
+
+    /// The tag of an input written in a `<{child}>` of the element's
+    /// `extend` referent, as written (`<choice><textInput/></choice>`):
+    /// what a dropdown extend can't show as text (REFERENCES-1.11).
+    pub(crate) fn extend_input_in(&self, child: &str) -> Option<String> {
+        let node = self.extend_node()?;
+        let d = self.p.rd.dast;
+        let element = |n: NodeId| d.kind(n) == crate::dast::NodeKind::Element;
+        fn input_under(d: &crate::dast::Dast, n: NodeId) -> Option<String> {
+            d.children(n).iter().find_map(|&k| {
+                if d.kind(k) != crate::dast::NodeKind::Element {
+                    return None;
+                }
+                let tag = d.str(k);
+                if tag.ends_with("Input") {
+                    return Some(tag.to_string());
+                }
+                input_under(d, k)
+            })
+        }
+        d.children(node)
+            .iter()
+            .filter(|&&k| element(k) && d.str(k) == child)
+            .find_map(|&k| input_under(d, k))
+    }
+
+    pub(crate) fn writes_child(&self, tag: &str) -> bool {
+        let d = self.p.rd.dast;
+        self.content_nodes()
+            .into_iter()
+            .any(|n| d.kind(n) == crate::dast::NodeKind::Element && d.str(n) == tag)
+    }
+
     pub(crate) fn type_mix(&mut self, at: Option<RefId>, message: &str) -> Source {
         // A reference the compile made itself (an element child's) is
         // warned at the element.
@@ -1022,6 +1723,35 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.node();
         let args = args.iter().cloned().collect();
         self.p.ar.warn_with(node, code, message, args)
+    }
+
+    /// [`Self::warn_with`], about the element's attribute `attr`: a
+    /// viewer marks the attribute, not the element.
+    pub(crate) fn warn_at_attribute(
+        &mut self,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) -> Warned {
+        let node = self.node();
+        let args = args.iter().cloned().collect();
+        self.p.ar.warn_at_attribute(node, attr, code, message, args)
+    }
+
+    /// [`Self::warn_at_attribute`], about attribute `attr` of the
+    /// element's child `child` (a `<choice>`'s `preSelect`).
+    pub(crate) fn warn_at_child_attribute(
+        &mut self,
+        child: &Inner,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+    ) -> Warned {
+        let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
+        self.p
+            .ar
+            .warn_at_attribute(node, attr, code, message, Default::default())
     }
 
     /// Says the math text planned from here on binds `names` (a
@@ -1154,6 +1884,8 @@ impl<'a> PlanCtx<'_, 'a> {
             .rd
             .elem_children(self.t, self.e)
             .into_iter()
+            // A boxed child plays nothing: its error is its own.
+            .filter(|&x| !self.p.tables[self.t.index()].is_box(x))
             .filter(|&x| {
                 self.p
                     .rd
@@ -1261,12 +1993,16 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Plans owned input `inner` with `wiring`: the one plan a planner
-    /// writes besides its element's, since nothing else plans it.
-    pub(crate) fn plan_inner(&mut self, inner: Inner, wiring: ElemWiring) {
+    /// writes besides its element's, since nothing else plans it; and its
+    /// flags (`fixed`, `fixLocation`, `disabled`), as every element's.
+    pub(crate) fn plan_inner(&mut self, inner: Inner, wiring: ElemWiring) -> Result<()> {
         let (props, list) = wiring.finish();
         let plan = &mut self.p.tables[self.t.index()].plans[inner.0.index()];
         plan.props = props;
         plan.list = list;
+        let hold = self.p.plan_hold(self.t, inner.0)?;
+        self.p.tables[self.t.index()].plans[inner.0.index()].hold = hold;
+        Ok(())
     }
 
     /// The expression `num / den` over two expressions the owned inputs
@@ -1319,17 +2055,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// and its expression.
     fn inner_leaf(&mut self, (inner, port): (Inner, Port)) -> (RefId, ExprId) {
         let ty = self.p.rd.owned_row(self.t, self.e, inner.0).component_type;
-        let plan = RefPlan {
-            hops: 0,
-            steps: vec![Step::Elem(inner.0)],
-            prop: Some(RefProp::of(
+        let plan = RefPlan::made(
+            0,
+            vec![Step::Elem(inner.0)],
+            Some(RefProp::of(
                 ty,
                 crate::components::PropSel::At(crate::components::PropAt::Position(port.index())),
             )),
-            entries: Vec::new(),
-            display: RefDisplay::Spelled(format!("(owned <{}>)", ty.tag()).into()),
-            node: NodeId::NONE,
-        };
+            RefDisplay::Spelled(format!("(owned <{}>)", ty.tag()).into()),
+        );
         let r = self.p.ar.push_ref(plan);
         (r, self.p.ar.arena.push(Expr::Cell(r)))
     }
@@ -1362,19 +2096,17 @@ impl<'a> PlanCtx<'_, 'a> {
         let mut names = Vec::with_capacity(ports.len());
         let mut leaves = Vec::with_capacity(ports.len());
         for port in ports {
-            let plan = RefPlan {
-                hops: 0,
-                steps: vec![Step::Elem(self.e)],
-                prop: Some(RefProp::of(
+            let plan = RefPlan::made(
+                0,
+                vec![Step::Elem(self.e)],
+                Some(RefProp::of(
                     ty,
                     crate::components::PropSel::At(crate::components::PropAt::Position(
                         port.index(),
                     )),
                 )),
-                entries: Vec::new(),
-                display: RefDisplay::Spelled(format!("(own <{}>)", ty.tag()).into()),
-                node: NodeId::NONE,
-            };
+                RefDisplay::Spelled(format!("(own <{}>)", ty.tag()).into()),
+            );
             let r = self.p.ar.push_ref(plan);
             names.push(format!(
                 "({})",
@@ -1418,6 +2150,11 @@ pub(crate) struct Reached {
 }
 
 impl Inner {
+    /// Its element.
+    pub(crate) fn elem(self) -> ElemId {
+        self.0
+    }
+
     /// Its port `port`, read by the owner.
     pub(crate) fn port(self, port: Port) -> Source {
         Source::alias(Arg::Elem(self.0, port))
@@ -1427,6 +2164,29 @@ impl Inner {
 /// What a section reads of the tree around it (ADR 0058): an ancestor's
 /// prop, and its `<title>` child's text.
 impl PlanCtx<'_, '_> {
+    /// The element's feedbacks (a `<choice>`'s, #2993): the texts the
+    /// codes `codes` of its `feedbackCodes` name in the
+    /// `<feedbackDefinition>`s around it (`feedback.codes`), in the order
+    /// written, one that names none giving none, with a warning; then its
+    /// `feedbackText`, `text`. None while the host's `showFeedback` flag
+    /// is false.
+    pub(crate) fn feedback_texts(
+        &mut self,
+        codes: Option<&str>,
+        text: Option<&str>,
+    ) -> Vec<String> {
+        if !self.p.host.show_feedback {
+            return Vec::new();
+        }
+        let node = self.node();
+        let mut texts = match codes {
+            Some(codes) => self.p.feedback_code_texts(self.t, self.e, node, codes),
+            None => Vec::new(),
+        };
+        texts.extend(text.map(str::to_string));
+        texts
+    }
+
     /// Prop `name` of the nearest ancestor of the element whose type
     /// `which` accepts, as a reference up the tree read where the element
     /// sits (ADR 0050: a dependency in the tree), through the repeats and
@@ -1446,6 +2206,35 @@ impl PlanCtx<'_, '_> {
     /// ancestor may.
     pub(crate) fn check_work_ancestor(&mut self, name: &str) -> Option<Source> {
         self.p.check_work_ancestor(self.t, self.e, name)
+    }
+
+    /// Whether the element shows correctness and colors its answers'
+    /// inputs, from its own `showCorrectness` and `colorCorrectness` as
+    /// given ([`Planning::correctness`]).
+    pub(crate) fn correctness(
+        &mut self,
+        own: (Option<Source>, Option<Source>),
+        ports: (Port, Port),
+    ) -> Correctness {
+        self.p.correctness(self.t, self.e, own, false, ports)
+    }
+
+    /// Whether the element, which writes no `showCorrectness` of its own,
+    /// shows correctness: not where the host hides it, else as the
+    /// nearest container that may hold check work says, else true
+    /// (answer.show-correctness).
+    pub(crate) fn shows_correctness(&mut self) -> Source {
+        if !self.p.host.show_correctness {
+            return Source::constant(0.0);
+        }
+        self.check_work_ancestor("showCorrectness")
+            .unwrap_or(Source::constant(1.0))
+    }
+
+    /// What the element's check-work button says
+    /// ([`Planning::submit_label`]).
+    pub(crate) fn submit_label(&mut self) -> Source {
+        self.p.submit_label(self.t, self.e, false)
     }
 
     /// The host's word for catalog message `id` in the document's language
@@ -1504,30 +2293,54 @@ impl PlanCtx<'_, '_> {
         None
     }
 
-    /// The element's last child of type `ty` (a section's `<title>`, the
-    /// one the current core reads), whose ports its planner reads.
-    pub(crate) fn last_child(&self, ty: ComponentType) -> Option<Inner> {
+    /// The element's child of type `ty` it uses (a section's `<title>`):
+    /// of several, the one not superseded (REFERENCES-1.7), whose ports
+    /// its planner reads.
+    pub(crate) fn kept_child(&self, ty: ComponentType) -> Option<Inner> {
+        self.kept_child_elem(ty).map(Inner)
+    }
+
+    /// Whether it supersedes a child of type `ty` (REFERENCES-1.7): writes
+    /// more than one of a child it uses only one of.
+    pub(crate) fn supersedes(&self, ty: ComponentType) -> bool {
         self.p
             .rd
             .elem_children(self.t, self.e)
             .into_iter()
-            .rfind(|&x| self.p.rd.owned_row(self.t, self.e, x).component_type == ty)
-            .map(Inner)
+            .any(|x| {
+                self.p.rd.superseded(self.t, x)
+                    && self.p.rd.owned_row(self.t, self.e, x).component_type == ty
+            })
     }
 
-    /// The text of the element's last child of type `ty` (a section's
-    /// `<title>`, the one the current core reads): `Some(Some(text))` when
-    /// it holds literal text alone, `Some(None)` when it holds anything
-    /// else, None when the element has no such child. A clone (a child of
-    /// a container copy) holds its original's.
-    pub(crate) fn last_child_text(&self, ty: ComponentType) -> Option<Option<String>> {
-        let d = self.p.rd.dast;
-        let x = self
-            .p
+    /// Whether `p`, a plan naming one of its element children (a
+    /// [`ListPiece::Element`]), names one it supersedes (REFERENCES-1.7).
+    pub(crate) fn superseded_ref(&self, p: RefId) -> bool {
+        self.p
+            .rd
+            .plan_elem_target(&self.p.ar, self.t, p)
+            .is_some_and(|x| self.p.rd.superseded(self.t, x))
+    }
+
+    fn kept_child_elem(&self, ty: ComponentType) -> Option<ElemId> {
+        self.p
             .rd
             .elem_children(self.t, self.e)
             .into_iter()
-            .rfind(|&x| self.p.rd.owned_row(self.t, self.e, x).component_type == ty)?;
+            .find(|&x| {
+                !self.p.rd.superseded(self.t, x)
+                    && self.p.rd.owned_row(self.t, self.e, x).component_type == ty
+            })
+    }
+
+    /// The text of the element's child of type `ty` it uses
+    /// ([`Self::kept_child`]): `Some(Some(text))` when
+    /// it holds literal text alone, `Some(None)` when it holds anything
+    /// else, None when the element has no such child. A clone (a child of
+    /// a container copy) holds its original's.
+    pub(crate) fn kept_child_text(&self, ty: ComponentType) -> Option<Option<String>> {
+        let d = self.p.rd.dast;
+        let x = self.kept_child_elem(ty)?;
         let mut row = self.p.rd.owned_row(self.t, self.e, x);
         while row.node == NodeId::NONE {
             let original = row.extend.and_then(|p| match &self.p.ar.refs[p.index()] {
@@ -1610,7 +2423,19 @@ impl Planning<'_> {
             if !which(ty) {
                 continue;
             }
-            let Some(prop) = RefProp::named(ty, name) else {
+            // A private prop, which no reference names, by its position:
+            // the core's own reading of what a container passes down.
+            let prop = RefProp::named(ty, name).or_else(|| {
+                ty.prop_index(name)
+                    .filter(|&i| ty.prop_defs()[i].private)
+                    .map(|i| {
+                        RefProp::of(
+                            ty,
+                            crate::components::PropSel::At(crate::components::PropAt::Position(i)),
+                        )
+                    })
+            });
+            let Some(prop) = prop else {
                 return Some(None);
             };
             let plan = RefPlan {
@@ -1640,4 +2465,139 @@ impl Planning<'_> {
             |ty: ComponentType| RefProp::named(ty, "suppressAnswerSubmitButtons").is_some();
         self.ancestor_prop(t, e, checks, name).flatten()
     }
+
+    /// Whether element `e` of template `t`, an answer or a container that
+    /// may hold check work, shows correctness and colors its answers'
+    /// inputs (answer.show-correctness, answer.color-correctness,
+    /// INHERITANCE-1.5): `showCorrectness` is its own as written, else
+    /// false for a hand-graded answer, else the nearest such container's,
+    /// else true; the `colorCorrectness` written is its own, else the
+    /// nearest container's, else true, and the one that applies is that
+    /// while correctness is shown, false where it isn't. `ports` are its
+    /// `showCorrectness` and its private written `colorCorrectness`.
+    pub(super) fn correctness(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        own: (Option<Source>, Option<Source>),
+        hand_graded: bool,
+        ports: (Port, Port),
+    ) -> Correctness {
+        let (own_show, own_color) = own;
+        // Writing neither, it takes its container's settings as they are.
+        let inherits = own_show.is_none() && own_color.is_none() && !hand_graded;
+        let show = match own_show {
+            // The host hides correctness everywhere (answer.show-correctness).
+            _ if !self.host.show_correctness => Source::constant(0.0),
+            Some(s) => s,
+            None if hand_graded => Source::constant(0.0),
+            None => self
+                .check_work_ancestor(t, e, "showCorrectness")
+                .unwrap_or(Source::constant(1.0)),
+        };
+        let color_written = own_color.unwrap_or_else(|| {
+            self.check_work_ancestor(t, e, "colorCorrectnessWritten")
+                .unwrap_or(Source::constant(1.0))
+        });
+        // Of two constants, the constant it is.
+        let constant = |s: &Source| match s {
+            Source::Leaf(Leaf::Const(v)) => Some(*v),
+            _ => None,
+        };
+        let around = if inherits {
+            self.check_work_ancestor(t, e, "colorCorrectness")
+        } else {
+            None
+        };
+        let color = match (around, constant(&show), constant(&color_written)) {
+            (Some(around), _, _) => around,
+            (None, Some(a), Some(b)) => Source::constant(a.min(b)),
+            _ => Source::computed(OpSpec::Min, vec![ports.0, ports.1]),
+        };
+        Correctness {
+            show,
+            color_written,
+            color,
+        }
+    }
+}
+
+/// Planning, a check-work button's label.
+impl Planning<'_> {
+    /// What the button of element `e` of template `t`, an answer or a
+    /// container with check work, says (answer.submit-label): its
+    /// `submitLabel` as written, else its `submitLabelNoCorrectness`, read
+    /// as `submitLabel` with a warning at it (`doenet-w0108`), else `Check
+    /// Work` where correctness is shown and `Submit Response` where it
+    /// isn't, as the literal `showCorrectness` nearest it (or a hand-graded
+    /// answer's) says.
+    pub(super) fn submit_label(&mut self, t: TemplateId, e: ElemId, hand_graded: bool) -> Source {
+        let d = self.rd.dast;
+        let node = self.rd.own_row(t, e).node;
+        let written = |name: &str| {
+            (node != NodeId::NONE)
+                .then(|| d.attr(node, name))
+                .flatten()
+                .and_then(|a| self.rd.attr_text(a))
+        };
+        let text = if let Some(text) = written("submitLabel") {
+            text
+        } else if let Some(text) = written("submitLabelNoCorrectness") {
+            self.ar.warn_at_attr(
+                node,
+                "submitLabelNoCorrectness",
+                "doenet-w0108",
+                &format!(
+                    "Attribute `submitLabelNoCorrectness` on `<{}>` is deprecated; use `submitLabel` instead.",
+                    d.str(node)
+                ),
+            );
+            text
+        } else {
+            let own = (node != NodeId::NONE)
+                .then(|| d.attr_peek(node, "showCorrectness"))
+                .flatten();
+            let shown = match own {
+                Some(_) => self.rd.attr_flag(node, "showCorrectness"),
+                None if hand_graded => false,
+                None => match self.rd.nearest_attr(t, e, "showCorrectness", true) {
+                    Some(giver) if self.rd.attr_text(giver.attr).is_some() => {
+                        self.rd.attr_flag(giver.row.node, "showCorrectness")
+                    }
+                    _ => true,
+                },
+            };
+            if shown {
+                "Check Work"
+            } else {
+                "Submit Response"
+            }
+            .to_string()
+        };
+        Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, &text))))
+    }
+}
+
+/// What an answer or a container shows of correctness
+/// ([`Planning::correctness`]): its `showCorrectness`, the
+/// `colorCorrectness` written (its own or its container's), and the one
+/// that applies.
+pub(crate) struct Correctness {
+    pub(crate) show: Source,
+    pub(crate) color_written: Source,
+    pub(crate) color: Source,
+}
+
+/// The LaTeX of the math in port `math`, written as a math with no
+/// display settings writes it.
+fn math_latex(math: Port) -> Source {
+    let mut args = vec![Arg::Own(math), Arg::Own(math)];
+    args.extend(std::iter::repeat_n(Arg::Const(f64::NAN), 6));
+    Source::op(
+        OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: false,
+        }),
+        args,
+    )
 }

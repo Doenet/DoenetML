@@ -109,10 +109,10 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#3075"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after the load: no info at "<math extend=\"$l[$i]\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$l[$i]\"/>'
 ```
 
 ```yaml case
@@ -128,11 +128,6 @@ expectedFailures:
         reason: "the flat document shows the missing <number> as NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<number extend=\"$l[$i]\"/>"'
 ```
 
 ```yaml case
@@ -256,12 +251,6 @@ expect:
     shows: 1, 2 [3] ＿ ＿
     diagnostics:
         - { level: info, marks: '<math name="m" extend="$l[$i]"/>', code: doenet-i0054 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<math name=\"m\" extend=\"$l[$i]\"/>"'
 ```
 
 ```yaml case
@@ -271,12 +260,6 @@ expect:
     shows: 1, 2 [3] a
     diagnostics:
         - { level: info, marks: '<math extend="$l[$i]" hide/>', code: doenet-i0054 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<math extend=\"$l[$i]\" hide/>"'
 ```
 
 ```yaml case
@@ -316,10 +299,9 @@ expectedFailures:
             - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
     cells:
-        ref: "#3838"
-        reason: "a name in a conditionalContent with no else is an error at it, and every tag made from one is an error, not a blank with an info"
+        ref: "#3838, #4455, #4592"
+        reason: "a tag made from a name in a conditionalContent with no else has no info; a missing boolean is a blank, not false, and a missing point (＿, ＿)"
         fails:
-            - "after the load: q shows"
             - "after the load: r shows"
             - "after the load: s shows"
             - 'after the load: no info at "<math extend=\"$cc.m\"/>"'
@@ -331,31 +313,6 @@ expectedFailures:
             - 'after the load: no info at "<math extend=\"$cc.P.x\"/>"'
             - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after the load: no info at "<point extend=\"$cc.P\"/>"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.m\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<number extend=\"$cc.n\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$cc.t\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.n\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$cc.n\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<number extend=\"$cc.n.value\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.P.x\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<boolean extend=\"$cc.B\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<point extend=\"$cc.P\"/>"'
-            - "after step 1 (setBoolean): p shows"
-            - "after step 1 (setBoolean): q shows"
-            - "after step 1 (setBoolean): r shows"
-            - "after step 1 (setBoolean): s shows"
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.m\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<number extend=\"$cc.n\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<text extend=\"$cc.t\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.n\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<text extend=\"$cc.n\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<number extend=\"$cc.n.value\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.P.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<boolean extend=\"$cc.B\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<point extend=\"$cc.P\"/>"'
-            - "after step 2 (setBoolean): q shows"
             - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.m\"/>"'
             - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n\"/>"'
             - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.t\"/>"'
@@ -365,16 +322,8 @@ expectedFailures:
             - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.P.x\"/>"'
             - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.m\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<number extend=\"$cc.n\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<text extend=\"$cc.t\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.n\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<text extend=\"$cc.n\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<number extend=\"$cc.n.value\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.P.x\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<boolean extend=\"$cc.B\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<point extend=\"$cc.P\"/>"'
+            - "after the load: p shows"
+            - "after step 2 (setBoolean): p shows"
 ```
 
 ```yaml case
@@ -513,10 +462,10 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$l[$i]"'
     cells:
-        ref: "#3075"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after the load: no info at "$l[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ```yaml case
@@ -548,15 +497,6 @@ steps:
       value: beetle
       expect:
           shows: "The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. is a beetle is a beetle a a a [beetle]"
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "a bare $g of a group outside a container is refused: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-uncopyable-type at "$g"'
 ```
 
 ```yaml case
@@ -618,20 +558,6 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a <repeatForSequence>, or of a paragraph holding one, is refused: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence extend=\"$r\" />"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence extend=\"$r\" />"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence extend=\"$r\" />"'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
 ```
 
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
@@ -731,15 +657,6 @@ steps:
       name: mi
       value: "2"
       expect: { shows: "[2] [2] 2 + 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare $g is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
 ```
 
 ```yaml case
@@ -757,13 +674,6 @@ steps:
 name: a group of one input in a text is the input's value
 doenetML: <group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>
 expect: { shows: "[7] 7" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare $g is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-value-does-not-fit at "<text>$g</text>"'
 ```
 
 ```yaml case
@@ -854,11 +764,11 @@ expectedFailures:
             - 'after the load: no warning at "$l"'
     cells:
         ref: "#3163"
-        reason: "an error at the <point>, for another reason: a point with 1 coordinates is unsupported"
+        reason: "an error at the <point>, for another reason: a list of no default prop can't give xs"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-unsupported at "<point xs=\"$l\"/>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<point xs=\"$l\"/>"'
 ```
 
 ```yaml case
@@ -894,7 +804,17 @@ expectedFailures:
         ref: "#3015"
         reason: "a bare reference to a group, and a group written there or extended, is an error"
         fails:
-            - "does not load: Error: a build after the load found an error the load did not report, which the core must never let happen: 'g' has no default prop, so a bare reference to it cannot supply a value"
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<text>a $t b</text>'
+            - 'after the load: unexpected warning doenet-w0203 at "$g'
+            - 'after the load: unexpected error cells-unsupported at "<text>a <group extend=\"$t\"/> b</text>'
+            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$n = 12</boolean>'
+            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$g = xy</boolean>'
+            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$b</boolean>'
+            - 'after the load: unexpected error cells-no-default-prop at "<boolean>not ($b)</boolean>'
+            - 'after the load: unexpected error cells-unsupported at "<boolean><group extend=\"$n\"/> = 12</boolean>'
+            - 'after the load: unexpected error cells-unsupported at "<boolean><group><number>3</number><number>4</number></group>'
+            - 'after the load: unexpected error cells-unsupported at "<text>a <group><text>ab</text> <text>cd</text></group> b</text>"'
 ```
 
 ```yaml case
@@ -2171,12 +2091,6 @@ doenetML: |
     <boolean name="b">x+x = 2x</boolean>
     <p><boolean name="b1" extend="$b" symbolicEquality/>|<boolean name="b2" extend="$b1" symbolicEquality="false"/>|<boolean name="b3" extend="$b2" symbolicEquality="true"/>|<boolean name="b4" extend="$b1" simplifyOnCompare/>|<boolean name="b5" extend="$b4" simplifyOnCompare="false"/>|<boolean name="b6" extend="$b5" simplifyOnCompare="true"/></p>
 expect: { shows: "true false|true|false|true|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3535"
-        reason: "simplifyOnCompare=\"false\" on an extend doesn't replace the source's: b5 is true"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2192,12 +2106,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
-    cells:
-        ref: "#3015"
-        reason: "an extend of a <repeatForSequence> is refused (cells-banned): an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence extend=\"$r\"'
 ```
 
 ```yaml case
@@ -2209,10 +2117,7 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused, and a label isn't drawn in a paragraph"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label extend=\"$l\" for=\"$ti\"/>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
+            - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
 
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
@@ -2616,13 +2521,6 @@ expect:
         - level: error
           marks: <choiceInput extend="$ci"><choice>c</choice></choiceInput>
           code: doenet-e0058
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<choiceInput extend=\"$ci\"><choice>c</'
 ```
 
 ```yaml case
@@ -2634,13 +2532,6 @@ expect:
         - level: error
           marks: <choiceInput extend="$ci" shuffleOrder/>
           code: doenet-e0059
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<choiceInput extend=\"$ci\"'
 ```
 
 ```yaml case
@@ -2667,13 +2558,6 @@ expect:
 name: an appearance attribute on an answer's extend is allowed
 doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" showCorrectness="false"/>
 expect: { shows: "[answer] [answer]" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of an answer is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<answer extend=\"$a\" showCorrectness='
 ```
 
 ```yaml case
@@ -2716,12 +2600,12 @@ expect:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "an extend of a repeat is cells-banned: an error box, and nothing is reached through it"
+        reason: "an extend of a repeat of points (what a reader drags) is refused: a rebuild would give them state of their own"
         fails:
-            - "after the load: shows"
-            - "after the load: $rc[2].s[2].P is"
-            - "after the load: $rc[1].s[1].P is"
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r\" name=\"rc\"/>"'
+            - 'after the load: shows'
+            - 'after the load: $rc[2].s[2].P is [null], expected "(7,0)"'
+            - 'after the load: $rc[1].s[1].P is [null], expected "(-9,0)"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat extend=\"$r\" name=\"rc\"/>"'
 ```
 
 ```yaml case
@@ -2741,29 +2625,6 @@ steps:
     - { do: typeMath, name: count, value: "2", expect: { shows: "1, 4 [1] [2] [2] 1, 4 1, 4 1, 4" } }
     - { do: typeMath, name: to, value: "5", expect: { shows: "1, 25 [1] [5] [2] 1, 25 1, 25 1, 25" } }
     - { do: typeMath, name: count, value: "3", expect: { shows: "1, 9, 25 [1] [5] [3] 1, 9, 25 1, 9, 25 1, 9, 25" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a repeat is cells-banned, and the extend of a <p> holding one uncopyable: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
-            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
-            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
 ```
 
 ```yaml case
@@ -2786,22 +2647,6 @@ steps:
               - { ref: "$c1[2].P", value: "(-2,2)" }
               - { ref: "$c2[1].P", value: "(1,-1)" }
     - { do: typeMath, name: count, value: "0", expect: { shows: "[graph:] [0] [graph:]" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a repeat is cells-banned: error boxes, and nothing is reached through them"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"c1\" extend=\"$r1\" />"'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"c2\" extend=\"$r2\" />"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat name=\"c1\" extend=\"$r1\" />"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat name=\"c2\" extend=\"$r2\" />"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat name=\"c1\" extend=\"$r1\" />"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat name=\"c2\" extend=\"$r2\" />"'
-            - "after step 1 (typeMath): $c1[2].P is"
-            - "after step 1 (typeMath): $c2[1].P is"
 ```
 
 ```yaml case
@@ -2819,19 +2664,21 @@ steps:
       name: to
       value: "4"
       expect: { shows: "[4] 1, 4, 9, 16 1, 4, 9, 16 1, 4, 9, 16 1, 4, 9, 16" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend and a copy of a repeatForSequence are cells-banned, and $r is cells-uncopyable-type: three error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence extend=\"$r\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence extend=\"$r\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+```
+
+```yaml case
+name: an extend of what holds a conditional, and a reference to it, show the case it shows
+doenetML: |
+    <booleanInput name="b"/>
+    <group name="g">Greeting: <conditionalContent><case condition="$b">Hello!</case><else>Bye.</else></conditionalContent></group>
+    <p><group extend="$g"/></p>
+    <p>$g</p>
+expect: { shows: "[false] Greeting: Bye. Greeting: Bye. Greeting: Bye." }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] Greeting: Hello! Greeting: Hello! Greeting: Hello!" }
 ```
 
 ```yaml case
@@ -2984,17 +2831,6 @@ steps:
       name: mi
       value: "30"
       expect: { shows: "x, x, 30 x, x, 30 [30]" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "the extend of a <p> holding a repeat is cells-uncopyable-type, and $q.r[3] cells-unknown-prop: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<p name=\"q\" extend=\"$p\" />"'
-            - 'after the load: unexpected error cells-unknown-prop at "$q.r[3]"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"q\"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$q.r[3]"'
 ```
 
 ---
@@ -3456,6 +3292,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after step 1 (click): Error: "grp2.cc.uv" does not resolve'
+            - 'after the load: unexpected error cells-unsupported at "<group extend=\"$grp\" name=\"grp2\"/>'
 ```
 
 ---
@@ -3530,18 +3367,6 @@ steps:
           references:
               - { ref: "$d1.r[1].ans.creditAchieved", value: 1 }
               - { ref: "$d2.r[1].ans.creditAchieved", value: 1 }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a container holding a <repeatForSequence> is refused (cells-uncopyable-type), so d2.n names nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<div name=\"d2\" extend=\"$d1\" />"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<div name=\"d2\" extend=\"$d1\" />"'
-            - "after step 2 (submit): $d2.r[1].ans.creditAchieved is"
-            - 'after step 2 (submit): unexpected error cells-uncopyable-type at "<div name=\"d2\" extend=\"$d1\" />"'
-            - 'after step 3 (typeMath): Error: "d2.n" does not resolve'
 ```
 
 ### REFERENCES-2.4: an extend follows the source's definition; an extend of a property takes its value

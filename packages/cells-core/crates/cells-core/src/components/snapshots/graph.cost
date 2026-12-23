@@ -1,20 +1,20 @@
 no attributes: from -10 to 10 both ways: cells 19 · essential 4 · constant 15 · instrs 0 · components 2
 the ranges given, and the current core's names for them: cells 20 · essential 4 · constant 16 · instrs 0 · components 2
-a scale request keeps the midpoint; one not positive is refused: cells 28 · essential 8 · constant 16 · instrs 4 · components 3
-identical scales: no range given: cells 34 · essential 9 · constant 17 · instrs 8 · components 3
-identical scales: xmin given: cells 37 · essential 9 · constant 18 · instrs 10 · components 3
-identical scales: the x range follows from the y range given: cells 36 · essential 9 · constant 17 · instrs 10 · components 3
-identical scales: xmin follows from xmax and the y range given: cells 33 · essential 9 · constant 16 · instrs 8 · components 3
-identical scales: every range given, the larger scale wins: cells 37 · essential 9 · constant 16 · instrs 12 · components 3
-identical scales: the ratio follows the scales, and a range is written as given: cells 30 · essential 8 · constant 16 · instrs 6 · components 3
+a scale request keeps the midpoint; one not positive is refused: cells 31 · essential 8 · constant 19 · instrs 4 · components 3
+identical scales: no range given: cells 36 · essential 9 · constant 19 · instrs 8 · components 3
+identical scales: xmin given: cells 39 · essential 9 · constant 20 · instrs 10 · components 3
+identical scales: the x range follows from the y range given: cells 39 · essential 9 · constant 20 · instrs 10 · components 3
+identical scales: xmin follows from xmax and the y range given: cells 36 · essential 9 · constant 19 · instrs 8 · components 3
+identical scales: every range given, the larger scale wins: cells 40 · essential 9 · constant 19 · instrs 12 · components 3
+identical scales: the ratio follows the scales, and a range is written as given: cells 33 · essential 8 · constant 19 · instrs 6 · components 3
 identical scales without an aspect ratio: the ratio follows the scales: cells 22 · essential 4 · constant 15 · instrs 3 · components 2
-a graph inside a graph has its parent's ranges: cells 29 · essential 8 · constant 17 · instrs 4 · components 4
-fixAxes given by a reference holds the ranges while it is set: cells 25 · essential 8 · constant 15 · instrs 2 · components 4
+a graph inside a graph has its parent's ranges: cells 32 · essential 8 · constant 20 · instrs 4 · components 4
+fixAxes given by a reference holds the ranges while it is set: cells 26 · essential 8 · constant 16 · instrs 2 · components 4
 a literal fixAxes holds the ranges: cells 17 · essential 0 · constant 17 · instrs 0 · components 2
 it is laid out as an image, its axes shown unless not: cells 25 · essential 8 · constant 17 · instrs 0 · components 3
-a tick label shows as its ticks unless given: cells 22 · essential 6 · constant 16 · instrs 0 · components 4
+a tick label shows as its ticks unless given: cells 23 · essential 6 · constant 17 · instrs 0 · components 4
 its axes are fixed when it is: cells 23 · essential 4 · constant 19 · instrs 0 · components 4
 its size, alignment and display mode, as given or by default: cells 26 · essential 8 · constant 18 · instrs 0 · components 3
 a grid of two positive numbers is its two spacings (ADR 0100): cells 40 · essential 16 · constant 24 · instrs 0 · components 5
 a grid it cannot read is none, with the current core's warning: cells 19 · essential 4 · constant 15 · instrs 0 · components 2
-a grid of references follows them, none while one is not positive: cells 62 · essential 18 · constant 20 · instrs 24 · components 5
+a grid of references follows them, none while one is not positive: cells 64 · essential 18 · constant 22 · instrs 24 · components 5

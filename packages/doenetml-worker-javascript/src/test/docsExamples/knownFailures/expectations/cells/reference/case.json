@@ -1,0 +1,34 @@
+{
+    "reference/case.mdx#70798624da": {
+        "ref": "#3842",
+        "reason": "an answer holding only an input is refused, so nothing can be typed",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unsupported at \"<answer name=\\\"intAns\\\"",
+            "after step 1 (typeMath): Error:"
+        ]
+    },
+    "reference/case.mdx#893482e8e4": {
+        "ref": "#3835",
+        "reason": "a case's name is an unknown reference, so its conditionSatisfied is an error",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error doenet-w0104 at \"$case1.conditionSatisfied\"",
+            "after the load: unexpected error doenet-w0104 at \"$case2.conditionSatisfied\"",
+            "after step 1 (typeMath): shows",
+            "after step 1 (typeMath): unexpected error doenet-w0104 at \"$case1.conditionSatisfied\"",
+            "after step 1 (typeMath): unexpected error doenet-w0104 at \"$case2.conditionSatisfied\"",
+            "after step 2 (typeMath): shows",
+            "after step 2 (typeMath): unexpected error doenet-w0104 at \"$case1.conditionSatisfied\"",
+            "after step 2 (typeMath): unexpected error doenet-w0104 at \"$case2.conditionSatisfied\""
+        ]
+    },
+    "reference/case.mdx#b7c3ecbf9d": {
+        "ref": "#3536",
+        "reason": "a list of one isn't equal to its entry, so no case shows after a choice",
+        "fails": [
+            "after step 1 (choose): shows",
+            "after step 2 (choose): shows"
+        ]
+    }
+}

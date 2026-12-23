@@ -134,6 +134,39 @@ impl<'a> SourceReader<'a> {
         (body.elems[x.index()].component_type == item).then_some(x)
     }
 
+    /// The one component each iteration of repeat-like element `e` of
+    /// template `t` holds, its element in the repeat's body: None when
+    /// an iteration holds text or more than one.
+    pub(in crate::compile) fn one_per_iteration(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let el = &self.outlined(t).elems[e.index()];
+        let Body::Repeat { template } = el.body else {
+            return None;
+        };
+        if !matches!(
+            el.component_type.structure_kind(),
+            Some(StructureKind::Repeat { .. })
+        ) {
+            return None;
+        }
+        let body = self.outlined(template);
+        let mut found = None;
+        for ch in &body.children {
+            match *ch {
+                Child::Elem(x)
+                    if body.elems[x.index()].node == NodeId::NONE
+                        || body.elems[x.index()].component_type.tag() == "setup" => {}
+                Child::Elem(x) if found.is_none() => found = Some(x),
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        Some((template, found?))
+    }
+
     /// If plan `p` names a list prop, how many items it has (known at
     /// compile time from the referent element).
     pub(in crate::compile) fn array_items_of_plan(

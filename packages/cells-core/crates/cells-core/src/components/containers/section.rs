@@ -39,7 +39,7 @@ component! {
         "problems",
         "exercises",
     ],
-    flags: [container, style_scope],
+    flags: [container, style_scope, navigation],
     list_item: Section,
     scored: Aggregates(weight, aggregateScores),
     numbered: Titled(includeParentNumber, label, title_word, listItem, asList, is_block),
@@ -52,7 +52,11 @@ component! {
         // Its credit, but a hand-graded answer's 1 once answered: what a
         // `<cascade>` reads of it as a step (ADR 0062).
         creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems),
-        weight: attr(1.0),
+        // The weight it carries (ANSWERS-1.5, #3703): the weight written
+        // while what it holds weighs anything, else 0, and 0 when it does
+        // not aggregate.
+        weight: aggregate(CarriedWeight, ScoredItems),
+        weightWritten: by_planner { private },
         aggregateScores: by_planner,
         number: aggregate(Count, SectionsThrough) { rendered },
         // Its own place among its siblings, `number`, as the current core
@@ -86,9 +90,24 @@ component! {
         createSubmitAllButton: by_planner { rendered, boolean },
         justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
         creditAchievedForCheckWork: by_planner { rendered },
+        // Whether the answers in it show correctness and color their
+        // inputs (answer.show-correctness, answer.color-correctness): its
+        // own, else its container's (INHERITANCE-1.5).
+        showCorrectness: by_planner { boolean },
+        colorCorrectness: by_planner { boolean },
+        colorCorrectnessWritten: by_planner { private, boolean },
+        // What its check-work button says (answer.submit-label).
+        submitLabel: by_planner { text },
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        displayDigitsForCreditAchieved: echo("3"),
+        includeAutoName: echo("false"),
+        includeAutoNumber: echo("false"),
+        noAutoTitle: echo("false"),
+        includeAutoNameIfNoTitle: echo("true"),
+        includeAutoNumberIfNoTitle: echo("true"),
     }
     // How its heading reads: the renderer's, from its number and title;
     // the colors its heading bar shows its progress in (the steps of a
@@ -103,8 +122,6 @@ component! {
         inProgressColorDarkMode,
         notStartedColorDarkMode,
         // How its section-wide check work shows (ADR 0097).
-        showCorrectness,
-        colorCorrectness,
         colorAnswersSeparately,
         submitLabel,
         submitLabelNoCorrectness,
@@ -127,6 +144,8 @@ component! {
         startOpen: Flag(true),
         sectionWideCheckWork: OptFlag,
         maxNumAttempts: Value,
+        showCorrectness: OptFlag,
+        colorCorrectness: OptFlag,
     }
     actions { submitAllAnswers: submit_all }
     planner: Plan(plan),
@@ -189,186 +208,71 @@ pub struct SectionTag {
 /// are the current core's (`Sectioning.js`): a section at any depth shows
 /// its parent's number, and the scored divisions aggregate scores.
 pub const SECTION_TAGS: [SectionTag; 17] = [
-    SectionTag {
-        tag: "section",
-        title: "Section",
-        word_id: "section-name.section",
-        aggregates_scores: false,
-        includes_parent_number: true,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "subsection",
-        title: "Section",
-        word_id: "section-name.section",
-        aggregates_scores: false,
-        includes_parent_number: true,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "subsubsection",
-        title: "Section",
-        word_id: "section-name.section",
-        aggregates_scores: false,
-        includes_parent_number: true,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "problem",
-        title: "Problem",
-        word_id: "section-name.problem",
-        aggregates_scores: true,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "exercise",
-        title: "Exercise",
-        word_id: "section-name.exercise",
-        aggregates_scores: true,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "example",
-        title: "Example",
-        word_id: "section-name.example",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "question",
-        title: "Question",
-        word_id: "section-name.question",
-        aggregates_scores: true,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "activity",
-        title: "Activity",
-        word_id: "section-name.activity",
-        aggregates_scores: true,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "definition",
-        title: "Definition",
-        word_id: "section-name.definition",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "note",
-        title: "Note",
-        word_id: "section-name.note",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "theorem",
-        title: "Theorem",
-        word_id: "section-name.theorem",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "paragraphs",
-        title: "Paragraphs",
-        word_id: "section-name.paragraphs",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "objectives",
-        title: "Objectives",
-        word_id: "section-name.objectives",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
+    SectionTag::new("section", "Section", "section-name.section").parent_numbered(),
+    SectionTag::new("subsection", "Section", "section-name.section").parent_numbered(),
+    SectionTag::new("subsubsection", "Section", "section-name.section").parent_numbered(),
+    SectionTag::new("problem", "Problem", "section-name.problem").scored(),
+    SectionTag::new("exercise", "Exercise", "section-name.exercise").scored(),
+    SectionTag::new("example", "Example", "section-name.example"),
+    SectionTag::new("question", "Question", "section-name.question").scored(),
+    SectionTag::new("activity", "Activity", "section-name.activity").scored(),
+    SectionTag::new("definition", "Definition", "section-name.definition"),
+    SectionTag::new("note", "Note", "section-name.note"),
+    SectionTag::new("theorem", "Theorem", "section-name.theorem"),
+    SectionTag::new("paragraphs", "Paragraphs", "section-name.paragraphs"),
+    SectionTag::new("objectives", "Objectives", "section-name.objectives"),
     // A part or a task is numbered among its parent's list items, apart
     // from the divisions, as the current core numbers it (ADR 0054).
-    SectionTag {
-        tag: "part",
-        title: "Part",
-        word_id: "section-name.part",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: true,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "task",
-        title: "Task",
-        word_id: "section-name.task",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: true,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "problems",
-        title: "Problems",
-        word_id: "section-name.problems",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: true,
-    },
-    SectionTag {
-        tag: "exercises",
-        title: "Exercises",
-        word_id: "section-name.exercises",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: true,
-    },
+    SectionTag::new("part", "Part", "section-name.part").in_list(),
+    SectionTag::new("task", "Task", "section-name.task").in_list(),
+    SectionTag::new("problems", "Problems", "section-name.problems").listing(),
+    SectionTag::new("exercises", "Exercises", "section-name.exercises").listing(),
 ];
+
+impl SectionTag {
+    /// A tag that holds no credit, shows no parent number and is in no list.
+    const fn new(tag: &'static str, title: &'static str, word_id: &'static str) -> SectionTag {
+        SectionTag {
+            tag,
+            title,
+            word_id,
+            aggregates_scores: false,
+            includes_parent_number: false,
+            list_item: false,
+            as_list: false,
+        }
+    }
+    const fn scored(self) -> SectionTag {
+        SectionTag {
+            aggregates_scores: true,
+            ..self
+        }
+    }
+    const fn parent_numbered(self) -> SectionTag {
+        SectionTag {
+            includes_parent_number: true,
+            ..self
+        }
+    }
+    const fn in_list(self) -> SectionTag {
+        SectionTag {
+            list_item: true,
+            ..self
+        }
+    }
+    const fn listing(self) -> SectionTag {
+        SectionTag {
+            as_list: true,
+            ..self
+        }
+    }
+}
 
 /// The position of `creditAchieved`: the weighted credit of the answers and sections
 /// inside it, when it aggregates scores.
 pub const CREDIT: usize = Props::AT.creditAchieved;
-/// The position of `percentCreditAchieved`: that credit as a percentage.
-pub const PERCENT_CREDIT: usize = Props::AT.percentCreditAchieved;
-/// The position of `weight`: how much its credit counts in an enclosing aggregate.
-pub const WEIGHT: usize = Props::AT.weight;
-/// The position of `aggregateScores`: 1 when it holds the credit of what is inside it.
-pub const AGGREGATE: usize = Props::AT.aggregateScores;
 /// The position of `number`: its 1-based count among its sibling sections.
 pub const NUMBER: usize = Props::AT.number;
-/// The position of `includeParentNumber`: 1 when its number shows its parent's ("2.1").
-pub const INCLUDE_PARENT_NUMBER: usize = Props::AT.includeParentNumber;
-/// The position of `label`: its tag's index in [`SECTION_TAGS`], which names its title.
-pub const LABEL: usize = Props::AT.label;
-/// The position of `listItem`: 1 when it is always an item of its parent's list.
-pub const LIST_ITEM: usize = Props::AT.listItem;
-/// The position of `asList`: 1 when its sectioning children are its list's items.
-pub const AS_LIST: usize = Props::AT.asList;
-/// The position of `sectionNumber`: the string id of its full number ("2.1").
-pub const SECTION_NUMBER: usize = Props::AT.sectionNumber;
-/// The position of `title`: the string id of its title.
-pub const TITLE: usize = Props::AT.title;
 
 /// A section's `aggregateScores`, `includeParentNumber` and `label`:
 /// literals, defaulted by tag.
@@ -411,6 +315,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attrs.sectionWideCheckWork.clone(),
         attrs.maxNumAttempts.clone(),
     );
+    let correctness = ctx.correctness(
+        (
+            attrs.showCorrectness.clone(),
+            attrs.colorCorrectness.clone(),
+        ),
+        (at.showCorrectness, at.colorCorrectnessWritten),
+    );
     // One with section-wide check work aggregates its scores (ADR 0097).
     // A step of a cascade aggregates only when its author says so: the
     // cascade tracks its steps' progress and does not change how the
@@ -446,7 +357,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let title = title(ctx, &mut wiring, &attrs, &word);
     wiring.set_planned(Planned {
-        weight: attrs.weight.unwrap_or(Source::given(1.0)).into(),
+        // A section that does not aggregate carries no weight: its answers
+        // count on their own (ANSWERS-1.5).
+        weightWritten: if aggregate {
+            attrs.weight.unwrap_or(Source::given(1.0)).into()
+        } else {
+            Wire::constant(0.0)
+        },
         aggregateScores: Wire::constant(f64::from(aggregate)),
         includeParentNumber: Wire::constant(include),
         label: Wire::constant(label as f64),
@@ -456,6 +373,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         title: title.into(),
         collapsible: Wire::scalar(attrs.collapsible, GivenId::Attr(attr::collapsible, 0)),
         openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),
+        showCorrectness: correctness.show.into(),
+        colorCorrectness: correctness.color.into(),
+        colorCorrectnessWritten: correctness.color_written.into(),
+        submitLabel: ctx.submit_label().into(),
         sectionWideCheckWork: check.section_wide,
         numSubmissions: check.num_submissions,
         maxNumAttempts: check.max_num_attempts,
@@ -518,12 +439,12 @@ fn title(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs, word
     let at = Props::PORTS;
     let text =
         |ctx: &mut PlanCtx<'_, '_>, s: &str| Source::Leaf(Leaf::GivenText(Some(ctx.intern(s))));
-    match ctx.last_child_text(ComponentType::Title) {
+    match ctx.kept_child_text(ComponentType::Title) {
         Some(Some(child)) => return text(ctx, &child),
         // A title holding a reference or an element (`<title>Part
         // $v</title>`): its text joined in the tick, as text.
         Some(None) => {
-            return match ctx.last_child(ComponentType::Title) {
+            return match ctx.kept_child(ComponentType::Title) {
                 Some(title) => title.port(super::title::VALUE),
                 None => Source::absent(),
             };

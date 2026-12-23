@@ -23,7 +23,6 @@ export * from "./_omit";
 export * from "./_pass-through-with-tag";
 export * from "./_pass-through-without-tag";
 export * from "./_pass-through-with-tag-and-newline";
-export * from "./_pass-through-with-logging";
 export * from "./theorem-like";
 export * from "./angle";
 export * from "./number";

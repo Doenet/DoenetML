@@ -163,6 +163,57 @@ pub(super) fn literal(d: &Dast, n: NodeId, name: &str) -> Option<Result<String, 
     Some(Ok(text))
 }
 
+/// [`literal`], or for one reference to a `<text>` written as literal
+/// text, the one element of its name, that text, known at load as a
+/// literal is (`fillColor="$c"`, `<text name="c">#633075</text>`): a
+/// style value of a definition (styleDefinition.reference); a reference
+/// that can change is #4203's.
+fn literal_or_text(d: &Dast, n: NodeId, name: &str) -> Option<Result<String, ()>> {
+    let a = d.attr_peek(n, name)?;
+    if let &[m] = d.attr_children(a)
+        && d.kind(m) == NodeKind::Macro
+        && let Some(text) = literal_text_named(d, m)
+    {
+        d.attr(n, name);
+        return Some(Ok(text));
+    }
+    literal(d, n, name)
+}
+
+/// The text of the `<text>` macro `m` names by one name, no index and no
+/// prop, where it is the one element of that name and holds only literal
+/// text; none otherwise.
+fn literal_text_named(d: &Dast, m: NodeId) -> Option<String> {
+    let &[name] = d.macro_path(m) else {
+        return None;
+    };
+    if d.macro_has_index(m) {
+        return None;
+    }
+    let name = d.strings.get(name);
+    let mut found = NodeId::below(d.len()).filter(|&k| {
+        d.kind(k) == NodeKind::Element
+            && d.attr_peek(k, "name").is_some_and(|a| {
+                let cs = d.attr_children(a);
+                matches!(cs, [c] if d.kind(*c) == NodeKind::Text && d.str(*c).trim() == name)
+            })
+    });
+    let (Some(k), None) = (found.next(), found.next()) else {
+        return None;
+    };
+    if d.str(k) != "text" || d.attrs(k).any(|a| d.attr_name(a) != "name") {
+        return None;
+    }
+    let mut text = String::new();
+    for &c in d.children(k) {
+        match d.kind(c) {
+            NodeKind::Text => text.push_str(d.str(c)),
+            _ => return None,
+        }
+    }
+    Some(text.trim().to_string())
+}
+
 /// The table of scope element `n`: its own `<styleDefinition>`s and
 /// `<stylePalette>`s (as its children, or a `<setup>`'s), in document
 /// order, over its parent scope's.
@@ -241,7 +292,7 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
             let Some(key) = Key::of(&name) else {
                 continue;
             };
-            match literal(d, def, &name) {
+            match literal_or_text(d, def, &name) {
                 Some(Ok(text)) => new.set(key, parse_value(key, &text, true), Some(def)),
                 Some(Err(())) => diags.push(Diagnostic::warning(
                     "cells-unsupported",

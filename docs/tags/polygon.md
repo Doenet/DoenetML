@@ -399,12 +399,10 @@ expect:
         - { ref: "$x.vertices[2].x", value: 4 }
 expectedFailures:
     cells:
-        ref: "#3447, #4059"
-        reason: "vertices gives one coordinate, not points, and numSides is unknown"
+        ref: "#4059"
+        reason: "numSides is unknown"
         fails:
-            - "after the load: p shows"
             - "after the load: $x.numSides is"
-            - "after the load: $x.vertices[2] is"
 ```
 
 ```yaml case
@@ -569,15 +567,7 @@ expectedFailures:
         ref: "#4059, #3320"
         reason: "filled, rigid and preserveSimilarity are unknown properties, and draggable and verticesDraggable read as a number, 1 or 0"
         fails:
-            - "after the load: $a.filled is"
-            - "after the load: $a.rigid is"
             - "after the load: $a.preserveSimilarity is"
-            - "after the load: $a.draggable is"
-            - "after the load: $a.verticesDraggable is"
-            - "after the load: $b.filled is"
-            - "after the load: $b.rigid is"
-            - "after the load: $b.draggable is"
-            - "after the load: $b.verticesDraggable is"
             - "after the load: $c.preserveSimilarity is"
 ```
 

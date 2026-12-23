@@ -21,17 +21,17 @@ spec! {
                   <text name="f1" extend="$award1.feedback"/>
                   <text name="f2" extend="$award2.feedback"/>
                   <text name="f4" extend="$ans.feedback"/>"#;
-        expect { "f1.value" = "", "f4.value" = "", "ans.numFeedbacks" = 0 }
+        expect { "f1.value" = "\u{ff3f}", "f4.value" = "", "ans.numFeedbacks" = 0 }
         request { "mi.expr" = "sin(pi x)" }
         act("ans", "submitAnswer")
         expect {
-            "ans.credit" = 1, "f1.value" = "Good job!", "f2.value" = "",
+            "ans.credit" = 1, "f1.value" = "Good job!", "f2.value" = "\u{ff3f}",
             "f4.value" = "Good job!", "ans.numFeedbacks" = 1, "award1.numFeedbacks" = 1,
         }
         request { "mi.expr" = "cos(pi x)" }
         act("ans", "submitAnswer")
         expect {
-            "ans.credit" = 0.7, "f1.value" = "",
+            "ans.credit" = 0.7, "f1.value" = "\u{ff3f}",
             "f2.value" = "Close, but wrong trigonometric function",
             "f4.value" = "Close, but wrong trigonometric function",
         }
@@ -59,6 +59,8 @@ spec! {
                       <award name="award4" credit="0.1" feedbackCodes="noSuchCode"><math>y</math></award>
                     </answer>
                   </section>"#;
+        // A code no definition names is a warning (feedback.codes).
+        diagnostics["cells-unknown-feedback-code"]
         request { "mi.expr" = "cos(pi x)" }
         act("ans", "submitAnswer")
         expect { "ans.feedback" = "Close, but wrong trigonometric function" }
@@ -76,7 +78,7 @@ spec! {
                     <award name="a1" feedbackText="Exactly"><math>x</math></award>
                     <award name="a2" credit="0.5" feedbackCodes="goodjob" feedbackText="Almost"><math>y</math></award>
                   </answer>"#;
-        expect { "a1.feedbackText" = "Exactly", "a1.feedback" = "" }
+        expect { "a1.feedbackText" = "Exactly", "a1.feedback" = "\u{ff3f}" }
         request { "mi.expr" = "x" }
         act("ans", "submitAnswer")
         expect { "a1.feedback" = "Exactly", "ans.feedback" = "Exactly" }
@@ -126,5 +128,39 @@ spec! {
         request { "mi.expr" = "x+41" }
         act("ans", "submitAnswer")
         expect { "ans.credit" = 0.1, "ans.numFeedbacks" = 0, "ans.feedback" = "" }
+    }
+
+    case "a submitted choice's feedbacks are its input's and its answer's, and awards' join" {
+        doenet r#"<answer name="ans">
+                    <choiceInput name="ci">
+                      <choice name="c1" credit="1" feedbackCodes="goodJob" feedbackText="Nice.">yes</choice>
+                      <choice name="c2" feedbackText="eek">no</choice>
+                      <choice name="c3">maybe</choice>
+                    </choiceInput>
+                  </answer>
+                  <answer name="b" numAwardsCredited="2">
+                    <mathInput name="mi" />
+                    <award credit="0.4" feedbackText="A"><when>$mi > 1</when></award>
+                    <award credit="0.6"><when>$mi > 2</when></award>
+                    <award credit="0" feedbackText="C"><when>$mi > 3</when></award>
+                  </answer>"#;
+        expect {
+            "c1.feedbackText" = "Nice.", "c1.feedbacks" = "", "ci.feedbacks" = "",
+            "ans.feedbacks" = "", "ans.numFeedbacks" = 0, "b.feedbacks" = "",
+        }
+        request { "ci.selectedIndex" = 1 }
+        act("ans", "submitAnswer")
+        expect {
+            "c1.feedbacks" = "Good job! Nice.", "c1.numFeedbacks" = 2,
+            "ci.feedbacks" = "Good job! Nice.", "ci.numFeedbacks" = 2,
+            "ans.feedbacks" = "Good job! Nice.", "ans.numFeedbacks" = 2,
+        }
+        request { "ci.selectedIndex" = 3 }
+        act("ans", "submitAnswer")
+        expect { "c1.feedbacks" = "", "ans.feedbacks" = "", "ans.numFeedbacks" = 0 }
+        request { "mi.expr" = "5" }
+        act("b", "submitAnswer")
+        // The second award credited gives none: only the first's shows.
+        expect { "b.feedbacks" = "A", "b.numFeedbacks" = 1 }
     }
 }
