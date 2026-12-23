@@ -214,12 +214,6 @@ case.isResponse                    #2866  ADR 0017: a case's name names no compo
 ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866
-chart@bins                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart.categories                   #2866  parked: chart geometry, with the PreFigure drawing port
 chart.xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
