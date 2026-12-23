@@ -1785,8 +1785,8 @@ steps:
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] x, 2 x ＿ | ＿" } }
 expectedFailures:
     cells:
-        ref: "#3838"
-        reason: "a name in a conditionalContent with no else is an error at the conditional, which shows a box, and the references stay blank"
+        ref: "#4437, #4663"
+        reason: "a name inside a copy of a list is an unknown property, an error box, and the copy of the list in the case shows nothing"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$cc.d.h"'

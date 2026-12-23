@@ -127,13 +127,14 @@ two, the later one is drawn, and an attribute written in only one is kept.
 ```yaml case
 name: definitions of one style apply in document order, each over the last, a setup's before or after
 doenetML: |
-    <setup><styleDefinition styleNumber="2" markerColor="green" markerStyle="diamond"/></setup>
+    <setup><styleDefinition styleNumber="2" markerColor="green" markerStyle="diamond"/><styleDefinition styleNumber="4" markerColor="green"/><styleDefinition styleNumber="4" markerColor="brown"/></setup>
     <styleDefinition styleNumber="2" markerColor="brown" markerSize="9"/>
-    <graph><point name="P" styleNumber="2">(1,2)</point></graph>
+    <graph><point name="P" styleNumber="2">(1,2)</point><point name="R" styleNumber="4">(3,4)</point></graph>
     <section name="s"><styleDefinition styleNumber="3" markerColor="brown" markerSize="9"/><setup><styleDefinition styleNumber="3" markerColor="green" markerStyle="square"/></setup><graph><point name="Q" styleNumber="3">(1,2)</point></graph></section>
 expect:
     renders:
         P: { style: { markerColor: brown, markerStyle: diamond, markerSize: 9 } }
+        R: { style: { markerColor: brown } }
         s.Q: { style: { markerColor: green, markerStyle: square, markerSize: 9 } }
 ```
 
@@ -649,6 +650,217 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<styleDefinitions><styleDefinition styleNumber=\"2\" markerColor=\"green\"/></styleDefinitions>"'
             - 'after the load: no warning at "<styleDefinitions><styleDefinition styleNumber=\"2\" markerSize=\"9\"/></styleDefinitions>"'
+```
+
+## Contrast
+
+### styleDefinition.contrast: a style color with too little contrast is reported at the attribute that sets it
+
+**Statement.** A style's colors are judged as the style is in each document or division a
+definition of it is written in, with the definitions that reach it there (styleDefinition.scope),
+whether or not anything is drawn in the style. Each pair with too little contrast to be read gets an
+accessibility diagnostic of level 1: the text color against the style's background color, or
+against the page where the style has none; the high-contrast color against the page; and a line or
+a marker color, at its opacity, against the page. Each is judged in the light theme and in the dark
+theme, with the dark-mode color written or the one made from the light color
+(styleDefinition.dark-mode). Where a text color passes in the light theme and the dark-mode color
+made from it doesn't, its diagnostic says so, and suggests a light color and a dark-mode color that
+would pass. The message names the style's number and the colors compared, says so where it is the
+dark theme's, and gives the contrast found and the one required: 4.5 to 1 for text and the
+high-contrast color, 3 to 1 for a line or a marker.
+The diagnostic marks the attribute that sets the color, which is what the author changes: of the
+two that make the pair, the one the definitions write, and, where they write both a text color and
+a background color, the one written later in the document. Which of a line's or a marker's color
+and its opacity is marked, where both are written, isn't stated. A value that is no color isn't
+judged: the style keeps its own (styleDefinition.values). A reference to a property of an object
+drawn in the style doesn't report it again.
+
+The cases check each diagnostic's level and the text it marks; its code is a note, and no case reads
+the words of its message (the Tier 3 note of [the diagnostics](../principles/diagnostics.md)): what
+the message says, as stated here, no case checks.
+
+```yaml case
+name: a text color with too little contrast with the page is reported once, at the attribute that sets it
+doenetML: |
+    <styleDefinition styleNumber="1" textColor="#ff9900"/>
+    <p>The color of <text name="t">Hello</text> is $t.textColor.</p>
+expect:
+    accessibility:
+        - { level: 1, marks: 'textColor="#ff9900"', code: doenet-a0007 }
+expectedFailures:
+    cells:
+        ref: "#4611, #2983"
+        reason: "the diagnostic marks the <styleDefinition> tag; a text has no textColor property"
+        fails:
+            - 'after the load: unexpected error cells-unknown-prop at "$t.textColor"'
+            - 'after the load: no accessibility level 1 at "textColor=\"#ff9900\""'
+            - 'after the load: unexpected accessibility level 1 doenet-a0007 at "<styleDefinition"'
+```
+
+```yaml case
+name: where the definitions write a text color and a background color, the one written later is marked
+doenetML: |
+    <styleDefinition styleNumber="15" textColor="#777777" backgroundColor="#c8c8c8"/>
+    <styleDefinition styleNumber="21" textColor="#777777"/>
+    <styleDefinition styleNumber="21" backgroundColor="#c8c8c8"/>
+    <setup><styleDefinition styleNumber="4" textColor="#777777"/></setup>
+    <styleDefinition styleNumber="4" backgroundColor="#c8c8c8"/>
+expect:
+    accessibility:
+        - { level: 1, marks: 'backgroundColor="#c8c8c8"', code: doenet-a0007 }
+        - { level: 1, marks: 'backgroundColor="#c8c8c8"', code: doenet-a0007 }
+        - { level: 1, marks: 'backgroundColor="#c8c8c8"', code: doenet-a0007 }
+expectedFailures:
+    cells:
+        ref: "#4611"
+        reason: "each diagnostic marks the <styleDefinition> tag"
+        fails:
+            - 'after the load: no accessibility level 1 at "backgroundColor=\"#c8c8c8\""'
+            - 'after the load: unexpected accessibility level 1 doenet-a0007 at "<styleDefinition"'
+```
+
+```yaml case
+name: a text color written after the background color is the one marked
+doenetML: |
+    <styleDefinition styleNumber="15" backgroundColor="#c8c8c8" textColor="#777777"/>
+    <styleDefinition styleNumber="21" backgroundColor="#c8c8c8"/>
+    <styleDefinition styleNumber="21" textColor="#777777"/>
+    <setup><styleDefinition styleNumber="4" backgroundColor="#c8c8c8"/></setup>
+    <styleDefinition styleNumber="4" textColor="#777777"/>
+expect:
+    accessibility:
+        - { level: 1, marks: 'textColor="#777777"', code: doenet-a0007 }
+        - { level: 1, marks: 'textColor="#777777"', code: doenet-a0007 }
+        - { level: 1, marks: 'textColor="#777777"', code: doenet-a0007 }
+expectedFailures:
+    cells:
+        ref: "#4611"
+        reason: "each diagnostic marks the <styleDefinition> tag"
+        fails:
+            - 'after the load: no accessibility level 1 at "textColor=\"#777777\""'
+            - 'after the load: unexpected accessibility level 1 doenet-a0007 at "<styleDefinition"'
+```
+
+```yaml case
+name: a style is judged in each division a definition of it is written in, with the definitions that reach it
+doenetML: |
+    <styleDefinition styleNumber="3" textColor="#555555"/>
+    <section>
+      <styleDefinition styleNumber="3" backgroundColor="#eeeeee"/>
+      <subsection>
+        <styleDefinition styleNumber="3" backgroundColor="#999999"/>
+      </subsection>
+      <subsection>
+        <styleDefinition styleNumber="3" textColor="#111111" backgroundColor="#9a9a9a"/>
+      </subsection>
+      <subsection><p>a</p></subsection>
+    </section>
+expect:
+    accessibility:
+        - { level: 1, marks: 'backgroundColor="#999999"', code: doenet-a0007 }
+expectedFailures:
+    cells:
+        ref: "#4611"
+        reason: "the diagnostic marks the <styleDefinition> tag"
+        fails:
+            - 'after the load: no accessibility level 1 at "backgroundColor=\"#999999\""'
+            - 'after the load: unexpected accessibility level 1 doenet-a0007 at "<styleDefinition"'
+```
+
+```yaml case
+name: a high-contrast, a line or a marker color with too little contrast with the page is reported at it
+doenetML: |
+    <styleDefinition styleNumber="10" highContrastColor="#f0f0f0"/>
+    <styleDefinition styleNumber="11" lineColor="#eeeeee"/>
+    <styleDefinition styleNumber="12" markerColor="#eeeeee"/>
+    <styleDefinition styleNumber="13" lineOpacity="0.1"/>
+expect:
+    accessibility:
+        - { level: 1, marks: 'highContrastColor="#f0f0f0"', code: doenet-a0007 }
+        - { level: 1, marks: 'lineColor="#eeeeee"', code: doenet-a0007 }
+        - { level: 1, marks: 'markerColor="#eeeeee"', code: doenet-a0007 }
+        - { level: 1, marks: 'lineOpacity="0.1"', code: doenet-a0007 }
+        - { level: 1, marks: 'lineOpacity="0.1"', code: doenet-a0007 }
+expectedFailures:
+    cells:
+        ref: "#4611"
+        reason: "each diagnostic marks the <styleDefinition> tag"
+        fails:
+            - 'after the load: no accessibility level 1 at "highContrastColor=\"#f0f0f0\""'
+            - 'after the load: no accessibility level 1 at "lineColor=\"#eeeeee\""'
+            - 'after the load: no accessibility level 1 at "markerColor=\"#eeeeee\""'
+            - 'after the load: no accessibility level 1 at "lineOpacity=\"0.1\""'
+            - 'after the load: unexpected accessibility level 1 doenet-a0007 at "<styleDefinition"'
+```
+
+```yaml case
+name: a color written for the dark theme is judged against the dark page
+doenetML: |
+    <styleDefinition styleNumber="4" textColor="black" textColorDarkMode="black"/>
+    <styleDefinition styleNumber="5" lineColorDarkMode="black"/>
+    <styleDefinition styleNumber="6" backgroundColorDarkMode="#eeeeee"/>
+expect:
+    accessibility:
+        - { level: 1, marks: 'textColorDarkMode="black"', code: doenet-a0007 }
+        - { level: 1, marks: 'lineColorDarkMode="black"', code: doenet-a0007 }
+        - { level: 1, marks: 'backgroundColorDarkMode="#eeeeee"', code: doenet-a0007 }
+expectedFailures:
+    cells:
+        ref: "#4611"
+        reason: "each diagnostic marks the <styleDefinition> tag"
+        fails:
+            - 'after the load: no accessibility level 1 at "textColorDarkMode=\"black\""'
+            - 'after the load: no accessibility level 1 at "lineColorDarkMode=\"black\""'
+            - 'after the load: no accessibility level 1 at "backgroundColorDarkMode=\"#eeeeee\""'
+            - 'after the load: unexpected accessibility level 1 doenet-a0007 at "<styleDefinition"'
+```
+
+```yaml case
+name: a text color whose dark-mode color made from it has too little contrast is reported at it
+doenetML: <styleDefinition styleNumber="23" textColor="#a14545"/>
+expect:
+    accessibility:
+        - { level: 1, marks: 'textColor="#a14545"', code: doenet-a0009 }
+expectedFailures:
+    cells:
+        ref: "#4611"
+        reason: "the diagnostic marks the <styleDefinition> tag"
+        fails:
+            - 'after the load: no accessibility level 1 at "textColor=\"#a14545\""'
+            - 'after the load: unexpected accessibility level 1 doenet-a0009 at "<styleDefinition"'
+```
+
+```yaml case
+name: a value that is no color is not judged
+doenetML: |
+    <styleDefinition styleNumber="20" textColor="notARealColor"/>
+    <styleDefinition styleNumber="20" lineColor="stillNotAColor"/>
+    <styleDefinition styleNumber="20" markerColor="nope"/>
+    <styleDefinition styleNumber="20" highContrastColor="badColor"/>
+expect:
+    accessibility: []
+    diagnostics:
+        - { level: error, marks: textColor="notARealColor" }
+        - { level: error, marks: lineColor="stillNotAColor" }
+        - { level: error, marks: markerColor="nope" }
+        - { level: error, marks: highContrastColor="badColor" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "silent: the text is taken as the color"
+        fails:
+            - 'after the load: no error at "textColor=\"notARealColor\""'
+            - 'after the load: no error at "lineColor=\"stillNotAColor\""'
+            - 'after the load: no error at "markerColor=\"nope\""'
+            - 'after the load: no error at "highContrastColor=\"badColor\""'
+    cells:
+        ref: "#3072"
+        reason: "silent: the text is taken as the color"
+        fails:
+            - 'after the load: no error at "textColor=\"notARealColor\""'
+            - 'after the load: no error at "lineColor=\"stillNotAColor\""'
+            - 'after the load: no error at "markerColor=\"nope\""'
+            - 'after the load: no error at "highContrastColor=\"badColor\""'
 ```
 
 ## Open items
