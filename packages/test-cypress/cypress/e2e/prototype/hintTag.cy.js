@@ -10,7 +10,7 @@
  */
 
 import { cesc } from "@doenet/utils";
-import { knownFailure, loadPrototype } from "./prototype";
+import { loadPrototype } from "./prototype";
 
 describe("Prototype hint tag Tests", { tags: ["@group1"] }, function () {
     beforeEach(() => {
@@ -63,16 +63,12 @@ describe("Prototype hint tag Tests", { tags: ["@group1"] }, function () {
         headings();
     });
 
-    knownFailure(
-        "#2934",
-        "opening a hint opens its copy too (CORE-REQUESTS row 49)",
-        "copy and overwrite title",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("copy and overwrite title", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
       <hint name="hint1">
         <title name="title1">Hint 1</title>
         <p name="p1">Hello</p>
@@ -87,60 +83,59 @@ describe("Prototype hint tag Tests", { tags: ["@group1"] }, function () {
       <p name="p4">Title of revised hint: <text extend="$revised.title" name="title2" /></p>
     
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#hint1" + " [data-test=hint-heading]").should(
-                "contain.text",
-                "Hint 1",
+                },
+                "*",
             );
-            cy.get("#revised" + " [data-test=hint-heading]").should(
-                "contain.text",
-                "Hint 2",
-            );
-            cy.get(cesc("#p3.title1")).should("have.text", "Hint 1");
-            cy.get(cesc("#p4.title2")).should("have.text", "Hint 2");
-            cy.get(cesc("#hint1.title1")).should("have.text", "Hint 1");
-            cy.get("#p1").should("not.exist");
-            cy.get(cesc("#revised.title1")).should("not.exist");
-            cy.get(cesc("#revised.title2")).should("have.text", "Hint 2");
-            cy.get("#p2").should("not.exist");
+        });
 
-            cy.get("#hint1" + " [data-test=hint-heading]").click();
-            cy.get("#p1").should("have.text", "Hello");
-            cy.get(cesc("#revised.p1")).should("not.exist");
-            cy.get("#p2").should("not.exist");
-            cy.get(cesc("#hint1.title1")).should("have.text", "Hint 1");
-            cy.get(cesc("#revised.title1")).should("not.exist");
-            cy.get(cesc("#revised.title2")).should("have.text", "Hint 2");
+        cy.get("#hint1" + " [data-test=hint-heading]").should(
+            "contain.text",
+            "Hint 1",
+        );
+        cy.get("#revised" + " [data-test=hint-heading]").should(
+            "contain.text",
+            "Hint 2",
+        );
+        cy.get(cesc("#p3.title1")).should("have.text", "Hint 1");
+        cy.get(cesc("#p4.title2")).should("have.text", "Hint 2");
+        cy.get(cesc("#hint1.title1")).should("have.text", "Hint 1");
+        cy.get("#p1").should("not.exist");
+        cy.get(cesc("#revised.title1")).should("not.exist");
+        cy.get(cesc("#revised.title2")).should("have.text", "Hint 2");
+        cy.get("#p2").should("not.exist");
 
-            cy.get("#revised" + " [data-test=hint-heading]").click();
-            cy.get(cesc("#revised.p1")).should("have.text", "Hello");
-            cy.get("#p2").should("have.text", "Good day!");
-            cy.get("#p1").should("have.text", "Hello");
-            cy.get(cesc("#hint1.title1")).should("have.text", "Hint 1");
-            cy.get(cesc("#revised.title1")).should("not.exist");
-            cy.get(cesc("#revised.title2")).should("have.text", "Hint 2");
+        cy.get("#hint1" + " [data-test=hint-heading]").click();
+        cy.get("#p1").should("have.text", "Hello");
+        cy.get(cesc("#revised.p1")).should("not.exist");
+        cy.get("#p2").should("not.exist");
+        cy.get(cesc("#hint1.title1")).should("have.text", "Hint 1");
+        cy.get(cesc("#revised.title1")).should("not.exist");
+        cy.get(cesc("#revised.title2")).should("have.text", "Hint 2");
 
-            cy.get("#hint1" + " [data-test=hint-heading]").click();
-            cy.get("#p1").should("not.exist");
-            cy.get(cesc("#revised.p1")).should("have.text", "Hello");
-            cy.get("#p2").should("have.text", "Good day!");
-            cy.get(cesc("#hint1.title1")).should("have.text", "Hint 1");
-            cy.get(cesc("#revised.title1")).should("not.exist");
-            cy.get(cesc("#revised.title2")).should("have.text", "Hint 2");
+        cy.get("#revised" + " [data-test=hint-heading]").click();
+        cy.get(cesc("#revised.p1")).should("have.text", "Hello");
+        cy.get("#p2").should("have.text", "Good day!");
+        cy.get("#p1").should("have.text", "Hello");
+        cy.get(cesc("#hint1.title1")).should("have.text", "Hint 1");
+        cy.get(cesc("#revised.title1")).should("not.exist");
+        cy.get(cesc("#revised.title2")).should("have.text", "Hint 2");
 
-            cy.get("#revised" + " [data-test=hint-heading]").click();
-            cy.get(cesc("#revised.p1")).should("not.exist");
-            cy.get("#p2").should("not.exist");
-            cy.get("#p1").should("not.exist");
-            cy.get(cesc("#hint1.title1")).should("have.text", "Hint 1");
-            cy.get(cesc("#revised.title1")).should("not.exist");
-            cy.get(cesc("#revised.title2")).should("have.text", "Hint 2");
-        },
-    );
+        cy.get("#hint1" + " [data-test=hint-heading]").click();
+        cy.get("#p1").should("not.exist");
+        cy.get(cesc("#revised.p1")).should("have.text", "Hello");
+        cy.get("#p2").should("have.text", "Good day!");
+        cy.get(cesc("#hint1.title1")).should("have.text", "Hint 1");
+        cy.get(cesc("#revised.title1")).should("not.exist");
+        cy.get(cesc("#revised.title2")).should("have.text", "Hint 2");
+
+        cy.get("#revised" + " [data-test=hint-heading]").click();
+        cy.get(cesc("#revised.p1")).should("not.exist");
+        cy.get("#p2").should("not.exist");
+        cy.get("#p1").should("not.exist");
+        cy.get(cesc("#hint1.title1")).should("have.text", "Hint 1");
+        cy.get(cesc("#revised.title1")).should("not.exist");
+        cy.get(cesc("#revised.title2")).should("have.text", "Hint 2");
+    });
 
     it("Can open hint in read only mode", () => {
         cy.get("#testRunner_toggleControls").click();
