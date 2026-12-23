@@ -459,13 +459,19 @@ steps:
       expect:
           renders:
               r: { vertices: [[0, 0], [4, 0], [4, 5], [0, 5]] }
+    - do: drag
+      name: r
+      to: [[1, 2], [5, 2], [5, 7], [1, 7]]
+      expect:
+          renders:
+              r: { vertices: [[1, 2], [5, 2], [5, 7], [1, 7]] }
     - do: reload
       expect:
           renders:
               A: { coords: [2, 2] }
               pg: { vertices: [[2, 2], [7, 8], [-4, 6]] }
               c: { vertices: [[0, 0], [1, 0], [5, 5]] }
-              r: { vertices: [[0, 0], [4, 0], [4, 5], [0, 5]] }
+              r: { vertices: [[1, 2], [5, 2], [5, 7], [1, 7]] }
           references:
               - { ref: $r.width, value: 4 }
 ```

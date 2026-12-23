@@ -246,6 +246,10 @@ expect:
         c: { movable: false, verticesMovable: [false, false, false] }
         r: { movable: false, verticesMovable: [false, false, false, false] }
         free: { movable: true, verticesMovable: [true, true, true] }
+    references:
+        - { ref: $pg.fixed, value: true }
+        - { ref: $c.fixed, value: true }
+        - { ref: $free.fixed, value: false }
 steps:
     - do: drag
       name: pg
@@ -1035,6 +1039,306 @@ steps:
       expect:
           renders:
               pg: { vertices: [[1, 1], [4, 1], [2, 3]] }
+```
+
+```yaml case
+principle: ATTRIBUTES-1.2
+name: a polyline's and a rectangle's draggable and verticesDraggable from boolean inputs follow them
+doenetML: |
+    <booleanInput name="d"/><booleanInput name="vd"/>
+    <booleanInput name="rd"/><booleanInput name="rvd"/>
+    <graph>
+      <polyline name="p" draggable="$d" verticesDraggable="$vd" vertices="(1,3) (5,7) (-2,6)"/>
+      <rectangle name="q" draggable="$rd" verticesDraggable="$rvd" vertices="(1,3) (5,7)"/>
+    </graph>
+expect:
+    renders:
+        p: { movable: false, verticesMovable: [false, false, false] }
+        q: { movable: false, verticesMovable: [false, false, false, false] }
+    references:
+        - { ref: $p.draggable, value: false }
+        - { ref: $p.verticesDraggable, value: false }
+        - { ref: $q.draggable, value: false }
+        - { ref: $q.verticesDraggable, value: false }
+steps:
+    - do: drag
+      name: p
+      part: 1
+      to: [4, 7]
+      expect:
+          renders:
+              p: { vertices: [[1, 3], [5, 7], [-2, 6]] }
+    - do: drag
+      name: p
+      to: [[4, 7], [8, 11], [1, 10]]
+      expect:
+          renders:
+              p: { vertices: [[1, 3], [5, 7], [-2, 6]] }
+    - do: drag
+      name: q
+      part: 1
+      to: [4, 7]
+      expect:
+          renders:
+              q: { vertices: [[1, 3], [5, 3], [5, 7], [1, 7]] }
+    - do: drag
+      name: q
+      to: [[2, 4], [6, 4], [6, 8], [2, 8]]
+      expect:
+          renders:
+              q: { vertices: [[1, 3], [5, 3], [5, 7], [1, 7]] }
+    - do: setBoolean
+      name: vd
+      value: true
+      expect:
+          renders:
+              p: { movable: false, verticesMovable: [true, true, true] }
+          references:
+              - { ref: $p.draggable, value: false }
+              - { ref: $p.verticesDraggable, value: true }
+    - do: drag
+      name: p
+      part: 1
+      to: [4, 7]
+      expect:
+          renders:
+              p: { vertices: [[4, 7], [5, 7], [-2, 6]] }
+    - do: drag
+      name: p
+      to: [[5, 8], [6, 8], [-1, 7]]
+      expect:
+          renders:
+              p: { vertices: [[4, 7], [5, 7], [-2, 6]] }
+    - do: setBoolean
+      name: rvd
+      value: true
+      expect:
+          renders:
+              q: { movable: false, verticesMovable: [true, true, true, true] }
+          references:
+              - { ref: $q.draggable, value: false }
+              - { ref: $q.verticesDraggable, value: true }
+    - do: drag
+      name: q
+      part: 2
+      to: [6, 2]
+      expect:
+          renders:
+              q: { vertices: [[1, 2], [6, 2], [6, 7], [1, 7]] }
+    - do: drag
+      name: q
+      to: [[2, 3], [7, 3], [7, 8], [2, 8]]
+      expect:
+          renders:
+              q: { vertices: [[1, 2], [6, 2], [6, 7], [1, 7]] }
+    - do: setBoolean
+      name: d
+      value: true
+      expect:
+          renders:
+              p: { movable: true, verticesMovable: [true, true, true] }
+          references:
+              - { ref: $p.draggable, value: true }
+              - { ref: $p.verticesDraggable, value: true }
+    - do: drag
+      name: p
+      part: 2
+      to: [-3, 2]
+      expect:
+          renders:
+              p: { vertices: [[4, 7], [-3, 2], [-2, 6]] }
+    - do: drag
+      name: p
+      to: [[3, 8], [-4, 3], [-3, 7]]
+      expect:
+          renders:
+              p: { vertices: [[3, 8], [-4, 3], [-3, 7]] }
+    - do: setBoolean
+      name: rd
+      value: true
+      expect:
+          renders:
+              q: { movable: true, verticesMovable: [true, true, true, true] }
+          references:
+              - { ref: $q.draggable, value: true }
+              - { ref: $q.verticesDraggable, value: true }
+    - do: drag
+      name: q
+      part: 3
+      to: [6, 8]
+      expect:
+          renders:
+              q: { vertices: [[1, 2], [6, 2], [6, 8], [1, 8]] }
+    - do: drag
+      name: q
+      to: [[2, 3], [7, 3], [7, 9], [2, 9]]
+      expect:
+          renders:
+              q: { vertices: [[2, 3], [7, 3], [7, 9], [2, 9]] }
+    - do: setBoolean
+      name: vd
+      value: false
+      expect:
+          renders:
+              p: { movable: true, verticesMovable: [false, false, false] }
+          references:
+              - { ref: $p.draggable, value: true }
+              - { ref: $p.verticesDraggable, value: false }
+    - do: drag
+      name: p
+      part: 3
+      to: [9, 3]
+      expect:
+          renders:
+              p: { vertices: [[3, 8], [-4, 3], [-3, 7]] }
+    - do: drag
+      name: p
+      to: [[-4, 1], [-11, -4], [-10, 0]]
+      expect:
+          renders:
+              p: { vertices: [[-4, 1], [-11, -4], [-10, 0]] }
+    - do: setBoolean
+      name: rvd
+      value: false
+      expect:
+          renders:
+              q: { movable: true, verticesMovable: [false, false, false, false] }
+          references:
+              - { ref: $q.draggable, value: true }
+              - { ref: $q.verticesDraggable, value: false }
+    - do: drag
+      name: q
+      part: 3
+      to: [9, 3]
+      expect:
+          renders:
+              q: { vertices: [[2, 3], [7, 3], [7, 9], [2, 9]] }
+    - do: drag
+      name: q
+      to: [[-4, 1], [1, 1], [1, 7], [-4, 7]]
+      expect:
+          renders:
+              q: { vertices: [[-4, 1], [1, 1], [1, 7], [-4, 7]] }
+expectedFailures:
+    cells:
+        ref: "#3320"
+        reason: "draggable and verticesDraggable read as a number, 1 or 0"
+        fails:
+            - "after the load: $p.draggable is"
+            - "after the load: $p.verticesDraggable is"
+            - "after the load: $q.draggable is"
+            - "after the load: $q.verticesDraggable is"
+            - "after step 5 (setBoolean): $p.draggable is"
+            - "after step 5 (setBoolean): $p.verticesDraggable is"
+            - "after step 8 (setBoolean): $q.draggable is"
+            - "after step 8 (setBoolean): $q.verticesDraggable is"
+            - "after step 11 (setBoolean): $p.draggable is"
+            - "after step 11 (setBoolean): $p.verticesDraggable is"
+            - "after step 14 (setBoolean): $q.draggable is"
+            - "after step 14 (setBoolean): $q.verticesDraggable is"
+            - "after step 17 (setBoolean): $p.draggable is"
+            - "after step 17 (setBoolean): $p.verticesDraggable is"
+            - "after step 20 (setBoolean): $q.draggable is"
+            - "after step 20 (setBoolean): $q.verticesDraggable is"
+```
+
+```yaml case
+principle: ATTRIBUTES-1.2
+name: a polygon's verticesDraggable from a boolean input follows it, apart from its draggable, and both read back as properties
+doenetML: |
+    <booleanInput name="bi"/>
+    <booleanInput name="vi"/>
+    <graph><polygon name="pg" draggable="$bi" verticesDraggable="$vi" vertices="(0,0) (3,0) (1,2)"/></graph>
+expect:
+    shows: "[false] [false] [graph: polygon]"
+    renders:
+        pg: { movable: false, verticesMovable: [false, false, false] }
+    references:
+        - { ref: $pg.draggable, value: false }
+        - { ref: $pg.verticesDraggable, value: false }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [5, 5]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: setBoolean
+      name: vi
+      value: true
+      expect:
+          renders:
+              pg: { movable: false, verticesMovable: [true, true, true] }
+          references:
+              - { ref: $pg.draggable, value: false }
+              - { ref: $pg.verticesDraggable, value: true }
+    - do: drag
+      name: pg
+      part: 1
+      to: [4, 4]
+      expect:
+          renders:
+              pg: { vertices: [[4, 4], [3, 0], [1, 2]] }
+    - do: drag
+      name: pg
+      to: [[5, 5], [4, 1], [2, 3]]
+      expect:
+          renders:
+              pg: { vertices: [[4, 4], [3, 0], [1, 2]] }
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          renders:
+              pg: { movable: true, verticesMovable: [true, true, true] }
+          references:
+              - { ref: $pg.draggable, value: true }
+    - do: drag
+      name: pg
+      part: 2
+      to: [6, 1]
+      expect:
+          renders:
+              pg: { vertices: [[4, 4], [6, 1], [1, 2]] }
+    - do: drag
+      name: pg
+      to: [[5, 5], [7, 2], [2, 3]]
+      expect:
+          renders:
+              pg: { vertices: [[5, 5], [7, 2], [2, 3]] }
+    - do: setBoolean
+      name: vi
+      value: false
+      expect:
+          renders:
+              pg: { movable: true, verticesMovable: [false, false, false] }
+          references:
+              - { ref: $pg.verticesDraggable, value: false }
+    - do: drag
+      name: pg
+      part: 3
+      to: [9, 3]
+      expect:
+          renders:
+              pg: { vertices: [[5, 5], [7, 2], [2, 3]] }
+    - do: drag
+      name: pg
+      to: [[4, 6], [6, 3], [1, 4]]
+      expect:
+          renders:
+              pg: { vertices: [[4, 6], [6, 3], [1, 4]] }
+expectedFailures:
+    cells:
+        ref: "#3320"
+        reason: "draggable and verticesDraggable read as a number, 1 or 0"
+        fails:
+            - "after the load: $pg.draggable is"
+            - "after the load: $pg.verticesDraggable is"
+            - "after step 2 (setBoolean): $pg.draggable is"
+            - "after step 2 (setBoolean): $pg.verticesDraggable is"
+            - "after step 5 (setBoolean): $pg.draggable is"
+            - "after step 8 (setBoolean): $pg.verticesDraggable is"
 ```
 
 ```yaml case
@@ -2574,6 +2878,80 @@ expectedFailures:
             - "after step 1 (typeMath): $P.backgroundColor is"
             - "after step 1 (typeMath): $P.textStyleDescription is"
             - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
+```
+
+```yaml case
+name: a vector drawn as text reports the text and background colors of its style, one defined in setup, and of a styleNumber that changes
+doenetML: |
+    <setup>
+      <styleDefinition styleNumber="2" textColor="green"/>
+      <styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/>
+    </setup>
+    <mathInput name="sn" prefill="1"/>
+    <p><vector name="a">(1,1)</vector> <vector name="b" styleNumber="2">(1,-1)</vector> <vector name="c" styleNumber="$sn">(-1,1)</vector></p>
+expect:
+    references:
+        - { ref: $a.textColor, value: blue }
+        - { ref: $a.backgroundColor, value: none }
+        - { ref: $a.textStyleDescription, value: blue }
+        - { ref: $b.textColor, value: green }
+        - { ref: $b.backgroundColor, value: none }
+        - { ref: $b.textStyleDescription, value: green }
+        - { ref: $c.textColor, value: blue }
+        - { ref: $c.backgroundColor, value: none }
+        - { ref: $c.textStyleDescription, value: blue }
+    diagnostics:
+        - { level: info, marks: 'styleNumber="2"' }
+        - { level: info, marks: 'styleNumber="$sn"' }
+steps:
+    - do: typeMath
+      name: sn
+      value: "2"
+      expect:
+          references:
+              - { ref: $c.textColor, value: green }
+              - { ref: $c.backgroundColor, value: none }
+              - { ref: $c.textStyleDescription, value: green }
+          diagnostics:
+              - { level: info, marks: 'styleNumber="2"' }
+              - { level: info, marks: 'styleNumber="$sn"' }
+    - do: typeMath
+      name: sn
+      value: "3"
+      expect:
+          references:
+              - { ref: $c.textColor, value: red }
+              - { ref: $c.backgroundColor, value: blue }
+              - { ref: $c.textStyleDescription, value: red with a blue background }
+          diagnostics:
+              - { level: info, marks: 'styleNumber="2"' }
+              - { level: info, marks: 'styleNumber="$sn"' }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "textColor, backgroundColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
+        fails:
+            - 'after the load: $a.textColor is'
+            - 'after the load: $a.backgroundColor is'
+            - 'after the load: $a.textStyleDescription is'
+            - 'after the load: $b.textColor is'
+            - 'after the load: $b.backgroundColor is'
+            - 'after the load: $b.textStyleDescription is'
+            - 'after the load: $c.textColor is'
+            - 'after the load: $c.backgroundColor is'
+            - 'after the load: $c.textStyleDescription is'
+            - 'after the load: no info at "styleNumber=\"2\""'
+            - 'after the load: no info at "styleNumber=\"$sn\""'
+            - 'after step 1 (typeMath): $c.textColor is'
+            - 'after step 1 (typeMath): $c.textStyleDescription is'
+            - 'after step 1 (typeMath): no info at "styleNumber=\"2\""'
+            - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
+            - 'after step 1 (typeMath): $c.backgroundColor is'
+            - 'after step 2 (typeMath): $c.textColor is'
+            - 'after step 2 (typeMath): $c.textStyleDescription is'
+            - 'after step 2 (typeMath): no info at "styleNumber=\"2\""'
+            - 'after step 2 (typeMath): no info at "styleNumber=\"$sn\""'
+            - 'after step 2 (typeMath): $c.backgroundColor is'
 ```
 
 ```yaml case
@@ -5550,18 +5928,30 @@ expectedFailures:
 name: a vector's display settings travel to its extends, its displacement and its ends
 doenetML: |
     <p name="p1"><vector tail="(2.58106823,510.523950183)" head="(5.2164162,623.5234601)" name="v1"/></p>
+    <p name="p1d"><vector extend="$v1.displacement"/></p>
+    <p name="p1t"><point extend="$v1.tail"/></p>
+    <p name="p1h"><point extend="$v1.head"/></p>
     <p name="p2"><vector extend="$v1" name="v2" displayDigits="6"/></p>
     <p name="p2d"><vector extend="$v2.displacement"/></p>
     <p name="p2t"><point extend="$v2.tail"/></p>
+    <p name="p2h"><point extend="$v2.head"/></p>
     <p name="p3"><vector extend="$v1" name="v3" displayDecimals="0"/></p>
+    <p name="p3d"><vector extend="$v3.displacement"/></p>
+    <p name="p3t"><point extend="$v3.tail"/></p>
     <p name="p3h"><point extend="$v3.head"/></p>
 expect:
     showsOf:
         - { name: p1, shows: "(2.64, 113)" }
+        - { name: p1d, shows: "(2.64, 113)" }
+        - { name: p1t, shows: "(2.58, 510.52)" }
+        - { name: p1h, shows: "(5.22, 623.52)" }
         - { name: p2, shows: "(2.63535, 113)" }
         - { name: p2d, shows: "(2.63535, 113)" }
         - { name: p2t, shows: "(2.58107, 510.524)" }
+        - { name: p2h, shows: "(5.21642, 623.523)" }
         - { name: p3, shows: "(3, 113)" }
+        - { name: p3d, shows: "(3, 113)" }
+        - { name: p3t, shows: "(3, 511)" }
         - { name: p3h, shows: "(5, 624)" }
 expectedFailures:
     cells:
@@ -5569,7 +5959,9 @@ expectedFailures:
         reason: "a vector shows its displacement without its display settings"
         fails:
             - 'after the load: p1 shows'
+            - 'after the load: p1d shows'
             - 'after the load: p3 shows'
+            - 'after the load: p3d shows'
 ```
 
 ```yaml case

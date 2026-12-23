@@ -56,7 +56,8 @@ symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is a type mix: `false
 (VALUES-1.4). So are two booleans with nothing between them, written in place
 (`<boolean>true</boolean><boolean>false</boolean>`) or by reference (`$a$b`): they are read as a
 product, and each boolean as an operand is a type mix, so the `<boolean>` is `false`, with a warning
-at each of them (VALUES-1.4).
+at each of them (VALUES-1.4). Such a pair compared with a value (`$a$b = true`) is no value, so the
+comparison is `false` (VALUES-1.3), with the same warnings.
 
 ```yaml case
 name: true and false in any case, with spaces around them
@@ -143,6 +144,40 @@ expectedFailures:
             - 'after the load: no warning at "<boolean>false</boolean>"'
             - 'after the load: no warning at "<boolean>true</boolean>"'
             - 'after the load: no warning at "$b"'
+```
+
+```yaml case
+name: two booleans with nothing between them compared with a value make the comparison false, with the same warnings
+doenetML: |
+    <boolean name="a">true</boolean><boolean name="b">false</boolean><boolean name="f">false</boolean>
+    <p><boolean>$a$b = true</boolean>|<boolean>$a$b = false</boolean>|<boolean>$f$f = false</boolean>|<boolean>$a$a = true</boolean></p>
+expect:
+    shows: "true false false false|false|false|false"
+    diagnostics:
+        - { level: warning, marks: $a }
+        - { level: warning, marks: $b }
+        - { level: warning, marks: $a }
+        - { level: warning, marks: $b }
+        - { level: warning, marks: $f }
+        - { level: warning, marks: $f }
+        - { level: warning, marks: $a }
+        - { level: warning, marks: $a }
+expectedFailures:
+    js:
+        ref: "#4393, #2854"
+        reason: "true, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$a"'
+            - 'after the load: no warning at "$b"'
+            - 'after the load: no warning at "$f"'
+    cells:
+        ref: "#4368"
+        reason: "a warning only at the first boolean of each pair"
+        fails:
+            - 'after the load: no warning at "$b"'
+            - 'after the load: no warning at "$f"'
+            - 'after the load: no warning at "$a"'
 ```
 
 ### boolean.logic: `not`, `and` and `or`, with brackets; a comparison groups first, then `not`, then `and`, then `or`
