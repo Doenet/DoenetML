@@ -2316,6 +2316,130 @@ expectedFailures:
             - "after a save and reload: it saves"
 ```
 
+```yaml case
+name: a text, a label or a text input is a type mix in a boolean, written there or by reference, and under logic
+doenetML: |
+    <setup><text name="t">true</text><label name="lb">true</label></setup><textInput name="ti" prefill="true"/>
+    <p name="p"><boolean>$t and true</boolean>|<boolean><text>true</text></boolean>|<boolean>$ti</boolean>|<boolean>$lb</boolean>|<boolean>not ($t = true)</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "false|false|false|false|false" }]
+    diagnostics:
+        - { level: warning, marks: $t }
+        - { level: warning, marks: <text>true</text> }
+        - { level: warning, marks: $ti }
+        - { level: warning, marks: $lb }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole <boolean>"
+        fails:
+            - 'after the load: no warning at "$t"'
+            - 'after the load: no warning at "<text>true</text>"'
+            - 'after the load: no warning at "$ti"'
+            - 'after the load: no warning at "$lb"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$t and true</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean><text>true</text></boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$ti</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$lb</boolean>"'
+```
+
+```yaml case
+name: a text in a when is a type mix, and earns nothing
+doenetML: |
+    <setup><text name="t">true</text></setup>
+    <answer name="a"><mathInput name="mi"/><award><when>$t</when></award></answer>
+    <answer name="b"><mathInput name="mj"/><award><when>$t = true</when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "0 0" }]
+    diagnostics: [{ level: warning, marks: $t }]
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { diagnostics: [{ level: warning, marks: $t }] } }
+    - { do: typeMath, name: mj, value: "1", expect: { diagnostics: [{ level: warning, marks: $t }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: $t }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 1" }], diagnostics: [{ level: warning, marks: $t }] } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole <when>"
+        fails:
+            - 'after the load: no warning at "$t"'
+            - 'after the load: unexpected warning doenet-w0203 at "<when>$t</when>"'
+            - 'after step 1 (typeMath): no warning at "$t"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "<when>$t</when>"'
+            - 'after step 2 (typeMath): no warning at "$t"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0203 at "<when>$t</when>"'
+            - 'after step 3 (submit): no warning at "$t"'
+            - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>$t</when>"'
+            - 'after step 4 (submit): no warning at "$t"'
+            - 'after step 4 (submit): unexpected warning doenet-w0203 at "<when>$t</when>"'
+    cells:
+        ref: "#3009"
+        reason: "credit is derived, not recorded: 1 before any submission"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a comparison of a text input with a number, counted by convertBoolean, follows the input
+doenetML: <textInput name="ti" prefill="7"/><p name="p"><number convertBoolean>$ti = 7</number></p>
+expect: { showsOf: [{ name: p, shows: "1" }] }
+steps:
+    - { do: typeText, name: ti, value: "8", expect: { showsOf: [{ name: p, shows: "0" }] } }
+expectedFailures:
+    cells:
+        ref: "#3511"
+        reason: "a comparison written in the number isn't counted"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeText): p shows"
+```
+
+```yaml case
+name: a boolean input bound to a text or a number by bindValueTo is bound to a type mix, with a warning, and checking it snaps back
+principle: INTERACTION-1.1
+doenetML: <setup><text name="t">true</text><number name="n">1</number></setup><booleanInput name="a" bindValueTo="$t"/><booleanInput name="b" bindValueTo="$n"/><booleanInput name="free"/><p>$t $n</p>
+expect: { shows: "[false] [false] [false] true 1", diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $n }] }
+steps:
+    - { do: setBoolean, name: free, value: true, expect: { shows: "[false] [false] [true] true 1", diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $n }] } }
+    - { do: setBoolean, name: a, value: true, expect: { shows: "[false] [false] [true] true 1", diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $n }] } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[false] [false] [true] true 1", diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $n }] } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole attribute"
+        fails:
+            - 'after the load: no warning at "$t"'
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
+            - 'after the load: unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
+            - 'after step 1 (setBoolean): no warning at "$t"'
+            - 'after step 1 (setBoolean): no warning at "$n"'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
+            - 'after step 2 (setBoolean): no warning at "$t"'
+            - 'after step 2 (setBoolean): no warning at "$n"'
+            - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
+            - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
+            - 'after step 3 (setBoolean): no warning at "$t"'
+            - 'after step 3 (setBoolean): no warning at "$n"'
+            - 'after step 3 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
+            - 'after step 3 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
+    cells:
+        ref: "#3614"
+        reason: "a number is read as a boolean, with no warning, and a text is refused, with no input to check"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$t"'
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<booleanInput name=\"a\"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no warning at "$t"'
+            - 'after step 1 (setBoolean): no warning at "$n"'
+            - 'after step 1 (setBoolean): unexpected error cells-value-does-not-fit at "<booleanInput name=\"a\"'
+            - "after step 2 (setBoolean): Error"
+```
+
 ---
 
 ## What a value tag reads from what is written
@@ -2485,6 +2609,25 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<number parseScientificNotation>1E3</'
+```
+
+```yaml case
+name: a number follows a text input it reads, NaN while that is no number, beside other content too, with no diagnostic
+doenetML: <textInput name="ti" prefill="hello"/><p name="p"><number>$ti</number>|<number>$ti + 1</number>|<number><text>5</text></number></p>
+expect: { showsOf: [{ name: p, shows: "NaN|NaN|5" }] }
+steps:
+    - { do: typeText, name: ti, value: "7", expect: { showsOf: [{ name: p, shows: "7|8|5" }] } }
+expectedFailures:
+    js:
+        ref: "#4365"
+        reason: "an info at the number that reads the text alone"
+        fails:
+            - 'after the load: unexpected info doenet-i0053 at "<number>$ti</number>"'
+    cells:
+        ref: "#4335"
+        reason: "a blank, not NaN"
+        fails:
+            - "after the load: p shows"
 ```
 
 ### VALUES-2.9: `<isNumber>` and `isnumber()` read the expression as written

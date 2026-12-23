@@ -3632,6 +3632,35 @@ expect:
         - { level: error, marks: '<math>1,000</math>', code: doenet-e0098 }
 ```
 
+```yaml case
+name: a repeat or a selection of several in a number is a type mismatch, as in a math
+principle: VALUES-2.8
+doenetML: |
+    <setup><repeat name="r" for="1 2"><line through="(0,0) (1,2)"/></repeat><select name="s" numToSelect="2"><option><line through="(0,0) (1,2)"/></option><option><line through="(0,0) (1,2)"/></option></select><repeat name="q" for="1 2" valueName="v"><number>$v</number></repeat></setup>
+    <p><number>$r</number>|<number>$s</number>|<number>$q</number></p>
+expect: { shows: "＿|＿|＿", diagnostics: [{ level: warning, marks: $r }, { level: warning, marks: $s }, { level: warning, marks: $q }] }
+expectedFailures:
+    js:
+        ref: "#2747"
+        reason: "NaN, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$r"'
+            - 'after the load: no warning at "$s"'
+            - 'after the load: no warning at "$q"'
+    cells:
+        ref: "#3796, #4315"
+        reason: "each is an error, with an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$r"'
+            - 'after the load: no warning at "$s"'
+            - 'after the load: no warning at "$q"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$r</number>"'
+            - 'after the load: unexpected error cells-banned at "<number>$s</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$q</number>"'
+```
+
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
 
 **Rule.** `<list>` is the one tag for a list of values, of objects, or of content. It is a
@@ -4450,6 +4479,66 @@ expectedFailures:
         fails:
             - "after the load: renders Ps[1]: it does not resolve"
             - "after the load: renders Ps[2]: it does not resolve"
+```
+
+```yaml case
+name: a text, or a list of texts, in a list of booleans is a blank with a warning, as in a `<boolean>`
+principle: VALUES-1.4
+doenetML: |
+    <setup><text name="t">true</text><list name="tl" type="text">true false</list></setup>
+    <p name="p"><list type="boolean">true false $t</list></p><p name="q"><list type="boolean">$tl true</list></p>
+expect:
+    showsOf: [{ name: p, shows: "true, false, false" }, { name: q, shows: "false, false, true" }]
+    diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $tl }]
+expectedFailures:
+    js:
+        ref: "#4509"
+        reason: "a list of texts among the items is one blank entry, not each of its texts"
+        fails:
+            - "after the load: q shows"
+    cells:
+        ref: "#4510"
+        reason: "an entry that is a type mix is a blank, not false"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+```
+
+```yaml case
+name: a list of booleans copied from a list of texts is an error, before and after a reload
+principle: [COPIES-2.2, REFERENCES-2.2, DIAGNOSTICS-2.6]
+doenetML: <setup><list name="s" type="text">true</list></setup><p name="p"><list type="boolean" copy="$s"/></p>
+expect: { shows: "⟦⟧", diagnostics: [{ level: error, marks: <list type="boolean" copy="$s"/>, quotes: [$s] }] }
+steps:
+    - { do: reload, expect: { shows: "⟦⟧", diagnostics: [{ level: error, marks: <list type="boolean" copy="$s"/>, quotes: [$s] }] } }
+```
+
+```yaml case
+name: lists of numbers and of texts read a list of maths, and a list of maths a list of texts
+doenetML: |
+    <setup><list name="ml" type="math">1/2 2</list><list name="tl" type="text">a b</list></setup>
+    <p><list type="number">$ml</list></p><p><list type="text">$ml</list></p><p><list type="math">$tl</list></p>
+expect: { shows: "0.5, 2 1/2, 2 a, b" }
+```
+
+```yaml case
+name: children written in a list's extend are read as beside the reference in a list, a boolean in a list of maths a blank with one warning
+principle: [REFERENCES-1.9, VALUES-1.4]
+doenetML: |
+    <setup><boolean name="b">true</boolean><math name="c">3</math><number name="n">1</number>
+    <list name="ml" type="math">1 2</list><list name="bl" type="boolean">true</list></setup>
+    <p name="p"><list extend="$ml">$c</list></p><p name="q"><list type="math">$ml $c</list></p>
+    <p name="r"><list extend="$ml">$b</list></p><p name="s"><list extend="$bl">$n</list></p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2, 3" }, { name: q, shows: "1, 2, 3" }, { name: r, shows: "1, 2, ＿" }, { name: s, shows: "true, false" }]
+    diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }]
+expectedFailures:
+    cells:
+        ref: "#4510"
+        reason: "an entry that is a type mix is NaN in a list of maths and a blank in a list of booleans"
+        fails:
+            - "after the load: r shows"
+            - "after the load: s shows"
 ```
 
 ### LISTS-2.9: a list in brackets is its items written there
