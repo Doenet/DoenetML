@@ -596,7 +596,9 @@ impl<'a> Planning<'a> {
                 _ => false,
             })
         {
-            return Some(GroupItem::Several { collection: true });
+            // An error where entries are values; a list of components, a
+            // shuffle or a sort keeps the group whole.
+            return Some(GroupItem::Several { collection: false });
         }
         self.group_holds(rt, el)
     }

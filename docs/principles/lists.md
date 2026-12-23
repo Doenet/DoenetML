@@ -5646,13 +5646,6 @@ principle: LISTS-2.3
 name: an index into a list holding a group of several reads the group
 doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p>$l[1]</p>
 expect: { shows: 1 x 1 x }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an error at `$l[1]`: a <group> can't be copied"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$l[1]"'
 ```
 
 ```yaml case

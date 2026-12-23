@@ -833,7 +833,7 @@ impl Outlining<'_> {
             owner,
             has_index,
         } = self.outlined(t).ref_children[id.index()];
-        if has_index || self.boxes.prior.contains(&m) {
+        if self.boxes.prior.contains(&m) {
             return None;
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
@@ -856,6 +856,12 @@ impl Outlining<'_> {
         let target = p.and_then(|p| {
             let plan = &self.ar.refs[p.index()];
             if !plan.entries.is_empty() || plan.names_nothing() {
+                return None;
+            }
+            // An index that names one element statically (`$l[1]` of a
+            // list of components, #3163) is a copy of it; any other is
+            // read where it resolves.
+            if has_index && !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
                 return None;
             }
             // One outside the branches it is written in (a `$g` in a

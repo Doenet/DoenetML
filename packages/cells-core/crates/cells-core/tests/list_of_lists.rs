@@ -141,3 +141,15 @@ fn a_repeat_of_several_components_an_iteration_is_no_value() {
         doc.diagnostics()
     );
 }
+
+/// An index into a list of components naming a group of several is a
+/// copy of the group, whole (#3163 A, LISTS-2.5).
+#[test]
+fn an_index_naming_a_group_copies_it() {
+    let doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<list name="l"><group><math>1</math><math>x</math></group></list><p name="p">$l[1]</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1x");
+}
