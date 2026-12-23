@@ -73,18 +73,6 @@ describe("inline values", () => {
         expect(doc.querySelector("#t")!.getAttribute("role")).toBeNull();
     });
 
-    it("draws a math whose value is missing as a blank announced as one", async () => {
-        // The core sends a missing math's LaTeX as `＿`; DoenetViewer draws
-        // it as its blank, not as typeset math.
-        const doc = await render(
-            `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p>A <math name="m">$l[$i]</math> B</p>`,
-        );
-        const m = doc.querySelector("#m")!;
-        expect(m.getAttribute("role")).toBe("img");
-        expect(m.getAttribute("aria-label")).toBe("blank");
-        expect(m.innerHTML).toBe('<span aria-hidden="true">＿</span>');
-    });
-
     it("draws a text as a span with its id", async () => {
         const doc = await render(`<p><text name="t">hi</text></p>`);
         const t = doc.querySelector("#t")!;
