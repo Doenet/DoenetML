@@ -8,8 +8,9 @@ use crate::document::{CellIdx, CompIdx, Document};
 use crate::program::ValueType;
 use crate::sym::Display;
 
+use super::inputs::{selected_places, shown_items};
 use super::kinds::{LIST_LIKE, TRANSPARENT, is};
-use super::read::{BLANK, Reader, hidden_by_hide, is_tag, prop_cell, string};
+use super::read::{BLANK, Reader, children_of_type, hidden_by_hide, is_tag, prop_cell, string};
 use crate::document::Child;
 
 /// The key a prop's infinite number is sent under: JSON has no
@@ -490,8 +491,26 @@ impl Reader<'_> {
     /// writes one, so the expression keeps the term the author wrote. A
     /// reference to an input (`$mi`) shows its value, blank or not.
     fn child_latex(&mut self, k: CompIdx) -> String {
-        let latex = self.value_latex(k);
         let doc = self.doc;
+        // A choice input written there is its selected choices, as the
+        // current core writes one (`embeddedChildContent`), or a blank
+        // when none is (CORE-REQUESTS row 162): not its choices.
+        if doc.component_type(k).tag() == "choiceInput" && doc.components.referent(k).is_none() {
+            let choices = children_of_type(doc, k, "choice");
+            let shown = shown_items(doc, k, |cell| self.cell(cell)).unwrap_or(choices);
+            let chosen: Vec<String> = selected_places(self, k, shown.len())
+                .into_iter()
+                .filter_map(|place| shown.get((place as usize).checked_sub(1)?).copied())
+                .map(|choice| self.children_latex(choice, " ").trim().to_string())
+                .filter(|latex| !latex.is_empty())
+                .collect();
+            return if chosen.is_empty() {
+                MATH_BLANK_LATEX.into()
+            } else {
+                chosen.join(", ")
+            };
+        }
+        let latex = self.value_latex(k);
         let embedded = matches!(doc.component_type(k).tag(), "mathInput" | "textInput")
             && doc.components.referent(k).is_none();
         if embedded && (latex.trim().is_empty() || latex == BLANK) {

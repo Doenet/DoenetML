@@ -7,9 +7,9 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   831 | 6164 |   13% |
+| properties missing                                  |   829 | 6164 |   13% |
 | … attribute echo                                    |    96 |      |       |
-| … computed                                          |   633 |      |       |
+| … computed                                          |   631 |      |       |
 | … meta                                              |    61 |      |       |
 | … style                                             |    41 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
@@ -193,7 +193,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `page`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `paginator`                      |           0/9 |    0 |     0 |    0 |        0 |           0/7 |
 | `paginatorControls`              |          4/11 |    0 |     0 |    0 |        4 |          0/10 |
-| `parabola`                       |          4/37 |    1 |     0 |    0 |        3 |         13/30 |
+| `parabola`                       |          2/37 |    1 |     0 |    0 |        1 |         13/30 |
 | `paragraphs`                     |          1/33 |    0 |     1 |    0 |        0 |          2/33 |
 | `parsons`                        |          3/27 |    0 |     0 |    0 |        3 |          1/13 |
 | `part`                           |          1/33 |    0 |     1 |    0 |        0 |          2/33 |

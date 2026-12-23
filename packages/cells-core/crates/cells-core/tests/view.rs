@@ -865,6 +865,44 @@ fn a_numeric_inputs_copy_draws_nan_and_a_blank_math_a_blank() {
     assert_eq!(latex("m3"), "＿");
 }
 
+/// A choice input written in an `<m>` is its selected choices in the
+/// m's LaTeX, or a blank to fill while none is, as the current core
+/// writes one: not its choices (CORE-REQUESTS row 162).
+#[test]
+fn a_choice_input_in_an_m_is_its_selection_or_a_blank() {
+    let mut doc = load(
+        r#"<p><m name="m">y = <choiceInput inline name="ci"><choice>2</choice><choice>-2</choice></choiceInput> x + 1</m></p>"#,
+    )
+    .unwrap();
+    let latex = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        props(element(&root, &view, doc, "m"))["latex"].clone()
+    };
+    assert_eq!(latex(&doc), "y = \\underline{\\hspace{2em}} x + 1");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    assert_eq!(latex(&doc), "y = -2 x + 1");
+}
+
+/// A math input's `rawRendererValue` is its `prefillLatex` as written
+/// until a value is entered, as its box shows it: `<m>` of it writes
+/// that LaTeX, not the value's (CORE-REQUESTS row 162).
+#[test]
+fn a_prefill_latex_is_the_raw_renderer_value_until_a_value_is_entered() {
+    let mut doc = load(
+        r#"<p><mathInput name="mi" prefillLatex="\binom{n}{ }"><shortDescription>d</shortDescription></mathInput></p>
+<p><text name="t">$mi.rawRendererValue</text></p>"#,
+    )
+    .unwrap();
+    let t = doc.resolve_path("t").unwrap();
+    assert_eq!(doc.rendered_text(t), "\\binom{n}{ }");
+    let mi = doc.resolve_path("mi").unwrap();
+    let x = doc.parse_math("x").unwrap();
+    doc.act(mi, "updateImmediateValue", &[x]);
+    doc.act(mi, "updateValue", &[]);
+    assert_eq!(doc.rendered_text(t), "x");
+}
+
 /// Graphs (step 5, PR 5): a point sends its coordinates in a graph and
 /// their LaTeX in text; a function in a graph is a polyline through its
 /// samples; a value in a graph sends its anchor.
@@ -4080,5 +4118,18 @@ fn an_index_after_a_choice_of_one_reads_into_what_it_shows() {
             r#"<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><p name="p">$s[2]</p>"#
         ),
         "(1, 2)"
+    );
+}
+
+/// A second index reads inside the entry a math holds, a tuple of tuples
+/// indexed twice (#3163).
+#[test]
+fn a_math_holding_a_tuple_of_tuples_is_indexed_twice() {
+    let doc = load(r#"<math name="m">((1,2),(3,4))</math><p name="p">$m[2][1] $m[1][2] $m[2]</p>"#)
+        .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "3 2 (3, 4)"
     );
 }
