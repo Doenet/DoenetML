@@ -1735,20 +1735,6 @@ steps:
       name: m
       value: (1,2,3)
       expect: { shows: "[(1,2,3)] (1,2,3) (1,2,3) 3 3" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point's dimension is set at the load: coords from a math input is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
 ```
 
 ```yaml case
@@ -1971,16 +1957,6 @@ steps:
       name: qy
       value: "4"
       expect: { shows: "[(3, 2)] [(1, 4)] (3, 2) (1, 4) [3] [4]" }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a point whose coords are a tuple from an input is an arity error"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$c\"/>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"Q\" coords=\"$d.immediateValue\"/>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case

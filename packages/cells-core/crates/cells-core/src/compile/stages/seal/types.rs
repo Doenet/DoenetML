@@ -632,8 +632,8 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
                 cells.types.get(j as usize).copied().unwrap_or_default()
             }
-            // A list's points are numbers.
-            Arg::Ref(_, Sel::Item(..)) => PortType::Num,
+            // A list's points are numbers; so is a count of coordinates.
+            Arg::Ref(_, Sel::Item(..) | Sel::Dims) => PortType::Num,
             // Port `k` of the element the path names: its type there.
             Arg::Ref(p, Sel::Port(k)) => {
                 let Target { at, .. } = self.walk(t, p);

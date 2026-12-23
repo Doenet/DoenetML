@@ -50,6 +50,17 @@ impl<'c> Builder<'c> {
                 }
                 targets[j as usize]
             }
+            Arg::Ref(p, Sel::Dims) => {
+                let targets = self.resolve_ref(p, scope, Some(2))?;
+                // One math whose tuple is known only as the document runs:
+                // its count, as the template graph has it.
+                if let &[slot] = targets.as_slice()
+                    && let Some(expr) = self.math_target(slot)
+                {
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Count), &[expr], scope));
+                }
+                self.const_slot(targets.len() as f64)
+            }
             Arg::Ref(p, Sel::Item(i, j)) => {
                 let items = self.resolve_items(p, scope)?;
                 match items.get(i as usize) {

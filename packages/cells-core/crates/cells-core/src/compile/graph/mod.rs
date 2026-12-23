@@ -1599,6 +1599,18 @@ impl<'c> Stamp<'c> {
                 }
                 (nodes.get(j as usize).copied().flatten(), label)
             }
+            Arg::Ref(p, Sel::Dims) => {
+                let (nodes, label) = self.resolve_ref(p, t, Some(2));
+                // One math whose tuple is known only as the document runs:
+                // its count.
+                if let &[Some(node)] = nodes.as_slice()
+                    && let Some(expr) = self.math_target(node)
+                {
+                    return (self.op(t, OpSpec::Sym(SymKind::Count), vec![expr]), None);
+                }
+                let n = self.constant(nodes.len() as f64);
+                (Some(n), label)
+            }
             Arg::Ref(p, Sel::Item(i, j)) => {
                 let (items, label) = self.resolve_items(p, t);
                 let node = items.get(i as usize).and_then(|item| item[j as usize]);
