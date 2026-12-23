@@ -4155,7 +4155,9 @@ blank (one of two inputs empty, `x + ＿`) earns credit only from a condition th
 
 **Status.** Known violations: #4489 (the cells core credits an answer with nothing entered when its
 condition reads a boolean outside it), #4338 (and an answer whose one response is a property with no
-value now), #3509 (the JavaScript core gives no warning at a math that doesn't parse).
+value now), #3509 (the JavaScript core gives no warning at a math that doesn't parse), #4606 (and
+credits an answer with nothing entered whose condition has a math input alone under `not` or beside
+`or`), #3210 (and marks the whole `<when>` in a type-mix warning, not the reference).
 
 **Cases.**
 
@@ -4408,8 +4410,8 @@ expectedFailures:
             - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>not $mi</when>"'
             - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
     cells:
-        ref: "#4513"
-        reason: "no warning at a math where a boolean is wanted"
+        ref: "#4609"
+        reason: "no warning at a math that is an operand of a condition in a when"
         fails:
             - 'after the load: no warning at "$mi"'
             - 'after step 1 (submit): no warning at "$mi"'
