@@ -151,4 +151,23 @@ spec! {
         request { "bi.value" = 1 }
         expect { "c.fixed" = 1, "c.inHeader" = 1 }
     }
+
+    // An extend keeps the rowNum and colNum its source wrote unless it
+    // writes its own (REFERENCES-1.5).
+    case "an extended cell keeps its source's place but what it writes" {
+        doenet r#"<spreadsheet name="s"><cell name="c1">first</cell><cell name="c" colNum="C" rowNum="3">h</cell></spreadsheet>
+                  <spreadsheet name="t" minNumRows="4" minNumColumns="3"><cell extend="$c" colNum="A"/><cell extend="$c" rowNum="2"/><cell colNum="2" rowNum="4" extend="$c1"/></spreadsheet>
+                  <text name="x">$t.cellA3 $t.cellC2 $t.cellB4</text>"#;
+        expect { "x.value" = "h h first" }
+        diagnostics []
+    }
+
+    // Its text is its source's, by a literal or by elements, and typing
+    // into the copy changes the source (spreadsheet.reader-edits).
+    case "an extend that writes its place holds its source's text" {
+        doenet r#"<spreadsheet name="s"><cell name="c1">first</cell><cell name="c2"><math>x+1</math></cell></spreadsheet><spreadsheet name="t"><cell name="k" colNum="2" rowNum="4" extend="$c1"/><cell name="k2" rowNum="2" extend="$c2"/></spreadsheet>"#;
+        expect { "k2.text" = "x + 1" }
+        request { "k.text" = "new" }
+        expect { "c1.text" = "new" }
+    }
 }

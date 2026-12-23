@@ -6,11 +6,11 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 96,
-            "computed": 633,
+            "computed": 631,
             "meta": 61,
             "style": 41
         },
-        "missing_properties": 831,
+        "missing_properties": 829,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
@@ -2318,7 +2318,7 @@
         "parabola": {
             "attributes": 30,
             "missing": {
-                "computed": ["parMax", "parMin", "throughPoints"],
+                "computed": ["throughPoints"],
                 "meta": ["draggable"]
             },
             "properties": 37,
