@@ -655,10 +655,19 @@ spec! {
         diagnostics []
     }
 
-    // A math answer's match without regard to case is not modelled.
-    case "caseInsensitiveMatch on an award of a math answer is refused" {
-        doenet r#"<answer name="c"><award caseInsensitiveMatch>x^2</award></answer>"#;
-        diagnostics ["cells-unsupported"]
+    // Maths match without regard to case as the current core's do: each
+    // side's symbols lower-cased (reference/award.mdx).
+    case "caseInsensitiveMatch on a math answer" {
+        doenet r#"<answer name="c"><award caseInsensitiveMatch>x^2</award></answer>
+                  <answer name="d" type="math" caseInsensitiveMatch>A + b</answer>
+                  <answer name="e"><award>x^2</award></answer>
+                  <answer name="f"><mathInput name="m"/><award caseInsensitiveMatch><when>$m = (Y, z)</when></award></answer>"#;
+        request { "c[1].expr" = "X^2", "d[1].expr" = "a + B", "e[1].expr" = "X^2", "m.expr" = "(y, Z)" }
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        act("e", "submitAnswer")
+        act("f", "submitAnswer")
+        expect { "c.credit" = 1, "d.credit" = 1, "e.credit" = 0, "f.credit" = 1 }
     }
 
     case "a when may compare a text input with text" {

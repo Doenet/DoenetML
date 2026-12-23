@@ -240,25 +240,7 @@ impl SourceReader<'_> {
                     || self.settled.answer_ref_kind.get(&(t, e)) == Some(&ValueKind::Text)
             }
         };
-        // A text answer compares without regard to case when asked (ADR
-        // 0067); a math answer's case-insensitive match is not modelled.
-        // as do the texts an answer of no `type` compares in its conditions
-        // (#3640).
-        let case_ok = text || self.dast.attr_peek(el, "type").is_none();
-        self.reject_compare_attrs(el, "answer", case_ok)?;
-        // An award's own, of a text answer alone: its comparison is the
-        // award's (`compare_attrs`); a math one's is not modelled.
-        if !text {
-            for k in self.elem_children(t, e) {
-                let row = &self.outlined(t).elems[k.index()];
-                if row.component_type.plays(Role::Award)
-                    && row.node != NodeId::NONE
-                    && self.dast.attr(row.node, "caseInsensitiveMatch").is_some()
-                {
-                    return Err(Error::Unsupported("<award caseInsensitiveMatch>".into()));
-                }
-            }
-        }
+        self.reject_compare_attrs(el, "answer")?;
         Ok(text)
     }
 
@@ -521,22 +503,16 @@ impl SourceReader<'_> {
     }
 
     /// Attributes of an answer or award that change how responses compare
-    /// and are not modelled: refused, never ignored. `caseInsensitiveMatch`
-    /// is modelled on a text answer (`case_ok`), and on an award, which its
-    /// answer refuses unless it is one ([`Self::answer_is_text`]).
-    fn reject_compare_attrs(&self, el: NodeId, tag: &str, case_ok: bool) -> Result<()> {
+    /// and are not modelled: refused, never ignored.
+    fn reject_compare_attrs(&self, el: NodeId, tag: &str) -> Result<()> {
         const OUT_OF_SCOPE: &[&str] = &[
             "nSignErrorsMatched",
             // The math library's periodic-set comparison takes no minimum
             // number of matches (#3411).
             "nPeriodicSetMatchesRequired",
-            "caseInsensitiveMatch",
             "splitSymbols",
         ];
         for &name in OUT_OF_SCOPE {
-            if case_ok && name == "caseInsensitiveMatch" {
-                continue;
-            }
             // An answer's literal `splitSymbols` (ADR 0098).
             if tag == "answer" && name == "splitSymbols" {
                 continue;
@@ -590,7 +566,7 @@ impl SourceReader<'_> {
             }
             let own_content =
                 !self.elem_children(t, a).is_empty() || !self.content_nodes(el).is_empty();
-            self.reject_compare_attrs(el, "award", true)?;
+            self.reject_compare_attrs(el, "award")?;
             let base = self.award_form_within(ar, t, r, depth + 1)?;
             let mut based_on = vec![base.el];
             based_on.extend(base.based_on);
@@ -614,7 +590,7 @@ impl SourceReader<'_> {
                 ..base
             });
         }
-        self.reject_compare_attrs(el, "award", true)?;
+        self.reject_compare_attrs(el, "award")?;
         self.written_award_form(t, a, el)
     }
 
