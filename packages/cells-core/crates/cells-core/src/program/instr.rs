@@ -725,6 +725,11 @@ pub enum SymKind {
     /// itself, anything else a list of it: a math input's `list` (#2996).
     /// One-way.
     EntriesList,
+    /// Input 0 a math read as a vector, as the current core's `vector`:
+    /// the tuple of its entries (a list's, tuple's or vector's, a one-row
+    /// or one-column matrix's, a vector transposed's), one alone itself.
+    /// One-way.
+    EntriesVector,
     /// A list of texts a reader typed (input 0, split at commas outside
     /// matching brackets, each entry trimmed), or the `typed` texts first
     /// (a condition's list of texts, a comma in each kept), compared with
@@ -1504,6 +1509,7 @@ impl SymKind {
                 | SymKind::Substitute { .. }
                 | SymKind::SetToList
                 | SymKind::EntriesList
+                | SymKind::EntriesVector
                 | SymKind::AsMatrix
                 | SymKind::MatrixSizeList
                 | SymKind::MatrixLines { .. }
@@ -1720,6 +1726,7 @@ impl OpSpec {
                 SymKind::SetToList
                 | SymKind::ListAsTuple
                 | SymKind::EntriesList
+                | SymKind::EntriesVector
                 | SymKind::AsMatrix
                 | SymKind::MatrixSizeList
                 | SymKind::MatrixLines { .. }
@@ -1749,9 +1756,12 @@ impl OpSpec {
             // A math's written text last, where it has one (#3471).
             OpSpec::Sym(SymKind::MathText { .. }) => n == 8 || n == 9,
             // A math, then, where it may be lowered to one, its number.
-            OpSpec::Sym(SymKind::EntriesList | SymKind::AsMatrix | SymKind::MatrixLines { .. }) => {
-                n == 1 || n == 2
-            }
+            OpSpec::Sym(
+                SymKind::EntriesList
+                | SymKind::EntriesVector
+                | SymKind::AsMatrix
+                | SymKind::MatrixLines { .. },
+            ) => n == 1 || n == 2,
             // A style number, then whether it is filled and its sides.
             OpSpec::Sym(SymKind::StyleText { .. }) => n >= 1 && n <= 3,
             // A domain and at least one piece, after the input or range.
@@ -2068,6 +2078,7 @@ mod arity {
             OpSpec::Sym(SymKind::SetToList),
             OpSpec::Sym(SymKind::ListAsTuple),
             OpSpec::Sym(SymKind::EntriesList),
+            OpSpec::Sym(SymKind::EntriesVector),
             OpSpec::Sym(SymKind::AsMatrix),
             OpSpec::Sym(SymKind::MatrixSizeList),
             OpSpec::Sym(SymKind::MatrixLines { cols: false }),
@@ -2275,6 +2286,7 @@ mod arity {
                     SymKind::NumberPlace { .. } => 101,
                     SymKind::NotationText { .. } => 102,
                     SymKind::EntriesList => 103,
+                    SymKind::EntriesVector => 118,
                     SymKind::AsMatrix => 104,
                     SymKind::MatrixSizeList => 105,
                     SymKind::TextListEquals { .. } => 106,
@@ -2293,7 +2305,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 146;
+    const N_TAGS: usize = 147;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2363,7 +2375,10 @@ mod arity {
                 OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
                 OpSpec::Sym(
-                    SymKind::EntriesList | SymKind::AsMatrix | SymKind::MatrixLines { .. },
+                    SymKind::EntriesList
+                    | SymKind::EntriesVector
+                    | SymKind::AsMatrix
+                    | SymKind::MatrixLines { .. },
                 ) => 2,
                 _ if spec.arity() == usize::MAX => 2,
                 _ => spec.arity(),
