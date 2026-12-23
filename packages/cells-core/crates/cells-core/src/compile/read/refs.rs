@@ -783,17 +783,9 @@ impl<'a> SourceReader<'a> {
         m: NodeId,
     ) {
         let plan = &ar.refs[r.index()];
-        // An entry of an input's value or of a derived prop's (a math
-        // input's `vector[$i]`, its `matrix[$i]`) is no list's: its length
-        // is the value's, which the current core reports nothing for
-        // (#2996).
-        let derived = plan.prop.is_some_and(|rp| {
-            rp.of.is_input() || matches!(rp.sel, crate::components::PropSel::Derived { .. })
-        });
         let indices = plan
             .entries
             .iter()
-            .filter(|e| !(derived && e.in_handle()))
             .map(|e| &e.index)
             .chain(plan.steps.iter().filter_map(|s| match s {
                 Step::Iter(ip) | Step::Item(_, ip) => Some(ip),

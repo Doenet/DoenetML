@@ -134,7 +134,6 @@
 *.isNumeric                        #2866
 *.items                            #2866
 *.label                            #2866
-*.limits                           #2866
 *.list                             #2866
 *.margins                          #2866
 *.matrix                           #2866

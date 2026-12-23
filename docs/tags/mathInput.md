@@ -865,6 +865,15 @@ steps:
                     name: p,
                     shows: '3; 4; \begin{bmatrix} 5 \ 4 \ 3 \end{bmatrix}; 3, 1; 3; 1; \begin{bmatrix} 4 \end{bmatrix}',
                 }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index a reader enters is a permanent info at compile, doenet-i0054, here into the value of the input it indexes too"
+        fails:
+            - 'after the load: unexpected info doenet-i0054 at "$mi.vector[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.vector[$i]"'
+            - 'after the load: unexpected info doenet-i0054 at "$mi.matrix[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.matrix[$i]"'
 ```
 
 ```yaml case
