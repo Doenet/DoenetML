@@ -1489,6 +1489,19 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The nodes of attribute `name` as the element writes it, or None.
+    /// The text `nodes` write, when every one of them is text.
+    pub(crate) fn written_text(&self, nodes: &[NodeId]) -> Option<String> {
+        let d = self.p.rd.dast;
+        let mut out = String::new();
+        for &n in nodes {
+            if d.kind(n) != NodeKind::Text {
+                return None;
+            }
+            out.push_str(d.str(n));
+        }
+        Some(out)
+    }
+
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
         let node = self.node();
         if node == NodeId::NONE {
@@ -1773,7 +1786,16 @@ impl<'a> PlanCtx<'_, 'a> {
             c.rd.parse_tokens(&mut c.ar, &sides[0], src)?,
             c.rd.parse_tokens(&mut c.ar, &sides[1], src)?,
         );
-        let diff = c.ar.arena.push(Expr::Sub(lhs, rhs));
+        // Everything moved to the left (`lhs - rhs`), as the current core
+        // reads the equation written; a zero side orients to the other, so
+        // `0 = a x + b y + c`, the form a line's equation is written in,
+        // keeps its coefficients.
+        let zero = |id| matches!(c.ar.arena.get(id), Expr::Num(v) if *v == 0.0);
+        let diff = if zero(lhs) && !zero(rhs) {
+            rhs
+        } else {
+            c.ar.arena.push(Expr::Sub(lhs, rhs))
+        };
         let diff = c.inline_symbolic_maths(t, e, diff)?;
         Ok(
             super::expr::linear_coeffs(&mut c.ar.arena, diff, vx, vy).map(|[a, b, k]| {
@@ -2643,6 +2665,21 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.node();
         let args = args.iter().cloned().collect();
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
+    }
+
+    /// A warning with code `code` at the element, whatever its code's
+    /// prefix: the current core's `doenet-i…` reported as a warning where
+    /// the DoenetML decides it (DIAGNOSTICS-2.2; an array written as a
+    /// point, #3327).
+    pub(crate) fn warn_decided(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) {
+        let mut d = Diagnostic::warning(code, Some(self.node()), message.into());
+        d.args = crate::diagnostics::texts(args.iter().cloned());
+        self.p.ar.report(d);
     }
 
     /// An info with code `code` about the element's attribute `attr`, or

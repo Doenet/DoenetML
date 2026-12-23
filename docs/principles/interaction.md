@@ -535,10 +535,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3649"
-        reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a, after a reload too; valueChanged is 0 and never set (#3612)"
+        reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a, after a reload too"
         fails:
             - "after step 2 (setBoolean): shows"
-            - "after step 2 (setBoolean): $b.valueChanged is"
             - "after step 4 (setBoolean): shows"
             - "after step 4 (setBoolean): $b is"
             - "after step 5 (reload): shows"
@@ -1014,13 +1013,6 @@ steps:
           references:
               - { ref: $a.valueChanged, value: false }
               - { ref: $c.valueChanged, value: false }
-expectedFailures:
-    cells:
-        ref: "#3612"
-        reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
-        fails:
-            - "after step 3 (setBoolean): $c.valueChanged is"
-            - "after step 4 (reload): $c.valueChanged is"
 ```
 
 ```yaml case
@@ -1077,12 +1069,6 @@ expectedFailures:
         fails:
             - "after step 2 (setBoolean): $c.valueChanged is"
             - "after step 3 (setBoolean): $g.valueChanged is"
-    cells:
-        ref: "#3612"
-        reason: "valueChanged is 1 or 0, not a boolean, and checking a boolean input never sets its valueChanged"
-        fails:
-            - "after step 6 (setBoolean): $c.valueChanged is"
-            - "after step 7 (setBoolean): $c.valueChanged is"
 ```
 
 ```yaml case
@@ -1174,11 +1160,6 @@ expectedFailures:
             - "after step 4 (click): $t.immediateValueChanged is"
             - "after step 5 (typeText): $p.valueChanged is"
             - "after step 5 (typeText): $p.immediateValueChanged is"
-    cells:
-        ref: "#3612"
-        reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
-        fails:
-            - "after step 3 (setBoolean): $y.valueChanged is"
 ```
 
 ```yaml case
@@ -1301,12 +1282,6 @@ expectedFailures:
     js:
         ref: "#3697"
         reason: "choosing the choice it has marks it changed"
-        fails:
-            - "after step 1 (choose): shows"
-            - "after step 2 (choose): shows"
-    cells:
-        ref: "#3696"
-        reason: "valueChanged is 1 or 0, not a boolean; preselectChoice is an unsupported attribute (#2995)"
         fails:
             - "after step 1 (choose): shows"
             - "after step 2 (choose): shows"
@@ -3767,13 +3742,6 @@ steps:
           renders:
               B: { coords: [4, 4] }
               w: { tail: [2, 2], head: [4, 4] }
-expectedFailures:
-    cells:
-        ref: "#2870"
-        reason: "the core API takes a whole vector's drag as two changes, its tail and its head, and refuses the tail's alone (written from a fixed point) while writing the head, so the vector deforms; the core never sees the tail asked"
-        fails:
-            - "after step 1 (drag): renders B: coords is"
-            - "after step 1 (drag): renders v: head is"
 ```
 
 ```yaml case

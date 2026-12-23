@@ -783,15 +783,26 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         // The missing value has no entries; a NaN that is no handle is
         // one, as a number is (ADR 0063).
-        SymKind::LineEquation => {
+        SymKind::LineEquation { coeffs } => {
             let name = |k: usize| handle(v(k)).and_then(|h| engine.symbol(h));
+            let at = if coeffs { 3 } else { 4 };
             let (vx, vy) = (
-                name(4).unwrap_or_else(|| "x".into()),
-                name(5).unwrap_or_else(|| "y".into()),
+                name(at).unwrap_or_else(|| "x".into()),
+                name(at + 1).unwrap_or_else(|| "y".into()),
             );
-            out[0] = engine
-                .line_equation([v(0), v(1), v(2), v(3)], &vx, &vy)
-                .to_value();
+            let same = |a: f64, b: f64| a == b || (a.is_nan() && b.is_nan());
+            let written = coeffs && (0..3).all(|k| same(v(k), v(6 + k)));
+            out[0] = if written && handle(v(5)).is_some() {
+                v(5)
+            } else if coeffs {
+                engine
+                    .line_equation_of([v(0), v(1), v(2)], &vx, &vy)
+                    .to_value()
+            } else {
+                engine
+                    .line_equation([v(0), v(1), v(2), v(3)], &vx, &vy)
+                    .to_value()
+            };
         }
         SymKind::MathNumber => {
             out[0] = match handle(v(0)) {

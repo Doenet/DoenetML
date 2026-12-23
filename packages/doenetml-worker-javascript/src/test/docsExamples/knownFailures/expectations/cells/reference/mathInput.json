@@ -52,14 +52,6 @@
         "reason": "the input's box and value are not rounded to 10 digits",
         "fails": ["after the load: shows", "after step 1 (drag): shows"]
     },
-    "reference/mathInput.mdx#b3b9fdeb08": {
-        "ref": "#2996",
-        "reason": "anchor is an unsupported attribute on <mathInput>",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"$userAnchor\\\"\""
-        ]
-    },
     "reference/mathInput.mdx#d830b32878": {
         "ref": "#3630",
         "reason": "the box shows the value, not the LaTeX typed",
