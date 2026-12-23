@@ -1588,15 +1588,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] ( 2, 3 ) true" }
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "unordered written as a reference is refused, doenet-e0090"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0090 at "unordered=\"$b\""'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b\""'
 ```
 
 ```yaml case
@@ -1640,23 +1631,6 @@ steps:
       value: true
       expect:
           references: [{ ref: $m1.unordered, value: false }, { ref: $m2.unordered, value: true }]
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "unordered written as a reference is refused"
-        fails:
-            - "after the load: $m1.unordered is"
-            - "after the load: $m2.unordered is"
-            - 'after the load: unexpected error doenet-e0090 at "unordered=\"$b1\""'
-            - 'after the load: unexpected error doenet-e0090 at "unordered=\"$b2\""'
-            - "after step 1 (setBoolean): $m1.unordered is"
-            - "after step 1 (setBoolean): $m2.unordered is"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b1\""'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b2\""'
-            - "after step 2 (setBoolean): $m1.unordered is"
-            - "after step 2 (setBoolean): $m2.unordered is"
-            - 'after step 2 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b1\""'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b2\""'
 ```
 
 ## In a graph

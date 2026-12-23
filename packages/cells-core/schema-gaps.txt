@@ -1087,7 +1087,6 @@ mathInput@draggable                #2866
 mathInput@format                   #2866
 mathInput@positionFromAnchor       #2866
 mathInput.draggable                #2866
-mathInput.matrixSize               #2866
 mathInput.prefill                  #2866
 mathInput.rows                     #2866
 matrix@assumptions                 #2866

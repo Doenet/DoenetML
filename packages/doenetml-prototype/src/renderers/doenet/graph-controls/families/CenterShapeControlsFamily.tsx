@@ -3,38 +3,79 @@ import React from "react";
 import ControlCard from "../primitives/ControlCard";
 import ControlsStack from "../primitives/ControlsStack";
 import PointControlCoordinator from "../primitives/PointControlCoordinator";
+import type { Translator } from "../../../../i18n";
 import {
+    GraphControlPolygon,
+    GraphControlTriangle,
     GraphControlsFamilyProps,
     PointMoveRole,
     normalizeGraphControlsMode,
     normalizePolygonControlsMode,
+    normalizeTriangleControlsMode,
     selectGraphControlsByType,
 } from "../model";
 import { formatCoordinateForControls } from "../mathFormatParse";
-import { accessibleLabelText, renderLabelWithLatex } from "../labelWithLatex";
+import { cardLabels } from "../labelWithLatex";
 
-export default React.memo(function PolygonControlsFamily({
+/**
+ * A shape whose controls move its center alone: a polygon or a triangle.
+ * Its words are `t` calls with literal keys, as the catalogs are checked.
+ */
+type CenterShapeKind = {
+    type: "polygon" | "triangle";
+    actionName: string;
+    number: (shape: GraphControlPolygon | GraphControlTriangle) => number;
+    normalizeMode: (value: unknown) => string;
+    cardLabel: (t: Translator, number: number) => string;
+    stackLabel: (t: Translator) => string;
+};
+
+const POLYGON: CenterShapeKind = {
+    type: "polygon",
+    actionName: "movePolygonCenter",
+    number: (shape) => (shape as GraphControlPolygon).polygonNumber,
+    normalizeMode: normalizePolygonControlsMode,
+    cardLabel: (t, number) =>
+        t("graph-controls-polygon", { number }, `Polygon ${number}`),
+    stackLabel: (t) =>
+        t("graph-controls-polygons", undefined, "Polygon controls"),
+};
+
+const TRIANGLE: CenterShapeKind = {
+    type: "triangle",
+    actionName: "moveTriangleCenter",
+    number: (shape) => (shape as GraphControlTriangle).triangleNumber,
+    normalizeMode: normalizeTriangleControlsMode,
+    cardLabel: (t, number) =>
+        t("graph-controls-triangle", { number }, `Triangle ${number}`),
+    stackLabel: (t) =>
+        t("graph-controls-triangles", undefined, "Triangle controls"),
+};
+
+function CenterShapeControlsFamily({
+    kind,
     id,
     SVs,
     callAction,
     isGraphControlExpanded,
     toggleGraphControlExpanded,
-}: GraphControlsFamilyProps) {
+}: GraphControlsFamilyProps & { kind: CenterShapeKind }) {
     const t = useT();
     const graphControlsMode = normalizeGraphControlsMode(SVs.addControls);
     if (graphControlsMode === "none") {
         return null;
     }
 
-    const polygons = selectGraphControlsByType(
-        SVs.graphicalDescendantsForControls,
-        "polygon",
-    );
-    if (polygons.length === 0) {
+    const shapes: (GraphControlPolygon | GraphControlTriangle)[] =
+        selectGraphControlsByType(
+            SVs.graphicalDescendantsForControls,
+            kind.type,
+        );
+    if (shapes.length === 0) {
         return null;
     }
 
-    async function movePolygonCenter({
+    async function moveCenter({
         componentIdx,
         pointRole,
         x,
@@ -49,73 +90,62 @@ export default React.memo(function PolygonControlsFamily({
         transient: boolean;
         skippable: boolean;
     }) {
-        if (pointRole !== "polygon") {
+        if (pointRole !== kind.type) {
             return;
         }
 
         try {
             await callAction({
                 action: {
-                    actionName: "movePolygonCenter",
+                    actionName: kind.actionName,
                     componentIdx,
                 },
                 args: {
                     center: [x, y],
-                    pointRole: "polygon",
+                    pointRole: kind.type,
                     transient,
                     skippable,
                 },
             });
         } catch (error) {
             console.error(
-                `[graph-controls] movePolygonCenter failed for component ${componentIdx}`,
+                `[graph-controls] ${kind.actionName} failed for component ${componentIdx}`,
                 error,
             );
         }
     }
 
-    const cards = polygons
-        .map((polygon) => {
-            const mode = normalizePolygonControlsMode(polygon.addControls);
+    const cards = shapes
+        .map((shape) => {
+            const mode = kind.normalizeMode(shape.addControls);
             if (mode === "none") {
                 return null;
             }
 
-            const fallbackLabel = t(
-                "graph-controls-polygon",
-                { number: polygon.polygonNumber },
-                `Polygon ${polygon.polygonNumber}`,
+            const fallbackLabel = kind.cardLabel(t, kind.number(shape));
+            const { labelForAria, labelForDisplay } = cardLabels(
+                shape,
+                fallbackLabel,
             );
-            const labelForAria = accessibleLabelText({
-                label: polygon.label,
-                labelHasLatex: polygon.labelHasLatex,
-                fallback: fallbackLabel,
-            });
-            const labelForDisplay = polygon.label.trim()
-                ? renderLabelWithLatex({
-                      label: polygon.label,
-                      labelHasLatex: polygon.labelHasLatex,
-                  })
-                : fallbackLabel;
 
             return (
                 <ControlCard
-                    key={polygon.componentIdx}
-                    id={`${id}-polygon-${polygon.componentIdx}`}
-                    headingId={`${id}-polygon-${polygon.componentIdx}-heading`}
-                    contentId={`${id}-polygon-${polygon.componentIdx}-content`}
+                    key={shape.componentIdx}
+                    id={`${id}-${kind.type}-${shape.componentIdx}`}
+                    headingId={`${id}-${kind.type}-${shape.componentIdx}-heading`}
+                    contentId={`${id}-${kind.type}-${shape.componentIdx}-content`}
                     heading={labelForDisplay}
                     disclosureControlLabel={labelForAria}
-                    isExpanded={isGraphControlExpanded(polygon.componentIdx)}
+                    isExpanded={isGraphControlExpanded(shape.componentIdx)}
                     onToggleExpanded={() =>
-                        toggleGraphControlExpanded(polygon.componentIdx)
+                        toggleGraphControlExpanded(shape.componentIdx)
                     }
                 >
                     <PointControlCoordinator
                         id={id}
-                        controlId={`polygon-${polygon.componentIdx}-center`}
-                        componentIdx={polygon.componentIdx}
-                        pointRole="polygon"
+                        controlId={`${kind.type}-${shape.componentIdx}-center`}
+                        componentIdx={shape.componentIdx}
+                        pointRole={kind.type}
                         sectionHeading={t(
                             "graph-controls-center",
                             undefined,
@@ -166,16 +196,16 @@ export default React.memo(function PolygonControlsFamily({
                         )}
                         graphControlsMode={graphControlsMode}
                         pointControlsMode="both"
-                        x={polygon.center.x}
-                        y={polygon.center.y}
+                        x={shape.center.x}
+                        y={shape.center.y}
                         xMin={SVs.xMin}
                         xMax={SVs.xMax}
                         yMin={SVs.yMin}
                         yMax={SVs.yMax}
                         formatCoordinate={(value) =>
-                            formatCoordinateForControls(value, polygon)
+                            formatCoordinateForControls(value, shape)
                         }
-                        onMovePointLike={movePolygonCenter}
+                        onMovePointLike={moveCenter}
                     />
                 </ControlCard>
             );
@@ -188,14 +218,22 @@ export default React.memo(function PolygonControlsFamily({
 
     return (
         <ControlsStack
-            id={`${id}-polygons`}
-            ariaLabel={t(
-                "graph-controls-polygons",
-                undefined,
-                "Polygon controls",
-            )}
+            id={`${id}-${kind.type}s`}
+            ariaLabel={kind.stackLabel(t)}
         >
             {cards}
         </ControlsStack>
     );
+}
+
+export const PolygonControlsFamily = React.memo(function PolygonControlsFamily(
+    props: GraphControlsFamilyProps,
+) {
+    return <CenterShapeControlsFamily kind={POLYGON} {...props} />;
 });
+
+export const TriangleControlsFamily = React.memo(
+    function TriangleControlsFamily(props: GraphControlsFamilyProps) {
+        return <CenterShapeControlsFamily kind={TRIANGLE} {...props} />;
+    },
+);

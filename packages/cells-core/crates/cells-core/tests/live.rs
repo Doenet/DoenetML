@@ -290,9 +290,12 @@ fn census() {
     // more, dead. A point's and a number's echoes are read where a
     // reference names them, no ports (ADR 0127): 2 fewer. A math lowered
     // to numbers shows its text as written (`written`, #3471): 1 more
-    // instruction, live, and the live cap to 242. The style number every
-    // type has (ADR 0126), where a reference gives it: 3 more, dead.
-    assert!(golden[0] <= 242 && golden[1] == 479, "{golden:?}");
+    // instruction, live, and the live cap to 242. A two-point line's
+    // intercepts are shown with no inverse (CORE-REQUESTS row 35): 2 more
+    // instructions a line, `lines.doenet`'s two, all dead. The style
+    // number every type has (ADR 0126), where a reference gives it: 3
+    // more, dead.
+    assert!(golden[0] <= 242 && golden[1] == 483, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record
