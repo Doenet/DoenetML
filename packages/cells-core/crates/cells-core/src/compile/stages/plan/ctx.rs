@@ -1619,6 +1619,18 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.component_rows(self.t, self.e);
     }
 
+    /// The one component each iteration of the repeat reference `p`
+    /// names holds, with its type: a reference per iteration, as many as
+    /// its count written, else `cap` (one past the count it has names
+    /// nothing). None for anything else.
+    pub(crate) fn repeat_objects(
+        &mut self,
+        p: RefId,
+        cap: usize,
+    ) -> Option<(ComponentType, Vec<RefId>)> {
+        self.p.repeat_object_refs(self.t, p, cap)
+    }
+
     /// The items of the list of components reference `p` names, each a
     /// reference to it; none where it names no such list (LISTS-2.5).
     pub(crate) fn item_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {

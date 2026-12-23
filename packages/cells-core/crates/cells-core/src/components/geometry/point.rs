@@ -408,6 +408,12 @@ pub(crate) fn constrain(
     Ok([Wire::own(out[0]), Wire::own(out[1]), Wire::own(out[2])])
 }
 
+/// The most iterations of a repeat of objects written in a constraint
+/// whose count follows a value (#3380) the constraint reads: one past the
+/// count the repeat has names nothing, so the program skips it. Forty
+/// lines read 200 values, within a program's cap (`MAX_WIDE_VEC_IN`).
+const REPEAT_OBJECTS: usize = 40;
+
 /// A constraint program's inputs as planned so far
 /// (`program/constrain.rs`): the point's raw coordinates, then each
 /// constraint's code and operands.
@@ -640,10 +646,26 @@ impl Program {
                         && points
                             .iter()
                             .all(|pt| matches!(*pt, GivenPoint::Ref(q) if q != p));
-                    if !spliced {
-                        return Err(error);
+                    if spliced {
+                        resolved.push(Resolved::Points(points));
+                        continue;
                     }
-                    resolved.push(Resolved::Points(points));
+                    // A repeat of objects (`<repeatForSequence to="$n"><line
+                    // …/></repeatForSequence>`, #3380): each iteration's
+                    // object a target, as many as its count written, else
+                    // up to `REPEAT_OBJECTS`; one past the count it has
+                    // names nothing, missing, which the program skips.
+                    let Some((ty, objects)) = ctx.repeat_objects(p, REPEAT_OBJECTS) else {
+                        return Err(error);
+                    };
+                    let Some(target) = ty
+                        .def()
+                        .constrain_target
+                        .filter(|t| !matches!(t, ConstrainTarget::ByElement(_)))
+                    else {
+                        return Err(error);
+                    };
+                    resolved.extend(objects.into_iter().map(|q| Resolved::Target(q, target)));
                 }
                 Err(error) => return Err(error),
             }

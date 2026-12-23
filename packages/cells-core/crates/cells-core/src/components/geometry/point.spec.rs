@@ -70,6 +70,19 @@ spec! {
         expect { "P.x" = -2, "P.y" = 7 }
     }
 
+    // #3380: a repeat of objects written in the constraint, its count
+    // following a value: each iteration's object a target, none while it
+    // has none.
+    case "constrained to the lines of a repeat whose count follows an input" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line equation="y=$v"/></repeatForSequence></constrainTo></point></graph>
+                  <mathInput name="n" prefill="0"/>"#;
+        expect { "P.y" = 2.9 }
+        request { "n.value" = 2 }
+        expect { "P.y" = 2 }
+        request { "n.value" = 0 }
+        expect { "P.y" = 2.9 }
+    }
+
     // A target that stands for points (a repeat of them) constrains the
     // point to the nearest of its points.
     case "constrained to the points of a repeat, the nearest of them" {
