@@ -32,3 +32,27 @@ fn its_boxes_are_components_it_owns_holding_state() {
         }
     }
 }
+
+/// A matrix's rows and columns (CORE-REQUESTS row 73): one index a row or
+/// column as a matrix, two an entry, a dynamic index as a literal one.
+#[test]
+fn a_matrix_has_rows_and_columns() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<matrix name="A"><row>1 2</row><row>3 4</row></matrix>
+<number name="n">2</number>
+<math name="r1">$A.rows[1]</math><math name="c2">$A.columns[2]</math>
+<math name="c22">$A.columns[2][1]</math><math name="r21">$A.rows[2][1]</math>
+<math name="cn">$A.columns[$n]</math><math name="c3">$A.columns[3]</math>"#,
+    )
+    .unwrap();
+    let text = |n: &str| {
+        let c = doc.resolve_path(n).unwrap();
+        doc.rendered_text(c)
+    };
+    assert_eq!(text("r1"), "[[1, 2]]");
+    assert_eq!(text("c2"), "[[2], [4]]");
+    assert_eq!(text("c22"), "2");
+    assert_eq!(text("r21"), "3");
+    assert_eq!(text("cn"), "[[2], [4]]");
+    assert_eq!(text("c3"), "＿");
+}
