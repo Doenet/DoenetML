@@ -957,8 +957,17 @@ impl Reader<'_> {
             }
             (text, items.trim().to_string())
         };
+        // Only a text with a comma can have one outside brackets: most
+        // have none, and are not written out.
+        let commas = |nodes: &[NodeId]| {
+            nodes
+                .iter()
+                .any(|&n| d.kind(n) == NodeKind::Text && d.str(n).contains(','))
+        };
         let tag = d.str(node);
-        if let Some(fix) = component_type.content_one_value() {
+        if let Some(fix) = component_type.content_one_value()
+            && commas(d.children(node))
+        {
             let (text, items) = written(d.children(node));
             if comma_outside_brackets(&text) {
                 return Err(Error::MathCommas(comma_message(tag, None, fix, &items)));
@@ -966,7 +975,9 @@ impl Reader<'_> {
         }
         for a in d.attrs(node) {
             let name = d.attr_name(a);
-            if let Some(fix) = component_type.attr_one_value(name) {
+            if let Some(fix) = component_type.attr_one_value(name)
+                && commas(d.attr_children(a))
+            {
                 let (text, items) = written(d.attr_children(a));
                 if comma_outside_brackets(&text) {
                     return Err(Error::MathCommas(comma_message(
