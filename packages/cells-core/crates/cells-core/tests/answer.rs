@@ -1083,3 +1083,30 @@ fn a_conditional_in_consider_as_responses_is_a_response_of_the_case_shown() {
         .collect();
     assert_eq!(codes, ["doenet-e0082"]);
 }
+
+/// `$a.submittedResponse[k]` of an answer whose one response is a list of
+/// maths or numbers marked isResponse is that entry of the list, as an
+/// index into a math holding the list reads it (#3668).
+#[test]
+fn an_index_into_a_list_response_is_its_entry() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<mathInput name="mi1" prefill="x+y"/><mathInput name="mi2" prefill="z"/>
+        <answer matchPartial name="a"><award><when><list isResponse>$mi1 $mi2</list> = <list>x+y z</list></when></award></answer>
+        <answer matchPartial name="b"><award><when><list type="number" isResponse>$mi1 $mi2</list> = <list type="number">1 2</list></when></award></answer>
+        <p name="p">$a.submittedResponse[1] | $a.submittedResponse[2] | $a.numSubmittedResponses</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells") || d.code.starts_with("doenet-e")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "x + y | z | 1"
+    );
+}
