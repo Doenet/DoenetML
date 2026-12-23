@@ -2393,7 +2393,7 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$s.cellC1"'
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile, from the start and for good, as an index past a repeat's length read from an input is: it stays once the address is on the grid"
         fails:
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s.cellC1"'

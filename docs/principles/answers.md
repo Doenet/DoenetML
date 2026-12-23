@@ -773,7 +773,7 @@ expectedFailures:
             - 'unexpected warning doenet-w0104 at "$a.currentResponses.r[$i].mi'
             - "after step 2 (typeMath): shows"
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info at an index from an input is decided at compile and kept"
         fails:
             - 'unexpected info doenet-i0054 at "$a.currentResponses.r[$i].mi"'
@@ -4462,7 +4462,7 @@ steps:
     - { do: submit, name: a2, expect: { shows: "[2] (1,2), (2,2), (3,2) [answer] 0 1" } }
 expectedFailures:
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info at an index from an input, decided at compile and kept"
         fails:
             - 'unexpected info doenet-i0054 at "$r[$i].q.x'

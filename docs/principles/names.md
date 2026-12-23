@@ -393,7 +393,7 @@ steps:
       expect: { shows: "10, 20, 30 [1.5] 20" }
 expectedFailures:
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info at an index from an input, decided at compile and kept"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$l[$i]'
