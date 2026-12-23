@@ -692,7 +692,6 @@ expectedFailures:
         ref: "#4611, #2983"
         reason: "the diagnostic marks the <styleDefinition> tag; a text has no textColor property"
         fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$t.textColor"'
             - 'after the load: no accessibility level 1 at "textColor=\"#ff9900\""'
             - 'after the load: unexpected accessibility level 1 doenet-a0007 at "<styleDefinition"'
 ```
@@ -846,14 +845,6 @@ expect:
         - { level: error, marks: highContrastColor="badColor" }
 expectedFailures:
     js:
-        ref: "#3072"
-        reason: "silent: the text is taken as the color"
-        fails:
-            - 'after the load: no error at "textColor=\"notARealColor\""'
-            - 'after the load: no error at "lineColor=\"stillNotAColor\""'
-            - 'after the load: no error at "markerColor=\"nope\""'
-            - 'after the load: no error at "highContrastColor=\"badColor\""'
-    cells:
         ref: "#3072"
         reason: "silent: the text is taken as the color"
         fails:

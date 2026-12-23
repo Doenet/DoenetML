@@ -257,13 +257,6 @@ expect:
     accessibility:
         - { level: 2, marks: "<shortDescription", code: doenet-a0005 }
         - { level: 2, marks: "<shortDescription", code: doenet-a0005 }
-expectedFailures:
-    cells:
-        ref: "#4247"
-        reason: "an <m> reads as its LaTeX, $g.shortDescription is empty, and there is no advisory"
-        fails:
-            - "after the load: renders i: shortDescription"
-            - "after the load: $g.shortDescription is"
 ```
 
 ```yaml case

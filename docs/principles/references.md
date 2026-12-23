@@ -577,13 +577,6 @@ expect: { shows: "[1] x + 2 z + 8 and x x x + 2 z + 8 and x x + 2 z + 8 and x" }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] x + 2 z + 8 and x, x + 2 z + 12 and x x x + 2 z + 8 and x, x + 2 z + 12 and x x + 2 z + 8 and x, x + 2 z + 12 and x" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] x + 2 z + 8 and x x x + 2 z + 8 and x x + 2 z + 8 and x" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a paragraph holding a bare reference to the repeat is refused: an error box"
-        fails:
-            - "shows"
-            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
 ```
 
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
@@ -2646,8 +2639,6 @@ expectedFailures:
         reason: "an extend of an extend of a paragraph holding the repeat is refused, and the next extend names it (error boxes); to is ignored, so from 3 to 5 in 2 shows 9, 16"
         fails:
             - "shows"
-            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p4\" name=\"p5\"/>"'
-            - 'unexpected error cells-boxed-referent at "<p extend=\"$p5\"/>"'
 ```
 
 ```yaml case
@@ -3618,23 +3609,17 @@ expectedFailures:
             - 'after the load: no error at "<math extend=\"$m\"/>" quoting ["$m","<math>","<list>"]'
             - 'after the load: no error at "<atom extend=\"$lg\"/>" quoting ["$lg","<atom>","<list>"]'
             - 'after the load: no error at "<atom extend=\"$one\"/>" quoting ["$one","<atom>","<list>"]'
-            - 'after the load: no error at "<text extend=\"$c\"/>" quoting ["$c","<text>"]'
             - 'after the load: no error at "<text extend=\"$sel\"/>" quoting ["$sel","<text>"]'
             - 'after the load: no error at "<point extend=\"$m\"/>" quoting ["$m","<point>","<list>"]'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c\" componentType=\"p\" from=\"$d\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<atom extend=\"$l\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<p extend=\"$ps\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$m\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<atom extend=\"$lg\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<atom extend=\"$one\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$c\"/>"'
             - 'after the load: unexpected error cells-banned at "<text extend=\"$sel\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$m\"/>"'
             - 'after step 1 (load): no error at "<math extend=\"$as\"/>" quoting ["$as","<math>","<list>"]'
-            - 'after step 1 (load): no error at "<p extend=\"$sg\"/>" quoting ["$sg","<p>","<shuffle>"]'
-            - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"sg\"><group>'
             - 'after step 1 (load): unexpected error doenet-e0065 at "<math extend=\"$as\"/>"'
-            - 'after step 1 (load): unexpected error cells-boxed-referent at "<p extend=\"$sg\"/>"'
 ```
 
 ```yaml case
@@ -3677,7 +3662,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0065 at "<math name=\"m3\" extend=\"$a\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<math name=\"m4\" extend=\"$i\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<math name=\"m5\" extend=\"$as[1]\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<p>$m1.text|$m2.text</p>"'
 ```
 
 ```yaml case
@@ -4328,8 +4312,6 @@ expectedFailures:
         ref: "#3015"
         reason: "an extend of what holds an extend of the repeat is refused, and the extend's answer has no input: typing into it throws"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<div name=\"d3\" extend=\"$d2\"/>"'
             - 'after step 1 (typeMath): Error: the answer "d2.r[1].ans" has no input'
 ```
 

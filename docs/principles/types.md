@@ -892,7 +892,6 @@ expectedFailures:
         fails:
             - "after step 14 (submit): o shows"
             - "after step 14 (submit): u shows"
-            - "after step 16 (submit): p1 shows"
             - "after step 16 (submit): c shows"
             - "after step 16 (submit): n shows"
             - "after the load: unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
@@ -1044,7 +1043,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "$a.currentResponses"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
 ```
 
 ```yaml case
@@ -1693,13 +1691,12 @@ expectedFailures:
         ref: "#4180, #4535, #4616, #4624, #1965"
         reason: "a blank equals a blank in an indexOf and is not put after every other value; a tally counts a blank, gives no info for an unmatched item and takes two blanks as one category; a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿; a blank target is placed, 2, with no warning at target"
         fails:
-            - "after the load: s1 shows"
+            - 'after the load: s1 shows'
             - 'after the load: no warning at "target=\"x²\""'
-            - "after step 1 (reload): s1 shows"
+            - 'after step 1 (reload): s1 shows'
             - 'after step 1 (reload): no warning at "target=\"x²\""'
             - 'after the load: i1 shows'
             - 'after the load: i2 shows'
-            - 'after the load: i3 shows'
             - 'after the load: t1 shows'
             - 'after the load: t2 shows'
             - 'after the load: c1 shows'
@@ -1728,7 +1725,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0142 at "<tally categories=\"＿ ＿\">＿</tally>"'
             - 'after step 1 (reload): i1 shows'
             - 'after step 1 (reload): i2 shows'
-            - 'after step 1 (reload): i3 shows'
             - 'after step 1 (reload): t1 shows'
             - 'after step 1 (reload): t2 shows'
             - 'after step 1 (reload): c1 shows'
@@ -1759,6 +1755,8 @@ expectedFailures:
             - 'after step 1 (reload): unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
             - 'after the load: unexpected warning cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'
             - 'after step 1 (reload): unexpected warning cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'
+            - 'after the load: no warning at "<indexOf target=\"y ＿\">x² y</indexOf>'
+            - 'after step 1 (reload): no warning at "<indexOf target=\"y ＿\">x² y</indexOf>'
 ```
 
 ---
