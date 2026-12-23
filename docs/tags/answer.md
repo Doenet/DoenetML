@@ -4528,6 +4528,61 @@ steps:
     - { do: submit, name: i, expect: { shows: "[(3,2)] [answer] 0.5" } }
 ```
 
+```yaml case
+name: an entry left blank in a tuple, set, vector or interval matches nothing, and the others earn their part
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="p1"/><mathInput name="p2"/><mathInput name="q"/>
+    <setup><math name="iv" createIntervals>($p1, $p2]</math></setup>
+    <answer name="t"><award matchPartial><when>$q = (1, 2)</when></award></answer>
+    <answer name="b"><award matchPartial><when>($p1, $p2) = (1, 2)</when></award></answer>
+    <answer name="s"><award matchPartial><when>{$p1, $p2} = {1, 2}</when></award></answer>
+    <answer name="v"><award matchPartial><when>⟨$p1, $p2⟩ = ⟨1, 2⟩</when></award></answer>
+    <answer name="i"><award matchPartial><when>$iv = (1, 2]</when></award></answer>
+    <p name="c">$t.creditAchieved $b.creditAchieved $s.creditAchieved $v.creditAchieved $i.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0 0 0 0 0" }] }
+steps:
+    - { do: typeMath, name: p1, value: "1", expect: {} }
+    - { do: typeMath, name: q, value: "(1,)", expect: {} }
+    - { do: submit, name: t, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: s, expect: {} }
+    - { do: submit, name: v, expect: {} }
+    - { do: submit, name: i, expect: { showsOf: [{ name: c, shows: "0.5 0.5 0.5 0.5 0.5" }] } }
+```
+
+```yaml case
+name: an entry left blank in a matrix matches nothing, and the others earn their part
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="p1"/><mathInput name="p2"/>
+    <setup><matrix name="mx"><row><math>$p1</math><math>$p2</math></row></matrix>
+      <matrix name="m12"><row><math>1</math><math>2</math></row></matrix></setup>
+    <answer name="m"><award matchPartial><when>$mx = $m12</when></award></answer>
+    <p name="c">$m.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0" }] }
+steps:
+    - { do: typeMath, name: p1, value: "1", expect: {} }
+    - { do: submit, name: m, expect: { showsOf: [{ name: c, shows: "0.5" }] } }
+    - { do: typeMath, name: p2, value: "2", expect: {} }
+    - { do: submit, name: m, expect: { showsOf: [{ name: c, shows: "1" }] } }
+```
+
+```yaml case
+name: an entry left blank in a list of inputs matches nothing, and the others earn their part
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="p1"/><mathInput name="p2"/>
+    <answer name="l"><award matchPartial><when><list type="math">$p1 $p2</list> = <list type="math">1 2</list></when></award></answer>
+    <p name="c">$l.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0" }] }
+steps:
+    - { do: typeMath, name: p1, value: "1", expect: {} }
+    - { do: submit, name: l, expect: { showsOf: [{ name: c, shows: "0.5" }] } }
+    - { do: typeMath, name: p2, value: "2", expect: {} }
+    - { do: submit, name: l, expect: { showsOf: [{ name: c, shows: "1" }] } }
+```
+
 ### answer.reading-settings: `splitSymbols` and `parseScientificNotation` say how an answer reads its text
 
 **Statement.** An answer's `splitSymbols` and `parseScientificNotation` say how the text written in
@@ -6196,6 +6251,51 @@ expect: { shows: "[answer] false 0" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] true 0" } }
+```
+
+```yaml case
+principle: SAVING-1.1
+name: a response changed while its case is withheld ends justSubmitted; one unchanged keeps it, through a reload, with an else too
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <mathInput name="x" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$b"><answer name="ans"><mathInput name="w" bindValueTo="$x"/><award>9</award></answer><p>$ans.justSubmitted $ans.creditAchieved</p></case></conditionalContent>
+expect: { shows: "[true] [1] [answer] false 0" }
+steps:
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 0" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: reload, expect: { shows: "[false] [9]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 1" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5]" } }
+    - { do: reload, expect: { shows: "[false] [5]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - do: load
+      doenetML: |
+          <booleanInput name="b" prefill="true"/>
+          <mathInput name="x" prefill="1"/>
+          <conditionalContent name="cc"><case condition="$b"><answer name="ans"><mathInput name="w" bindValueTo="$x"/><award>9</award></answer><p>$ans.justSubmitted $ans.creditAchieved</p></case><else>no</else></conditionalContent>
+      expect: { shows: "[true] [1] [answer] false 0" }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 0" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: reload, expect: { shows: "[false] [9] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 1" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5] no" } }
+    - { do: reload, expect: { shows: "[false] [5] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
 ```
 
 ```yaml case
@@ -9698,8 +9798,8 @@ doenetML: |
     </document>
 expect: { shows: "1: [answer], 2: [answer] 1 1" }
 steps:
-    - { do: typeMath, name: a1, value: "1", expect: {} }
-    - { do: typeMath, name: a2, value: "999", expect: {} }
+    - { do: typeMath, name: a1, value: "1", expect: { shows: "1: [answer], 2: [answer] 1 1" } }
+    - { do: typeMath, name: a2, value: "999", expect: { shows: "1: [answer], 2: [answer] 1 1" } }
     - { do: submit, name: d, expect: { shows: "1: [answer], 2: [answer] 1 1" } }
 ```
 

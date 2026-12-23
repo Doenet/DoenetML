@@ -17,7 +17,6 @@ chemistry/ion.test.ts
 chemistry/ionicCompound.test.ts
 chemistry/orbitalDiagram.test.ts
 conformance/collections.test.ts
-copying/blank_is_one_value.test.ts
 copying/boolean_number_mix.test.ts
 copying/branch_names.test.ts
 copying/collections_keep_their_kind.test.ts
@@ -39,7 +38,6 @@ copying/group_copy_variants.test.ts
 copying/indexSelectsInstances.test.ts
 copying/index_into_value.test.ts
 copying/list_extend_attributes.test.ts
-copying/missing_values.test.ts
 copying/never_shows_null.test.ts
 copying/one_shown_thing.test.ts
 copying/references_to_hidden.test.ts
@@ -118,7 +116,6 @@ tagSpecific/addChildren.test.ts
 tagSpecific/afterBooleansAndCycles.test.ts
 tagSpecific/angle.test.ts
 tagSpecific/bestfitline.test.ts
-tagSpecific/booleanlist.test.ts
 tagSpecific/booleanoperators.test.ts
 tagSpecific/booleanoperatorsonmath.test.ts
 tagSpecific/cardSort.test.ts
@@ -150,8 +147,6 @@ tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
 tagSpecific/list.test.ts
-tagSpecific/listEntryHide.test.ts
-tagSpecific/listEntryReadsOneEntry.test.ts
 tagSpecific/listInBrackets.test.ts
 tagSpecific/listMessagesAndArguments.test.ts
 tagSpecific/listOfObjects.test.ts
@@ -159,8 +154,6 @@ tagSpecific/listSeparation.test.ts
 tagSpecific/listTypeDiagnostics.test.ts
 tagSpecific/listTypeNames.test.ts
 tagSpecific/listcomponentpointlists.test.ts
-tagSpecific/listcomponents.test.ts
-tagSpecific/listcomponentvaluelists.test.ts
 tagSpecific/listentrytargets.test.ts
 tagSpecific/listsInMathAndInputs.test.ts
 tagSpecific/lorem.test.ts
@@ -188,9 +181,7 @@ tagSpecific/split.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
 tagSpecific/textPiecesAreMaths.test.ts
-tagSpecific/unenteredEdits.test.ts
 tagSpecific/when.test.ts
-tagSpecific/withheldContent.test.ts
 utils/cardSort.test.ts
 utils/collectionsAtLoad.test.ts
 utils/componentKinds.test.ts
@@ -202,10 +193,7 @@ utils/repeatTemplate.test.ts
 utils/rootNames.test.ts
 utils/sourceLocation.test.ts
 utils/statePersistence.test.ts
-utils/statePersistenceContents.test.ts
-utils/statePersistenceKeying.test.ts
 utils/statePersistenceRace.test.ts
-utils/statePersistenceShadows.test.ts
 utils/statePersistenceTimers.test.ts
 utils/validCombinations.test.ts
 utils/valueFunctions.test.ts
