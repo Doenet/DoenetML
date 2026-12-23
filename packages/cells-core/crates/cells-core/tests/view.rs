@@ -3279,6 +3279,26 @@ fn a_matrix_row_or_column_in_text_is_its_entries() {
     assert_eq!(name, "math");
 }
 
+/// A card's or a premise's slot text reads an `<m>` in it as the math it
+/// writes, not its LaTeX, as the current core's `<m>` text (CORE-REQUESTS
+/// row 133).
+#[test]
+fn a_slot_text_reads_an_m_as_its_math() {
+    let doc = load(
+        r#"<cardSort name="s" shuffleOrder="false"><card><m>x^2+2x+1</m></card><card>is <m>(x+1)^2</m></card></cardSort>
+        <matching name="m" shuffleOrder="false"><match><premise><m>x^2</m></premise><response>a</response></match></matching>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s["premiseSlotTexts"],
+        serde_json::json!(["x² + 2 x + 1", "is (x + 1)²"])
+    );
+    let m = props(element(&root, &v, &doc, "m"));
+    assert_eq!(m["premiseSlotTexts"], serde_json::json!(["x²"]));
+}
+
 /// A matching item's text has its white space collapsed to single spaces
 /// and trimmed, as the current core's `clean` (`B: a dog`).
 #[test]

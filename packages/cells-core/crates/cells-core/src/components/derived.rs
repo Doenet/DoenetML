@@ -582,6 +582,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             ComponentType::Function,
             ComponentType::Legend,
             ComponentType::Matching,
+            ComponentType::CardSort,
             ComponentType::WrapFunctionPeriodic,
         ],
         "labelIsName",
@@ -634,9 +635,13 @@ pub(crate) const DERIVED: &[Derived] = &[
     ),
     echo(&[ComponentType::Legend], "boxed", "false"),
     echo(&[ComponentType::Legend], "displayClosedSwatches", "false"),
-    echo(&[ComponentType::Matching], "disableAfterCorrect", "false"),
     echo(
-        &[ComponentType::Matching],
+        &[ComponentType::Matching, ComponentType::CardSort],
+        "disableAfterCorrect",
+        "false",
+    ),
+    echo(
+        &[ComponentType::Matching, ComponentType::CardSort],
         "displayDigitsForResponses",
         "10",
     ),
