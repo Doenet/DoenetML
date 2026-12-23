@@ -1268,7 +1268,10 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"<m>\\text{Na}</m>"`);
     });
 
-    failsOnCells("#2952", "the document is an error box on the cells core")(
+    failsOnCells(
+        "#2952",
+        "the cells core refuses <choiceInput selectMultiple bindValueTo> (CORE-REQUESTS row 144, #2995)",
+    )(
         "inline select-multiple choiceInput renders multiple selected choices",
         async () => {
             source = `<text hide name="selectedChoices">Apple, Pear</text><choiceInput inline selectMultiple bindValueTo="$selectedChoices"><choice>Apple</choice><choice>Banana</choice><choice>Pear</choice></choiceInput>`;
@@ -1613,17 +1616,17 @@ describe("Pretext export", async () => {
         `);
     });
 
-    failsOnCells("#2952", "a graph exports nothing")(
-        "renders a graph with a point",
-        async () => {
-            source = `<graph><point name="P" x="1" y="2" /></graph>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<image><prefigure label="prefigure-doenet-id-1" xmlns="https://prefigure.org"><diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all"></axes><point at="point_0" p="(1,2)" style="circle" size="5" fill="#1f5dff" stroke="#1f5dff" fill-opacity="0.7" stroke-opacity="0.7" thickness="4"></point></coordinates><annotations></annotations></diagram></prefigure></image>"`,
-            );
-        },
-    );
+    failsOnCells(
+        "#2952",
+        "a graph exports nothing: its PreFigure XML is the JavaScript core's prefigureXML, which the cells core has no counterpart for (deferred, #2925)",
+    )("renders a graph with a point", async () => {
+        source = `<graph><point name="P" x="1" y="2" /></graph>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<image><prefigure label="prefigure-doenet-id-1" xmlns="https://prefigure.org"><diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all"></axes><point at="point_0" p="(1,2)" style="circle" size="5" fill="#1f5dff" stroke="#1f5dff" fill-opacity="0.7" stroke-opacity="0.7" thickness="4"></point></coordinates><annotations></annotations></diagram></prefigure></image>"`,
+        );
+    });
 
     it("renders a cascade", async () => {
         source = `<cascade boxAll>
@@ -1842,7 +1845,7 @@ describe("Pretext export", async () => {
 
     failsOnCells(
         "#2952",
-        "a derivative throws in the export (\"Cannot read properties of undefined (reading 'includes')\")",
+        "the cells core sends a derivative with no props, so it exports as missing (CORE-REQUESTS row 143)",
     )("<derivative> renders as m", async () => {
         source = `<function name="f" variable="x">x^2</function><derivative>$f</derivative>`;
         expect(
@@ -1907,7 +1910,7 @@ describe("Pretext export", async () => {
 
     failsOnCells(
         "#2952",
-        "a function throws in the export (\"Cannot read properties of undefined (reading 'includes')\")",
+        "the cells core sends a function's LaTeX as missing (CORE-REQUESTS row 130, #3645)",
     )("<function> renders as m", async () => {
         source = `<function variable="x">x^2</function>`;
         expect(
