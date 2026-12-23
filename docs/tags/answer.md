@@ -8120,7 +8120,6 @@ expectedFailures:
         reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing (#3678); under the host's cap, a write to one written as a number isn't saved, so a reload loses it (#3786)"
         fails:
             - "after step 3 (click): shows"
-            - "after a save and reload: <document> (the document's child 1)'s child 3 is"
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
 ```
 
