@@ -872,3 +872,21 @@ fn a_written_credit_is_saved() {
     assert_eq!(again.value("aw", "credit"), Some(0.3));
     assert_eq!(again.value("c", "credit"), Some(0.5));
 }
+
+/// A point can't be made from a text response, decided at load
+/// (TYPES-2.2): `$a.currentResponses.ti` is re-planned once the answer's
+/// responses are made, as the text it is.
+#[test]
+fn a_point_of_a_text_response_is_refused() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer><point extend="$a.currentResponses.ti"/><text name="t" extend="$a.currentResponses.ti"/>"#,
+    )
+    .unwrap();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(
+        codes.iter().filter(|c| **c == "doenet-e0065").count(),
+        1,
+        "{codes:?}"
+    );
+    assert!(!codes.iter().any(|c| c.starts_with("cells")), "{codes:?}");
+}

@@ -98,4 +98,15 @@ spec! {
         act("four", "trigger")
         expect { "l.expr" = "5, 6", "l.numItems" = 2 }
     }
+
+    // An extend of a prop, planned before the list settled over the value,
+    // reads the prop of the list it settled as: no stop of the core.
+    case "an extend of a prop of a list over a value reads the settled list" {
+        doenet r#"<mathInput name="mi" prefill="(1,2)"/>
+                  <list name="w">$mi.list</list>
+                  <number name="n" extend="$w.numItems"/>"#;
+        expect { "n.value" = 2 }
+        request { "mi.expr" = "(1,2,3)" }
+        expect { "n.value" = 3 }
+    }
 }

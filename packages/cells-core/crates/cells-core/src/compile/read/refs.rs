@@ -3083,6 +3083,11 @@ impl SourceReader<'_> {
         if let Some(&(_, r)) = made.iter().find(|(k, _)| *k == key) {
             return prop_of(r);
         }
+        // Its responses not yet made: an extend naming one is planned
+        // again once they are (TYPES-2.2), not as the answer's own.
+        if made.is_empty() && !self.settled.answers_outlined {
+            return Err(Error::NoResponse(display.to_string()));
+        }
         // A value it records (ADR 0098): the response made for it.
         if let Some(&(_, r)) = self
             .settled

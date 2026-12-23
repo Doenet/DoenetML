@@ -429,14 +429,14 @@ pub(crate) fn run(r: &mut Reader<'_>, c: CompIdx, name: &str, n: usize) -> Vec<f
 }
 
 /// A function's or a derivative's curve: in a graph, a polyline through
-/// its samples; none when it has no curve. In text a function is drawn as
-/// its formula (function.text, CORE-REQUESTS row 123); the other curves
-/// have no view there yet.
+/// its samples; none when it has no curve. In text a function or a
+/// derivative is drawn as its formula (function.text, CORE-REQUESTS rows
+/// 123, 143); the other curves have no view there yet.
 pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if !r.in_graph {
         if matches!(
             r.doc.component_type(c).tag(),
-            "function" | "piecewiseFunction"
+            "function" | "piecewiseFunction" | "derivative"
         ) {
             return props([
                 ("latex", r.value_latex(c).into()),
