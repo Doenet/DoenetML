@@ -681,7 +681,18 @@ impl Reader<'_> {
         };
         if node == NodeId::NONE {
             let decls = planned_as.def().attributes;
+            // The hidden `<number>` of an expression index (CORE-REQUESTS
+            // row 134): the index is its content.
+            let index = self.settled().index_expr_nodes.get(&(t, e));
             let children = match given {
+                None if let Some(kids) = index => self.parse_children(
+                    ar,
+                    t,
+                    scope,
+                    kids,
+                    &planned_as.def().children,
+                    planned_as.tag(),
+                )?,
                 Some(a) => {
                     let kids = self.dast.attr_children(a);
                     self.parse_children(

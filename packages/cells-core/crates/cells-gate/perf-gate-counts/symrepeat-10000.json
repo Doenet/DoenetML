@@ -3,8 +3,12 @@
   "changed": 10003,
   "instructions": 20002,
   "kept_bytes": 35423919,
-  "load_allocs": 3801856,
-  "load_bytes": 413386198,
+  "load_allocs": 3801876,
+<<<<<<< HEAD
+  "load_bytes": 413386382,
+=======
+  "load_bytes": 413366410,
+>>>>>>> d6f0d3ca1 (cells: an index that is an expression is read as a number (CORE-REQUESTS row 134))
   "load_peak_bytes": 34899471,
   "tick_bytes": 479946953
 }
