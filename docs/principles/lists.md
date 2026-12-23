@@ -3421,17 +3421,6 @@ name: a shuffle moves a group of several whole
 doenetML: <shuffle><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group></shuffle>
 variants: [1, 2, 3]
 expect: { shows: "1 2, 1 2, 1 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a group of several can't be an item"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-no-default-prop at "<shuffle><group><math>1</math><math>2</'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-no-default-prop at "<shuffle><group><math>1</math><math>2</'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): unexpected error cells-no-default-prop at "<shuffle><group><math>1</math><math>2</'
 ```
 
 ```yaml case
@@ -3449,17 +3438,13 @@ steps:
       expect: { shows: "«≠a» «b2», «c2» «d2», «e2» «f2» 3 [«≠a» «b2»] «g2» «h2», «i2» «j2», «k2» «l2» «m2» «n2», «o2» «p2» 3 2" }
 expectedFailures:
     cells:
-        ref: "#4176"
-        reason: "a group of several, a repeat and a reference to a group, among a shuffle's items, are each an error at the shuffle (cells-no-default-prop)"
+        ref: "#3163"
+        reason: "an index into the shuffle reads one component of a group, a shuffle of references to groups shows nothing, and a repeat whose iterations hold two is an error at the shuffle (cells-no-default-prop)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\">'
             - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"r\">'
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh2\">'
             - 'after step 1 (load): shows'
-            - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">'
             - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"r\">'
-            - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"sh2\">'
 ```
 
 ```yaml case
@@ -5567,11 +5552,9 @@ expectedFailures:
             - 'after the load: no error at "$g"'
     cells:
         ref: "#3163"
-        reason: "an error for another reason: the group has no default prop"
+        reason: "the error is at `$g`, but the missing point shows as `( ＿, ＿ )`, not `＿`"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "$g"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"point\">$g</list>"'
 ```
 
 ```yaml case
@@ -5633,15 +5616,6 @@ name: a shuffle of a list holding a group of several keeps the group whole
 doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><shuffle name="s">$l</shuffle><p>$s.numItems</p>
 variants: [1, 2]
 expect: { shows: 1 x 1 x 1 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an error at the <shuffle>, for another reason: `l` has no default prop"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-no-default-prop at "<shuffle name=\"s\">$l</shuffle>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-no-default-prop at "<shuffle name=\"s\">$l</shuffle>"'
 ```
 
 ```yaml case

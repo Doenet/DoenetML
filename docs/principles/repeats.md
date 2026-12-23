@@ -1051,13 +1051,6 @@ expect:
     shows: "⟦e0093⟧ ⟦e0093⟧"
     diagnostics:
         - { level: error, marks: $d.P, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a shuffle of groups is cells-no-default-prop, and a for of a shuffle cells-unsupported: error boxes, none at $d.P"
-        fails:
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\">'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$sh\"'
 ```
 
 ```yaml case
