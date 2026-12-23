@@ -88,7 +88,7 @@ pub(crate) fn index_coord(ip: &IndexPlan, src_depth: u32, entered: u32) -> Coord
                     same_level = false;
                 }
             }
-            IndexTerm::Cell(_) => same_level = false,
+            IndexTerm::Cell(..) => same_level = false,
         }
     }
     if iters == 1 && same_level {

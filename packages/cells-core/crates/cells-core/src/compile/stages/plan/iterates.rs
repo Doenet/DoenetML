@@ -608,7 +608,7 @@ impl<'a> Planning<'a> {
                 plan.prop = Some(RefProp::of(ty, sel));
                 plan.entries.push(EntryIndex {
                     index: IndexPlan {
-                        terms: vec![IndexTerm::Cell(index)],
+                        terms: vec![IndexTerm::Cell(index, false)],
                     },
                     width: EntryIndex::IN_HANDLE,
                 });
@@ -814,7 +814,7 @@ impl<'a> Planning<'a> {
                 });
                 plan.entries.push(EntryIndex {
                     index: IndexPlan {
-                        terms: vec![IndexTerm::Cell(index)],
+                        terms: vec![IndexTerm::Cell(index, false)],
                     },
                     width: 1,
                 });
