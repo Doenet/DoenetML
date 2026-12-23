@@ -3627,8 +3627,8 @@ Any other pair is an error at load at the tag, whose message gives the clearer f
   "write `<group>$m</group>`, or `<math extend="$m"/>`" (for a module, `<module extend="$mod"/>`).
   A chooser that makes its values (`<selectFromSequence>`, `<selectRandomNumbers>`,
   `<sampleRandomNumbers>`) and picks one is a value, where a one-pick `<select>` shows what an
-  option holds; so is one pick of a chooser that picks several (`$sfs[2]`): a `<group>` from
-  either is an error;
+  option holds; so is one pick of such a chooser that picks several (`$sfs[2]`), where a pick of a
+  `<select>` of several shows what its option holds: a `<group>` from either is an error;
 - **a `<label>` from a value:** "write `<label>$m</label>`";
 - **a tag that makes its own content from anything but the very same tag** (`<repeat extend="$n"/>`,
   a property, an entry, a branch that can name different written tags): REFERENCES-1.9;

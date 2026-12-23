@@ -2240,8 +2240,9 @@ expect: { shows: "(1, 2) (1, 2) A B" }
 `from`, `to`, `valueName`, `indexName`) or a `<conditionalContent>`'s case (`condition`). A
 `condition` written on a copy is the condition of the one case a `condition` makes, and children
 written in that copy join the case, after the source's (COPIES-1.10); on a copy of a
-`<conditionalContent>` written with several `<case>`s it is ignored, with a warning, as it is when
-written on such a tag (the conditions are its cases').
+`<conditionalContent>` written with `<case>` or `<else>` children, even one, it is ignored, with a
+warning, as it is when written on such a tag (the conditions are its cases',
+conditionalContent.condition-with-cases).
 
 **Examples.**
 | Written | Result |
