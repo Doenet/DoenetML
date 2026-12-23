@@ -8600,13 +8600,6 @@ doenetML: |
 expect: { shows: "[false] 1, 2, 3, 4 1 2 3 4 (1, 2, 3, 4)" }
 steps:
     - { do: setBoolean, name: h, value: true, expect: { shows: "[true] 1, 3 1 2 3 4 (1, 2, 3, 4)" } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide on a group is unsupported, so the hidden items are drawn"
-        fails:
-            - 'after step 1 (setBoolean): shows'
-            - 'after the load: shows'
 ```
 
 ```yaml case
