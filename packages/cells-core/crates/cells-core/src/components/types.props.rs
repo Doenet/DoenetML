@@ -287,6 +287,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("aggregateScores", Is(C::Boolean)),
     ("asList", Is(C::Boolean)),
     ("open", Is(C::Boolean)),
+    ("boxed", Is(C::Boolean)),
     // A random draw's parameters.
     ("mean", Is(C::Number)),
     ("variance", Is(C::Number)),
@@ -856,6 +857,8 @@ impl ComponentType {
             ],
             MathValue => &[("value", Is(Math))],
             OverValueMathList | OverValueNumberList | OverValuePointList => &[("value", Is(Math))],
+            OverValueTextList => &[("written", Is(Text))],
+            OverValueBooleanList => &[("written", Is(Text)), ("trueWord", Is(Text))],
 
             // The inputs.
             NumberInput => &[("value", Is(Number))],

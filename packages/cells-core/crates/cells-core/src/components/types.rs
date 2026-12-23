@@ -514,6 +514,8 @@ impl ComponentType {
             PointListEntry => Presents(Point),
             OverValueMathList => Presents(MathList),
             OverValueNumberList => Presents(NumberList),
+            OverValueTextList => Presents(TextList),
+            OverValueBooleanList => Presents(BooleanList),
             OverValuePointList => Presents(PointList),
             PolylineOverIterations => Presents(Polyline),
             PolygonOverIterations => Presents(Polygon),

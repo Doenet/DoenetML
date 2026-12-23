@@ -126,6 +126,11 @@ impl Planning<'_> {
                 Some(text) => self.echo_literal(kind, &text),
                 None => self.echo_reference(t, e, a, row.name, kind)?,
             };
+            let source = if echo.integer {
+                self.integer(t, e, source)
+            } else {
+                source
+            };
             let props = &mut self.tables[t.index()].plans[e.index()].props;
             let port = Port::saturating(props.len());
             props.push(source);
@@ -460,6 +465,21 @@ impl Planning<'_> {
             Some(v) => Source::constant(v),
             None => self.choice_text(text),
         }
+    }
+
+    /// `source` as an integer echo holds it ([`Echo::integer`]): rounded
+    /// as `Math.round` rounds, 0 where it is no number. A constant at once;
+    /// else as computed, which a tick may change.
+    ///
+    /// [`Echo::integer`]: crate::components::derived::Echo::integer
+    fn integer(&mut self, t: TemplateId, e: ElemId, source: Source) -> Source {
+        if let Source::Leaf(Leaf::Const(v)) = source {
+            let v = crate::program::js_round(v);
+            return Source::constant(if v.is_nan() { 0.0 } else { v });
+        }
+        let given = self.hide(t, e, source);
+        let rounded = self.hide(t, e, Source::computed(OpSpec::Round, vec![given]));
+        Source::computed_k(OpSpec::NanTo, rounded, 0.0)
     }
 
     /// An echoed attribute written with references (ADR 0124): one
