@@ -2186,6 +2186,59 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// The count of coordinates of the element of type `ty` that reference
+    /// `p` names as a whole, fixed at the load (#2989): its planned
+    /// `numDimensions` when that is a constant, else, before it is planned,
+    /// the entries of the literal tuple it writes as its content
+    /// (`<point>(5,6,7)</point>`) with no attribute giving coordinates.
+    pub(crate) fn referent_dims(&self, p: RefId, ty: ComponentType) -> Option<usize> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let rd = &self.p.rd;
+        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let row = rd.referent_row(rt, re);
+        if row.component_type != ty {
+            return None;
+        }
+        let planned = ty.prop_index("numDimensions").and_then(|k| {
+            match self.p.tables[rt.index()]
+                .plans
+                .get(re.index())?
+                .props
+                .get(k)?
+            {
+                Source::Leaf(Leaf::Const(v)) => Some(*v as usize),
+                _ => None,
+            }
+        });
+        if planned.is_some() {
+            return planned;
+        }
+        let (d, node) = (rd.dast, row.node);
+        if node == NodeId::NONE
+            || ["coords", "xs", "x", "y", "z", "extend", "copy"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return None;
+        }
+        let children = d.children(node);
+        if children.is_empty()
+            || children
+                .iter()
+                .any(|&c| d.kind(c) != crate::dast::NodeKind::Text)
+        {
+            return None;
+        }
+        let mt = rd.math_text(children).ok()?;
+        if mt.tokens().iter().any(|t| matches!(t, Token::Cell(_))) {
+            return None;
+        }
+        crate::compile::expr::tuple_entries(mt.tokens()).map(|e| e.len())
+    }
+
     /// The element of the element's own template that reference `p`
     /// names, if it names one.
     pub(crate) fn target_elem(&self, p: RefId) -> Option<ElemId> {

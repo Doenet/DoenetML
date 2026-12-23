@@ -541,6 +541,7 @@ pub(super) const fn definition(
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             shows_rounded_digits: false,
+            evaluated_numerically: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
@@ -886,6 +887,12 @@ impl ComponentDef {
     /// It shows 14 digits by default ([`super::Flags::shows_rounded_digits`]).
     pub(super) const fn shows_rounded_digits(mut self) -> Self {
         self.flags.shows_rounded_digits = true;
+        self
+    }
+
+    /// An evaluation of it is a number ([`super::Flags::evaluated_numerically`]).
+    pub(super) const fn evaluated_numerically(mut self) -> Self {
+        self.flags.evaluated_numerically = true;
         self
     }
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
@@ -2288,10 +2295,11 @@ macro_rules! component {
     (@kind Scalar) => { $crate::components::AttrKind::Scalar };
     (@kind Value) => { $crate::components::AttrKind::Value };
     (@kind Point) => { $crate::components::AttrKind::Point };
-    (@kind Points) => { $crate::components::AttrKind::Points { max: None } };
+    (@kind Points) => { $crate::components::AttrKind::Points { max: None, planar: false } };
+    (@kind PlanarPoints) => { $crate::components::AttrKind::Points { max: None, planar: true } };
     (@kind Scalars) => { $crate::components::AttrKind::Scalars };
     (@kind Entries) => { $crate::components::AttrKind::Entries };
-    (@kind Points($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max) } };
+    (@kind Points($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: false } };
     (@kind Flag($d:expr)) => { $crate::components::AttrKind::Flag { default: $d } };
     (@kind OptFlag) => { $crate::components::AttrKind::Flag { default: false } };
     (@kind Bool($d:expr)) => { $crate::components::AttrKind::Bool { default: $d } };
@@ -2321,6 +2329,7 @@ macro_rules! component {
     (@field Value) => { Option<$crate::compile::api::Source> };
     (@field Point) => { Option<$crate::compile::api::PointAttr> };
     (@field Points $(($max:expr))?) => { Vec<$crate::compile::api::GivenPoint> };
+    (@field PlanarPoints) => { Vec<$crate::compile::api::GivenPoint> };
     (@field Scalars) => { Vec<$crate::compile::api::Source> };
     (@field Entries) => { Vec<$crate::compile::api::ListPiece> };
     (@field Flag($d:expr)) => { $crate::compile::api::Source };
@@ -2346,6 +2355,7 @@ macro_rules! component {
     (@get Value, $r:ident, $a:expr) => { $r.scalar($a) };
     (@get Point, $r:ident, $a:expr) => { $r.point($a) };
     (@get Points $(($max:expr))?, $r:ident, $a:expr) => { $r.points($a) };
+    (@get PlanarPoints, $r:ident, $a:expr) => { $r.points($a) };
     (@get Scalars, $r:ident, $a:expr) => { $r.scalars($a) };
     (@get Entries, $r:ident, $a:expr) => { $r.entries($a) };
     (@get Flag($d:expr), $r:ident, $a:expr) => { $r.flag($a, $d) };

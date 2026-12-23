@@ -244,13 +244,6 @@ expectedFailures:
         reason: "dropped with no warning"
         fails:
             - 'after the load: no warning at "vertices='
-    cells:
-        ref: "#2989, #4072"
-        reason: "a third coordinate is refused: an error at the whole tag, and the rectangle isn't made"
-        fails:
-            - "after the load: renders r: it is not drawn"
-            - 'after the load: no warning at "vertices='
-            - 'after the load: unexpected error cells-bad-math at "<rectangle name=\"r\"'
 ```
 
 ## Properties

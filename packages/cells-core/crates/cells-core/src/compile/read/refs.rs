@@ -2482,7 +2482,9 @@ impl<'a> SourceReader<'a> {
         drop(path);
         // The interface name a path ends at is read through a stand-in of
         // its type: one none can be made for is refused here.
-        self.iface_stand_in(&steps)?;
+        if prop.is_none() {
+            self.iface_stand_in(&steps)?;
+        }
         // A `$mi` in a `<when>` that names an input stands for the answer's
         // submitted copy of it (`Settled::submitted`), a fact outlining
         // settled: the path planned to the input is planned to the copy,
@@ -3169,7 +3171,7 @@ impl<'a> SourceReader<'a> {
     /// a math that holds its entries, whose content is literal text read
     /// as one value with no comma, no bracket that opens a value with
     /// entries and no reference, so no value it takes has coordinates.
-    fn holds_scalar(&self, t: TemplateId, e: ElemId) -> bool {
+    pub(in crate::compile) fn holds_scalar(&self, t: TemplateId, e: ElemId) -> bool {
         let el = self.elem(t, e);
         if el.node == NodeId::NONE
             || el.cloned
