@@ -60,12 +60,12 @@ component! {
         avoidScientificNotation: display,
         displayBlanks: display,
         text: computed(
-            OpSpec::Sym(SymKind::MathText { latex: false, number: false }),
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
             [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
         latex: computed(
-            OpSpec::Sym(SymKind::MathText { latex: true, number: false }),
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false }),
             [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },

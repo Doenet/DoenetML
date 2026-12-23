@@ -536,6 +536,7 @@ impl<'c> Stamp<'c> {
         let spec = OpSpec::Sym(SymKind::MathText {
             latex: then.latex,
             number: false,
+            rounded: false,
         });
         let s = self.op(t, spec, inputs);
         self.label(s, node, &label);

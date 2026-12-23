@@ -1,6 +1,0 @@
-{
-    "reference/point.mdx#0b601ff63b": {
-        "ref": "#2985",
-        "reason": "cells-unsupported-attribute: attribute 'hideOffGraphIndicator' is not supported on <point> in this core: nothing reads it, so the tag is made without it"
-    }
-}
