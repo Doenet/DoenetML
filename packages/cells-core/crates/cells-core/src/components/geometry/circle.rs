@@ -73,7 +73,7 @@ component! {
     }
     // A point constrained to a circle is projected onto it.
     // Whether the renderer fills it.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, draggable }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, draggable }
     constrain_target { ports: [cx, cy, radius], shape: Circle }
     // A drag of its center, the center as a reference, moves the circle:
     // its numerical center (ADR 0125).

@@ -114,6 +114,11 @@ impl View {
                 props.extend(super::graph::anchor_props(&mut r, c));
                 // And on its layer, where it writes one.
                 super::graph::layer_prop(doc, c, &mut props);
+                // A label drawn alone, with an opaque background behind
+                // it where it writes `maskLabel` (CORE-REQUESTS row 22).
+                if tag == "label" && super::read::flag(doc, c, "maskLabel") {
+                    props.insert("maskLabel".into(), true.into());
+                }
             }
             // A label written apart from what it labels: its style, and
             // what its `for` names.

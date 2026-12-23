@@ -73,6 +73,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("asToggleButton", Is(C::Boolean)),
     ("authorName", Is(C::Text)),
     ("authorUrl", Is(C::Text)),
+    ("bezierControlsAlwaysVisible", Is(C::Boolean)),
     ("caseInsensitiveMatch", Is(C::Boolean)),
     ("chooseReflexAngle", Is(C::Text)),
     ("colNum", Is(C::Text)),
