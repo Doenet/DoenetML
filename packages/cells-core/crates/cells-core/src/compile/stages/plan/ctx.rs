@@ -2216,27 +2216,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if planned.is_some() {
             return planned;
         }
-        let (d, node) = (rd.dast, row.node);
-        if node == NodeId::NONE
-            || ["coords", "xs", "x", "y", "z", "extend", "copy"]
-                .iter()
-                .any(|a| d.attr_peek(node, a).is_some())
-        {
-            return None;
-        }
-        let children = d.children(node);
-        if children.is_empty()
-            || children
-                .iter()
-                .any(|&c| d.kind(c) != crate::dast::NodeKind::Text)
-        {
-            return None;
-        }
-        let mt = rd.math_text(children).ok()?;
-        if mt.tokens().iter().any(|t| matches!(t, Token::Cell(_))) {
-            return None;
-        }
-        crate::compile::expr::tuple_entries(mt.tokens()).map(|e| e.len())
+        rd.written_dims(rt, re)
     }
 
     /// The element of the element's own template that reference `p`
