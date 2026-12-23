@@ -583,7 +583,7 @@ impl<'c> Stamp<'c> {
                 }
                 return (nodes, label);
             }
-            let spec = crate::components::derived::DERIVED[op as usize].spec;
+            let spec = crate::components::derived::indexed_spec(op, entries.len());
             let node = self.op(t, spec, inputs);
             // A text's piece by its index (`$t.words[2]`, #2988), as a
             // build takes it.

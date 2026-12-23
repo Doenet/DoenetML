@@ -654,7 +654,7 @@ impl<'c> Builder<'c> {
                 }
                 return Ok(slots);
             }
-            let spec = crate::components::derived::DERIVED[op as usize].spec;
+            let spec = crate::components::derived::indexed_spec(op, entries.len());
             let slot = self.op_slot(spec, &inputs, scope);
             let held = match crate::components::derived::holds(op) {
                 2 => ValueType::Text,

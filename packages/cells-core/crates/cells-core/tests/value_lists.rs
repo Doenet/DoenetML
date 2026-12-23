@@ -193,3 +193,18 @@ fn a_repeat_of_several_per_iteration_in_math_is_their_products() {
     let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert_eq!(codes, ["doenet-w0203"]);
 }
+
+/// A group of text alone is read in math as that text, as a group of
+/// several is read as its content (PLACEMENT-1.1, #3668).
+#[test]
+fn a_group_of_text_in_math_is_its_text() {
+    let doc = load(
+        r#"<setup><group name="g">1, 2</group><group name="h">x+1</group></setup><p name="p"><math>($g)</math> <math>2$h</math></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(1, 2) 2 x + 1"
+    );
+}

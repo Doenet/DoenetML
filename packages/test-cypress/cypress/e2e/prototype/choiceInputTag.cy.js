@@ -33,12 +33,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#3722",
-        "with nothing chosen the value is an empty text, and selectedValues a blank (#3691)",
-        "with nothing chosen, the value and index are blank and the lists empty",
-        () => {
-            loadPrototype(`
+    it("with nothing chosen, the value and index are blank and the lists empty", () => {
+        loadPrototype(`
     <choiceInput name="ci1" inline placeHolder="Choose animal">
       <choice>cat</choice>
       <choice>dog</choice>
@@ -54,19 +50,14 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     <p name="p4">Selected indices: $ci2.selectedIndices</p>
     `);
 
-            cy.get("#p1").should("have.text", "Selected value: ＿");
-            cy.get("#p2").should("have.text", "Selected index: ＿");
-            cy.get("#p3").should("have.text", "Selected values: ");
-            cy.get("#p4").should("have.text", "Selected indices: ");
-        },
-    );
+        cy.get("#p1").should("have.text", "Selected value: ＿");
+        cy.get("#p2").should("have.text", "Selected index: ＿");
+        cy.get("#p3").should("have.text", "Selected values: ");
+        cy.get("#p4").should("have.text", "Selected indices: ");
+    });
 
-    knownFailure(
-        "#3693",
-        "a choice has no disabled on the cells core",
-        "disabled choice with inline choiceInput",
-        () => {
-            loadPrototype(`
+    it("disabled choice with inline choiceInput", () => {
+        loadPrototype(`
     <choiceInput name="choiceInput1" inline placeHolder="Choose animal">
       <choice name="choice1">cat</choice>
       <choice name="choice2">dog</choice>
@@ -78,31 +69,27 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     <p name="p2">Selected index: $choiceInput1.selectedIndex</p>
     `);
 
-            const choices = ["cat", "dog", "monkey", "mouse"];
+        const choices = ["cat", "dog", "monkey", "mouse"];
 
-            for (let i = 0; i < 4; i++) {
-                if (i === 2) {
-                    cy.get("#choiceInput1").click();
-                    openInlineChoiceMenu().within(() => {
-                        cy.contains(choices[i])
-                            .closest('[role="option"]')
-                            .should("have.attr", "aria-disabled", "true");
-                    });
-                    cy.get("#choiceInput1").click();
-                } else {
-                    pickInline("choiceInput1", choices[i]);
-                    cy.get("#p1").should(
-                        "have.text",
-                        "Selected value: " + choices[i],
-                    );
-                    cy.get("#p2").should(
-                        "have.text",
-                        "Selected index: " + (i + 1),
-                    );
-                }
+        for (let i = 0; i < 4; i++) {
+            if (i === 2) {
+                cy.get("#choiceInput1").click();
+                openInlineChoiceMenu().within(() => {
+                    cy.contains(choices[i])
+                        .closest('[role="option"]')
+                        .should("have.attr", "aria-disabled", "true");
+                });
+                cy.get("#choiceInput1").click();
+            } else {
+                pickInline("choiceInput1", choices[i]);
+                cy.get("#p1").should(
+                    "have.text",
+                    "Selected value: " + choices[i],
+                );
+                cy.get("#p2").should("have.text", "Selected index: " + (i + 1));
             }
-        },
-    );
+        }
+    });
 
     knownFailure(
         "#3693",
@@ -145,12 +132,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         },
     );
 
-    knownFailure(
-        "#3693",
-        "a choice has no disabled on the cells core",
-        "disabled choice with block choiceInput",
-        () => {
-            loadPrototype(`
+    it("disabled choice with block choiceInput", () => {
+        loadPrototype(`
     <choiceInput name="choiceInput1">
       <choice name="choice1">cat</choice>
       <choice name="choice2">dog</choice>
@@ -162,27 +145,23 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     <p name="p2">Selected index: $choiceInput1.selectedIndex</p>
     `);
 
-            const choices = ["cat", "dog", "monkey", "mouse"];
-            blockChoiceTexts("choiceInput1").should("eql", choices);
+        const choices = ["cat", "dog", "monkey", "mouse"];
+        blockChoiceTexts("choiceInput1").should("eql", choices);
 
-            for (let i = 0; i < 4; i++) {
-                if (i === 2) {
-                    cy.get("#choiceInput1 input").eq(i).should("be.disabled");
-                } else {
-                    cy.get("#choiceInput1 input").eq(i).click();
-                    cy.get("#p1").should(
-                        "have.text",
-                        "Selected value: " + choices[i],
-                    );
-                    cy.get("#p2").should(
-                        "have.text",
-                        "Selected index: " + (i + 1),
-                    );
-                    cy.get("#choiceInput1 input").eq(i).should("be.checked");
-                }
+        for (let i = 0; i < 4; i++) {
+            if (i === 2) {
+                cy.get("#choiceInput1 input").eq(i).should("be.disabled");
+            } else {
+                cy.get("#choiceInput1 input").eq(i).click();
+                cy.get("#p1").should(
+                    "have.text",
+                    "Selected value: " + choices[i],
+                );
+                cy.get("#p2").should("have.text", "Selected index: " + (i + 1));
+                cy.get("#choiceInput1 input").eq(i).should("be.checked");
             }
-        },
-    );
+        }
+    });
 
     knownFailure(
         "#3693",

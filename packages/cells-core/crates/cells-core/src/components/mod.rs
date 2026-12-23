@@ -2493,7 +2493,11 @@ mod tests {
         // updateValue must name (#4120).
         // `ref_never_shown`: a conditionalContent whose conditions are all
         // written false, which an updateValue can never act on (#4120).
-        const PLAN_CTX_METHODS: usize = 148;
+        // `expr_reads_nothing`: a simplified math of text alone holds what
+        // is written to it, shown simplified (#4325).
+        // `ref_written_content`: a math input's prefillLatex naming an
+        // element is that element's literal LaTeX (#2996).
+        const PLAN_CTX_METHODS: usize = 150;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

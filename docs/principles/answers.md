@@ -890,14 +890,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
     - { do: typeMath, name: mi, value: "1", expect: {} }
     - { do: reload, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
-expectedFailures:
-    cells:
-        ref: "#4650"
-        reason: "the headless harness drops an element of a module copy that unhides; core's flat DAST has it"
-        fails:
-            - "after step 3 (submit): d shows"
-            - "after step 4 (typeMath): d shows"
-            - "after step 5 (reload): d shows"
 ```
 
 ```yaml case
@@ -3348,11 +3340,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a bare reference to a select whose options hold text, a group of text, or a conditional content holding a list is no list in math (cells-bad-math, cells-no-default-prop)"
+        reason: "a bare reference to a select whose options hold text, or to a conditional content with no else holding a list, is no list in math (cells-bad-math)"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"a4\">$g2</answer>'
             - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.'
             - "after the load: unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
             - "after step 1 (typeMath): unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
@@ -3371,14 +3362,6 @@ steps:
     - { do: typeMath, name: a2, value: "1, 2", expect: {} }
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: { shows: "[answer] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a bare reference to a group holding a reference to a select of a list is no list in math (cells-bad-math)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error."
-            - "after the load: unexpected error cells-bad-math at \"<answer name=\\\"a1\\\">$g</answer>\""
 ```
 
 ```yaml case
@@ -4965,13 +4948,6 @@ expect:
     diagnostics:
         - { level: error, marks: $t.foo, code: doenet-e0106 }
         - { level: error, marks: $P.X, code: doenet-e0106 }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a text is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$t.'
 ```
 
 ```yaml case
