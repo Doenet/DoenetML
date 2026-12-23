@@ -360,6 +360,7 @@ impl Outlining<'_> {
             used_at: HashMap::default(),
             follows: None,
             follow_pick: None,
+            follow_held: false,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
@@ -606,6 +607,7 @@ impl Outlining<'_> {
             used_at: HashMap::default(),
             follows: None,
             follow_pick: None,
+            follow_held: false,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())

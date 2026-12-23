@@ -535,14 +535,33 @@ expect:
 name: an index right after the record is an error made into a tag, on the current record, and for an input with no name
 doenetML: |
     <answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer>
-    <p>$a.currentResponses[2]</p><p><math extend="$a.submittedResponses[1]"/></p>
+    <p>$a.currentResponses[2]</p>
     <answer name="b"><mathInput/><mathInput name="n"/><award><when>true</when></award></answer><p>$b.currentResponses[1]</p>
 expect:
-    shows: "[answer] ⟦w0188⟧ ⟦w0188⟧ [answer] ⟦w0188⟧"
+    shows: "[answer] ⟦w0188⟧ [answer] ⟦w0188⟧"
     diagnostics:
         - { level: error, marks: "$a.currentResponses[2]", code: doenet-w0188 }
-        - { level: error, marks: '<math extend="$a.submittedResponses[1]"/>', code: doenet-w0188 }
         - { level: error, marks: "$b.currentResponses[1]", code: doenet-w0188 }
+steps:
+    - do: load
+      doenetML: |
+          <answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer>
+          <p><math extend="$a.submittedResponses[1]"/></p>
+      expect:
+          shows: "[answer] ＿ ⟦w0188⟧"
+          diagnostics:
+              - { level: error, marks: '<math extend="$a.submittedResponses[1]"/>', code: doenet-w0188 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a box in place of the math, not the math as `＿` with its box after it"
+        fails:
+            - "after step 1 (load): shows"
+    cells:
+        ref: "#3075"
+        reason: "a box in place of the math, not the math as ＿ with its box after it"
+        fails:
+            - "after step 1 (load): shows"
 ```
 
 ```yaml case

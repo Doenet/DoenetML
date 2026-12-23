@@ -381,4 +381,18 @@ spec! {
         request { "b.value" = 0 }
         expect { "m.value" = 5 }
     }
+
+    // An extend of a container every case names follows the case shown;
+    // a copy holds the case shown at load (#3840, COPIES-1.1).
+    case "an extend of a paragraph every case names follows the case; a copy holds it" {
+        doenet r#"<booleanInput name="b" prefill="true"/>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><p name="p"><math name="v">1</math></p></case>
+                    <else><p name="p"><math name="v">2</math></p></else>
+                  </conditionalContent>
+                  <p extend="$cc.p" name="e"/><p copy="$cc.p" name="c"/>"#;
+        expect { "e.v.value" = 1, "c.v.value" = 1 }
+        request { "b.value" = 0 }
+        expect { "e.v.value" = 2, "c.v.value" = 1 }
+    }
 }
