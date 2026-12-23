@@ -450,16 +450,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [answer] [answer] 1 true" }
-expectedFailures:
-    cells:
-        ref: "#3881"
-        reason: "an extend of a <conditionalContent> is refused, so its answer can't be found"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
-            - 'after the load: unexpected error cells-path-too-deep at "$e.ans.creditAchieved"'
-            - 'after the load: unexpected error cells-path-too-deep at "$e.ans.justSubmitted"'
-            - 'after step 1 (typeMath): Error: "e.mi" does not resolve'
 ```
 
 ```yaml case

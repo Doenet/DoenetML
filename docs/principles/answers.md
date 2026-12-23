@@ -4003,10 +4003,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list of maths marked isResponse is one response, but an entry of it can't be reached by an index, and a list of booleans marked so is its references' responses"
+        reason: "a list of booleans marked isResponse is its references' responses, not one response holding the list"
         fails:
-            - "after step 14 (submit): $a.submittedResponse[1] is [\"<_error> with no value\"], expected \"x+y\""
-            - "after step 14 (submit): $a.submittedResponse[2] is [\"<_error> with no value\"], expected \"z\""
             - "after step 14 (submit): $c.submittedResponse[2] is [\"<_error> with no value\"], expected true"
 ```
 
@@ -4058,12 +4056,6 @@ steps:
               - { ref: $a.numSubmittedResponses, value: 1 }
               - { ref: "$a.submittedResponse[2]", value: 2 }
               - { ref: $b.numSubmittedResponses, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
-        fails:
-            - "after step 32 (submit): $a.submittedResponse[2] is [\"<_error> with no value\"], expected 2"
 ```
 
 ### ANSWERS-1.9: an answer with nothing entered earns no credit

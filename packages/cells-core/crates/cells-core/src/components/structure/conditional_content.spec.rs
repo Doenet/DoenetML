@@ -369,4 +369,16 @@ spec! {
                   <number name="n">$cc.ans.numSubmissions</number><boolean name="h">$cc.p.hidden</boolean>"#;
         expect { "n.value" = 0, "h.value" = 0 }
     }
+
+    // A name that every case of an unnamed conditional in a case names
+    // is that case's interface name too: the one component the inner
+    // conditional shows (#3840, CHOICES-1.5).
+    case "a name in every case of an unnamed conditional in a case is read through both" {
+        doenet r#"<booleanInput name="b" prefill="true"/>
+                  <conditionalContent name="cc"><case condition="$b"><conditionalContent><case condition="true"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent></case><else><math name="x">5</math></else></conditionalContent>
+                  <math name="m">$cc.x</math>"#;
+        expect { "m.value" = 1 }
+        request { "b.value" = 0 }
+        expect { "m.value" = 5 }
+    }
 }
