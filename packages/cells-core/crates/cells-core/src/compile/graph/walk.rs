@@ -489,6 +489,20 @@ impl<'c> Stamp<'c> {
         // settings of its own.
         let (nodes, label) = self.value_targets(p, at, prop, label, t, None);
         let missing = self.missing();
+        // A boolean's text: `true` or `false` (#4378).
+        if then.boolean {
+            let [Some(one)] = nodes[..] else {
+                return (vec![None], label);
+            };
+            let spec = OpSpec::Sym(SymKind::Join {
+                n: 1,
+                kinds: 0,
+                booleans: true,
+            });
+            let s = self.op(t, spec, vec![one]);
+            self.label(s, one, &label);
+            return (vec![Some(s)], Label::new());
+        }
         let nan = self.constant(f64::NAN);
         let (expr, node) = match nodes[..] {
             [Some(one)] if one != missing => {
@@ -507,6 +521,12 @@ impl<'c> Stamp<'c> {
             }
             _ => return (vec![None], label),
         };
+        // A math's number, as a math (#3646).
+        if then.number {
+            let s = self.op(t, OpSpec::Sym(SymKind::MathNumber), vec![expr, node]);
+            self.label(s, node, &label);
+            return (vec![Some(s)], Label::new());
+        }
         let mut inputs = vec![expr, node];
         inputs.extend([nan; 6]);
         let spec = OpSpec::Sym(SymKind::MathText {

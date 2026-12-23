@@ -4687,3 +4687,38 @@ fn a_sort_by_the_component_an_input_names_follows_it() {
         "(7, -3), (0, 5), (-2, 6)|3, 1, 2|(0, 5), (-2, 6)"
     );
 }
+
+#[test]
+fn a_property_after_a_list_entry_is_the_entrys() {
+    let text = |body: &str| {
+        let doc = load(&format!(r#"<p name="p">{body}</p>"#)).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code == "doenet-w0267" || d.code == "doenet-a0003"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    // A boolean entry's text is `true` or `false`, a text.
+    assert_eq!(
+        text(
+            r#"<list name="bl" type="boolean">true false</list>|$bl[1].text|$bl[2].text|<text>$bl[1].text</text>|$bl[2].value"#
+        ),
+        "true, false|true|false|true|false"
+    );
+    // A number's number is itself; a math's is its number, as a math.
+    assert_eq!(
+        text(
+            r#"<sequence name="q" length="3"/>|$q[2].number|<mathList name="l">x 2/4</mathList>|$l[1].number|$l[2].number"#
+        ),
+        "1, 2, 3|2|x, 2/4|NaN|0.5"
+    );
+    assert_eq!(
+        text(
+            r#"<sequence name="s" length="3" from="1.23456" step="1.23456"/><cumulativeSum name="c">$s</cumulativeSum>|$c[2].value|$c[2].text|$c[2].latex|$c[2].number"#
+        ),
+        "1.23, 2.47, 3.71.23, 3.7, 7.41|3.7|3.7|3.7|3.7"
+    );
+}

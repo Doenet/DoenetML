@@ -1745,13 +1745,6 @@ expectedFailures:
         reason: "the error shows no box"
         fails:
             - "after the load: r shows"
-    cells:
-        ref: "#4378"
-        reason: "a property after an index into the list is refused (cells-path-too-deep): an error with a box"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[2].latex"'
 ```
 
 ```yaml case
@@ -2299,13 +2292,6 @@ expectedFailures:
 name: an entry's text is the entry's
 doenetML: <list name="bl" type="boolean">true true false</list><p><text>$bl</text>|$bl[3].text</p>
 expect: { shows: "true, true, false true, true, false|false" }
-expectedFailures:
-    cells:
-        ref: "#4378"
-        reason: "a property after an index is refused as too deep"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$bl[3].text"'
 ```
 
 ```yaml case
