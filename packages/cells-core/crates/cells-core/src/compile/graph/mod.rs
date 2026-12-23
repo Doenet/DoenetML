@@ -1406,11 +1406,6 @@ impl<'c> Stamp<'c> {
                     self.g.scope_leaves.insert(from, ScopeLeaf::Draw);
                     Def::Const(None)
                 }
-                Leaf::Scope(ScopeConst::Seed(p)) => {
-                    let target = self.one_cell(*p, t, e, pi).0;
-                    self.g.seeds.push((from, target));
-                    Def::Given(Some(f64::NAN))
-                }
                 // One stamped box stands for every entry: it reads both.
                 Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {
                     let matrix = self.one_cell(*p, t, e, pi).0;
@@ -1433,6 +1428,19 @@ impl<'c> Stamp<'c> {
                 // An evaluate of one reference reads the number the cell
                 // is, as the build wires it: the cell itself where it
                 // holds a number.
+                // A coordinate read from a value, as the build wires it.
+                Flow::Op(spec, args)
+                    if matches!(**spec, OpSpec::Sym(SymKind::Coordinate))
+                        && matches!(**args, [Arg::Ref(..), Arg::Ref(..)]) =>
+                {
+                    let expr = self.arg(t, e, pi, from, args[0]);
+                    let number = self.arg(t, e, pi, from, args[1]);
+                    if self.value_type(expr) == PortType::Math {
+                        Def::op(GraphOp::Spec(**spec), vec![expr])
+                    } else {
+                        Def::Alias(number)
+                    }
+                }
                 Flow::Op(spec, args)
                     if matches!(**spec, OpSpec::Sym(SymKind::Evaluate))
                         && matches!(**args, [Arg::Ref(..)]) =>
@@ -1631,6 +1639,13 @@ impl<'c> Stamp<'c> {
                 // The one coordinate of a point of one dimension (`$Q.xs`,
                 // #2989) is its first, as the build reads it.
                 let lone = nodes.len() == 1 && j == 0;
+                // A reference naming nothing at the load (an entry of an
+                // empty list): each coordinate the blank, as the build
+                // reads it (#3444).
+                let missing = self.missing();
+                if nodes.is_empty() || nodes[..] == [None] || nodes[..] == [Some(missing)] {
+                    return (missing, None);
+                }
                 if !lone && (nodes.len() < 2 || nodes.len() <= j as usize) {
                     let component_type = self.c.plans.templates[t.index()].row(e).component_type;
                     self.fail(Error::ArityMismatch {
@@ -1943,7 +1958,7 @@ impl<'c> Stamp<'c> {
                     GraphOp::Spec(OpSpec::Sym(SymKind::Entry)) => PortType::Math,
                     // A math's text or LaTeX (#4417).
                     GraphOp::Spec(OpSpec::Sym(SymKind::MathText { .. })) => PortType::Text,
-                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => {
+                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. } | VecOp::Follow)) => {
                         let mut kind = PortType::Num;
                         for &input in &op.inputs()[1..] {
                             match self.value_type_within(input, depth - 1) {

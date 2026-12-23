@@ -1,21 +1,4 @@
 {
-    "reference/textInput.mdx#08213df71f": {
-        "ref": "#2995, #2984, #3611",
-        "reason": "width is unsupported, and a text input has no expanded, width, labelIsName or draggable property",
-        "fails": [
-            "after the load: $ti.draggable is",
-            "after the load: unexpected error cells-unknown-prop at \"$ti.draggable\""
-        ]
-    },
-    "reference/textInput.mdx#089a6f3eb8": {
-        "ref": "#2985",
-        "reason": "anchor on a text input is an unsupported attribute: the input has no anchor",
-        "fails": [
-            "after the load: $shape.anchor is",
-            "after step 1 (typeMath): $shape.anchor is",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"$userAnchor\\\"\""
-        ]
-    },
     "reference/textInput.mdx#55583f136f": {
         "ref": "#3615",
         "reason": "a text answer whose award compares a text input outside it earns no credit",

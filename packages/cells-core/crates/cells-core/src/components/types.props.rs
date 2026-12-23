@@ -272,6 +272,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("coords", Is(C::Point)),
     // A point's or a vector's coordinates, as a list (#2989).
     ("xs", ListOf(C::Math)),
+    // A shape's third coordinates in space, a tuple (ADR 0137).
+    ("zs", Is(C::Math)),
     ("center", Is(C::Point)),
     ("slope", Is(C::Number)),
     ("xIntercept", Is(C::Number)),
@@ -453,7 +455,6 @@ impl ComponentType {
             | ListItem
             | DisplayMath
             | NumberedDisplayMath
-            | SideBySide
             | Stack
             | Row
             | Legend
@@ -708,6 +709,16 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
+            // Its layout as resolved, in percent of the row (#3001).
+            SideBySide => &[
+                ("widths", ListOf(Number)),
+                ("vAligns", ListOf(Text)),
+                ("margins", ListOf(Number)),
+                ("margin1", Is(Number)),
+                ("margin2", Is(Number)),
+                ("gapWidth", Is(Number)),
+                ("absoluteMeasurements", Is(Boolean)),
+            ],
             AxisLabel => &[("value", Is(Text)), ("hasLatex", Is(Boolean))],
             // Its content read as math, and whether its row is a header.
             Cell => &[
@@ -1088,6 +1099,10 @@ impl ComponentType {
                 ("response", ByElement),
                 ("submitted", ByElement),
                 ("value", ByElement),
+                // A list of texts marked isResponse, its entries live and
+                // as submitted (#3668).
+                ("responseEntries", ListOf(Text)),
+                ("submittedEntries", ListOf(Text)),
             ],
             Award => &[
                 ("awarded", Is(Boolean)),
@@ -1377,8 +1392,10 @@ impl ComponentType {
                 ("numCategories", Is(Integer)),
                 ("numTotal", Is(Integer)),
                 ("numDraws", Is(Integer)),
+                ("numInCategories", Is(Text)),
             ],
             SummaryStatistics => &[
+                ("statisticsToDisplay", Is(Text)),
                 ("stdev", Is(Number)),
                 ("stderr", Is(Number)),
                 ("minimum", Is(Number)),
@@ -1394,6 +1411,10 @@ impl ComponentType {
             // The parameters of the distribution it draws from, those it
             // has (ADR 0079).
             SelectRandomNumbers | SampleRandomNumbers => &[
+                ("means", Is(Text)),
+                ("standardDeviations", Is(Text)),
+                ("variances", Is(Text)),
+                ("weights", Is(Text)),
                 ("from", Is(Number)),
                 ("to", Is(Number)),
                 ("step", Is(Number)),

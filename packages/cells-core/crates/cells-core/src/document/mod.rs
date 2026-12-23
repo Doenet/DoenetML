@@ -631,6 +631,22 @@ impl Document {
         }
     }
 
+    /// The text of the math a number cell's symbolic number stands for, a
+    /// point's coordinate `a` (#3441); none for any other value.
+    pub fn symbolic_text(&self, cell: CellIdx) -> Option<String> {
+        crate::program::symbolic_handle(self.cells[cell.index()])
+            .map(|h| self.math.engine.text(crate::sym::Handle::new(h)))
+    }
+
+    /// Whether a math cell holds one component of an `<odeSystem>`'s
+    /// numerical solution (ADR 0118), which has no formula to show.
+    pub(crate) fn is_ode_solution(&self, cell: CellIdx) -> bool {
+        match self.math_at(cell) {
+            MathAt::Expr(h) => crate::sym::ode::of(self.math.engine.expr(h)).is_some(),
+            _ => false,
+        }
+    }
+
     /// The expression a math cell holds, as text; empty when blank, `＿` when
     /// missing.
     pub fn math_text(&self, cell: CellIdx) -> String {

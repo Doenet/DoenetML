@@ -4630,3 +4630,23 @@ fn a_typed_list_with_a_sequence_whose_length_a_value_gives_follows_its_count() {
         "7, 1, 2, 3"
     );
 }
+
+// An `<odeSystem>`'s solution has no formula: a function of it shows as the
+// current core's numerical function, `0`, and a number of its value shows
+// as the function's settings say (CORE-REQUESTS row 159).
+#[test]
+fn an_ode_solution_shows_as_the_current_core_shows_it() {
+    let doc = load(
+        r#"<number name="t">10</number>
+           <odeSystem name="ode" initialConditions="1"><rightHandSide>x</rightHandSide></odeSystem>
+           <p><function name="f" extend="$ode.numericalSolutions[1]" displayDecimals="8"/></p>
+           <p><m name="m">f($t) = <number>$$f($t)</number></m></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "f"))["latex"], "0");
+    assert_eq!(
+        props(element(&root, &v, &doc, "m"))["latex"],
+        "f(10) = 22026.46854132"
+    );
+}

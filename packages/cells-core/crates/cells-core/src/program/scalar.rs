@@ -13,6 +13,18 @@ use crate::fmath;
 use crate::index::CellIdx;
 use crate::program::{OperandIdx, Range, SymIdx, SymKind, VecIdx, VecOp};
 
+impl Op {
+    /// Whether the operator gives an input back as it is, so a symbolic
+    /// number it passes on stays one (#3441).
+    #[inline(always)]
+    pub fn keeps_symbolic(&self) -> bool {
+        matches!(
+            self,
+            Op::Copy(..) | Op::Shown(..) | Op::BlankTo(..) | Op::ZeroTo(..)
+        )
+    }
+}
+
 /// `Math.round`: halves round toward positive infinity, unlike Rust's
 /// `round`, which rounds them away from zero.
 #[inline(always)]
@@ -35,6 +47,38 @@ pub const MISSING: f64 = f64::from_bits(0x7ff8_0000_0000_0d37);
 #[inline(always)]
 pub fn is_missing(x: f64) -> bool {
     x.to_bits() == MISSING.to_bits()
+}
+
+/// The tag of a symbolic number's bits: a NaN whose low 32 bits are the
+/// handle of a math that is no number (#3441).
+const SYMBOLIC_TAG: u64 = 0x7ffa_0000_0000_0000;
+const SYMBOLIC_MASK: u64 = 0xffff_ffff_0000_0000;
+
+/// A symbolic number (#3441): what a number cell holds for a math that
+/// is no number, a coordinate `a` of a point `(a, 2)`. It is a NaN to
+/// everything that computes with it, and a moved cell keeps its bits, so
+/// a copy shows the math. An operator's value is never one: the program
+/// clears it to the plain NaN (`Op::eval`), so `a + 1` is no `a`.
+#[inline(always)]
+pub fn symbolic(h: u32) -> f64 {
+    f64::from_bits(SYMBOLIC_TAG | h as u64)
+}
+
+/// The handle of the math a symbolic number stands for, none for any
+/// other value.
+#[inline(always)]
+pub fn symbolic_handle(x: f64) -> Option<u32> {
+    (x.to_bits() & SYMBOLIC_MASK == SYMBOLIC_TAG).then_some(x.to_bits() as u32)
+}
+
+/// `x`, the plain NaN when it is a symbolic number: an operator's value.
+#[inline(always)]
+pub fn unsymbolic(x: f64) -> f64 {
+    if symbolic_handle(x).is_some() {
+        f64::NAN
+    } else {
+        x
+    }
 }
 
 #[inline(always)]
@@ -641,6 +685,10 @@ impl Op {
             let mut inp = [0.0f64; crate::limits::MAX_WIDE_VEC_IN];
             gather(cells, operands, &mut inp);
             v.eval(&inp[..n_in], out);
+        }
+        // An operator's value is never a symbolic number (#3441).
+        for x in out.iter_mut() {
+            *x = unsymbolic(*x);
         }
     }
 

@@ -11,6 +11,7 @@ import {
     propertiesOfTag,
 } from "@doenet/static-assets/component-properties";
 import type { CellsTable } from "./table";
+import { vertexCells } from "./items";
 
 /** A property as the schema describes it: its type (`""` where the schema
  * gives none, as for a `<slider>`'s `value`) and whether it is an array. */
@@ -65,6 +66,10 @@ export function readProperty(
                   Array.from(core.prop_cells(c, k) as Uint32Array),
               )
             : Array.from(core.prop_cells(c, name) as Uint32Array);
+    // A shape's vertices over a repeat's points (ADR 0075) are the points'.
+    if (cells.length === 0 && name === "vertices") {
+        cells.push(...vertexCells(table, c).flat());
+    }
     if (cells.length === 0) return undefined;
     const one = (cell: number): unknown => {
         const v = table.value(cell);
@@ -76,6 +81,8 @@ export function readProperty(
                 return Number.isNaN(v) ? null : core.expr_text(cell);
         }
         if (type === "boolean") return Number.isNaN(v) ? null : v !== 0;
+        // A math that is no number, a point's coordinate `a` (#3441).
+        if (Number.isNaN(v)) return core.symbolic_text(cell) ?? v;
         return v;
     };
     return cells.length === 1 &&

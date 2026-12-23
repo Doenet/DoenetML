@@ -298,7 +298,6 @@ impl<'a> Remap<'a> {
                 Leaf::GivenMath(Some(tree)) => {
                     **tree = tree.map_leaves(|p| self.reference(ar, p));
                 }
-                Leaf::Scope(ScopeConst::Seed(p)) => *p = self.reference(ar, *p),
                 Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {
                     *p = self.reference(ar, *p);
                     *q = self.reference(ar, *q);

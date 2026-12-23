@@ -418,15 +418,6 @@ expectedFailures:
             - "after the load: renders d: radius"
             - 'after the load: no warning at "center=\"\""'
             - 'after the load: no warning at "radius=\"\""'
-    cells:
-        ref: "#4169"
-        reason: "each empty attribute is a blank: the center with a warning at the whole tag, the radius with none"
-        fails:
-            - "after the load: renders c: center"
-            - "after the load: renders d: radius"
-            - 'after the load: no warning at "center=\"\""'
-            - 'after the load: no warning at "radius=\"\""'
-            - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"c\" center=\"\" radius=\"2\"/>"'
 ```
 
 ```yaml case
@@ -586,12 +577,6 @@ expect:
     references:
         - { ref: $c.center, value: "(a,2)" }
         - { ref: $c.radius, value: 1 }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "the coordinate that isn't a number is NaN"
-        fails:
-            - "after the load: $c.center is"
 ```
 
 ```yaml case

@@ -456,12 +456,6 @@ impl<'s, 'a> Types<'s, 'a> {
                 Leaf::GivenText(_) => PortType::Text,
                 Leaf::GivenMath(_) => PortType::Math,
                 Leaf::Scope(ScopeConst::IterIndex | ScopeConst::Draw) => PortType::Num,
-                Leaf::Scope(ScopeConst::Seed(p)) => {
-                    if check {
-                        self.one_cell(t, e, *p, ArityOf::Prop(pi))?;
-                    }
-                    PortType::Math
-                }
                 Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {
                     if check {
                         self.one_cell(t, e, *p, ArityOf::Prop(pi))?;
@@ -550,7 +544,10 @@ impl<'s, 'a> Types<'s, 'a> {
                     let reads_text = matches!(**spec, OpSpec::Sym(kind) if kind.reads_text());
                     // A choose over own ports holds what its branches hold
                     // (a sort's entry, ADR 0041 decision 7).
-                    let chooses = matches!(**spec, OpSpec::Vec(VecOp::Choose { .. }));
+                    // A follow too: its source and what was written
+                    // (ADR 0012, amended).
+                    let chooses =
+                        matches!(**spec, OpSpec::Vec(VecOp::Choose { .. } | VecOp::Follow));
                     // A value shown as it is holds what it reads; a value
                     // else a fallback, what both hold (a spreadsheet's cell
                     // typed over from a prefill of references).
@@ -936,8 +933,11 @@ impl<'s, 'a> Types<'s, 'a> {
             // (the list of its iterations' values, #3822) holds no point's
             // coordinates; a collect of points (a polygon's vertices) and
             // a prop of a repeat-like type (an iterate) are read.
+            // An entry naming nothing at the load (of an empty list) is
+            // the blank in each coordinate, as the build reads it.
             ArityOf::Coords => {
                 got >= 2
+                    || (got == 0 && !self.seal.ar.refs[cells.plan.index()].entries.is_empty())
                     || (got == 1
                         && cells.at.iter().all(|&(t, e, port)| {
                             let ty = self.row(t, e).component_type;

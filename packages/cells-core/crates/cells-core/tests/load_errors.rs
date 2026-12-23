@@ -170,12 +170,13 @@ fn an_error_a_growth_would_find_is_reported_at_load() {
     }
 }
 
-// What a reference to a whole pick needs of its referent holds of every
-// option, as the abstract build stands for them all: a prefill names a
-// value that is not computed in each, though iteration 2, whose pick could
-// be the computed one, does not exist at load.
+// A reference to a whole pick is checked in every option, as the
+// abstract build stands for them all. A prefill naming one, computed in an
+// option, is followed (ADR 0012, amended), not refused: no error at load,
+// though iteration 2, whose pick could be the computed one, does not exist
+// yet, and none when it does.
 #[test]
-fn a_rule_on_a_whole_picks_referent_holds_for_every_option() {
+fn a_prefill_naming_a_whole_pick_loads_in_every_option() {
     let src = r#"<numberInput name="n" value="1"/><numberInput name="x" value="2"/>
 <repeatForSequence name="r" length="$n">
   <select name="s">
@@ -187,8 +188,7 @@ fn a_rule_on_a_whole_picks_referent_holds_for_every_option() {
     for seed in 0..8 {
         let mut doc = load_with_seed(src, seed).unwrap();
         let at_load = errors(&doc);
-        assert_eq!(at_load.len(), 1, "seed {seed}: {at_load:?}");
-        assert!(at_load[0].contains("prefill"), "{at_load:?}");
+        assert!(at_load.is_empty(), "seed {seed}: {at_load:?}");
         let t = set(&mut doc, "n", "value", 2.0);
         assert!(
             t.rebuild_error.is_none(),

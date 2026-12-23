@@ -633,23 +633,23 @@ fn lists_2_5_a_sort_or_shuffle_takes_one_type() {
     for (src, kinds) in [
         (
             r#"<sort><text>b</text><number>1</number></sort>"#,
-            "text, number",
+            "<text>, <number>",
         ),
         (
             r#"<shuffle><text>b</text><boolean>true</boolean></shuffle>"#,
-            "text, boolean",
+            "<text>, <boolean>",
         ),
         (
             r#"<number name="n">2</number><boolean name="b">true</boolean><sort>$n $b</sort>"#,
-            "number, boolean",
+            "<number>, <boolean>",
         ),
         (
             r#"<point name="P">(1,2)</point><sort>$P <number>1</number></sort>"#,
-            "point, number",
+            "<point>, <number>",
         ),
         (
             r#"<sort type="number">3 <text>b</text></sort>"#,
-            "number, text",
+            "<number>, <text>",
         ),
     ] {
         let (code, message) = load_error(src);

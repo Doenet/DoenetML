@@ -164,6 +164,14 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
         &["matchPartial", "splitSymbols", "parseScientificNotation"],
     ),
     ("when", &["matchPartial"]),
+    // The references a one-input operator over math reads as function
+    // symbols in its text, as a `<math>` does (`over_math::reading`).
+    ("abs", &["referencesAreFunctionSymbols"]),
+    ("sign", &["referencesAreFunctionSymbols"]),
+    ("floor", &["referencesAreFunctionSymbols"]),
+    ("ceil", &["referencesAreFunctionSymbols"]),
+    ("round", &["referencesAreFunctionSymbols"]),
+    ("setSmallToZero", &["referencesAreFunctionSymbols"]),
     // A conditional's one case written on itself (`condition`), its
     // feedback form's too (outline/choice.rs, #3765).
     ("conditionalContent", &["condition"]),
@@ -171,6 +179,8 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ("case", &["condition"]),
     // What a collect gathers, read where it settles (`CollectsByAttr`).
     ("collect", &["componentType"]),
+    // What a repeat iterates over (outline/repeat_items.rs).
+    ("repeat", &["for"]),
     (
         "aside",
         &[

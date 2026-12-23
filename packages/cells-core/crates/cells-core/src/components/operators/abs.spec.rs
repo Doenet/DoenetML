@@ -126,4 +126,16 @@ spec! {
         expect { "at.value" = "|x + x|" }
         diagnostics ["cells-bad-keyword"]
     }
+
+    // The references its `referencesAreFunctionSymbols` names are
+    // function symbols in its text, as in a `<math>`'s; a one-input
+    // operator over math reads them so, as the current core's.
+    case "it reads the references it names as function symbols" {
+        doenet r#"<math name="g">x^2</math>
+                  <abs name="a" referencesAreFunctionSymbols="$g">$g(-3)</abs><abs name="b">$g(-3)</abs>
+                  <setSmallToZero name="r" referencesAreFunctionSymbols="$g">$g(-3)</setSmallToZero>
+                  <floor name="f" referencesAreFunctionSymbols="$g"><math>2.5</math></floor>
+                  <text name="p">$a.text; $b.text; $r.text; $f.text</text>"#;
+        expect { "p.value" = "|x²(-3)|; |x² (-3)|; x²(-3); 2" }
+    }
 }

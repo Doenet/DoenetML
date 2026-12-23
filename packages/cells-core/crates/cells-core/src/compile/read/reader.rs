@@ -60,6 +60,9 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) labeled_for: Option<crate::fx::HashSet<String>>,
     /// The math text of expressions that may be symbolic.
     pub(in crate::compile) sym_text: HashMap<ExprId, SymText>,
+    /// The expressions written as a point's coordinates: one that is no
+    /// number is the symbolic number that shows it (#3441).
+    pub(in crate::compile) coord_exprs: crate::fx::HashSet<ExprId>,
     /// Text the build needs that is not a DAST string, appended after the
     /// DAST's table (`intern_literal`).
     pub(in crate::compile) extra_strings: Vec<String>,
@@ -78,6 +81,10 @@ pub(in crate::compile) struct Arenas {
     /// where the author asked for 1 or 0 (VALUES-1.4). Elsewhere it is a type mix
     /// (ADR 0064, decision 4).
     pub(in crate::compile) booleans_in_math: bool,
+    /// Whether the math being planned is a copied award's `<when>`, read
+    /// under the copy (ADR 0130): a plain `<math>` written in it is its
+    /// content there, so its references are the copy's answer's.
+    pub(in crate::compile) copied_when: bool,
     /// Whether a spreadsheet's whole row, column, range or grid may be
     /// named, ending the reference at its grid: only where a copy reads
     /// it as cells (`<cellBlock extend="$s.rangeA1B2"/>`, ADR 0134).
@@ -210,6 +217,23 @@ impl<'a> SourceReader<'a> {
             .value_responses
             .get(&(t, e))
             .map_or(&[], Vec::as_slice)
+    }
+
+    /// The references to the entries response `r` of template `t` records,
+    /// for a list of texts marked isResponse (#3668).
+    pub(in crate::compile) fn entry_response(
+        &self,
+        t: TemplateId,
+        r: ElemId,
+    ) -> Option<&'a [RefId]> {
+        self.settled.entry_responses.get(&(t, r)).map(Vec::as_slice)
+    }
+
+    /// Whether reference `m`, which an award's `referencesAreResponses`
+    /// names, is one a `<list>` in its when holds alone, so the list is
+    /// its response (#3668).
+    pub(in crate::compile) fn response_as_list(&self, m: NodeId) -> bool {
+        self.settled.responses_as_lists.contains(&m)
     }
 
     /// The `<repeat>`s written in a `<considerAsResponses>` of answer `e`

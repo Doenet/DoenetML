@@ -63,4 +63,13 @@ spec! {
                   <text name="t"><round numDecimals="3">3.14159</round> <round numDecimals="4">$n</round></text>"#;
         expect { "t.value" = "3.142 1.2346" }
     }
+
+    // An attribute that takes one number, written empty, is read as not
+    // written, with a warning at it (DIAGNOSTICS-2.8, #3250).
+    case "an empty numDecimals is read as not written, with a warning" {
+        doenet r#"<round name="a" numDecimals="">3.14159</round>
+                  <round name="b" numDecimals=" ">2.5</round>"#;
+        expect { "a.value" = 3, "b.value" = 3 }
+        diagnostics ["doenet-e0072", "doenet-e0072"]
+    }
 }
