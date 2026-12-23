@@ -2312,14 +2312,14 @@ mod arity {
                     SymKind::SheetEvaluated => 115,
                     SymKind::ListAsTuple => 114,
                     SymKind::ListOfProducts { .. } => 117,
-                    SymKind::Normalize { .. } => 118,
+                    SymKind::Normalize { .. } => 119,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 147;
+    const N_TAGS: usize = 148;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
