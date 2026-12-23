@@ -6,15 +6,15 @@
         "deferred_properties": 268,
         "missing_by_kind": {
             "attribute echo": 95,
-            "computed": 629,
+            "computed": 620,
             "meta": 60,
             "style": 29
         },
-        "missing_properties": 813,
+        "missing_properties": 804,
         "probed_tags": 268,
         "properties": 6151,
-        "property_errors": 15,
-        "refused_attributes": 879,
+        "property_errors": 18,
+        "refused_attributes": 876,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -734,7 +734,7 @@
             "attributes": 7,
             "missing": {},
             "properties": 7,
-            "refused": ["disabled"]
+            "refused": []
         },
         "considerAsResponses": {
             "attributes": 6,
@@ -2624,13 +2624,13 @@
             "attributes": 9,
             "missing": {},
             "properties": 7,
-            "refused": ["disabled"]
+            "refused": []
         },
         "repeatForSequence": {
             "attributes": 15,
             "missing": {},
             "properties": 7,
-            "refused": ["disabled"]
+            "refused": []
         },
         "rightHandSide": {
             "attributes": 28,
@@ -2945,20 +2945,16 @@
             "attributes": 16,
             "missing": {
                 "attribute echo": ["hiddenColumns", "hiddenRows"],
-                "computed": [
-                    "evaluatedCells",
-                    "evaluatedRows",
-                    "evaluatedColumns",
-                    "pointsInCells",
-                    "pointsInRows",
-                    "pointsInColumns"
-                ]
+                "computed": ["pointsInCells", "pointsInRows", "pointsInColumns"]
             },
             "properties": 28,
             "property_errors": [
                 "cells: cells-unsupported",
                 "rows: cells-unsupported",
-                "columns: cells-unsupported"
+                "columns: cells-unsupported",
+                "evaluatedCells: cells-unsupported",
+                "evaluatedRows: cells-unsupported",
+                "evaluatedColumns: cells-unsupported"
             ],
             "refused": []
         },
@@ -3207,7 +3203,6 @@
         "text": {
             "attributes": 12,
             "missing": {
-                "computed": ["words", "characters", "list"],
                 "meta": ["draggable"]
             },
             "properties": 25,
@@ -3216,14 +3211,7 @@
         "textInput": {
             "attributes": 17,
             "missing": {
-                "computed": [
-                    "shortDescription",
-                    "focused",
-                    "anchor",
-                    "words",
-                    "characters",
-                    "list"
-                ],
+                "computed": ["shortDescription", "focused", "anchor"],
                 "meta": ["draggable"]
             },
             "properties": 30,

@@ -1470,6 +1470,11 @@ pub struct Flags {
     /// vectors, `hiddenControls`), not a setting that hides nothing (a
     /// point's constraint, ADR 0133).
     pub owner_reads_hide: bool,
+    /// What it makes reads its `disabled`, as what is in a container
+    /// reads the container's (INHERITANCE-1.4): a repeat's iterations, a
+    /// conditional content's case, as the current core's replacements
+    /// read their composite's. It has `disabled` (ADR 0122).
+    pub passes_disabled: bool,
     /// Cannot be extended: an `extend` of one is refused. A choice's interface
     /// names are referenced instead.
     pub not_extendable: bool,

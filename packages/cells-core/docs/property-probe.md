@@ -7,14 +7,14 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   268 |  269 |       |
-| properties missing                                  |   813 | 6151 |   13% |
+| properties missing                                  |   804 | 6151 |   13% |
 | … attribute echo                                    |    95 |      |       |
-| … computed                                          |   629 |      |       |
+| … computed                                          |   620 |      |       |
 | … meta                                              |    60 |      |       |
 | … style                                             |    29 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   268 |      |       |
-| attributes refused                                  |   879 | 4847 |   18% |
-| property references failing otherwise               |    15 |      |       |
+| attributes refused                                  |   876 | 4847 |   18% |
+| property references failing otherwise               |    18 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
 Properties counted on the tags that take a name. 10 tags refuse `name`, so none of their 106 properties can be referenced: `attractTo`, `attractToConstraint`, `attractToGrid`, `bezierControls`, `constrainTo`, `constrainToGraph`, `constrainToGrid`, `constrainToInterior`, `constraintUnion`, `controlVectors`. Their attributes are probed unnamed.
@@ -80,7 +80,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `collect`                        |           0/6 |    0 |     0 |    0 |        0 |           0/3 |
 | `column`                         |          4/12 |    0 |     0 |    4 |        0 |          0/11 |
 | `conclusion`                     |          1/19 |    0 |     0 |    0 |        1 |          0/15 |
-| `conditionalContent`             |           0/7 |    0 |     0 |    0 |        0 |           1/7 |
+| `conditionalContent`             |           0/7 |    0 |     0 |    0 |        0 |           0/7 |
 | `considerAsResponses`            |           0/7 |    0 |     0 |    0 |        0 |           1/6 |
 | `constrainTo`                    |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `constrainToGraph`               |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
@@ -225,8 +225,8 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `regionBetweenCurves`            |          0/16 |    0 |     0 |    0 |        0 |          1/15 |
 | `regionHalfPlane`                |          0/15 |    0 |     0 |    0 |        0 |          3/13 |
 | `regularPolygon`                 |          2/45 |    0 |     0 |    0 |        2 |         13/47 |
-| `repeat`                         |           0/7 |    0 |     0 |    0 |        0 |           1/9 |
-| `repeatForSequence`              |           0/7 |    0 |     0 |    0 |        0 |          1/15 |
+| `repeat`                         |           0/7 |    0 |     0 |    0 |        0 |           0/9 |
+| `repeatForSequence`              |           0/7 |    0 |     0 |    0 |        0 |          0/15 |
 | `rightHandSide`                  |         12/50 |    1 |     0 |    2 |        9 |          1/28 |
 | `round`                          |          8/52 |    1 |     0 |    2 |        5 |          8/30 |
 | `row`                            |          0/13 |    0 |     0 |    0 |        0 |          0/12 |
@@ -258,7 +258,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `sortIndices`                    |          0/13 |    0 |     0 |    0 |        0 |          1/16 |
 | `span`                           |          1/19 |    0 |     0 |    0 |        1 |          0/15 |
 | `split`                          |           0/3 |    0 |     0 |    0 |        0 |           1/9 |
-| `spreadsheet`                    |          8/28 |    0 |     0 |    2 |        6 |          0/16 |
+| `spreadsheet`                    |          5/28 |    0 |     0 |    2 |        3 |          0/16 |
 | `sq`                             |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
 | `stack`                          |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
 | `standardDeviation`              |          6/53 |    1 |     0 |    2 |        3 |         10/31 |
@@ -281,8 +281,8 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `tally`                          |          1/14 |    0 |     0 |    0 |        1 |          1/14 |
 | `task`                           |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
 | `term`                           |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
-| `text`                           |          4/25 |    1 |     0 |    0 |        3 |          1/12 |
-| `textInput`                      |          7/30 |    1 |     0 |    0 |        6 |          3/17 |
+| `text`                           |          1/25 |    1 |     0 |    0 |        0 |          1/12 |
+| `textInput`                      |          4/30 |    1 |     0 |    0 |        3 |          3/17 |
 | `theorem`                        |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
 | `title`                          |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
 | `triangle`                       |          0/40 |    0 |     0 |    0 |        0 |          4/38 |

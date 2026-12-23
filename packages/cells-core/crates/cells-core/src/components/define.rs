@@ -521,6 +521,7 @@ pub(super) const fn definition(
             internal: false,
             owned: false,
             owner_reads_hide: false,
+            passes_disabled: false,
             not_extendable: false,
             located: false,
             style_scope: false,
@@ -612,7 +613,7 @@ impl ComponentDef {
     /// Whether its table ends with `disabled` (ADR 0122): what a reader
     /// works, and a container, which passes it on.
     pub(super) const fn has_disabled(&self) -> bool {
-        self.flags.worked || self.flags.container
+        self.flags.worked || self.flags.container || self.flags.passes_disabled
     }
     pub(super) const fn symbolic(mut self) -> Self {
         self.flags.symbolic = true;
@@ -843,6 +844,10 @@ impl ComponentDef {
     }
     pub(super) const fn style_scope(mut self) -> Self {
         self.flags.style_scope = true;
+        self
+    }
+    pub(super) const fn passes_disabled(mut self) -> Self {
+        self.flags.passes_disabled = true;
         self
     }
     pub(super) const fn owner_reads_hide(mut self) -> Self {

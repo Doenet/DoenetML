@@ -161,3 +161,22 @@ fn a_constraint_takes_hide_and_hides_nothing() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(text(&doc, "p"), "false 1");
 }
+
+/// `disabled` written on a repeat or a conditional content reaches what
+/// it makes, as a container's does (INHERITANCE-1.4): the current core's
+/// replacements read their composite's.
+#[test]
+fn disabled_on_a_repeat_or_conditional_content_reaches_what_it_makes() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>B</label></booleanInput>
+           <repeatForSequence name="r" from="1" to="2" valueName="v" disabled="$b"><mathInput name="mi"><label>M</label></mathInput><math name="y">$v</math></repeatForSequence>
+           <conditionalContent name="cc" disabled><case condition="true"><mathInput name="ci"><label>C</label></mathInput><math name="z">x</math></case></conditionalContent>
+           <p name="out">$r[1].mi.disabled $r[2].y.disabled $ci.disabled $z.disabled</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "out"), "false false true true");
+    let r = req(&doc, "b", "value", 1.0);
+    doc.request(&[r]);
+    assert_eq!(text(&doc, "out"), "true true true true");
+}
