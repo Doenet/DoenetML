@@ -5289,13 +5289,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a repeat inside a <when> is refused, so the answer is an error box (numSubmittedResponses: #2991)"
+        reason: "each iteration is a response, but the when compares the iterations' submitted values, whose `$mi` evaluates blank, so the credit is 0"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
             - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error doenet-w0104 at "$v"'
 ```
 
 ```yaml case
