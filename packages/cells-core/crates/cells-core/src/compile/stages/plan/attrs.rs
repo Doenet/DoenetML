@@ -277,9 +277,7 @@ impl<'a> Planning<'a> {
                 (
                     None,
                     PropFrom::Anchor { .. } | PropFrom::Display | PropFrom::Hold | PropFrom::Style,
-                ) => {
-                    Source::absent()
-                }
+                ) => Source::absent(),
                 // A table's list is its own props' points.
                 (None, PropFrom::ListLen) => match component_type.list().map(|l| &l.points) {
                     Some(ListPoints::Table(points)) => Source::constant(points.len() as f64),

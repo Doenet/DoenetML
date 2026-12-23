@@ -94,7 +94,9 @@ impl<'a> Planning<'a> {
         mut depth: u32,
     ) -> Result<Found> {
         while let Some((kt, ke, krow)) = k {
-            let next = self.style_referent(kt, ke).filter(|_| depth + 1 < MAX_REFERENTS);
+            let next = self
+                .style_referent(kt, ke)
+                .filter(|_| depth + 1 < MAX_REFERENTS);
             let node = krow.attr_node(self.rd.dast, "styleNumber");
             let attr = (node != NodeId::NONE)
                 .then(|| self.rd.dast.attr(node, "styleNumber"))
@@ -109,9 +111,14 @@ impl<'a> Planning<'a> {
                     Some(Found::Const(v)) => return Ok(Found::Const(v)),
                     Some(Found::Live(source, _)) => {
                         let beyond = if graphical {
-                            Some(Box::new(
-                                self.style_walk_at(t, e, hops, graphical, next, depth + 1)?,
-                            ))
+                            Some(Box::new(self.style_walk_at(
+                                t,
+                                e,
+                                hops,
+                                graphical,
+                                next,
+                                depth + 1,
+                            )?))
                         } else {
                             None
                         };
@@ -183,7 +190,9 @@ impl<'a> Planning<'a> {
         }
         let nodes = self.rd.dast.attr_children(attr);
         if hops == 0 {
-            let source = self.rd.plan_scalar(&mut self.ar, t, row.name_scope, nodes)?;
+            let source = self
+                .rd
+                .plan_scalar(&mut self.ar, t, row.name_scope, nodes)?;
             return Ok(Some(Found::Live(source, None)));
         }
         let Some(m) = self.rd.single_macro(attr) else {

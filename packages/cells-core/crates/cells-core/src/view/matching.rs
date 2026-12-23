@@ -15,18 +15,19 @@ use super::inputs::presentation;
 use super::read::{Reader, flag, hidden_by_hide, is_tag, prop_cell};
 
 /// The premises and the responses of matching `c`, each in the order
-/// written: its own and its `<match>`es', as its planner reaches them.
+/// written: its own and its `<match>`es', as its planner reaches them; a
+/// card sort's cards, through its `<pile>`s, are its premises.
 fn written(doc: &Document, c: CompIdx) -> (Vec<CompIdx>, Vec<CompIdx>) {
     fn walk(doc: &Document, c: CompIdx, premises: &mut Vec<CompIdx>, responses: &mut Vec<CompIdx>) {
         for child in doc.children(c) {
             let Child::Component(k) = child else {
                 continue;
             };
-            if is_tag(doc, k, "premise") {
+            if is_tag(doc, k, "premise") || is_tag(doc, k, "card") {
                 premises.push(k);
             } else if is_tag(doc, k, "matchResponse") {
                 responses.push(k);
-            } else if is_tag(doc, k, "match") {
+            } else if is_tag(doc, k, "match") || is_tag(doc, k, "pile") {
                 walk(doc, k, premises, responses);
             }
         }
@@ -172,27 +173,70 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Each premise's matches, a mask of the responses by place written
     // (bit `k` for response `k + 1`), as response slots.
     let masks = sequence(r, c, "matchState");
-    let matched: Vec<Vec<usize>> = s
-        .premise_written
-        .iter()
-        .map(|&p| {
-            let mask = masks.get(p).copied().unwrap_or(0.0);
-            let mask = if mask.is_finite() && mask >= 0.0 {
-                mask as u64
-            } else {
-                0
-            };
-            let mut slots: Vec<usize> = s
-                .response_slot_of
-                .iter()
-                .enumerate()
-                .filter(|&(k, _)| k < 64 && mask & (1 << k) != 0)
-                .map(|(_, &slot)| slot)
-                .collect();
-            slots.sort_unstable();
-            slots
-        })
-        .collect();
+    let open_sort = is_tag(r.doc, c, "cardSort");
+    let matched: Vec<Vec<usize>> = if open_sort {
+        // A card sort's card is matched to its pile, by number, when it
+        // is shown and in one.
+        s.premise_written
+            .iter()
+            .zip(&premise_indices)
+            .map(|(&p, &index)| {
+                let pile = masks.get(p).copied().unwrap_or(0.0);
+                if index >= 0 && pile.fract() == 0.0 && pile >= 1.0 {
+                    vec![pile as usize]
+                } else {
+                    Vec::new()
+                }
+            })
+            .collect()
+    } else {
+        s.premise_written
+            .iter()
+            .map(|&p| {
+                let mask = masks.get(p).copied().unwrap_or(0.0);
+                let mask = if mask.is_finite() && mask >= 0.0 {
+                    mask as u64
+                } else {
+                    0
+                };
+                let mut slots: Vec<usize> = s
+                    .response_slot_of
+                    .iter()
+                    .enumerate()
+                    .filter(|&(k, _)| k < 64 && mask & (1 << k) != 0)
+                    .map(|(_, &slot)| slot)
+                    .collect();
+                slots.sort_unstable();
+                slots
+            })
+            .collect()
+    };
+    if open_sort {
+        // The student's piles, in pile-number order, each with the slots
+        // of its cards in the order shown.
+        let mut piles: Vec<(usize, Vec<usize>)> = Vec::new();
+        for (slot, list) in matched.iter().enumerate() {
+            for &pile in list {
+                match piles.iter_mut().find(|(p, _)| *p == pile) {
+                    Some((_, slots)) => slots.push(slot + 1),
+                    None => piles.push((pile, vec![slot + 1])),
+                }
+            }
+        }
+        piles.sort_by_key(|(p, _)| *p);
+        let piles: Vec<Value> = piles
+            .into_iter()
+            .map(|(pile, slots)| serde_json::json!({ "pile": pile, "cardSlots": slots }))
+            .collect();
+        out.insert("openSort".into(), true.into());
+        out.insert("piles".into(), piles.into());
+        let hint = if r.bool(c, "showNumPiles") {
+            r.num(c, "numKeyPiles").into()
+        } else {
+            Value::Null
+        };
+        out.insert("numPilesHint".into(), hint);
+    }
 
     let num = |r: &mut Reader<'_>, name: &str| -> f64 {
         if prop_cell(r.doc, c, name).is_none() {
@@ -212,10 +256,8 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out.insert("premiseSlotTexts".into(), premise_texts.into());
     out.insert("responseSlotTexts".into(), response_texts.into());
     out.insert("matchedResponseSlots".into(), matched.into());
-    out.insert(
-        "allowMultipleMatches".into(),
-        r.bool(c, "allowMultipleMatches").into(),
-    );
+    let multiple = !open_sort && r.bool(c, "allowMultipleMatches");
+    out.insert("allowMultipleMatches".into(), multiple.into());
     out.insert("premisesLabel".into(), r.text(c, "premisesLabel").into());
     out.insert("responsesLabel".into(), r.text(c, "responsesLabel").into());
     out.insert("justSubmitted".into(), r.bool(c, "justSubmitted").into());
