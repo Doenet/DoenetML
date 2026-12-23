@@ -789,7 +789,8 @@ expectedFailures:
 
 **Statement.** A math input's value, `$mi` or `$mi.value`, is what the reader last entered (Enter,
 or leaving the input), or what it is bound to (INTERACTION-1.1); `immediateValue` is what is typed
-now, entered or not, and is the value again once it is entered or the value changes. A bound input
+now, entered or not, and is the value again once it is entered; a change to the value from
+elsewhere replaces an edit not entered (INTERACTION-1.8). A bound input
 writes what is entered, not what is typed (INTERACTION-1.1), and an action triggered with the input
 (`triggerWith="$mi"`) runs on an entry, not on a keystroke (ACTIONS-1.1). An index reaches an entry of the value
 (`$mi[2]`, NAMES-1.3), and the value's properties are a math's (`numDimensions`, `x`, `y`,

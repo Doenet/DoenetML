@@ -531,9 +531,6 @@ The features of the case format a row may name, as `open: needs a format feature
   reader or by the core entering an edit for them, with the response.
 - `a reload with other flags`: a `reload` whose host gives other flags than the load's (a document
   made `readOnly` after the reader worked in it); a case's `flags` are the same at every load.
-- `a reload into an edited document`: a `reload` of the saved state into a document the author
-  edited since it was saved; a `load` step loads with nothing saved. What such a reload keeps is
-  SAVING's Tier 3 note, which no principle states.
 - `a drag of a <boolean> in a graph`: a drag of a `<boolean>` drawn in a graph, by its anchor,
   which the `drag` step doesn't take.
 

@@ -1073,7 +1073,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4433"
-        reason: "the copy starts from the source's prefill"
+        reason: "the copy starts from the source's prefill, with an empty box, and is empty after the reload"
         fails:
             - "after step 1 (editText): shows"
             - "after step 2 (reload): shows"
@@ -1392,5 +1392,5 @@ components keep their indices through a reload") checks today's core, not a prin
 **A reload into an edited document.** The core's keys are made so that saved state could survive an
 edit elsewhere in the document, but the viewer restores saved state only when the document is the
 one it was saved with, so today every edit discards saved state. Carrying state across edits that
-are safe for every student (cells-core ADR 0017) is a product decision not yet made; until then,
+are safe for every student (cells-core ADR 0017) is a product decision not yet made (#4528); until then,
 tests that state survives an edit check the core, not a principle.
