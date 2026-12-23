@@ -12,7 +12,7 @@
  * alone passes axe: the runner draws the prototype's editor for showEditor
  * (#2919).
  */
-import { knownFailure } from "./prototype";
+import { knownFailure, openInlineChoiceMenu } from "./prototype";
 describe(
     "Prototype accessibility basicTests Tests",
     { tags: ["@group5"] },
@@ -22,9 +22,6 @@ describe(
             cy.visit("");
             cy.injectAxe();
         });
-
-        const getOpenInlineChoiceMenu = () =>
-            cy.get('[id^="react-select-"][id$="-listbox"]:visible').last();
 
         it("Sections", () => {
             cy.window().then(async (win) => {
@@ -834,13 +831,13 @@ describe(
             });
 
             cy.get(`#ci1`).click();
-            getOpenInlineChoiceMenu().within(() => {
+            openInlineChoiceMenu().within(() => {
                 cy.contains("apple").click({ force: true });
             });
             cy.get(`#ci1`).click();
 
             // Hover over the banana option
-            getOpenInlineChoiceMenu()
+            openInlineChoiceMenu()
                 .contains("banana")
                 .parent()
                 .parent()
