@@ -1331,6 +1331,23 @@ impl<'a> PlanCtx<'_, 'a> {
         true
     }
 
+    /// The text child `k` of the element holds, white space collapsed as
+    /// shown, when it is text alone and it writes no `hide`: None when a
+    /// reference or an element is among its children.
+    pub(crate) fn child_literal_text(&self, k: ElemId) -> Option<String> {
+        let d = self.p.rd.dast;
+        let node = self.p.rd.owned_row(self.t, self.e, k).node;
+        if node == NodeId::NONE || d.attr_peek(node, "hide").is_some() {
+            return None;
+        }
+        let text: String = d
+            .children(node)
+            .iter()
+            .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+            .collect::<Option<String>>()?;
+        Some(text.split_whitespace().collect::<Vec<_>>().join(" "))
+    }
+
     /// The text of `nodes`, an attribute's children, when they are text
     /// alone (`domain="5"`, `domain=""`): None when a reference or an
     /// element is among them.

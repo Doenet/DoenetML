@@ -2285,7 +2285,9 @@ mod tests {
         // constraint, one per iteration (#3380).
         // `choice_runs`: the choices a choice input's `<shuffle>` or
         // `<sort>` orders, which the outline makes its own (#3694).
-        const PLAN_CTX_METHODS: usize = 125;
+        // `child_literal_text`: a card's text as written, for a card
+        // sort's warning that one text is in two piles (`doenet-w0248`).
+        const PLAN_CTX_METHODS: usize = 126;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
