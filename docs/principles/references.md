@@ -209,8 +209,8 @@ steps:
               - { level: info, marks: <point name="P" extend="$mi"/>, code: doenet-i0053 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a <point> from a <mathInput> whose value turns into no pair is drawn with NaN coordinates, with no info"
+        ref: "ADR 0126, #3163"
+        reason: "the info is the run time's, an accepted divergence: a diagnostic is the compile's alone (ADR 0126, decision 5; the maintainer's decision). The value is not covered by it: a <point> from a <mathInput> whose value turns into no pair is drawn with NaN coordinates (#3163)"
         fails:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<point name=\"P\" extend=\"$mi\"/>"'
