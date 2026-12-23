@@ -2289,6 +2289,7 @@ doenetML: |
     <mathInput name="mi"><label>Side <m>x</m></label></mathInput>
     <mathInput name="miS" labelPosition="start"><label>L</label></mathInput>
     <mathInput name="miE" labelPosition="End"><label>L</label></mathInput>
+    <mathInput name="mm"><label>Hello <math>a/b</math></label></mathInput>
     <p name="p">$mi.labelPosition $miS.labelPosition $miE.labelPosition</p>
 expect:
     showsOf:
@@ -2297,6 +2298,7 @@ expect:
         mi: { label: 'Side \(x\)', labelHasLatex: true, labelPosition: start }
         miS: { label: L, labelHasLatex: false, labelPosition: start }
         miE: { label: L, labelPosition: end }
+        mm: { label: 'Hello \(\frac{a}{b}\)', labelHasLatex: true, labelPosition: start }
 ```
 
 ```yaml case
