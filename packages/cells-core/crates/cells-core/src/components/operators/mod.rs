@@ -359,11 +359,15 @@ pub(crate) mod abs {
             padZeros: display,
             avoidScientificNotation: display,
             displayBlanks: display,
+            // Whether its value is compared in any order, as a `<math>`'s: as
+            // written, else a sole reference child's (ADR 0104).
+            unordered: display,
             ..anchor
         }
         attributes {
             // How its value is typeset, as a `<math>`'s.
             renderMode: Choice(&["inline", "display"]),
+            unordered: Flag(false),
             // How its text is read, as a `<math>`'s (ADR 0083, 0104).
             format: Text,
             splitSymbols: Bool(true),
@@ -436,12 +440,16 @@ pub(crate) mod set_small_to_zero {
             padZeros: display,
             avoidScientificNotation: display,
             displayBlanks: echo("true"),
+            // Whether its value is compared in any order, as a `<math>`'s: as
+            // written, else a sole reference child's (ADR 0104).
+            unordered: display,
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         attributes {
             // How its value is typeset, as a `<math>`'s.
             renderMode: Choice(&["inline", "display"]),
+            unordered: Flag(false),
             // How its text is read, as a `<math>`'s (ADR 0083, 0104).
             format: Text,
             splitSymbols: Bool(true),
@@ -506,6 +514,9 @@ pub(crate) mod wrap_number_periodic {
             lowerValue: attr(0.0),
             upperValue: attr(1.0),
             value: computed(OpSpec::Vec(VecOp::Wrap), [operand, lowerValue, upperValue]) { rendered },
+            // Its value as a math, read by its math shape's props, as the
+            // current core's (a math there, #2866).
+            asMath: computed(OpSpec::Sym(crate::program::SymKind::NumberAsMath { writes: false }), [value]) { private },
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
             simplify: echo_choice(crate::components::values::math::SIMPLIFY),
@@ -522,12 +533,16 @@ pub(crate) mod wrap_number_periodic {
             padZeros: display,
             avoidScientificNotation: display,
             displayBlanks: echo("true"),
+            // Whether its value is compared in any order, as a `<math>`'s: as
+            // written, else a sole reference child's (ADR 0104).
+            unordered: display,
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         attributes {
             // How its value is typeset, as a `<math>`'s.
             renderMode: Choice(&["inline", "display"]),
+            unordered: Flag(false),
         }
         children: Value,
         planner: Props,

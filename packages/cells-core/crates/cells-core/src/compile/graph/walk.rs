@@ -481,6 +481,53 @@ impl<'c> Stamp<'c> {
         t: TemplateId,
         expected: Option<usize>,
     ) -> (Vec<Option<GraphNode>>, Label) {
+        let Some(then) = self.c.plans.refs[p.index()].then else {
+            return self.value_targets(p, at, prop, label, t, expected);
+        };
+        // A math's text or LaTeX after its prop (#4417): the text of the
+        // one value the plan reaches, as a `<math>`'s with no display
+        // settings of its own.
+        let (nodes, label) = self.value_targets(p, at, prop, label, t, None);
+        let missing = self.missing();
+        let nan = self.constant(f64::NAN);
+        let (expr, node) = match nodes[..] {
+            [Some(one)] if one != missing => {
+                // Its expression where it is a math cell, else its number.
+                match self.value_type(one) {
+                    PortType::Math => (one, one),
+                    _ => (nan, one),
+                }
+            }
+            // A point's coordinates: the tuple of them.
+            [_, _, ..] if nodes.iter().all(|n| n.is_some()) => {
+                let xs: Vec<GraphNode> = nodes.iter().flatten().copied().collect();
+                let n = crate::limits::byte(xs.len());
+                let tuple = self.op(t, OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), xs);
+                (tuple, nan)
+            }
+            _ => return (vec![None], label),
+        };
+        let mut inputs = vec![expr, node];
+        inputs.extend([nan; 6]);
+        let spec = OpSpec::Sym(SymKind::MathText {
+            latex: then.latex,
+            number: false,
+        });
+        let s = self.op(t, spec, inputs);
+        self.label(s, node, &label);
+        (vec![Some(s)], Label::new())
+    }
+
+    /// `port_targets` before a text or LaTeX after the prop.
+    fn value_targets(
+        &mut self,
+        p: RefId,
+        at: At,
+        prop: Option<RefProp>,
+        label: Label,
+        t: TemplateId,
+        expected: Option<usize>,
+    ) -> (Vec<Option<GraphNode>>, Label) {
         // An echo (ADR 0124): what the element writes, else its referent's,
         // else the default, read here (ADR 0127).
         if let Some(RefProp { sel, .. }) = prop
