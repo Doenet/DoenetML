@@ -1277,6 +1277,19 @@ describe("points and items", () => {
         doc.dispose();
     });
 
+    it("reads a choice input's selection as the places selected, not its empty slots", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<choiceInput name="c" selectMultiple><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>`,
+        });
+        const c = idOf(doc, "c");
+        doc.request([{ component: c, prop: "selectedIndices", value: [1, 3] }]);
+        expect(
+            doc.readProperties(c, ["selectedIndices", "selectedValues"]),
+        ).toEqual({ selectedIndices: [1, 3], selectedValues: ["a", "c"] });
+        doc.dispose();
+    });
+
     it("holds a ray's other point where it is when one point moves", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
@@ -1341,6 +1354,24 @@ describe("verbs and credit", () => {
     // A matching's premise and response named by their places shown, the
     // core's `setMatch` by their places written (#3349). Where it renders,
     // the orders are computed when its renderer reads them.
+    it("lists a part scored as a whole among the answers, in place of the answers inside it", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<answer name="a">1</answer><pretzel name="pz">
+                <problem><statement><p>1+1?</p></statement><answer>2</answer></problem>
+                <problem><statement><p>1+2?</p></statement><answer>3</answer></problem>
+            </pretzel><answer name="b">2</answer>`,
+        });
+        expect(
+            doc.getAnswers().map((a) => [a.name, a.componentType ?? "answer"]),
+        ).toEqual([
+            ["a", "answer"],
+            ["pz", "pretzel"],
+            ["b", "answer"],
+        ]);
+        doc.dispose();
+    });
+
     it("sets and clears a matching's matches by the places the renderer names", () => {
         const source = (
             shuffle: boolean,

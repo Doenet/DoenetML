@@ -615,7 +615,12 @@ function runAction(
     // A container's check-work button (`sectionWideCheckWork`: a
     // `<section>`, `<p>`, `<li>`, `<document>`, ...), which submits every
     // answer in it (#3675); the API refuses a component that has none.
-    if (actionName === "submitAllAnswers") return doc.submit(c);
+    // The document's, with section-wide check work its button, and without
+    // one every answer in it, as the JavaScript core's.
+    if (actionName === "submitAllAnswers") {
+        const result = doc.submit(c);
+        return !result.ok && type === "document" ? doc.submit() : result;
+    }
     // A drag of what a graph draws at an anchor (a text, a math, a number, a
     // label, an input, a button), by whichever name its renderer calls it:
     // a write of its anchor, which the core refuses where it has none.

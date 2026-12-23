@@ -85,6 +85,11 @@ export function readProperty(
         if (Number.isNaN(v)) return core.symbolic_text(cell) ?? v;
         return v;
     };
+    // A choice input's selection holds a slot for each choice, the ones not
+    // selected missing: the selection is the slots that hold one.
+    if (name === "selectedIndices" || name === "selectedValues") {
+        return cells.map(one).filter((v) => v !== null);
+    }
     return cells.length === 1 &&
         !isArray &&
         !type.endsWith("List") &&

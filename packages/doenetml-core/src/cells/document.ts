@@ -1061,7 +1061,10 @@ export class CellsDocument implements DoenetDocument {
 
     getAnswers(): DocumentAnswer[] {
         const bridge = this._loaded();
-        const answers = bridge.answers();
+        // The scored parts: the answers, and a part scored as a whole (a
+        // `<pretzel>`, a `<matching>`, a `<cardSort>`) in place of the
+        // answers inside it, as the current core's.
+        const answers = bridge.scored();
         // Where each answer is, and its path, are the build's: kept until
         // a rebuild makes the answers anew, so a state report's read of
         // the answers' credit does not walk the source each time.
