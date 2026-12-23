@@ -2881,6 +2881,11 @@ impl<'a> Planning<'a> {
             match d.kind(n) {
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, k, n)?;
+                    // A reference that names nothing is an error at it,
+                    // reported where it is written; no response.
+                    if self.ar.refs[p.index()].names_nothing() {
+                        continue;
+                    }
                     let named = self.rd.input_named(&self.ar, t, p);
                     let input =
                         named.is_some_and(|(key, _)| responses.iter().any(|(k, _)| *k == key));

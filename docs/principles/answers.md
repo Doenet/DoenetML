@@ -4957,13 +4957,6 @@ expect:
     diagnostics:
         - { level: error, marks: $t.foo, code: doenet-e0106 }
         - { level: error, marks: $P.X, code: doenet-e0106 }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a text is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$t.'
 ```
 
 ```yaml case
