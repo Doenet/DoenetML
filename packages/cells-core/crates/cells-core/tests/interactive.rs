@@ -40,7 +40,8 @@ fn what_a_renderer_requests_is_interactive() {
         ("l", &["points"]),
         ("ls", &["points"]),
         ("s", &["points"]),
-        ("c", &["cx", "cy", "throughPoints"]),
+        // The graph controls' radius field requests the radius (CORE-REQUESTS row 30).
+        ("c", &["cx", "cy", "radius", "throughPoints"]),
         ("pg", &["vertices"]),
         ("n", &["value"]),
         ("b", &["value"]),
@@ -69,7 +70,6 @@ fn derived_props_are_not_interactive() {
     for (name, prop) in [
         ("l", "slope"),
         ("l", "basedOnDirection"),
-        ("c", "radius"),
         ("c", "area"),
         ("pg", "numVertices"),
         ("sl", "index"),
