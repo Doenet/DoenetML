@@ -15,7 +15,6 @@ chemistry/chemistryWordsLocale.test.ts
 chemistry/ion.test.ts
 chemistry/ionicCompound.test.ts
 chemistry/orbitalDiagram.test.ts
-conformance/collections.test.ts
 copying/container_copy_variants.test.ts
 copying/context_attributes.test.ts
 copying/copy_and_copy_with_state.test.ts
