@@ -264,6 +264,12 @@ impl SourceReader<'_> {
                 }
                 _ => p,
             };
+            // A group of one reference stands for what it names
+            // (LISTS-2.4): `<group name="g">$s</group>`, `$g` (#3668).
+            let p = self.group_of_one_ref(ar, t, p).unwrap_or(p);
+            // A repeat whose iterations each hold several is, in math, the
+            // list of their products (ADR 0136).
+            let products = self.read_products(ar, t, p);
             // A group of several is read as its content where it is read
             // (PLACEMENT-1.1): `2$s` of `<number>3</number> + <number>4</number>`
             // is `2 3 + 4`.
@@ -287,7 +293,7 @@ impl SourceReader<'_> {
             } else if one_value
                 && !ar.booleans_in_math
                 && self.dast.kind(m) == NodeKind::Macro
-                && self.names_a_list_value(ar, t, p)
+                && (products || self.names_a_list_value(ar, t, p))
                 && !placeholder_bracketed(toks, k)
             {
                 let display = self.dast.macro_display(m);
@@ -358,6 +364,34 @@ impl SourceReader<'_> {
             .then_some((gt, ge))
     }
 
+    /// The group reference `p`, planned from `t`, names, when it holds
+    /// text alone (`<group>1, 2</group>`): read where it is read as that
+    /// text (PLACEMENT-1.1, #3668).
+    pub(in crate::compile) fn group_of_text(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (gt, ge) = self.static_target(ar, t, p)?;
+        let el = &self.outlined(gt).elems[ge.index()];
+        if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
+            return None;
+        }
+        let mut text = false;
+        for c in &el.children {
+            match *c {
+                Child::Text(s) => text |= !self.dast.strings.get(s).trim().is_empty(),
+                _ => return None,
+            }
+        }
+        text.then_some((gt, ge))
+    }
+
     /// What reference `p`, planned from `t`, names, when it is a group of
     /// several written with text and elements alone, as math tokens: its
     /// text tokenized, each element a cell read through the group, and the
@@ -370,7 +404,9 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<(Vec<Token>, Vec<RefId>)> {
-        let (gt, ge) = self.group_of_several(ar, t, p)?;
+        let (gt, ge) = self
+            .group_of_several(ar, t, p)
+            .or_else(|| self.group_of_text(ar, t, p))?;
         let plan = ar.refs[p.index()].clone();
         let el = self.outlined(gt).elems[ge.index()].clone();
         let mut toks = Vec::new();
@@ -745,6 +781,14 @@ impl SourceReader<'_> {
             .iter()
             .any(|&m| self.dast.kind(m) == NodeKind::Element)
             || plans.iter().any(|p| ar.group_refs.contains(p))
+            // A reference read as text it inlines (a group of text, #3668):
+            // not one plan per reference written.
+            || plans.len()
+                != mt
+                    .macros
+                    .iter()
+                    .filter(|&&m| self.dast.kind(m) == NodeKind::Macro)
+                    .count()
         {
             if opts.is_some() {
                 return Err(Error::Unsupported(
@@ -1064,6 +1108,70 @@ impl SourceReader<'_> {
 impl SourceReader<'_> {
     /// Whether reference `p`, planned from template `t`, names a `<list>`
     /// written with nothing in it: no children, no `extend`.
+    /// What the group reference `p`, planned from `t`, names stands for
+    /// when it holds one reference and nothing else: that reference,
+    /// planned where it is written. Within one template only.
+    pub(in crate::compile) fn group_of_one_ref(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<RefId> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.hops != 0 {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        if plan.steps.len() != 1 {
+            return None;
+        }
+        let el = &self.outlined(t).elems[x.index()];
+        if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
+            return None;
+        }
+        let mut kids = el.children.iter().filter(|c| match c {
+            Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
+            _ => true,
+        });
+        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+            return None;
+        };
+        let node = self.outlined(t).ref_children[id.index()].node;
+        let q = self.plan_ref(ar, t, x, node).ok()?;
+        (ar.refs[q.index()].hops == 0).then_some(q)
+    }
+
+    /// Reference `p`, planned from `t`, naming a repeat bare whose
+    /// iterations each hold several components, made to read its
+    /// `products` (ADR 0136).
+    fn read_products(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some((rt, re)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        let el = &self.outlined(rt).elems[re.index()];
+        let Body::Repeat { template } = el.body else {
+            return false;
+        };
+        let several = self
+            .outlined(template)
+            .children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(_)))
+            .count()
+            > 1;
+        if several && let Some(prop) = RefProp::named(el.component_type, "products") {
+            ar.ref_mut(p).prop = Some(prop);
+            return true;
+        }
+        false
+    }
+
     /// References to entries 1 to `n` of the value list reference `p`,
     /// planned from `t`, names whole: none where it names no such list.
     fn list_entry_refs(

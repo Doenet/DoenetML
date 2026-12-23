@@ -5600,16 +5600,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [] [answer] ＿" } }
     - { do: typeMath, name: m2, value: "3", expect: { shows: "[true] [3] [answer] 3" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [answer] ＿" } }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "an input in a case that considerAsResponses names is recorded as a value, which currentResponses does not reach by its name"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.m2'
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -6470,13 +6460,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0104 at "$c.submittedResponses.mi'
             - 'unexpected warning doenet-w0104 at "$c.submittedResponses.ti'
             - "after step 2 (submit): shows"
-    cells:
-        ref: "#3015"
-        reason: "an extend of an answer is the same answer, as it should be; a copy of an answer is still refused (cells-banned)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"c\" copy=\"$ans\"><textInput name=\"ti\"/><'
-            - 'after step 1 (typeText): Error: "c.ti" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -6495,14 +6478,6 @@ expect:
 steps:
     - { do: typeMath, name: ans4.mi2, value: z, expect: { diagnostics: [{ level: error, marks: <answer extend="$ans"><award><when>true</when></award></answer> }] } }
     - { do: submit, name: ans4, expect: { showsOf: [{ name: p, shows: "z 1" }], diagnostics: [{ level: error, marks: <answer extend="$ans"><award><when>true</when></award></answer> }] } }
-expectedFailures:
-    cells:
-        ref: "#3015, #4590"
-        reason: "a copy of an answer writing an input of its own is cells-banned (#3015), and hide on an extend is e0083 (#4590)"
-        fails:
-            - 'after the load: unexpected error doenet-e0083 at "<answer name=\"e3\" extend=\"$ans\" hide/>"'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"ans4\" copy=\"$ans3\">'
-            - "after step 1 (typeMath): Error: \"ans4.mi2\" does not resolve"
 ```
 
 ```yaml case
@@ -6523,14 +6498,6 @@ expectedFailures:
         reason: "the copyWithState's submission is lost at the reload"
         fails:
             - "after step 4 (reload): shows"
-    cells:
-        ref: "#3015"
-        reason: "a copyWithState of an answer is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<answer name=\"ans2\" copyWithState=\"$ans\">'
-            - "after step 1 (submit): shows"
-            - 'after step 2 (typeText): Error: "ans2.ti" does not resolve: notFound'
 ```
 
 ## D. Credit and choices

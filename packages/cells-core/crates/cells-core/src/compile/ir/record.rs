@@ -777,6 +777,16 @@ impl Reader<'_> {
         }
         self.one_value_commas(node, self.outlined(t).elems[e.index()].component_type)?;
         let mut record = self.parse_node_record(ar, t, scope, node, planned_as)?;
+        // A list of a repeat written as its `extend` or `copy` alone: the
+        // reference is its content (names.md, #3015).
+        if self.settled().extend_as_content.contains(&(t, e))
+            && let Some(a) = self.dast.attr(node, "extend")
+        {
+            let kids = self.dast.attr_children(a);
+            let tag = self.dast.str(node);
+            record.children =
+                self.parse_children(ar, t, scope, kids, &planned_as.def().children, tag)?;
+        }
         if let Some(a) = given {
             let kids = self.dast.attr_children(a);
             let tag = self.dast.str(node);
@@ -1178,6 +1188,13 @@ impl Reader<'_> {
                 continue;
             }
             let member = self.parse_member(ar, t, scope, n, decl, None)?;
+            // A choice made with `extend` or `copyWithState` is an error at
+            // it, boxed before its input, and no choice of it (ANSWERS-2.2).
+            if member.component_type.plays(crate::components::Role::Choice)
+                && made_by_reference(d, n)
+            {
+                continue;
+            }
             let g = decl
                 .groups
                 .iter()
@@ -2024,6 +2041,16 @@ impl SourceReader<'_> {
         end(&mut frags, &mut piece, &mut pieces, commas && !filled);
         Ok(pieces)
     }
+}
+
+/// Whether element `node` is made with `extend` or `copyWithState`: an
+/// `<award>` or a `<choice>` so made records its owner's submissions, an
+/// error (ANSWERS-2.2).
+pub(in crate::compile) fn made_by_reference(d: &crate::dast::Dast, node: NodeId) -> bool {
+    d.attrs(node).any(|a| {
+        let name = d.attr_name(a);
+        name.eq_ignore_ascii_case("extend") || name.eq_ignore_ascii_case("copyWithState")
+    })
 }
 
 #[cfg(test)]

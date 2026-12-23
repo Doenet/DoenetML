@@ -129,7 +129,10 @@ impl Core {
     /// `@doenet/i18n` message id to the rendered message
     /// (`cells_core::words`); without it the document shows English.
     /// `show_correctness` and `show_feedback` are the host's flags, true
-    /// without them.
+    /// without them. `load_seed`, a seed of the load's own apart from the
+    /// variant's, is what a sampler without `variantDeterminesSeed` draws
+    /// from: the host gives a fresh one per new load (#3011); a reload's
+    /// state brings back the draws.
     #[wasm_bindgen(constructor)]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -144,6 +147,7 @@ impl Core {
         sites: Option<String>,
         show_correctness: Option<bool>,
         show_feedback: Option<bool>,
+        load_seed: Option<f64>,
     ) -> Result<Core, JsError> {
         // The reference sites (a core API `showReference`, ADR 0120): a JSON
         // array of `[reference, at]`, each a DAST macro node, `at` null for
@@ -177,6 +181,7 @@ impl Core {
                 sites,
                 show_correctness: show_correctness.unwrap_or(true),
                 show_feedback: show_feedback.unwrap_or(true),
+                load_seed: load_seed.map(|s| s as u64),
                 ..Default::default()
             },
         )

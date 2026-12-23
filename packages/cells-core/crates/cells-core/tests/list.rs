@@ -244,3 +244,21 @@ fn a_draw_of_one_is_one_value() {
     );
     assert_eq!(code, "doenet-e0070");
 }
+
+/// An index after a `<solveEquations>` names nothing, a warning naming
+/// `solutions` (LISTS-1.3, `doenet-w0182`); the solutions are reached by
+/// that name.
+#[test]
+fn an_index_after_a_solve_equations_names_nothing() {
+    let doc = load(
+        r#"<solveEquations name="s">x^2=1</solveEquations><p name="t">$s[1] $s.solutions[2]</p>"#,
+    )
+    .unwrap();
+    let warned: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0182")
+        .collect();
+    assert_eq!(warned.len(), 1, "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "t"), "＿ 1");
+}

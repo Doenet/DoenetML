@@ -141,6 +141,12 @@ async function flushMicrotasks() {
     await Promise.resolve();
 }
 
+/** The last `sendDiagnostics` call's argument. */
+function lastSent(sendDiagnostics: ReturnType<typeof vi.fn>): any {
+    const calls = sendDiagnostics.mock.calls;
+    return calls[calls.length - 1]![0];
+}
+
 /** Yield to a macrotask so every pending microtask chain has settled. */
 function settle() {
     return new Promise((resolve) => setTimeout(resolve, 0));
@@ -429,5 +435,107 @@ describe("addValidationSupport", () => {
             code: "doenet-e0009",
             data: { args: { tagName: "p" } },
         });
+    });
+
+    it("keeps the viewer's diagnostics that arrive before the document opens", async () => {
+        const { addValidationSupport } =
+            await import("../src/features/validate");
+
+        const uri = "file:///early-viewer-diagnostics.doenet";
+        const viewerDiagnostic = {
+            message: "Style definition 108 has insufficient contrast",
+            severity: 2,
+            code: "doenet-a0007",
+            range: {
+                start: { line: 0, character: 0 },
+                end: { line: 0, character: 16 },
+            },
+        };
+
+        const documentInfo = new Map();
+        const sendDiagnostics = vi.fn();
+        const connection = {
+            onDidChangeConfiguration: vi.fn(),
+            onRequest: vi.fn(),
+            sendDiagnostics,
+        };
+
+        addValidationSupport(connection as any, documentInfo as any);
+
+        const setAdditionalDiagnostics = connection.onRequest.mock.calls.find(
+            ([method]: any[]) => method === "doenet/setAdditionalDiagnostics",
+        )![1];
+
+        // The viewer reports before the editor's first didOpen.
+        setAdditionalDiagnostics({
+            uri,
+            additionalDiagnostics: [viewerDiagnostic],
+        });
+        await settle();
+
+        activeDocument = TextDocument.create(
+            uri,
+            "doenet",
+            1,
+            '<styleDefinition styleNumber="108" />',
+        );
+        onDidChangeContentHandler!({ document: activeDocument });
+        await settle();
+
+        const sent = lastSent(sendDiagnostics);
+        expect(sent.uri).toBe(uri);
+        expect(sent.diagnostics.map((d: any) => d.code)).toContain(
+            "doenet-a0007",
+        );
+
+        // An edit after the open clears them as before: they described the
+        // source the document opened with.
+        activeDocument = TextDocument.create(uri, "doenet", 2, "<p/>");
+        onDidChangeContentHandler!({ document: activeDocument });
+        await settle();
+        expect(
+            lastSent(sendDiagnostics).diagnostics.map((d: any) => d.code),
+        ).not.toContain("doenet-a0007");
+    });
+
+    it("drops the early diagnostics of a document that closes", async () => {
+        const { addValidationSupport } =
+            await import("../src/features/validate");
+
+        const uri = "file:///closed-early.doenet";
+        const documentInfo = new Map();
+        const sendDiagnostics = vi.fn();
+        const connection = {
+            onDidChangeConfiguration: vi.fn(),
+            onRequest: vi.fn(),
+            sendDiagnostics,
+        };
+        addValidationSupport(connection as any, documentInfo as any);
+        const setAdditionalDiagnostics = connection.onRequest.mock.calls.find(
+            ([method]: any[]) => method === "doenet/setAdditionalDiagnostics",
+        )![1];
+
+        setAdditionalDiagnostics({
+            uri,
+            additionalDiagnostics: [
+                {
+                    message: "stale",
+                    severity: 2,
+                    code: "doenet-a0007",
+                    range: {
+                        start: { line: 0, character: 0 },
+                        end: { line: 0, character: 1 },
+                    },
+                },
+            ],
+        });
+        activeDocument = TextDocument.create(uri, "doenet", 1, "<p/>");
+        onDidCloseHandler!({ document: activeDocument });
+
+        onDidChangeContentHandler!({ document: activeDocument });
+        await settle();
+        expect(
+            lastSent(sendDiagnostics).diagnostics.map((d: any) => d.code),
+        ).not.toContain("doenet-a0007");
     });
 });

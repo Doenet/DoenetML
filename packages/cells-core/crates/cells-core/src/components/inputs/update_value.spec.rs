@@ -315,4 +315,28 @@ spec! {
         act("uv", "updateValue")
         expect { "ci.selectedIndex" = 2 }
     }
+
+    // A repeat's index and a repeatForSequence's value are constants of
+    // the iteration: an action on one can never act, an error at load
+    // (#4120, INHERITANCE-2.3); an iteration's value a list entry gives
+    // takes the write, and a number written as `2+3` outside one is left
+    // to the click.
+    case "a repeat's index and a repeatForSequence's value can't be an action's target" {
+        doenet r#"<repeat for="a b" indexName="i" name="r"><p>$i</p></repeat><updateValue name="ui" target="$r[2].i" newValue="7"/>
+                  <p><repeatForSequence name="s" from="1" to="3" valueName="v"><number>$v</number></repeatForSequence></p><updateValue name="us" target="$s[2]" newValue="9"/>
+                  <list name="l" type="number">1 2 3</list><p><repeat name="q" for="$l" valueName="w"><number>$w + 10</number></repeat></p><updateValue name="ul" target="$q[2]" newValue="20"/>
+                  <number name="n">2+3</number><updateValue name="un" target="$n" newValue="7"/><number name="t">$l[2]</number>"#;
+        diagnostics["cells-action-never-acts", "cells-action-never-acts"]
+        act("ul", "updateValue")
+        expect { "t.value" = 10 }
+    }
+
+    // A target the DoenetML never shows, a conditionalContent whose
+    // conditions are all written false, can never act: an error at load
+    // (#4120, ACTIONS-1.6); one a value decides is no error.
+    case "a target never shown as written is an error at load" {
+        doenet r#"<conditionalContent name="cc"><case condition="false"><number>1</number></case></conditionalContent><updateValue name="uc" target="$cc" newValue="5"/>
+                  <booleanInput name="b"/><conditionalContent name="dd"><case condition="$b"><number>1</number></case></conditionalContent><updateValue name="ud" target="$dd" newValue="5"/>"#;
+        diagnostics["cells-action-never-acts"]
+    }
 }

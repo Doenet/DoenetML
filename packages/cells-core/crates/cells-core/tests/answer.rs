@@ -1003,6 +1003,50 @@ fn the_references_a_repeat_in_consider_as_responses_makes_are_responses() {
     assert_eq!(doc.rendered_text(p), "2 2 2 2");
 }
 
+/// A copy of an answer that writes an award of its own is an answer of
+/// its own: the source's input, cloned, beside its own award (ADR 0056).
+#[test]
+fn an_answer_copy_with_an_award_of_its_own_grades_its_cloned_input() {
+    let mut doc = load(
+        r#"<answer name="s"><textInput name="ti"/><award>hi</award></answer><answer name="a" copy="$s"><award>yo</award></answer><p name="p">$s.creditAchieved $a.creditAchieved</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let kinds: Vec<_> = inputs(&doc, "a")
+        .iter()
+        .map(|&c| doc.component_type(c).tag())
+        .collect();
+    assert_eq!(kinds, ["textInput"]);
+    let input = inputs(&doc, "a")[0];
+    let id = doc.typed_text("yo");
+    doc.act(input, "updateImmediateValue", &[id]);
+    doc.act(input, "updateValue", &[]);
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "0 1");
+}
+
+/// A copy of a list answer makes a list input too (ANSWERS-1.8).
+#[test]
+fn a_copy_of_a_list_answer_takes_a_list() {
+    let mut doc =
+        load(r#"<answer name="a">1, 2</answer><answer name="b" copy="$a"/><p name="p">$b.creditAchieved</p>"#)
+            .unwrap();
+    let input = inputs(&doc, "b")[0];
+    let h = doc.parse_math_for(input, "1, 2").unwrap();
+    doc.act(input, "updateImmediateValue", &[h]);
+    doc.act(input, "updateValue", &[]);
+    let b = doc.resolve_path("b").unwrap();
+    doc.submit(b);
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1");
+}
+
 /// A `<conditionalContent>` named by, or written in, a
 /// `<considerAsResponses>`, its cases one math each, is a math response of
 /// the case shown; cases of several types are an error at the conditional
@@ -1038,4 +1082,207 @@ fn a_conditional_in_consider_as_responses_is_a_response_of_the_case_shown() {
         .map(|d| d.code)
         .collect();
     assert_eq!(codes, ["doenet-e0082"]);
+}
+
+/// `$a.submittedResponse[k]` of an answer whose one response is a list of
+/// maths or numbers marked isResponse is that entry of the list, as an
+/// index into a math holding the list reads it (#3668).
+#[test]
+fn an_index_into_a_list_response_is_its_entry() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<mathInput name="mi1" prefill="x+y"/><mathInput name="mi2" prefill="z"/>
+        <answer matchPartial name="a"><award><when><list isResponse>$mi1 $mi2</list> = <list>x+y z</list></when></award></answer>
+        <answer matchPartial name="b"><award><when><list type="number" isResponse>$mi1 $mi2</list> = <list type="number">1 2</list></when></award></answer>
+        <p name="p">$a.submittedResponse[1] | $a.submittedResponse[2] | $a.numSubmittedResponses</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells") || d.code.starts_with("doenet-e")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "x + y | z | 1"
+    );
+}
+
+/// `hide` on an answer's extend, the same answer again, hides the extend
+/// alone (REFERENCES-1.9, #4590).
+#[test]
+fn hide_on_an_answer_extend_hides_it_alone() {
+    let doc = load(
+        r#"<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer name="e" extend="$a" hide/><answer name="f" extend="$a"/>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells") || d.code == "doenet-e0083"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let hidden: Vec<bool> = ["a", "e", "f"]
+        .iter()
+        .map(|n| doc.hidden_value(doc.resolve_path(n).unwrap()))
+        .collect();
+    assert_eq!(hidden, [false, true, false]);
+}
+
+/// A `<group>` in an answer holding only awards: its awards are the
+/// answer's, comparing with the input it adds or holds (#3709, #3668).
+#[test]
+fn the_awards_a_group_in_an_answer_holds_are_the_answers() {
+    for (src, typed) in [
+        (
+            r#"<answer name="a"><group><award><math>1</math></award></group></answer><p name="p">$a.creditAchieved</p>"#,
+            "1",
+        ),
+        (
+            r#"<answer name="a"><group><award>1, 2</award></group></answer><p name="p">$a.creditAchieved</p>"#,
+            "1, 2",
+        ),
+        (
+            r#"<answer name="a"><textInput/><group><award>hello</award></group></answer><p name="p">$a.creditAchieved</p>"#,
+            "hello",
+        ),
+    ] {
+        let mut doc = cells_core::testing::test_utils::load(src).unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells") || d.code.starts_with("doenet-e")),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        let a = doc.resolve_path("a").unwrap();
+        let input = doc.answer_inputs(a)[0];
+        if src.contains("textInput") {
+            let cell = doc.prop_cells(input, "value").unwrap()[0];
+            let value = doc.intern(typed);
+            doc.request(&[cells_core::Request { cell, value }]);
+        } else {
+            let h = doc.parse_math_for(input, typed).unwrap();
+            let cell = doc.prop_cells(input, "expr").unwrap()[0];
+            doc.request(&[cells_core::Request { cell, value: h }]);
+        }
+        doc.submit(a);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            "1",
+            "{src}"
+        );
+    }
+}
+
+/// An award holding a group of one collect of maths compares a list,
+/// and the input the answer makes takes one (#3668).
+#[test]
+fn an_award_of_a_group_of_a_collect_of_maths_is_a_list() {
+    let mut doc = load(
+        r#"<p name="p"><math>1</math><math>2</math></p><answer name="a"><award><group><group><collect componentType="math" from="$p"/></group></group></award></answer><p name="c">$a.creditAchieved</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let input = inputs(&doc, "a")[0];
+    let h = doc.parse_math_for(input, "1, 2").unwrap();
+    doc.act(input, "updateImmediateValue", &[h]);
+    doc.act(input, "updateValue", &[]);
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(doc.resolve_path("c").unwrap()), "1");
+}
+
+/// A select's pick of a list, and a group holding a reference to it, are
+/// lists as an answer's content: the input it makes takes one (#3668).
+#[test]
+fn a_pick_of_a_list_and_a_group_of_a_reference_to_it_are_lists() {
+    for content in ["$sl", "$g"] {
+        let mut doc = load(&format!(
+            r#"<setup><select name="sl"><option><list>1 2</list></option></select><group name="g">$sl</group></setup><answer name="a">{content}</answer><p name="c">$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let input = inputs(&doc, "a")[0];
+        let h = doc.parse_math_for(input, "1, 2").unwrap();
+        doc.act(input, "updateImmediateValue", &[h]);
+        doc.act(input, "updateValue", &[]);
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("c").unwrap()),
+            "1",
+            "{content}"
+        );
+    }
+}
+
+/// A reference in a `<considerAsResponses>` naming no property is an
+/// error at it, and the answer records its other responses (#3680).
+#[test]
+fn a_reference_in_error_in_consider_as_responses_leaves_the_others() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<text name="t">hi</text> <point name="P">(1,2)</point><answer name="a"><considerAsResponses>$t.foo $P.X $t</considerAsResponses><award><when>true</when></award></answer><p name="p">$a.currentResponses.t</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "hi");
+}
+
+/// An input in a case not shown that a `<considerAsResponses>` names is
+/// a field of the answer by its name, missing until the case shows
+/// (#3680).
+#[test]
+fn an_input_in_a_case_not_shown_is_a_field_missing_until_shown() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<booleanInput name="b"/><conditionalContent><case condition="$b"><mathInput name="m2"/></case></conditionalContent>
+        <answer name="a"><mathInput name="m1"/><considerAsResponses>$m2</considerAsResponses><award><when>$m1 = 1</when></award></answer>
+        <p name="p">$a.currentResponses.m2</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells") || d.code.starts_with("doenet-e")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "＿");
+    let cell = doc.cell("b", "value").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 1.0 }]);
+    common::type_into(&mut doc, "m2", "3");
+    assert_eq!(doc.rendered_text(p), "3");
+}
+
+/// A reference to an answer in a copy of a section, a clone with no node
+/// of its own, is typed as the answer it was copied from: the compile
+/// followed no node there, and failed (#3705).
+#[test]
+fn a_reference_to_an_answer_in_a_copied_section_is_typed_as_its_original() {
+    let doc = load(
+        r#"<setup><section name="sec"><answer name="s1"><mathInput name="q" prefill="4"/><award><when>$q = 4</when></award></answer></section></setup>
+           <section name="sec4" copy="$sec" />
+           <number name="ny">$sec4.s1.submittedResponse</number>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("sec4.s1").unwrap();
+    let mut doc = doc;
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(common::v(&doc, "ny", "value"), 4.0);
 }

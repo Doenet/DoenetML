@@ -5,7 +5,6 @@
  * failures, so the rest still runs.
  */
 import { toMathJaxString } from "../../../src/util/mathDisplay";
-import { knownFailure } from "./prototype";
 
 describe(
     "Prototype Collect, sort and shuffle rendering",
@@ -68,12 +67,8 @@ describe(
             cy.get("#ps").should("have.text", "Sorted: 1, 5, 7.");
         });
 
-        knownFailure(
-            "#2934",
-            "a bare copy of a collect is refused (CORE-REQUESTS row 97)",
-            "a copy of a collect draws the values collected, leaving out hidden ones",
-            () => {
-                let doenetML = `
+        it("a copy of a collect draws the values collected, leaving out hidden ones", () => {
+            let doenetML = `
     <booleanInput name="h" />
     <section name="s">
       <math>y</math>
@@ -84,56 +79,49 @@ describe(
     <p name="pcRef">Again: $c.</p>
     `;
 
-                cy.window().then(async (win) => {
-                    win.postMessage({ usePrototype: true, doenetML }, "*");
-                });
+            cy.window().then(async (win) => {
+                win.postMessage({ usePrototype: true, doenetML }, "*");
+            });
 
-                const maths = (values) =>
-                    values.map(toMathJaxString).join(", ");
+            const maths = (values) => values.map(toMathJaxString).join(", ");
 
-                cy.get("#pc").should(
-                    "have.text",
-                    `Collected: ${maths(["y", "z", "3.1"])}.`,
-                );
-                cy.get("#pcRef").should(
-                    "have.text",
-                    `Again: ${maths(["y", "z", "3.1"])}.`,
-                );
+            cy.get("#pc").should(
+                "have.text",
+                `Collected: ${maths(["y", "z", "3.1"])}.`,
+            );
+            cy.get("#pcRef").should(
+                "have.text",
+                `Again: ${maths(["y", "z", "3.1"])}.`,
+            );
 
-                cy.get("#h").click();
-                cy.get("#pcRef").should(
-                    "have.text",
-                    `Again: ${maths(["y", "3.1"])}.`,
-                );
-            },
-        );
+            cy.get("#h").click();
+            cy.get("#pcRef").should(
+                "have.text",
+                `Again: ${maths(["y", "3.1"])}.`,
+            );
+        });
 
-        knownFailure(
-            "#2934",
-            "a value written to a sorted entry doesn't reach its source (CORE-REQUESTS row 99)",
-            "a value written to a sorted entry goes to its source and is sorted again",
-            () => {
-                let doenetML = `
+        it("a value written to a sorted entry goes to its source and is sorted again", () => {
+            let doenetML = `
     <mathInput name="mi" prefill="4" />
     <p name="ps">Sorted: <sort name="srt">5 $mi 1</sort>.</p>
     <mathInput name="mi2" bindValueTo="$srt[3]" />
     `;
 
-                cy.window().then(async (win) => {
-                    win.postMessage({ usePrototype: true, doenetML }, "*");
-                });
+            cy.window().then(async (win) => {
+                win.postMessage({ usePrototype: true, doenetML }, "*");
+            });
 
-                cy.get("#ps").should("have.text", "Sorted: 1, 4, 5.");
-                // with $mi at 7 the third entry is $mi, so a write there goes to it
-                cy.get("#mi textarea").type("{end}{backspace}7{enter}", {
-                    force: true,
-                });
-                cy.get("#ps").should("have.text", "Sorted: 1, 5, 7.");
-                cy.get("#mi2 textarea").type("{end}{backspace}0{enter}", {
-                    force: true,
-                });
-                cy.get("#ps").should("have.text", "Sorted: 0, 1, 5.");
-            },
-        );
+            cy.get("#ps").should("have.text", "Sorted: 1, 4, 5.");
+            // with $mi at 7 the third entry is $mi, so a write there goes to it
+            cy.get("#mi textarea").type("{end}{backspace}7{enter}", {
+                force: true,
+            });
+            cy.get("#ps").should("have.text", "Sorted: 1, 5, 7.");
+            cy.get("#mi2 textarea").type("{end}{backspace}0{enter}", {
+                force: true,
+            });
+            cy.get("#ps").should("have.text", "Sorted: 0, 1, 5.");
+        });
     },
 );

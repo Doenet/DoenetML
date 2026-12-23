@@ -971,6 +971,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = engine.store(solutions).to_value();
         }
+        // The blank stays the blank.
+        SymKind::Normalize { post } => {
+            out[0] = match handle(v(0)) {
+                Some(h) => post.apply(engine, h).to_value(),
+                None => v(0),
+            };
+        }
         SymKind::Substitute { post } => {
             out[0] = match (handle(v(0)), handle(v(1)), handle(v(2))) {
                 (Some(h), Some(m), Some(r)) => {
@@ -983,6 +990,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::EntriesList => {
             out[0] = match shaped(engine, cells, inputs) {
                 Some(h) => crate::sym::math_ops::entries_list(engine, h).to_value(),
+                None => v(0),
+            };
+        }
+        SymKind::EntriesVector => {
+            out[0] = match shaped(engine, cells, inputs) {
+                Some(h) => crate::sym::math_ops::entries_vector(engine, h).to_value(),
                 None => v(0),
             };
         }
@@ -1213,7 +1226,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 _ => engine.list(&entries).to_value(),
             };
         }
-        SymKind::ListOfMath => {
+        SymKind::ListOfMath | SymKind::ListOfProducts { .. } => {
             let hs: Vec<Handle> = inputs
                 .chunks(2)
                 .map(|pair| {
@@ -1229,7 +1242,20 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     }
                 })
                 .collect();
-            out[0] = engine.list(&hs).to_value();
+            out[0] = match kind {
+                // Each `per` values one entry, their product (ADR 0136).
+                SymKind::ListOfProducts { per } if per > 0 => {
+                    let products: Vec<Handle> = hs
+                        .chunks(usize::from(per))
+                        .map(|chunk| {
+                            let l = engine.list(chunk);
+                            engine.reduce_entries(l, crate::program::Reduction::Product, false)
+                        })
+                        .collect();
+                    engine.list(&products).to_value()
+                }
+                _ => engine.list(&hs).to_value(),
+            };
         }
         SymKind::DerivativeBy => {
             out[0] = match (handle(v(0)), handle(v(1)).and_then(|h| engine.symbol(h))) {

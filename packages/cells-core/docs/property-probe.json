@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 87,
-            "computed": 605,
-            "meta": 61,
-            "style": 29
+            "computed": 513,
+            "meta": 56,
+            "style": 9
         },
-        "missing_properties": 782,
+        "missing_properties": 665,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 732,
+        "refused_attributes": 709,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -52,11 +52,9 @@
         },
         "activity": {
             "attributes": 34,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
-            "refused": ["isDistractor"]
+            "refused": []
         },
         "alert": {
             "attributes": 6,
@@ -211,10 +209,7 @@
         "aside": {
             "attribute_errors": ["asList: cells-unsupported"],
             "attributes": 34,
-            "missing": {
-                "computed": ["submitLabel", "ownNumber"],
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -362,7 +357,6 @@
             "attributes": 22,
             "missing": {
                 "computed": [
-                    "submitLabel",
                     "label",
                     "numSubmittedResponses",
                     "shortDescription"
@@ -373,17 +367,13 @@
         },
         "cascade": {
             "attributes": 16,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 11,
             "refused": []
         },
         "cascadeMessage": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 20,
             "refused": []
         },
@@ -440,12 +430,9 @@
                     "width",
                     "xLabel",
                     "yLabel",
-                    "aspectRatio",
-                    "barWidth",
                     "hasAuthorAnnotations",
                     "shortDescription",
                     "categories",
-                    "title",
                     "showLegend",
                     "xMin",
                     "xMax",
@@ -463,8 +450,6 @@
                 "size",
                 "bins",
                 "closed",
-                "aspectRatio",
-                "barWidth",
                 "layout",
                 "legend",
                 "legendPosition",
@@ -679,9 +664,7 @@
         },
         "conclusion": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
@@ -845,8 +828,7 @@
                     "numCurvatureChangePoints",
                     "curvatureChangePoints",
                     "f"
-                ],
-                "meta": ["draggable"]
+                ]
             },
             "properties": 47,
             "property_errors": [
@@ -855,7 +837,6 @@
             ],
             "refused": [
                 "disabled",
-                "draggable",
                 "numDiscretizationPoints",
                 "periodic",
                 "extrapolateBackward",
@@ -865,9 +846,7 @@
         },
         "definition": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -928,9 +907,7 @@
         },
         "div": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
@@ -950,23 +927,7 @@
             "attributes": 28,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "numDimensions",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 50,
@@ -1039,8 +1000,7 @@
                     "numCurvatureChangePoints",
                     "curvatureChangePoints",
                     "f"
-                ],
-                "meta": ["draggable"]
+                ]
             },
             "properties": 49,
             "property_errors": [
@@ -1049,7 +1009,6 @@
             ],
             "refused": [
                 "disabled",
-                "draggable",
                 "numDiscretizationPoints",
                 "periodic",
                 "extrapolateBackward",
@@ -1060,11 +1019,10 @@
         "equilibriumLine": {
             "attributes": 26,
             "missing": {
-                "computed": ["variables", "latex", "text"],
-                "meta": ["draggable"]
+                "computed": ["variables", "latex", "text"]
             },
             "properties": 38,
-            "refused": ["disabled", "draggable"]
+            "refused": ["disabled"]
         },
         "equilibriumPoint": {
             "attributes": 30,
@@ -1129,25 +1087,19 @@
         },
         "example": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
         "exercise": {
             "attributes": 34,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
-            "refused": ["isDistractor"]
+            "refused": []
         },
         "exercises": {
             "attributes": 34,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -1204,9 +1156,7 @@
         },
         "figure": {
             "attributes": 8,
-            "missing": {
-                "computed": ["caption"]
-            },
+            "missing": {},
             "properties": 10,
             "refused": []
         },
@@ -1229,9 +1179,7 @@
         },
         "footnote": {
             "attributes": 6,
-            "missing": {
-                "computed": ["footnoteTag"]
-            },
+            "missing": {},
             "properties": 9,
             "refused": []
         },
@@ -1347,21 +1295,7 @@
             "attributes": 22,
             "missing": {},
             "properties": 21,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled", "numSignErrorsMatched"]
         },
         "hint": {
             "attributes": 6,
@@ -1455,26 +1389,7 @@
             "attributes": 27,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "createIntervals",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 50,
@@ -1482,9 +1397,7 @@
         },
         "introduction": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
@@ -1537,20 +1450,7 @@
         "latex": {
             "attributes": 11,
             "missing": {
-                "computed": [
-                    "anchor",
-                    "value",
-                    "text",
-                    "math",
-                    "number",
-                    "numWords",
-                    "words",
-                    "numCharacters",
-                    "characters",
-                    "numListItems",
-                    "list",
-                    "latex"
-                ],
+                "computed": ["anchor", "words", "characters", "list"],
                 "meta": ["draggable"]
             },
             "properties": 26,
@@ -1587,20 +1487,17 @@
         },
         "li": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 20,
             "refused": []
         },
         "line": {
             "attributes": 25,
             "missing": {
-                "computed": ["variables", "latex", "text"],
-                "meta": ["draggable"]
+                "computed": ["variables", "latex", "text"]
             },
             "properties": 36,
-            "refused": ["disabled", "draggable"]
+            "refused": ["disabled"]
         },
         "lineSegment": {
             "attributes": 28,
@@ -1683,7 +1580,6 @@
             "attributes": 22,
             "missing": {
                 "computed": [
-                    "submitLabel",
                     "label",
                     "numSubmittedResponses",
                     "shortDescription"
@@ -1722,22 +1618,7 @@
             "attributes": 31,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
-                    "vector",
-                    "list",
-                    "x",
-                    "y",
-                    "z",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector", "x", "y", "z"],
                 "meta": ["draggable"]
             },
             "properties": 50,
@@ -1977,9 +1858,7 @@
         },
         "note": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -1994,9 +1873,7 @@
         },
         "objectives": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -2010,9 +1887,7 @@
         },
         "ol": {
             "attributes": 17,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
@@ -2044,9 +1919,7 @@
         },
         "p": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 20,
             "refused": []
         },
@@ -2097,9 +1970,7 @@
         },
         "paragraphs": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -2113,9 +1984,7 @@
         },
         "part": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -2129,24 +1998,7 @@
             "attributes": 34,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 58,
@@ -2280,11 +2132,7 @@
         "pretzel": {
             "attributes": 18,
             "missing": {
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "numSubmittedResponses"
-                ],
+                "computed": ["showCorrectness", "numSubmittedResponses"],
                 "style": ["colorCorrectness"]
             },
             "properties": 28,
@@ -2293,23 +2141,18 @@
                 "showCorrectness",
                 "colorCorrectness",
                 "disableAfterCorrect",
-                "submitLabel",
                 "displayDigitsForResponses"
             ]
         },
         "problem": {
             "attributes": 34,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
-            "refused": ["isDistractor"]
+            "refused": []
         },
         "problems": {
             "attributes": 34,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -2337,10 +2180,7 @@
         "proof": {
             "attribute_errors": ["asList: cells-unsupported"],
             "attributes": 32,
-            "missing": {
-                "computed": ["submitLabel"],
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 30,
             "refused": []
         },
@@ -2352,19 +2192,15 @@
         },
         "question": {
             "attributes": 34,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
-            "refused": ["isDistractor"]
+            "refused": []
         },
         "ray": {
             "attributes": 22,
-            "missing": {
-                "meta": ["draggable"]
-            },
+            "missing": {},
             "properties": 25,
-            "refused": ["disabled", "draggable"]
+            "refused": ["disabled"]
         },
         "rectangle": {
             "attribute_errors": [
@@ -2584,9 +2420,7 @@
         },
         "section": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -2756,9 +2590,7 @@
         },
         "span": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
@@ -2820,9 +2652,7 @@
         },
         "statement": {
             "attributes": 15,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
@@ -2866,9 +2696,7 @@
         },
         "subsection": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -2876,25 +2704,7 @@
             "attributes": 30,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 55,
@@ -2930,9 +2740,7 @@
         },
         "subsubsection": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -3005,9 +2813,7 @@
         },
         "task": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -3036,9 +2842,7 @@
         },
         "theorem": {
             "attributes": 33,
-            "missing": {
-                "style": ["completedColorRequiresCredit"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": []
         },
@@ -3074,9 +2878,7 @@
         },
         "ul": {
             "attributes": 17,
-            "missing": {
-                "computed": ["submitLabel"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
