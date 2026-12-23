@@ -597,8 +597,8 @@ pub fn sequence_parameters(
 ) -> Option<(f64, f64, f64)> {
     // The count of a run from `a` to `b` by `s`: a ratio floating point
     // leaves just short of a whole number is that number, as
-    // [`sequence_count`] counts it (CHOICES-1.3, #3799).
-    let count = |a: f64, b: f64, s: f64| ((b - a) / s + 1e-10).floor() + 1.0;
+    // [`sequence_count`] counts it (CHOICES-2.5, #3799).
+    let count = |a: f64, b: f64, s: f64| sequence_count(a, s, b);
     // A length is a whole number, rounded as an integer attribute is
     // (ATTRIBUTES-1.1, #3799).
     let length = length.map(|l| {
@@ -612,8 +612,20 @@ pub fn sequence_parameters(
         (None, None) => (1.0, step.unwrap_or(1.0), length.unwrap_or(10.0)),
         (None, Some(to)) => {
             let step = step.unwrap_or(1.0);
+            let counted = length.is_none();
             let length = length.unwrap_or_else(|| count(1.0, to, step));
-            (to - step * (length - 1.0), step, length)
+            let mut from = to - step * (length - 1.0);
+            // Counted back from `to` toward 1, the first value is not
+            // before 1, where floating point can leave it when the count
+            // was rounded up (CHOICES-2.5): the last is `to`
+            // ([`sequence_last`]).
+            if counted
+                && length >= 2.0
+                && ((step > 0.0 && from < 1.0) || (step < 0.0 && from > 1.0))
+            {
+                from = 1.0;
+            }
+            (from, step, length)
         }
         (Some(from), None) => (from, step.unwrap_or(1.0), length.unwrap_or(10.0)),
         (Some(from), Some(to)) => match (step, length) {
@@ -623,6 +635,41 @@ pub fn sequence_parameters(
             (Some(_), Some(_)) => return None,
         },
     })
+}
+
+/// The last value of a sequence of numbers when it isn't `from + step
+/// (length - 1)` as computed, as the current core's `lastValueOf` gives
+/// it: `to`, when the count was rounded up to a whole number or that
+/// computation goes past `to` (CHOICES-2.5: a count rounded up ends at
+/// `to` exactly, `from="0" to="0.3" step="0.1"` ends at 0.3, not
+/// 0.30000000000000004); None otherwise, and for a run of whole numbers
+/// from a `from` written, whose values are exact. `given` are the
+/// parameters as written, `(from, step, length)` what
+/// [`sequence_parameters`] made of them.
+pub fn sequence_last(
+    given: (Option<f64>, Option<f64>, Option<f64>, Option<f64>),
+    (from, step, length): (f64, f64, f64),
+) -> Option<f64> {
+    let (from_given, to, step_given, length_given) = given;
+    let to = to?;
+    if length.is_nan() || length < 2.0 {
+        return None;
+    }
+    // The count as computed, when the length is that count rounded.
+    let count = match (from_given, step_given, length_given) {
+        (_, _, Some(_)) => None,
+        (Some(f), Some(s), None) => Some((to - f) / s + 1.0),
+        (Some(f), None, None) => Some(to - f + 1.0),
+        (None, s, None) => Some((to - 1.0) / s.unwrap_or(1.0) + 1.0),
+    };
+    let rounded_up = count.is_some_and(|c| length > c.floor());
+    let computed = from + step * (length - 1.0);
+    let safe = |v: f64| v.fract() == 0.0 && v.abs() <= 9_007_199_254_740_991.0;
+    if from_given.is_some() && safe(from) && safe(step) && safe(computed) {
+        return None;
+    }
+    let past = (step > 0.0 && computed > to) || (step < 0.0 && computed < to);
+    (rounded_up || past).then_some(to)
 }
 
 /// The numbers `from, from + step, ...`, `length` of them, less those
@@ -635,13 +682,29 @@ pub fn sequence_values(
     length: f64,
     exclude: &[f64],
 ) -> impl Iterator<Item = f64> + '_ {
+    sequence_values_to(from, step, length, None, exclude)
+}
+
+/// [`sequence_values`], the last of them `last` when it is given
+/// ([`sequence_last`]).
+pub fn sequence_values_to(
+    from: f64,
+    step: f64,
+    length: f64,
+    last: Option<f64>,
+    exclude: &[f64],
+) -> impl Iterator<Item = f64> + '_ {
     let length = if length.is_finite() && length >= 0.0 && length.fract() == 0.0 {
         length as usize
     } else {
         0
     };
     (0..length)
-        .map(move |k| if k == 0 { from } else { from + step * k as f64 })
+        .map(move |k| match last {
+            Some(last) if k + 1 == length => last,
+            _ if k == 0 => from,
+            _ => from + step * k as f64,
+        })
         .filter(move |v| {
             !exclude
                 .iter()
@@ -1504,10 +1567,30 @@ pub(super) fn wrap_periodic(x: f64, lo: f64, hi: f64) -> f64 {
     lo + crate::program::scalar::modulo(x - lo, hi - lo)
 }
 
-/// How many values `from, from + step, ..., to` holds, as a pick counts
-/// them: a whole number, below 1 when the sequence is empty.
+/// How many values `from, from + step, ..., to` holds, as every sequence
+/// counts them (CHOICES-2.5, the current core's `sequenceLengthOf`): the
+/// count `(to - from) / step + 1` rounded down, except that one floating
+/// point leaves just below a whole number is that number, within
+/// `8 ε max(|from|, |to|) / |step|` (none when all three are whole
+/// numbers), after `1e-14` of it is added: `from="1000" to="1000.3"
+/// step="0.1"` has 4 values, `to="2.9999999999"` from 1 has 2. A whole
+/// number, below 1 when the sequence is empty.
 pub fn sequence_count(from: f64, step: f64, to: f64) -> f64 {
-    ((to - from) / step + 1e-10).floor() + 1.0
+    let safe = |v: f64| v.fract() == 0.0 && v.abs() <= 9_007_199_254_740_991.0;
+    let tolerance = if safe(from) && safe(to) && safe(step) {
+        0.0
+    } else {
+        let t = 8.0 * f64::EPSILON * from.abs().max(to.abs()) / step.abs();
+        if t.is_finite() { t } else { 0.0 }
+    };
+    let counted = ((to - from) / step + 1.0) * (1.0 + 1e-14);
+    let length = counted.floor();
+    let shortfall = length + 1.0 - counted;
+    if shortfall < 0.5 && shortfall <= tolerance {
+        length + 1.0
+    } else {
+        length
+    }
 }
 
 /// The fewest values `from, from + step, ..., to` holds for parameters in
