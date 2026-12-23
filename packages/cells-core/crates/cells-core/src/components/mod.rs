@@ -537,6 +537,7 @@ component_types! {
     /// `<substitute type="text">`: a text with a match replaced.
     SubstituteText => operators::substitute::text::DEFINITION,
     Split => operators::split::DEFINITION,
+    TextPieces => operators::split::pieces::DEFINITION,
     Series => operators::series::DEFINITION,
     // structure-pages group
     /// `<paginator>`: a block showing one of its children at a time.
