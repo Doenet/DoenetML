@@ -4753,9 +4753,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "$$f($P.x)"'
             - 'after the load: no warning at "$$g($P.xs)"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs": component ''P'' has no prop ''xs'''
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.xs": component ''Q'' has no prop ''xs'''
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]": component ''P'' has no prop ''xs'''
 ```
 
 ```yaml case

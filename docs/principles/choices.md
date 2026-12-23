@@ -2776,9 +2776,9 @@ expectedFailures:
         reason: "a repeat in one case and a select in the other are refused (cells-not-in-interface)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
+            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2828,21 +2828,19 @@ expectedFailures:
         reason: "a repeat or a select named in the branches is refused, and the lists made from them are empty"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc2\">'
-            - 'after the load: unexpected error cells-no-entry at "$paras[2].text": ''$paras.text[2]'' can never '
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc3\">'
-            - 'after the load: unexpected error cells-no-entry at "$atoms[1].symbol": ''$atoms.symbol[1]'' can '
-            - 'after the load: unexpected error cells-no-entry at "$atoms[2].symbol": ''$atoms.symbol[2]'' can '
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"pts\" extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"paras\" extend=\"$cc2.y\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$paras[2].text"'
+            - 'after the load: unexpected error doenet-e0094 at "$cc3.z"'
+            - 'after the load: unexpected error cells-boxed-referent at "<p>$atoms.numItems: $atoms[1].symbol $atoms[2].symbol</p>"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): no info at "$paras[2].text"'
             - 'after step 1 (setBoolean): no info at "$atoms[2].symbol"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc2\">'
-            - 'after step 1 (setBoolean): unexpected error cells-no-entry at "$paras[2].text": ''$paras.text[2]'' can never '
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc3\">'
-            - 'after step 1 (setBoolean): unexpected error cells-no-entry at "$atoms[1].symbol": ''$atoms.symbol[1]'' can '
-            - 'after step 1 (setBoolean): unexpected error cells-no-entry at "$atoms[2].symbol": ''$atoms.symbol[2]'' can '
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"pts\" extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"paras\" extend=\"$cc2.y\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$paras[2].text"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc3.z"'
+            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<p>$atoms.numItems: $atoms[1].symbol $atoms[2].symbol</p>"'
 ```
 
 ```yaml case
@@ -2872,20 +2870,20 @@ expectedFailures:
         reason: "a name in a conditional with no else is refused (cells-not-in-interface)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc2\">'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc2\">'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
             - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc2\">'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
             - "after step 3 (setBoolean): shows"
-            - 'after step 3 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
-            - 'after step 3 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc2\">'
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
             - "after step 4 (setBoolean): shows"
-            - 'after step 4 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
-            - 'after step 4 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc2\">'
+            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
 ```
 
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
