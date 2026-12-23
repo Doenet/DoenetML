@@ -81,13 +81,6 @@ expect:
     references:
         - { ref: $P.backgroundColor, value: yellow }
         - { ref: $Q.backgroundColor, value: pink }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "backgroundColor isn't a property: the references read null"
-        fails:
-            - "after the load: $P.backgroundColor is"
-            - "after the load: $Q.backgroundColor is"
 ```
 
 ### styleDefinition.new-style: a style number no style has yet starts from the default style
@@ -123,12 +116,6 @@ expect:
         P: { style: { markerColor: "#1f5dff", markerSize: 8, labelColor: black, labelColorDarkMode: white } }
     references:
         - { ref: $t.textColor, value: black }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor isn't a property: the reference reads null"
-        fails:
-            - "after the load: $t.textColor is"
 ```
 
 ### styleDefinition.order: definitions of one style apply in the document's order

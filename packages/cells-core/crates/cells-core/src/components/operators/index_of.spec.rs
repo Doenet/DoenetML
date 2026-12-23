@@ -30,6 +30,20 @@ spec! {
         }
     }
 
+    // #3005: a searchSorted's list target gives a place per entry, with
+    // its side; none for an empty target.
+    case "a searchSorted of a list target is a list of places" {
+        doenet r#"<list name="t">0 4 9</list>
+                  <searchSorted name="s" target="$t">1 3 5</searchSorted>
+                  <searchSorted name="r" target="1 3" side="right">1 3 5</searchSorted>
+                  <searchSorted name="e" target="">1 2</searchSorted>"#;
+        expect {
+            "s.numItems" = 3, "s.number1" = 1, "s.number2" = 3, "s.number3" = 4,
+            "r.numItems" = 2, "r.number1" = 2, "r.number2" = 3,
+            "e.numItems" = 0,
+        }
+    }
+
     // #3984: targets written as several pieces, or none, are a list too;
     // one piece is one target, one value.
     case "targets written as several pieces, or none, give a list" {

@@ -869,7 +869,10 @@ impl<'s, 'a> Types<'s, 'a> {
     ) -> std::result::Result<(), Failure> {
         let got = cells.types.len();
         let ok = match of {
-            ArityOf::Coords => got >= 2,
+            // One cell may stand for a math, whose entries are the
+            // coordinates where it runs (#3444): the graph and the build
+            // tell, and refuse one that doesn't.
+            ArityOf::Coords => got >= 1,
             _ => got == expected,
         };
         if ok || !cells.lands || !cells.known {
@@ -1011,6 +1014,19 @@ impl<'s, 'a> Types<'s, 'a> {
             }
         };
         for (k, (ct, ce)) in cands.into_iter().enumerate() {
+            // A group of one collection read as a value is that collection
+            // (`<list><repeat>…</repeat></list>`, #3822).
+            let ce = match &self.row(ct, ce).children[..] {
+                [crate::compile::ir::Child::Elem(one)]
+                    if plan.prop.is_none()
+                        && self.row(ct, ce).component_type.value_sel().is_none()
+                        && self.row(ct, *one).component_type.default_prop().is_none()
+                        && self.row(ct, *one).component_type.value_sel().is_some() =>
+                {
+                    *one
+                }
+                _ => ce,
+            };
             let ty = self.row(ct, ce).component_type;
             let sel = match plan.prop {
                 Some(rp) => rp.sel_on(ty),
@@ -1081,7 +1097,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     cells.types[0] = cells.types[0].join(ty);
                 }
                 // A flag read up the tree is a number (ADR 0133).
-                PropSel::Derived { op, .. } if crate::components::derived::up_of(op).is_some() => {
+                PropSel::Derived { op, .. } if crate::components::derived::up_flag(op) => {
                     cells.types[0] = cells.types[0].join(PortType::Num);
                 }
                 PropSel::Derived { op, .. } => {
@@ -1468,12 +1484,15 @@ impl<'s, 'a> Types<'s, 'a> {
         members: &[(TemplateId, ElemId)],
         what: &str,
     ) -> std::result::Result<(), Failure> {
+        // Each member's own count, by its own type (one read by prop name
+        // may be of another: a letters `<selectFromSequence>` as a text).
         let n_public = |&(mt, me): &(TemplateId, ElemId)| {
+            let own = self.seal.view(mt).row(me).component_type;
             self.seal
                 .view(mt)
                 .plan(me)
-                .n_public(component_type)
-                .unwrap_or(component_type.prop_defs().len())
+                .n_public(own)
+                .unwrap_or(own.prop_defs().len())
         };
         let ty_of = |&(mt, me): &(TemplateId, ElemId)| self.seal.view(mt).row(me).component_type;
         // Members of other types (a choice's cases joined, ADR 0076 §5)

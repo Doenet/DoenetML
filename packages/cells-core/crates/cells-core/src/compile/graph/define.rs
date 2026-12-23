@@ -59,7 +59,7 @@ impl<'a> CellDef<'a> {
     /// constant flag holds it.
     fn request_targets(&self) -> impl Iterator<Item = GraphNode> + 'a {
         let mask = match self.def {
-            Def::Op(op, _) => match **op {
+            Def::Op(op) => match **op {
                 GraphOp::Spec(spec) => spec.writes(),
                 GraphOp::Template(_) => self.template_writes,
             },
@@ -186,7 +186,7 @@ impl Defined {
             flags: self.flags.get(&cell).map_or(&[], Vec::as_slice),
             held_always: self.held_always[cell.index()],
             template_writes: match def {
-                Def::Op(op, _)
+                Def::Op(op)
                     if matches!(**op, GraphOp::Template(k)
                         if self.matrix_templates.get(k as usize) == Some(&true)) =>
                 {
@@ -301,6 +301,7 @@ impl Defined {
                 if sticky
                     || ty.is_root_prop(np, pi)
                     || (comp.rendered && ty.is_rendered_prop(np, pi))
+                    || (comp.as_value && ty.is_value_prop(pi))
                 {
                     stack.push(self.cell_of(comp.base.offset(pi)));
                 }
@@ -443,17 +444,18 @@ impl Defined {
     ) -> bool {
         let leads_from = |s: GraphNode| leads[self.cell_of(s).index()];
         let turn = match at.get(g) {
-            (node, Def::Op(op, inputs))
+            (node, Def::Op(op))
                 if matches!(**op, GraphOp::Spec(_))
-                    && inputs.len() == 2
+                    && op.inputs().len() == 2
                     && author[node.index()]
-                    && !leads_from(inputs[0])
-                    && leads_from(inputs[1]) =>
+                    && !leads_from(op.inputs()[0])
+                    && leads_from(op.inputs()[1]) =>
             {
                 let GraphOp::Spec(spec) = **op else {
                     unreachable!("matched above")
                 };
-                spec.swapped().map(|turned| (turned, inputs[0], inputs[1]))
+                spec.swapped()
+                    .map(|turned| (turned, op.inputs()[0], op.inputs()[1]))
             }
             _ => None,
         };

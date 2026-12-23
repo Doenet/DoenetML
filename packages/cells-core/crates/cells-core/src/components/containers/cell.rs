@@ -23,7 +23,7 @@ component! {
     props {
         text: by_planner { text },
         // The text a `prefill` of references shows, which the view sends
-        // for a cell that holds nothing; else the blank, a constant.
+        // for a cell that holds nothing; else none.
         prefillText: by_planner { text, rendered, private },
         math: by_planner,
         number: by_planner,
@@ -122,24 +122,36 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ),
         None => (Wire::absent(), Wire::absent()),
     };
-    let in_header = if ctx.parent_flag("header") { 1.0 } else { 0.0 };
+    // Its row's header flag: live where the row's `header` is a reference
+    // (CORE-REQUESTS row 135), else the literal.
+    let is_row = |ty| ty == crate::components::ComponentType::Row;
+    let live = match ctx.enclosing_attr(is_row, "header") {
+        Some(None) => ctx.ancestor_prop(is_row, "headerFlag").flatten(),
+        _ => None,
+    };
+    let in_header = match live {
+        Some(live) => Wire::from(live),
+        None => Wire::constant(if ctx.parent_flag("header") { 1.0 } else { 0.0 }),
+    };
     let col_span = ctx.written_attr_text("colSpan");
     let span = table_layout::col_span_value(col_span.as_deref());
     let covers = table_layout::col_span(col_span.as_deref());
     let h_align = layout_setting(ctx, "hAlign", false)?;
     let bottom_border = layout_setting(ctx, "bottomBorder", false)?;
     let end_border = layout_setting(ctx, "endBorder", true)?;
+    // None but where a `prefill` of references gives it: no author's
+    // value per cell (the writable census).
     let prefill_text = if read_text {
         Wire::from(Source::own(Props::PORTS.text))
     } else {
-        Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))))
+        Wire::absent()
     };
     wiring.set_planned(Planned {
         text,
         prefillText: prefill_text,
         math,
         number,
-        inHeader: Wire::from(Source::constant(in_header)),
+        inHeader: in_header,
         hAlign: h_align,
         bottomBorder: bottom_border,
         endBorder: end_border,

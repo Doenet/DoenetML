@@ -247,17 +247,39 @@ pub(crate) enum Def {
     Alias(GraphNode),
     /// An operator over its inputs, in order; for a vector operator, its
     /// first output.
-    Op(Box<GraphOp>, Box<[GraphNode]>),
+    Op(OpBox),
     /// Output `k` of the vector operator at the node.
     VecOut(GraphNode, u8),
 }
 
+/// An operator and its inputs, in one box: every node of the template
+/// graph has a [`Def`], so its largest variant sets the size of all of
+/// them (#3021), and a pointer keeps it at 24 bytes, not 32. It reads as
+/// the operator; [`OpBox::inputs`] are its inputs.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct OpBox(Box<(GraphOp, Box<[GraphNode]>)>);
+
+impl OpBox {
+    /// The operator's inputs, in order.
+    pub(crate) fn inputs(&self) -> &[GraphNode] {
+        &self.0.1
+    }
+}
+
+impl std::ops::Deref for OpBox {
+    type Target = GraphOp;
+    fn deref(&self) -> &GraphOp {
+        &self.0.0
+    }
+}
+
+// Every node of the template graph has one (#3021).
+const _: () = assert!(std::mem::size_of::<Def>() <= 24);
+
 impl Def {
-    /// Operator `op` over `inputs`, boxed: every node of the template graph
-    /// has a definition, so its largest variant sets the size of all of
-    /// them (#3021).
+    /// Operator `op` over `inputs`, boxed together ([`OpBox`]).
     pub(crate) fn op(op: GraphOp, inputs: Vec<GraphNode>) -> Def {
-        Def::Op(Box::new(op), inputs.into_boxed_slice())
+        Def::Op(OpBox(Box::new((op, inputs.into_boxed_slice()))))
     }
 
     /// What the definition reads: an alias its target, an operator its
@@ -265,7 +287,7 @@ impl Def {
     pub(crate) fn reads(&self) -> &[GraphNode] {
         match self {
             Def::Alias(t) | Def::VecOut(t, _) => std::slice::from_ref(t),
-            Def::Op(_, inputs) => inputs,
+            Def::Op(o) => o.inputs(),
             Def::Unset | Def::Given(_) | Def::Const(_) => &[],
         }
     }
@@ -398,6 +420,9 @@ pub(crate) struct GraphComp {
     pub(crate) n_ports: u32,
     /// Whether a renderer shows it.
     pub(crate) rendered: bool,
+    /// Whether it is drawn in text as its value, not rendered there (a
+    /// function outside a graph): its default prop an output.
+    pub(crate) as_value: bool,
     /// Whether it is under a sticky group, where snapping reads it.
     pub(crate) in_sticky: bool,
     /// Its parent's position in `comps`, when the stamping was asked for
@@ -549,22 +574,24 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         failure: None,
         context: NodeId::NONE,
         walking: RefId::NONE,
+        next_elem: false,
+        next_pick: false,
         order_index: FxMap::default(),
         engine: None,
         need: None,
         walk_need: (Vec::new(), false),
     };
     // A node per port of every template stamped once, about the slots the
-    // plans sealed, with an eighth to spare; `node` grows past it by an
-    // eighth rather than doubling, since a load's heap peaks while the
-    // graph is held (#3021).
+    // plans sealed, with a tenth to spare (the read nodes a reference makes
+    // fit in it); `node` grows past it by an eighth rather than doubling,
+    // since a load's heap peaks while the graph is held (#3021).
     let guess: usize = c
         .plans
         .templates
         .iter()
         .map(|t| t.sealed.n_slots as usize)
         .sum();
-    let guess = guess + guess / 8;
+    let guess = guess + guess / 10;
     s.g.nodes.reserve_exact(guess);
     s.g.defs.reserve_exact(guess);
     s.stamp(TemplateId::new(0));
@@ -632,6 +659,13 @@ pub(super) struct Stamp<'c> {
     pub(super) context: NodeId,
     /// The plan being walked, which a failure shows.
     pub(super) walking: RefId,
+    /// Whether the step after the one being walked names an element: a
+    /// pick of a select of one option then enters that option (#3894).
+    pub(super) next_elem: bool,
+    /// Whether the step after the one being walked is a pick: an interface
+    /// name of a select of one option then names its element there, a
+    /// select whose pick it is (#3894).
+    pub(super) next_pick: bool,
     /// Each component's position in `order`, which an unnamed one is
     /// shown by.
     pub(super) order_index: FxMap<Comp, u32>,
@@ -801,13 +835,19 @@ impl<'c> Stamp<'c> {
     fn place_comps(&mut self) {
         use crate::components::Renders;
         let mut placed: FxMap<Comp, (bool, bool)> = FxMap::default();
+        let mut as_value: FxMap<Comp, bool> = FxMap::default();
         let root = self.root_children(TemplateId::new(0))[0];
         let mut stack = vec![(root, false, false)];
         while let Some((c, in_graph, sticky)) = stack.pop() {
             let ty = self.component_type(c);
             match ty.renders() {
                 Renders::Never => continue,
-                Renders::InGraph | Renders::InGraphAlone if !in_graph => continue,
+                Renders::InGraph | Renders::InGraphAlone if !in_graph => {
+                    if ty.def().flags.value_in_text {
+                        as_value.insert(c, true);
+                    }
+                    continue;
+                }
                 _ => {}
             }
             placed.insert(c, (true, sticky));
@@ -872,6 +912,7 @@ impl<'c> Stamp<'c> {
                         Comp::Made(_) => n_public as u32,
                     },
                     rendered,
+                    as_value: as_value.get(&c).copied().unwrap_or(false),
                     in_sticky,
                     parent: parent.get(&c).copied().unwrap_or(u32::MAX),
                     elem: match c {
@@ -1531,6 +1572,18 @@ impl<'c> Stamp<'c> {
             Arg::Ref(p, Sel::Coord(j)) => {
                 // A point's coordinates, or a tuple's entries.
                 let (nodes, label) = self.resolve_ref(p, t, Some(2));
+                // One math whose tuple is known only as the document runs
+                // (a math input, an entry an input chooses): its entry
+                // `j + 1`, the blank past its entries (#3444).
+                if let &[Some(node)] = nodes.as_slice()
+                    && let Some(expr) = self.math_target(node)
+                {
+                    let k = self.constant(f64::from(j) + 1.0);
+                    let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, k]);
+                    self.label(s, expr, &label);
+                    // A coordinate is a number.
+                    return (self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![s]), None);
+                }
                 if nodes.len() < 2 || nodes.len() <= j as usize {
                     let component_type = self.c.plans.templates[t.index()].row(e).component_type;
                     self.fail(Error::ArityMismatch {
@@ -1818,11 +1871,11 @@ impl<'c> Stamp<'c> {
             // A choose holds what its branches hold (ADR 0041); an entry
             // inside a math handle is math.
             None => match &self.g.defs[n.index()] {
-                Def::Op(op, inputs) => match **op {
+                Def::Op(op) => match **op {
                     GraphOp::Spec(OpSpec::Sym(SymKind::Entry)) => PortType::Math,
                     GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => {
                         let mut kind = PortType::Num;
-                        for &input in &inputs[1..] {
+                        for &input in &op.inputs()[1..] {
                             match self.value_type_within(input, depth - 1) {
                                 PortType::Num => {}
                                 k => kind = k,

@@ -5,6 +5,7 @@
 //! is. One iteration per piece; the item `valueName` names is a value of
 //! that type, the piece the iteration's position names.
 
+use super::iterates::repeat_values;
 use super::{ListEntry, Planning};
 use crate::compile::ir::record::ListPiece;
 use crate::compile::read::SourceReader;
@@ -326,6 +327,7 @@ impl Planning<'_> {
         wiring.set_public_sources(prop::repeat_for::Props {
             count: Source::constant(n as f64),
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            values: repeat_values(),
             hide: self.repeat_hide(t, e),
         });
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;

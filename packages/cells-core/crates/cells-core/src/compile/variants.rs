@@ -852,7 +852,7 @@ impl<'a> Analysis<'a> {
                 "Some variants of this document may repeat: Doenet can't count how many different selections this <{tag}> can make, because of {what}. To learn more, see {UNIQUE_VARIANTS_PAGE}"
             ),
             node: Some(n),
-            args,
+            args: crate::diagnostics::texts(args),
             attribute: None,
         });
     }
@@ -883,7 +883,7 @@ impl<'a> Analysis<'a> {
                 code,
                 message,
                 node: Some(n),
-                args: args.iter().cloned().collect(),
+                args: crate::diagnostics::texts(args.iter().cloned()),
                 attribute: Some(attribute.to_string()),
             }
         };

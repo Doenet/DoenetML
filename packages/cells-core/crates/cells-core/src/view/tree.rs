@@ -838,11 +838,24 @@ pub(super) fn labels_nothing(doc: &Document, owner: CompIdx) -> bool {
         )
 }
 
-/// The DAST node `c` was built from, as a diagnostic numbers it; None for
-/// one built from no node of its own.
+/// The DAST node `c` was built from, as a diagnostic numbers it, so a
+/// reader goes from it to its source: a reference child's root, the `$g`
+/// written; a copy made with no node of its own, its original's
+/// (CORE-REQUESTS row 85); None for one built from nothing written.
 fn dast_node_of(doc: &Document, c: CompIdx) -> Option<u32> {
-    let node = doc.components.dast_node[c.index()];
-    (node != crate::dast::NodeId::NONE).then(|| node.index() as u32)
+    let none = crate::dast::NodeId::NONE;
+    let mut at = c;
+    for _ in 0..64 {
+        let node = doc.components.dast_node[at.index()];
+        if node != none {
+            return Some(node.index() as u32);
+        }
+        if let Some(&node) = doc.components.ref_node.get(&at) {
+            return Some(node.index() as u32);
+        }
+        at = doc.components.referent(at)?;
+    }
+    None
 }
 
 /// Trim the white space at the start of `out[start..]` and at its end,

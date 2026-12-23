@@ -477,7 +477,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             (
                 "row",
                 Contract {
-                    props: Some(|r, c| props_of(layout::row_props(r.doc, c))),
+                    props: Some(|r, c| props_of(layout::row_props(r, c))),
                     ..Contract::default()
                 },
             ),

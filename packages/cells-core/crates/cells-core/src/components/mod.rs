@@ -272,9 +272,9 @@ component_types! {
     Ol => containers::check_work::block::TAGS["ol"],
     Proof => containers::blocks::proof::DEFINITION,
     Solution => containers::blocks::solution::DEFINITION,
-    Introduction => containers::blocks::introduction::DEFINITION,
-    Conclusion => containers::blocks::conclusion::DEFINITION,
-    Statement => containers::blocks::statement::DEFINITION,
+    Introduction => containers::check_work::block::TAGS["introduction"],
+    Conclusion => containers::check_work::block::TAGS["conclusion"],
+    Statement => containers::check_work::block::TAGS["statement"],
     Figure => containers::blocks::figure::DEFINITION,
     Caption => containers::blocks::caption::DEFINITION,
     Footnote => containers::blocks::footnote::DEFINITION,
@@ -375,8 +375,9 @@ component_types! {
     /// `<cascade>`: steps revealed as the ones before them are complete
     /// (ADR 0062).
     Cascade => containers::cascade::DEFINITION,
-    /// `<cascadeMessage>`: what a cascade shows for a gap between its steps.
-    CascadeMessage => containers::cascade::MESSAGE,
+    /// `<cascadeMessage>`: what a cascade shows for a gap between its
+    /// steps, a `<p>`.
+    CascadeMessage => containers::check_work::p::TAGS["cascadeMessage"],
     /// A `<mathList>` over a math value (ADR 0063).
     OverValueMathList => values::over_value::math_list::DEFINITION,
     /// A `<numberList>` over a math value (ADR 0063).
@@ -901,7 +902,7 @@ impl ComponentType {
                 Some(Role::BooleanValue)
             }
             // A flag read up the tree (ADR 0133).
-            PropSel::Derived { op, .. } if derived::up_of(op).is_some() => Some(Role::BooleanValue),
+            PropSel::Derived { op, .. } if derived::up_flag(op) => Some(Role::BooleanValue),
             // A flag echoed where a reference reads it (ADR 0124, 0127).
             PropSel::Derived { op, .. }
                 if derived::echo_of(op).is_some_and(|e| {
@@ -1334,6 +1335,13 @@ impl ComponentType {
         self.is_marked(n_props, pi, |d| d.interactive, |l| l.interactive)
     }
 
+    /// Whether prop `pi` is an output of a component of this type drawn in
+    /// text as its value ([`Flags::value_in_text`]): its default prop.
+    pub fn is_value_prop(self, pi: usize) -> bool {
+        self.def().flags.value_in_text
+            && self.default_prop().and_then(|n| self.prop_index(n)) == Some(pi)
+    }
+
     /// Whether prop `pi` of an element with `n_props` public props is one
     /// a renderer reads: marked so in the table, or a point of a list
     /// marked so, or a graphical type's hold flag (`fixed`,
@@ -1505,7 +1513,15 @@ impl ComponentType {
     /// a text's `value`, ADR 0077), else the prop of the same name.
     pub fn value_alias(self, as_type: ComponentType, name: &'static str) -> Option<&'static str> {
         match (as_type.default_prop(), self.default_prop()) {
-            (Some(d), Some(r)) if d == name => Some(r),
+            // Its default, where that is one value; a list default (a
+            // `<selectFromSequence>`'s `values`) leaves the prop of the
+            // same name, its one pick (CORE-REQUESTS row 71).
+            (Some(d), Some(r))
+                if d == name
+                    && (self.prop_index(r).is_some() || self.prop_index(name).is_none()) =>
+            {
+                Some(r)
+            }
             // A reference read as its value is shown wherever it is (`$mi`
             // of a hidden input, INHERITANCE-1.5): it takes no `hide`.
             _ if name == "hide" => None,
@@ -1517,6 +1533,14 @@ impl ComponentType {
     /// `<collect componentType>` name the type.
     pub fn copyable(self) -> bool {
         self.def().flags.copyable
+    }
+
+    /// Whether it gathers components it copies (a `<collect>`): a bare
+    /// reference to one shows copies of what it gathers (CORE-REQUESTS
+    /// row 97).
+    pub fn gathers(self) -> bool {
+        self.aggregate_prop(AggOp::Count, Collection::Gathered)
+            .is_some()
     }
 
     /// Containers whose children are rendered; `extend` copies them deeply.
@@ -1695,9 +1719,31 @@ impl ComponentType {
     pub fn value_sel(self) -> Option<PropSel> {
         match self.default_prop() {
             Some(_) => self.default_sel(),
-            None if self.def().machinery == Some(Machinery::Collect) => self.resolve_prop("values"),
-            None => None,
+            // A collection's list of its items' values, as its table
+            // declares it.
+            None => (0..self.prop_defs().len())
+                .find(|&pi| {
+                    matches!(
+                        self.prop_defs()[pi].from,
+                        PropFrom::Aggregate(Aggregate {
+                            op: AggOp::Values { first: None },
+                            over: Collection::Gathered | Collection::Iterations,
+                        })
+                    )
+                })
+                .and_then(|pi| self.resolve_prop(self.prop_defs()[pi].name)),
         }
+    }
+
+    /// Whether the value a reference reads of this type is one the element
+    /// types, a math or a number as it is written (a `mathValue`).
+    pub fn value_typed_by_element(self) -> bool {
+        self.plays(Role::MathValue)
+            || self.default_prop().is_some_and(|name| {
+                self.prop_type(name)
+                    .map_or_else(|| PropType::Is(self).value_kind(), |pt| pt.value_kind())
+                    .is_none()
+            })
     }
 
     /// Where a math list reads an item of this type (`SymKind::ListOfMath`):
@@ -1705,6 +1751,9 @@ impl ComponentType {
     /// value's. None for a text, boolean or point.
     pub fn math_list_ports(self) -> Option<(Option<usize>, usize)> {
         use crate::compile::api::ValueKind as K;
+        if self.value_typed_by_element() {
+            return None;
+        }
         let name = self.default_prop()?;
         let value = self.prop_index(name)?;
         // By what its value is to an author: a text input's is a text, a
@@ -2336,7 +2385,10 @@ mod tests {
         // their own `showCorrectness` through `correctness`.
         // `case_shown` and `case_objects`: the case a `<conditionalContent>`
         // of constraints, or of a constraint's objects, shows (ADR 0135).
-        const PLAN_CTX_METHODS: usize = 127;
+        // `reads_as`: what a bare reference to the element reads as, where
+        // its type says nothing (a letters `<selectFromSequence>` that picks
+        // one, a text: CORE-REQUESTS row 71).
+        const PLAN_CTX_METHODS: usize = 128;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

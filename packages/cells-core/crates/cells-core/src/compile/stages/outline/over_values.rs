@@ -103,10 +103,11 @@ impl Outlining<'_> {
         }
     }
 
-    /// Each `<indexOf>` whose `target` is one reference to a list of
-    /// values, settled as a list of positions, one per target entry
-    /// (#3984): the current core answers a list target with a
-    /// list, whatever its count. The read of the target's type is recorded,
+    /// Each `<indexOf>` or `<searchSorted>` whose `target` is one
+    /// reference to a list of values, or text of other than one piece,
+    /// settled as a list of positions, one per target entry (#3984,
+    /// #3005): the current core answers a list target with a list,
+    /// whatever its count. The read of the target's type is recorded,
     /// so a box it names boxes the indexOf.
     pub(super) fn settle_index_of_lists(&mut self) {
         let d = self.dast;
@@ -122,7 +123,7 @@ impl Outlining<'_> {
                 };
                 if node == NodeId::NONE
                     || d.kind(node) != NodeKind::Element
-                    || d.str(node) != "indexOf"
+                    || !matches!(d.str(node), "indexOf" | "searchSorted")
                     || self.tables[t.index()].is_box(e)
                 {
                     continue;

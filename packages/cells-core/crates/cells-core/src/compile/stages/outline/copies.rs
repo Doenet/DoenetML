@@ -18,6 +18,8 @@ impl Outlining<'_> {
             if el.node == NodeId::NONE
                 || el.cloned
                 || el.extend.is_some()
+                // A copy of a pick, its clones made, extends nothing more.
+                || self.expanded.contains(&(t, e))
                 || self.tables[t.index()].is_box(e)
                 || self.dast.attr_peek(el.node, "extend").is_none()
             {
@@ -116,6 +118,10 @@ impl Outlining<'_> {
         // cloned here and read through the path.
         let (rt, r) = match self.rd().plan_elem_target(&self.ar, t, p) {
             Some(r) => (t, r),
+            // A pick of a select of one option (`<group extend="$o[2]"/>`):
+            // that option's content, cloned and read through the path, so
+            // the clones are the pick's own, its draws included (#3894).
+            None if let Some(b) = self.one_option_pick(t, p) => (b, ROOT_SCOPE),
             None => {
                 let plan = &self.ar.refs[p.index()];
                 let ends_at_elem =
@@ -151,11 +157,51 @@ impl Outlining<'_> {
         self.outlined_mut(t).elems[e.index()]
             .children
             .splice(0..0, kids);
+        // A pick's content is its clones alone: the copy reads no
+        // component of its own through the path.
+        if r == ROOT_SCOPE {
+            self.outlined_mut(t).elems[e.index()].extend = None;
+        }
         Ok(())
     }
 
+    /// The one option's template of the select whose pick reference `p`
+    /// ends at, by a literal index, with no prop: `$o[2]`, `$o[2].p[1]`.
+    fn one_option_pick(&self, t: TemplateId, p: RefId) -> Option<TemplateId> {
+        let plan = &self.ar.refs[p.index()];
+        let n = plan.steps.len();
+        if plan.prop.is_some() || !plan.entries.is_empty() || n < 2 {
+            return None;
+        }
+        let Step::Item(Collection::Picks, ip) = &plan.steps[n - 1] else {
+            return None;
+        };
+        ip.constant_value()?;
+        let rd = self.rd();
+        let (st, x) = match &plan.steps[n - 2] {
+            Step::Elem(x)
+                if plan.steps[..n - 2]
+                    .iter()
+                    .all(|s| matches!(s, Step::Elem(_))) =>
+            {
+                (rd.template_up(t, plan.hops), *x)
+            }
+            Step::Iface(cid, path) => rd.iface_path_target(*cid, path)?,
+            _ => return None,
+        };
+        let Body::Choice(cid) = self.outlined(st).elems[x.index()].body else {
+            return None;
+        };
+        let def = &self.settled.choices[cid.index()];
+        match def.branches[..] {
+            [b] if !def.reactive => Some(b),
+            _ => None,
+        }
+    }
+
     /// Clones, in template `t`, of the children of `from`, an element of
-    /// template `ft`: `t`'s own, or the one the copy's path reaches.
+    /// template `ft` (its root's, for [`ROOT_SCOPE`]): `t`'s own, or the
+    /// one the copy's path reaches.
     pub(super) fn clone_children(
         &mut self,
         t: TemplateId,
@@ -168,7 +214,11 @@ impl Outlining<'_> {
         // The copy being made, at the head of the originals cloned so far.
         let root = copied[0].1;
         let path = self.work.clones.maps[&(t, root)].path;
-        let kids = self.outlined(ft).elems[from.index()].children.clone();
+        let kids = if from == ROOT_SCOPE {
+            self.outlined(ft).children.clone()
+        } else {
+            self.outlined(ft).elems[from.index()].children.clone()
+        };
         let mut out = Vec::with_capacity(kids.len());
         for ch in kids {
             match ch {
@@ -201,7 +251,11 @@ impl Outlining<'_> {
                     // gathering from what its `from` names there (#3868).
                     let collect = component_type.def().machinery == Some(Machinery::Collect);
                     let collect_body = el.body.clone();
-                    if (repeat && !rebuilt) || choice == Some(false) {
+                    // A select cloned through a pick's path is outlined
+                    // again from its DoenetML and takes its original's
+                    // draws (#3894); any other would draw again.
+                    let follower = choice == Some(false) && path.is_some();
+                    if (repeat && !rebuilt) || (choice == Some(false) && !follower) {
                         return Err(Error::UncopyableType(format!(
                             "{} inside a copied container",
                             component_type.tag()
@@ -291,6 +345,24 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
+                        self.work.to_plan.push((t, ne));
+                        out.push(Child::Elem(ne));
+                        continue;
+                    }
+                    if follower {
+                        let source = self.source_node(ft, c);
+                        {
+                            let el = &mut self.outlined_mut(t).elems[ne.index()];
+                            el.cloned = false;
+                            el.source = source;
+                            el.extend = None;
+                        }
+                        self.work.clones.of.remove(&(t, ne));
+                        self.work.clones.rebuilt.insert((t, ne), root);
+                        self.add_choice(t, ne, source)?;
+                        if let Body::Choice(cid) = self.outlined(t).elems[ne.index()].body {
+                            self.settled.choices[cid.index()].follows = Some(ep);
+                        }
                         self.work.to_plan.push((t, ne));
                         out.push(Child::Elem(ne));
                         continue;

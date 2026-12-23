@@ -205,6 +205,9 @@ pub(in crate::build) struct Builder<'c> {
     /// Point lists awaiting their synthesized children.
     pub(in crate::build) pointlists: Vec<CompIdx>,
     pub(in crate::build) collected: HashMap<CompIdx, Vec<CompIdx>>,
+    /// Bare copies of a collect, given copies of what it gathers once it
+    /// is expanded: (copy, collect, scope) (CORE-REQUESTS row 97).
+    pub(in crate::build) collect_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
     /// Expanded choices, and the instance each choice component owns.
     pub(in crate::build) choice_insts: Vec<ChoiceInst>,
     pub(in crate::build) comp_choice: HashMap<CompIdx, usize>,
@@ -218,6 +221,9 @@ pub(in crate::build) struct Builder<'c> {
     /// The slots of the operators derived props are, made where a
     /// reference is resolved, by what they hold (ADR 0127).
     pub(in crate::build) derived: HashMap<SlotId, ValueType>,
+    /// The words the `StyleText` operators made where a reference to a
+    /// style's text prop is resolved pick among (ADR 0126), by `list`.
+    pub(in crate::build) style_texts: Vec<crate::style::describe::StyleTexts>,
     /// One slot per constant an operator or a hold reads, by the value's
     /// bits.
     pub(in crate::build) consts: HashMap<u64, SlotId>,
@@ -321,6 +327,8 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) consts: HashMap<u64, SlotId>,
     /// The slots a `fixed` holds, each with a flag slot.
     pub(in crate::build) holds: Vec<(SlotId, SlotId)>,
+    /// The words `StyleText` operators pick among (ADR 0126).
+    pub(in crate::build) style_texts: Vec<crate::style::describe::StyleTexts>,
     /// Essential math slots seeded from another slot's value when first
     /// built: (slot, source slot).
     pub(in crate::build) seeds: Vec<(SlotId, SlotId)>,
@@ -412,6 +420,7 @@ impl<'c> Builder<'c> {
             slot_scope,
             counted_slots,
             author_ops,
+            style_texts,
             ..
         } = self;
         Expanded {
@@ -437,6 +446,7 @@ impl<'c> Builder<'c> {
             missing,
             consts,
             holds,
+            style_texts,
             seeds,
             seed_entries,
             copied_seeds,
@@ -682,6 +692,7 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                ref_node: Default::default(),
                 response_digits: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
@@ -703,12 +714,14 @@ impl<'c> Builder<'c> {
             collects: Vec::new(),
             pointlists: Vec::new(),
             collected: HashMap::default(),
+            collect_copies: Vec::new(),
             choice_insts: Vec::new(),
             comp_choice: HashMap::default(),
             stand_ins: HashMap::default(),
             shown_stand_ins: HashMap::default(),
             missing: None,
             derived: HashMap::default(),
+            style_texts: Vec::new(),
             consts: HashMap::default(),
             holds: Vec::new(),
             seeds: Vec::new(),
@@ -1070,8 +1083,20 @@ impl<'c> Builder<'c> {
                     .mask(e),
             };
             let n_alloc = n_slots - mask.count_ones() as usize;
+            // A copy outlining made of a `$g` written alone has no node of
+            // its own: the `$g` is the source a reader goes to
+            // (CORE-REQUESTS row 85).
+            let ref_node = match plan.extend {
+                Some(p) if el.node == NodeId::NONE => {
+                    Some(self.compiled.plans.refs[p.index()].node).filter(|&n| n != NodeId::NONE)
+                }
+                _ => None,
+            };
             let comp =
                 self.new_component(el.component_type, el.name, parent, el.node, scope, n_alloc);
+            if let Some(n) = ref_node {
+                self.components.ref_node.insert(comp, n);
+            }
             if mask != 0 {
                 self.elided_ports[comp.index()] = mask;
                 if self.elided.is_none() {
@@ -1289,6 +1314,9 @@ impl<'c> Builder<'c> {
                                 scope,
                                 0,
                             );
+                            if shown == NodeId::NONE {
+                                self.components.ref_node.insert(idx, node);
+                            }
                             if let Err(e) = self.place(idx, plan, scope) {
                                 self.fail_at(node);
                                 return Err(e);
@@ -1383,6 +1411,9 @@ impl<'c> Builder<'c> {
                             scope,
                             0,
                         );
+                        if node == NodeId::NONE {
+                            self.components.ref_node.insert(idx, rc.node);
+                        }
                         self.pending.push((idx, plan, scope, rc.has_index));
                         ChildEntry::comp(idx)
                     }
@@ -1433,6 +1464,9 @@ impl<'c> Builder<'c> {
                 self.fail_at_comp(comp);
                 return Err(e);
             }
+        }
+        for (copy, collect, scope) in std::mem::take(&mut self.collect_copies) {
+            self.copy_gathered(copy, collect, scope);
         }
         let pointlists = std::mem::take(&mut self.pointlists);
         for comp in pointlists {
@@ -1532,8 +1566,20 @@ impl<'c> Builder<'c> {
             .iter()
             .map(|(&c, fs)| (c, fs.iter().map(|f| f.0).collect()))
             .collect();
+        // Whose a target is: that of the end of its aliases (#4557: a
+        // `fixed` extend's alias through a slot no component owns to its
+        // source's state kept the alias, so the hold held the source).
+        let end = |b: &Self, mut t: SlotId| {
+            for _ in 0..b.sources.len() {
+                match b.sources[t.index()] {
+                    BuiltSource::Alias(next) if next != t => t = next,
+                    _ => break,
+                }
+            }
+            t
+        };
         let own = |b: &Self, comp: CompIdx, t: SlotId| {
-            let owner = b.slot_comp[t.index()];
+            let owner = b.slot_comp[end(b, t).index()];
             owner == comp
                 || owner == CompIdx::NONE
                 || (flags_of.contains_key(&owner) && flags_of.get(&owner) == flags_of.get(&comp))
@@ -1810,6 +1856,13 @@ impl<'c> Builder<'c> {
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.
                 let read_as_value = !through_iteration && reads_as.is_some();
+                // A bare `$c` of a collect shows copies of what it gathers,
+                // made once the collect is expanded (CORE-REQUESTS row 97).
+                if component_type.gathers() && !component_type.copyable() && !read_as_value {
+                    self.copy_into(idx, referent);
+                    self.collect_copies.push((idx, referent, scope));
+                    return Ok(());
+                }
                 if !component_type.copyable() && !read_as_value {
                     return Err(Error::UncopyableType(component_type.tag().into()));
                 }

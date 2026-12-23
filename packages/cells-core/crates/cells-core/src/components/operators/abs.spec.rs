@@ -66,4 +66,18 @@ spec! {
                   <math name="m">2$a</math>"#;
         expect { "m.expr" = "2 |x|" }
     }
+
+    // Its text, LaTeX and number, and whether it is a number, as a
+    // `<math>`'s (`MathBaseOperator`); made where a reference reads them
+    // (ADR 0127).
+    case "it reads back as a math" {
+        doenet r#"<abs name="a" displayDigits="2">-5.25</abs><abs name="b"><math>-x</math></abs>
+                  <text name="at">$a.text</text><text name="bl">$b.latex</text>
+                  <boolean name="an">$a.isNumber</boolean><boolean name="bn">$b.isNumber</boolean>
+                  <number name="anum">$a.number</number><number name="bd">$b.numDimensions</number>"#;
+        expect {
+            "at.value" = "5.3", "bl.value" = "\\left|-x\\right|", "an.value" = 1,
+            "bn.value" = 0, "anum.value" = 5.25, "bd.value" = 1,
+        }
+    }
 }

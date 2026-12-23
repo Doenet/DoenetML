@@ -12,7 +12,6 @@
  * is `#s:1` in the prototype (the view's html id of its first
  * replacement), where `DoenetViewer` gives `#s`.
  */
-import { knownFailure } from "./prototype";
 import { deepCompare } from "@doenet/utils";
 
 describe(
@@ -24,68 +23,63 @@ describe(
             cy.visit("/");
         });
 
-        knownFailure(
-            "#2918",
-            "the prototype takes no render prop, so it draws the document",
-            "get variants, component counts without rendering or starting core",
-            () => {
-                let allPossibleVariants = null;
-                let baseComponentCounts = null;
+        it("get variants, component counts without rendering or starting core", () => {
+            let allPossibleVariants = null;
+            let baseComponentCounts = null;
 
-                function variantsListener(e) {
-                    if (e.origin !== window.location.origin) {
-                        return;
-                    }
-
-                    if (e.data.messageType === "documentStructure") {
-                        allPossibleVariants = e.data.args.allPossibleVariants;
-                        baseComponentCounts = e.data.args.baseComponentCounts;
-                    }
+            function variantsListener(e) {
+                if (e.origin !== window.location.origin) {
+                    return;
                 }
 
-                cy.window().then(async (win) => {
-                    win.addEventListener("message", variantsListener);
-                });
+                if (e.data.messageType === "documentStructure") {
+                    allPossibleVariants = e.data.args.allPossibleVariants;
+                    baseComponentCounts = e.data.args.baseComponentCounts;
+                }
+            }
 
-                cy.get("#testRunner_toggleControls").click();
-                cy.get("#testRunner_render").click();
-                cy.wait(100);
-                cy.get("#testRunner_toggleControls").click();
+            cy.window().then(async (win) => {
+                win.addEventListener("message", variantsListener);
+            });
 
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+            cy.get("#testRunner_toggleControls").click();
+            cy.get("#testRunner_render").click();
+            cy.wait(100);
+            cy.get("#testRunner_toggleControls").click();
+
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <text name="t">Hello</text>
     <selectFromSequence from="1" to="7" />
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.waitUntil(() => {
-                    if (!allPossibleVariants) {
-                        return false;
-                    }
-                    return deepCompare(
-                        [...allPossibleVariants],
-                        ["a", "b", "c", "d", "e", "f", "g"],
-                    );
-                });
+            cy.waitUntil(() => {
+                if (!allPossibleVariants) {
+                    return false;
+                }
+                return deepCompare(
+                    [...allPossibleVariants],
+                    ["a", "b", "c", "d", "e", "f", "g"],
+                );
+            });
 
-                cy.window().then(async (win) => {
-                    win.removeEventListener("message", variantsListener);
-                    expect(baseComponentCounts).eqls({
-                        text: 1,
-                        selectFromSequence: 1,
-                    });
+            cy.window().then(async (win) => {
+                win.removeEventListener("message", variantsListener);
+                expect(baseComponentCounts).eqls({
+                    text: 1,
+                    selectFromSequence: 1,
                 });
+            });
 
-                cy.get("#t").should("not.exist");
-            },
-        );
+            cy.get("#t").should("not.exist");
+        });
 
         it("get different variants when do not specify variant index", () => {
             const numbersObtained = [];
