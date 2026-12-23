@@ -1730,12 +1730,6 @@ expect:
     shows: "(1, 2) (5, 2) 2"
     diagnostics:
         - { level: info, marks: styleNumber="2", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber written on a point drawn as text"
-        fails:
-            - 'after the load: no info at "styleNumber=\"2\""'
 ```
 
 ```yaml case
