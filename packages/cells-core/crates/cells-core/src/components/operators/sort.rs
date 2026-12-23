@@ -540,6 +540,51 @@ pub(crate) fn wire_order(
             Mode::Point => wiring.set_entry_cells(chosen),
             _ => wiring.set_entries(chosen),
         }
+        // Each entry hidden while the operand it shows is, by the `hide`
+        // of what is on its path (a `<group>` of one around it, then
+        // itself; LISTS-2.4, #2982), and with the list: planned only where
+        // an operand can hide (ADR 0127), else every row hides with the
+        // list (`ElemWiring::finish`).
+        let paths: Vec<Vec<RefId>> = ops
+            .iter()
+            .map(|o| match &o.entry {
+                ListEntry::Ref(p) => ctx.path_hides(*p).unwrap_or_default(),
+                _ => Vec::new(),
+            })
+            .collect();
+        if counts.is_empty() && paths.iter().any(|p| !p.is_empty()) {
+            let own = wiring
+                .own_hide()
+                .map(|h| wiring.hidden(Source::computed(OpSpec::Truthy, vec![h])));
+            let hidden: Vec<Port> = paths
+                .into_iter()
+                .map(|hides| {
+                    let mut port = wiring.hidden(Source::constant(0.0));
+                    for h in hides {
+                        let raw = wiring.hidden(Source::reference(h));
+                        let truthy = wiring.hidden(Source::computed(OpSpec::Truthy, vec![raw]));
+                        port = wiring.hidden(Source::computed(OpSpec::Max, vec![port, truthy]));
+                    }
+                    port
+                })
+                .collect();
+            let hides = order
+                .iter()
+                .map(|&o| {
+                    let mut args = vec![o];
+                    args.extend(&hidden);
+                    let entry = Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args);
+                    match own {
+                        Some(own) => {
+                            let entry = wiring.hidden(entry);
+                            Source::computed(OpSpec::Max, vec![own, entry]).into()
+                        }
+                        None => entry.into(),
+                    }
+                })
+                .collect();
+            wiring.set_hides(hides);
+        }
         // The order, public as the list's named sequence (ADR 0053): a
         // shuffle's `componentOrder`, and a sort's.
         wiring.set_sequence(

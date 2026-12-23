@@ -186,12 +186,6 @@ expect:
     references:
         - { ref: "$s.numItems", value: 2 }
         - { ref: "$s[2]", value: 3 }
-expectedFailures:
-    cells:
-        ref: "#4178"
-        reason: "a hidden item is drawn"
-        fails:
-            - "after the load: shows"
 ```
 
 ### sort.objects: points and vectors sort by one coordinate, `sortByComponent`, or by what `sortByProp` names
