@@ -3785,3 +3785,17 @@ fn a_short_description_naming_a_point_follows_it() {
     };
     assert_eq!(said, Value::from("A graph of the point (3, 0)"));
 }
+
+/// A number that is no number shows `NaN` in math notation, as the
+/// current core writes it; a math with no value is blank.
+#[test]
+fn a_nan_shows_as_nan_in_math_and_notation() {
+    let doc = load(
+        r#"<function name="g" symbolic="false">x^2</function><p><m name="m1">g(a) = $$g(a)</m></p>
+<p><math name="e"/></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "m1"))["latex"], "g(a) = NaN");
+    assert_eq!(props(element(&root, &v, &doc, "e"))["latex"], "\u{ff3f}");
+}
