@@ -3279,6 +3279,26 @@ fn a_matrix_row_or_column_in_text_is_its_entries() {
     assert_eq!(name, "math");
 }
 
+/// A card's or a premise's slot text reads an `<m>` in it as the math it
+/// writes, not its LaTeX, as the current core's `<m>` text (CORE-REQUESTS
+/// row 133).
+#[test]
+fn a_slot_text_reads_an_m_as_its_math() {
+    let doc = load(
+        r#"<cardSort name="s" shuffleOrder="false"><card><m>x^2+2x+1</m></card><card>is <m>(x+1)^2</m></card></cardSort>
+        <matching name="m" shuffleOrder="false"><match><premise><m>x^2</m></premise><response>a</response></match></matching>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s["premiseSlotTexts"],
+        serde_json::json!(["x² + 2 x + 1", "is (x + 1)²"])
+    );
+    let m = props(element(&root, &v, &doc, "m"));
+    assert_eq!(m["premiseSlotTexts"], serde_json::json!(["x²"]));
+}
+
 /// A matching item's text has its white space collapsed to single spaces
 /// and trimmed, as the current core's `clean` (`B: a dog`).
 #[test]
@@ -3393,6 +3413,39 @@ fn a_click_on_an_extend_is_its_own() {
     assert_eq!(doc.value("n", "value"), Some(0.0));
     doc.act(p, "pointClicked", &[]);
     assert_eq!(doc.value("n", "value"), Some(1.0));
+}
+
+/// A point's coordinates in its own label (`$p.coords`) are sent as math,
+/// as the current core's label typesets them, not as text.
+#[test]
+fn a_point_in_a_label_is_sent_as_its_coordinates_latex() {
+    let doc = load(
+        r#"<graph><point name="p"><constrainToGrid xOffset="0.5" yOffset="0.5"/><label>$p.coords</label></point></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "p"));
+    assert_eq!(
+        p["labelForGraph"],
+        Value::String("\\(\\left( 0.5, 0.5 \\right)\\)".into())
+    );
+    assert_eq!(p["labelHasLatex"], Value::Bool(true));
+}
+
+/// A `<label forObject>` in a legend labels the object's entry there, not
+/// the object: it isn't drawn beside the object too, as the current core's
+/// legend alone reads `forObject`.
+#[test]
+fn a_legend_label_for_an_object_is_not_its_own_label() {
+    let doc = load(
+        r#"<graph><point name="P">(1,2)</point><legend name="lg"><label forObject="$P">a point</label></legend></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "P"));
+    assert_eq!(p.get("labelForGraph"), None, "{p:?}");
+    let legend = serde_json::to_string(&props(element(&root, &v, &doc, "lg"))).unwrap();
+    assert!(legend.contains("a point"), "{legend}");
 }
 
 /// The elements a paragraph draws its references as: each one's name and

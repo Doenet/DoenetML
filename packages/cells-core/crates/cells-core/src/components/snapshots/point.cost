@@ -4,7 +4,8 @@ a constrained point written whole is constrained: cells 41 · essential 11 · co
 a constraint with no object is an error at it, and the point is drawn without it: cells 30 · essential 8 · constant 19 · instrs 1 · components 4
 an object in a group in the constraint: cells 43 · essential 16 · constant 21 · instrs 2 · components 12
 a constraint in a group applies: cells 28 · essential 6 · constant 19 · instrs 1 · components 4
-constrained to the lines of a repeat whose count follows an input: cells 52 · essential 12 · constant 26 · instrs 12 · components 5
+constrained to the lines of a repeat: cells 51 · essential 10 · constant 38 · instrs 1 · components 8
+a repeat in a constraint whose count follows a value is refused: cells 59 · essential 16 · constant 32 · instrs 11 · components 9
 constrained to the points of a repeat, the nearest of them: cells 55 · essential 9 · constant 43 · instrs 1 · components 10
 constrained to a line or the points of a repeat over a sequence: cells 64 · essential 9 · constant 48 · instrs 2 · components 35
 on a circle, attracted to the points of a long repeat: cells 197 · essential 39 · constant 154 · instrs 2 · components 65

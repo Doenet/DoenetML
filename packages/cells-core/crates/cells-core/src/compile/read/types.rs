@@ -255,6 +255,17 @@ impl SourceReader<'_> {
                     ty = self.branches_type(&self.choice(*cid).branches);
                 }
                 Step::Item(..) => return Typed::Unknown,
+                // A name in a gathered item: its one type (planning refuses
+                // names of several), read as the first item's.
+                Step::Named(map) => {
+                    let Some(&(nt, _, ne)) = map.first() else {
+                        return Typed::Unknown;
+                    };
+                    t = nt;
+                    cur = Some(ne);
+                    ty = self.elem_author_type(t, ne);
+                    own = Some(self.elem(t, ne).component_type);
+                }
                 Step::Iface(cid, id) => {
                     // Typed over every component of the name (CHOICES-1.5).
                     let hits: Vec<(TemplateId, ElemId)> = self
