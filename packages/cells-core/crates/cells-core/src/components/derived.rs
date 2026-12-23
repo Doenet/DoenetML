@@ -188,6 +188,21 @@ pub(crate) const DERIVED: &[Derived] = &[
         args: &["expr"],
         echo: None,
     },
+    // A math input's value as a matrix, and its size (#2996).
+    Derived {
+        of: ComponentType::MathInput,
+        name: "matrix",
+        spec: OpSpec::Sym(SymKind::AsMatrix),
+        args: &["expr"],
+        echo: None,
+    },
+    Derived {
+        of: ComponentType::MathInput,
+        name: "matrixSize",
+        spec: OpSpec::Sym(SymKind::MatrixSizeList),
+        args: &["expr"],
+        echo: None,
+    },
     // A math input's size read as a matrix's, as a math's (#2996).
     Derived {
         of: ComponentType::MathInput,
