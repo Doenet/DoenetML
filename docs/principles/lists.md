@@ -2221,7 +2221,7 @@ expect: { shows: "2, 3, 4 true" }
 expectedFailures:
     cells:
         ref: "#2987"
-        reason: "a math has no list property"
+        reason: "a numbers attribute read from a math's list (`numInCategories=\"$g[1].list\"`) takes one blank, not its entries, so the sampler has no population"
         fails:
             - 'after the load: shows'
 ```
@@ -2255,7 +2255,7 @@ expectedFailures:
             - "after step 3 (typeMath): shows"
     cells:
         ref: "#2987"
-        reason: "a math has no matrix property: an error at each reference, and the inputs show error boxes"
+        reason: "a math input holding a matrix or a row of one shows it as nested lists ([[[3, 4]]]), not a bmatrix; and a write to a math's matrix, a row of it or an entry is dropped (AsMatrix and MatrixLines have no inverse)"
         fails:
             - 'after the load: shows'
             - 'after step 1 (typeMath)'
