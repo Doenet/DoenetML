@@ -20,3 +20,4 @@ an updateValue with no target is an error at load: cells 7 · essential 0 · con
 a number for a math list's entry is written as its expression: cells 15 · essential 1 · constant 14 · instrs 0 · components 6
 a written type that disagrees with the target is an error, and ignored: cells 10 · essential 2 · constant 8 · instrs 0 · components 5
 a list that is one list again passes the write to it: cells 22 · essential 1 · constant 15 · instrs 6 · components 8
+a sort takes no write as a whole, an error at load: cells 19 · essential 0 · constant 19 · instrs 0 · components 6

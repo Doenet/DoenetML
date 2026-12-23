@@ -57,7 +57,7 @@ component! {
         "shuffle" => Order::Drawn,
     }
     // `numValues`, an older count name, names nothing (LISTS-2.3).
-    flags: [copyable, no_num_values],
+    flags: [copyable, no_num_values, takes_no_whole_write],
     default_prop: values,
     props {
         numComponents: list_len { rendered },
