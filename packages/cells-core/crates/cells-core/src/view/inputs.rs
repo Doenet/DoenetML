@@ -239,10 +239,7 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     // Why the LaTeX typed did not parse, shown in its preview
     // (CORE-REQUESTS row 37).
-    let error = typing
-        .as_ref()
-        .filter(|t| t.handle.is_nan())
-        .and_then(|t| t.error.clone());
+    let error = typing.as_ref().and_then(|t| t.error.clone());
     let raw = typing.map_or_else(|| latex.clone(), |t| t.latex);
     let mut out = props([
         ("text", text.into()),
@@ -269,6 +266,18 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     out.insert("showPreview".into(), preview.into());
     if preview {
+        // A `prefillLatex` shown as written is read for one too, as what
+        // is typed is.
+        let error = error.or_else(|| {
+            prefill_latex
+                .as_deref()
+                .and_then(|l| r.doc.math_latex_error_for(c, l))
+        });
+        // What it shows for an input that does not parse is the blank its
+        // value is, not the LaTeX written, as the current core's.
+        if error.is_some() && prefill_latex.is_some() {
+            out.insert("immediateValueLatex".into(), "\u{ff3f}".into());
+        }
         out.insert(
             "errorMessageRawRenderer".into(),
             error.map_or(Value::Null, Value::from),

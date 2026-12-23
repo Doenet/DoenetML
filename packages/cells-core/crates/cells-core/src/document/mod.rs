@@ -433,6 +433,35 @@ impl Document {
         input: CompIdx,
         latex: &str,
     ) -> std::result::Result<f64, String> {
+        let (wrapped, opts, list) = self.math_latex_reading(input, latex);
+        let h = self.math.engine.parse_as(&wrapped, Some(&opts))?;
+        if !list && crate::sym::extract::operator(self.math.engine.expr(h)) == "list" {
+            return Err(several_values(latex));
+        }
+        Ok(h.to_value())
+    }
+
+    /// Why `latex` read into math input `input` gives no expression, as
+    /// [`parse_math_latex_for`](Self::parse_math_latex_for) says, read
+    /// without storing anything: none when it parses (a math input's
+    /// preview, `errorMessageRawRenderer`, CORE-REQUESTS row 37).
+    pub fn math_latex_error_for(&self, input: CompIdx, latex: &str) -> Option<String> {
+        let (wrapped, opts, list) = self.math_latex_reading(input, latex);
+        let mut engine = crate::sym::Engine::new();
+        match engine.parse_as(&wrapped, Some(&opts)) {
+            Err(why) => Some(why),
+            Ok(h) => (!list && crate::sym::extract::operator(engine.expr(h)) == "list")
+                .then(|| several_values(latex)),
+        }
+    }
+
+    /// `latex` made ready for the parser as math input `input` reads it,
+    /// the options it is parsed with, and whether the input takes a list.
+    fn math_latex_reading(
+        &self,
+        input: CompIdx,
+        latex: &str,
+    ) -> (String, crate::sym::ParseOpts, bool) {
         use crate::sym::latex_input;
         let flag = |doc: &Self, name: &str| {
             doc.attr_text(input, name)
@@ -461,14 +490,7 @@ impl Document {
             function_symbols: words(self, "functionSymbols"),
             ..Default::default()
         };
-        let h = self.math.engine.parse_as(&wrapped, Some(&opts))?;
-        if !list && crate::sym::extract::operator(self.math.engine.expr(h)) == "list" {
-            return Err(format!(
-                "`{}` is several values separated by commas, and a math input holds one",
-                latex.trim()
-            ));
-        }
-        Ok(h.to_value())
+        (wrapped, opts, list)
     }
 
     /// Whether math input `input` takes a list (LISTS-1.7): a `<mathInput
@@ -740,4 +762,13 @@ enum MathAt {
     Missing,
     /// No expression: NaN, a value of another kind, or no such cell.
     Nothing,
+}
+
+/// Why `latex` entered into a math input that holds one value is refused:
+/// it is several, separated by commas (LISTS-1.7).
+fn several_values(latex: &str) -> String {
+    format!(
+        "`{}` is several values separated by commas, and a math input holds one",
+        latex.trim()
+    )
 }

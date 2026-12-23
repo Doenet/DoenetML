@@ -1613,6 +1613,45 @@ fn a_math_input_with_a_preview_is_sent_why_the_latex_typed_does_not_parse() {
     assert_eq!(error(&mut v, &doc, "mi"), Some(Value::Null));
 }
 
+/// The bridge sends the blank for LaTeX that does not parse, as the
+/// current core's immediate value is then the blank: the error is shown
+/// all the same, and a `prefillLatex` that does not parse is read for its
+/// error as typed LaTeX is, in the current core's words (CORE-REQUESTS
+/// row 37).
+#[test]
+fn a_math_inputs_blank_typed_or_prefilled_shows_why_it_does_not_parse() {
+    let mut doc = load(
+        r#"<mathInput name="mi" showPreview/><mathInput name="pre" showPreview prefillLatex="s@g"/>"#,
+    )
+    .unwrap();
+    let (mut v, _) = view(&doc, DisplayFlags::default());
+    let error = |v: &mut View, doc: &Document, name: &str| {
+        let root = v.flat_dast(doc);
+        props(element(&root, v, doc, name))["errorMessageRawRenderer"].clone()
+    };
+    assert_eq!(
+        error(&mut v, &doc, "pre"),
+        Value::from("Invalid symbol '@' (at 1)")
+    );
+    let root = v.flat_dast(&doc);
+    let pre = props(element(&root, &v, &doc, "pre"));
+    assert_eq!(pre["immediateValueLatex"], "\u{ff3f}", "{pre:?}");
+    assert_eq!(pre["rawRendererValue"], "s@g", "{pre:?}");
+    let mi = doc.resolve_path("mi").unwrap();
+    assert_eq!(
+        doc.math_latex_error_for(mi, "@").as_deref(),
+        Some("Invalid symbol '@' (at 0)")
+    );
+    assert_eq!(doc.math_latex_error_for(mi, "x"), None);
+    let blank = doc.parse_math_latex_for(mi, "").unwrap();
+    v.type_latex(mi, Some(("@".into(), blank, f64::NAN)));
+    v.type_latex_error(mi, doc.math_latex_error_for(mi, "@"));
+    assert_eq!(
+        error(&mut v, &doc, "mi"),
+        Value::from("Invalid symbol '@' (at 0)")
+    );
+}
+
 /// A math and a text `<substitute>` in one document load, each keyed apart
 /// (two types of one tag), and each shows its own result.
 #[test]
