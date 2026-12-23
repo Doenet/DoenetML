@@ -157,4 +157,21 @@ spec! {
         act("s[1].a", "submitAnswer")
         expect { "d.creditAchieved" = 1 }
     }
+
+    // In a select of one option every pick is that option, so a select in
+    // it is the same in each pick: an index after its name picks from the
+    // pick's own draws, also two selects deep (#3894).
+    case "an index after the name of a select in a pick picks from it" {
+        doenet r#"<select name="o" numToSelect="2" withReplacement>
+                    <option><select name="s" numToSelect="2" type="text">a e i o u</select></option>
+                  </select>
+                  <select name="o3" numToSelect="2" withReplacement>
+                    <option><select name="p" numToSelect="2" withReplacement>
+                      <option><select type="text" name="s" numToSelect="2">a e i o u</select></option>
+                    </select></option>
+                  </select>
+                  <text name="x">$o[2].s[1]</text><text name="y">$o[2].s[2]</text><text name="z">$o3[2].p[1].s[2]</text>
+"#;
+        expect { "x.value" = "o", "y.value" = "u", "z.value" = "u" }
+    }
 }
