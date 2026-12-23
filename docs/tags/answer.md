@@ -429,16 +429,6 @@ steps:
     - { do: typeText, name: b, value: there, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a list of texts in an answer or an award is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\" matchPartial><list'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\"><award matchPartial><'
-            - 'after step 1 (typeText): Error: the cells bridge has no renderer action _error.'
-            - 'unexpected error cells-unsupported at "<award matchPartial><list type=\"text\">  hello there </list></award>"'
 ```
 
 ```yaml case
@@ -464,17 +454,6 @@ steps:
     - { do: typeText, name: ti1, value: there, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[there] [] [answer] [answer] 0.5 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial><'
-            - 'unexpected error cells-unsupported at "<answer name=\"b\"><award matchPartial><'
-            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.'
-            - 'unexpected error cells-unsupported at "<when><list type=\"text\" isResponse>$ti1 $ti2</list> = <list type=\"text\">hello there</list></when>"'
-            - 'unexpected error cells-unsupported at "<when><list type=\"text\">$ti1 $ti2</list> = <list type=\"text\">hello there</list></when>"'
 ```
 
 ### answer.added-input: an answer with no input adds one of its type
@@ -3479,23 +3458,6 @@ steps:
     - { do: submit, name: ansPU, expect: {} }
     - { do: submit, name: ansS, expect: {} }
     - { do: submit, name: ansU, expect: { showsOf: [{ name: cr, shows: "0.667 0.333 0.667 0 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> referenced or written in a <when> is refused, so the answers are errors"
-        fails:
-            - "after the load: cr shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ansP\"><award><when matchPartial><list '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPEP\"><award><when matchPartial '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPU\"><award><when matchPartial><list '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansS\"><award><when><list type=\"text\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"ansU\"><award><when><list type=\"text\" '
-            - "after step 4 (submit): Error: the cells bridge has no renderer action _error."
-            - 'unexpected error cells-unsupported at "<when matchPartial><list type=\"text\">$x $y $z</list> = <list type=\"text\">x y z</list></when>"'
-            - 'unexpected error cells-unsupported at "<when matchPartial matchByExactPositions><list type=\"text\">$x $y $z</list> = <list type=\"text\">x y z</list></when>"'
-            - 'unexpected error cells-unsupported at "<when matchPartial><list type=\"text\" unordered>$x $y $z</list> = <list type=\"text\">x y z</list></when>"'
-            - 'unexpected error cells-unsupported at "<when><list type=\"text\">$x $y $z</list> = <list type=\"text\">x y z</list></when>"'
-            - 'unexpected error cells-unsupported at "<when><list type=\"text\" unordered>$x $y $z</list> = <list type=\"text\">x y z</list></when>"'
 ```
 
 ```yaml case
@@ -5866,13 +5828,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "a write to an award's credit changes nothing, with a warning, and a choice's credit written through a bound input is lost at a reload"
+        reason: "a choice's credit written through a bound input is lost at a reload"
         fails:
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$aw2.credit\" newValue='
-            - "after step 3 (click): shows"
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue='
-            - "after step 9 (click): shows"
-            - "after step 11 (submit): $ans2.creditAchieved is"
             - "after a save and reload"
 ```
 
@@ -5900,13 +5857,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "a write to an award's credit changes nothing, with a warning; the text 0.25 written to a choice's credit makes it 1, lost at a reload; no error at a type that disagrees"
+        reason: "the text 0.25 written to a choice's credit makes it 1, lost at a reload; no error at a type that disagrees"
         fails:
             - 'no error at "type=\"boolean\"'
             - 'no error at "type=\"text\"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv0\" target=\"$aw.credit\" newValue='
-            - "after step 1 (click): shows"
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue='
             - "after step 3 (click): shows"
             - "after a save and reload"
 ```

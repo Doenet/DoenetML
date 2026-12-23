@@ -63,6 +63,14 @@ import {
  * first: as the JavaScript core debounces its saves. */
 export const STATE_REPORT_DELAY_MS = 1000;
 
+/** How long after a report to the host the next one is held back, as the
+ * JavaScript core throttles its saves to the database. A submission, a
+ * `flushState`, `saveImmediately` and `terminate` report at once
+ * regardless; what the throttle holds back goes to the main thread as a
+ * `pending` mirror (`setPendingStateReporter`), for the viewer to hand the
+ * host if the page goes away first (#1726). */
+export const STATE_REPORT_THROTTLE_MS = 60_000;
+
 /** Where local state is kept (`allowLocalState`): IndexedDB, as the
  * JavaScript core keeps its own. Replaceable, for a test. */
 export const localStateStore: {
@@ -126,6 +134,15 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /** Where state reports go (`setStateReporter`). */
     _reporter: ((report: CellsScoreAndState) => unknown) | undefined;
     _reportTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Where the reports the throttle holds back are mirrored
+     * (`setPendingStateReporter`). */
+    _pendingReporter: ((report: CellsScoreAndState) => unknown) | undefined;
+    /** Set while the host's reports are held back
+     * (`STATE_REPORT_THROTTLE_MS`). */
+    _throttleTimer: ReturnType<typeof setTimeout> | null = null;
+    /** The state last kept in the local store, so an unchanged one is not
+     * kept again. */
+    _lastKept: string | undefined;
     /** The state last reported (or loaded), so an unchanged one is not
      * reported again. */
     _lastReported: string | undefined;
@@ -374,13 +391,28 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * Send every report of state and score to `reporter`: a function the
      * main thread passes as a `Comlink.proxy`. A report follows the ticks
      * that change the state, `STATE_REPORT_DELAY_MS` after the last of them,
-     * and comes at once after every submission, `flushState`,
+     * but no sooner than `STATE_REPORT_THROTTLE_MS` after the report before
+     * it; and comes at once after every submission, `flushState`,
      * `saveImmediately` and `terminate`.
      */
     setStateReporter(
         reporter: ((report: CellsScoreAndState) => unknown) | null,
     ) {
         this._reporter = reporter ?? undefined;
+    }
+
+    /**
+     * Send `reporter` each report the throttle holds back from the host, as
+     * the JavaScript core marks such a report `pending`: a mirror of the
+     * state not yet reported, never more than `STATE_REPORT_DELAY_MS` behind
+     * the page, which the viewer keeps and hands the host when the page goes
+     * away (`pagehide`), with no time left to ask this worker (#1726). The
+     * next report supersedes it.
+     */
+    setPendingStateReporter(
+        reporter: ((report: CellsScoreAndState) => unknown) | null,
+    ) {
+        this._pendingReporter = reporter ?? undefined;
     }
 
     returnDast(args?: { variantIndex?: number }) {
@@ -392,6 +424,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     async _load(variantIndex?: number) {
         {
             this._cancelReport();
+            this._cancelThrottle();
             const args = { variantIndex };
             let root = await this._cells.load(args?.variantIndex);
             if (this._cells.unrestorable !== null && this._fromLocal) {
@@ -409,6 +442,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 this._restore = "unrestorable";
             }
             this._lastReported = this._cells.saveState();
+            this._lastKept = this._lastReported;
             // As the current core (`Core.generateDast`): a load that
             // restored no state reports it once, after the load's reply, so
             // the host has the attempt's state and score from the start.
@@ -614,17 +648,26 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         }
     }
 
+    _cancelThrottle() {
+        if (this._throttleTimer !== null) {
+            clearTimeout(this._throttleTimer);
+            this._throttleTimer = null;
+        }
+    }
+
     /**
      * Report the state, unless it is what was last reported and no
-     * submission prompted the report. Whether a document is loaded, so
-     * there is state to report.
+     * submission prompted the report. While the throttle holds the host's
+     * reports back, and nothing overrides it (`overrideThrottle`, which a
+     * submission always does), the report is kept locally and mirrored to
+     * the main thread as `pending` instead; the throttle's end reports it.
+     * Whether a document is loaded, so there is state to report.
      */
-    _report(onSubmission: boolean): boolean {
+    _report(onSubmission: boolean, overrideThrottle = onSubmission): boolean {
         this._cancelReport();
         const state = this._cells.saveState();
         if (state === undefined) return false;
         if (!onSubmission && state === this._lastReported) return true;
-        this._lastReported = state;
         const report: CellsScoreAndState = {
             state: stateReport(
                 state,
@@ -636,12 +679,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             answerCredits: [],
             ...this._cells.credits(),
         };
-        if (this._saveState) {
-            Promise.resolve(this._reporter?.(report)).catch((err) =>
-                console.error("the cells worker's state reporter failed", err),
-            );
-        }
-        if (this._localState) {
+        if (this._localState && (onSubmission || state !== this._lastKept)) {
+            this._lastKept = state;
             localStateStore
                 .set(localStateKey(this._attempt), report.state)
                 .catch((err) =>
@@ -650,6 +689,32 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                         err,
                     ),
                 );
+        }
+        if (this._throttleTimer !== null && !overrideThrottle) {
+            if (this._saveState) {
+                Promise.resolve(this._pendingReporter?.(report)).catch((err) =>
+                    console.error(
+                        "the cells worker's pending state reporter failed",
+                        err,
+                    ),
+                );
+            }
+            return true;
+        }
+        this._cancelThrottle();
+        this._lastReported = state;
+        if (this._saveState) {
+            Promise.resolve(this._reporter?.(report)).catch((err) =>
+                console.error("the cells worker's state reporter failed", err),
+            );
+        }
+        if (!this._terminated) {
+            this._throttleTimer = setTimeout(() => {
+                this._throttleTimer = null;
+                this._run(() => this._report(false)).catch((err) =>
+                    console.error("the cells worker could not report", err),
+                );
+            }, STATE_REPORT_THROTTLE_MS);
         }
         return true;
     }
@@ -694,13 +759,13 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     async saveImmediately() {
-        await this._run(() => this._report(false));
+        await this._run(() => this._report(false, true));
     }
 
     /** Report any change not yet reported, now; whether a document is
      * loaded, so a host can tell there was state to keep. */
     flushState() {
-        return this._run(() => this._report(false));
+        return this._run(() => this._report(false, true));
     }
 
     handleVisibilityChange(_documentIsVisible: boolean) {}
@@ -917,6 +982,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         { core: CellsCoreWorker; port: MessagePort }
     >();
     _nextHostedCoreId = 1;
+    /** Set by `terminate`, after which the throttle is not armed again. */
+    _terminated = false;
+
     /** A hosted core shares the worker: its `terminate` must not close it. */
     _isHostedCore = false;
 
@@ -946,7 +1014,13 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * document. */
     async terminate() {
         await this._run(() => {
-            if (this._reportTimer !== null) this._report(false);
+            this._terminated = true;
+            // What a tick changed and the debounce or the throttle still
+            // holds back.
+            if (this._reportTimer !== null || this._throttleTimer !== null) {
+                this._report(false, true);
+            }
+            this._cancelThrottle();
             this._clockOn = false;
             this._schedule(undefined);
             this._cells.free();
