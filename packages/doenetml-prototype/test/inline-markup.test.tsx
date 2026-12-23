@@ -73,6 +73,17 @@ describe("inline values", () => {
         expect(doc.querySelector("#t")!.getAttribute("role")).toBeNull();
     });
 
+    it("draws a bare selectedValue before a choice as a blank announced as one, inside the text's span", async () => {
+        const doc = await render(
+            `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="p">C $ci.selectedValue D</p>`,
+        );
+        const blank = doc.querySelector("#p [role=img]")!;
+        expect(blank.getAttribute("aria-label")).toBe("blank");
+        expect(blank.innerHTML).toBe('<span aria-hidden="true">＿</span>');
+        expect(blank.parentElement!.tagName).toBe("SPAN");
+        expect(blank.parentElement!.id).not.toBe("");
+    });
+
     it("draws a text as a span with its id", async () => {
         const doc = await render(`<p><text name="t">hi</text></p>`);
         const t = doc.querySelector("#t")!;

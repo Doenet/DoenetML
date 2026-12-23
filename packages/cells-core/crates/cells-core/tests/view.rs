@@ -2963,18 +2963,18 @@ fn a_copy_of_a_label_keeps_its_markup() {
         if matches!(&root.elements[&e.id], FlatDastElement::Element { name, .. } if name == "delete"))));
 }
 
-/// A bare `$ci.selectedValue` before a choice is sent as the blank; an
-/// extend of it is linked to the entry and stays empty (REFERENCES-1.1's
+/// A bare `$ci.selectedValue` before a choice is sent as the blank, flagged
+/// as one; an extend of it is linked to the entry and stays empty (REFERENCES-1.1's
 /// exception, CORE-REQUESTS row 141).
 #[test]
 fn a_bare_selected_value_before_a_choice_is_the_blank() {
-    let doc = load(
+    let mut doc = load(
         r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="p">C $ci.selectedValue D</p><p name="q"><text extend="$ci.selectedValue"/></p>"#,
     )
     .unwrap();
-    let (view, root) = view(&doc, DisplayFlags::default());
-    let text_in = |name: &str| {
-        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+    let text_in = |doc: &Document, name: &str| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let FlatDastElement::Element { children, .. } = element(&root, &view, doc, name) else {
             panic!("{name} is drawn");
         };
         let id = children
@@ -2984,10 +2984,21 @@ fn a_bare_selected_value_before_a_choice_is_the_blank() {
                 FlatDastContent::Text(_) => None,
             })
             .unwrap();
-        props(&root.elements[&id])["value"].clone()
+        props(&root.elements[&id]).clone()
     };
-    assert_eq!(text_in("p"), "＿");
-    assert_eq!(text_in("q"), "");
+    // The blank is flagged, to be drawn as one; an empty value is not.
+    let p = text_in(&doc, "p");
+    assert_eq!(p["value"], "＿");
+    assert_eq!(p["blank"], true);
+    let q = text_in(&doc, "q");
+    assert_eq!(q["value"], "");
+    assert!(!q.contains_key("blank"));
+    // Once a choice is made the flag is sent false, since an update merges props.
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    let p = text_in(&doc, "p");
+    assert_eq!(p["value"], "b");
+    assert_eq!(p["blank"], false);
 }
 
 /// `inline` on an answer of choices draws the choice input it makes
@@ -4686,4 +4697,94 @@ fn a_sort_by_the_component_an_input_names_follows_it() {
         text("2"),
         "(7, -3), (0, 5), (-2, 6)|3, 1, 2|(0, 5), (-2, 6)"
     );
+}
+
+#[test]
+fn a_property_after_a_list_entry_is_the_entrys() {
+    let text = |body: &str| {
+        let doc = load(&format!(r#"<p name="p">{body}</p>"#)).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code == "doenet-w0267" || d.code == "doenet-a0003"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    // A boolean entry's text is `true` or `false`, a text.
+    assert_eq!(
+        text(
+            r#"<list name="bl" type="boolean">true false</list>|$bl[1].text|$bl[2].text|<text>$bl[1].text</text>|$bl[2].value"#
+        ),
+        "true, false|true|false|true|false"
+    );
+    // A number's number is itself; a math's is its number, as a math.
+    assert_eq!(
+        text(
+            r#"<sequence name="q" length="3"/>|$q[2].number|<mathList name="l">x 2/4</mathList>|$l[1].number|$l[2].number"#
+        ),
+        "1, 2, 3|2|x, 2/4|NaN|0.5"
+    );
+    assert_eq!(
+        text(
+            r#"<sequence name="s" length="3" from="1.23456" step="1.23456"/><cumulativeSum name="c">$s</cumulativeSum>|$c[2].value|$c[2].text|$c[2].latex|$c[2].number"#
+        ),
+        "1.23, 2.47, 3.71.23, 3.7, 7.41|3.7|3.7|3.7|3.7"
+    );
+}
+
+/// An extend's label is drawn as its source's `<label>`, markup and all;
+/// one with `labelIsName` draws its `label` property, which a reader may
+/// change (INHERITANCE-1.9, #2984).
+#[test]
+fn an_extends_label_is_drawn_as_its_sources_or_its_own_name() {
+    let mut doc = load(
+        r#"<textInput name="n" prefill="A"/><textInput name="ti"><label>T <q>$n</q></label></textInput><textInput name="t2" extend="$ti"/><p name="p">$t2.label</p>
+           <graph><point name="A"><label>A</label></point><point name="C" extend="$A" labelIsName/><point name="H" extend="$C"/></graph><textInput name="th">$H.label</textInput>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = match element(&root, &v, &doc, "p") {
+        FlatDastElement::Element { children, .. } => children.clone(),
+        FlatDastElement::Error { .. } => panic!("an error box"),
+    };
+    let [FlatDastContent::Element(l)] = &p[..] else {
+        panic!("{p:?}")
+    };
+    let FlatDastElement::Element { name, .. } = &root.elements[&l.id] else {
+        panic!("an error box")
+    };
+    assert_eq!(name, "label", "the source's label, with its markup");
+    assert_eq!(props(element(&root, &v, &doc, "C"))["labelForGraph"], "C");
+    let th = doc.resolve_path("th").unwrap();
+    let id = doc.typed_text("P");
+    doc.act(th, "updateImmediateValue", &[id]);
+    doc.act(th, "updateValue", &[]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "C"))["labelForGraph"], "P");
+    assert_eq!(props(element(&root, &v, &doc, "H"))["labelForGraph"], "P");
+}
+
+/// A point's `<label>` of one literal text, changed through an input
+/// bound to it or to an extend's label, is drawn changed (#3398, #2984).
+#[test]
+fn a_label_changed_through_an_input_is_redrawn() {
+    let mut doc = load(
+        r#"<graph><point name="A"><label>A</label></point><point name="B" extend="$A"/></graph><textInput name="tb">$B.label</textInput>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "A"))["labelForGraph"], "A");
+    let tb = doc.resolve_path("tb").unwrap();
+    let id = doc.typed_text("N");
+    let tick = doc.act(tb, "updateImmediateValue", &[id]);
+    v.after_tick(&doc, &tick);
+    let tick = doc.act(tb, "updateValue", &[]);
+    let diff = v.after_tick(&doc, &tick);
+    for name in ["A", "B"] {
+        let id = v.id_of(doc.resolve_path(name).unwrap()).unwrap();
+        let state = diff.elements[&id].changed_state.as_ref().unwrap();
+        assert_eq!(state["labelForGraph"], "N", "{name}");
+    }
 }

@@ -491,7 +491,19 @@ impl Document {
         };
         let removed =
             latex_input::remove_strings(latex, &words(self, "removeStrings").unwrap_or_default());
-        let normalized = latex_input::normalize(&removed, flag(self, "unionFromU"));
+        // Its own `unionFromU`, else, for a box of a fraction or a matrix
+        // input (a part the core makes, `_…`), that input's, as the
+        // current core passes it down.
+        let union_from_u = std::iter::successors(Some(input), |&c| {
+            self.component_type(c)
+                .tag()
+                .starts_with('_')
+                .then(|| self.parent(c))
+                .flatten()
+        })
+        .find_map(|c| self.attr_text(c, "unionFromU"))
+        .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "" | "true"));
+        let normalized = latex_input::normalize(&removed, union_from_u);
         let wrapped = latex_input::wrap_words(&normalized, self.splits_symbols(input), scientific);
         let opts = crate::sym::ParseOpts {
             latex: true,
