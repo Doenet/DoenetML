@@ -1770,12 +1770,6 @@ expect:
 name: a tally's categories describe it as a whole
 doenetML: <tally name="t">1 3 1</tally><p>$t.categories</p>
 expect: { shows: "2, 1 1, 3" }
-expectedFailures:
-    cells:
-        ref: "#3913"
-        reason: "`$t.categories` shows only the first category"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

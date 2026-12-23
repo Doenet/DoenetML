@@ -4733,3 +4733,54 @@ fn a_property_after_a_list_entry_is_the_entrys() {
         "1.23, 2.47, 3.71.23, 3.7, 7.41|3.7|3.7|3.7|3.7"
     );
 }
+
+#[test]
+fn a_tallys_categories_are_its_whole_list() {
+    let text = |body: &str| {
+        let doc = load(&format!(r#"<p name="p">{body}</p>"#)).unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    // CORE-REQUESTS row 178: `categories` read whole is every category.
+    assert_eq!(
+        text(
+            r#"<list type="text" name="fruit">apple fig apple pear fig apple</list>|<tally name="t">$fruit</tally>|$t.categories"#
+        ),
+        "apple, fig, apple, pear, fig, apple|3, 2, 1|apple, fig, pear"
+    );
+    assert_eq!(
+        text(r#"<tally name="t" categories="a b">a b a</tally>|$t.categories|$t.categories[2]"#),
+        "2, 1|a, b|b"
+    );
+}
+
+#[test]
+fn a_typed_list_of_one_repeat_lists_its_iterations() {
+    let text = |src: &str| {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code == "doenet-w0267"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    // A written type keeps the typed list (CORE-REQUESTS row 175): its
+    // entries are the iterations', counted, sorted and indexed.
+    for l in ["list type=\"number\"", "numberList"] {
+        let tag = l.split(' ').next().unwrap();
+        assert_eq!(
+            text(&format!(
+                r#"<setup><{l} name="v"><repeatForSequence from="1" to="2" valueName="j"><number>$j*5</number></repeatForSequence></{tag}></setup><p name="p">$v|$v.numItems|<sortIndices>$v</sortIndices>|$v[2]</p>"#
+            )),
+            "5, 10|2|1, 2|10"
+        );
+    }
+    // A collection before other items is read as it was, not refused.
+    assert_eq!(
+        text(
+            r#"<div name="d"><number>3</number><number>4</number></div><collect name="cn" componentType="number" from="$d"/><p name="p"><list>$cn 7</list>|<list>7 $cn</list></p>"#
+        ),
+        "3, 4, 7|7, 3, 4"
+    );
+}
