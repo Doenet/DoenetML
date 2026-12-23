@@ -2,9 +2,13 @@
 
 Status: accepted 2026-12-22. Approved by the user as a plan (#2983).
 Decisions 1 to 4 are in place (`compile/stages/plan/style.rs`,
-`Document::style_number`, `style/describe.rs`); the diagnostics of
-decision 5 are still to do, and decision 2's words are English only (see
-"Decision 2, as built"). Amends
+`Document::style_number`, `style/describe.rs`). Of decision 5, a 0 written
+on a graphical object is an error (`doenet-e0108`, the lint), and a 0 a
+reference gives that the DoenetML decides (a constant, or a given value
+the check finds nothing writes) is a warning at the attribute
+(`Planning::warn_style_zero`, `compile::style_zero_warnings`); a
+`<styleDefinition styleNumber="0">` error is still to do (#4198).
+Decision 2's words are English only (see "Decision 2, as built"). Amends
 ADR 0084 (its "Not done": a `styleNumber` given by a reference, and the
 style descriptions). Builds on ADR 0087, ADR 0122 and ADR 0123.
 

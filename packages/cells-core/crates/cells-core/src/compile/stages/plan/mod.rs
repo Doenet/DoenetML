@@ -190,6 +190,7 @@ impl<'a> Planning<'a> {
                 self.plan_elem(t, e);
             }
             self.refuse_stateful_extends(&to_plan);
+            self.warn_style_zero();
             self.own_navigation(&to_plan);
             self.copied_dimensions(&to_plan);
         }
