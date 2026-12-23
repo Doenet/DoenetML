@@ -381,8 +381,19 @@ pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -
 /// A coordinate that is one reference, read as a number: a math list's
 /// entry (`($l[2], 1)`) holds a handle, the number its expression is
 /// (#3818).
-fn as_number(ctx: &PlanCtx<'_, '_>, wiring: &mut ElemWiring, coord: Source) -> Source {
+pub(crate) fn as_number(ctx: &PlanCtx<'_, '_>, wiring: &mut ElemWiring, coord: Source) -> Source {
     match coord {
+        // A text is the math it writes (`($t, 2)`), as math reads it.
+        Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))
+            if ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text) =>
+        {
+            let text = wiring.hidden(Source::reference(p));
+            let held = wiring.hidden(Source::computed(
+                OpSpec::Sym(crate::program::SymKind::TextAsMath),
+                vec![text],
+            ));
+            Source::value_of(held, held)
+        }
         Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) => {
             ctx.entry_number(wiring, p)
         }

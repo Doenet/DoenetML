@@ -75,6 +75,7 @@ impl Compare {
             simplify: crate::program::Simplify::None,
             expand: false,
             match_blanks: self.match_blanks,
+            case_insensitive: self.case_insensitive,
         }
     }
 
@@ -123,6 +124,7 @@ impl Compare {
             || self.exact_positions
             || self.allowed_error > 0.0
             || self.match_blanks
+            || self.case_insensitive
         {
             SymKind::Compare { opts: self.opts() }
         } else if self.syntactic {

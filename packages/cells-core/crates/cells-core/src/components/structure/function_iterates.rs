@@ -46,6 +46,12 @@ component! {
         allIteratesWithInitial: by_planner,
         numItemsWithInitial: computed(OpSpec::Add, [count, (1.0)]),
         finalIterate: computed(OpSpec::Sym(SymKind::ListItem), [allIteratesWithInitial, numItemsWithInitial]),
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     machinery: FunctionIterates,
 }

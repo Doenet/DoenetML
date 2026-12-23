@@ -174,4 +174,30 @@ spec! {
         expect { "a.value" = 50, "b.expr" = "x^2", "c.x" = "1", "c.y" = "2",
                  "d.numItems" = 0, "e.numItems" = 3 }
     }
+
+    // Its `prefillLatex` read back as written, `""` unwritten (ADR 0124).
+    case "prefillLatex reads back as written" {
+        doenet r#"<mathInput name="a" prefillLatex="\frac{1}{2}"><label>a</label></mathInput>
+                  <mathInput name="b"><label>b</label></mathInput>
+                  <text name="t">$a.prefillLatex</text><text name="u">$b.prefillLatex</text>"#;
+        expect { "t.value" = "\\frac{1}{2}", "u.value" = "" }
+    }
+
+    // A typed tuple writing one value twice: the first write wins
+    // (INTERACTION-2.4), with no warning at load (#3163).
+    case "a typed tuple writing one value twice: the first write wins" {
+        doenet r#"<number name="a">1</number><math name="m">($a,$a)</math><mathInput name="mi">$m</mathInput>"#;
+        request { "mi.expr" = "(3,5)" }
+        expect { "a.value" = 3 }
+    }
+
+    // A typed tuple writes the entries that run backward; one through a
+    // power has no way back and is left (INTERACTION-2.4).
+    case "a typed tuple writes the entries that run backward" {
+        doenet r#"<number name="a">2</number><number name="b">3</number><math name="m">($a^2,$b)</math><mathInput name="mi">$m</mathInput>"#;
+        diagnostics["cells-request-meets-no-inverse", "cells-request-meets-no-inverse"]
+        request { "mi.expr" = "(5,6)" }
+        dropped(1)
+        expect { "a.value" = 2, "b.value" = 6 }
+    }
 }
