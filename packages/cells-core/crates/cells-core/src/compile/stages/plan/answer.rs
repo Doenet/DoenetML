@@ -714,15 +714,23 @@ impl<'a> Planning<'a> {
             )?),
             None => None,
         };
-        // A literal under the host's cap is held in a hidden port, which
-        // saved state names by the attribute, so a write to it is kept
-        // through a reload (#3786).
-        let max = match max {
-            Some(Source::Leaf(Leaf::Given(v))) if self.host.max_num_attempts.is_some() => {
-                let id = GivenId::Attr(Attr::declared("maxNumAttempts", u8::MAX), 0);
-                Some(Source::own(wiring.hidden_wire(Wire::given(id, v))))
+        // Where the document may write it, a literal, or no limit when not
+        // written, is held in a hidden port, which saved state names by the
+        // attribute, so a write to it is kept through a reload (#3786), and
+        // stored rounded (#3678). Else a literal under the host's cap is
+        // held so.
+        let max = if d.mentions_part("maxNumAttempts") {
+            Some(crate::components::containers::check_work::stored_max(
+                wiring, max,
+            ))
+        } else {
+            match max {
+                Some(Source::Leaf(Leaf::Given(v))) if self.host.max_num_attempts.is_some() => {
+                    let id = GivenId::Attr(Attr::declared("maxNumAttempts", u8::MAX), 0);
+                    Some(Source::own(wiring.hidden_wire(Wire::given(id, v))))
+                }
+                max => max,
             }
-            max => max,
         };
         // Under the host's cap (#2498).
         let max = crate::components::containers::check_work::capped_max(

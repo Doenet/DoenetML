@@ -1559,9 +1559,13 @@ impl<'a> SourceReader<'a> {
             for (k, &(st, se)) in set.sources.iter().enumerate() {
                 let Some(x) = self.child_named(st, se, names[1])? else {
                     return Err(Error::NameMissingInBranch {
+                        written: format!("${display}"),
                         choice: "the items of <repeat for>".into(),
                         name: name.into(),
-                        reason: format!("the items of reference {} have no '{name}'", k + 1),
+                        reason: format!(
+                            "the items of reference {} of the `<repeat>`'s `for` have no `{name}`, so what it names would change with the item. Give each one, or use a name every item has.",
+                            k + 1
+                        ),
                         mark: m,
                     });
                 };
@@ -1570,13 +1574,13 @@ impl<'a> SourceReader<'a> {
                     None => first = Some(ty),
                     Some(f) if f != ty => {
                         return Err(Error::NameTypeChangesWithBranch {
+                            written: format!("${display}"),
                             choice: "the items of <repeat for>".into(),
                             name: name.into(),
                             reason: format!(
-                                "'{name}' is a <{}> in the items of reference 1 but a <{}> in those of reference {}",
+                                "`{name}` is a `<{}>` in the items of one reference of the `<repeat>`'s `for` and a `<{}>` in another's, so its type would change with the item. Use the same type, or different names.",
                                 f.tag(),
                                 ty.tag(),
-                                k + 1
                             ),
                             mark: m,
                         });

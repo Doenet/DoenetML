@@ -1642,6 +1642,17 @@ impl<'c> Builder<'c> {
                 };
                 self.set_source(s, source);
             }
+            // An alias of a shared constant no component owns (the blank
+            // past a capped list's count) shares its cell, which nothing
+            // can write: holding it would make that constant need these
+            // flags, which the template graph's walk doesn't follow (row
+            // 182).
+            if let BuiltSource::Alias(t) = self.sources[s.index()]
+                && self.slot_comp[t.index()] == CompIdx::NONE
+                && matches!(self.sources[t.index()], BuiltSource::Const(_))
+            {
+                continue;
+            }
             for f in flags {
                 self.holds.push((s, f));
             }

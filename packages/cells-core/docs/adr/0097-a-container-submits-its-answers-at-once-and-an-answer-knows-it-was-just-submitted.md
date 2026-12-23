@@ -75,6 +75,14 @@ parity adapter kept one beside the core), no `maxNumAttempts`, and scored
    the container's while it is under one that suppresses its button, else
    its own, and `disabled` is 1 when none is left. A submit with none
    left does nothing.
+   Amended 2026-12-23 (#3678): where a reference in the document names
+   `maxNumAttempts` (`Dast::mentions_part`), an answer's limit is a
+   stored given. So is the limit of a container with check work of its
+   own. The given is the literal written, or infinity when nothing is
+   written, and saved state names it by the attribute. It is read rounded
+   as `Math.round` rounds (`OpSpec::Round`), so a write is stored rounded,
+   under the host's cap as before. A document that never names the prop
+   plans the limit as before, a constant when not written.
 7. **Delegation.** An answer's `delegateCheckWorkToAncestor` is the
    enclosing container's suppression; `delegateCheckWorkToInput` holds
    when not and it has one input child (made or written);

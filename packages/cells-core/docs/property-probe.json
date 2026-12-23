@@ -5,12 +5,12 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 41,
-            "computed": 202,
+            "attribute echo": 39,
+            "computed": 192,
             "meta": 6,
             "style": 9
         },
-        "missing_properties": 258,
+        "missing_properties": 246,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
@@ -706,10 +706,6 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "simplify",
-                    "expand",
-                    "latex",
-                    "text",
                     "minimumLocations",
                     "minimumValues",
                     "maximumLocations",
@@ -971,9 +967,7 @@
         },
         "fractionInput": {
             "attributes": 23,
-            "missing": {
-                "attribute echo": ["functionSymbols"]
-            },
+            "missing": {},
             "properties": 31,
             "refused": []
         },
@@ -982,10 +976,6 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "simplify",
-                    "expand",
-                    "latex",
-                    "text",
                     "minimumLocations",
                     "minimumValues",
                     "maximumLocations",
@@ -1205,7 +1195,9 @@
         },
         "legend": {
             "attributes": 13,
-            "missing": {},
+            "missing": {
+                "computed": ["label"]
+            },
             "properties": 15,
             "refused": ["applyStyleToLabel"]
         },
@@ -1327,7 +1319,6 @@
         "matrixInput": {
             "attributes": 26,
             "missing": {
-                "attribute echo": ["functionSymbols"],
                 "computed": ["columns", "rows"]
             },
             "properties": 34,
@@ -1632,9 +1623,6 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "simplify",
-                    "expand",
-                    "latex",
                     "text",
                     "minimumLocations",
                     "minimumValues",
