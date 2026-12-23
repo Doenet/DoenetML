@@ -124,9 +124,9 @@ impl Outlining<'_> {
     }
 
     /// Whether `<list>` `e` of template `t`, its references `refs`, holds
-    /// beside other items, or as a structural `<sequence>`, a repeat or a
-    /// collect, by an element child or a reference naming one whole: a
-    /// collection whose count is a cell; or, alone too, a reference to a
+    /// one repeat or collect (a structural `<sequence>` among them), by an
+    /// element child or a reference naming one whole, written last: a
+    /// collection whose count is a cell; or anywhere, a reference to a
     /// capped list. A list written as a whole over a
     /// value of its own is one list (ACTIONS-1.4), not one of these.
     fn holds_live_collection(&self, t: TemplateId, e: ElemId, refs: &[RefId]) -> bool {
@@ -145,29 +145,34 @@ impl Outlining<'_> {
             el.node
         };
         // The pieces written: element children and references, and text.
-        let written = d
+        let written: Vec<NodeId> = d
             .children(node)
             .iter()
-            .filter(|&&c| match d.kind(c) {
+            .copied()
+            .filter(|&c| match d.kind(c) {
                 NodeKind::Text => !d.str(c).trim().is_empty(),
                 _ => true,
             })
-            .count();
-        let mut found = false;
-        let mut sequence = false;
+            .collect();
+        // The nodes of the collections among them.
+        let mut live_nodes = Vec::new();
         let mut capped = false;
         for x in el.children.iter().filter_map(|c| match c {
             Child::Elem(x) => Some(*x),
             _ => None,
         }) {
             if live(t, x) {
-                found = true;
-                let n = self.outlined(t).elems[x.index()].node;
-                sequence |= n != NodeId::NONE && d.str(n) == "sequence";
+                live_nodes.push(self.outlined(t).elems[x.index()].node);
             }
         }
         for &p in refs {
             let plan = &self.ar.refs[p.index()];
+            // A `<functionIterates>`' iterates whose count is a cell
+            // (CORE-REQUESTS row 176).
+            if self.names_live_iterates(t, p) {
+                capped = true;
+                continue;
+            }
             if plan.prop.is_some()
                 || !plan.entries.is_empty()
                 || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
@@ -178,14 +183,54 @@ impl Outlining<'_> {
                 continue;
             };
             let rt = self.rd().template_up(t, plan.hops);
-            found |= live(rt, x);
-            // A capped list read whole: its live entries, alone too.
+            if live(rt, x) {
+                live_nodes.push(plan.node);
+            }
+            // A capped list read whole: its live entries, alone too, and
+            // one value where it is not last.
             capped |= self.outlined(rt).elems[x.index()]
                 .component_type
                 .live_len()
                 .is_some();
         }
-        capped || found && (written > 1 || sequence)
+        // One collection, written last: its items the list's last live
+        // entries. One elsewhere, or several, stay as they were read
+        // (one value each), not refused.
+        capped || live_nodes.len() == 1 && written.last() == live_nodes.first()
+    }
+
+    /// Whether reference `p` of template `t` names, by a path of names
+    /// alone, the iterates of a `<functionIterates>` whose `numIterates`
+    /// is not written as a number: its `iterates` (its default prop) or
+    /// its `allIteratesWithInitial`, a collection whose count is a cell.
+    fn names_live_iterates(&self, t: TemplateId, p: RefId) -> bool {
+        use crate::components::structure::function_iterates::{count_written, iterates_count};
+        let plan = &self.ar.refs[p.index()];
+        if !plan.entries.is_empty() || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd().template_up(t, plan.hops);
+        let row = &self.outlined(rt).elems[x.index()];
+        let ty = row.component_type;
+        let position = match plan.prop {
+            None => None,
+            Some(rp) if rp.of == ty => match rp.sel {
+                PropSel::At(PropAt::Position(k)) => Some(k),
+                _ => return false,
+            },
+            Some(_) => return false,
+        };
+        if iterates_count(ty, position).is_none() {
+            return false;
+        }
+        let written = self
+            .dast
+            .attr_peek(row.node, "numIterates")
+            .and_then(|a| self.rd().attr_text(a));
+        !count_written(written.as_deref())
     }
 
     /// The hint for `<list>` `e` of template `t`, an info, where it has no
@@ -604,7 +649,10 @@ impl Outlining<'_> {
                     NodeKind::Macro => true,
                     _ => false,
                 });
+        // A written `type` keeps the typed list, its entries the
+        // collection's values (#4176, CORE-REQUESTS row 175).
         let collection = !text_beside
+            && written.is_none()
             && el.children.iter().any(|c| {
                 matches!(c, Child::Elem(k)
                     if matches!(self.outlined(t).elems[k.index()].body, Body::Repeat { .. } | Body::Collect { .. }))

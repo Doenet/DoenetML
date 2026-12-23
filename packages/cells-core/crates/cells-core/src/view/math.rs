@@ -36,14 +36,10 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
     let value = r.num(c, "value");
     let display = r.display(c);
-    match crate::program::symbolic_handle(value) {
+    match r.doc.number_shown_math(c, value) {
         // A coordinate that is no number, `$P.x` of `(a, 2)`, which the
         // current core holds as math (#3441).
-        Some(h) => r
-            .doc
-            .math
-            .engine
-            .display_text(crate::sym::Handle::new(h), &display),
+        Some(h) => r.doc.math.engine.display_text(h, &display),
         None => display.number_text(value),
     }
 }

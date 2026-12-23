@@ -490,6 +490,14 @@ impl Outlining<'_> {
             at = Some(named(at, name).ok_or_else(refused)?);
         }
         match at {
+            // One that copies the branch it is in, through a choice inside
+            // it, is a cycle (DIAGNOSTICS-2.4, NAMES-1.7, #4595): its body
+            // would hold itself.
+            Some(o) if o != n && d.str(o) == tag && within(d, o, n) => Err(Error::CycleAt {
+                label: d.strings.get(path[0]).to_string(),
+                marks: d.attr_children(a).to_vec(),
+                boxes: vec![o],
+            }),
             Some(o) if o != n && d.str(o) == tag => Ok(Some(o)),
             _ => Err(refused()),
         }
@@ -762,4 +770,18 @@ impl Outlining<'_> {
                 .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
         }
     }
+}
+
+/// Whether node `n` is inside element `o`.
+fn within(d: &crate::dast::Dast, o: NodeId, n: NodeId) -> bool {
+    let mut stack: Vec<NodeId> = d.children(o).to_vec();
+    while let Some(m) = stack.pop() {
+        if m == n {
+            return true;
+        }
+        if d.kind(m) == NodeKind::Element {
+            stack.extend(d.children(m));
+        }
+    }
+    false
 }

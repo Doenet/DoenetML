@@ -79,8 +79,8 @@ pub(super) fn plan_pair(
             let [s0, s1] = s.unwrap_or(start_default);
             let [e0, e1] = e;
             let offset = [
-                Wire::computed(OpSpec::Sub, vec![ex, sx]),
-                Wire::computed(OpSpec::Sub, vec![ey, sy]),
+                Wire::computed(OpSpec::SubCoord, vec![ex, sx]),
+                Wire::computed(OpSpec::SubCoord, vec![ey, sy]),
             ];
             ([s0, s1, e0, e1], offset)
         }
