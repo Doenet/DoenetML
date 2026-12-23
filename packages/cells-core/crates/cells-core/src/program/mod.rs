@@ -924,8 +924,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TallyDistinct { .. }
         | SymKind::TextFind { .. }
         | SymKind::TextEquals { .. }
+        | SymKind::TextListEquals { .. }
         | SymKind::TextChoice { .. }
         | SymKind::TextPlace { .. }
+        | SymKind::SizeText { .. }
         | SymKind::TextOnBlank
         | SymKind::TextNumber
         | SymKind::TextAsNumber
@@ -1272,6 +1274,38 @@ fn run_text(
             });
             out[0] = if a == b { 1.0 } else { 0.0 };
         }
+        SymKind::TextListEquals {
+            typed: given,
+            n,
+            case_insensitive,
+            partial,
+            unordered,
+            exact,
+        } => {
+            let t = texts.as_deref();
+            let text_of = |x: f64| {
+                if is_missing(x) || x.is_nan() {
+                    ""
+                } else {
+                    t.and_then(|t| t.get(x)).unwrap_or("")
+                }
+            };
+            let typed: Vec<String> = if given == 0 {
+                text_ops::list_items(text_of(v(0)))
+                    .iter()
+                    .map(|e| texts::answer_text(e, case_insensitive))
+                    .collect()
+            } else {
+                (0..given as usize)
+                    .map(|i| texts::answer_text(text_of(v(i)), case_insensitive))
+                    .collect()
+            };
+            let at = given.max(1) as usize;
+            let wanted: Vec<String> = (at..at + n as usize)
+                .map(|i| texts::answer_text(text_of(v(i)), case_insensitive))
+                .collect();
+            out[0] = texts::list_match(&typed, &wanted, partial, unordered && !exact, exact);
+        }
         SymKind::TextChoice { n } => {
             let t = texts.as_deref();
             let text_of = |x: f64| {
@@ -1285,6 +1319,17 @@ fn run_text(
             out[0] = (0..n as usize)
                 .find(|&i| text_of(v(2 + 2 * i)) == written)
                 .map_or(v(1), |i| v(3 + 2 * i));
+        }
+        SymKind::SizeText { percent } => {
+            let missing = is_missing(v(0)) || v(0).is_nan();
+            let normal = (!missing)
+                .then(|| texts.as_deref().and_then(|t| t.get(v(0))))
+                .flatten()
+                .and_then(|text| text_ops::normal_size(text, percent));
+            out[0] = match (normal, texts.as_deref_mut()) {
+                (Some(normal), Some(t)) => t.intern(&normal),
+                _ => v(1),
+            };
         }
         SymKind::TextPlace { n } => {
             let t = texts.as_deref();

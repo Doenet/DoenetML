@@ -528,9 +528,9 @@ reload/host cases, which move to family 7.
        are known failures;
      - `docViewerSaveLoadState.cy.js` (`DocViewer/saveLoadState.cy.js` and
        `flushStateOnPageHide.cy.js`): the point is moved through a bound `<mathInput>`,
-       not `callAction1`. The prototype restores state saved for other DoenetML and reports
-       no state as a document loads (#3996), so those cases are known failures; one more
-       reloads through `initialState`;
+       not `callAction1`; one more case reloads through `initialState`. All pass: the cells
+       worker throttles its reports to the host as the JavaScript core does, and the
+       prototype hands the host what the throttle holds back when the page hides;
      - `docViewerDocument.cy.js` (`DocViewer/documentLang.cy.js`, `viewerScrolling.cy.js`,
        `documentBuildFailure.cy.js`): no
        `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);
@@ -593,8 +593,8 @@ reload/host cases, which move to family 7.
 
 **Ported after all**: `prototype/paginatorTag.cy.js` holds the 4 cases of
 `tagSpecific/paginator.cy.js` that aren't skipped. Its reads of state variables became
-checks on the page, and `$_document1` became `$doc` on a named `<document>`. With several
-sections the document's credit is a known failure (each section counts as one item).
+checks on the page, and `$_document1` became `$doc` on a named `<document>`. The document's
+credit is a known failure: a duplicate name in the document drops an answer from it (row 52).
 `prototype/lineTag.cy.js` holds `tagSpecific/line.cy.js`: the points are dragged with
 `dragInGraph` and read from the page, and the line reloads from the local store.
 `prototype/spreadsheetTag.cy.js` holds all of `tagSpecific/spreadsheet.cy.js`: the

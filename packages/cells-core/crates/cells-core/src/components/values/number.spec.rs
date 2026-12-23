@@ -7,6 +7,19 @@ use crate::spec;
 spec! {
     number;
 
+    // A number or an integer whose content is a conditional is the value
+    // of the case shown, missing while none holds (unit-circle, venn).
+    case "a conditional in a number is the case it shows" {
+        doenet r#"<mathInput name="y" prefill="1"/><number name="a">5</number><number name="b">7</number>
+                  <integer name="i"><conditionalContent><case condition="$y < 0">$a</case><else>$b + 1</else></conditionalContent></integer>
+                  <number name="n"><conditionalContent><case condition="$y > 2">1.5</case></conditionalContent></number>"#;
+        expect { "i.value" = 8, "n.value" = crate::program::MISSING }
+        request { "y.value" = -1 }
+        expect { "i.value" = 5 }
+        request { "y.value" = 3 }
+        expect { "i.value" = 8, "n.value" = 1.5 }
+    }
+
     case "a display setting written as math text is read as math (ATTRIBUTES-1.1)" {
         doenet r#"<number name="n" displayDigits="2+2">1.23456</number>"#;
         expect { "n.displayDigits" = 4 }

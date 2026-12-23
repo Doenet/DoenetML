@@ -9,6 +9,13 @@ import type { DastRoot } from "@doenet/parser";
 import type { CellsBridge } from "./bridge";
 import { dastNodes } from "./diagnostics";
 import { readProperty } from "./properties";
+import { matchingOrders } from "./actions";
+import { SCORED_BLOCKS } from "./bridge";
+
+/** `SCORED_BLOCKS` as the source writes them, in lower case. */
+const SCORED_BLOCK_TAGS = new Set(
+    [...SCORED_BLOCKS].map((t) => t.toLowerCase()),
+);
 
 /** One event as a host receives it: the current core's payload, `object`,
  * `result` and `context` JSON-encoded. */
@@ -286,7 +293,8 @@ export function submissionCounts(bridge: CellsBridge): Map<number, number> {
     table.sync();
     const counts = new Map<number, number>();
     for (let c = 0; c < table.length; c++) {
-        if (table.componentType(c) !== "answer") continue;
+        const type = table.componentType(c);
+        if (type !== "answer" && !SCORED_BLOCKS.has(type)) continue;
         const cell = table.cell(c, "numSubmissions");
         if (cell !== undefined) counts.set(c, table.value(cell));
     }
@@ -306,11 +314,14 @@ export function submittedEvents(
 ): EventBody[] {
     const after = submissionCounts(bridge);
     const out: EventBody[] = [];
-    for (const c of bridge.answers()) {
+    for (const c of bridge.scored()) {
         const n = after.get(c);
         if (n === undefined || n <= (before.get(c) ?? 0)) continue;
+        const answerNumber = numbers.get(bridge.table.node(c));
         out.push(
-            submittedEvent(bridge, c, numbers.get(bridge.table.node(c)), n),
+            bridge.table.componentType(c) === "answer"
+                ? submittedEvent(bridge, c, answerNumber, n)
+                : blockSubmittedEvent(bridge, c, answerNumber, n),
         );
     }
     return out;
@@ -331,7 +342,8 @@ export function answerNumbers(dast: DastRoot): Map<number, number> {
     const numbers = new Map<number, number>();
     const visit = (n: any) => {
         if (n?.type !== "element") return;
-        if (String(n.name).toLowerCase() === "answer") {
+        const name = String(n.name).toLowerCase();
+        if (name === "answer" || SCORED_BLOCK_TAGS.has(name)) {
             const copy = Object.keys(n.attributes ?? {}).some(
                 (a) => a.toLowerCase() === "extend",
             );
@@ -409,6 +421,93 @@ function submittedEvent(
                 (s) => s || null,
             ),
             componentTypes,
+            creditAchieved: bridge.credit(c),
+            numSubmissions,
+            maxNumAttempts: finite(value("maxNumAttempts")),
+            numAttemptsLeft: finite(value("numAttemptsLeft")),
+        },
+    };
+}
+
+/** A letter for the `n`th item shown, from 1: A, …, Z, AA, … */
+function letterFor(n: number): string {
+    let s = "";
+    for (let k = n; k > 0; k = Math.floor((k - 1) / 26)) {
+        s = String.fromCharCode(65 + ((k - 1) % 26)) + s;
+    }
+    return s;
+}
+
+/**
+ * The `submitted` event of a component scored as one block (a
+ * `<matching>`, a `<pretzel>`), in the current core's shape
+ * (`submitScoredComponentResponses`): its submitted responses, each
+ * premise's response by its written number for a matching, named by the
+ * response's text or else the letter it is shown with; a pretzel's as
+ * text. No response sources: the current core sends none for a block.
+ */
+function blockSubmittedEvent(
+    bridge: CellsBridge,
+    c: number,
+    answerNumber: number | undefined,
+    numSubmissions: number,
+): EventBody {
+    const { core, table } = bridge;
+    const type = table.componentType(c);
+    const value = (prop: string) => {
+        const cell = table.cell(c, prop);
+        return cell === undefined ? NaN : table.value(cell);
+    };
+    const cells = (prop: string) =>
+        Array.from(core.prop_cells(c, prop) as Uint32Array);
+    const one = (cell: number): unknown => {
+        if (table.isMissing(cell)) return null;
+        const v = table.value(cell);
+        if (core.cell_holds(cell) === "text") {
+            return Number.isNaN(v) ? "" : table.string(v);
+        }
+        return Number.isNaN(v) ? null : v;
+    };
+    const response = cells("submittedResponses").map(one);
+    let responseText: string[];
+    if (type === "matching") {
+        // Its responses as written, each one's text, and the order shown.
+        const responses: number[] = [];
+        const stack = [...table.children(c)].reverse();
+        while (stack.length > 0) {
+            const child = stack.pop()!;
+            if (!("component" in child)) continue;
+            const k = child.component;
+            const kind = table.componentType(k);
+            if (kind === "matchResponse" || kind === "response") {
+                responses.push(k);
+            } else stack.push(...[...table.children(k)].reverse());
+        }
+        const shown = matchingOrders(table, c).responses ?? [];
+        responseText = response.map((r) => {
+            if (typeof r !== "number") return "";
+            const k = responses[r - 1];
+            const text = k === undefined ? "" : core.component_text(k).trim();
+            return text || letterFor(shown.indexOf(r) + 1);
+        });
+    } else {
+        responseText = response.map((r) => (r === null ? "＿" : String(r)));
+    }
+    const finite = (x: number) => (Number.isFinite(x) ? x : null);
+    return {
+        verb: "submitted",
+        object: {
+            componentIdx: bridge._idByComponent.get(c) ?? -1,
+            componentType: type,
+            answerNumber,
+            rootName: bridge.rootName(c),
+        },
+        result: {
+            response,
+            responseText,
+            componentTypes: response.map(() =>
+                type === "matching" ? "numberList" : "text",
+            ),
             creditAchieved: bridge.credit(c),
             numSubmissions,
             maxNumAttempts: finite(value("maxNumAttempts")),
