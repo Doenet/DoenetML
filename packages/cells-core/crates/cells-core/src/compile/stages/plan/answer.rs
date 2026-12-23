@@ -93,6 +93,25 @@ impl<'a> Planning<'a> {
                 "<choice>s beside other content in an <answer>".into(),
             ));
         }
+        // The input it makes for itself, which no name reaches, is
+        // reported at the answer (DIAGNOSTICS-1.3, #4246).
+        let makes_input = self.rd.elem_children(t, e).into_iter().any(|k| {
+            let row = self.rd.owned_row(t, e, k);
+            row.node == NodeId::NONE
+                && matches!(
+                    row.component_type.def().needs,
+                    Some(crate::components::Needs::Label)
+                )
+        });
+        if makes_input {
+            let labeled = self
+                .ar
+                .labeled_for
+                .get_or_insert_with(|| crate::compile::stages::lint::labeled_for(d));
+            if let Some(found) = crate::compile::stages::lint::answer_input(d, el, labeled) {
+                self.ar.report(found);
+            }
+        }
         let text_answer = self.rd.answer_is_text(t, e, el)?;
         for (code, message) in self.rd.answer_type_diagnostics(t, e, el) {
             self.ar.warn_at_attr(el, "type", code, &message);
@@ -1677,10 +1696,19 @@ impl<'a> Planning<'a> {
         // The submitted index is a choice's place as shown: with
         // `shuffleOrder` the choice there is the one `choiceOrder` names
         // (ADR 0053), as the current core's `childIndicesSelected`.
-        let shuffled = self
-            .parsed
-            .record_ref(t, ci)
-            .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
+        // A `<shuffle>` or a `<sort>` among its choices orders them too
+        // (#3694).
+        let d = self.rd.dast;
+        let ci_node = self.rd.owned_row(t, e, ci).node;
+        let ordered = ci_node != NodeId::NONE
+            && d.children(ci_node)
+                .iter()
+                .any(|&k| d.kind(k) == NodeKind::Element && matches!(d.str(k), "shuffle" | "sort"));
+        let shuffled = ordered
+            || self
+                .parsed
+                .record_ref(t, ci)
+                .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
         let multiple = self
             .parsed
             .record_ref(t, ci)
@@ -2993,7 +3021,10 @@ impl<'a> Planning<'a> {
         );
         let expr = Source::Leaf(Leaf::given_math(None));
         // At the default least width (mathInput.min-width).
-        let min_width = self.ar.intern_literal(self.rd.dast, "50px");
+        let min_width = crate::components::inputs::math_input::Texts {
+            min_width: self.ar.intern_literal(self.rd.dast, "50px"),
+            empty: self.ar.intern_literal(self.rd.dast, ""),
+        };
         self.tables[t.index()].plans[mi.index()].props =
             crate::components::inputs::math_input::wiring_of(min_width, value.into(), expr.into())
                 .finish()

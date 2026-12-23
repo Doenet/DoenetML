@@ -148,6 +148,16 @@ impl<'a> Outlining<'a> {
                     }
                 }
             }
+            // A label in a text is its content (CORE-REQUESTS row 122).
+            if ComponentType::from_tag(dast.str(n))
+                .is_some_and(|ty| ty.def().flags.joins_elements && ty.prop_index("label").is_none())
+            {
+                for &c in dast.children(n) {
+                    if dast.kind(c) == NodeKind::Element && dast.str(c) == "label" {
+                        settled.content_labels.insert(c);
+                    }
+                }
+            }
         }
         Outlining {
             dast,
@@ -1189,16 +1199,19 @@ impl<'a> Outlining<'a> {
             }
             Some(Settle::CollectsByAttr(attr, _)) => {
                 // Written with a reference, it is the attribute's error.
-                let text = match d.attr(el, attr) {
-                    Some(a) => self
-                        .rd()
-                        .attr_text(a)
-                        .ok_or_else(|| Error::BadCollect.at_attr(d.attr_name(a)))?,
+                let (text, written) = match d.attr(el, attr) {
+                    Some(a) => (
+                        self.rd()
+                            .attr_text(a)
+                            .ok_or_else(|| Error::BadCollect.at_attr(d.attr_name(a)))?,
+                        d.attr_name(a).to_string(),
+                    ),
                     None => return Err(Error::BadCollect),
                 };
+                // At the attribute (DIAGNOSTICS-2.4).
                 ComponentType::from_tag(text.trim())
                     .filter(|k| k.copyable() || k.def().flags.gathered_whole)
-                    .ok_or_else(|| Error::BadCollectType(text.trim().into()))?
+                    .ok_or_else(|| Error::BadCollectType(text.trim().into()).at_attr(&written))?
             }
             Some(Settle::ListByEntry(settle)) => {
                 self.lists.push((t, e, settle));
@@ -1330,6 +1343,30 @@ impl<'a> Outlining<'a> {
                         })
                     {
                         self.math_choices.insert(n, o_node);
+                    }
+                    // A `<shuffle>` or a `<sort>` among a choice input's
+                    // choices orders them: its choices are the input's
+                    // own, and the input reads the order from where they
+                    // are written (#3694).
+                    if matches!(tag, "shuffle" | "sort")
+                        && owner.is_some_and(|o| {
+                            self.outlined(t).elems[o.index()].component_type
+                                == ComponentType::ChoiceInput
+                        })
+                    {
+                        let names: Vec<String> =
+                            d.attrs(n).map(|a| d.attr_name(a).to_string()).collect();
+                        for name in names {
+                            d.attr(n, &name);
+                        }
+                        kids.extend(self.add_children(
+                            t,
+                            owner,
+                            name_scope,
+                            d.children(n),
+                            keep_blank,
+                        ));
+                        continue;
                     }
                     kids.push(Child::Elem(self.add_elem(t, n, name_scope)));
                 }

@@ -329,6 +329,12 @@ impl Keys {
             Some(PropAt::Coord(k, j)) => {
                 Some((n_table + component_type.list_width() * (k - 1) + j) as u32)
             }
+            // An entry of a list of one cell each, named by its item (a
+            // number list's `number1`, as `prop_key` names it), is its
+            // first coordinate (CORE-REQUESTS row 111).
+            Some(PropAt::Item(k)) if component_type.list_width() == 1 => {
+                Some((n_table + k - 1) as u32)
+            }
             _ => None,
         };
         if let Some(port) = public.filter(|&p| p < self.n_public[key.index()]) {

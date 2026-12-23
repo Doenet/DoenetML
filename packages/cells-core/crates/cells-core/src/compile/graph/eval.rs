@@ -1081,10 +1081,10 @@ fn check_sequence(
             return Err(domain(format!("its sequence is empty ({})", where_())));
         }
         if count < need {
-            return Err(domain(format!(
-                "its sequence holds {what} to pick ({})",
-                where_()
-            )));
+            return Err(Error::SelectTooFewValues {
+                need,
+                length: count,
+            });
         }
         let mut hit: Vec<u64> = Vec::new();
         let mut unsure = 0.0;

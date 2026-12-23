@@ -872,12 +872,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "componentType=\"abc\""'
             - 'after the load: unexpected warning doenet-w0073 at "componentType=\"abc\""'
-    cells:
-        ref: "#3075"
-        reason: "the error is marked at the whole collect, not at the attribute"
-        fails:
-            - 'after the load: no error at "componentType=\"abc\""'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$g\" componentType=\"abc\"/>"'
 ```
 
 ### collect.from-nothing: a `from` naming nothing is the reference's error, and the collect gathers nothing

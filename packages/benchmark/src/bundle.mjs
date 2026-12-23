@@ -59,6 +59,30 @@ function eagerPage(root) {
 }
 
 /**
+ * The ES module `entry` under `root` and every chunk it imports statically,
+ * transitively: what a page that loads it fetches before it runs. The
+ * chunks it imports on demand (`import(...)`) are left out.
+ */
+function eagerModules(root, entry) {
+    const seen = new Set();
+    const visit = (file) => {
+        const path = resolve(root, file);
+        if (seen.has(path) || !existsSync(path)) return;
+        seen.add(path);
+        const source = readFileSync(path, "utf8");
+        // `import ... from "./x.js"` and `import "./x.js"`, minified or not;
+        // never `import("./x.js")`.
+        for (const [, dep] of source.matchAll(
+            /(?:^|[;\n}])\s*import\s*(?:[^"'()]*?from\s*)?["']\.\/([^"']+\.js)["']/g,
+        )) {
+            visit(dep);
+        }
+    };
+    visit(entry);
+    return [...seen];
+}
+
+/**
  * The sets. The JS core's eager set is what every embed loads before a
  * document renders: the facade, the eagerly parsed chunk, the stylesheet,
  * the worker and the Rust wasm the worker fetches for DAST normalization.
@@ -98,17 +122,20 @@ const SETS = {
             ...files(coreWorker, ["index.js", "lib_doenetml_worker_bg.wasm"]),
         ],
     ],
-    // The prototype's single-file build for embedding (`npm run
-    // build:standalone -w @doenet/doenetml-prototype`), as an embed loads
-    // it: the script, its stylesheet and the cells worker it starts.
+    // The prototype's build for embedding (`npm run build:standalone -w
+    // @doenet/doenetml-prototype`), as an embed loads it: the script and
+    // the chunks it imports statically (not the editor's, nor the others
+    // it loads on demand), its stylesheet and the cells worker it starts.
     "cells (prototype standalone)": () => [
         [prototypeStandalone],
-        files(prototypeStandalone, [
-            "doenet-standalone.js",
-            "style.css",
-            "doenetml-worker/cells-worker.js",
-            "doenetml-worker/cells_wasm_bg.wasm",
-        ]),
+        [
+            ...eagerModules(prototypeStandalone, "doenet-standalone.js"),
+            ...files(prototypeStandalone, [
+                "style.css",
+                "doenetml-worker/cells-worker.js",
+                "doenetml-worker/cells_wasm_bg.wasm",
+            ]),
+        ],
     ],
     "cells (prototype viewer page)": () => [
         [rustViewer, cellsWorker],

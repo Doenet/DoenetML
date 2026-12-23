@@ -806,6 +806,54 @@ impl<'a> PlanCtx<'_, 'a> {
         self.elem().node
     }
 
+    /// The runs of a choice input's `<choice>` children written in a
+    /// `<shuffle>` or a `<sort>` (#3694): where each starts and ends among
+    /// the choices, and each choice's literal text (None for one with
+    /// more than text). The outline makes their choices the input's own.
+    pub(crate) fn choice_runs(&self) -> Vec<ChoiceRun> {
+        let d = self.p.rd.dast;
+        let literal = |c: NodeId| -> Option<String> {
+            d.children(c)
+                .iter()
+                .map(|&k| (d.kind(k) == NodeKind::Text).then(|| d.str(k)))
+                .collect::<Option<String>>()
+                .map(|s| s.trim().to_string())
+        };
+        let is_choice = |k: NodeId| d.kind(k) == NodeKind::Element && d.str(k) == "choice";
+        let mut runs = Vec::new();
+        // An input an answer makes has no node of its own.
+        if self.node() == NodeId::NONE {
+            return runs;
+        }
+        let mut at = 0;
+        for &k in d.children(self.node()) {
+            if d.kind(k) != NodeKind::Element {
+                continue;
+            }
+            match d.str(k) {
+                "choice" => at += 1,
+                tag @ ("shuffle" | "sort") => {
+                    let texts: Vec<Option<String>> = d
+                        .children(k)
+                        .iter()
+                        .filter(|&&c| is_choice(c))
+                        .map(|&c| literal(c))
+                        .collect();
+                    let start = at;
+                    at += texts.len();
+                    runs.push(ChoiceRun {
+                        shuffle: tag == "shuffle",
+                        start,
+                        end: at,
+                        texts,
+                    });
+                }
+                _ => {}
+            }
+        }
+        runs
+    }
+
     /// An error about the element that boxes nothing: it is made all the
     /// same (DIAGNOSTICS-2.5, DIAGNOSTICS-2.8).
     pub(crate) fn error_not_boxing(&mut self, error: &Error) {
@@ -1149,6 +1197,36 @@ impl<'a> PlanCtx<'_, 'a> {
             .collect()
     }
 
+    /// The element's `draggable`: `own`, as its record reads it, where it
+    /// writes one; else the nearest container's that does, nearest winning
+    /// (INHERITANCE-1.5, #3214), a constant; else `own`, the default. A
+    /// container's written with a reference is refused: no element of it
+    /// would follow the reference.
+    pub(crate) fn draggable(&mut self, own: Source) -> Result<Source> {
+        if self.written_attr_nodes("draggable").is_some() {
+            return Ok(own);
+        }
+        let rd = &self.p.rd;
+        let Some((at, ae, _)) = rd.enclosing_row(self.t, self.e) else {
+            return Ok(own);
+        };
+        let Some(giver) = rd.nearest_attr(at, ae, "draggable", true) else {
+            return Ok(own);
+        };
+        let tag = giver.row.component_type.tag();
+        let node = giver.case.unwrap_or(giver.row.node);
+        match rd.attr_text(giver.attr) {
+            Some(_) => Ok(Source::constant(if rd.attr_flag(node, "draggable") {
+                1.0
+            } else {
+                0.0
+            })),
+            None => Err(Error::Unsupported(format!(
+                "'draggable' written with a reference on a <{tag}>: write it on each object it should hold"
+            ))),
+        }
+    }
+
     /// The nodes of attribute `name` as the element writes it, or None.
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
         let node = self.node();
@@ -1222,6 +1300,46 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let rd = &self.p.rd;
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
+    }
+
+    /// Whether attribute `name`, which takes a number, is written as
+    /// literal text that is no number and no constant (`abc`): then it
+    /// is an error at the attribute, boxing nothing, and the planner reads
+    /// it as not written (DIAGNOSTICS-2.8, #3072). Text written empty is
+    /// left to the planner.
+    pub(crate) fn literal_not_a_number(&mut self, name: &str) -> bool {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return false;
+        }
+        let rd = &self.p.rd;
+        let Some(a) = rd.dast.attr_peek(node, name) else {
+            return false;
+        };
+        let Some(text) = rd.attr_text(a) else {
+            return false;
+        };
+        let t = text.trim();
+        if t.is_empty() || super::display::constant_math(t).is_some_and(|v| !v.is_nan()) {
+            return false;
+        }
+        let error = Error::BadNumber {
+            attr: rd.dast.attr_name(a).to_string(),
+            text: t.to_string(),
+        };
+        self.error_not_boxing(&error);
+        true
+    }
+
+    /// The text of `nodes`, an attribute's children, when they are text
+    /// alone (`domain="5"`, `domain=""`): None when a reference or an
+    /// element is among them.
+    pub(crate) fn literal_text(&self, nodes: &[NodeId]) -> Option<String> {
+        let d = self.p.rd.dast;
+        nodes
+            .iter()
+            .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+            .collect()
     }
 
     /// Whether the element's parent writes flag `name` on (`<row header>`):
@@ -1547,6 +1665,18 @@ impl<'a> PlanCtx<'_, 'a> {
     /// components written in it and the copies its references make (LISTS-2.5).
     pub(crate) fn component_rows(&mut self) {
         self.p.component_rows(self.t, self.e);
+    }
+
+    /// The one component each iteration of the repeat reference `p`
+    /// names holds, with its type: a reference per iteration, as many as
+    /// its count written, else `cap` (one past the count it has names
+    /// nothing). None for anything else.
+    pub(crate) fn repeat_objects(
+        &mut self,
+        p: RefId,
+        cap: usize,
+    ) -> Option<(ComponentType, Vec<RefId>)> {
+        self.p.repeat_object_refs(self.t, p, cap)
     }
 
     /// The items of the list of components reference `p` names, each a
@@ -2911,4 +3041,16 @@ fn math_latex(math: Port) -> Source {
         }),
         args,
     )
+}
+
+/// A run of a choice input's choices written in a `<shuffle>` or a
+/// `<sort>` ([`PlanCtx::choice_runs`]).
+pub(crate) struct ChoiceRun {
+    /// A shuffle, else a sort.
+    pub(crate) shuffle: bool,
+    /// Where it starts and ends among the choices, from 0.
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+    /// Each choice's literal text.
+    pub(crate) texts: Vec<Option<String>>,
 }

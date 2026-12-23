@@ -8,7 +8,7 @@ a copy of a module copy reads the attribute where it was written: cells 28 · es
 an extend of a module copy, and copies of it: cells 15 · essential 0 · constant 15 · instrs 0 · components 29
 a copy of a copy keeps what the copy was given: cells 33 · essential 0 · constant 33 · instrs 0 · components 50
 the module's own attribute is the content too: cells 13 · essential 0 · constant 13 · instrs 0 · components 13
-a math, from a value its copy names: cells 45 · essential 16 · constant 23 · instrs 6 · components 14
+a math, from a value its copy names: cells 46 · essential 17 · constant 23 · instrs 6 · components 14
 an extend of a module can't set its attribute: cells 10 · essential 0 · constant 10 · instrs 0 · components 6
 an attribute its moduleAttributes does not declare is an error: cells 11 · essential 0 · constant 11 · instrs 0 · components 9
 a supplied point replaces the default's coordinates: cells 20 · essential 8 · constant 12 · instrs 0 · components 9

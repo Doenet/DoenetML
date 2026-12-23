@@ -20,6 +20,9 @@ component! {
     /// many, and `numSeries` the one series they make.
     tags: ["chart"],
     flags: [copyable],
+    // A chart says something only a short description tells a reader
+    // who can't see it (DIAGNOSTICS-1.3, #4246).
+    needs: Description,
     default_prop: values,
     props {
         numValues: list_len,
