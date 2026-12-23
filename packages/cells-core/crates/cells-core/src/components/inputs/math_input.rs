@@ -171,9 +171,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
     let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");
+    let prefill_latex = attrs.prefillLatex.as_deref().map(|l| ctx.intern(l));
     let min_width = Texts {
         min_width: ctx.intern(&min_width),
         empty: ctx.intern(""),
+        prefill_latex,
     };
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
     // `value` as a table prop of `children { attribute: prefill, bind:
@@ -537,12 +539,14 @@ mod spec;
 /// A math input's wiring from its `value` and `expr`, with the edit
 /// being typed beside them ([`planned`]): the implicit input of an
 /// answer is planned with it (ADR 0067).
-/// The texts a math input's planner gives it: its least width, and the
-/// empty text its typed LaTeX starts as.
+/// The texts a math input's planner gives it: its least width, the
+/// empty text its typed LaTeX starts as, and its `prefillLatex` as
+/// written, which its box shows until it is touched.
 #[derive(Clone, Copy)]
 pub(crate) struct Texts {
     pub(crate) min_width: crate::dast::StrId,
     pub(crate) empty: crate::dast::StrId,
+    pub(crate) prefill_latex: Option<crate::dast::StrId>,
 }
 
 pub(crate) fn wiring_of(min_width: Texts, value: Wire, expr: Wire) -> ElemWiring {
@@ -613,7 +617,9 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
 /// 132): the LaTeX typed, while it is the box's (some was typed, and the
 /// edit is typed over the value, `current`, or is the value), as the
 /// view's (`math_input_props`); else the value's LaTeX as its `latex`, empty
-/// for a blank value (`blank`).
+/// for a blank value (`blank`). A `prefillLatex` is that LaTeX as written
+/// until the input is touched (no value entered or edit typed), as its box
+/// shows it (CORE-REQUESTS row 162).
 fn raw_renderer_value(wiring: &mut ElemWiring, texts: &Texts, current: Port, blank: Port) -> Wire {
     if !crate::compile::name_read("rawRendererValue") {
         return Wire::absent();
@@ -660,9 +666,31 @@ fn raw_renderer_value(wiring: &mut ElemWiring, texts: &Texts, current: Port, bla
         OpSpec::Vec(VecOp::Choose { n: 2 }),
         vec![blank_pick, latex, empty],
     ));
-    Source::computed(
+    let Some(prefill_latex) = texts.prefill_latex else {
+        return Source::computed(
+            OpSpec::Vec(VecOp::Choose { n: 2 }),
+            vec![raw_pick, shown, at.typedLatex],
+        )
+        .into();
+    };
+    let raw = wiring.hidden(Source::computed(
         OpSpec::Vec(VecOp::Choose { n: 2 }),
         vec![raw_pick, shown, at.typedLatex],
+    ));
+    // 1 while untouched, else 2.
+    let touched = wiring.hidden(Source::computed(
+        OpSpec::Add,
+        vec![at.valueChanged, at.immediateValueChanged],
+    ));
+    let touched = wiring.hidden(Source::op(
+        OpSpec::Lt,
+        vec![Arg::Const(0.0), Arg::Own(touched)],
+    ));
+    let touched_pick = wiring.hidden(Source::computed_k(OpSpec::Add, touched, 1.0));
+    let written = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(prefill_latex))));
+    Source::computed(
+        OpSpec::Vec(VecOp::Choose { n: 2 }),
+        vec![touched_pick, written, raw],
     )
     .into()
 }
