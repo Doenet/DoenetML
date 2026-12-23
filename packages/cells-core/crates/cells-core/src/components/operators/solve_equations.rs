@@ -83,3 +83,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 #[cfg(test)]
 #[path = "solve_equations.spec.rs"]
 mod spec;
+
+/// The prop whose entries an index after a `<solveEquations>` means
+/// (`$s.solutions[1]`): an index after it names nothing, a warning
+/// (LISTS-1.3, `doenet-w0182`), as the current core gives.
+pub(crate) fn entries_through(ty: crate::components::ComponentType) -> Option<&'static str> {
+    (ty == crate::components::ComponentType::SolveEquations).then_some("solutions")
+}

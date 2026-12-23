@@ -763,7 +763,7 @@ impl From<serde_json::Error> for Error {
     }
 }
 
-/// What [`Error::ChoiceNotConstant`] says, boxed to keep [`Error`] small.
+/// What [`Error::ChoiceNotConstant`] says, boxed to keep [`enum@Error`] small.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceNotConstant {
     /// The choice's tag.

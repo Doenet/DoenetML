@@ -3784,6 +3784,28 @@ fn an_image_in_a_graph_has_an_anchor_and_a_width_for_the_graph() {
     );
 }
 
+/// A legend is drawn on layer 1 unless it writes one (docs/tags/legend.md),
+/// so its box covers the layer-0 curves it describes, as DoenetViewer draws
+/// it.
+#[test]
+fn a_legend_is_on_layer_one_unless_written() {
+    let doc = load(
+        r#"<graph><line through="(0,0) (1,1)"/><legend name="a"><label>l</label></legend></graph>
+           <graph><line through="(0,0) (1,1)"/><legend name="b" layer="3"><label>l</label></legend></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "a"))["layer"], 1.0);
+    assert_eq!(props(element(&root, &v, &doc, "b"))["layer"], 3.0);
+}
+
 /// A legend sends its corner, lower-cased, and whether it is boxed; with
 /// `displayClosedSwatches` a closed shape's entry is a rectangle swatch
 /// in its style, filled as it is, paired apart from the lines, as the
@@ -4273,6 +4295,35 @@ fn a_maths_list_among_pieces_is_its_entries() {
     );
     let (_, root) = view(&doc, DisplayFlags::default());
     assert_eq!(shown(&root).iter().filter(|n| *n == "number").count(), 4);
+}
+
+/// A line, a ray and a circle send whether a reader may drag them, which
+/// their renderers read (ADR 0070): `draggable`, and `movable` false
+/// where it is false.
+#[test]
+fn a_line_ray_circle_and_curve_send_draggable() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription>
+           <line name="l" through="(0,0) (1,1)" draggable="false"/><line name="m" through="(0,0) (1,2)"/>
+           <ray name="r" endpoint="(0,0)" through="(1,1)" draggable="false"/>
+           <circle name="c" draggable="false"/>
+           <curve name="u" through="(0,0) (1,1) (2,0)" draggable="false"/></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for n in ["l", "r", "c"] {
+        let p = props(element(&root, &v, &doc, n));
+        assert_eq!(p["draggable"], Value::Bool(false), "{n}");
+        assert_eq!(p["movable"], Value::Bool(false), "{n}");
+    }
+    // A curve is drawn as a polyline through its samples, which a reader
+    // does not drag: no `draggable`, and not movable.
+    let p = props(element(&root, &v, &doc, "u"));
+    assert!(p.get("draggable").is_none());
+    assert_eq!(p["movable"], Value::Bool(false));
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["draggable"], Value::Bool(true));
+    assert_eq!(p["movable"], Value::Bool(true));
 }
 
 /// A style number read from an input colors a text's words, a function's
