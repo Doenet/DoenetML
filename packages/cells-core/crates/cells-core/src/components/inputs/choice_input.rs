@@ -69,6 +69,11 @@ component! {
         // (#3762), the submitted ones blank before a submission.
         responseValues: by_planner { private, text },
         submittedValues: by_planner { private, text },
+        // With `selectMultiple` and `bindValueTo` a text, which choices
+        // the text names, a bit a choice in document order (bit 0 the
+        // first), which its choices read as their ranks and its
+        // `updateSelectedIndices` writes; absent otherwise (choiceInput.bind).
+        boundChosen: by_planner { private, written_by_action },
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
@@ -161,6 +166,26 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     }
     let args: Vec<f64> = args.iter().copied().filter(|&p| !disabled(p)).collect();
     let args = &args[..];
+    // Bound to a text (choiceInput.bind): the choices chosen, a bit each,
+    // which the text they name is written from.
+    if !view.value(Props::AT.boundChosen).is_nan() {
+        let mut mask = 0.0;
+        for &place in args {
+            if place.fract() != 0.0 || place < 1.0 || place > order.len() as f64 {
+                continue;
+            }
+            let j = order[place as usize - 1];
+            let bit = 2f64.powi(j as i32 - 1);
+            if j.fract() == 0.0
+                && j >= 1.0
+                && j <= choices.len() as f64
+                && (mask / bit).floor() % 2.0 == 0.0
+            {
+                mask += bit;
+            }
+        }
+        return vec![view.request(Props::AT.boundChosen, mask), changed];
+    }
     let mut rank = vec![0.0; choices.len()];
     let mut next = 1.0;
     for &place in args {
@@ -181,6 +206,13 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
         .collect();
     out.push(changed);
     out
+}
+
+/// Whether a choice input of record `record` selects several and is
+/// bound to a value (choiceInput.bind): its choices read which are chosen
+/// from what it is bound to.
+pub(crate) fn binds_multiple(record: &Record) -> bool {
+    selects_multiple(record) && Attrs::of(record).bindValueTo.is_some()
 }
 
 /// Whether a choice input of record `record` selects several: its own
@@ -290,6 +322,10 @@ fn preselect_warnings(
 }
 
 /// An ignored `preselectChoice` or `preSelect`.
+/// The most choices a `selectMultiple` input bound to a text has: one
+/// bit of a number each ([`SymKind::TextItemsNamed`]).
+const MAX_BOUND_CHOICES: usize = 30;
+
 const PRESELECT_IGNORED: &str = "cells-preselect-ignored";
 /// A `preselectChoice` naming no choice.
 const PRESELECT_NO_CHOICE: &str = "cells-preselect-no-choice";
@@ -471,6 +507,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     // The places chosen, as shown, and how many: with `selectMultiple`
     // from the choices' flags, else the one `selectedIndex` names.
+    let bound_multiple = multiple && attrs.bindValueTo.is_some();
     let (first, indices, count): (Wire, Vec<Port>, Wire) = if multiple && own_choices {
         let ranks: Vec<Port> = choices
             .iter()
@@ -515,8 +552,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .zip(&chosen)
             .enumerate()
             .map(|(j, (&r, &c))| {
-                let scaled = wiring.hidden(Source::computed_k(OpSpec::Mul, r, base));
-                let key = wiring.hidden(Source::computed_k(OpSpec::Add, scaled, (j + 1) as f64));
+                // Bound to a text, the choices it names are chosen in the
+                // order shown (choiceInput.bind): each keyed by its place.
+                let key = if bound_multiple {
+                    wiring.hidden(Source::constant((j + 1) as f64))
+                } else {
+                    let scaled = wiring.hidden(Source::computed_k(OpSpec::Mul, r, base));
+                    wiring.hidden(Source::computed_k(OpSpec::Add, scaled, (j + 1) as f64))
+                };
                 wiring.hidden(Source::computed(OpSpec::Div, vec![key, c]))
             })
             .collect();
@@ -531,8 +574,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .iter()
             .enumerate()
             .map(|(k, &key)| {
-                let place =
-                    wiring.hidden(Source::computed_k(OpSpec::Sub, key, (k + 1) as f64 * base));
+                let lead = if bound_multiple {
+                    0.0
+                } else {
+                    (k + 1) as f64 * base
+                };
+                let place = wiring.hidden(Source::computed_k(OpSpec::Sub, key, lead));
                 wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, place, n as f64))
             })
             .collect();
@@ -849,12 +896,29 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             Some(Source::computed(OpSpec::Sym(op), args).into())
         }
-        Some(_) if multiple => {
-            return Err(Error::Unsupported(
-                "<choiceInput selectMultiple bindValueTo>".into(),
-            ));
-        }
         _ => None,
+    };
+    // With `selectMultiple`, bound to a text: which choices its items
+    // name (choiceInput.bind), a bit a choice, which the choices read.
+    let bound_chosen: Wire = match attrs.bindValueTo {
+        Some(p) if multiple => {
+            let text = ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text);
+            if !text || !own_choices || n > MAX_BOUND_CHOICES || permuted {
+                return Err(Error::Unsupported(
+                    "<choiceInput selectMultiple bindValueTo> of what is no text, with its choices shuffled or copied, or of more than 30 choices"
+                        .into(),
+                ));
+            }
+            let text = crate::components::values::text::text_of(ctx, &mut wiring, p);
+            let mut args = vec![wiring.hidden(text)];
+            args.extend(texts.iter().copied());
+            Source::computed(
+                OpSpec::Sym(crate::program::SymKind::TextItemsNamed { n: byte(n) }),
+                args,
+            )
+            .into()
+        }
+        _ => Wire::absent(),
     };
     wiring.set_sequence("choiceTexts", shown_texts);
     // Its choices' feedbacks: each empty, and none counted, but the
@@ -892,6 +956,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         feedbacks,
         numFeedbacks: num_feedbacks,
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        boundChosen: bound_chosen,
         preliminaryIndex: match bound {
             _ if multiple => Wire::constant(0.0),
             Some(bound) => bound,

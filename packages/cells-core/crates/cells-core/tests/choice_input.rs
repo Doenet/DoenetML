@@ -149,3 +149,32 @@ fn a_choice_input_bound_to_a_number_writes_the_number() {
     assert_eq!(v(&doc, "m", "value"), 3.0);
     assert_eq!(v(&doc, "ci", "selectedIndex"), 3.0);
 }
+
+/// With `selectMultiple`, bound to a text (choiceInput.bind, CORE-REQUESTS
+/// row 144): the choices its items, split at commas, name are chosen in
+/// the order shown, an item naming none passed over and a choice named
+/// twice chosen once; choosing writes the chosen choices' texts, in the
+/// order shown, joined by `, `.
+#[test]
+fn a_multiple_choice_input_bound_to_a_text_chooses_what_its_items_name() {
+    let src = r#"<choiceInput name="ci" bindValueTo="$ti" selectMultiple><choice>caT</choice><choice>dog</choice><choice>Monkey</choice></choiceInput><textInput name="ti" prefill="monkey"/><p name="p">$ci.selectedIndices|$ti|$ci.numSelectedIndices</p>"#;
+    let mut doc = load(src).unwrap();
+    let ci = doc.resolve_path("ci").unwrap();
+    let ti = doc.resolve_path("ti").unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "3|monkey|1");
+    let out = doc.act(ci, "updateSelectedIndices", &[3.0, 1.0]);
+    assert!(out.dropped.is_empty(), "{:?}", out.dropped);
+    assert_eq!(doc.rendered_text(p), "1, 3|caT, Monkey|2");
+    for (typed, shows) in [
+        ("cat   ,DOG", "1, 2|cat   ,DOG|2"),
+        ("dog, no monkey,   CAT", "1, 2|dog, no monkey,   CAT|2"),
+        ("dog,  DOG", "2|dog,  DOG|1"),
+        ("no cat", "|no cat|0"),
+    ] {
+        let text = doc.typed_text(typed);
+        doc.act(ti, "updateImmediateValue", &[text]);
+        doc.act(ti, "updateValue", &[]);
+        assert_eq!(doc.rendered_text(p), shows, "{typed}");
+    }
+}

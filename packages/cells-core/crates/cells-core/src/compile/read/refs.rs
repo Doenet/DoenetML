@@ -624,7 +624,16 @@ impl<'a> SourceReader<'a> {
             // written (DIAGNOSTICS-2.7), and missing: the element it is in still
             // builds, the blank in its place (DIAGNOSTICS-2.5, VALUES-1.2; ADR 0046).
             Err(e) if is_names_nothing(&e) => {
-                ar.error_at(m, &e);
+                // An index on what is indexed through a prop is a warning,
+                // as the current core gives (`doenet-w0182`).
+                if let Error::IndexThroughProp(..) = e {
+                    let d = crate::Diagnostic::warning(e.code(), Some(m), e.to_string());
+                    if !ar.warnings.contains(&d) {
+                        ar.warnings.push(d);
+                    }
+                } else {
+                    ar.error_at(m, &e);
+                }
                 Ok(ar.push_ref(RefPlan {
                     hops: 0,
                     steps: vec![Step::Nothing],
@@ -653,10 +662,49 @@ impl<'a> SourceReader<'a> {
                 if !self.through_record(t, scope, m) {
                     self.info_index_from_input(ar, t, r, m);
                 }
+                self.check_grid_address(ar, t, r, m);
                 Ok(r)
             }
             other => other,
         }
+    }
+
+    /// What a name after a point (`$l.points[1].x`, `$c.nextControls[2].xs`)
+    /// selects of it: a coordinate (`x`, `y`, `z`, `x1`.., or `1`, `2`),
+    /// or the whole point (`xs`, `coords`), or the coordinate an index
+    /// after those names (`.xs[1]`); none of the point's other props.
+    fn point_part(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        name: StrId,
+        part: crate::dast::PathPart,
+        display: &dyn std::fmt::Display,
+    ) -> Result<Option<IndexPlan>> {
+        let d = self.dast;
+        let name = d.strings.get(name).trim();
+        let mut indices = d.part_indices(part);
+        let k = match name {
+            "x" | "x1" | "1" => 1,
+            "y" | "x2" | "2" => 2,
+            "z" | "x3" | "3" => 3,
+            "xs" | "coords" => {
+                let first = indices.next();
+                if indices.next().is_some() {
+                    return Err(Error::PathTooDeep(display.to_string()));
+                }
+                return match first {
+                    Some(expr) => Ok(Some(self.plan_entry_index(ar, t, scope, expr, display)?)),
+                    None => Ok(None),
+                };
+            }
+            _ => return Err(Error::PathTooDeep(display.to_string())),
+        };
+        if indices.next().is_some() {
+            return Err(Error::PathTooDeep(display.to_string()));
+        }
+        Ok(Some(IndexPlan::constant(k)))
     }
 
     /// A permanent info at reference `m`, planned as `r` from template
@@ -1348,6 +1396,17 @@ impl<'a> SourceReader<'a> {
                             at = At::Elem(child);
                         }
                         At::Elem(e) => {
+                            // `$g.value` of a group of one: a prop the wrapper
+                            // lacks is its one component's; a setting of its
+                            // own (`hide`) stays its own (LISTS-2.4).
+                            let mut e = e;
+                            while !after_iface
+                                && let Some(child) = self.one_stood_for(ar, cur_t, e, names[i])
+                            {
+                                steps.push(Step::Elem(child));
+                                e = child;
+                                at = At::Elem(child);
+                            }
                             let component_type =
                                 self.outlined(cur_t).elems[e.index()].component_type;
                             let component_type = match self.outlined(cur_t).elems[e.index()].body {
@@ -1409,18 +1468,8 @@ impl<'a> SourceReader<'a> {
                                     (Some(expr), None) => {
                                         Some(self.plan_entry_index(ar, t, scope, expr, display)?)
                                     }
-                                    (None, Some(_)) if i + 2 == parts.len() => {
-                                        Some(IndexPlan::constant(
-                                            match d.strings.get(names[i + 1]).trim() {
-                                                "x" | "1" => 1,
-                                                "y" | "2" => 2,
-                                                _ => {
-                                                    return Err(Error::PathTooDeep(
-                                                        display.to_string(),
-                                                    ));
-                                                }
-                                            },
-                                        ))
+                                    (None, Some(&next)) if i + 2 == parts.len() => {
+                                        self.point_part(ar, t, scope, names[i + 1], next, &display)?
                                     }
                                     (None, None) => None,
                                     _ => return Err(Error::PathTooDeep(display.to_string())),
@@ -1495,18 +1544,8 @@ impl<'a> SourceReader<'a> {
                                     (Some(expr), None) => {
                                         Some(self.plan_entry_index(ar, t, scope, expr, display)?)
                                     }
-                                    (None, Some(_)) if i + 2 == parts.len() => {
-                                        Some(IndexPlan::constant(
-                                            match d.strings.get(names[i + 1]).trim() {
-                                                "x" | "1" => 1,
-                                                "y" | "2" => 2,
-                                                _ => {
-                                                    return Err(Error::PathTooDeep(
-                                                        display.to_string(),
-                                                    ));
-                                                }
-                                            },
-                                        ))
+                                    (None, Some(&next)) if i + 2 == parts.len() => {
+                                        self.point_part(ar, t, scope, names[i + 1], next, &display)?
                                     }
                                     (None, None) => None,
                                     _ => return Err(Error::PathTooDeep(display.to_string())),
@@ -1593,6 +1632,47 @@ impl<'a> SourceReader<'a> {
                                 (_, Some(k)) => (j < 2).then_some(PropSel::At(PropAt::Coord(k, j))),
                                 _ => None,
                             };
+                            // `$v.head.xs`, `$v.head.x`, `$c.center.coords`: a
+                            // name after a point-valued prop selects of that
+                            // point (#3163), as after a list's point.
+                            if point_parts
+                                && d.part_indices(part).next().is_none()
+                                && i + 2 == parts.len()
+                            {
+                                let whole_list = d.strings.get(names[i + 1]).trim() == "xs";
+                                let pick = self.point_part(
+                                    ar,
+                                    t,
+                                    scope,
+                                    names[i + 1],
+                                    parts[i + 1],
+                                    &display,
+                                )?;
+                                let n = match sel {
+                                    Some(s @ PropSel::Parts { .. }) => s.parts().len(),
+                                    _ => 2,
+                                };
+                                prop = match pick {
+                                    None => sel
+                                        .map(|s| match s {
+                                            PropSel::Parts { idx, len, .. } => PropSel::Parts {
+                                                idx,
+                                                len,
+                                                list: whole_list,
+                                            },
+                                            s => s,
+                                        })
+                                        .map(prop_of),
+                                    Some(index) => match index.entry_in(n) {
+                                        Some(k) => part_sel(k - 1).map(prop_of),
+                                        None => {
+                                            entries.push(EntryIndex { index, width: 1 });
+                                            sel.map(prop_of)
+                                        }
+                                    },
+                                };
+                                break;
+                            }
                             // `$l.point1[2]`: a coordinate of a point-valued prop.
                             if let (true, Some(expr)) = (point_parts, d.part_indices(part).next()) {
                                 if d.part_indices(part).nth(1).is_some() || i + 1 != parts.len() {
@@ -2099,6 +2179,24 @@ impl<'a> SourceReader<'a> {
                     {
                         let ip = self.plan_index(ar, t, scope, expr, display)?;
                         steps.push(Step::Item(Collection::ListPoints, ip));
+                    }
+                    // A spreadsheet's cells are indexed through `cells`.
+                    _ if crate::components::containers::spreadsheet::placement::Sheet::of(
+                        self.outlined(cur_t).elems[e.index()].component_type,
+                    )
+                    .is_some() =>
+                    {
+                        let written = display.to_string();
+                        let base = written.split('[').next().unwrap_or(&written).to_string();
+                        return Err(Error::IndexThroughProp(
+                            written,
+                            self.outlined(cur_t).elems[e.index()]
+                                .component_type
+                                .tag()
+                                .to_string(),
+                            "cells".into(),
+                            base,
+                        ));
                     }
                     _ => return Err(Error::NotIndexable(display.to_string())),
                 }
@@ -2702,6 +2800,36 @@ impl<'a> SourceReader<'a> {
         self.read_referent(ar, boxes, t, p)
     }
 
+    /// The one element wrapper `e` of template `t` stands for, when `name`
+    /// is no prop of the wrapper (ACTIONS-1.6, LISTS-2.4).
+    fn one_stood_for(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        name: StrId,
+    ) -> Option<ElemId> {
+        let ty = self.outlined(t).elems[e.index()].component_type;
+        if ar.prop_sel(self.dast, ty, name).is_some() {
+            return None;
+        }
+        self.one_held(t, e)
+    }
+
+    /// The one element wrapper `e` of template `t` holds and stands for
+    /// (ACTIONS-1.6, LISTS-2.4): a group, pick or case holding one element
+    /// and nothing else.
+    pub(in crate::compile) fn one_held(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let elem = &self.outlined(t).elems[e.index()];
+        if !elem.component_type.stands_for_its_one() {
+            return None;
+        }
+        match elem.children[..] {
+            [Child::Elem(k)] => Some(k),
+            _ => None,
+        }
+    }
+
     /// The type of what `p` names, or, when it is a box this stage may see,
     /// the error that boxes what reads it.
     pub(in crate::compile) fn read_referent(
@@ -2995,6 +3123,7 @@ fn is_names_nothing(e: &Error) -> bool {
             | Error::UnknownProp { .. }
             | Error::CollectionHasNoProp { .. }
             | Error::NotIndexable(_)
+            | Error::IndexThroughProp(..)
             | Error::PathTooDeep(_)
             | Error::NameMissingInBranch { .. }
             | Error::NameTypeChangesWithBranch { .. }
@@ -3300,6 +3429,162 @@ enum GridAddress {
     Row(i64),
     /// `column2`, `columnB`, indexed by row.
     Column(i64),
+}
+
+/// A spreadsheet's element tree as outlining made it, for placing its
+/// cells at compile: `unknown` once something a build decides is met (a
+/// `$ref` child, a copy).
+struct OutlinePlaces<'r, 'a> {
+    rd: &'r SourceReader<'a>,
+    t: TemplateId,
+    unknown: std::cell::Cell<bool>,
+}
+
+impl crate::components::containers::spreadsheet::placement::PlaceTree for OutlinePlaces<'_, '_> {
+    type C = ElemId;
+
+    fn part(&self, c: ElemId) -> crate::components::containers::spreadsheet::placement::Part {
+        use crate::components::containers::spreadsheet::placement::{Part, part_of};
+        let el = &self.rd.outlined(self.t).elems[c.index()];
+        let part = part_of(el.component_type);
+        // What places: a copy, a repeat or a choice is a build's.
+        if part != Part::Other && (el.extend.is_some() || !matches!(el.body, Body::Plain)) {
+            self.unknown.set(true);
+        }
+        part
+    }
+
+    fn children(&self, c: ElemId) -> Vec<ElemId> {
+        let el = &self.rd.outlined(self.t).elems[c.index()];
+        el.children
+            .iter()
+            .filter_map(|k| match k {
+                Child::Elem(k) => Some(*k),
+                Child::Macro(_) => {
+                    self.unknown.set(true);
+                    None
+                }
+                Child::Text(_) => None,
+            })
+            .collect()
+    }
+
+    fn attr(&self, c: ElemId, name: &str) -> Option<String> {
+        let node = self.rd.outlined(self.t).elems[c.index()].node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        crate::components::containers::spreadsheet::placement::written_attr(
+            self.rd.dast,
+            node,
+            name,
+        )
+    }
+}
+
+impl SourceReader<'_> {
+    /// At reference `m`, planned as `p` from template `t`: when it names a
+    /// place of a spreadsheet's grid at a literal row and column
+    /// (`$s.cellC1`), whether that is past the grid's edge
+    /// ([`Self::past_grid_edge`]).
+    fn check_grid_address(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) {
+        use crate::components::containers::spreadsheet::placement::Sheet;
+        let plan = &ar.refs[p.index()];
+        let rt = self.template_up(t, plan.hops);
+        // The spreadsheet, then its grid, a row, an item and a column;
+        // only elements before them, so the sheet is in template `rt`.
+        let lead = plan
+            .steps
+            .iter()
+            .take_while(|s| matches!(s, Step::Elem(_)))
+            .count();
+        let found = plan.steps[lead.saturating_sub(2)..]
+            .windows(4)
+            .take(1)
+            .find_map(|w| match w {
+                [
+                    Step::Elem(sheet),
+                    Step::Elem(grid),
+                    Step::Iter(r),
+                    Step::Elem(_),
+                ] => {
+                    let els = &self.outlined(rt).elems;
+                    let ty = els.get(sheet.index())?.component_type;
+                    (Sheet::of(ty)?.grid == els.get(grid.index())?.component_type)
+                        .then(|| (*sheet, r.constant_value()))
+                }
+                _ => None,
+            });
+        let Some((sheet, Some(r))) = found else {
+            return;
+        };
+        let col = plan.steps.iter().rev().find_map(|s| match s {
+            Step::Iter(c) => Some(c.constant_value()),
+            _ => None,
+        });
+        if let Some(Some(c)) = col {
+            self.past_grid_edge(ar, rt, sheet, m, r, c);
+        }
+    }
+
+    /// At reference `m`, to the place at row `r` and column `c` (from 1)
+    /// of spreadsheet `e` of template `t`: an error when it is past an
+    /// edge the DoenetML fixes, a literal least size and cells every build
+    /// places alike; an info when it is past the cells' reach and a value
+    /// decides the least size, for while it is past (DIAGNOSTICS-2.7,
+    /// DIAGNOSTICS-2.2). Nothing where a build decides where cells land.
+    fn past_grid_edge(&self, ar: &mut Arenas, t: TemplateId, e: ElemId, m: NodeId, r: i64, c: i64) {
+        use crate::components::containers::spreadsheet::placement;
+        let el = &self.outlined(t).elems[e.index()];
+        if el.extend.is_some() || el.node == NodeId::NONE || r < 1 || c < 1 {
+            return;
+        }
+        let tree = OutlinePlaces {
+            rd: self,
+            t,
+            unknown: std::cell::Cell::new(false),
+        };
+        let placed = placement::place(&tree, e);
+        if tree.unknown.get() || placed.looked_through {
+            return;
+        }
+        // A least size: its literal number, rounded a half up, the default
+        // when below 0 or not a number; None when a value decides it.
+        let least = |name: &str| -> Option<i64> {
+            let Some(text) = placement::written_attr(self.dast, el.node, name) else {
+                return Some(4);
+            };
+            let has_ref = self
+                .dast
+                .attr_peek(el.node, name)
+                .is_some_and(|a| self.attr_text(a).is_none());
+            if has_ref {
+                return None;
+            }
+            Some(match text.trim().parse::<f64>() {
+                Ok(n) if n.is_finite() && (n + 0.5).floor() >= 0.0 => (n + 0.5).floor() as i64,
+                _ => 4,
+            })
+        };
+        let (min_rows, min_cols) = (least("minNumRows"), least("minNumColumns"));
+        let past = |min: Option<i64>, reach: i64, k: i64| match min {
+            Some(min) => (k > min.max(reach)).then_some(true),
+            None => (k > reach).then_some(false),
+        };
+        let (pr, pc) = (
+            past(min_rows, placed.rows, r),
+            past(min_cols, placed.cols, c),
+        );
+        let written = self.dast.macro_written(m);
+        if pr == Some(true) || pc == Some(true) {
+            ar.error_at(m, &Error::BadIndex(written));
+        } else if pr.is_some() || pc.is_some() {
+            let message = format!(
+                "'${written}' names nothing while the spreadsheet is smaller, and its size is read from a value: it shows a blank then"
+            );
+            ar.warn(m, "doenet-i0054", &message);
+        }
+    }
 }
 
 impl GridAddress {
