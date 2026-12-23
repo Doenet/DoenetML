@@ -716,6 +716,8 @@ impl ComponentType {
                 ("columnHeaders", Is(Boolean)),
                 ("fixedRowsTop", Is(Integer)),
                 ("fixedColumnsLeft", Is(Integer)),
+                ("hiddenRows", Is(Math)),
+                ("hiddenColumns", Is(Math)),
             ],
             // Where a link goes and what it shows.
             Ref => &[
@@ -979,6 +981,9 @@ impl ComponentType {
                 ("number", Is(Number)),
                 ("evaluated", Is(Text)),
                 ("evaluatedNumber", Is(Number)),
+                ("pointX", Is(Number)),
+                ("pointY", Is(Number)),
+                ("point", Is(Point)),
             ],
             BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
             ChoiceInput => &[

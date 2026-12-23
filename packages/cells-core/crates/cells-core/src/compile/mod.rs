@@ -750,6 +750,10 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                     "sheetTexts",
                     "sheetRow",
                 ],
+                // A spreadsheet's cell read as a point (#2970).
+                p if p.len() > 8 && p[..8].eq_ignore_ascii_case("pointsIn") => {
+                    &["pointX", "pointY"]
+                }
                 _ => &[],
             };
             for &part in std::iter::once(&part).chain(implied) {
