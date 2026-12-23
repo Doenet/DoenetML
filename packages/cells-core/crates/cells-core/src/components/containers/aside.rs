@@ -21,6 +21,9 @@ component! {
     props {
         number: aggregate(Count, SectionsThrough) { rendered },
         includeParentNumber: by_planner { rendered },
+        // Its full number shown, after its parent's under
+        // `includeParentNumber`, as a section's.
+        sectionNumber: by_planner { text },
         label: by_planner,
         // Collapsible and closed unless it says otherwise (ADR 0084).
         collapsible: by_planner { rendered },
@@ -88,8 +91,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attrs.includeAutoNumberIfNoTitle,
         attrs.noAutoTitle,
     ];
-    let title = title(ctx, &mut wiring, include != 0.0, words);
+    let at = Props::PORTS;
+    let section_number =
+        super::section::section_number(ctx, &mut wiring, at.number, include != 0.0);
+    let title = title(ctx, &mut wiring, words);
     wiring.set_planned(Planned {
+        sectionNumber: section_number.into(),
         title: title.into(),
         includeParentNumber: Wire::constant(include),
         label: Wire::constant(0.0),
@@ -101,13 +108,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 
 /// An aside's title, where the document reads it: its last `<title>` child's text (joined in the tick
 /// when it holds more than text), else its word and its number in the
-/// host's order, "Aside 2" in English. Under a parent's number
-/// (`includeParentNumber`) the number is one this core does not compose:
-/// none, not a wrong one.
+/// host's order, "Aside 2" in English, its number its `sectionNumber`.
 fn title(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
-    include: bool,
     words: [Option<Option<bool>>; 5],
 ) -> Source {
     // Not read: not made (ADR 0127).
@@ -128,7 +132,7 @@ fn title(
         None => {}
     }
     // A flag written with a reference decides nothing here: no title.
-    if include || words.contains(&Some(None)) {
+    if words.contains(&Some(None)) {
         return Source::absent();
     }
     // Its name and its number unless its flags say otherwise, as a
@@ -138,7 +142,7 @@ fn title(
     let no_auto = flag(no_auto, false);
     let with_name = flag(name, false) || (flag(name_if, true) && !no_auto);
     let with_number = flag(number_on, false) || (flag(number_if, true) && !no_auto);
-    let number = wiring.hidden(Source::computed(join_with(1, Sep::Dot), vec![at.number]));
+    let number = at.sectionNumber;
     let word = ctx
         .host_word("section-name.aside")
         .unwrap_or_else(|| "Aside".to_string());

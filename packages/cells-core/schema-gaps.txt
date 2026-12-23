@@ -351,7 +351,6 @@ aside.maxNumAttempts               #2866
 aside.numAttemptsLeft              #2866
 aside.numSubmissions               #2866
 aside.percentCreditAchieved        #2866
-aside.sectionNumber                #2866
 aside.weight                       #2866
 atom.avoidScientificNotation       #2866
 atom.displayDecimals               #2866

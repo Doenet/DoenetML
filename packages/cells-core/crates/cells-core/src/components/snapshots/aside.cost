@@ -3,3 +3,4 @@ the sections inside an aside count from 1: cells 19 · essential 3 · constant 1
 includeParentNumber is a literal: cells 14 · essential 2 · constant 12 · instrs 0 · components 3
 an untitled aside's title is Aside and its number: cells 23 · essential 2 · constant 21 · instrs 0 · components 7
 an untitled aside's title follows its title flags: cells 16 · essential 3 · constant 13 · instrs 0 · components 8
+an aside's sectionNumber: cells 40 · essential 6 · constant 34 · instrs 0 · components 8
