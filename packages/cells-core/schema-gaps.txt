@@ -32,8 +32,6 @@
 *@allowedErrorIsAbsolute           #2866
 *@angleThreshold                   #2866
 *@caseInsensitiveMatch             #2866
-*@componentType                    #2866
-*@condition                        #2866
 *@controlOrder                     #2866
 *@controlsPosition                 #2866
 *@derivVariable                    #2866
@@ -71,7 +69,6 @@
 *@preserveCase                     #2866
 *@referencesAreFunctionSymbols     #2866
 *@referencesAreResponses           #2866
-*@renderAsMath                     #2866
 *@renderMode                       #2866
 *@rotateTickLabels                 #2866
 *@rotationHandleVertices           #2866
@@ -82,7 +79,6 @@
 *@unionFromU                       #2866
 *@unorderedCompare                 #2866
 *@updateWith                       #2866
-*@valueOnNaN                       #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
 *@xTickScaleFactor                 #2866
@@ -138,7 +134,6 @@
 *.isNumeric                        #2866
 *.items                            #2866
 *.label                            #2866
-*.limits                           #2866
 *.list                             #2866
 *.margins                          #2866
 *.matrix                           #2866
@@ -249,10 +244,6 @@ bestFitLine.equation               #2866
 bestFitLine.latex                  #2866
 bestFitLine.text                   #2866
 bestFitLine.variables              #2866
-booleanInput@anchor                #2866
-booleanInput@draggable             #2866
-booleanInput@positionFromAnchor    #2866
-booleanInput.draggable             #2866
 callAction@anchor                  #2866
 callAction@draggable               #2866
 callAction@positionFromAnchor      #2866
@@ -481,7 +472,6 @@ indexOf@asList                     #2866
 indexOf.numItems                   #2866
 intComma.math                      #2866
 intComma.text                      #2866
-integer@convertBoolean             #2866
 integer.latex                      #2866
 integer.math                       #2866
 integer.text                       #2866
@@ -512,10 +502,6 @@ list@splitSymbols                  #2866
 list.numItems                      #2866
 lq.text                            #2866
 lsq.text                           #2866
-mathInput@anchor                   #2866
-mathInput@draggable                #2866
-mathInput@positionFromAnchor       #2866
-mathInput.draggable                #2866
 mathInput.prefill                  #2866
 matrix@assumptions                 #2866
 matrix@createIntervals             #2866
@@ -728,10 +714,6 @@ sum@splitSymbols                   #2866
 sum@unordered                      #2866
 sum.unordered                      #2866
 tally.numItems                     #2866
-textInput@anchor                   #2866
-textInput@draggable                #2866
-textInput@positionFromAnchor       #2866
-textInput.draggable                #2866
 triggerSet@anchor                  #2866
 triggerSet@draggable               #2866
 triggerSet@positionFromAnchor      #2866

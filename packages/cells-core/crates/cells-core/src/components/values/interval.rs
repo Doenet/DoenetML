@@ -42,6 +42,9 @@ component! {
         avoidScientificNotation: display,
         ..anchor
     }
+    // How it is typeset, inline or display: its view's, as a `<math>`'s
+    // (#2866).
+    presentation { renderMode }
     attributes {
         expand: On,
         simplify: On,

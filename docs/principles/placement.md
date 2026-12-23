@@ -324,8 +324,8 @@ component written there is a default, and its name is an attribute of the module
   replaces its source's: the default's other attributes (`displayDigits`) stay. A reference in a
   supplied value means what it means where the copy is written (NAMES-1.5).
 - **A declared attribute reads as a built-in attribute of its type:** a boolean written with no
-  value, or written empty (`b=""`), is `true`; a number written empty (`n=""`) is read as not
-  written, with a warning at the attribute, so the default is used.
+  value (`b`) is `true`; one written empty (`b=""`), or a number written empty (`n=""`), is read as
+  not written, with a warning at the attribute, so the default is used (DIAGNOSTICS-2.8).
 - **An extend can't set them.** It is the same module again, linked to its source, so a declared
   attribute written on it is an error, located on the extend, which shows the error box in place of its
   content. Like a group's extend, it can add children, a name or `hide`.
@@ -342,6 +342,7 @@ component written there is a default, and its name is an attribute of the module
 | `<module name="m"><moduleAttributes><point name="P" xs="1 2" displayDigits="2"/></moduleAttributes><p>$P</p></module><module copy="$m" P="(3.14159,4)"/>` | shows `(1, 2) (3.1, 4)` |
 | `<module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b/>` | shows `false true` |
 | `<module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>$n</p></module><module copy="$m" n=""/>` | shows `1 1`; a warning at `n=""` |
+| `<module name="m"><moduleAttributes><boolean name="b">true</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b=""/>` | shows `true true`; a warning at `b=""` |
 | `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m" item="banana"/>` | error at the extend (`e0060`): shows `I like apple.`, then an error box |
 | `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m"><p>Me too.</p></module>` | shows `I like apple. I like apple. Me too.` |
 | `<setup><module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence from="1" to="$k" numToSelect="$k" sort/></p></module></setup><module copy="$m" k="4"/><module copyWithState="$m" k="4"/>` | shows `1, 2, 3, 4 1, 2`; a warning at the `copyWithState` (`w0186`), and an info at the `<selectFromSequence>` (`i0023`, its unique variants can't be counted) |
@@ -355,7 +356,7 @@ component written there is a default, and its name is an attribute of the module
 
 **Status.** Known violations: #2013 (a declared boolean written with no value or empty is `false`,
 and an empty number is `NaN`, with no diagnostic), #4214 (the cells core: an empty number is an error at
-the whole tag, not a warning at the attribute).
+the whole tag, not a warning at the attribute), #4633 (and an empty boolean is `true`, with none).
 
 **Cases.**
 
@@ -411,15 +412,27 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a declared boolean written empty is true
-doenetML: <module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b=""/>
-expect: { shows: false true }
+name: a declared boolean written empty is read as not written, with a warning, so its default holds
+principle: DIAGNOSTICS-2.8
+doenetML: <module name="m"><moduleAttributes><boolean name="b">false</boolean><boolean name="c">true</boolean></moduleAttributes><p>$b $c</p></module><module copy="$m" b="" c=""/>
+expect:
+    shows: false true false true
+    diagnostics: [{ level: warning, marks: b="" }, { level: warning, marks: c="" }]
 expectedFailures:
     js:
         ref: "#2013"
-        reason: "a boolean written empty is false"
+        reason: "a boolean written empty is false, with no diagnostic"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "b=\"\""'
+            - 'after the load: no warning at "c=\"\""'
+    cells:
+        ref: "#4633"
+        reason: "a boolean written empty is true, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "b=\"\""'
+            - 'after the load: no warning at "c=\"\""'
 ```
 
 ```yaml case

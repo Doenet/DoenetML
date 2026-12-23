@@ -54,11 +54,18 @@ spec! {
         expect { "p.x" = 1, "n.value" = 1 }
     }
 
-    case "an action that would change which components exist is a warning" {
-        doenet r#"<section name="s"><p>a</p></section>
-                  <callAction name="ca" target="$s" actionName="addChildren"><label>add</label></callAction>"#;
-        diagnostics["cells-action-unsupported"]
-        act("ca", "trigger")
+    // Each press adds its children after the target's own, and a
+    // deleteChildren takes the last added (ADR 0138).
+    case "addChildren adds its children to the target, and deleteChildren takes them back" {
+        doenet r#"<section name="s"><p>a</p></section><collect name="c" componentType="p" from="$s"/>
+                  <callAction name="add" target="$s" actionName="addChildren"><label>add</label><p>b</p></callAction>
+                  <callAction name="del" target="$s" actionName="deleteChildren"><label>del</label></callAction>"#;
+        expect { "c.count" = 1 }
+        act("add", "trigger")
+        act("add", "trigger")
+        expect { "c.count" = 3 }
+        act("del", "trigger")
+        expect { "c.count" = 2 }
     }
 
     // A sampler's `resample` draws again (CHOICES-1.1, #3011).
