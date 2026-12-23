@@ -178,10 +178,13 @@ async function snapshot(page) {
         // An id React's `useId` made differs from one load to the next,
         // as does an opaque id the cells core gives a component that
         // hides its authored order (`_oid_`, keyed by the host's entropy:
-        // a matching's selects, CORE-REQUESTS row 64): such a control is
+        // a matching's selects, CORE-REQUESTS row 64), and the `_id_<n>`
+        // of a component with no name, `n` its element id, which counts
+        // the components made so far (a matrix input's cells, made as it
+        // grows, are made at the load after a reload): such a control is
         // named by its place instead.
         const stable = (id) =>
-            id && !/^_r_|^:r|^«r|^_oid_/.test(id) ? id : null;
+            id && !/^_r_|^:r|^«r|^_oid_|^_id_\d/.test(id) ? id : null;
         let place = 0;
         const name = (el) =>
             stable(el.id) ||

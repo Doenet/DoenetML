@@ -96,4 +96,13 @@ spec! {
                   <text name="p">$c.symbolic $c.numInputs $w.numOutputs $m.symbolic $m.numInputs $m.numOutputs</text>"#;
         expect { "p.value" = "false 1 2 true 1 2" }
     }
+
+    // `formula` is its expression, its label its `<label>` child's, and
+    // `applyStyleToLabel` reads back as written, as the current core's.
+    case "formula, label and applyStyleToLabel read as a function's" {
+        doenet r#"<graph decorative><clampFunction name="c" applyStyleToLabel lineStyle="dashed"><label>C</label>x</clampFunction>
+                  <wrapFunctionPeriodic name="w">x</wrapFunctionPeriodic></graph>
+                  <text name="p">$c.formula|$c.label|$c.applyStyleToLabel|$w.applyStyleToLabel</text>"#;
+        expect { "p.value" = "(|x - 0| - |x - 1| + 0 + 1)/2|C|true|false" }
+    }
 }
