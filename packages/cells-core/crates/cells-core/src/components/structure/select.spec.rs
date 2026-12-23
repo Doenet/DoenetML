@@ -209,4 +209,17 @@ spec! {
                   <p name="q">$o[2].p[1]</p>"#;
         diagnostics["cells-banned"]
     }
+
+    // A copy of a pick of a select of several options holds whichever
+    // option that pick is, with its draws, its names reached through the
+    // copy's (#3894).
+    case "a copy of a pick of several options is that pick" {
+        doenet r#"<select name="o" numToSelect="3" withReplacement>
+                    <option><p>|<text name="q">a</text>-<text name="r">b</text>|</p></option>
+                    <option><p>|<setup><select name="s" type="text" numToSelect="2">e i o u</select></setup><text extend="$s[1]" name="q"/>-<text extend="$s[2]" name="r"/>|</p></option>
+                  </select>
+                  <p extend="$o[2]" name="e"/>
+                  <text name="x">$o[2].r</text><text name="y">$e.r</text><text name="z">$e.q</text>"#;
+        expect { "x.value" = "b", "y.value" = "b", "z.value" = "a" }
+    }
 }
