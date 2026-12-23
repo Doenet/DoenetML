@@ -40,6 +40,15 @@ expect: { showsOf: [{ name: p, shows: "5|z^{2} + 1|\\frac{4}{27}|\\frac{4}{27}|1
 ```
 
 ```yaml case
+principle: VALUES-1.1
+name: a formula reading a number is evaluated with its value
+doenetML: |
+    <number name="a">2</number><setup><function name="f">$a x^2</function></setup>
+    <p name="p"><evaluate function="$f" input="3"/>|$$f(3)</p>
+expect: { showsOf: [{ name: p, shows: "18|18" }] }
+```
+
+```yaml case
 name: an input and a variable from math inputs follow what is typed, and a reload keeps them
 doenetML: |
     <mathInput name="mi" prefill="0"/><mathInput name="v" prefill="x"/>

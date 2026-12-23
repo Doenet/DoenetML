@@ -472,8 +472,8 @@ functions in a math: `sum`, `prod`, `mean`, `median`, `variance`, `std`, `count`
 A function is kept as written, `min(3, 1, 2)`, `⌊2.9⌋` or `|-3|`, and isn't a number
 (math.number), until a full simplify (math.simplify) computes it; `simplify="numbers"` combines
 the numbers in its arguments and doesn't compute it.
-A full simplify computes a function whose arguments are numbers, as the tag of the same name
-computes its items, a fraction staying exact (`mean(1/2, 1/3)` is `5/12`):
+A full simplify computes each function below whose arguments are numbers, as the tag of the same
+name computes its items, a fraction staying exact (`mean(1/2, 1/3)` is `5/12`):
 
 - `sum`, `prod`, `mean` and `median` as sum.value, product.value, mean.value and median.middle;
 - `variance` and `std` the sample's, as variance.sample and standardDeviation.sample; of one
@@ -485,6 +485,9 @@ computes its items, a fraction staying exact (`mean(1/2, 1/3)` is `5/12`):
   whole number counting as that number: `floor(0.29*100)` is 29;
 - `mod` the remainder, which takes the sign of the divisor, as mod.value: `mod(-7, 3)` is 2;
 - `abs` and `sign` as abs.value and sign.value.
+
+The other functions it simplifies as it does any number (math.simplify): `sqrt(40)` is
+`2 \sqrt{10}`.
 
 An argument with no numerical value leaves the function as written: `min(x, 1)` stays
 `min(x, 1)`. Each argument is one value (LISTS-1.7): a product written between two commas is one
