@@ -60,16 +60,16 @@ that passes `DoenetViewer`'s props compiles against the prototype
 | `initializeCounters`                                                                    | Taken, not acted on (#2918) | The JavaScript core's starting counter values (numbering across a multi-document activity). The cells core has no counters to start; needed only if a host numbers across documents.                                                                                                                                                                                                                                                                              |
 | `render`                                                                                | Taken, not acted on (#2918) | `render={false}` runs the core without drawing. No host in this repository passes it except `CypressTest` (its "render" control).                                                                                                                                                                                                                                                                                                                                 |
 | `styleOverrides`                                                                        | Taken, not acted on (#2929) | A reader's style remapping, resolved in the core.                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `setErrorsAndWarningsCallback`                                                          | Taken, not called           | Deprecated in `DoenetViewer` for `setDiagnosticsCallback`, which the prototype calls.                                                                                                                                                                                                                                                                                                                                                                             |
+| `setErrorsAndWarningsCallback` | Done | Deprecated in `DoenetViewer` for `setDiagnosticsCallback`; called beside it with its errors and warnings, as `DoenetViewer` does (`withErrorsAndWarnings` in `src/host.ts`, `test/host.test.ts`). |
 
 Behavior that differs although the prop is taken (from the README's
-table): `requestedVariantIndex` absent loads seed 0 rather than a random
-variant; `generatedVariantCallback` is not called for documents whose
+table): `generatedVariantCallback` is not called for documents whose
 variants come from a `<problem>`, `<section>`, repeat, … (the cells core
 reports only top-level selects); `initialState` from another core or
-release is refused; `SPLICE.getState` is not posted, so a host that
-supplies state only on request (rather than in `initialState`) gets a
-fresh document; `SPLICE.submitAllAnswers` is not answered.
+release is refused, with `DoenetViewer`'s notice (#1944).
+`SPLICE.submitAllAnswers` is answered as `DoenetViewer` answers it: every
+answer submitted, then `SPLICE.submitAllAnswers.response` (`src/host.ts`,
+`test/host.test.ts`, Cypress `prototype/docViewerSubmitAllAnswers.cy.js`).
 
 #### Gaps found porting `DocViewer`'s specs (stream C2)
 
@@ -143,11 +143,15 @@ reads the same `data-doenet-*` attributes (`viewerAttributes` in
 yet, all of it `@doenet/standalone`'s own machinery rather than the
 viewer's:
 
-- `renderDoenetEditorToContainer` draws the prototype's own `EditorViewer`
-  (no diagnostics tabs, a Refresh button), not `DoenetEditor`; its handle's
-  calls do nothing. Kept so to leave `@doenet/doenetml` out of the bundle;
-  at the switch the bundle has the editor anyway (§3), and this becomes
-  `DoenetEditor`.
+- (Done.) `renderDoenetEditorToContainer` draws `DoenetEditor`, the
+  legacy editor around the prototype's viewer, and returns its handle,
+  whose calls wait for the editor as `@doenet/standalone`'s do. The editor
+  is a chunk of its own (`standalone/editor.tsx`), with its stylesheet
+  (`editor-styles.css`) beside the bundle, both loaded when an editor is
+  first drawn, so a page that only shows documents loads neither
+  `@doenet/doenetml` nor its CSS. The bundle is now an ES module with
+  chunks (an IIFE can't split), which hosts load as
+  `<script type="module">`, as they load `@doenet/standalone`.
 - Coordinated mode (`coordinator.js`, the parent-page boot queue and the
   shared core pool of `@doenet/doenetml-iframe`'s `shared-core-pool.ts`):
   the pool shares one JavaScript core worker; the cells core runs one

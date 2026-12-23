@@ -38,22 +38,385 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
         })
         .collect();
     list.extend(parsed);
+    list.extend(misplaced_messages(dast, &shown));
+    list.extend(misplaced_graphics(dast, &shown));
+    list.extend(math_in_short_descriptions(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
+}
+
+/// A `<shortDescription>` holding math (`<math>`, `<m>`, ...), which
+/// assistive technology reads verbatim: an accessibility finding of level
+/// 2 at the short description (`doenet-a0005`, DIAGNOSTICS-1.3,
+/// CORE-REQUESTS row 82), naming the first math tag in it.
+fn math_in_short_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    const MATH: &[&str] = &["math", "m", "me", "md", "men", "mdn", "interval"];
+    NodeId::below(d.len())
+        .filter(|&n| {
+            d.kind(n) == NodeKind::Element && d.str(n) == "shortDescription" && !shown.contains(&n)
+        })
+        .filter_map(|n| {
+            let mut stack: Vec<NodeId> = d.children(n).to_vec();
+            while let Some(c) = stack.pop() {
+                if d.kind(c) != NodeKind::Element {
+                    continue;
+                }
+                let tag = d.str(c);
+                if let Some(&m) = MATH.iter().find(|&&m| m == tag) {
+                    return Some(Diagnostic::accessibility(
+                        2,
+                        "doenet-a0005",
+                        n,
+                        format!(
+                            "Short descriptions should not contain math components such as `<{m}>`. Spell out any math with words."
+                        ),
+                        BTreeMap::from([("component", m.to_string())]),
+                    ));
+                }
+                if LOOKED_THROUGH.contains(&tag) {
+                    stack.extend(d.children(c).iter().copied());
+                }
+            }
+            None
+        })
+        .collect()
+}
+
+/// The tags placement looks through: what they hold is placed where they
+/// are (a group, a repeat, a choice and its cases).
+const LOOKED_THROUGH: &[&str] = &[
+    "group",
+    "repeat",
+    "repeatForSequence",
+    "case",
+    "conditionalContent",
+    "select",
+    "else",
+];
+
+/// The parent of each node of `d` that has one, `NodeId::NONE` else.
+fn parents(d: &Dast) -> Vec<NodeId> {
+    let mut parent = vec![NodeId::NONE; d.len()];
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) == NodeKind::Element {
+            for &c in d.children(n) {
+                parent[c.index()] = n;
+            }
+        }
+    }
+    parent
+}
+
+/// What is drawn only in a graph, written where it does nothing, a
+/// warning (`doenet-w0107`, DIAGNOSTICS-2.1, #4061): a shape or a graph in
+/// a paragraph, at the paragraph (a shape at the top level is silent); a
+/// polygon's or a polyline's children, at it; text, a paragraph or a
+/// division in a graph, at the graph; anything but a `<label>` in a
+/// legend, at the legend; and a legend, an `<xLabel>` or a `<yLabel>`
+/// outside a graph, at it. A group, a repeat or a case is looked through.
+fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    const SHAPES: &[&str] = &[
+        "polygon",
+        "polyline",
+        "rectangle",
+        "circle",
+        "triangle",
+        "regionHalfPlane",
+    ];
+    const BLOCKS: &[&str] = &[
+        "p",
+        "div",
+        "section",
+        "subsection",
+        "subsubsection",
+        "aside",
+        "example",
+        "problem",
+        "exercise",
+    ];
+    let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
+    let watched =
+        |t: &str| SHAPES.contains(&t) || matches!(t, "graph" | "legend" | "xLabel" | "yLabel");
+    if !NodeId::below(d.len()).any(|n| el(n).is_some_and(watched)) {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let up = |n: NodeId| Some(parent[n.index()]).filter(|&p| p != NodeId::NONE);
+    let structure = |n: NodeId| el(n).is_some_and(|t| LOOKED_THROUGH.contains(&t));
+    let owner = |n: NodeId| {
+        let mut p = up(n)?;
+        while structure(p) {
+            p = up(p)?;
+        }
+        Some(p)
+    };
+    let within = |n: NodeId, tags: &[&str]| {
+        let mut p = up(n);
+        while let Some(at) = p {
+            if el(at).is_some_and(|t| tags.contains(&t)) {
+                return true;
+            }
+            p = up(at);
+        }
+        false
+    };
+    // The children of `n`, looked through the structure.
+    fn flat(d: &Dast, n: NodeId, structure: &dyn Fn(NodeId) -> bool, out: &mut Vec<NodeId>) {
+        for &c in d.children(n) {
+            if structure(c) {
+                flat(d, c, structure, out);
+            } else {
+                out.push(c);
+            }
+        }
+    }
+    let text = |c: NodeId| d.kind(c) == NodeKind::Text && !d.str(c).trim().is_empty();
+    let mut found = Vec::new();
+    let mut warn = |at: NodeId, message: String| {
+        if !found.iter().any(|f: &Diagnostic| f.node == Some(at)) {
+            found.push(Diagnostic::warning("doenet-w0107", Some(at), message));
+        }
+    };
+    for n in NodeId::below(d.len()) {
+        let Some(t) = el(n) else { continue };
+        if !watched(t) || within(n, &["setup"]) {
+            continue;
+        }
+        let in_graph = within(n, &["graph"]);
+        let o = owner(n);
+        if (t == "graph" || (SHAPES.contains(&t) && !in_graph))
+            && let Some(o) = o
+            && el(o) == Some("p")
+        {
+            warn(
+                o,
+                format!(
+                    "`<{t}>` is drawn only in a graph or as a block of its own, not inside `<p>`"
+                ),
+            );
+        }
+        match t {
+            "polygon" | "polyline" => {
+                let mut kids = Vec::new();
+                flat(d, n, &structure, &mut kids);
+                // A label or a description presents it.
+                if kids.iter().any(|&c| {
+                    text(c)
+                        || el(c).is_some_and(|k| {
+                            !matches!(k, "label" | "shortDescription" | "description")
+                        })
+                }) {
+                    warn(
+                        n,
+                        format!(
+                            "what is written inside `<{t}>` does nothing: its vertices are its `vertices` attribute"
+                        ),
+                    );
+                }
+            }
+            "graph" => {
+                let mut kids = Vec::new();
+                flat(d, n, &structure, &mut kids);
+                if kids
+                    .iter()
+                    .any(|&c| text(c) || el(c).is_some_and(|k| BLOCKS.contains(&k)))
+                {
+                    warn(
+                        n,
+                        "text, a paragraph or a division inside `<graph>` is not drawn".to_string(),
+                    );
+                }
+            }
+            "legend" => {
+                if o.and_then(el) != Some("graph") {
+                    warn(
+                        n,
+                        "`<legend>` is drawn only directly in a graph".to_string(),
+                    );
+                }
+                let mut kids = Vec::new();
+                flat(d, n, &structure, &mut kids);
+                if kids
+                    .iter()
+                    .any(|&c| text(c) || el(c).is_some_and(|k| k != "label"))
+                {
+                    warn(n, "a legend draws only its `<label>`s: what else is inside `<legend>` is not drawn".to_string());
+                }
+            }
+            "xLabel" | "yLabel" if !matches!(o.and_then(el), Some("graph" | "chart")) => {
+                warn(
+                    n,
+                    format!("`<{t}>` is drawn only directly in a graph or a chart"),
+                );
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// A `<cascadeMessage>` written, or referenced, anywhere but directly in
+/// a cascade or directly in a step of one, which is not drawn: a warning
+/// at the tag it is in, or at the message when it is at the top of the
+/// document; and one before a cascade's first step, which no gap comes
+/// before (cascadeMessage.placement, DIAGNOSTICS-2.1). A group, a repeat
+/// or a case is looked through; one in a `<setup>` gives none.
+fn misplaced_messages(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    use crate::fx::HashMap;
+    let Some(gate) = ComponentType::ALL.iter().find_map(|t| t.step_gate()) else {
+        return Vec::new();
+    };
+    let tag = gate.message.tag();
+    let is_el = |n: NodeId, t: &str| d.kind(n) == NodeKind::Element && d.str(n) == t;
+    let messages: Vec<NodeId> = NodeId::below(d.len())
+        .filter(|&n| is_el(n, tag) && !shown.contains(&n))
+        .collect();
+    if messages.is_empty() {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let up = |n: NodeId| Some(parent[n.index()]).filter(|&p| p != NodeId::NONE);
+    let ty = |n: NodeId| {
+        (d.kind(n) == NodeKind::Element)
+            .then(|| ComponentType::from_tag(d.str(n)))
+            .flatten()
+    };
+    let structure = |n: NodeId| is_el(n, d.str(n)) && LOOKED_THROUGH.contains(&d.str(n));
+    // The nearest ancestor that is no structure, looked through.
+    let owner = |n: NodeId| {
+        let mut p = up(n)?;
+        while structure(p) {
+            p = up(p)?;
+        }
+        Some(p)
+    };
+    let in_setup = |n: NodeId| {
+        let mut p = up(n);
+        while let Some(at) = p {
+            if is_el(at, "setup") {
+                return true;
+            }
+            p = up(at);
+        }
+        false
+    };
+    // The names a reference names alone (`$s`), which a step referenced
+    // into a cascade, or a message referenced where it is shown, has.
+    let mut referenced: HashMap<String, Vec<NodeId>> = HashMap::default();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) == NodeKind::Macro
+            && let &[name] = d.macro_path(n)
+            && !d.macro_has_index(n)
+        {
+            referenced
+                .entry(d.strings.get(name).to_string())
+                .or_default()
+                .push(n);
+        }
+    }
+    let name_of = |n: NodeId| {
+        d.attr_peek(n, "name")
+            .map(|a| attr_text(d, a).trim().to_string())
+            .filter(|s| !s.is_empty())
+    };
+    let is_cascade = |n: NodeId| ty(n).is_some_and(|t| t.step_gate().is_some());
+    let mut found = Vec::new();
+    let mut warn = |at: NodeId, message: &str| {
+        found.push(Diagnostic::warning(
+            "cells-misplaced-cascade-message",
+            Some(at),
+            message.to_string(),
+        ));
+    };
+    // Where a message at `n` (written, or a reference to one) is: nothing
+    // to say when it serves a cascade, else where to warn.
+    let root = |n: NodeId| matches!(d.str(n), "" | "document");
+    let mut place = |n: NodeId| {
+        let Some(o) = owner(n).filter(|&o| !root(o)) else {
+            return warn(
+                n,
+                "A <cascadeMessage> outside a <cascade> is not drawn: it is shown only directly in a cascade or in a step of one.",
+            );
+        };
+        if is_cascade(o) {
+            // Before the cascade's first step no gap comes.
+            let mut steps_before = false;
+            let mut stack: Vec<NodeId> = d.children(o).iter().rev().copied().collect();
+            while let Some(c) = stack.pop() {
+                if c == n {
+                    break;
+                }
+                match d.kind(c) {
+                    NodeKind::Macro => steps_before = true,
+                    NodeKind::Element if structure(c) => {
+                        stack.extend(d.children(c).iter().rev().copied());
+                    }
+                    NodeKind::Element
+                        if ty(c).is_none_or(|t| t != gate.message && !gate.skip.contains(&t)) =>
+                    {
+                        steps_before = true;
+                    }
+                    _ => {}
+                }
+                if steps_before {
+                    break;
+                }
+            }
+            if !steps_before {
+                warn(
+                    n,
+                    "A <cascadeMessage> before a cascade's first step is never shown: no gap comes before the first step.",
+                );
+            }
+            return;
+        }
+        let step = ty(o).is_some_and(|t| gate.headed.contains(&t));
+        if step && owner(o).is_some_and(is_cascade) {
+            return;
+        }
+        // A division referenced as a step somewhere: what its message does
+        // where it is written is open.
+        if step && name_of(o).is_some_and(|name| referenced.contains_key(&name)) {
+            return;
+        }
+        // A reference is warned of where it is written.
+        let at = if d.kind(n) == NodeKind::Macro { n } else { o };
+        warn(
+            at,
+            "A <cascadeMessage> here is not drawn: it is shown only directly in a cascade or in a step of one.",
+        );
+    };
+    for &m in &messages {
+        if in_setup(m) {
+            // A reference to it is a message where the reference is.
+            if let Some(name) = name_of(m)
+                && let Some(refs) = referenced.get(&name)
+            {
+                for &r in refs {
+                    if !in_setup(r) {
+                        place(r);
+                    }
+                }
+            }
+            continue;
+        }
+        place(m);
+    }
+    found
 }
 
 /// The elements inside one whose children are source it shows as text
 /// (`shows_source`, a `<displayDoenetML>`), which are never made, so no
 /// rule about made components reads them.
-fn shown_as_source(d: &Dast) -> std::collections::HashSet<NodeId> {
-    fn mark(d: &Dast, n: NodeId, set: &mut std::collections::HashSet<NodeId>) {
+fn shown_as_source(d: &Dast) -> crate::fx::HashSet<NodeId> {
+    fn mark(d: &Dast, n: NodeId, set: &mut crate::fx::HashSet<NodeId>) {
         for &c in d.children(n) {
             if d.kind(c) == NodeKind::Element && set.insert(c) {
                 mark(d, c, set);
             }
         }
     }
-    let mut set = std::collections::HashSet::new();
+    let mut set = crate::fx::HashSet::default();
     for n in NodeId::below(d.len()) {
         if d.kind(n) == NodeKind::Element
             && ComponentType::from_tag(d.str(n)).is_some_and(|t| t.def().flags.shows_source)
@@ -66,15 +429,15 @@ fn shown_as_source(d: &Dast) -> std::collections::HashSet<NodeId> {
 
 /// Every node inside an element whose content is another document's
 /// source (`source_content`, a `<codeEditor>`'s, ADR 0118).
-pub(crate) fn source_content_nodes(d: &Dast) -> std::collections::HashSet<NodeId> {
-    fn mark(d: &Dast, n: NodeId, set: &mut std::collections::HashSet<NodeId>) {
+pub(crate) fn source_content_nodes(d: &Dast) -> crate::fx::HashSet<NodeId> {
+    fn mark(d: &Dast, n: NodeId, set: &mut crate::fx::HashSet<NodeId>) {
         for &c in d.children(n) {
             if set.insert(c) && d.kind(c) == NodeKind::Element {
                 mark(d, c, set);
             }
         }
     }
-    let mut set = std::collections::HashSet::new();
+    let mut set = crate::fx::HashSet::default();
     if d.parse_errors().is_empty() {
         return set;
     }
@@ -91,10 +454,10 @@ pub(crate) fn source_content_nodes(d: &Dast) -> std::collections::HashSet<NodeId
 
 /// The names a `<label for="$name">` written apart from its input names:
 /// that input is labeled (#2927), as the current core counts it.
-fn labeled_for(d: &Dast) -> std::collections::HashSet<String> {
+pub(crate) fn labeled_for(d: &Dast) -> crate::fx::HashSet<String> {
     // A label placed in a graph is drawn there, at its anchor or its
     // point, and names no input (DIAGNOSTICS-1.3).
-    let mut in_graph = std::collections::HashSet::new();
+    let mut in_graph = crate::fx::HashSet::default();
     let mut stack: Vec<NodeId> = NodeId::below(d.len())
         .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "graph")
         .collect();
@@ -124,12 +487,10 @@ fn labeled_for(d: &Dast) -> std::collections::HashSet<String> {
         .collect()
 }
 
-fn accessibility(
-    d: &Dast,
-    el: NodeId,
-    component_type: ComponentType,
-    labeled: &std::collections::HashSet<String>,
-) -> Option<Diagnostic> {
+/// Whether element `el` is named for a reader by a child it writes: a
+/// `<shortDescription>` or a `<label>` (`label`) that is not blank, or
+/// `labelIsName` with a name the author wrote.
+fn named_by_children(d: &Dast, el: NodeId, label: bool) -> bool {
     // A child of the tag that is not blank: the last one, which is the one
     // the current core reads, with something other than whitespace in it.
     let has_child = |tag: &str| {
@@ -139,7 +500,6 @@ fn accessibility(
             .find(|&&n| d.kind(n) == NodeKind::Element && d.str(n) == tag)
             .is_some_and(|&n| !blank(d, n))
     };
-    let described = has_child("shortDescription");
     // `labelIsName` labels it with a name the author wrote (the
     // normalizer's own start with `_`), unless it is written false.
     let named = || {
@@ -150,8 +510,47 @@ fn accessibility(
                 !name.trim().is_empty() && !name.trim().starts_with('_')
             })
     };
+    has_child("shortDescription") || (label && (has_child("label") || named()))
+}
+
+/// The accessibility finding for the input an `<answer>` at `el` makes
+/// for itself, which no name reaches: reported at the answer
+/// (DIAGNOSTICS-1.3), unless its short description, its label,
+/// `labelIsName` or a `<label for>` written apart (in `labeled`, from
+/// [`labeled_for`]) names the input.
+pub(crate) fn answer_input(
+    d: &Dast,
+    el: NodeId,
+    labeled: &crate::fx::HashSet<String>,
+) -> Option<Diagnostic> {
+    if named_by_children(d, el, true)
+        || d.attr_peek(el, "name")
+            .is_some_and(|a| labeled.contains(attr_text(d, a).trim()))
+    {
+        return None;
+    }
+    Some(Diagnostic::accessibility(
+        1,
+        "doenet-a0004",
+        el,
+        "For accessibility, an `<answer>` creating an input must have a short description or a label.".into(),
+        BTreeMap::new(),
+    ))
+}
+
+fn accessibility(
+    d: &Dast,
+    el: NodeId,
+    component_type: ComponentType,
+    labeled: &crate::fx::HashSet<String>,
+) -> Option<Diagnostic> {
+    let described = named_by_children(d, el, false);
+    // `decorative`, unless it is written false.
+    let decorative = d
+        .attr_peek(el, "decorative")
+        .is_some_and(|a| !attr_text(d, a).trim().eq_ignore_ascii_case("false"));
     let (code, message) = match component_type.def().needs {
-        Some(Needs::Description) if !described && d.attr_peek(el, "decorative").is_none() => (
+        Some(Needs::Description) if !described && !decorative => (
             "doenet-a0001",
             "For accessibility, `<{tag}>` must either have a short description or be specified as decorative.",
         ),
@@ -160,15 +559,13 @@ fn accessibility(
             "For accessibility, `<{tag}>` must have a short description.",
         ),
         Some(Needs::Label)
-            if !described
-                && !has_child("label")
+            if !named_by_children(d, el, true)
                 && d.attr_peek(el, "label").is_none_or(|a| {
                     attr_text(d, a).trim().is_empty()
                         && d.attr_children(a)
                             .iter()
                             .all(|&n| d.kind(n) == NodeKind::Text)
                 })
-                && !named()
                 && !d
                     .attr_peek(el, "name")
                     .is_some_and(|a| labeled.contains(attr_text(d, a).trim())) =>
@@ -193,16 +590,49 @@ fn accessibility(
 }
 
 /// Whether element `n` holds nothing but whitespace: no text other than
-/// whitespace, no reference, and every element in it blank in turn (the
-/// `<m>   </m>` of a `<label>`). A reference is not blank, whatever it
+/// whitespace, every element in it blank in turn (the `<m>   </m>` of a
+/// `<label>`), and every reference one whose value is blank at load
+/// ([`blank_at_load`]). Another reference is not blank, whatever it
 /// names; the current core reads the text it makes when it runs.
 fn blank(d: &Dast, n: NodeId) -> bool {
     d.children(n).iter().all(|&c| match d.kind(c) {
         NodeKind::Text => d.str(c).trim().is_empty(),
         NodeKind::Element => blank(d, c),
-        NodeKind::Macro => false,
+        NodeKind::Macro => blank_at_load(d, c),
         NodeKind::Other => true,
     })
+}
+
+/// Whether reference `m` is blank at load as the DoenetML writes it: one
+/// name, no index and no prop, naming the one element of that name, an
+/// input of text or math with no `prefill` (or a blank one)
+/// (DIAGNOSTICS-1.3, #4246).
+fn blank_at_load(d: &Dast, m: NodeId) -> bool {
+    let &[name] = d.macro_path(m) else {
+        return false;
+    };
+    if d.macro_has_index(m) {
+        return false;
+    }
+    let name = d.strings.get(name);
+    let mut found = NodeId::below(d.len()).filter(|&k| {
+        d.kind(k) == NodeKind::Element
+            && d.attr_peek(k, "name")
+                .is_some_and(|a| attr_text(d, a).trim() == name)
+    });
+    let (Some(k), None) = (found.next(), found.next()) else {
+        return false;
+    };
+    matches!(d.str(k), "textInput" | "mathInput")
+        && d.attr_peek(k, "prefill").is_none_or(|a| {
+            attr_text(d, a).trim().is_empty()
+                && d.attr_children(a)
+                    .iter()
+                    .all(|&n| d.kind(n) == NodeKind::Text)
+        })
+        && d.attr_peek(k, "bindValueTo").is_none()
+        && d.attr_peek(k, "extend").is_none()
+        && d.attr_peek(k, "copy").is_none()
 }
 
 /// The literal text of attribute `a`: its text children, joined.

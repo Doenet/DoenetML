@@ -23,10 +23,18 @@ function fakeWorker() {
         setStateReporter: vi.fn(),
         setEventSender: vi.fn(),
         setSolutionViewRequester: vi.fn(),
+        // A document, whose frame holds the notice's region.
         returnDast: vi.fn(async () => ({
             type: "root",
-            children: [],
-            elements: [],
+            children: [{ type: "element", id: 0 }],
+            elements: [
+                {
+                    type: "element",
+                    name: "document",
+                    children: [],
+                    data: { id: 0, props: {} },
+                },
+            ],
             warnings: [],
             errors: [],
         })),
@@ -250,6 +258,9 @@ describe("a failed restore", () => {
             message: "Server error loading page state.",
         });
         const notice = container.querySelector("[role='status']")!;
+        // `DoenetViewer`'s one region, inside the viewer's frame.
+        expect(container.querySelectorAll("[role='status']")).toHaveLength(1);
+        expect(notice.closest(".doenet-viewer")).not.toBeNull();
         expect(notice.textContent).toContain(
             "Your saved work could not be loaded. Server error loading page state.",
         );

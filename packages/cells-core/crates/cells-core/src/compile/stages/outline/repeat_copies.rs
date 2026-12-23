@@ -24,7 +24,7 @@ impl Outlining<'_> {
     /// and the bare `$r` children naming one, then any their bodies hold,
     /// until none is left. A copy that fails is boxed.
     pub(super) fn rebuild_repeat_copies(&mut self) {
-        let mut seen: HashSet<(TemplateId, RefChildId)> = HashSet::new();
+        let mut seen: HashSet<(TemplateId, RefChildId)> = HashSet::default();
         loop {
             let mut pending = std::mem::take(&mut self.repeat_copies);
             for (t, id) in std::mem::take(&mut self.work.macros) {

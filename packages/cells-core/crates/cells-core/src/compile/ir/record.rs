@@ -7,9 +7,25 @@ use crate::compile::read::Rebaser;
 use crate::compile::*;
 use crate::components::{AttrDecl, AttrKind, ChildrenDecl, ChildrenKind};
 
-/// The warning for an attribute's value outside the ones it takes: a
-/// literal its type does not read, the value it takes instead.
-pub(crate) const INVALID_VALUE: &str = "cells-invalid-attribute-value";
+/// What sort of literal an attribute's value failed to be.
+#[derive(Clone, Copy)]
+enum InvalidKind {
+    Number,
+    Size,
+    Keyword(&'static [&'static str]),
+}
+
+/// The keywords an attribute among `choices` takes, as a diagnostic lists
+/// them: a `k=v` choice is written `k`, and a `#` one is no keyword.
+pub(crate) fn choices_allowed(choices: &[&str]) -> String {
+    choices
+        .iter()
+        .filter(|c| !c.starts_with('#'))
+        .map(|c| c.split_once('=').map_or(*c, |(k, _)| k))
+        .filter(|k| !k.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
 
 /// One declared attribute's value as the compile parsed it.
 #[derive(Debug, Clone)]
@@ -1103,13 +1119,26 @@ impl Reader<'_> {
     /// are looked through too.
     fn grouped_members(&self, n: NodeId, decl: &ChildrenDecl) -> Option<Vec<NodeId>> {
         let d = self.dast;
-        let looked_through = ComponentType::from_tag(d.str(n)).is_some_and(|k| {
-            matches!(
-                k.structure_kind(),
-                Some(StructureKind::Transparent { choice: None })
-            )
-        });
-        if !looked_through || d.attrs(n).any(|a| d.attr_name(a) != "name") {
+        let tag = d.str(n);
+        // A `<shuffle>` or a `<sort>` among choices orders them, a group
+        // the choice input reads (#3694); a sort by its choices' text.
+        let orders_choices = matches!(tag, "shuffle" | "sort")
+            && decl
+                .groups
+                .iter()
+                .any(|g| g.types.iter().any(|k| k.plays(Role::Choice)));
+        let looked_through = orders_choices
+            || ComponentType::from_tag(tag).is_some_and(|k| {
+                matches!(
+                    k.structure_kind(),
+                    Some(StructureKind::Transparent { choice: None })
+                )
+            });
+        let allowed = |a| {
+            let name = d.attr_name(a);
+            name == "name" || (tag == "sort" && name.eq_ignore_ascii_case("sortByProp"))
+        };
+        if !looked_through || !d.attrs(n).all(allowed) {
             return None;
         }
         let mut out = Vec::new();
@@ -1429,15 +1458,22 @@ impl Reader<'_> {
         ar.type_mix(node, &message)
     }
 
-    /// Warn that attribute `name` of `node` holds `text`, a value it
-    /// does not take, and what is done instead.
-    fn invalid_value(&self, ar: &mut Arenas, node: NodeId, name: &str, text: &str, instead: &str) {
-        let tag = self.dast.str(node);
-        ar.warn(
-            node,
-            INVALID_VALUE,
-            &format!("Invalid {name} {} for <{tag}>: {instead}", text.trim()),
-        );
+    /// Attribute `a` of `node` holds `text`, a value it does not take: an
+    /// error at the attribute, boxing nothing, and the element is made as
+    /// if the attribute were not written (DIAGNOSTICS-2.8, #3072).
+    fn invalid_value(&self, ar: &mut Arenas, node: NodeId, a: AttrId, error: InvalidKind) {
+        let attr = self.dast.attr_name(a).to_string();
+        let text = self.attr_text(a).unwrap_or_default().trim().to_string();
+        let error = match error {
+            InvalidKind::Number => Error::BadNumber { attr, text },
+            InvalidKind::Size => Error::BadSize { attr, text },
+            InvalidKind::Keyword(choices) => Error::BadKeyword {
+                attr,
+                text,
+                allowed: choices_allowed(choices),
+            },
+        };
+        ar.error_at(node, &error);
     }
 
     /// Attribute `decl` of `node`, planned from `scope`.
@@ -1507,7 +1543,19 @@ impl Reader<'_> {
             }
             AttrKind::Value => {
                 let r = self.plan_value(ar, t, scope, decl.name, d.attr_children(a), None);
-                AttrValue::Scalar(blank_on_bad_math(ar, r)?)
+                match r {
+                    // Literal text that is no number: an error at the
+                    // attribute, and the element is made as if it were not
+                    // written (DIAGNOSTICS-2.8, #3075).
+                    Err(Error::BadValue { text, .. })
+                        if !text.is_empty() && !self.reads_values(d.attr_children(a)) =>
+                    {
+                        let attr = d.attr_name(a).to_string();
+                        ar.error_at(node, &Error::BadNumber { attr, text });
+                        AttrValue::Absent
+                    }
+                    r => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
+                }
             }
             AttrKind::Point => AttrValue::Point(match self.plan_point_attr(ar, t, scope, a) {
                 Ok(p) => PointAttr::Point(p),
@@ -1547,28 +1595,27 @@ impl Reader<'_> {
             AttrKind::Number { default } => {
                 let text = self.attr_text(a).unwrap_or_default();
                 AttrValue::Number(text.trim().parse::<f64>().unwrap_or_else(|_| {
-                    self.invalid_value(ar, node, decl.name, &text, &format!("using {default}"));
+                    self.invalid_value(ar, node, a, InvalidKind::Number);
                     default
                 }))
             }
             AttrKind::Choice(choices) => {
                 let text = self.attr_text(a).unwrap_or_default();
                 let written = text.trim().to_ascii_lowercase();
-                AttrValue::Choice(match choices.iter().find(|&&c| c == written) {
-                    Some(c) => c,
+                match choices.iter().find(|&&c| c == written) {
+                    Some(c) => AttrValue::Choice(c),
                     None => {
-                        let default = choices[0];
-                        self.invalid_value(ar, node, decl.name, &text, &format!("using {default}"));
-                        default
+                        self.invalid_value(ar, node, a, InvalidKind::Keyword(choices));
+                        AttrValue::Absent
                     }
-                })
+                }
             }
             AttrKind::Length => {
                 let text = self.attr_text(a).unwrap_or_default();
                 match crate::components::Length::parse(&text) {
                     Some(l) => AttrValue::Length(l),
                     None => {
-                        self.invalid_value(ar, node, decl.name, &text, "ignoring it");
+                        self.invalid_value(ar, node, a, InvalidKind::Size);
                         AttrValue::Absent
                     }
                 }
@@ -1690,8 +1737,8 @@ impl SourceReader<'_> {
         let balanced = crate::components::values::list::brackets_balance(text());
         let bracket = |c: char| -> i32 {
             match c {
-                '(' | '[' | '{' if balanced => 1,
-                ')' | ']' | '}' if balanced => -1,
+                '(' | '[' | '{' | '⟨' if balanced => 1,
+                ')' | ']' | '}' | '⟩' if balanced => -1,
                 _ => 0,
             }
         };

@@ -46,17 +46,17 @@ pub struct ComponentTable {
     /// The kind of the entries of each component that decides them, a
     /// `<sort>` or `<shuffle>` of points or booleans (ADR 0053), and of
     /// each copy of one; every other component's entries are its type's.
-    pub own_entries: std::collections::HashMap<CompIdx, EntryKind>,
+    pub own_entries: crate::fx::HashMap<CompIdx, EntryKind>,
     /// The component whose prop each copy of a prop extends
     /// (`<number extend="$c.radius"/>`: `c`), whose display settings fill
     /// in what the copy does not write, as the current core's prop copies
     /// shadow their owner's (ADR 0107).
-    pub settings_from: std::collections::HashMap<CompIdx, CompIdx>,
+    pub settings_from: crate::fx::HashMap<CompIdx, CompIdx>,
     /// Each copy of an answer's response (`$a.submittedResponse`,
     /// `<math extend="$a.currentResponses.mi"/>`), with the answer, or the
     /// `response` it records, whose `displayDigitsForResponses` it shows
     /// its digits by where nothing nearer writes them (#2991).
-    pub response_digits: std::collections::HashMap<CompIdx, CompIdx>,
+    pub response_digits: crate::fx::HashMap<CompIdx, CompIdx>,
 }
 
 impl ComponentTable {
@@ -694,7 +694,13 @@ impl Document {
                     }
                     EntryKind::Point => {
                         let y = entry.get(1).map_or(f64::NAN, |c| self.cells[c.index()]);
-                        out.push_str(&format!("({}, {})", format_number(v), format_number(y)));
+                        // An entry that is no coordinates (a list of
+                        // vectors' `[5,6]`, row 70) is the blank.
+                        if crate::program::is_missing(v) && crate::program::is_missing(y) {
+                            out.push_str(BLANK);
+                        } else {
+                            out.push_str(&format!("({}, {})", format_number(v), format_number(y)));
+                        }
                     }
                 }
             }

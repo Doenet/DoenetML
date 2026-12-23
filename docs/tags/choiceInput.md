@@ -297,12 +297,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3694"
-        reason: "a <shuffle> or a <sort> among the choices is an error, and there is no choice input"
+        reason: "an input whose choices a shuffle or a sort orders shows its value, chosen nothing, as empty text, not the blank"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\">'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"s\">'
-            - 'after step 1 (choose): Error: "ci" is a <_error>: a choose step chooses'
+            - "after step 1 (choose): shows"
 ```
 
 ```yaml case
@@ -527,13 +525,10 @@ expectedFailures:
             - 'after the load (variant 3): no warning at "preSelect"'
     cells:
         ref: "#2995"
-        reason: "preselectChoice is an unsupported attribute, and so is preSelect (#3693); choiceTexts is not a property"
+        reason: "which preSelect is ignored follows the order drawn at the load, and diagnostics are the compile stage's: no warning"
         fails:
-            - "after the load (variant 1): shows"
             - 'after the load (variant 1): no warning at "preSelect"'
-            - "after the load (variant 2): shows"
             - 'after the load (variant 2): no warning at "preSelect"'
-            - "after the load (variant 3): shows"
             - 'after the load (variant 3): no warning at "preSelect"'
 ```
 
@@ -583,11 +578,9 @@ expectedFailures:
             - 'no info at "preselectChoice=\"$n\"'
     cells:
         ref: "#2995"
-        reason: "preselectChoice is an unsupported attribute: an error box, and no info"
+        reason: "diagnostics are the compile stage's, and what a value that can change names is known only at the load: no info"
         fails:
-            - "after the load: shows"
             - 'no info at "preselectChoice=\"$n\"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"e\" preselectChoice=\"$n\"><choice>cat</choice><choice>dog</choice></choiceInput>"'
 ```
 
 ```yaml case
@@ -637,11 +630,6 @@ expectedFailures:
         reason: "only the first preSelect choice starts chosen"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3693"
-        reason: "preSelect is an unsupported attribute: nothing starts chosen"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Disabled choices
@@ -688,13 +676,13 @@ expectedFailures:
         reason: "disabled is an unsupported attribute on a choice, and not a property: the choice is chosen"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
             - "after step 2 (choose): shows"
-            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
             - "after step 3 (choose): shows"
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "disabled"'
+            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "disabled"'
+            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "disabled"'
+            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "disabled"'
 ```
 
 ## Binding and writing
@@ -883,13 +871,6 @@ expectedFailures:
     js:
         ref: "#3178"
         reason: "no warning at the binding: choosing snaps back silently"
-        fails:
-            - 'after the load: no warning at "bindValueTo=\"$t\""'
-            - 'after step 1 (choose): no warning at "bindValueTo=\"$t\""'
-            - 'after step 2 (choose): no warning at "bindValueTo=\"$t\""'
-    cells:
-        ref: "#2995"
-        reason: "bindValueTo is an unsupported attribute: the input is bound to nothing, and takes the choice"
         fails:
             - 'after the load: no warning at "bindValueTo=\"$t\""'
             - 'after step 1 (choose): no warning at "bindValueTo=\"$t\""'
@@ -1204,13 +1185,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "labelPosition=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<choiceInput name=\"ci\"'
-    cells:
-        ref: "#3075"
-        reason: "a warning at the whole tag, not an error at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "labelPosition=\"middle\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<choiceInput name=\"ci\"'
 ```
 
 ```yaml case

@@ -1440,11 +1440,14 @@ impl Core {
             return;
         }
         // Why LaTeX that gave no expression did not parse, for the preview
-        // (CORE-REQUESTS row 37).
+        // (CORE-REQUESTS row 37): the bridge sends the blank for LaTeX that
+        // doesn't parse, as the current core's immediate value is then the
+        // blank, so the blank is read again for its error.
+        let gave_blank = handle.is_nan() || self.doc.handle_text_latex(handle).0 == "\u{ff3f}";
         let error = latex
             .as_deref()
-            .filter(|l| handle.is_nan() && !l.trim().is_empty())
-            .and_then(|l| self.doc.parse_math_latex_for(CompIdx::new(c), l).err());
+            .filter(|l| gave_blank && !l.trim().is_empty())
+            .and_then(|l| self.doc.math_latex_error_for(CompIdx::new(c), l));
         if let Some(view) = self.view.as_mut() {
             view.type_latex(CompIdx::new(c), latex.map(|l| (l, handle, base)));
             if error.is_some() {
@@ -1474,6 +1477,24 @@ impl Core {
         self.last_view_diff
             .take()
             .and_then(|d| serde_json::to_string(&d).ok())
+    }
+
+    /// Give the reader's style overrides (`styleOverrides`,
+    /// INHERITANCE-1.13), the host's JSON `{ palette?, styles? }`; none or
+    /// `null` clears them. What it changes in the view is in the next
+    /// `view_take_diff_json`. No tick runs: no cell changes.
+    pub fn set_style_overrides(&mut self, json: Option<String>) -> Result<(), JsError> {
+        self.doc
+            .set_style_overrides(json.as_deref())
+            .map_err(|e| JsError::new(&e))?;
+        if let Some(view) = self.view.as_mut() {
+            let diff = view.restyle(&self.doc);
+            self.last_view_diff = Some(match self.last_view_diff.take() {
+                Some(earlier) => view.merge_diffs(earlier, diff),
+                None => diff,
+            });
+        }
+        Ok(())
     }
 
     /// What a reference site shows (`showReference`): the flat DAST of

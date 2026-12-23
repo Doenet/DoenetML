@@ -279,7 +279,7 @@ expectedFailures:
         reason: "type on a repeat is cells-unsupported-attribute: the maths are shown, with an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$ml\" type=\"number\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"number\""'
 ```
 
 ```yaml case
@@ -292,7 +292,7 @@ expectedFailures:
         reason: "type on a repeat is cells-unsupported-attribute, and the iterations show 0, 1"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$sm\" type=\"number\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"number\""'
 ```
 
 ```yaml case
@@ -477,12 +477,6 @@ steps:
           expect: { shows: "1, 4 [1], [4]" },
       }
     - { do: reload, expect: { shows: "1, 4 [1], [4]" } }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the list entry the change wrote is lost at the reload"
-        fails:
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -823,11 +817,6 @@ expectedFailures:
         reason: "the path Qs[3].Q into a repeat built as a list doesn't resolve: the drag can't be sent"
         fails:
             - 'after step 1 (drag): Error: "Qs[3].Q" does not resolve'
-    cells:
-        ref: "#3462"
-        reason: "the entry the drag wrote is lost in the save and reload round trip"
-        fails:
-            - "after a save and reload"
 ```
 
 ```yaml case
@@ -1100,12 +1089,6 @@ expectedFailures:
         reason: "the path Ps[2].P into a repeat built as a list doesn't resolve: the drag can't be sent"
         fails:
             - 'after step 1 (drag): Error: "Ps[2].P" does not resolve'
-    cells:
-        ref: "#3462"
-        reason: "the entry the drag wrote is lost on reload: the list shows 1, 2, 3 and the point (2, 7)"
-        fails:
-            - "after step 2 (reload): shows"
-            - "after step 2 (reload): renders Ps[2].P: coords"
 ```
 
 ```yaml case
@@ -1174,7 +1157,6 @@ expectedFailures:
             - "after the load: renders r[2].P: coords"
             - "after step 1 (drag): renders r[1].P: coords"
             - "after step 1 (drag): renders r[2].P: coords"
-            - "after step 2 (reload): shows"
             - "after step 2 (reload): renders r[1].P: coords"
             - "after step 2 (reload): renders r[2].P: coords"
 ```
@@ -1342,12 +1324,6 @@ steps:
       expect: { shows: "1, 7, 3 11, 17, 13 [17]" }
     - do: reload
       expect: { shows: "1, 7, 3 11, 17, 13 [17]" }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the list entry written is lost at the reload: 1, 2, 3"
-        fails:
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -1363,13 +1339,6 @@ steps:
       name: mq
       value: "(5,6)"
       expect: { shows: "(5,6), (3,9) 6, 9 [9] (5,6), (3,9) [(5,6)]" }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the list entries written are lost at the save-and-reload round trip"
-        fails:
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -1486,8 +1455,6 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
-            - "after a save and reload: it saves"
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -1523,8 +1490,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
 ```
 
 ### repeat.literal-per-iteration: a literal in the template is each iteration's own

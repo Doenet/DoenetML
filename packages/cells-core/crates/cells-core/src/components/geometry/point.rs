@@ -276,7 +276,10 @@ pub(super) fn plan_as(
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
-    let draggable = Wire::scalar(attrs.draggable, GivenId::Attr(attr::draggable, 0));
+    let draggable = Wire::scalar(
+        ctx.draggable(attrs.draggable)?,
+        GivenId::Attr(attr::draggable, 0),
+    );
     // Constraints sit directly under the point or in <constraints>, the
     // element's own or, when it has none, its referent's. They are made for
     // two coordinates: a point of one keeps its coordinate, and a point of
@@ -404,6 +407,12 @@ pub(crate) fn constrain(
     let out = wiring.hidden_vector_args(op, program.args);
     Ok([Wire::own(out[0]), Wire::own(out[1]), Wire::own(out[2])])
 }
+
+/// The most iterations of a repeat of objects written in a constraint
+/// (#3380), its count written literally: forty lines read 200 values,
+/// within a program's cap (`MAX_WIDE_VEC_IN`). A count that follows a
+/// value is refused, as is one above this.
+const REPEAT_OBJECTS: usize = 40;
 
 /// A constraint program's inputs as planned so far
 /// (`program/constrain.rs`): the point's raw coordinates, then each
@@ -637,10 +646,32 @@ impl Program {
                         && points
                             .iter()
                             .all(|pt| matches!(*pt, GivenPoint::Ref(q) if q != p));
-                    if !spliced {
-                        return Err(error);
+                    if spliced {
+                        resolved.push(Resolved::Points(points));
+                        continue;
                     }
-                    resolved.push(Resolved::Points(points));
+                    // A repeat of objects (`<repeatForSequence to="3"><line
+                    // …/></repeatForSequence>`, #3380): each iteration's
+                    // object a target. A count that follows a value, or
+                    // more than `REPEAT_OBJECTS`, is refused: a program's
+                    // inputs are fixed when it is planned, and no target
+                    // may be left out unseen.
+                    let Some((ty, objects)) = ctx.repeat_objects(p, REPEAT_OBJECTS) else {
+                        return Err(error);
+                    };
+                    let Some(objects) = objects else {
+                        return Err(Error::Unsupported(format!(
+                            "a repeat in a constraint whose count follows a value, or is more than {REPEAT_OBJECTS}: a constraint reads a count of objects fixed when the document loads"
+                        )));
+                    };
+                    let Some(target) = ty
+                        .def()
+                        .constrain_target
+                        .filter(|t| !matches!(t, ConstrainTarget::ByElement(_)))
+                    else {
+                        return Err(error);
+                    };
+                    resolved.extend(objects.into_iter().map(|q| Resolved::Target(q, target)));
                 }
                 Err(error) => return Err(error),
             }

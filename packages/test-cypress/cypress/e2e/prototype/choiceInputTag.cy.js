@@ -313,12 +313,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
             .should("not.be.checked");
     });
 
-    knownFailure(
-        "#3691",
-        "the cells core shows an empty selectedIndices as a blank, ＿, not as nothing",
-        "clicking embedded inline choiceInputs does not activate non-inline choices",
-        () => {
-            loadPrototype(`
+    it("clicking embedded inline choiceInputs does not activate non-inline choices", () => {
+        loadPrototype(`
 <choiceInput name="radioCi">
   <choice>
     <choiceInput inline name="radioInlineCi">
@@ -343,26 +339,19 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
 <p name="p2">$checkboxInlineCi.selectedValue, $checkboxCi.selectedIndices</p>
 `);
 
-            pickInline("radioInlineCi", "red");
-            cy.get("#p1").should("have.text", "red, ＿");
-            cy.get("#radioCi input[type=radio]")
-                .first()
-                .should("not.be.checked");
+        pickInline("radioInlineCi", "red");
+        cy.get("#p1").should("have.text", "red, ＿");
+        cy.get("#radioCi input[type=radio]").first().should("not.be.checked");
 
-            pickInline("checkboxInlineCi", "mouse");
-            cy.get("#p2").should("have.text", "mouse, ");
-            cy.get("#checkboxCi input[type=checkbox]")
-                .first()
-                .should("not.be.checked");
-        },
-    );
+        pickInline("checkboxInlineCi", "mouse");
+        cy.get("#p2").should("have.text", "mouse, ");
+        cy.get("#checkboxCi input[type=checkbox]")
+            .first()
+            .should("not.be.checked");
+    });
 
-    knownFailure(
-        "#3691",
-        "selectedValues shows only the first choice chosen, and a blank when none is",
-        "select multiple with block choiceInput",
-        () => {
-            loadPrototype(`
+    it("select multiple with block choiceInput", () => {
+        loadPrototype(`
     <choiceInput name="choiceInput1" shuffleOrder selectMultiple>
       <choice name="choice1">cat</choice>
       <choice name="choice2">dog</choice>
@@ -374,68 +363,55 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     <p name="p2">Selected indices: $choiceInput1.selectedIndices</p>
     `);
 
-            const indices = (from, to) =>
-                [...Array(to - from).keys()]
-                    .map((x) => x + from + 1)
-                    .join(", ");
+        const indices = (from, to) =>
+            [...Array(to - from).keys()].map((x) => x + from + 1).join(", ");
 
-            blockChoiceTexts("choiceInput1").then((choices) => {
-                expect([...choices].sort()).eql([
-                    "cat",
-                    "dog",
-                    "monkey",
-                    "mouse",
-                ]);
+        blockChoiceTexts("choiceInput1").then((choices) => {
+            expect([...choices].sort()).eql(["cat", "dog", "monkey", "mouse"]);
 
-                cy.log("select options in order");
-                for (let i = 0; i < 4; i++) {
-                    cy.get("#choiceInput1 input").eq(i).click();
-                    cy.get("#p1").should(
-                        "have.text",
-                        "Selected values: " +
-                            choices.slice(0, i + 1).join(", "),
-                    );
-                    cy.get("#p2").should(
-                        "have.text",
-                        "Selected indices: " + indices(0, i + 1),
-                    );
-                }
+            cy.log("select options in order");
+            for (let i = 0; i < 4; i++) {
+                cy.get("#choiceInput1 input").eq(i).click();
+                cy.get("#p1").should(
+                    "have.text",
+                    "Selected values: " + choices.slice(0, i + 1).join(", "),
+                );
+                cy.get("#p2").should(
+                    "have.text",
+                    "Selected indices: " + indices(0, i + 1),
+                );
+            }
 
-                cy.log("deselect options in order");
-                for (let i = 0; i < 4; i++) {
-                    cy.get("#choiceInput1 input").eq(i).click();
-                    cy.get("#p1").should(
-                        "have.text",
-                        "Selected values: " + choices.slice(i + 1).join(", "),
-                    );
-                    cy.get("#p2").should(
-                        "have.text",
-                        "Selected indices: " + indices(i + 1, 4),
-                    );
-                }
+            cy.log("deselect options in order");
+            for (let i = 0; i < 4; i++) {
+                cy.get("#choiceInput1 input").eq(i).click();
+                cy.get("#p1").should(
+                    "have.text",
+                    "Selected values: " + choices.slice(i + 1).join(", "),
+                );
+                cy.get("#p2").should(
+                    "have.text",
+                    "Selected indices: " + indices(i + 1, 4),
+                );
+            }
 
-                cy.log("select options in reverse order");
-                for (let i = 3; i >= 0; i--) {
-                    cy.get("#choiceInput1 input").eq(i).click();
-                    cy.get("#p1").should(
-                        "have.text",
-                        "Selected values: " + choices.slice(i).join(", "),
-                    );
-                    cy.get("#p2").should(
-                        "have.text",
-                        "Selected indices: " + indices(i, 4),
-                    );
-                }
-            });
-        },
-    );
+            cy.log("select options in reverse order");
+            for (let i = 3; i >= 0; i--) {
+                cy.get("#choiceInput1 input").eq(i).click();
+                cy.get("#p1").should(
+                    "have.text",
+                    "Selected values: " + choices.slice(i).join(", "),
+                );
+                cy.get("#p2").should(
+                    "have.text",
+                    "Selected indices: " + indices(i, 4),
+                );
+            }
+        });
+    });
 
-    knownFailure(
-        "#3691",
-        "selectedValues shows only the first choice chosen, and a blank when none is",
-        "select multiple with inline choiceInput",
-        () => {
-            loadPrototype(`
+    it("select multiple with inline choiceInput", () => {
+        loadPrototype(`
     <choiceInput name="choiceInput1" inline selectMultiple>
       <choice name="choice1">cat</choice>
       <choice name="choice2">dog</choice>
@@ -447,44 +423,43 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     <p name="p2">Selected indices: $choiceInput1.selectedIndices</p>
     `);
 
-            const choices = ["cat", "dog", "monkey", "mouse"];
+        const choices = ["cat", "dog", "monkey", "mouse"];
 
-            const openMenu = () =>
-                cy
-                    .get("#choiceInput1")
-                    .find('svg[aria-hidden="true"]')
-                    .last() // the dropdown arrow, not a remove button
-                    .click();
+        const openMenu = () =>
+            cy
+                .get("#choiceInput1")
+                .find('svg[aria-hidden="true"]')
+                .last() // the dropdown arrow, not a remove button
+                .click();
 
-            cy.log("select options in order");
-            for (let i = 0; i < 4; i++) {
-                openMenu();
-                openInlineChoiceMenu().within(() => {
-                    cy.contains(choices[i]).click({ force: true });
-                });
-                cy.get("#p1").should(
-                    "have.text",
-                    "Selected values: " + choices.slice(0, i + 1).join(", "),
-                );
-                cy.get("#p2").should(
-                    "have.text",
-                    "Selected indices: " +
-                        [...Array(i + 1).keys()].map((x) => x + 1).join(", "),
-                );
-            }
+        cy.log("select options in order");
+        for (let i = 0; i < 4; i++) {
+            openMenu();
+            openInlineChoiceMenu().within(() => {
+                cy.contains(choices[i]).click({ force: true });
+            });
+            cy.get("#p1").should(
+                "have.text",
+                "Selected values: " + choices.slice(0, i + 1).join(", "),
+            );
+            cy.get("#p2").should(
+                "have.text",
+                "Selected indices: " +
+                    [...Array(i + 1).keys()].map((x) => x + 1).join(", "),
+            );
+        }
 
-            cy.log("deselect options in order");
-            for (let i = 0; i < 4; i++) {
-                cy.get(
-                    `#choiceInput1 [role="button"][aria-label="Remove ${choices[i]}"]`,
-                ).click();
-                cy.get("#p1").should(
-                    "have.text",
-                    "Selected values: " + choices.slice(i + 1).join(", "),
-                );
-            }
-        },
-    );
+        cy.log("deselect options in order");
+        for (let i = 0; i < 4; i++) {
+            cy.get(
+                `#choiceInput1 [role="button"][aria-label="Remove ${choices[i]}"]`,
+            ).click();
+            cy.get("#p1").should(
+                "have.text",
+                "Selected values: " + choices.slice(i + 1).join(", "),
+            );
+        }
+    });
 
     it("block choiceInput uses external labels for fieldset labelling", () => {
         loadPrototype(`

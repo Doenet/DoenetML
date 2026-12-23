@@ -96,13 +96,6 @@ expect:
         - { ref: $v.head, value: "(8,10)" }
     diagnostics:
         - { level: warning, marks: 'head="(1,2)"', code: doenet-w0007 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "a diagnostic about an attribute marks the whole tag"
-        fails:
-            - 'after the load: no warning at "head=\"(1,2)\""'
-            - 'after the load: unexpected warning doenet-w0007 at'
 ```
 
 ```yaml case
@@ -411,11 +404,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3445"
-        reason: 'unsupported: a <list type="vector">'
+        reason: "doenet-i0053 is an info, as everywhere else (REFERENCES-2.2); the case and the JS core give a warning here"
         fails:
-            - "after the load: shows"
             - "after the load: no warning at"
-            - 'after the load: unexpected error cells-unsupported at'
+            - "after the load: unexpected info doenet-i0053 at"
 ```
 
 ## Changing it

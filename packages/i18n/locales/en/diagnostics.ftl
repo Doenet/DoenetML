@@ -1681,12 +1681,19 @@ list-math-child-with-commas = { $where ->
 # is a type too. $suggestion is `number` for `integer` (integers, numbers and
 # maths are one type), `content` for the tag of content (`p`, `section`: all
 # content is one type), and `none` otherwise. The types and tags are
-# DoenetML, which stays in English.
-list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type` is one of { $allowed }, or the tag of an object, such as `point` or `atom`.{ $suggestion ->
-        [number] {" "}Write `type="number"`: integers, numbers and maths are one type.
-        [content] {" "}Write `type="content"`: all content is one type.
-       *[none] {""}
-    } It is ignored, and the list's type is decided from what it holds.
+# DoenetML, which stays in English. $component is `select` for a `<select>`
+# whose `type` names no type of what it selects from its text (one of
+# $allowed, which are then not quoted), whose values are read as maths;
+# else `list`.
+list-type-unknown =
+    { $component ->
+        [select] `type="{ $type }"` names no type: a `<select>`'s `type` is one of { $allowed }. It is ignored, and the values are read as maths.
+       *[list] `type="{ $type }"` names no type of list: a `<list>`'s `type` is one of { $allowed }, or the tag of an object, such as `point` or `atom`.{ $suggestion ->
+            [number] {" "}Write `type="number"`: integers, numbers and maths are one type.
+            [content] {" "}Write `type="content"`: all content is one type.
+           *[none] {""}
+        } It is ignored, and the list's type is decided from what it holds.
+    }
 
 # A hint, not an error (LISTS-1.8): a `<list>` with no `type`, written
 # as text alone, is a list of maths, and its pieces here are all tuples

@@ -159,6 +159,10 @@ pub(in crate::compile) struct Settled {
     /// element's node: an attribute resolves as if it were written in a
     /// child of its tag (NAMES-2.1).
     pub(in crate::compile) attr_owner: HashMap<NodeId, NodeId>,
+    /// The `<label>` children that are content, not presentation: written
+    /// in an element whose type joins its children's text and has no
+    /// label of its own (a `<text>`'s, CORE-REQUESTS row 122).
+    pub(in crate::compile) content_labels: crate::fx::HashSet<NodeId>,
     /// By (template, node), the element outlining made of the node.
     pub(in crate::compile) elem_at: HashMap<(TemplateId, NodeId), ElemId>,
     /// Every place that wants another place's type, resolved by the

@@ -15,9 +15,11 @@ import {
     flushPendingStateReport,
     listenForFlushState,
     listenForPageHide,
+    listenForSubmitAllAnswers,
     reportScoreAndState,
     requestSolutionView,
     sendEvent,
+    withErrorsAndWarnings,
 } from "../src/host";
 import type { HostSettings } from "../src/host";
 import { createDoenetStore } from "../src/state/store";
@@ -25,7 +27,10 @@ import type { DoenetStore } from "../src/state/store";
 import { coreThunks } from "../src/state/redux-slices/core/thunks";
 import { _coreReducerActions } from "../src/state/redux-slices/core";
 import { defaultFlags } from "../src/DoenetML";
-import { dastActions } from "../src/state/redux-slices/dast";
+import {
+    _dastReducerActions,
+    dastActions,
+} from "../src/state/redux-slices/dast";
 import { doenetGlobalConfig } from "../src/global-config";
 import { terminateWorker } from "../src/state/instance";
 
@@ -85,6 +90,108 @@ describe("the prototype's host API", () => {
         ask(window.location.origin);
         await vi.waitFor(() => expect(posted.messages).toHaveLength(2));
         expect(posted.messages[1].hadState).toBe(false);
+        stop();
+        posted.stop();
+    });
+
+    it("calls the deprecated setErrorsAndWarningsCallback beside setDiagnosticsCallback, as DoenetViewer does", () => {
+        const error = { type: "error", message: "e" } as any;
+        const warning = { type: "warning", message: "w" } as any;
+        const info = { type: "info", message: "i" } as any;
+        const setDiagnosticsCallback = vi.fn();
+        const setErrorsAndWarningsCallback = vi.fn();
+
+        expect(withErrorsAndWarnings(setDiagnosticsCallback, undefined)).toBe(
+            setDiagnosticsCallback,
+        );
+        withErrorsAndWarnings(
+            setDiagnosticsCallback,
+            setErrorsAndWarningsCallback,
+        )!([error, warning, info], "src");
+        expect(setDiagnosticsCallback).toHaveBeenCalledWith(
+            [error, warning, info],
+            "src",
+        );
+        expect(setErrorsAndWarningsCallback).toHaveBeenCalledWith({
+            errors: [error],
+            warnings: [warning],
+        });
+
+        // Alone, too.
+        withErrorsAndWarnings(undefined, setErrorsAndWarningsCallback)!(
+            [warning],
+            "src",
+        );
+        expect(setErrorsAndWarningsCallback).toHaveBeenLastCalledWith({
+            errors: [],
+            warnings: [warning],
+        });
+    });
+
+    it("answers SPLICE.submitAllAnswers by submitting the document's answers, as DocViewer does", async () => {
+        const dispatchAction = vi.fn(async () => ({ payload: {} }));
+        store.instance.worker = {
+            dispatchAction,
+            returnDiagnostics: async () => [],
+        } as any;
+        store.dispatch(
+            _dastReducerActions._setFlatDastRoot({
+                type: "root",
+                children: [{ type: "element", id: 0 }],
+                elements: [
+                    {
+                        type: "element",
+                        name: "document",
+                        children: [],
+                        data: { id: 0, props: {} },
+                    },
+                ],
+                warnings: [],
+            } as any),
+        );
+        const stop = listenForSubmitAllAnswers(
+            store.instance,
+            () => store.dispatch(coreThunks.submitAllAnswers()),
+            () => store.instance.worker != null,
+        );
+        const posted = postedMessages();
+        const ask = (origin: string) =>
+            window.dispatchEvent(
+                new MessageEvent("message", {
+                    data: { subject: "SPLICE.submitAllAnswers" },
+                    origin,
+                }),
+            );
+
+        ask("https://elsewhere.example");
+        ask(window.location.origin);
+        await vi.waitFor(() => expect(posted.messages).toHaveLength(1));
+        expect(dispatchAction).toHaveBeenCalledTimes(1);
+        expect(dispatchAction).toHaveBeenCalledWith({
+            component: "document",
+            componentIdx: 0,
+            actionName: "submitAllAnswers",
+            args: {},
+        });
+        expect(posted.messages[0]).toEqual({
+            subject: "SPLICE.submitAllAnswers.response",
+            success: true,
+        });
+
+        // An action that fails is answered as failed.
+        dispatchAction.mockRejectedValueOnce(new Error("no"));
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        ask(window.location.origin);
+        await vi.waitFor(() => expect(posted.messages).toHaveLength(2));
+        expect(posted.messages[1].success).toBe(false);
+        warn.mockRestore();
+
+        // No document loaded: no answer, as DocViewer gives none without a
+        // core.
+        store.instance.worker = undefined;
+        ask(window.location.origin);
+        await new Promise((r) => setTimeout(r, 20));
+        expect(posted.messages).toHaveLength(2);
         stop();
         posted.stop();
     });

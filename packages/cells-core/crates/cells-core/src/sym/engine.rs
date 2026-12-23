@@ -533,6 +533,38 @@ impl Engine {
         self.push(e)
     }
 
+    /// The list of `h`'s rows, read as [`Engine::as_matrix`] reads it,
+    /// each a matrix of one row; with `cols`, of its columns, each a matrix
+    /// of one column: a matrix's `rows` and `columns` (CORE-REQUESTS row
+    /// 73).
+    pub fn matrix_lines(&mut self, h: Handle, cols: bool) -> Handle {
+        let m = self.as_matrix(h);
+        let lines = match &self.exprs[m.index()] {
+            Expr::Matrix(m) => {
+                let (r, c) = (m.rows(), m.cols());
+                let at = |i: u32, j: u32| m.entries()[(i * c + j) as usize].clone();
+                if cols {
+                    (0..c)
+                        .map(|j| me::Mat::new(r, 1, (0..r).map(|i| at(i, j)).collect()))
+                        .collect::<Vec<_>>()
+                } else {
+                    (0..r)
+                        .map(|i| me::Mat::new(1, c, (0..c).map(|j| at(i, j)).collect()))
+                        .collect()
+                }
+            }
+            _ => Vec::new(),
+        };
+        let e = Expr::Seq(
+            me::expr::SeqKind::List,
+            lines
+                .into_iter()
+                .map(|l| l.map(Expr::Matrix).unwrap_or(Expr::Blank))
+                .collect(),
+        );
+        self.push(e)
+    }
+
     /// The list of `rows` and `cols`: a math input's `matrixSize` (#2996).
     pub fn matrix_size_list(&mut self, rows: u32, cols: u32) -> Handle {
         let e = Expr::Seq(

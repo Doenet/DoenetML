@@ -93,6 +93,25 @@ impl<'a> Planning<'a> {
                 "<choice>s beside other content in an <answer>".into(),
             ));
         }
+        // The input it makes for itself, which no name reaches, is
+        // reported at the answer (DIAGNOSTICS-1.3, #4246).
+        let makes_input = self.rd.elem_children(t, e).into_iter().any(|k| {
+            let row = self.rd.owned_row(t, e, k);
+            row.node == NodeId::NONE
+                && matches!(
+                    row.component_type.def().needs,
+                    Some(crate::components::Needs::Label)
+                )
+        });
+        if makes_input {
+            let labeled = self
+                .ar
+                .labeled_for
+                .get_or_insert_with(|| crate::compile::stages::lint::labeled_for(d));
+            if let Some(found) = crate::compile::stages::lint::answer_input(d, el, labeled) {
+                self.ar.report(found);
+            }
+        }
         let text_answer = self.rd.answer_is_text(t, e, el)?;
         for (code, message) in self.rd.answer_type_diagnostics(t, e, el) {
             self.ar.warn_at_attr(el, "type", code, &message);
@@ -1677,10 +1696,19 @@ impl<'a> Planning<'a> {
         // The submitted index is a choice's place as shown: with
         // `shuffleOrder` the choice there is the one `choiceOrder` names
         // (ADR 0053), as the current core's `childIndicesSelected`.
-        let shuffled = self
-            .parsed
-            .record_ref(t, ci)
-            .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
+        // A `<shuffle>` or a `<sort>` among its choices orders them too
+        // (#3694).
+        let d = self.rd.dast;
+        let ci_node = self.rd.owned_row(t, e, ci).node;
+        let ordered = ci_node != NodeId::NONE
+            && d.children(ci_node)
+                .iter()
+                .any(|&k| d.kind(k) == NodeKind::Element && matches!(d.str(k), "shuffle" | "sort"));
+        let shuffled = ordered
+            || self
+                .parsed
+                .record_ref(t, ci)
+                .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
         let multiple = self
             .parsed
             .record_ref(t, ci)
@@ -2083,7 +2111,7 @@ impl<'a> Planning<'a> {
             }
             let mut award_wiring = ElemWiring::of(Role::Award.ty());
             let credit = self.award_credit(t, a, &form.attr_els())?;
-            let credit = clamp_credit(&mut award_wiring, credit);
+            let (written, credit) = clamp_credit(&mut award_wiring, credit);
             let holds = match form.when {
                 // A condition, its `$ti` the submitted text (outlining's
                 // `text_reads`).
@@ -2127,6 +2155,7 @@ impl<'a> Planning<'a> {
             let awarded = award_awarded(&mut award_wiring, e, awards, j, credited);
             award_wiring.set_public_sources(award::Props {
                 credit,
+                writtenCredit: written,
                 fractionSatisfied: Source::own(holds),
                 creditAchieved: Source::computed(
                     OpSpec::Mul,
@@ -2315,7 +2344,7 @@ impl<'a> Planning<'a> {
                     }
                 };
                 let credit = self.award_credit(t, a, &form.attr_els())?;
-                let credit = clamp_credit(&mut award_wiring, credit);
+                let (written, credit) = clamp_credit(&mut award_wiring, credit);
                 let holds = award_wiring.hidden(Source::op(
                     OpSpec::Eq,
                     vec![Arg::Elem(e, ports.submitted), Arg::Own(correct)],
@@ -2324,6 +2353,7 @@ impl<'a> Planning<'a> {
                 let awarded = award_awarded(&mut award_wiring, e, awards, j, credited);
                 award_wiring.set_public_sources(award::Props {
                     credit,
+                    writtenCredit: written,
                     fractionSatisfied: Source::own(holds),
                     creditAchieved: Source::computed(
                         OpSpec::Mul,
@@ -2452,7 +2482,7 @@ impl<'a> Planning<'a> {
         let mut wiring = ElemWiring::of(Role::Award.ty());
         let mut reads = Vec::new();
         let credit = self.award_credit(t, form.e, &form.attr_els())?;
-        let credit = clamp_credit(&mut wiring, credit);
+        let (written, credit) = clamp_credit(&mut wiring, credit);
         // The nearest setting holds: the `<when>`'s own, then the award's,
         // then the answer's.
         let mut els: Vec<NodeId> = form.when.iter().map(|&(_, w_el)| w_el).collect();
@@ -2541,6 +2571,7 @@ impl<'a> Planning<'a> {
         let awarded = award_awarded(&mut wiring, answer_e, awards, j, credited);
         wiring.set_public_sources(award::Props {
             credit,
+            writtenCredit: written,
             fractionSatisfied: if never {
                 Source::constant(0.0)
             } else {
@@ -2993,7 +3024,10 @@ impl<'a> Planning<'a> {
         );
         let expr = Source::Leaf(Leaf::given_math(None));
         // At the default least width (mathInput.min-width).
-        let min_width = self.ar.intern_literal(self.rd.dast, "50px");
+        let min_width = crate::components::inputs::math_input::Texts {
+            min_width: self.ar.intern_literal(self.rd.dast, "50px"),
+            empty: self.ar.intern_literal(self.rd.dast, ""),
+        };
         self.tables[t.index()].plans[mi.index()].props =
             crate::components::inputs::math_input::wiring_of(min_width, value.into(), expr.into())
                 .finish()
@@ -3193,13 +3227,20 @@ fn constant_number(text: &str) -> Option<f64> {
     v.is_finite().then_some(v)
 }
 
-/// An award's or a choice's credit held from 0 to 1, as the current core
-/// caps it; a request projects onto the bounds (ADR 0077).
-pub(in crate::compile) fn clamp_credit(wiring: &mut ElemWiring, credit: Source) -> Source {
-    let given = wiring.hidden(credit);
+/// An award's credit as given or written (its `writtenCredit`, named so a
+/// write saves and reloads, #3758), and that credit held from 0 to 1, as
+/// the current core caps it; a request projects onto the bounds (ADR 0077).
+pub(in crate::compile) fn clamp_credit(
+    wiring: &mut ElemWiring,
+    credit: Source,
+) -> (Source, Source) {
     let lo = wiring.hidden(Source::constant(0.0));
     let hi = wiring.hidden(Source::constant(1.0));
-    Source::computed(OpSpec::Vec(VecOp::Clamp), vec![given, lo, hi])
+    let written = award::Props::PORTS.writtenCredit;
+    (
+        credit,
+        Source::computed(OpSpec::Vec(VecOp::Clamp), vec![written, lo, hi]),
+    )
 }
 
 /// An award's feedback props, as `Planning::award_feedback` plans them.
