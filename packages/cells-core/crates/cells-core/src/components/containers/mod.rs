@@ -435,6 +435,11 @@ containers! {
     /// graph's curves appear.
     legend: ["legend"] {
         renders: InGraph,
+        // Where it sits, a box behind it, and a rectangle swatch for a
+        // closed shape, as the current core's `Legend.js` (CORE-REQUESTS
+        // row 21): the renderer reads the first two, the view the third.
+        // A reference reads each as its echo (`derived.rs`).
+        presentation { position, boxed, displayClosedSwatches }
         // A `<label>` per curve: of what describes it, only its title and
         // short description are read once (REFERENCES-1.7).
         read_once { Title, ShortDescription, Caption }

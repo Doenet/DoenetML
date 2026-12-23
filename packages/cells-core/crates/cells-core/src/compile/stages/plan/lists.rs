@@ -118,7 +118,11 @@ impl<'a> Planning<'a> {
                     last = Some(be);
                 }
                 // A reference that names nothing is one missing entry.
-                Step::Iter(_) | Step::Item(..) | Step::Iface(..) | Step::Nothing => {
+                Step::Iter(_)
+                | Step::Item(..)
+                | Step::Iface(..)
+                | Step::Named(_)
+                | Step::Nothing => {
                     return Splice::Value;
                 }
             }

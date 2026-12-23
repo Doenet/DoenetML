@@ -158,9 +158,14 @@ fn unread_attributes(
         // `fixed` and `fixLocation` on what only its owner reads (a point's
         // constraint, a curve's controls): accepted, holding nothing, as in
         // the current core, where every type takes them; nothing writes
-        // through such an element.
-        let of_owned = match ty.filter(|k| k.only_in_owner()) {
-            Some(_) => &crate::components::HOLD_PROPS[..crate::components::DISABLED],
+        // through such an element. A point's constraint takes `hide` so
+        // too, as nothing draws it (ADR 0133); a curve's controls do not,
+        // whose `hide` hides them (`hiddenControls`).
+        let of_owned: &[&str] = match ty.filter(|k| k.only_in_owner()) {
+            Some(k) if k.def().owner == Some(ComponentType::Point) => {
+                &["fixed", "fixLocation", "hide"]
+            }
+            Some(_) => &["fixed", "fixLocation"],
             None => &[],
         };
         crate::components::PRESENTATION_ATTRS

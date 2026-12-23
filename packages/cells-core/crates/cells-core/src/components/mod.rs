@@ -1683,6 +1683,35 @@ impl ComponentType {
         }
     }
 
+    /// The port a bare reference reads where a value is read: its default
+    /// prop's, or, for a collection with none, the list of its items'
+    /// values (ADR 0041 decision 5, CORE-REQUESTS 126).
+    pub fn value_sel(self) -> Option<PropSel> {
+        match self.default_prop() {
+            Some(_) => self.default_sel(),
+            None if self.def().machinery == Some(Machinery::Collect) => self.resolve_prop("values"),
+            None => None,
+        }
+    }
+
+    /// Where a math list reads an item of this type (`SymKind::ListOfMath`):
+    /// its expression's port (None for a number, held as one) and its
+    /// value's. None for a text, boolean or point.
+    pub fn math_list_ports(self) -> Option<(Option<usize>, usize)> {
+        use crate::compile::api::ValueKind as K;
+        let value = self.prop_index(self.default_prop()?)?;
+        if let Some(x) = self.expr_of(value) {
+            return Some((Some(usize::from(x.at)), value));
+        }
+        match PropType::Is(self).value_kind() {
+            Some(K::Number) => Some((None, value)),
+            Some(K::Text | K::Boolean | K::Point) => None,
+            // A math, or an item the element types (an iterate): its
+            // value is a math handle.
+            _ => Some((Some(value), value)),
+        }
+    }
+
     /// Where the expression prop `pi` stands for is, if it stands for one
     /// ([`PropDef::expr`]).
     pub fn expr_of(self, pi: usize) -> Option<ExprOf> {
