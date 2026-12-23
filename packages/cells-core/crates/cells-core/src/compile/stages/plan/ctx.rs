@@ -2083,6 +2083,38 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.rd.referent_row(t, last))
     }
 
+    /// Whether the `<conditionalContent>` reference `p` names by a path of
+    /// names alone shows nothing for good, as its DoenetML writes it: its
+    /// `condition`, or that of each of its `<case>`s, is `false` written
+    /// literally, and it has no `<else>`.
+    pub(crate) fn ref_never_shown(&self, p: RefId) -> bool {
+        let Some(row) = self.ref_written_row(p) else {
+            return false;
+        };
+        let (d, rd) = (self.p.rd.dast, &self.p.rd);
+        let node = row.node;
+        if node == NodeId::NONE || d.str(node) != "conditionalContent" {
+            return false;
+        }
+        let literal_false = |n: NodeId| {
+            d.attr_peek(n, "condition")
+                .and_then(|a| rd.attr_text(a))
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
+        };
+        if literal_false(node) {
+            return true;
+        }
+        let mut cases = 0;
+        for &k in d.children(node) {
+            match d.kind(k) {
+                NodeKind::Element if d.str(k) == "case" && literal_false(k) => cases += 1,
+                NodeKind::Text if d.str(k).trim().is_empty() => {}
+                _ => return false,
+            }
+        }
+        cases > 0
+    }
+
     /// The texts of the `<choice>` children of the `<choiceInput>` that
     /// reference `p` names by a path of names alone, white space collapsed,
     /// when it writes one or more and each is text alone: None otherwise.

@@ -57,6 +57,16 @@ component! {
 /// presses it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
+    // A target the DoenetML never shows (a `<conditionalContent>` whose
+    // conditions are all `false` written, with no `<else>`) can never act
+    // (#4120, ACTIONS-1.6).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx.ref_never_shown(*p)
+    {
+        return Err(crate::error::Error::ActionCannotAct(
+            "this <updateValue> can never act: its target is never shown, as its conditions are false as written.".into(),
+        ));
+    }
     // A wrapper of one (a group, a pick, a case) as a target is its
     // component (ACTIONS-1.6, LISTS-2.4).
     if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
