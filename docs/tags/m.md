@@ -198,20 +198,33 @@ steps:
 
 ```yaml case
 name: two references side by side are typeset side by side
-doenetML: <math name="b">beta</math><math name="s">s</math><m name="a">$b$s</m><me name="e">$b$s</me><md name="d"><mrow>$b$s</mrow></md><p>{$a.latex} {$a.text} {$e.latex} {$e.text} {$d.latex} {$d.text}</p>
-expect: { shows: "\\betas\\beta s\\beta s\\notag \\beta s{\\beta s} {β s} {\\beta s} {β s} {\\notag \\beta s} {β s}" }
+doenetML: |
+    <math name="b">beta</math><math name="s">s</math><m name="a">$b$s</m><me name="e">$b$s</me><md name="d"><mrow>$b$s</mrow></md>
+    <setup><text name="al" extend="$a.latex"/><text name="el" extend="$e.latex"/><text name="dl" extend="$d.latex"/></setup>
+expect:
+    shows: "\\beta s \\beta s \\beta s \\notag \\beta s"
+    references:
+        - { ref: $al, value: "\\beta s" }
+        - { ref: $a.text, value: β s }
+        - { ref: $el, value: "\\beta s" }
+        - { ref: $e.text, value: β s }
+        - { ref: $dl, value: "\\notag \\beta s" }
+        - { ref: $d.text, value: β s }
 expectedFailures:
     cells:
         ref: "#4266"
         reason: "an m, an me and an md have no latex or text property: an error box at each reference"
         fails:
             - "after the load: shows"
+            - "after the load: $al is"
+            - "after the load: $a.text is"
+            - "after the load: $el is"
+            - "after the load: $e.text is"
+            - "after the load: $dl is"
+            - "after the load: $d.text is"
             - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$e.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$d.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.text"'
 ```
 
 ```yaml case

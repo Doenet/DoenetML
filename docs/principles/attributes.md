@@ -285,7 +285,13 @@ expectedFailures:
         reason: "disabled isn't supported on <m>, <me> or <md>: an error where it is written, and no disabled property"
         fails:
             - "after the load: shows"
-            - "(setBoolean): shows"
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (setBoolean): shows"
+            - "after step 4 (setBoolean): shows"
+            - "after step 5 (setBoolean): shows"
+            - "after step 6 (setBoolean): shows"
+            - "after step 7 (setBoolean): shows"
             - 'unexpected error cells-unsupported-attribute at "<m name=\"d\" disabled>w</m>"'
             - 'unexpected error cells-unknown-prop at "$a.disabled"'
             - 'unexpected error cells-unknown-prop at "$b.disabled"'

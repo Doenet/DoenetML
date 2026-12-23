@@ -94,6 +94,7 @@ steps:
 
 ```yaml case
 name: a choice answer completes its step once the right choice is submitted, and a wrong one takes it back
+principle: ANSWERS-1.1
 doenetML: |
     <cascade><section><answer name="ans1"><choiceInput name="ci1"><choice credit="1">correct</choice><choice>wrong</choice></choiceInput></answer></section>
     <section><p>next</p><answer name="ans2"><choiceInput name="ci2"><choice>incorrect</choice><choice credit="1">right</choice></choiceInput></answer></section></cascade>
@@ -101,13 +102,19 @@ doenetML: |
 expect: { shows: "[answer] 0 0" }
 steps:
     - { do: choose, name: ci1, text: correct, expect: { shows: "[answer] 0 0" } }
-    - { do: submit, name: ans1, expect: { shows: "[answer] next [answer] 1 0" } }
+    - do: submit
+      name: ans1
+      expect: { shows: "[answer] next [answer] 1 0", renders: { ci1: { correctness: correct }, ci2: { correctness: none } } }
     - { do: choose, name: ci1, text: wrong, expect: { shows: "[answer] next [answer] 1 0" } }
-    - { do: submit, name: ans1, expect: { shows: "[answer] 0 0" } }
+    - { do: submit, name: ans1, expect: { shows: "[answer] 0 0", renders: { ci1: { correctness: incorrect } } } }
     - { do: choose, name: ci1, text: correct, expect: { shows: "[answer] 0 0" } }
-    - { do: submit, name: ans1, expect: { shows: "[answer] next [answer] 1 0" } }
+    - do: submit
+      name: ans1
+      expect: { shows: "[answer] next [answer] 1 0", renders: { ci1: { correctness: correct }, ci2: { correctness: none } } }
     - { do: choose, name: ci2, text: right, expect: { shows: "[answer] next [answer] 1 0" } }
-    - { do: submit, name: ans2, expect: { shows: "[answer] next [answer] 1 1" } }
+    - do: submit
+      name: ans2
+      expect: { shows: "[answer] next [answer] 1 1", renders: { ci1: { correctness: correct }, ci2: { correctness: correct } } }
 ```
 
 ### cascade.num-completed: `numCompleted` counts the steps complete, from the first, up to one that isn't
