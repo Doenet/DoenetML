@@ -80,4 +80,13 @@ spec! {
             "bn.value" = 0, "anum.value" = 5.25, "bd.value" = 1,
         }
     }
+
+    // Its shape, as a `<math>`'s (#2987).
+    case "its shape reads back as a math's" {
+        doenet r#"<abs name="a">-2</abs><round name="s"><math>(1.2,4.6)</math></round>
+                  <list name="l">$a.list</list><math name="m" extend="$a.matrix"/>
+                  <list name="v">$s.list</list><number name="r" extend="$s.numRows"/>
+                  <number name="c" extend="$s.numColumns"/>"#;
+        expect { "l.numItems" = 1, "m.expr" = "[[2]]", "v.numItems" = 2, "r.value" = 2, "c.value" = 1 }
+    }
 }

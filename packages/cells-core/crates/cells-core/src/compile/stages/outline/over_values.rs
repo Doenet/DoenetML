@@ -498,8 +498,8 @@ impl Outlining<'_> {
             None => list_input && ty.handle_sel().is_some(),
             Some(rp) if Some(rp.sel) == ty.handle_sel() => rp.of == ty && list_input,
             Some(rp) if rp.of != ty => false,
-            // A math input's `list`, its entries as a list, and its
-            // `matrixSize` (#2996): a list over it reads its items.
+            // A math's `list`, its entries as a list, and its `matrixSize`
+            // (#2996, #2987): a list over one reads its items.
             Some(rp) if rp.sel.derived().is_some() => {
                 matches!(&*rp.of.sel_name(rp.sel), "list" | "matrixSize")
             }

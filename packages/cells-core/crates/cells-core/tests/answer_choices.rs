@@ -92,3 +92,21 @@ fn a_list_response_reached_by_name_is_the_list() {
     submit(&mut doc, "a");
     assert_eq!(text(&doc, "s"), text(&doc, "c"));
 }
+
+/// A choice input beside another input in an answer is one of its
+/// responses (#4604): the record's fields are each input's, live and as
+/// submitted, a choice input's the text of the choices chosen, joined by
+/// commas, and the other input's is unchanged by it.
+#[test]
+fn a_choice_input_beside_another_input_is_a_response_of_its_own() {
+    let src = r#"<answer name="a"><mathInput name="mi"/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput><award><when>$mi = x</when></award></answer>
+        <p name="s">$a.submittedResponses.mi | $a.submittedResponses.ci</p><p name="c">$a.currentResponses.mi | $a.currentResponses.ci</p>"#;
+    let mut doc = load_with_seed(src, 0).unwrap();
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0, 2.0]);
+    common::type_into(&mut doc, "mi", "x+1");
+    let text = |doc: &Document, p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(text(&doc, "c"), "x + 1 | p, q");
+    submit(&mut doc, "a");
+    assert_eq!(text(&doc, "s"), "x + 1 | p, q");
+}

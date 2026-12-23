@@ -3759,12 +3759,6 @@ steps:
       name: Q
       to: [5, 6]
       expect: { shows: "[(5, 6)] [graph]" }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
