@@ -440,11 +440,12 @@ function letterFor(n: number): string {
 
 /**
  * The `submitted` event of a component scored as one block (a
- * `<matching>`, a `<pretzel>`), in the current core's shape
+ * `<matching>`, a `<cardSort>`, a `<pretzel>`), in the current core's shape
  * (`submitScoredComponentResponses`): its submitted responses, each
  * premise's response by its written number for a matching, named by the
- * response's text or else the letter it is shown with; a pretzel's as
- * text. No response sources: the current core sends none for a block.
+ * response's text or else the letter it is shown with; a card sort's
+ * as each card's pile number, described with the card's text; a
+ * pretzel's as text. No response sources: the current core sends none for a block.
  */
 function blockSubmittedEvent(
     bridge: CellsBridge,
@@ -490,6 +491,27 @@ function blockSubmittedEvent(
             const text = k === undefined ? "" : core.component_text(k).trim();
             return text || letterFor(shown.indexOf(r) + 1);
         });
+    } else if (type === "cardSort") {
+        // Each card's pile, with the card's text, as the current core's
+        // `describeResponse`.
+        const cards: number[] = [];
+        const stack = [...table.children(c)].reverse();
+        while (stack.length > 0) {
+            const child = stack.pop()!;
+            if (!("component" in child)) continue;
+            const k = child.component;
+            if (table.componentType(k) === "card") {
+                cards.push(k);
+            } else stack.push(...[...table.children(k)].reverse());
+        }
+        responseText = response.map((pile, ind) => {
+            const k = cards[ind];
+            const text =
+                k === undefined
+                    ? ""
+                    : core.component_text(k).replace(/\s+/g, " ").trim();
+            return `${typeof pile === "number" && pile > 0 ? `pile ${pile}` : "no pile"}: ${text}`;
+        });
     } else {
         responseText = response.map((r) => (r === null ? "＿" : String(r)));
     }
@@ -506,7 +528,11 @@ function blockSubmittedEvent(
             response,
             responseText,
             componentTypes: response.map(() =>
-                type === "matching" ? "numberList" : "text",
+                type === "matching"
+                    ? "numberList"
+                    : type === "cardSort"
+                      ? "integer"
+                      : "text",
             ),
             creditAchieved: bridge.credit(c),
             numSubmissions,

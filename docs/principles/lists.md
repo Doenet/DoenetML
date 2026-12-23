@@ -1493,12 +1493,11 @@ expect:
     showsOf: [{ name: counts, shows: "4 2 2 2 3 2 3" }]
 expectedFailures:
     cells:
-        ref: "#3445, #3846, #3003"
-        reason: "a list of vectors is unsupported, a collect of paragraphs is refused, and a collect has no numItems"
+        ref: "#3445"
+        reason: "a list of vectors is unsupported"
         fails:
             - "after the load: counts shows"
             - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"cpp\"'
 ```
 
 ```yaml case
