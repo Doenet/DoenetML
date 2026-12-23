@@ -3557,6 +3557,8 @@ expect:
         m1b: { anchor: [0, 0], text: x^2 }
         m2b: { anchor: [0, 0], text: x^3 }
     references:
+        - { ref: $m1.styleNumber, value: 2 }
+        - { ref: $m2.styleNumber, value: 3 }
         - { ref: $m1a.styleNumber, value: 2 }
         - { ref: $m2a.styleNumber, value: 3 }
         - { ref: $m1c.styleNumber, value: 2 }
@@ -3573,22 +3575,65 @@ steps:
           renders:
               m1: { anchor: [-2, 3] }
               m1a: { anchor: [-2, 3] }
+              m2: { anchor: [3, 4] }
+              m2a: { anchor: [3, 4] }
               m1b: { anchor: [0, 0] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m2
+      to: [4, -5]
+      expect:
+          renders:
+              m1: { anchor: [-2, 3] }
+              m1a: { anchor: [-2, 3] }
+              m2: { anchor: [4, -5] }
+              m2a: { anchor: [4, -5] }
+              m1b: { anchor: [0, 0] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m1a
+      to: [7, 1]
+      expect:
+          renders:
+              m1: { anchor: [7, 1] }
+              m1a: { anchor: [7, 1] }
+              m2: { anchor: [4, -5] }
+              m2a: { anchor: [4, -5] }
+              m1b: { anchor: [0, 0] }
+              m2b: { anchor: [0, 0] }
     - do: drag
       name: m2a
       to: [-8, 2]
       expect:
           renders:
+              m1: { anchor: [7, 1] }
+              m1a: { anchor: [7, 1] }
               m2: { anchor: [-8, 2] }
               m2a: { anchor: [-8, 2] }
+              m1b: { anchor: [0, 0] }
               m2b: { anchor: [0, 0] }
     - do: drag
       name: m1b
       to: [-6, 3]
       expect:
           renders:
-              m1: { anchor: [-2, 3] }
+              m1: { anchor: [7, 1] }
+              m1a: { anchor: [7, 1] }
+              m2: { anchor: [-8, 2] }
+              m2a: { anchor: [-8, 2] }
               m1b: { anchor: [-6, 3] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m2b
+      to: [-5, -4]
+      expect:
+          renders:
+              m1: { anchor: [7, 1] }
+              m1a: { anchor: [7, 1] }
+              m2: { anchor: [-8, 2] }
+              m2a: { anchor: [-8, 2] }
+              m1b: { anchor: [-6, 3] }
+              m2b: { anchor: [-5, -4] }
 expectedFailures:
     cells:
         ref: "#2983, #4266"
@@ -3599,6 +3644,8 @@ expectedFailures:
             - "after the load: renders m1b: text"
             - "after the load: renders m2b: anchor"
             - "after the load: renders m2b: text"
+            - "after the load: $m1.styleNumber is"
+            - "after the load: $m2.styleNumber is"
             - "after the load: $m1a.styleNumber is"
             - "after the load: $m2a.styleNumber is"
             - "after the load: $m1c.styleNumber is"
@@ -3610,14 +3657,29 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$m1.latex"'
             - 'after the load: unexpected error cells-unknown-prop at "$m2.latex"'
             - "after step 1 (drag): renders m1b: anchor"
+            - "after step 1 (drag): renders m2b: anchor"
             - 'after step 1 (drag): unexpected error cells-unknown-prop at "$m1.latex"'
             - 'after step 1 (drag): unexpected error cells-unknown-prop at "$m2.latex"'
+            - "after step 2 (drag): renders m1b: anchor"
             - "after step 2 (drag): renders m2b: anchor"
             - 'after step 2 (drag): unexpected error cells-unknown-prop at "$m1.latex"'
             - 'after step 2 (drag): unexpected error cells-unknown-prop at "$m2.latex"'
             - "after step 3 (drag): renders m1b: anchor"
+            - "after step 3 (drag): renders m2b: anchor"
             - 'after step 3 (drag): unexpected error cells-unknown-prop at "$m1.latex"'
             - 'after step 3 (drag): unexpected error cells-unknown-prop at "$m2.latex"'
+            - "after step 4 (drag): renders m1b: anchor"
+            - "after step 4 (drag): renders m2b: anchor"
+            - 'after step 4 (drag): unexpected error cells-unknown-prop at "$m1.latex"'
+            - 'after step 4 (drag): unexpected error cells-unknown-prop at "$m2.latex"'
+            - "after step 5 (drag): renders m1b: anchor"
+            - "after step 5 (drag): renders m2b: anchor"
+            - 'after step 5 (drag): unexpected error cells-unknown-prop at "$m1.latex"'
+            - 'after step 5 (drag): unexpected error cells-unknown-prop at "$m2.latex"'
+            - "after step 6 (drag): renders m1b: anchor"
+            - "after step 6 (drag): renders m2b: anchor"
+            - 'after step 6 (drag): unexpected error cells-unknown-prop at "$m1.latex"'
+            - 'after step 6 (drag): unexpected error cells-unknown-prop at "$m2.latex"'
 ```
 
 ```yaml case
