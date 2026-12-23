@@ -915,12 +915,6 @@ doenetML: |
     <p><sequence name="u" from="10" length="2" displayDigits="3" padZeros/></p>
     <p><number>$r[2]</number> <number>$u[1]</number></p>
 expect: { shows: "0.000, 0.100, 0.200, 0.300 0.12, 1.1 0.12 1.1 10.0, 11.0 0.100 10.0" }
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: "the number made from $s[1] shows 0.123: the sequence's displayDigits doesn't pass to it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
