@@ -837,12 +837,6 @@ expect: { shows: "(1,2), (2,4), (3,6) (1,2), (2,4), (3,6) 2, 4, 6 12" }
 name: a repeat of numbers is shown, summed and maxed as the list of them
 doenetML: <p><repeatForSequence name="r" from="1" to="4" valueName="i"><number>$i^2</number></repeatForSequence></p><p>$r</p><p><sum>$r</sum> <max>$r</max></p>
 expect: { shows: "1, 4, 9, 16 1, 4, 9, 16 30 16" }
-expectedFailures:
-    cells:
-        ref: "#3015, #3822"
-        reason: "$r is cells-uncopyable-type, and <sum>$r</sum>, <max>$r</max> are cells-no-default-prop: error boxes"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
