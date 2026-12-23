@@ -4695,7 +4695,10 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
 - **A function given a list**, or anything else that is many things (`$$f($l)`, `$$f($P.xs)`),
   takes its items as its arguments. An entry, a property of one value, a math, a tuple and a
   wrapper of one are each one argument. A `<group>` of several is not a value: given to a function
-  it is a type mismatch, a blank with a warning; collect its maths into a list first. Too many or
+  it is a type mismatch, a blank with a warning; collect its maths into a list first. An atom, an
+  ion, a function and an interval aren't arguments either, though a `<math>` may hold an atom or an
+  ion (REFERENCES-2.2): given to a function, alone or in a list, each is a blank with a warning at
+  the reference. Too many or
   too few arguments is a warning, or an info when a value decides the count.
 - **`<mathInput list>`** (written as a literal) holds a list of maths: `$mi[2]` is an entry. In a
   plain `<mathInput>`, an entry with a comma outside brackets is a blank, with an info at the input;
@@ -4724,7 +4727,9 @@ with special cases in every list, operator and answer.
 **Related.** LISTS-1.8, LISTS-2.9, VALUES-1.4, ANSWERS-1.8, INTERACTION-1.7, DIAGNOSTICS-2.2.
 
 **Status.** Known violations: #2747 and #4458 (a list where one value is read, a list input bound to
-a math), #2764 (`list` on an extend or copy of an input).
+a math), #2764 (`list` on an extend or copy of an input), B2B-3 (the JavaScript core gives a
+function an atom's or an ion's symbol, a function or an interval as a value, with no warning), B2B-4
+(the cells core gives a function a function or an interval as a value, with no warning).
 
 **Cases.**
 
@@ -5255,6 +5260,57 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an atom, an ion, a function or an interval given to a function is a blank with a warning at the reference, alone or in a list; an atom's property is a value
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><function name="g">10x</function>
+    <atom name="a" symbol="H"/><ion name="i" symbol="Na" charge="1"/><function name="h">x^2</function><interval name="iv">(1,2)</interval>
+    <list name="at"><atom symbol="H"/><atom symbol="C"/></list>
+    <list name="fl"><function>x^2</function><function>x</function></list>
+    <list name="il"><interval>(1,2)</interval><interval>(3,4)</interval></list></setup>
+    <p>$$f($at) | $$g($a) | $$g($i) | $$g($h) | $$g($iv) | $$f($fl) | $$f($il) | $$f($at[1].atomicNumber, $at[2].atomicNumber)</p>
+expect:
+    shows: "＿ | 10 ＿ | 10 ＿ | 10 ＿ | 10 ＿ | ＿ | ＿ | 7"
+    diagnostics:
+        - { level: warning, marks: "$at", quotes: ["$at"], code: doenet-w0203 }
+        - { level: warning, marks: "$a", quotes: ["$a"], code: doenet-w0203 }
+        - { level: warning, marks: "$i", quotes: ["$i"], code: doenet-w0203 }
+        - { level: warning, marks: "$h", quotes: ["$h"], code: doenet-w0203 }
+        - { level: warning, marks: "$iv", quotes: ["$iv"], code: doenet-w0203 }
+        - { level: warning, marks: "$fl", quotes: ["$fl"], code: doenet-w0203 }
+        - { level: warning, marks: "$il", quotes: ["$il"], code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "B2B-3"
+        reason: "each is given as a value, with no warning: `C + H | 10 H | 10 Na⁺ | 10 x² | 10 (1, 2) | x² + x | (1, 2) + (3, 4)`"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$at" quoting ["$at"]'
+            - 'after the load: no warning at "$a" quoting ["$a"]'
+            - 'after the load: no warning at "$i" quoting ["$i"]'
+            - 'after the load: no warning at "$h" quoting ["$h"]'
+            - 'after the load: no warning at "$iv" quoting ["$iv"]'
+            - 'after the load: no warning at "$fl" quoting ["$fl"]'
+            - 'after the load: no warning at "$il" quoting ["$il"]'
+    cells:
+        ref: "#4581, B2B-4"
+        reason: "an atom, an ion or a list of functions given to a function is refused (cells-no-default-prop); a function, an interval or a list of intervals is given as a value, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$at" quoting ["$at"]'
+            - 'after the load: no warning at "$a" quoting ["$a"]'
+            - 'after the load: no warning at "$i" quoting ["$i"]'
+            - 'after the load: no warning at "$h" quoting ["$h"]'
+            - 'after the load: no warning at "$iv" quoting ["$iv"]'
+            - 'after the load: no warning at "$fl" quoting ["$fl"]'
+            - 'after the load: no warning at "$il" quoting ["$il"]'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($at)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$g($a)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$g($i)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($fl)"'
+```
+
+```yaml case
 name: a group of several, and a conditional showing several, given to a function is a blank with a warning, pointing to a collect; a collect of their maths gives its items
 principle: [LISTS-2.4, CHOICES-1.8]
 doenetML: |
@@ -5371,6 +5427,13 @@ name="l2"/></list>` of texts makes `l2` a list of texts. A written `type` always
 - **Hints:** an info when a math list's pieces are runs of letters, which a math reads as products
   (`red` is `r e d`), suggesting `type="text"`; and one for a math list of tuples in a `<graph>`,
   which draws nothing, suggesting `type="point"`. Where a list sits never changes its type.
+- **A text entry holding a comma** is still one entry, but shown among the list's commas it reads as
+  several: an info, naming the entry. It is at the list that shows it, naming its tag as written (a
+  `<list>`, a `<sort>`), and at the outer list for a list written as another's item. A list a
+  property makes (`$ci.choiceTexts`) has no tag written: the info is at the reference, naming no
+  tag. A list in a `<setup>` has none there, and one where it is shown: at a reference that shows
+  it, or, in a copy of what holds it, at the list as written. Text split at its commas, an entry
+  with none, and a list shown without commas (`displayWithCommas="false"`) give none.
 
 **Examples.**
 
@@ -5384,6 +5447,7 @@ name="l2"/></list>` of texts makes `l2` a list of texts. A written `type` always
 | `<list type="content"><p>a</p><p>b</p></list>`                                          | shows `a b`                                                         |
 | `<list><li>a</li></list>`                                                               | shows nothing, with a warning at `<li>a</li>`                       |
 | `<list>red, green</list>`                                                               | shows `r e d, g r e e n`, with an info at the `<list>`              |
+| `<list type="text"><text>red, green</text> blue</list>`                                 | shows `red, green, blue`, with an info at the `<list>`              |
 
 **Exceptions.** How text is split: LISTS-1.6. Items of one type: LISTS-2.5. A list in brackets:
 LISTS-2.9.
@@ -5393,7 +5457,8 @@ so authors had no tag for a list of components.
 
 **Related.** LISTS-1.3, LISTS-2.5, LISTS-2.8, LISTS-1.6, TYPES-2.1.
 
-**Status.** Holds.
+**Status.** Known violations: B2B-1 (the cells core gives no info for a text entry holding a
+comma).
 
 **Cases.**
 
@@ -5483,6 +5548,111 @@ expect:
     shows: r e d, g r e e n
     diagnostics:
         - { level: info, marks: "<list>red, green</list>", code: doenet-i0062 }
+```
+
+```yaml case
+name: a text entry holding a comma is an info at the list that shows it, naming the entry and the tag
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <p><list type="text"><text>red, green</text> blue</list></p>
+    <p><textList><text>x,y</text> z</textList></p>
+    <p><sort><text>b, c</text><text>a</text></sort></p>
+expect:
+    shows: "red, green, blue x,y, z a, b, c"
+    diagnostics:
+        - { level: info, marks: '<list type="text"><text>red, green</text> blue</list>', quotes: ["red, green", "<list>"], code: doenet-i0065 }
+        - { level: info, marks: "<textList><text>x,y</text> z</textList>", quotes: ["x,y"], code: doenet-i0065 }
+        - { level: warning, marks: "<textList><text>x,y</text> z</textList>", code: doenet-w0267 }
+        - { level: info, marks: "<sort><text>b, c</text><text>a</text></sort>", quotes: ["b, c", "<sort>"], code: doenet-i0065 }
+expectedFailures:
+    cells:
+        ref: "B2B-1"
+        reason: "no info for a text entry holding a comma"
+        fails:
+            - 'after the load: no info at "<list type=\"text\"><text>red, green</text> blue</list>" quoting ["red, green","<list>"]'
+            - 'after the load: no info at "<textList><text>x,y</text> z</textList>" quoting ["x,y"]'
+            - 'after the load: no info at "<sort><text>b, c</text><text>a</text></sort>" quoting ["b, c","<sort>"]'
+```
+
+```yaml case
+name: a text entry holding a comma in a list a property makes is an info at the reference; a list extending it has its own
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <choiceInput name="ci"><choice>a, b</choice><choice>c</choice></choiceInput>
+    <p>$ci.choiceTexts</p>
+    <p><list extend="$ci.choiceTexts"/></p>
+expect:
+    shows: "[] a, b, c a, b, c"
+    diagnostics:
+        - { level: info, marks: "$ci.choiceTexts", quotes: ["a, b"], code: doenet-i0065 }
+        - { level: info, marks: '<list extend="$ci.choiceTexts"/>', quotes: ["a, b", "<list>"], code: doenet-i0065 }
+expectedFailures:
+    cells:
+        ref: "B2B-1"
+        reason: "no info for a text entry holding a comma"
+        fails:
+            - 'after the load: no info at "$ci.choiceTexts" quoting ["a, b"]'
+            - 'after the load: no info at "<list extend=\"$ci.choiceTexts\"/>" quoting ["a, b","<list>"]'
+```
+
+```yaml case
+name: no info for text split at its commas, entries with no comma, a list shown without commas, or a math list
+doenetML: |
+    <p><list type="text">red, green blue</list></p>
+    <p><list type="text"><text>red</text> <text>green</text></list></p>
+    <p><list type="text" displayWithCommas="false"><text>q, r</text> s</list></p>
+    <p><list><math>(1,2)</math> 3</list></p>
+expect:
+    shows: "red, green blue red, green q, rs ( 1, 2 ), 3"
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: e0004, the commas stay, and the entry holding a comma is an info"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+            - 'after the load: unexpected info doenet-i0065 at "<list type=\"text\" displayWithCommas=\"false\">'
+```
+
+```yaml case
+name: a text entry holding a comma in a list in a setup is an info where the list is shown; in a list that is another's item, at the outer list
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <setup>
+      <list name="l" type="text"><text>a, b</text> c</list>
+      <module name="m"><p name="mp"><list type="text"><text>d, e</text></list></p></module>
+    </setup>
+    <p>$l[1].text</p>
+    <p>$l</p>
+    <module name="m2" copy="$m"/>
+    <repeat name="r" for="1" valueName="v"><p><list type="text"><text>f, g</text></list></p></repeat>
+expect:
+    shows: "a, b a, b, c d, e f, g"
+    diagnostics:
+        - { level: info, marks: "$l", quotes: ["a, b"], code: doenet-i0065 }
+        - { level: info, marks: '<list type="text"><text>d, e</text></list>', quotes: ["d, e", "<list>"], code: doenet-i0065 }
+        - { level: info, marks: '<list type="text"><text>f, g</text></list>', quotes: ["f, g", "<list>"], code: doenet-i0065 }
+steps:
+    - do: load
+      doenetML: |
+          <textInput name="ti" prefill="a, b"/>
+          <p><list><list type="text">$ti c</list></list></p>
+          <p><list><list type="text"><text>e, f</text></list> g</list></p>
+      expect:
+          shows: "[a, b] a, b, c e, f, g"
+          diagnostics:
+              - { level: info, marks: '<list><list type="text">$ti c</list></list>', quotes: ["a, b", "<list>"], code: doenet-i0065 }
+              - { level: info, marks: '<list><list type="text"><text>e, f</text></list> g</list>', quotes: ["e, f", "<list>"], code: doenet-i0065 }
+expectedFailures:
+    cells:
+        ref: "B2B-1"
+        reason: "no info for a text entry holding a comma"
+        fails:
+            - 'after the load: no info at "$l" quoting ["a, b"]'
+            - 'after the load: no info at "<list type=\"text\"><text>d, e</text></list>" quoting ["d, e","<list>"]'
+            - 'after the load: no info at "<list type=\"text\"><text>f, g</text></list>" quoting ["f, g","<list>"]'
+            - 'after step 1 (load): no info at "<list><list type=\"text\">$ti c</list></list>" quoting ["a, b","<list>"]'
+            - 'after step 1 (load): no info at "<list><list type=\"text\"><text>e, f</text></list> g</list>" quoting ["e, f","<list>"]'
 ```
 
 ```yaml case

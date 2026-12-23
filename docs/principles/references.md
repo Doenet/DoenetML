@@ -3018,7 +3018,9 @@ value conversion is checked as values change, and while it fails the tag is miss
 - **from an input,** what its value allows: `<number extend="$mi"/>` and `<point extend="$mi"/>` of a
   `<mathInput>`;
 - **into what a component stands in as, and no further:** a line's equation as a `<math>`, an ion's
-  name or a label's text as a `<text>`, an `<m>`'s math or text. A further conversion is an error
+  name or a label's text as a `<text>`, an `<m>`'s math or text, an atom's or an ion's symbol as a
+  `<math>` (`<math>$i</math>` of `<ion name="i" symbol="Na" charge="1"/>` is `Na⁺`, and
+  `<math extend="$a"/>` of `<atom name="a" symbol="H"/>` is `H`). A further conversion is an error
   naming the property meant (`$l.slope`, `<text>$l.equation</text>`). In a value tag's content
   the same reading is a blank, with a warning naming the property (`<text>$l</text>`), as a type
   mix is (VALUES-1.4);
@@ -3062,6 +3064,7 @@ The tag made is linked both ways where the conversion can run backward (REFERENC
 | `<point name="P">(1,2)</point><p><math extend="$P"/></p>` | shows `(1, 2) (1, 2)` |
 | `<mathInput name="mi" prefill="3"/><p><number extend="$mi"/></p>` | shows `[3] 3`. Type `5` in `mi`: `[5] 5` |
 | `<line name="l" through="(0,0) (1,1)"/><p><math extend="$l"/></p>` | shows `0 = -x + y 0 = -x + y`: the line, then the math |
+| `<ion name="i" symbol="Na" charge="1"/><p><math name="m">$i</math> $m.text</p>` | shows `Na⁺ Na⁺ Na⁺`: the ion, then the math and its text |
 | `<text name="t">x</text><p><angle extend="$t"/></p>` | shows `x x` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent><p><math extend="$cc"/></p>` | shows `[false] 2 2`. Check `b`: `[true] 1 1` |
 | `<group name="g"><math>x</math></group><p><math extend="$g"/></p>` | shows `x x` |
@@ -3105,7 +3108,8 @@ value), #2646 (a composite holding a reference whose type the DoenetML doesn't d
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
 judged), #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's
 categories shows a tag name), #4457 (the cells core refuses a tag made from a `<conditionalContent>`
-with no `<else>`).
+with no `<else>`), B2B-2 (the cells core refuses an atom or an ion in a `<math>`, and a `<math>`
+made from one).
 
 **Cases.**
 
@@ -3478,6 +3482,30 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "<atom extend=\"$one\"/>" quoting ["$one","<atom>"]'
+```
+
+```yaml case
+name: an atom or an ion in a math, or a math made from one, is its symbol, an entry of a list of atoms too
+doenetML: |
+    <setup><atom name="a" symbol="H"/><ion name="i" symbol="Na" charge="1"/><list name="as"><atom symbol="H"/><atom symbol="C"/></list></setup>
+    <p><math name="m1">$a</math>|<math name="m2">$i</math></p>
+    <p><math name="m3" extend="$a"/>|<math name="m4" extend="$i"/>|<math name="m5" extend="$as[1]"/></p>
+    <p>$m1.text|$m2.text</p>
+    <p>$m3.text|$m4.text|$m5.text</p>
+expect:
+    shows: "H|\\operatorname{Na}^{+} H|\\operatorname{Na}^{+}|H H|Na⁺ H|Na⁺|H"
+expectedFailures:
+    cells:
+        ref: "B2B-2"
+        reason: "an atom or an ion in a math is refused (cells-no-default-prop), and a math made from one is an error (e0065)"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"m1\">$a</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"m2\">$i</math>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math name=\"m3\" extend=\"$a\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math name=\"m4\" extend=\"$i\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math name=\"m5\" extend=\"$as[1]\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<p>$m1.text|$m2.text</p>"'
 ```
 
 ---
