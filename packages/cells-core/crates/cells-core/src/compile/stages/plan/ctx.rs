@@ -2571,6 +2571,65 @@ impl<'a> PlanCtx<'_, 'a> {
         out.join("\n") + "\n"
     }
 
+    /// The math the element's one child holds, as the current core reads
+    /// a `<choice>`'s `math`: its one reference to a component, or its one
+    /// element child, whose value is a math or a number, read as math.
+    /// None for any other children (text, several, an `<m>`), which hold
+    /// no math there.
+    pub(crate) fn only_child_math(&mut self) -> Result<Option<Source>> {
+        let (t, e) = (self.t, self.e);
+        let d = self.p.rd.dast;
+        let mut one = None;
+        for ch in self.elem().children.clone() {
+            match ch {
+                Child::Text(s) if d.strings.get(s).trim().is_empty() => {}
+                _ if one.is_some() => return Ok(None),
+                ch => one = Some(ch),
+            }
+        }
+        let holds_math = |ty: ComponentType| {
+            ty.def()
+                .default_prop
+                .and_then(|name| ty.prop_type(name))
+                .and_then(|pt| pt.value_kind())
+                .is_some_and(|k| matches!(k, ValueKind::Math | ValueKind::Number))
+        };
+        let p = match one {
+            Some(Child::Macro(id)) => {
+                let scope = self.p.rd.child_scope(t, e);
+                let node = self.p.rd.ref_children(t)[id.index()].node;
+                let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
+                if self.p.ar.refs[p.index()].prop.is_some()
+                    || !self.reference_type(p)?.is_some_and(holds_math)
+                {
+                    return Ok(None);
+                }
+                p
+            }
+            Some(Child::Elem(k)) => {
+                let ty = self.p.rd.owned_row(t, e, k).component_type;
+                if !holds_math(ty) {
+                    return Ok(None);
+                }
+                self.p.ar.push_ref(RefPlan::made(
+                    0,
+                    vec![Step::Elem(k)],
+                    None,
+                    RefDisplay::Spelled("(a child)".into()),
+                ))
+            }
+            _ => return Ok(None),
+        };
+        let leaf = self.p.ar.arena.push(Expr::Cell(p));
+        let id = self.p.ar.arena.push(Expr::Written(vec![leaf]));
+        let name = crate::sym::engine::leaf_name(p.get(), false);
+        self.p
+            .ar
+            .sym_text
+            .insert(id, SymText::Spelled(format!("({name})")));
+        Ok(Some(Source::sym_expr(id, crate::program::Post::None)))
+    }
+
     /// A leaf of math reading port `port` of child `inner`: its reference
     /// and its expression.
     fn inner_leaf(&mut self, (inner, port): (Inner, Port)) -> (RefId, ExprId) {

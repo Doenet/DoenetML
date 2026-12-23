@@ -630,6 +630,12 @@ impl<'s, 'a> Types<'s, 'a> {
                 if check {
                     self.arity(t, e, &cells, 2, ArityOf::Coords)?;
                 }
+                // One cell (a math, or a text the build parses as one,
+                // CORE-REQUESTS row 152): its entry `j + 1` evaluated, a
+                // number.
+                if cells.types.len() == 1 {
+                    return Ok(PortType::Num);
+                }
                 cells.types.get(j as usize).copied().unwrap_or_default()
             }
             // A list's points are numbers.

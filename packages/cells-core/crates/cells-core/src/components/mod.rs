@@ -2390,7 +2390,9 @@ mod tests {
         // `reads_as`: what a bare reference to the element reads as, where
         // its type says nothing (a letters `<selectFromSequence>` that picks
         // one, a text: CORE-REQUESTS row 71).
-        const PLAN_CTX_METHODS: usize = 129;
+        // `only_child_math`: a `<choice>`'s `math`, its one child's value
+        // read as math where it is a math or a number.
+        const PLAN_CTX_METHODS: usize = 130;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -683,16 +683,25 @@ impl Document {
                     Child::Text(_) => None,
                 })
                 .collect();
+            let mut first = true;
             for (k, entry) in entries.chunks(shape.width().max(1)).take(live).enumerate() {
-                if k > 0 {
-                    out.push_str(separator);
-                }
                 let cell = entry[0];
                 let v = self.cells[cell.index()];
                 let display = || self.display_settings(rows.get(k).copied().unwrap_or(c)).0;
+                // An entry that is an empty list (a list of its own written
+                // in it, set to none) shows nothing, and no separator.
+                let held = matches!(kind, EntryKind::Number | EntryKind::Math | EntryKind::Any)
+                    .then(|| self.held_display_text(cell, &display()));
+                if held.as_deref() == Some("") {
+                    continue;
+                }
+                if !first {
+                    out.push_str(separator);
+                }
+                first = false;
                 match kind {
                     EntryKind::Number | EntryKind::Math | EntryKind::Any => {
-                        out.push_str(&self.held_display_text(cell, &display()))
+                        out.push_str(held.as_deref().unwrap_or_default())
                     }
                     EntryKind::Text => out.push_str(&self.text_value(cell)),
                     EntryKind::Boolean => out.push_str(boolean_text(v)),
