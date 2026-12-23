@@ -187,8 +187,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$bi.text"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$bi.text"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "lang=\"es\""'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "lang=\"es\""'
 ```
 
 ```yaml case

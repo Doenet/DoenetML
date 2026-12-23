@@ -191,11 +191,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<xLabel name=\"xl\">time</xLabel>"'
-    cells:
-        ref: "#4061"
-        reason: "an xLabel outside a graph gives no warning"
-        fails:
-            - 'after the load: no warning at "<xLabel name=\"xl\">time</xLabel>"'
 ```
 
 ```yaml case

@@ -3773,11 +3773,13 @@ expectedFailures:
         ref: "#3819"
         reason: "the value from literal text in for refuses the change (w0223)"
         fails:
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - "after step 2 (click): pr shows"
             - "after step 3 (click): pr shows"
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$r[2].value\" newValue=\"8\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$r[2].value\" newValue=\"8\"/>"'
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$r[2].value\" newValue=\"8\"/>"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$r[2].value\" newValue=\"8\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$r[2].value\" newValue=\"8\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$r[2].value\" newValue=\"8\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$r[1]\" newValue=\"7\"/>"'
 ```
 
 ```yaml case

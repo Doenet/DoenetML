@@ -465,13 +465,6 @@ doenetML: |
     <list name="vals">1 2 3 4 5 6 7 8 9 10 11 12</list>
     <p><repeatForSequence from="1" to="12" valueName="i" name="cumSums"><number><conditionalContent><case condition="$i=1">$vals[1]</case><else>$cumSums[$i-1] + $vals[$i]</else></conditionalContent></number></repeatForSequence></p>
 expect: { shows: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78" }
-expectedFailures:
-    cells:
-        ref: "#3796"
-        reason: "a <conditionalContent> inside a number is cells-unsupported: an error box in each iteration"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<number><conditionalContent>'
 ```
 
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were

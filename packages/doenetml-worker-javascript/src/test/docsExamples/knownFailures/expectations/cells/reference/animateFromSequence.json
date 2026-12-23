@@ -1,20 +1,12 @@
 {
-    "reference/animateFromSequence.mdx#9aa074270e": {
-        "ref": "#4103",
-        "reason": "currentAnimationDirection is no property: an error box",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$countingAnimation.currentAnimationDirection\""
-        ]
-    },
     "reference/animateFromSequence.mdx#ed1719db10": {
         "ref": "#4104",
         "reason": "animationMode written as one reference is an error at load (e0090), where ATTRIBUTES-1.2 reads it as that reference",
         "fails": [
             "after the load: $anim.animationMode is",
-            "after the load: unexpected error doenet-e0090 at \"animationMode=\\\"$userMode.text\\\"\"",
             "after step 1 (typeText): $anim.animationMode is",
-            "after step 1 (typeText): unexpected error doenet-e0090 at \"animationMode=\\\"$userMode.text\\\"\""
+            "unexpected error cells-unsupported at \"<animateFromSequence \\n  name=\\\"anim\\\"\\n  target=\\\"$P.x\\\" \\n  from=\\\"-10\\\" \\n  to=\\\"10\\\" \\n  animationInterval=\\\"200\\\" \\n  animationOn=\\\"$switch\\\" \\n  animationMode=\\\"$userMode.text\\\"\\n/>\"",
+            "unexpected error cells-unknown-prop at \"$userMode.text\""
         ]
     }
 }

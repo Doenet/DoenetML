@@ -1732,7 +1732,7 @@ expectedFailures:
         reason: "a collect of a list's maths counts no items, the sort of points gives infos with no place, and forceSymbolic is refused"
         fails:
             - "after the load: q2 shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<functionIterates name=\"fi\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "forceSymbolic"'
 ```
 
 ```yaml case

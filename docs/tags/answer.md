@@ -5838,15 +5838,6 @@ expectedFailures:
         reason: "a choice's credit written through a bound input is lost at a reload"
         fails:
             - "after a save and reload"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
-            - 'after step 5 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
-            - 'after step 6 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
-            - 'after step 7 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
-            - 'after step 8 (submit): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
-            - 'after step 9 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
-            - 'after step 10 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
-            - 'after step 11 (submit): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
 ```
 
 ```yaml case
@@ -5879,10 +5870,6 @@ expectedFailures:
             - 'no error at "type=\"text\"'
             - "after step 3 (click): shows"
             - "after a save and reload"
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue=\"1\" type=\"boolean\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue=\"1\" type=\"boolean\"/>"'
-            - 'after step 4 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue=\"1\" type=\"boolean\"/>"'
-            - 'after step 5 (submit): unexpected info doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue=\"1\" type=\"boolean\"/>"'
 ```
 
 ```yaml case
@@ -8379,10 +8366,6 @@ expectedFailures:
             - "after step 3 (submit): renders mi1: correctness"
             - "after step 3 (submit): renders mi2: correctness"
             - "after step 4 (typeMath): renders mi1: correctness"
-            - "after the load: renders ans1: it draws a check-work button (unsubmitted)"
-            - "after the load: renders ans2: it draws a check-work button (unsubmitted)"
-            - "after step 3 (submit): renders ans1: it draws a check-work button (correct)"
-            - "after step 3 (submit): renders ans2: it draws a check-work button (incorrect)"
 ```
 
 ```yaml case
