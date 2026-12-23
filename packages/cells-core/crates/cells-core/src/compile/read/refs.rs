@@ -1419,16 +1419,36 @@ impl<'a> SourceReader<'a> {
                         if x != e {
                             steps.push(Step::Elem(x));
                         }
-                        prop = Some(RefProp::of(
-                            self.outlined(cur_t).elems[x.index()].component_type,
-                            sel,
-                        ));
+                        let x_ty = self.outlined(cur_t).elems[x.index()].component_type;
+                        // A list of texts: its entries, one cell each, live
+                        // or as submitted (#3668).
+                        let entry_seq = self
+                            .settled
+                            .entry_responses
+                            .contains_key(&(cur_t, x))
+                            .then(|| {
+                                let name = if record.1 {
+                                    "submittedEntries"
+                                } else {
+                                    "responseEntries"
+                                };
+                                x_ty.shape().sequence_position(name)
+                            })
+                            .flatten();
+                        // A text has no entries, and an entry's entry is
+                        // none: an error at the reference (NAMES-1.3).
+                        let textual = entry_seq.is_none() && self.response_is_text(ar, cur_t, e, x);
+                        if textual || d.part_indices(part).count() > 1 {
+                            return Err(Error::NotIndexable(display.to_string()));
+                        }
+                        let (sel, width) = match entry_seq {
+                            Some(s) => (PropSel::At(PropAt::Sequence(s)), 1),
+                            None => (sel, EntryIndex::IN_HANDLE),
+                        };
+                        prop = Some(RefProp::of(x_ty, sel));
                         for expr in d.part_indices(part) {
                             let index = self.plan_entry_index(ar, t, scope, expr, display)?;
-                            entries.push(EntryIndex {
-                                index,
-                                width: EntryIndex::IN_HANDLE,
-                            });
+                            entries.push(EntryIndex { index, width });
                         }
                         at = At::Elem(x);
                         break;
@@ -4123,6 +4143,39 @@ impl SourceReader<'_> {
                 .map_or_else(|| prop_of(e), Ok);
         }
         by_path().map_or_else(|| Err(none()), prop_of)
+    }
+
+    /// Whether response `x` of answer `e` of template `t` (the answer
+    /// itself for its own response) records a text: a text answer's own,
+    /// a text input's, or a value that is a text.
+    fn response_is_text(&self, ar: &Arenas, t: TemplateId, e: ElemId, x: ElemId) -> bool {
+        if x == e {
+            let node = self.outlined(t).elems[e.index()].node;
+            return node != NodeId::NONE && matches!(self.answer_is_text(t, e, node), Ok(true));
+        }
+        if let Some(&((hops, input), _)) = self
+            .settled
+            .answer_responses
+            .get(&(t, e))
+            .into_iter()
+            .flatten()
+            .find(|&&(_, r)| r == x)
+        {
+            let it = self.template_up(t, hops);
+            return matches!(
+                self.outlined(it).elems[input.index()]
+                    .component_type
+                    .response(),
+                Some(ResponseKind::Text(_))
+            );
+        }
+        self.settled
+            .value_responses
+            .get(&(t, e))
+            .into_iter()
+            .flatten()
+            .find(|&&(_, r)| r == x)
+            .is_some_and(|&(p, _)| self.ref_value_kind(ar, t, p) == Some(ValueKind::Text))
     }
 
     /// The text answer `e` of template `t` records of a choice input of

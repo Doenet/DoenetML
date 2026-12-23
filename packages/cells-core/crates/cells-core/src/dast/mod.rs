@@ -226,6 +226,10 @@ struct Rare {
     /// an external reference loaded (`copy="doenet:…"`, NAMES-1.6). Empty
     /// for a document of one source.
     source_docs: Vec<(NodeId, u32)>,
+    /// The attributes written empty that are read as not written
+    /// ([`Dast::hide_empty_values`]), each with its element, in node
+    /// order: each stands just past its element's attributes.
+    emptied: Vec<(NodeId, AttrId)>,
 }
 
 /// The document's part of a tree with sites: how many nodes and macro path
@@ -743,6 +747,53 @@ impl Dast {
     /// The elements another document gave, with its index, in node order.
     pub fn source_docs(&self) -> &[(NodeId, u32)] {
         self.rare.as_ref().map_or(&[], |r| &r.source_docs)
+    }
+
+    /// The attributes written empty that the core reads as not written,
+    /// each with its element (DIAGNOSTICS-2.8): no reader sees them, and
+    /// the lint warns at each.
+    pub fn emptied(&self) -> &[(NodeId, AttrId)] {
+        self.rare.as_ref().map_or(&[], |r| &r.emptied)
+    }
+
+    /// Whether attribute `a` is written empty: nothing, or text that is
+    /// only white space.
+    pub fn attr_is_blank(&self, a: AttrId) -> bool {
+        self.attr_children(a)
+            .iter()
+            .all(|&k| self.kind(k) == NodeKind::Text && self.str(k).trim().is_empty())
+    }
+
+    /// Takes each attribute written empty that `one_value` says takes one
+    /// value, by its element's tag and its name, out of what its element
+    /// writes (DIAGNOSTICS-2.8: read as not written, with a warning at it,
+    /// #3250): it moves past the element's attributes, the rest keeping
+    /// their order, and is listed in [`Dast::emptied`]. Run once, at load.
+    pub(crate) fn hide_empty_values(&mut self, one_value: impl Fn(&str, &str) -> bool) {
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) != NodeKind::Element || self.a_count[n.index()] == 0 {
+                continue;
+            }
+            let start = self.a_start[n.index()] as usize;
+            let mut count = self.a_count[n.index()] as usize;
+            let mut i = 0;
+            while i < count {
+                let a = AttrId::from_index(start + i);
+                if !(self.attr_is_blank(a) && one_value(self.str(n), self.attr_name(a))) {
+                    i += 1;
+                    continue;
+                }
+                let span = start + i..start + count;
+                self.attr_name[span.clone()].rotate_left(1);
+                self.attr_c_start[span.clone()].rotate_left(1);
+                self.attr_c_count[span].rotate_left(1);
+                count -= 1;
+                self.rare_mut()
+                    .emptied
+                    .push((n, AttrId::from_index(start + count)));
+            }
+            self.a_count[n.index()] = count as u32;
+        }
     }
 
     /// What few documents have, made on first write.
