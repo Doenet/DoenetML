@@ -235,7 +235,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let entries = ctx
             .reference_entries(p)
             .unwrap_or_else(|| vec![ListEntry::Ref(p)]);
-        let expr = crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?;
+        // A `<sequence>` takes no entries from a list input bound to it
+        // whole, though each entry takes a write where `fixed="false"`:
+        // typing snaps back, with no warning, as in the current core
+        // (INTERACTION-1.7).
+        let sequence = ctx.reference_type(p).ok().flatten() == Some(ComponentType::Sequence);
+        let expr = if sequence {
+            use crate::components::values::list::{Joined, joined_op};
+            let parts = entries.into_iter().map(Joined::Entry).collect();
+            joined_op(ctx, &mut wiring, parts)?
+        } else {
+            crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?
+        };
         planned(
             &mut wiring,
             min_width,

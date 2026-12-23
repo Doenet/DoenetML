@@ -3935,12 +3935,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "3, 2 [graph] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: 'fixed="false" on the sequence is ignored: the drag leaves the entry, (1, 4)'
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
