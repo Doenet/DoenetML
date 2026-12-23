@@ -937,3 +937,23 @@ fn a_copy_of_an_answer_holding_a_bare_when_loads() {
         );
     }
 }
+
+/// A copy of a section holding a repeat whose count is read through a
+/// reference follows its own count (#4645, COPIES-1.10): typing into the
+/// copy's input grows the copy's repeat alone, and the source's own input
+/// grows the source's alone.
+#[test]
+fn a_copy_of_a_section_holding_a_repeat_follows_its_own_count() {
+    let src = r#"<section name="sec1"><mathInput name="n" prefill="1"/><repeatForSequence valueName="v" length="$n" name="r"><math>$v</math></repeatForSequence></section><section name="sec3" copy="$sec1"/>"#;
+    let mut doc = load(src).unwrap();
+    no_errors(&doc);
+    assert_eq!(v(&doc, "sec1.r", "count"), 1.0);
+    assert_eq!(v(&doc, "sec3.r", "count"), 1.0);
+    type_into(&mut doc, "sec3.n", "2");
+    assert_eq!(v(&doc, "sec1.r", "count"), 1.0);
+    assert_eq!(v(&doc, "sec3.r", "count"), 2.0);
+    assert_eq!(v(&doc, "sec3.r[2].v", "value"), 2.0);
+    type_into(&mut doc, "sec1.n", "3");
+    assert_eq!(v(&doc, "sec1.r", "count"), 3.0);
+    assert_eq!(v(&doc, "sec3.r", "count"), 2.0);
+}

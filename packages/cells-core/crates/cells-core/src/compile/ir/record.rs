@@ -770,6 +770,14 @@ impl Reader<'_> {
                 tag: String::new(),
             });
         }
+        // A repeat rebuilt in a copy of a container that counts its own:
+        // its source's DoenetML, read where it sits (#4645).
+        if self.rebuilt_counts_its_own(t, e) {
+            let n_warnings = ar.warnings.len();
+            let record = self.parse_node_record(ar, t, scope, source, planned_as);
+            ar.warnings.truncate(n_warnings);
+            return record;
+        }
         if node == NodeId::NONE {
             let decls = planned_as.def().attributes;
             // The hidden `<number>` of an expression index (CORE-REQUESTS
@@ -822,6 +830,26 @@ impl Reader<'_> {
                 self.parse_children(ar, t, given_scope, kids, &planned_as.def().children, tag)?;
         }
         Ok(record)
+    }
+
+    /// Whether element `e` of template `t` is a repeat a copy of its
+    /// container rebuilt (COPIES-1.10), planned from its source's
+    /// DoenetML where it sits, so its count is its own (#4645): one
+    /// written plainly, not an extend or copy itself, whose count is read
+    /// through a reference, which may name what the copy holds.
+    pub(in crate::compile) fn rebuilt_counts_its_own(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let d = self.dast;
+        el.node == NodeId::NONE
+            && el.source != NodeId::NONE
+            && !el.cloned
+            && el.copy == CopyKind::Copy
+            && el.extend.is_some()
+            && matches!(el.body, Body::Repeat { .. })
+            && el.planned_as.def().machinery.is_none()
+            && d.kind(el.source) == NodeKind::Element
+            && d.extend_attr_count(el.source) == 0
+            && d.attrs(el.source).any(|a| self.attr_text(a).is_none())
     }
 
     /// The source node clone `e` is made from: its original's, followed
