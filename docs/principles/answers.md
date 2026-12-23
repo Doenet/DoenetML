@@ -628,6 +628,46 @@ expectedFailures:
 ```
 
 ```yaml case
+name: "with an entry of a list input as the response, the input's name is no field, as an index that names none is no entry"
+doenetML: |
+    <text name="t">a b</text><mathInput name="mi" list prefill="3"/>
+    <answer name="a"><considerAsResponses>$mi[1] <repeat for="$t" valueName="v" type="text">$v</repeat></considerAsResponses><award><when>true</when></award></answer>
+    <answer name="b"><considerAsResponses>$mi[1]</considerAsResponses><award><when>true</when></award></answer>
+    <p>$a.currentResponses.mi</p><p>$a.submittedResponses.mi</p><p>$b.currentResponses.mi</p><p name="p">$b.currentResponse</p>
+expect:
+    shows: "a b [3] [answer] [answer] ⟦e0101⟧ ⟦e0101⟧ ⟦e0101⟧ 3"
+    diagnostics: &entryNotField
+        - { level: error, marks: $a.currentResponses.mi, code: doenet-e0101 }
+        - { level: error, marks: $a.submittedResponses.mi, code: doenet-e0101 }
+        - { level: error, marks: $b.currentResponses.mi, code: doenet-e0101 }
+steps:
+    - { do: submit, name: a, expect: { diagnostics: *entryNotField } }
+expectedFailures:
+    js:
+        ref: "#4482"
+        reason: "the input's name reads nothing, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$a.currentResponses.mi"'
+            - 'after the load: no error at "$a.submittedResponses.mi"'
+            - 'after the load: no error at "$b.currentResponses.mi"'
+            - 'after step 1 (submit): no error at "$a.currentResponses.mi"'
+            - 'after step 1 (submit): no error at "$a.submittedResponses.mi"'
+            - 'after step 1 (submit): no error at "$b.currentResponses.mi"'
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming a list entry is refused, so each answer is an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$a.currentResponses.mi"'
+            - 'after the load: no error at "$a.submittedResponses.mi"'
+            - 'after the load: no error at "$b.currentResponses.mi"'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$mi[1]'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\"><considerAsResponses>$mi[1]'
+            - "after step 1 (submit): Error: the cells bridge has no renderer action _error."
+```
+
+```yaml case
 name: a list input is one field holding a list, with its entries
 doenetML: |
     <answer name="a"><mathInput name="mi" list/><award><when>true</when></award></answer>
@@ -3598,8 +3638,8 @@ steps:
     - { do: typeMath, name: a3, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">((1,2),(3,4))</answer>' }, { level: info, marks: '<answer name="a2"><award><math format="latex">\{1,2\}</math></award></answer>' }, { level: info, marks: '<answer name="a3"><award><math format="latex">\left(1,2\right)</math></award></answer>' }] } }
 expectedFailures:
     cells:
-        ref: "#3668"
-        reason: "a list entered in a plain input gets no info, and a LaTeX math is cells-bad-math"
+        ref: "#3668, #4484"
+        reason: "a list entered in a plain input gets no info (#3668), and a LaTeX math in an award is cells-bad-math (#4484)"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">'
@@ -3937,8 +3977,8 @@ steps:
               - { level: info, marks: '<answer name="a8">$c</answer>' }
 expectedFailures:
     cells:
-        ref: "#3668"
-        reason: "a LaTeX math is cells-bad-math, a copy in an award an empty award, a reference to a group has no default prop, and a list entered in a plain input gets no info"
+        ref: "#3668, #4484"
+        reason: "a LaTeX math in an award is cells-bad-math (#4484); a copy in an award an empty award, a reference to a group has no default prop, and a list entered in a plain input gets no info (#3668)"
         fails:
             - "after the load: cr shows"
             - 'no error at "<math format=\"latex\">\\{1,2\\}, 3</math>"'

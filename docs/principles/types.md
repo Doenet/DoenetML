@@ -130,6 +130,39 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: TYPES-2.2
+name: "a line response is a line, as a circle's center is a point: a line can be made from it, a text can't"
+doenetML: |
+    <graph><line name="l" through="(1,2) (3,4)"/><line name="m" through="(0,0) (1,1)"/></graph>
+    <answer name="a"><award><when>$l = $m</when></award></answer>
+    <p>[<text extend="$a.currentResponses.l"/>]</p><graph><line name="r" extend="$a.currentResponses.l"/></graph>
+expect:
+    shows: "[graph: line, line] [answer] [⟦e0065⟧] [graph: line]"
+    renders:
+        r: { points: [[1, 2], [3, 4]] }
+    diagnostics:
+        - { level: error, marks: <text extend="$a.currentResponses.l"/>, code: doenet-e0065 }
+expectedFailures:
+    js:
+        ref: "#4481"
+        reason: "the line response is typed as a text: the text is no error, the line e0065"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders r: it is drawn as a _error"
+            - 'after the load: no error at "<text extend=\"$a.currentResponses.l\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<line name=\"r\" extend=\"$a.currentResponses.l\"/>"'
+    cells:
+        ref: "#4166"
+        reason: "a bare reference to a line in a when has no default prop, so the answer is an error box and its field names nothing"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders r: it is not drawn"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>$l = $m</when>'
+            - 'after the load: unexpected error cells-no-default-prop at "<when>$l = $m</when>"'
+            - 'after the load: unexpected error doenet-e0101 at "<line name=\"r\" extend=\"$a.currentResponses.l\"/>"'
+```
+
+```yaml case
 name: a choice input whose choices are all maths has math values
 doenetML: <choiceInput name="c"><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput><point extend="$c.selectedValue"/>
 expect:
