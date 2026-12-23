@@ -1132,3 +1132,27 @@ fn hide_on_an_answer_extend_hides_it_alone() {
         .collect();
     assert_eq!(hidden, [false, true, false]);
 }
+
+/// An award holding a group of one collect of maths compares a list,
+/// and the input the answer makes takes one (#3668).
+#[test]
+fn an_award_of_a_group_of_a_collect_of_maths_is_a_list() {
+    let mut doc = load(
+        r#"<p name="p"><math>1</math><math>2</math></p><answer name="a"><award><group><group><collect componentType="math" from="$p"/></group></group></award></answer><p name="c">$a.creditAchieved</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let input = inputs(&doc, "a")[0];
+    let h = doc.parse_math_for(input, "1, 2").unwrap();
+    doc.act(input, "updateImmediateValue", &[h]);
+    doc.act(input, "updateValue", &[]);
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(doc.resolve_path("c").unwrap()), "1");
+}
