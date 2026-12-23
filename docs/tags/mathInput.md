@@ -1313,10 +1313,10 @@ name: an input's display settings pass to its value, which keeps every digit
 doenetML: |
     <mathInput name="b" displayDigits="3" prefill="2.4295639461593"/>
     <mathInput name="c" displaySmallAsZero prefill="sin(2x)"/>
-    <p name="p">$b|$b.value|<math extend="$b" displayDigits="5"/>|$c.immediateValue</p>
+    <p name="p">$b|$b.value|<math extend="$b" displayDigits="5"/>|$c.immediateValue|<math>$b</math></p>
 expect:
     showsOf:
-        - { name: p, shows: '2.43|2.43|2.4296|\sin(2 x)' }
+        - { name: p, shows: '2.43|2.43|2.4296|\sin(2 x)|2.43' }
     references:
         - { ref: $b, value: 2.4295639461593 }
 steps:
@@ -1325,7 +1325,7 @@ steps:
       value: "0.0000000000000004x"
       expect:
           showsOf:
-              - { name: p, shows: "2.43|2.43|2.4296|0 x" }
+              - { name: p, shows: "2.43|2.43|2.4296|0 x|2.43" }
           references:
               - { ref: $c, value: 0.0000000000000004x }
 ```

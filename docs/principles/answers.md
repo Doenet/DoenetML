@@ -3365,7 +3365,8 @@ blank (one of two inputs empty, `x + ＿`) earns credit only from a condition th
 
 **Related.** ANSWERS-1.1, VALUES-1.3.
 
-**Status.** Holds.
+**Status.** Known violation: #4338 (the cells core: an answer whose one response is a property with no
+value now earns credit).
 
 **Cases.**
 
@@ -3447,6 +3448,28 @@ steps:
       expect: { shows: "[answer] [answer] [answer] 1 1 0" }
 ```
 
+```yaml case
+name: an answer whose input is missing has one blank response, and earns no credit though its condition is true
+principle: [REFERENCES-1.1, ANSWERS-1.2]
+doenetML: |
+    <booleanInput name="show"/><conditionalContent name="cc"><case condition="$show"><mathInput prefill="x"/></case></conditionalContent><setup><number name="n">3</number></setup>
+    <answer name="a"><mathInput name="mi" extend="$cc"/><award><when>$n = 3</when></award></answer>
+    <p name="p">$a.submittedResponse $a.creditAchieved</p><p name="s">$a.numSubmittedResponses</p>
+expect: { diagnostics: &d [{ level: info, marks: '<mathInput name="mi" extend="$cc"/>' }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "＿ 0" }, { name: s, shows: "1" }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#4457"
+        reason: "an input made from a conditionalContent is refused, so the answer has no response and earns credit"
+        fails:
+            - 'after the load: no info at "<mathInput name=\"mi\" extend=\"$cc\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<mathInput name=\"mi\"'
+            - "after step 1 (submit): p shows"
+            - 'after step 1 (submit): no info at "<mathInput name=\"mi\" extend=\"$cc\"/>"'
+            - 'after step 1 (submit): unexpected error doenet-e0065 at "<mathInput name=\"mi\"'
+```
+
 ### ANSWERS-2.1: with no inputs, its responses are the references inside its awards
 
 **Rule.** An answer with no input of its own records, as its responses, the references in its
@@ -3463,7 +3486,9 @@ award made by `copy`, on one reached through an `extend` of what holds it, and t
 
 **Related.** ANSWERS-1.2, ANSWERS-1.3.
 
-**Status.** Holds.
+**Status.** Known violations: #4454 (the JavaScript core counts one response, not two, in a repeat's
+first iteration), #4338 (the cells core doesn't record a reference to something other than an input,
+such as a repeat's item or a property, as a response).
 
 **Cases.**
 
@@ -4029,6 +4054,42 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$t.'
+```
+
+```yaml case
+name: with no input, a math, a text and a boolean input read in one award are three responses, each recorded as what it is
+principle: [TYPES-2.2, ANSWERS-1.2]
+doenetML: |
+    <mathInput name="mi"/><textInput name="ti"/><booleanInput name="bi"/>
+    <answer name="a"><award><when>$mi = x and $ti = hello and $bi</when></award></answer>
+    <p name="p">$a.submittedResponses.mi|$a.submittedResponses.ti|<boolean extend="$a.submittedResponses.bi"/>|$a.creditAchieved</p><p name="n">$a.numResponses</p>
+expect: { showsOf: [{ name: p, shows: "＿|＿|false|0" }, { name: n, shows: "3" }] }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: typeText, name: ti, value: hello, expect: {} }
+    - { do: setBoolean, name: bi, value: true, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "x|hello|true|1" }, { name: n, shows: "3" }] } }
+    - { do: typeText, name: ti, value: bye, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "x|bye|true|0" }, { name: n, shows: "3" }] } }
+expectedFailures:
+    cells:
+        ref: "#3743"
+        reason: "a text response missing before a submission shows nothing"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: an answer in a repeat records the item its award reads
+principle: REPEATS-1.1
+doenetML: |
+    <setup><list name="l" type="number">1 2</list></setup>
+    <repeat for="$l" valueName="v" name="r"><answer name="a"><award><when>$v = 1</when></award></answer></repeat>
+    <p name="p">$r[1].a.submittedResponse $r[1].a.creditAchieved|$r[2].a.submittedResponse $r[2].a.creditAchieved</p>
+expect: {}
+steps:
+    - { do: submit, name: "r[1].a", expect: {} }
+    - { do: submit, name: "r[2].a", expect: { showsOf: [{ name: p, shows: "1 1|2 0" }] } }
 ```
 
 ### ANSWERS-2.2: an award or a choice can only be copied
