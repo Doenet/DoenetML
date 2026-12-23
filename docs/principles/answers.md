@@ -236,8 +236,9 @@ TYPES-2.2.
 and the fields of an extended or copied answer with content of its own name nothing), #4330 (the
 JavaScript core: before the first submission, the record of one response shows nothing, and a
 boolean response `false`), #4383 (the JavaScript core: an input named also by
-`referencesAreResponses` counts twice), #4482 (the JavaScript core: an input's name is no error when
-the response is its entry), #2991 (the cells core: no `numResponses`). Open: #3192.
+`referencesAreResponses`, or read twice by the awards, counts twice), #4482 (the JavaScript core: an
+input's name is no error when the response is its entry), #2991 (the cells core: no `numResponses`).
+Open: #3192.
 `numResponses`, a boolean response before a submission, and an input as one response: decided on
 #3250.
 
@@ -888,6 +889,74 @@ expectedFailures:
         fails:
             - "after step 4 (typeMath): shows"
             - "after step 5 (reload): shows"
+```
+
+```yaml case
+name: a math made from the one response, however it is reached, is a blank until a value is submitted, and again after a blank submission
+principle: VALUES-2.5
+doenetML: |
+    <answer name="a"><mathInput name="mi"/>1</answer>
+    <p name="s"><math>$a.submittedResponse</math>|<math name="m" extend="$a.submittedResponse"/>|<math>$a.submittedResponses.mi</math>|<math>$a.currentResponse</math></p>
+    <p name="i"><isBlank>$a.submittedResponse</isBlank>|<isBlank>$a.submittedResponses.mi</isBlank>|<isBlank>$a.currentResponse</isBlank></p>
+    <p name="b"><math>$a</math>|<isBlank>$a</isBlank>|<boolean>$m = $m</boolean></p>
+expect: { showsOf: [{ name: s, shows: "＿|＿|＿|＿" }, { name: i, shows: "true|true|true" }, { name: b, shows: "＿|true|false" }] }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: s, shows: "＿|＿|＿|1" }, { name: i, shows: "true|true|false" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: s, shows: "1|1|1|1" }, { name: i, shows: "false|false|false" }, { name: b, shows: "1|false|true" }] } }
+    - { do: typeMath, name: mi, value: "", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: s, shows: "＿|＿|＿|＿" }, { name: i, shows: "true|true|true" }, { name: b, shows: "＿|true|false" }] } }
+```
+
+```yaml case
+name: modules given an answer's response compare it as a blank until it is submitted, after a blank submission, and through a reload
+principle: [VALUES-1.3, module.attributes, SAVING-2.1]
+doenetML: |
+    <setup><module name="door">
+      <moduleAttributes><number name="num">1</number><number name="chosen"/></moduleAttributes>
+      <boolean name="sel">$num = $chosen</boolean>
+      <p name="p"><boolean>not $sel</boolean></p><p name="mark" hide="not $sel">chosen</p>
+    </module></setup>
+    <answer name="a"><mathInput name="mi"/>1</answer>
+    <div name="d"><module name="d1" copy="$door" num="1" chosen="$a"/><module name="d2" copy="$door" num="2" chosen="$a"/></div>
+expect: { showsOf: [{ name: d, shows: "false true false true" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
+    - { do: typeMath, name: mi, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: d, shows: "false true true false chosen" }] } }
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: d, shows: "false true true false chosen" }] } }
+    - { do: reload, expect: { showsOf: [{ name: d, shows: "false true true false chosen" }] } }
+    - { do: typeMath, name: mi, value: "", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
+    - { do: typeMath, name: mi, value: "1", expect: {} }
+    - { do: reload, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
+```
+
+```yaml case
+name: an input the awards read twice is one response, in one award or in two
+principle: [ANSWERS-2.1]
+doenetML: |
+    <mathInput name="mi"/><answer name="a"><award><when>$mi = 1</when></award><award credit="0.5"><when>$mi = 2</when></award></answer><answer name="b"><award><when>$mi = 1 or $mi = 2</when></award></answer>
+    <p name="p">$a.submittedResponse $a.creditAchieved $b.submittedResponse $b.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "＿ 0 ＿ 0" }] }
+steps:
+    - { do: typeMath, name: mi, value: "2", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "2 0.5 2 1" }] } }
+expectedFailures:
+    js:
+        ref: "#4383"
+        reason: "the input is two responses, so `submittedResponse` names nothing"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after the load: unexpected error doenet-e0102 at "$b.submittedResponse"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0102 at "$b.submittedResponse"'
+            - 'after step 2 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after step 2 (submit): unexpected error doenet-e0102 at "$b.submittedResponse"'
+            - "after step 3 (submit): p shows"
+            - 'after step 3 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after step 3 (submit): unexpected error doenet-e0102 at "$b.submittedResponse"'
 ```
 
 ### ANSWERS-1.3: an answer's type comes from its input
@@ -4090,8 +4159,11 @@ blank (one of two inputs empty, `x + ＿`) earns credit only from a condition th
 
 **Related.** ANSWERS-1.1, VALUES-1.3.
 
-**Status.** Known violation: #4338 (the cells core: an answer whose one response is a property with no
-value now earns credit).
+**Status.** Known violations: #4489 (the cells core credits an answer with nothing entered when its
+condition reads a boolean outside it), #4338 (and an answer whose one response is a property with no
+value now), #3509 (the JavaScript core gives no warning at a math that doesn't parse), #4606 (and
+credits an answer with nothing entered whose condition has a math input alone under `not` or beside
+`or`), #3210 (and marks the whole `<when>` in a type-mix warning, not the reference).
 
 **Cases.**
 
@@ -4174,6 +4246,125 @@ steps:
 ```
 
 ```yaml case
+name: an answer whose correct text is empty credits an empty text input only with matchBlanks
+doenetML: |
+    <answer name="a"><textInput name="ta"/><award><text></text></award></answer>
+    <answer name="b" matchBlanks><textInput name="tb"/><award><text></text></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 1" }] } }
+    - { do: typeText, name: tb, value: hi, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 0" }] } }
+expectedFailures:
+    cells:
+        ref: "#4488"
+        reason: "an award holding an empty text is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\"'
+            - "after step 1 (submit): Error"
+```
+
+```yaml case
+name: nothing entered earns no credit from a condition written with not or in a boolean elsewhere, and a response partly blank earns it
+doenetML: |
+    <setup><boolean name="b">$m2 != 1</boolean></setup>
+    <answer name="n"><mathInput name="m1"/><award><when>not ($m1 = 1)</when></award></answer>
+    <answer name="e"><mathInput name="m2"/><award><when>$b</when></award></answer>
+    <p name="p">$n.creditAchieved $e.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: submit, name: n, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "0 0" }] } }
+    - { do: typeMath, name: m1, value: "(1,)", expect: {} }
+    - { do: typeMath, name: m2, value: "(1,)", expect: {} }
+    - { do: submit, name: n, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#4489"
+        reason: "with nothing entered, a condition read from a boolean outside the answer earns credit"
+        fails:
+            - "after step 2 (submit): p shows"
+```
+
+```yaml case
+name: with nothing entered, an award of credit 0 whose condition is true gives its feedback
+principle: feedback.award-feedback
+doenetML: |
+    <answer name="a"><mathInput name="mi"/>
+      <award name="right"><when>$mi = 2</when></award>
+      <award name="empty" credit="0" feedbackText="Enter something."><when>isblank($mi)</when></award></answer>
+    <div name="f">$a.feedbacks</div>
+    <p name="p">$a.creditAchieved $empty $right</p>
+expect: { showsOf: [{ name: p, shows: "0 false false" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: f, shows: "Enter something." }, { name: p, shows: "0 true false" }] } }
+    - { do: typeMath, name: mi, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 false true" }] } }
+```
+
+```yaml case
+name: with one of two inputs filled an award credits as its condition says, and a blank it compares with takes nothing away
+doenetML: |
+    <setup><math name="u">@</math></setup>
+    <answer name="a"><mathInput name="a1"/><mathInput name="a2"/><award><when>$a1 != 5</when></award></answer>
+    <answer name="b" matchPartial><mathInput name="b1"/><mathInput name="b2"/><award><when>$b1 = 1 and $b2 = 2</when></award></answer>
+    <answer name="c"><mathInput name="c1"/><award><when>$c1 = 2 or $c1 = $u</when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+    <p name="q"><boolean>$c1 = 2 or $c1 = $u</boolean></p>
+expect: { showsOf: [{ name: p, shows: "0 0 0" }, { name: q, shows: "false" }], diagnostics: [{ level: warning, marks: <math name="u">@</math> }] }
+steps:
+    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: <math name="u">@</math> }] } }
+    - { do: submit, name: b, expect: { diagnostics: [{ level: warning, marks: <math name="u">@</math> }] } }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0 0 0" }], diagnostics: [{ level: warning, marks: <math name="u">@</math> }] } }
+    - { do: typeMath, name: a2, value: "3", expect: { diagnostics: [{ level: warning, marks: <math name="u">@</math> }] } }
+    - { do: typeMath, name: b1, value: "1", expect: { diagnostics: [{ level: warning, marks: <math name="u">@</math> }] } }
+    - { do: typeMath, name: c1, value: "2", expect: { showsOf: [{ name: q, shows: "true" }], diagnostics: [{ level: warning, marks: <math name="u">@</math> }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: <math name="u">@</math> }] } }
+    - { do: submit, name: b, expect: { diagnostics: [{ level: warning, marks: <math name="u">@</math> }] } }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 0.5 1" }], diagnostics: [{ level: warning, marks: <math name="u">@</math> }] } }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning at a math written that doesn't parse"
+        fails:
+            - 'after the load: no warning at "<math name=\"u\">@</math>"'
+            - 'after step 1 (submit): no warning at "<math name=\"u\">@</math>"'
+            - 'after step 2 (submit): no warning at "<math name=\"u\">@</math>"'
+            - 'after step 3 (submit): no warning at "<math name=\"u\">@</math>"'
+            - 'after step 4 (typeMath): no warning at "<math name=\"u\">@</math>"'
+            - 'after step 5 (typeMath): no warning at "<math name=\"u\">@</math>"'
+            - 'after step 6 (typeMath): no warning at "<math name=\"u\">@</math>"'
+            - 'after step 7 (submit): no warning at "<math name=\"u\">@</math>"'
+            - 'after step 8 (submit): no warning at "<math name=\"u\">@</math>"'
+            - 'after step 9 (submit): no warning at "<math name=\"u\">@</math>"'
+```
+
+```yaml case
+name: an award that is a blank, or whose condition is one, earns no credit from a response, until it has a value
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="mi"/><setup><math name="m">$mi</math></setup><answer name="c"><booleanInput name="bi"/>true</answer>
+    <answer name="a"><mathInput name="ai"/><award>$m</award></answer><answer name="b"><mathInput name="bb"/><award><when>$c.submittedResponse</when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: typeMath, name: ai, value: "1", expect: {} }
+    - { do: typeMath, name: bb, value: "1", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 0" }] } }
+    - { do: typeMath, name: mi, value: "1", expect: {} }
+    - { do: setBoolean, name: bi, value: true, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
+```
+
+```yaml case
 name: an answer whose input is missing has one blank response, and earns no credit though its condition is true
 principle: [REFERENCES-1.1, ANSWERS-1.2]
 doenetML: |
@@ -4195,10 +4386,50 @@ expectedFailures:
             - 'after step 1 (submit): unexpected error doenet-e0065 at "<mathInput name=\"mi\"'
 ```
 
+```yaml case
+name: with no input of its own, an answer with nothing entered earns no credit from a condition of the input alone, under not or beside true
+principle: [ANSWERS-2.1, VALUES-1.4]
+doenetML: |
+    <mathInput name="mi"/><answer name="a"><award><when>not $mi</when></award></answer><answer name="b"><award><when>$mi or true</when></award></answer><answer name="c"><award><when>$mi != 1</when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0" }], diagnostics: [{ level: warning, marks: $mi }, { level: warning, marks: $mi }] }
+steps:
+    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: $mi }, { level: warning, marks: $mi }] } }
+    - { do: submit, name: b, expect: { diagnostics: [{ level: warning, marks: $mi }, { level: warning, marks: $mi }] } }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0 0 0" }], diagnostics: [{ level: warning, marks: $mi }, { level: warning, marks: $mi }] } }
+expectedFailures:
+    js:
+        ref: "#4606, #3210"
+        reason: "an input that is a whole operand of not or or is no response, so the answer earns credit, and the warning is at the whole condition"
+        fails:
+            - 'after the load: no warning at "$mi"'
+            - 'after the load: unexpected warning doenet-w0203 at "<when>not $mi</when>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
+            - 'after step 1 (submit): no warning at "$mi"'
+            - 'after step 1 (submit): unexpected warning doenet-w0203 at "<when>not $mi</when>"'
+            - 'after step 1 (submit): unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
+            - 'after step 2 (submit): no warning at "$mi"'
+            - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>not $mi</when>"'
+            - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
+            - "after step 3 (submit): p shows"
+            - 'after step 3 (submit): no warning at "$mi"'
+            - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>not $mi</when>"'
+            - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
+    cells:
+        ref: "#4609"
+        reason: "no warning at a math that is an operand of a condition in a when"
+        fails:
+            - 'after the load: no warning at "$mi"'
+            - 'after step 1 (submit): no warning at "$mi"'
+            - 'after step 2 (submit): no warning at "$mi"'
+            - 'after step 3 (submit): no warning at "$mi"'
+```
+
 ### ANSWERS-2.1: with no inputs, its responses are the references inside its awards
 
 **Rule.** An answer with no input of its own records, as its responses, the references in its
-awards. `<considerAsResponses>` and `referencesAreResponses` select them explicitly; with
+awards. A component they read more than once, in one award or in several, is one response, as an
+input is (ANSWERS-1.2). `<considerAsResponses>` and `referencesAreResponses` select them explicitly; with
 `referencesAreResponses`, only those named are responses. `referencesAreResponses` holds on an
 award made by `copy`, on one reached through an `extend` of what holds it, and through a path
 (`$g.gp.x`) and the math of a `<select>`, from load and after an update.
@@ -4211,9 +4442,10 @@ award made by `copy`, on one reached through an `extend` of what holds it, and t
 
 **Related.** ANSWERS-1.2, ANSWERS-1.3.
 
-**Status.** Known violations: #4454 (the JavaScript core counts one response, not two, in a repeat's
-first iteration), #4338 (the cells core doesn't record a reference to something other than an input,
-such as a repeat's item or a property, as a response).
+**Status.** Known violations: #4383 (the JavaScript core: a component the awards read twice, or
+`<considerAsResponses>` names twice, is two responses), #4454 (and in a repeat's first iteration it
+counts one response, not two), #4338 (the cells core doesn't record a reference to something other
+than an input, such as a repeat's item or a property, as a response).
 
 **Cases.**
 
@@ -4874,6 +5106,33 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a math the awards read twice is one response, in one award or in two
+doenetML: |
+    <mathInput name="mi"/><math name="m">$mi+1</math><answer name="a"><award><when>$m = 1+1</when></award><award credit="0.5"><when>$m = 2+1</when></award></answer><answer name="b"><award><when>$m = 1+1 or $m = 2+1</when></award></answer>
+    <p name="p">$a.submittedResponse|$a.creditAchieved|$b.submittedResponse|$b.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "＿|0|＿|0" }] }
+steps:
+    - { do: typeMath, name: mi, value: "2", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "2+1|0.5|2+1|1" }] } }
+expectedFailures:
+    js:
+        ref: "#4383"
+        reason: "the math is two responses, so `submittedResponse` names nothing"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after the load: unexpected error doenet-e0102 at "$b.submittedResponse"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0102 at "$b.submittedResponse"'
+            - 'after step 2 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after step 2 (submit): unexpected error doenet-e0102 at "$b.submittedResponse"'
+            - "after step 3 (submit): p shows"
+            - 'after step 3 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after step 3 (submit): unexpected error doenet-e0102 at "$b.submittedResponse"'
+```
+
+```yaml case
 name: with no input, a math, a text and a boolean input read in one award are three responses, each recorded as what it is
 principle: [TYPES-2.2, ANSWERS-1.2]
 doenetML: |
@@ -4907,6 +5166,26 @@ expect: {}
 steps:
     - { do: submit, name: "r[1].a", expect: {} }
     - { do: submit, name: "r[2].a", expect: { showsOf: [{ name: p, shows: "1 1|2 0" }] } }
+```
+
+```yaml case
+name: a number `<considerAsResponses>` names twice is one response
+principle: ANSWERS-1.2
+doenetML: |
+    <number name="n">3</number><answer name="a"><considerAsResponses>$n $n</considerAsResponses><award><when>$n = 3</when></award></answer>
+    <p name="p">$a.submittedResponse|$a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "＿|0" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "3|1" }] } }
+expectedFailures:
+    js:
+        ref: "#4383"
+        reason: "the number is two responses, so `submittedResponse` names nothing"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - "after step 1 (submit): p shows"
+            - 'after step 1 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
 ```
 
 ### ANSWERS-2.2: an award or a choice can only be copied

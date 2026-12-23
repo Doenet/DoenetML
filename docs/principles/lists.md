@@ -1789,8 +1789,13 @@ name or property after a collection free for the collection's own.
 | `<tally name="t">1 3 1</tally><p>$t.categories</p>`                                                             | shows `2, 1 1, 3`                                                                                 |
 | `<list name="l"><point name="P">(1,2)</point><point>(3,4)</point></list><p>$l.P.x</p>`                          | shows `(1, 2), (3, 4) 1`                                                                          |
 
-**Exceptions.** A target of an action is named the same way: ACTIONS-1.4. A one-shown thing
-reaches what it shows: CHOICES-1.8.
+**Exceptions.**
+
+- A list a property makes (`$P.xs`) has no `hide`, `fixed` or `disabled` of its own: asking for one
+  names nothing, an error at the reference that suggests the component's (`$P.hide`). A `<list>`
+  made from it (`<list extend="$P.xs"/>`) has its own, as any tag does.
+- A target of an action is named the same way: ACTIONS-1.4.
+- A one-shown thing reaches what it shows: CHOICES-1.8.
 
 **Related.** LISTS-1.3, LISTS-2.4, NAMES-1.3, NAMES-1.4, DIAGNOSTICS-2.7.
 
@@ -2439,6 +2444,26 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a list a property makes has no hide, fixed or disabled of its own
+principle: [PROPERTIES-1.1]
+doenetML: |
+    <graph><point name="P" hide>(1,2)</point></graph><p>$P.xs.hide</p><p>$P.xs.fixed</p><p>$P.xs.disabled</p>
+expect:
+    diagnostics: [{ level: error, marks: $P.xs.hide }, { level: error, marks: $P.xs.fixed }, { level: error, marks: $P.xs.disabled }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "each is a warning, not an error, and shows a blank"
+        fails:
+            - 'after the load: no error at "$P.xs.hide"'
+            - 'after the load: no error at "$P.xs.fixed"'
+            - 'after the load: no error at "$P.xs.disabled"'
+            - 'after the load: unexpected warning doenet-w0200 at "$P.xs.hide"'
+            - 'after the load: unexpected warning doenet-w0200 at "$P.xs.fixed"'
+            - 'after the load: unexpected warning doenet-w0200 at "$P.xs.disabled"'
+```
+
+```yaml case
 name: an entry's text is the entry's
 doenetML: <list name="bl" type="boolean">true true false</list><p><text>$bl</text>|$bl[3].text</p>
 expect: { shows: "true, true, false true, true, false|false" }
@@ -2805,7 +2830,6 @@ expectedFailures:
             - 'after the load: no error at "$s[1].bogus"'
             - 'after the load: unexpected warning doenet-w0104 at "$s[1].bogus"'
 ```
-
 ```yaml case
 name: a name after a property that is a list is an error, on a line, a polygon, a point, a point in a repeat and a collected one
 doenetML: |
@@ -6643,6 +6667,26 @@ steps:
 ```
 
 ```yaml case
+name: a point with a label and a style, named by an index in another list of points, is read there as the point
+doenetML: |
+    <setup><list type="point" name="pts"><point styleNumber="3"><label>A</label>(1,2)</point> (3,4)</list><list type="point" name="pl">(0,0) $pts[$i]</list></setup><mathInput name="i" prefill="1"/><p>$pts[$i]|$pl|$pl[2].coords</p>
+expect: { shows: "[1] (1,2)|(0,0), (1,2)|(1,2)" }
+steps:
+    - { do: typeMath, name: i, value: "2", expect: { shows: "[2] (3,4)|(0,0), (3,4)|(3,4)" } }
+expectedFailures:
+    cells:
+        ref: "#4568, #3949"
+        reason: "a bare reference to an entry of a list of points at an index from an input is refused; and the info at an index from an input, decided at compile and kept (#3949)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "$pts[$i]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$pts[$i]"'
+            - 'after the load: unexpected info doenet-i0054 at "$pts[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$pts[$i]"'
+```
+
+```yaml case
 name: a sorted or shuffled point has its source's fixed
 doenetML: <p><sort name="s"><point fixed>(3,4)</point><point>(1,2)</point></sort> <shuffle name="h"><point fixed>(3,4)</point></shuffle></p><p>$s[1].fixed $s[2].fixed $h[1].fixed</p>
 expect: { shows: "(1, 2), (3, 4) (3, 4) false true true" }
@@ -6675,7 +6719,6 @@ expectedFailures:
             - "after step 1 (typeMath): pi shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math name=\"m\" copy=\"$l[1]\"/>"'
 ```
-
 ### LISTS-2.6: a list entry is a target as the component it came from is
 
 **Rule.** A list entry such as `$l[2]` stands for the component it came from as a target too: of
