@@ -24,4 +24,47 @@ spec! {
         expect { "v.size" = "full", "v.width" = 850 }
         diagnostics["cells-bad-size"]
     }
+
+    // #3002, CORE-REQUESTS row 66: what its player reports, as the current
+    // core's Video.js keeps it.
+    case "a video starts initializing, at 0, with nothing watched" {
+        doenet r#"<video name="v" youtube="tJ4ypc5L6uU"><shortDescription>v</shortDescription></video>"#;
+        expect {
+            "v.state" = "initializing",
+            "v.time" = 0,
+            "v.secondsWatched" = 0,
+            "v.fractionWatched" = 0,
+        }
+    }
+
+    case "segments watched merge, and a fraction within the player's error is 1" {
+        doenet r#"<video name="v" youtube="tJ4ypc5L6uU"><shortDescription>v</shortDescription></video>"#;
+        act("v", "recordVideoReady", [100])
+        expect { "v.state" = "stopped", "v.duration" = 100, "v.fractionWatched" = 0 }
+        act("v", "recordVideoStarted", [0, 100])
+        expect { "v.state" = "playing" }
+        act("v", "recordVideoWatched", [0.5, 30, 100])
+        expect { "v.secondsWatched" = 30, "v.fractionWatched" = 0.3 }
+        act("v", "recordVideoWatched", [50, 60, 100])
+        expect { "v.secondsWatched" = 40, "v.fractionWatched" = 0.4 }
+        // Within a second of the first: merged with it, not counted twice.
+        act("v", "recordVideoWatched", [30.5, 50.5, 100])
+        expect { "v.secondsWatched" = 60 }
+        // Its end within 2 seconds of the duration is the end.
+        act("v", "recordVideoWatched", [59, 98.5, 100])
+        expect { "v.secondsWatched" = 100, "v.fractionWatched" = 1 }
+        act("v", "recordVideoPaused", [98.5, 100])
+        expect { "v.state" = "stopped" }
+    }
+
+    case "a duration reported as 0 keeps the one known, and a new source clears what was watched" {
+        doenet r#"<video name="v" youtube="tJ4ypc5L6uU"><shortDescription>v</shortDescription></video>"#;
+        act("v", "recordVideoReady", [200])
+        act("v", "recordVideoWatched", [0, 50, 0])
+        expect { "v.duration" = 200, "v.secondsWatched" = 50, "v.fractionWatched" = 0.25 }
+        act("v", "setTime", [42])
+        expect { "v.time" = 42 }
+        act("v", "recordVideoSourceChanged")
+        expect { "v.time" = 0, "v.secondsWatched" = 0, "v.fractionWatched" = 0 }
+    }
 }

@@ -591,6 +591,14 @@ impl ComponentType {
                 ("width", Is(Number)),
                 ("youtube", Is(Text)),
                 ("source", Is(Text)),
+                // What its player reports (#3002).
+                ("stateCode", Is(Integer)),
+                ("state", Is(Text)),
+                ("time", Is(Number)),
+                ("duration", Is(Number)),
+                ("secondsWatched", Is(Number)),
+                ("fractionWatched", Is(Number)),
+                ("segments", ListOf(Number)),
             ],
 
             Graph => &[
