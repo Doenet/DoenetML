@@ -88,6 +88,15 @@ spec! {
         expect { "P.y" = 2.9 }
     }
 
+    // A coordinate that is a math list's entry is the number that entry
+    // is, not its handle (#3818); a drag writes the entry.
+    case "a coordinate read from a math list's entry is its number" {
+        doenet r#"<list name="l">1 4 5</list><graph><point name="P">($l[2], $l[3])</point><point name="Q" x="$l[2]" y="2"/></graph>"#;
+        expect { "P.x" = 4, "P.y" = 5, "Q.x" = 4 }
+        request { "P.x" = 6, "P.y" = 5 }
+        expect { "P.x" = 6, "Q.x" = 6 }
+    }
+
     // A constraint in a case applies while its case is shown (ADR 0135).
     case "a constraint in a case applies while its case is shown" {
         doenet r#"<graph><point name="P">(1.2,2.9)<conditionalContent><case condition="$b"><constrainToGrid/></case></conditionalContent></point></graph>
