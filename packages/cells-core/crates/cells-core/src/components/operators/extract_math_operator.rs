@@ -22,6 +22,10 @@ component! {
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         ..anchor
     }
+    alternate_names {
+        // `$t.text` is its value, as a `<text>`'s.
+        text: value,
+    }
     children: Value,
     planner: Plan(plan),
 }

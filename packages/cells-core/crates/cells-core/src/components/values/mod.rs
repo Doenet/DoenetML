@@ -958,6 +958,7 @@ pub(crate) mod clamp_number {
         /// through the bounds' projections to the unclamped number.
         tags: ["clampNumber"],
         flags: [copyable],
+        value: Number,
         default_prop: value,
         props {
             unclamped: children,

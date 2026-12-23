@@ -1013,8 +1013,20 @@ impl<'a> Outlining<'a> {
                 }
             }
             // What a `<considerAsResponses>` names its answer reads (ADR
-            // 0098); it holds no component.
-            _ if component_type.plays(Role::ConsiderAsResponses) => {}
+            // 0098); a component written in it is one, a response of its
+            // value (#3680), shown nowhere.
+            _ if component_type.plays(Role::ConsiderAsResponses) => {
+                let elements: Vec<NodeId> = d
+                    .children(el)
+                    .iter()
+                    .copied()
+                    .filter(|&n| d.kind(n) == NodeKind::Element)
+                    .collect();
+                if !elements.is_empty() {
+                    let kids = self.add_children(t, Some(e), child_scope, &elements, false);
+                    self.outlined_mut(t).elems[e.index()].children = kids;
+                }
+            }
             // A list's element children are components of it, each read
             // as a reference to it is (ADR 0041), beside its presentational
             // ones; its text and `$ref`s are pieces its record holds.

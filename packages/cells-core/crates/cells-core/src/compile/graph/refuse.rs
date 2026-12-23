@@ -150,6 +150,18 @@ impl Graph for Cells<'_> {
         )
     }
 
+    fn first_wins(&self, node: GraphNode) -> bool {
+        matches!(
+            &self.g.defs[node.index()],
+            Def::Op(op) if matches!(
+                **op,
+                GraphOp::Spec(OpSpec::Sym(
+                    crate::program::SymKind::Tuple { .. } | crate::program::SymKind::ListOf { .. }
+                ))
+            )
+        )
+    }
+
     fn held_always(&self, cell: GraphNode) -> bool {
         self.d
             .flags(cell)

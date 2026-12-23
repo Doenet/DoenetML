@@ -54,4 +54,13 @@ spec! {
             "d.value" = 1524000000,
         }
     }
+
+    // A round shows what it rounds to: 14 digits by default, not a
+    // value's 3, and never its child's display settings, as the current
+    // core's.
+    case "a round shows what it rounds to" {
+        doenet r#"<number name="n" displayDigits="2">1.23456</number>
+                  <text name="t"><round numDecimals="3">3.14159</round> <round numDecimals="4">$n</round></text>"#;
+        expect { "t.value" = "3.142 1.2346" }
+    }
 }
