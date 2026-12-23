@@ -1,9 +1,4 @@
 {
-    "reference/searchSorted.mdx#90fdc2f97d": {
-        "ref": "#3005",
-        "reason": "one target only: target=\"New York\" gives one place",
-        "fails": ["after the load: shows"]
-    },
     "reference/searchSorted.mdx#aa9a97cdf9": {
         "ref": "#4179",
         "reason": "no warning when the values out of order come from a referenced list",
