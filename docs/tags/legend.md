@@ -290,7 +290,7 @@ expectedFailures:
         fails:
             - "after the load: renders lg2: entry 2: swatch"
             - "after the load: renders lg2: entry 2: its swatch is a line, whose style has no filled"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg2\" displayClosedSwatches'
+            - 'after the load: unexpected error cells-unsupported-attribute at "displayClosedSwatches"'
 ```
 
 ### legend.for-object: a label with `forObject` is for that object
@@ -379,7 +379,8 @@ expectedFailures:
             - "after the load: renders lg: position"
             - "after the load: renders lg: boxed"
             - "after the load: $lg.position is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"lowerLeft\" boxed>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "position=\"lowerLeft\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "boxed"'
 ```
 
 ```yaml case
@@ -407,9 +408,9 @@ expectedFailures:
         reason: "position is refused, with an error box"
         fails:
             - "after the load: renders lg: position"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
             - "after step 1 (typeText): renders lg: position"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "position=\"$ti\""'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "position=\"$ti\""'
 ```
 
 ```yaml case
@@ -441,8 +442,6 @@ expectedFailures:
         reason: "position is refused, with an error box at the whole legend"
         fails:
             - "after the load: $lg.position is"
-            - 'after the load: no error at "position=\"middle\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"middle\"><label>a</label></legend>"'
 ```
 
 ## What a legend holds
@@ -468,12 +467,6 @@ expect:
                 - { label: a }
     diagnostics:
         - { level: warning, marks: '<legend name="lg">text<point>(1,2)</point><label>a</label></legend>' }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<legend name=\"lg\">text'
 ```
 
 ### legend.outside-graph: a legend outside a graph isn't drawn, with a warning
@@ -490,12 +483,6 @@ expect:
     shows: "a"
     diagnostics:
         - { level: warning, marks: "<legend><label>b</label></legend>" }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<legend><label>b</label></legend>"'
 ```
 
 ## Open items

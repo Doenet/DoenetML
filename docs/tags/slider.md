@@ -226,11 +226,6 @@ expectedFailures:
         reason: "no error"
         fails:
             - 'after the load: no error at "initialValue=\"x\""'
-    cells:
-        ref: "#3075"
-        reason: "an error at the whole slider, which is not made"
-        fails:
-            - "after the load: renders s: it is"
 ```
 
 ```yaml case

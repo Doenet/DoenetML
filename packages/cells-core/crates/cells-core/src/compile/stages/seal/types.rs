@@ -190,6 +190,50 @@ impl Seal<'_> {
                     }
                 }
             }
+            // A port that only aliases, through a loop of references with
+            // no value anywhere on it (`<text name="t">$t</text>`), holds
+            // no value of a type: the cycle is refused after sealing
+            // (`doenet-e0005`). The ports whose every read is such a port,
+            // as a greatest fixpoint over the aliases.
+            let mut seedless: Vec<Vec<bool>> = owner
+                .iter()
+                .enumerate()
+                .map(|(t, by_slot)| {
+                    by_slot
+                        .iter()
+                        .map(|&(e, pi)| {
+                            e != ElemId::NONE
+                                && matches!(
+                                    self.view(TemplateId::new(t as u32)).plan(e).props[pi],
+                                    Source::Flow(Flow::Alias(Arg::Ref(..)))
+                                )
+                        })
+                        .collect()
+                })
+                .collect();
+            let mut changed = true;
+            while changed {
+                changed = false;
+                for t in self.template_ids() {
+                    for slot in 0..seedless[t.index()].len() {
+                        if !seedless[t.index()][slot] {
+                            continue;
+                        }
+                        let r = &reads[t.index()][slot];
+                        if r.is_empty()
+                            || r.iter().any(|&(rt, rs)| !seedless[rt.index()][rs.index()])
+                        {
+                            seedless[t.index()][slot] = false;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            for (m, s) in missing.iter_mut().zip(&seedless) {
+                for (m, &s) in m.iter_mut().zip(s) {
+                    *m |= s;
+                }
+            }
             missing
         };
         // An extend of a choice itself, not of its one component (no
