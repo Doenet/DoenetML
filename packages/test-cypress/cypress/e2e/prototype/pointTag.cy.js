@@ -10,12 +10,7 @@
  * Not ported here: "skip actions when drag slow point", `it.skip` in the
  * original.
  */
-import {
-    dragInGraph,
-    knownFailure,
-    loadPrototype,
-    setRunnerFlag,
-} from "./prototype";
+import { dragInGraph, loadPrototype, setRunnerFlag } from "./prototype";
 
 describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
     beforeEach(() => {
@@ -183,16 +178,12 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
             });
         });
 
-        knownFailure(
-            "#3983",
-            "a number list made from a functionIterates' iterates is one NaN, so the repeat draws one point",
-            "redraws points when their coordinates and the graph's limits change together",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("redraws points when their coordinates and the graph's limits change together", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
 <mathInput name="raise" prefill="0.1" />
 <setup>
     <function name="fRaise">(1+$raise)x</function>
@@ -206,45 +197,44 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
     </repeat>
 </graph>
 `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#g").find("svg").should("exist");
+            cy.get("#g").find("svg").should("exist");
 
-                function checkPoints(raise) {
-                    cy.get("#g").then(($g) => {
-                        cy.window().should((win) => {
-                            const points = visiblePoints(win, $g);
-                            expect(points.length).eq(20);
-                            for (const point of points) {
-                                expect(point.visProp.face).eq("circle");
-                            }
-                            const ys = points.map((p) => p.Y());
-                            expect(Math.max(...ys)).closeTo(
-                                (1 + raise) ** 20,
-                                1e-8,
-                            );
-                        });
+            function checkPoints(raise) {
+                cy.get("#g").then(($g) => {
+                    cy.window().should((win) => {
+                        const points = visiblePoints(win, $g);
+                        expect(points.length).eq(20);
+                        for (const point of points) {
+                            expect(point.visProp.face).eq("circle");
+                        }
+                        const ys = points.map((p) => p.Y());
+                        expect(Math.max(...ys)).closeTo(
+                            (1 + raise) ** 20,
+                            1e-8,
+                        );
                     });
-                }
+                });
+            }
 
-                checkPoints(0.1);
+            checkPoints(0.1);
 
-                cy.get("#raise textarea").type(
-                    "{end}{backspace}{backspace}{backspace}0.15{enter}",
-                    { force: true },
-                );
-                checkPoints(0.15);
+            cy.get("#raise textarea").type(
+                "{end}{backspace}{backspace}{backspace}0.15{enter}",
+                { force: true },
+            );
+            checkPoints(0.15);
 
-                cy.get("#raise textarea").type(
-                    "{end}{backspace}{backspace}{backspace}{backspace}0.2{enter}",
-                    { force: true },
-                );
-                checkPoints(0.2);
-            },
-        );
+            cy.get("#raise textarea").type(
+                "{end}{backspace}{backspace}{backspace}{backspace}0.2{enter}",
+                { force: true },
+            );
+            checkPoints(0.2);
+        });
     });
 
     it("restore state with point coords depending on function", () => {
