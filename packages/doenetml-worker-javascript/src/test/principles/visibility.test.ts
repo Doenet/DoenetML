@@ -433,9 +433,66 @@ function reverseShuffled(dast: DastRoot): boolean {
     return any;
 }
 
+/** The variants an order that seems recoverable is checked again in: the
+ * cells core draws a choice input's shuffle from the variant, so another
+ * variant draws afresh. */
+const RECHECK_VARIANTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+/** The suffixes it is checked again with (`renameShuffled`): the cells
+ * core draws a Parsons problem's shuffle from its name. */
+const RECHECK_SUFFIXES = ["Ⅱ", "Ⅲ", "Ⅳ"];
+
+/** A variant in which the cells core draws `cat`, `dog`, `monkey` of a
+ * lone shuffled choice input in the order written (the self-test checks
+ * that it still does). */
+const DRAWN_AS_WRITTEN = 5;
+
+/** How a source is loaded for the order check: `loadUnder`, or a stand-in
+ * in the self-tests. */
+type Loader = (dast: DastRoot, variant?: number) => Promise<any>;
+
+/** Whether the order `source`'s author wrote its shuffled choices or
+ * blocks in can be read off what is sent: whether reversing it in the
+ * source reverses what is sent. `undefined` when it has none to check.
+ * A shuffle that happened to keep, or reverse, the order it was given
+ * reverses with it too, so an order that seems recoverable is checked
+ * again in other variants and with the shuffled widgets renamed, each a
+ * draw of its own: an order sent as written is recoverable in every one.
+ * One that no other draw tells apart from that stays recoverable. */
+export async function orderRecoverable(
+    source: Source,
+    load: Loader = loadUnder,
+): Promise<boolean | undefined> {
+    const first = await orderRecoverableAs(
+        source,
+        source.variant,
+        undefined,
+        load,
+    );
+    if (first !== true) return first;
+    for (const variant of RECHECK_VARIANTS) {
+        if (variant === source.variant) continue;
+        if (
+            (await orderRecoverableAs(source, variant, undefined, load)) ===
+            false
+        ) {
+            return false;
+        }
+    }
+    for (const suffix of RECHECK_SUFFIXES) {
+        if (
+            (await orderRecoverableAs(source, source.variant, suffix, load)) ===
+            false
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /** `dast` with each shuffled choice input and Parsons problem renamed
- * (`name` + `suffix`, or `suffix` alone): a shuffle is seeded from where
- * it stands, its name among it, so a renamed one shuffles afresh. */
+ * (`name` + `suffix`, or `suffix` alone): the cells core seeds a Parsons
+ * problem's shuffle from its name, so a renamed one shuffles afresh. */
 function renameShuffled(dast: DastRoot, suffix: string): DastRoot {
     const visit = (node: DastNodes) => {
         if (!isElement(node)) return;
@@ -454,27 +511,13 @@ function renameShuffled(dast: DastRoot, suffix: string): DastRoot {
     return dast;
 }
 
-/** Whether the order `source`'s author wrote its shuffled choices or
- * blocks in can be read off what is sent: whether reversing it in the
- * source reverses what is sent. `undefined` when it has none to check.
- * A shuffle that happened to keep, or reverse, the order it was given
- * reverses with it too, so an order that seems recoverable is checked
- * again with the shuffled widgets renamed, each a shuffle of its own: an
- * order sent as written is recoverable under every one. */
-async function orderRecoverable(source: Source): Promise<boolean | undefined> {
-    const first = await orderRecoverableAs(source, undefined);
-    if (first !== true) return first;
-    for (const suffix of ["Ⅱ", "Ⅲ"]) {
-        if ((await orderRecoverableAs(source, suffix)) === false) return false;
-    }
-    return true;
-}
-
-/** `orderRecoverable` for `source` as written, or with its shuffled
- * widgets renamed (`renameShuffled`). */
+/** `orderRecoverable` for `source` loaded in `variant`, as written or with
+ * its shuffled widgets renamed (`renameShuffled`). */
 async function orderRecoverableAs(
     source: Source,
+    variant: number | undefined,
     suffix: string | undefined,
+    load: Loader,
 ): Promise<boolean | undefined> {
     const parse = () => {
         const dast = lezerToDast(source.doenetML);
@@ -484,12 +527,12 @@ async function orderRecoverableAs(
     if (!reverseShuffled(reversedDast)) return undefined;
     let a: any, b: any;
     try {
-        a = await loadUnder(parse(), source.variant);
+        a = await load(parse(), variant);
     } catch {
         return undefined;
     }
     try {
-        b = await loadUnder(reversedDast, source.variant);
+        b = await load(reversedDast, variant);
     } catch {
         a.doc.dispose();
         return undefined;
@@ -609,6 +652,111 @@ describe("what a viewer is sent under exam flags (#3307)", () => {
                 }
                 return out;
             })());
+
+        // The check against chance is no weaker than the order check: a
+        // stand-in core that sends the choices as written is caught in
+        // every variant, and a draw that happens to be the written order
+        // is not taken for one.
+        it("flags an order sent as written, in every variant", async () => {
+            const asWritten: Loader = async (dast) => {
+                const elements: any[] = [];
+                const visit = (node: DastNodes) => {
+                    if (!isElement(node)) return;
+                    if (node.name === "choiceInput") {
+                        const at = elements.length;
+                        elements.push({
+                            type: "element",
+                            name: "choiceInput",
+                            children: [],
+                        });
+                        for (const c of node.children) {
+                            if (
+                                isElement(c as DastNodes) &&
+                                (c as DastElement).name === "choice"
+                            ) {
+                                elements[at].children.push({
+                                    id: elements.length,
+                                });
+                                elements.push({
+                                    type: "element",
+                                    name: "choice",
+                                    children: (c as DastElement).children
+                                        .filter((t) => t.type === "text")
+                                        .map((t: any) => t.value),
+                                });
+                            }
+                        }
+                    }
+                    for (const c of node.children) visit(c as DastNodes);
+                };
+                for (const c of dast.children) visit(c as DastNodes);
+                return {
+                    doc: { dispose() {} },
+                    flatDast: () => ({ children: [], elements }),
+                };
+            };
+            expect(
+                await orderRecoverable(
+                    {
+                        name: "as written",
+                        doenetML: `<choiceInput shuffleOrder><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>`,
+                        variant: 1,
+                    },
+                    asWritten,
+                ),
+            ).toBe(true);
+        });
+
+        it("doesn't flag a draw that happens to be the written order", async () => {
+            // In this variant the cells core draws these choices in the
+            // order written, which alone looks recoverable.
+            const source = {
+                name: "drawn as written",
+                doenetML: `<choiceInput name="ci" shuffleOrder><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>`,
+                variant: DRAWN_AS_WRITTEN,
+            };
+            const b = await loadUnder(
+                lezerToDast(source.doenetML),
+                source.variant,
+            );
+            const [[shown]] = sentOrders(b.flatDast());
+            b.doc.dispose();
+            expect(shown.map((c) => JSON.parse(c)[2].join(""))).toEqual([
+                "cat",
+                "dog",
+                "monkey",
+            ]);
+            expect(
+                await orderRecoverableAs(
+                    source,
+                    source.variant,
+                    undefined,
+                    loadUnder,
+                ),
+            ).toBe(true);
+            expect(await orderRecoverable(source)).toBe(false);
+        });
+
+        it("doesn't flag a Parsons problem whose name happens to draw the written order", async () => {
+            // The cells core draws these blocks in the order written in
+            // every variant: the draw follows the name, `count`.
+            const source = {
+                name: "drawn as written by its name",
+                doenetML: `<parsons name="count"><block>one</block><block>two</block><block>three</block></parsons>`,
+                variant: 1,
+            };
+            for (const variant of [1, 2]) {
+                expect(
+                    await orderRecoverableAs(
+                        source,
+                        variant,
+                        undefined,
+                        loadUnder,
+                    ),
+                ).toBe(true);
+            }
+            expect(await orderRecoverable(source)).toBe(false);
+        });
 
         it("has shuffled choices and blocks to check", async () => {
             expect((await checked()).length).toBeGreaterThan(0);
