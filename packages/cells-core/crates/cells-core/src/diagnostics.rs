@@ -225,11 +225,18 @@ impl Error {
             Error::AttributeWrittenAsReference { attr }
             | Error::BadKeyword { attr, .. }
             | Error::BadSize { attr, .. }
+            | Error::BadNumber { attr, .. }
+            | Error::BadStyleValue { attr, .. }
+            | Error::BadVariable { attr, .. }
+            | Error::BadDomain { attr, .. }
             | Error::AtAttr { attr, .. }
             | Error::BadValue { attr, .. } => Some(attr),
             Error::RepeatForTypes { .. } => Some("for"),
             Error::UnusableParameters { attr, .. } => attr.as_deref(),
             Error::AttributeIgnored { attr, .. } => Some(attr),
+            Error::ChoiceNotConstant(c) => Some(&c.attr),
+            Error::UnsupportedAttribute { attr, .. }
+            | Error::UndeclaredModuleAttribute { attr } => Some(attr),
             _ => None,
         }
     }
@@ -245,6 +252,18 @@ impl Error {
                 BTreeMap::from([("reference", format!("${name}"))])
             }
             Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
+            Error::SelectTooFewValues { need, length } => BTreeMap::from([
+                ("numToSelect", need.to_string()),
+                ("length", length.to_string()),
+            ]),
+            Error::BadNumber { attr, text } => {
+                BTreeMap::from([("attribute", attr.clone()), ("value", text.clone())])
+            }
+            // The loop is named by a label, not a tag: the message without
+            // one (`composite-circular-dependency`, CORE-REQUESTS row 80).
+            Error::Cycle(_) | Error::CycleAt { .. } => {
+                BTreeMap::from([("componentType", "none".to_string())])
+            }
             Error::NoSuchAction {
                 action, reference, ..
             } => BTreeMap::from([("action", action.clone()), ("reference", reference.clone())]),
@@ -326,6 +345,10 @@ impl Error {
             BadValue { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",
+            BadNumber { .. } => "cells-bad-number",
+            BadStyleValue { .. } => "cells-bad-style-value",
+            BadVariable { .. } => "cells-bad-variable",
+            BadDomain { .. } => "cells-bad-domain",
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
@@ -371,6 +394,7 @@ impl Error {
             ChoiceNotConstant(c) if c.changeable.is_some() => "doenet-e0070",
             ChoiceNotConstant(_) => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
+            SelectTooFewValues { .. } => "doenet-e0036",
             UnusableParameters { code, .. } => code,
             AttributeIgnored { .. } => "cells-attribute-ignored",
             CopyWithStateRedraws { .. } => "doenet-e0068",

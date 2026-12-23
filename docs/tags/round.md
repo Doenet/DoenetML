@@ -102,12 +102,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "numDecimals=\"x\""'
-    cells:
-        ref: "#3072"
-        reason: "silent: no error and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "numDecimals=\"x\""'
 ```
 
 ```yaml case

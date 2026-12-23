@@ -1224,6 +1224,46 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
     }
 
+    /// Whether attribute `name`, which takes a number, is written as
+    /// literal text that is no number and no constant (`abc`): then it
+    /// is an error at the attribute, boxing nothing, and the planner reads
+    /// it as not written (DIAGNOSTICS-2.8, #3072). Text written empty is
+    /// left to the planner.
+    pub(crate) fn literal_not_a_number(&mut self, name: &str) -> bool {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return false;
+        }
+        let rd = &self.p.rd;
+        let Some(a) = rd.dast.attr_peek(node, name) else {
+            return false;
+        };
+        let Some(text) = rd.attr_text(a) else {
+            return false;
+        };
+        let t = text.trim();
+        if t.is_empty() || super::display::constant_math(t).is_some_and(|v| !v.is_nan()) {
+            return false;
+        }
+        let error = Error::BadNumber {
+            attr: rd.dast.attr_name(a).to_string(),
+            text: t.to_string(),
+        };
+        self.error_not_boxing(&error);
+        true
+    }
+
+    /// The text of `nodes`, an attribute's children, when they are text
+    /// alone (`domain="5"`, `domain=""`): None when a reference or an
+    /// element is among them.
+    pub(crate) fn literal_text(&self, nodes: &[NodeId]) -> Option<String> {
+        let d = self.p.rd.dast;
+        nodes
+            .iter()
+            .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+            .collect()
+    }
+
     /// Whether the element's parent writes flag `name` on (`<row header>`):
     /// presentation as written (ADR 0089), which a child's prop may read.
     pub(crate) fn parent_flag(&self, name: &str) -> bool {
@@ -1844,6 +1884,12 @@ impl<'a> PlanCtx<'_, 'a> {
             }
         }
         found.map(str::to_string)
+    }
+
+    /// Whether the element extends or copies a referent, whose props it
+    /// takes where it writes none of its own.
+    pub(crate) fn extends(&self) -> bool {
+        self.elem().extend.is_some()
     }
 
     /// The reference the element extends, as written, when it is an
@@ -2566,6 +2612,32 @@ impl PlanCtx<'_, '_> {
             let ty = row.component_type;
             if ty.structure_kind().is_none() {
                 return Some(ty);
+            }
+            (t, e) = (at, ae);
+        }
+        None
+    }
+
+    /// Attribute `name` as written on the element's nearest ancestor that
+    /// is no structure (its parent as the current core expands it, as
+    /// [`Self::enclosing_type`]), when that ancestor's type `which`
+    /// accepts and it writes the attribute: `Some(Some(text))` for a
+    /// literal, `Some(None)` for anything else. Presentation as written
+    /// (ADR 0089); a dependency in the tree (ADR 0050).
+    pub(crate) fn enclosing_attr(
+        &self,
+        which: impl Fn(ComponentType) -> bool,
+        name: &str,
+    ) -> Option<Option<String>> {
+        let (mut t, mut e) = (self.t, self.e);
+        while let Some((at, ae, row)) = self.p.rd.enclosing_row(t, e) {
+            let ty = row.component_type;
+            if ty.structure_kind().is_none() {
+                if !which(ty) || row.node == NodeId::NONE {
+                    return None;
+                }
+                let a = self.p.rd.dast.attr_peek(row.node, name)?;
+                return Some(self.p.rd.attr_text(a));
             }
             (t, e) = (at, ae);
         }

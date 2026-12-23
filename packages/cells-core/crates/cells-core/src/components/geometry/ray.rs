@@ -115,6 +115,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (
             "doenet-w0005",
             "Ray is prescribed by through, endpoint, and direction.  Ignoring specified through.",
+            "through",
         ),
     );
     wiring.set_planned(Planned {

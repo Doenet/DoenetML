@@ -442,6 +442,14 @@ impl Dast {
         AttrId::span(self.a_start[n.index()], count)
     }
 
+    /// Whether any element writes attribute `name`; DoenetML attribute
+    /// names ignore case. Records no read.
+    pub fn writes_attr(&self, name: &str) -> bool {
+        self.attr_name
+            .iter()
+            .any(|&s| self.strings.get(s).eq_ignore_ascii_case(name))
+    }
+
     /// The name of attribute `a`, as written.
     #[inline]
     pub fn attr_name(&self, a: AttrId) -> &str {
