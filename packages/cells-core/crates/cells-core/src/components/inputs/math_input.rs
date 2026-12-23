@@ -423,6 +423,20 @@ fn reading(attrs: &Attrs, latex: bool) -> crate::sym::ParseOpts {
     }
 }
 
+/// Whether an element of type `ty` whose `list` attribute is on holds a
+/// list as its value, which a math, one value, reads as the blank
+/// (LISTS-1.7): a `<mathInput list>`.
+pub(crate) fn list_attr_makes_a_list(ty: ComponentType) -> bool {
+    ty == ComponentType::MathInput
+}
+
+/// Whether an element of type `ty` extending a `referent` whose `list`
+/// attribute is on is the blank: a `<math>` of a `<mathInput list>`, a
+/// list where one value is read (LISTS-1.7).
+pub(crate) fn a_math_of_a_list_is_blank(ty: ComponentType, referent: ComponentType) -> bool {
+    ty == ComponentType::Math && list_attr_makes_a_list(referent)
+}
+
 /// The words of a literal list attribute, separated by spaces or commas.
 fn words_of(text: &str) -> Vec<String> {
     text.split(|c: char| c.is_whitespace() || c == ',')

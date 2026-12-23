@@ -71,6 +71,11 @@ pub(in crate::compile) struct Arenas {
     /// where the author asked for 1 or 0 (VALUES-1.4). Elsewhere it is a type mix
     /// (ADR 0064, decision 4).
     pub(in crate::compile) booleans_in_math: bool,
+    /// Whether a spreadsheet's whole row, column, range or grid may be
+    /// named, ending the reference at its grid: only where a copy reads
+    /// it as cells (`<cellBlock extend="$s.rangeA1B2"/>`, ADR 0134).
+    /// Elsewhere it is refused.
+    pub(in crate::compile) whole_grid: bool,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
     /// format="latex">` reads in its own notation.

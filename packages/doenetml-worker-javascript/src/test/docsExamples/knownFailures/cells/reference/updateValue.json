@@ -1,0 +1,6 @@
+{
+    "reference/updateValue.mdx#b93a82a703": {
+        "ref": "#4120",
+        "reason": "the example shows the error at load on purpose (true for a number target), but its fence isn't marked expect-error"
+    }
+}

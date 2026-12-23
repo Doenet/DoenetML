@@ -13,22 +13,6 @@
         "reason": "the empty count gives no info",
         "fails": ["after the load: no info at \"to=\\\"$n\\\"\""]
     },
-    "reference/collect.mdx#40f693b6eb": {
-        "ref": "#3015",
-        "reason": "a reference to a collect is refused",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-uncopyable-type at \"$quadraticFunctions\""
-        ]
-    },
-    "reference/collect.mdx#5190814fcb": {
-        "ref": "#3015",
-        "reason": "a reference to a collect is refused",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-uncopyable-type at \"$collectPoints\""
-        ]
-    },
     "reference/collect.mdx#f6d58b6179": {
         "ref": "#3847",
         "reason": "a collect can't be a polygon's vertices, and the callAction's anchor and addChildren are unsupported",
