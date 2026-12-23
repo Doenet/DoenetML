@@ -93,6 +93,9 @@ pub struct Document {
     /// How long each component has been on the reader's screen
     /// (CORE-REQUESTS row 136), which no cell follows.
     visibility: visibility::Visibility,
+    /// How deep in `tick_and_follow` the document is: its engine reclaims
+    /// handles only once the outermost ends (ADR 0142).
+    tick_depth: u32,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -379,7 +382,8 @@ impl Document {
 impl Document {
     /// A document of `built`, the session its build returned, the math it
     /// is handles into, and what the load settled.
-    pub(crate) fn new(built: Built, session: Session, math: MathStore, loaded: Loaded) -> Self {
+    pub(crate) fn new(built: Built, session: Session, mut math: MathStore, loaded: Loaded) -> Self {
+        math.engine.mark_permanent();
         Document {
             built,
             session,
@@ -391,6 +395,63 @@ impl Document {
             auto_submit: false,
             auto_submitted: None,
             visibility: Default::default(),
+            tick_depth: 0,
+        }
+    }
+
+    /// Free the engine's handles that nothing holds, when enough may be
+    /// garbage (ADR 0142). Its roots are every value the document keeps:
+    /// the cells, the symbolic instructions' memo, the essential defaults,
+    /// and what the session carries over a rebuild (written values, parked
+    /// ones, the pool). A value a root misses would read as another
+    /// expression once its slot is reused, so a new place that keeps a
+    /// value is added here.
+    pub(crate) fn reclaim_math(&mut self) {
+        if !self.math.engine.wants_reclaim() {
+            return;
+        }
+        let built = &self.built;
+        let session = &self.session;
+        self.math.engine.reclaim(|root| {
+            built.cells.iter().for_each(|&v| root(v));
+            built.sym.values().for_each(&mut *root);
+            built
+                .structure
+                .essential_defaults
+                .iter()
+                .for_each(|&v| root(v));
+            for vs in session.values.iter() {
+                vs.iter().flatten().for_each(|&v| root(v));
+            }
+            // Marking is the same in any order: it only sets what is live.
+            #[allow(clippy::iter_over_hash_type)]
+            for p in session.parked.values() {
+                root(p.value);
+                p.view_default.into_iter().for_each(&mut *root);
+            }
+            session.pool.values().iter().for_each(|&(v, _)| root(v));
+        });
+        // Every handle a value holds by its type is live: a math cell's,
+        // and a symbolic number's (ADR 0142).
+        #[cfg(debug_assertions)]
+        for (i, (&v, ty)) in self
+            .built
+            .cells
+            .iter()
+            .zip(&self.built.value_types)
+            .enumerate()
+        {
+            let held = match crate::program::symbolic_handle(v) {
+                Some(h) => Some(h),
+                None if *ty == ValueType::Math && !v.is_nan() => Some(v as u32),
+                None => None,
+            };
+            if let Some(h) = held {
+                assert!(
+                    !self.math.engine.is_freed(Handle::new(h)),
+                    "cell {i} holds handle {h}, which a reclaim freed"
+                );
+            }
         }
     }
 
