@@ -152,7 +152,7 @@ The marginal from 1 to 4 viewers goes from about 89 to about 67 MB, so about −
 | ----- | ---------------- | -------------------- |
 | Before (9bcc903f) | 341 / 433 / 607 | 343 / 409 / 543 |
 | After (ee43106a0) | 340 / 426 / 598 | 340 / 408 / 537 |
-| Cache on the top window (local experiment, not committed) | 339 / 418 / 568 | 340 / 406 / 537 |
+| Cache on the top window (local experiment, before 5853b671) | 339 / 418 / 568 | 340 / 406 / 537 |
 | Top window, finished modules only (64dd8373) | 340 / 428 / 599 | 342 / 408 / 538 |
 | Top window, pending compiles shared too (37f53701, at 5fd10ebb) | 342 / 419 / 573 | 341 / 409 / 539 |
 
