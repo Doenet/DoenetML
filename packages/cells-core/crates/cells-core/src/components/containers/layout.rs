@@ -216,6 +216,13 @@ mod col {
             // Its `width` as the current core writes a size ("35%",
             // "40px"), blank when not written (`spreadsheet.rows-and-columns`).
             width: by_planner { text, derived },
+            // Where it lands, and its own alignment and borders, read back
+            // as written (ADR 0124): a setting's word, blank when not
+            // written or no word of its (an error at the cells that read it).
+            colNum: echo(""),
+            hAlign: by_planner { text, derived },
+            topBorder: by_planner { text, derived },
+            endBorder: by_planner { text, derived },
         }
         presentation { colNum, width, halign, topBorder, endBorder }
         planner: Plan(plan),
@@ -245,7 +252,23 @@ mod col {
             table_layout::written_size(ctx, "width")?
                 .unwrap_or_else(|| Wire::from(Source::Leaf(Leaf::GivenText(None))))
         };
-        wiring.set_planned(Planned { width });
+        let mut own = |name: &str| {
+            if !ctx.reads_prop(name) {
+                return Wire::absent();
+            }
+            let word = table_layout::setting_words(name)
+                .zip(ctx.written_attr_text(name))
+                .and_then(|(values, text)| table_layout::vocabulary(&text, values))
+                .unwrap_or("");
+            Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word)))))
+        };
+        let (h_align, top_border, end_border) = (own("hAlign"), own("topBorder"), own("endBorder"));
+        wiring.set_planned(Planned {
+            width,
+            hAlign: h_align,
+            topBorder: top_border,
+            endBorder: end_border,
+        });
         Ok(wiring)
     }
 }

@@ -3169,7 +3169,7 @@ impl<'a> SourceReader<'a> {
     /// a math that holds its entries, whose content is literal text read
     /// as one value with no comma, no bracket that opens a value with
     /// entries and no reference, so no value it takes has coordinates.
-    fn holds_scalar(&self, t: TemplateId, e: ElemId) -> bool {
+    pub(in crate::compile) fn holds_scalar(&self, t: TemplateId, e: ElemId) -> bool {
         let el = self.elem(t, e);
         if el.node == NodeId::NONE
             || el.cloned
@@ -3588,6 +3588,20 @@ impl SourceReader<'_> {
             .answer_responses
             .get(&(t, e))
             .map_or(&[], Vec::as_slice);
+        // An extend, the same answer again (REFERENCES-1.9), records none
+        // of the values its referent records: its responses are the
+        // referent's (ADR 0098).
+        let row = &self.outlined(t).elems[e.index()];
+        if made.is_empty()
+            && self.settled.answers_outlined
+            && row.cloned
+            && row.copy == crate::dast::CopyKind::Extend
+            && !self.settled.value_responses.contains_key(&(t, e))
+            && let Some(r) = row.extend.and_then(|p| self.plan_elem_target(ar, t, p))
+            && r != e
+        {
+            return self.response_at(ar, t, r, (plural, submitted), field, display);
+        }
         let prop_of = |x: ElemId| {
             let ty = self.outlined(t).elems[x.index()].component_type;
             // A list response, the whole list (ANSWERS-1.2, ADR 0077,

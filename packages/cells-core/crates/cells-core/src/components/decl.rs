@@ -254,6 +254,9 @@ pub enum AttrKind {
     Points {
         /// The most points the list may hold.
         max: Option<usize>,
+        /// Points in the plane: one of three coordinates loses its third,
+        /// with a warning at the attribute (a rectangle's corners, #2989).
+        planar: bool,
     },
     /// A list of scalars, each a number or one reference, separated by
     /// spaces as DoenetML writes a list (`exclude="$a 7 $b"`): a source
