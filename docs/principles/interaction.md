@@ -2061,7 +2061,8 @@ ATTRIBUTES-2.2.
 
 **Related.** INTERACTION-1.1, INTERACTION-1.3, INTERACTION-2.1, ATTRIBUTES-2.2.
 
-**Status.** Holds.
+**Status.** Known violation: #4548 (the cells core: a drag that writes two entries of a list's entry
+keeps one).
 
 **Cases.**
 

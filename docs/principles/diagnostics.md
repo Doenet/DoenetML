@@ -171,8 +171,9 @@ does when the tag still works.
 
 **Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
 
-**Status.** Known violations: #2825. Of the examples, the answer shows no error box; so does an error in
-a hidden component or a case not shown.
+**Status.** Known violations: #2825. Of the examples, the answer shows no error box; so does an
+error in a hidden component or a case not shown, #4552 (the cells core draws the box of an index
+below 1 after the paragraph).
 
 **Cases.**
 

@@ -540,7 +540,9 @@ notation means a value read and written back through the reference round-trips.
 
 **Status.** Known violations: #2408 (`<math format="latex">` parses a text of unknown notation as
 plain text); #4048 (the cells core wraps a text in an `<m>`, `<me>` or `<md>` in `\text{}`); #4049
-(neither core applies a math's `splitSymbols` and `functionSymbols` to a text it reads).
+(neither core applies a math's `splitSymbols` and `functionSymbols` to a text it reads), #4516 (the
+cells core doesn't read a `<latex>` as a value), #4524 (the JavaScript core ignores `isLatex` on a
+text in a number).
 
 **Cases.**
 
@@ -2745,8 +2747,10 @@ not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
 warning); #3553 (a number written as an expression in a `<boolean>`, such as `abs(-2)`, is `true`
 when it isn't zero, with no warning), #4485 (the cells core reads a number in a boolean attribute as
-true or false, with no warning). The cells core reads a number or a math bound to a `<booleanInput>`
-as a boolean, with no warning (#3614).
+true or false, with no warning), #4513 (the cells core: a component a value tag can't read is an
+error or has no warning), #4541 (a boolean in a point's `x` counts as 1), #4542 (and a number in
+`<and>`, `<or>` or `<not>` as true). The cells core reads a number or a math bound to a
+`<booleanInput>` as a boolean, with no warning (#3614).
 
 **Cases.**
 

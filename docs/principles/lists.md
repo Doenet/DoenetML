@@ -3895,13 +3895,14 @@ REFERENCES-1.6, REFERENCES-1.9, DIAGNOSTICS-2.8.
 **Status.** Known violations: #2825 (a tag with an attribute in error shows no error box), #3263
 (`<point>`, `<vector>` and `<interval>` read an `<atom>`, an `<m>` or a line as one coordinate, so
 their lists refuse one, `e0076`, where it is to be a blank with a warning), #3075 (the cells core:
-`type` on an extend is no error), #3254 (the
-JavaScript core leaves a vector, and a point written in the list, out of a list of texts, as out
-of a `<text>`), #3163 (the cells core: a point from a math input or a text, an entry's
-`styleNumber`, a boolean among maths shown as `NaN`, a blank among booleans shown as `＿`, a group
-in a list of values, a property after an index, a `<label>` written among texts, a `<line>` or an
-`<m>` among maths, an `<atom>`, a `<line>` or an `<m>` among booleans, an extend that shows only its
-own entries).
+`type` on an extend is no error), #3254 (the JavaScript core leaves a vector, and a point written in
+the list, out of a list of texts, as out of a `<text>`), #3163 (the cells core: a point from a math
+input or a text, an entry's `styleNumber`, a boolean among maths shown as `NaN`, a blank among
+booleans shown as `＿`, a group in a list of values, a property after an index, a `<label>` written
+among texts, a `<line>` or an `<m>` among maths, an `<atom>`, a `<line>` or an `<m>` among booleans,
+an extend that shows only its own entries), #4509 (the JavaScript core reads a list of texts among a
+list of booleans, or of booleans among one of maths, as one blank), #4510 (the cells core: a type
+mix's entry is `＿` among booleans and `NaN` among maths).
 
 **Cases.**
 
@@ -4106,7 +4107,7 @@ expect:
         - { level: warning, marks: $b, code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4510"
         reason: "the boolean's entry is NaN, not a blank"
         fails:
             - "after the load: shows"
@@ -4122,7 +4123,7 @@ expect:
         - { level: warning, marks: <number>1</number>, code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4510"
         reason: "the blank entry shows `＿`, where a `<boolean>` shows `false`, and the warning marks the list, not the `<number>`"
         fails:
             - "after the load: shows"

@@ -1381,7 +1381,9 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
 blank with no message), #4479 (the cells core: content on a copy of a point doesn't replace its `x`,
-`y`, `xs` or `coords`).
+`y`, `xs` or `coords`), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
+error), #4521 (the cells core ignores content in a copy of a property), #4543 (and drops the
+source's `convertBoolean`).
 
 **Cases.**
 

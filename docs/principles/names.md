@@ -396,7 +396,10 @@ error), #1499 (an index past the end of a list whose length can change is silent
 action's target with an index after a property, an index then a property, a vector's value), #2854
 (a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix is a 1×n
 matrix, not a vector), #4470 (the cells core: in a repeat, an index into a list of points picks by
-the iteration, not by its value).
+the iteration, not by its value), #4545 (the cells core refuses a second index into nested tuples),
+#4546 (an index after an entry of a list of points is a silent blank), #4547 (an index into one
+value is ignored), #4549 (an entry of a matrix input takes no change), #4551 (an index after an
+answer's one response is refused).
 
 **Cases.**
 
@@ -434,7 +437,7 @@ doenetML: <point name="P">(3,4)</point><math name="m">((1,2),(3,4))</math><p>$P[
 expect: { shows: "(3, 4) ((1,2),(3,4)) 4 3" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4545"
         reason: "a math holding a tuple of tuples can't be indexed twice (`cells-not-indexable`)"
         fails:
             - "after the load: shows"
@@ -1070,11 +1073,12 @@ name: an index into one number, text, boolean or coordinate of a list's entry is
 principle: [DIAGNOSTICS-2.7, LISTS-2.3]
 doenetML: |
     <setup><list name="nl" type="number">4 5 6</list><list name="tl" type="text">a b c</list><list name="bl" type="boolean">true false</list><list name="ml" type="math">1 (1,2)</list><list name="pl" type="point">(1,2) (3,4)</list></setup>
-    <p name="p1">$nl[2][1]|$tl[2][1]|$bl[1][1]|$ml[1][1]|$ml[2][2][1]</p><p name="p2">$nl[1].value[1]|$pl[1][1][1]|$pl[2].value[1][1]|$pl[2].xs[1][1]|$pl[2].coords[1][1]</p>
+    <p name="p1">$nl[2][1]|$tl[2][1]|$bl[1][1]|$ml[1][1]|$ml[2][2][1]</p><p name="p2">$nl[1].value[1]|$pl[1][1][1]|$pl[2].value[1][1]|$pl[2].xs[1][1]|$pl[2].coords[1][1]</p><p name="ok">$nl[2]|$tl[2]|$bl[2]</p>
 expect:
     showsOf:
         - { name: p1, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧' }
         - { name: p2, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧' }
+        - { name: ok, shows: '5|b|false' }
     diagnostics:
         - { level: error, marks: '$nl[2][1]' }
         - { level: error, marks: '$tl[2][1]' }
