@@ -2645,7 +2645,9 @@ mod tests {
         // (#3428).
         // `entry_hides`: the hide of each entry of a capped list whose
         // entries can hide but with it, which its text leaves out (#2982).
-        const PLAN_CTX_METHODS: usize = 164;
+        // `ref_content_one_number`: a math input bound to a lowered math of one
+        // number takes an exact entry (ADR 0141).
+        const PLAN_CTX_METHODS: usize = 165;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

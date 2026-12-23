@@ -2953,13 +2953,6 @@ steps:
     - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}|5" }] } }
     - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}|\\frac{1}{3}" }] } }
     - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4371"
-        reason: "a decimal is written, and a typed fraction changes nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -2970,12 +2963,6 @@ steps:
     - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "2.5|5" }] } }
     - { do: typeMath, name: i, value: 1/4, expect: { showsOf: [{ name: p, shows: "0.125|0.25" }] } }
     - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4371"
-        reason: "a typed fraction changes nothing"
-        fails:
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case

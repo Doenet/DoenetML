@@ -802,6 +802,18 @@ impl Document {
                     None => out.push_str(&format_number(v)),
                 }
             }
+            // The exact number a reader typed, beside its number (ADR 0141).
+            Some(TextKind::Math(_, pi))
+                if let Some(&h) = cells.get(pi).and_then(|cell| self.exact.get(cell)) =>
+            {
+                let (display, _) = self.display_settings(c);
+                out.push_str(
+                    &self
+                        .math
+                        .engine
+                        .display_text(crate::sym::Handle::new(h), &display),
+                );
+            }
             Some(TextKind::Math(expr, pi)) if self.has_display_settings(c) => {
                 let (display, _) = self.display_settings(c);
                 match self.shown_expr(c, expr) {

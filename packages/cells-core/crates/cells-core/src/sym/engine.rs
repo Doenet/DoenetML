@@ -1255,6 +1255,81 @@ impl Engine {
         h
     }
 
+    /// Whether `h` is an exact number: an integer or a fraction, not a
+    /// decimal (which an entry writes as a decimal) or a float a numerical
+    /// evaluation made (ADR 0141).
+    pub fn is_exact_number(&self, h: Handle) -> bool {
+        fn exact(e: &Expr) -> bool {
+            match e {
+                // A decimal typed is written as a decimal: no exact form.
+                Expr::Num(n) => !matches!(
+                    n,
+                    Number::Float(_) | Number::Rat(_, _, me::num::Spelling::Decimal)
+                ),
+                Expr::Neg(x) => exact(x),
+                _ => false,
+            }
+        }
+        self.exprs.get(h.index()).is_some_and(exact)
+    }
+
+    /// Whether `h`, as parsed, is a decimal literal (`2.5`): a rational
+    /// number as written, which the parser keeps exact but a reader typed as
+    /// a decimal (ADR 0141). A fraction typed (`5/2`) is a quotient until
+    /// simplified.
+    pub fn is_decimal_literal(&self, h: Handle) -> bool {
+        fn decimal(e: &Expr) -> bool {
+            match e {
+                Expr::Num(n) => matches!(n, Number::Rat(..) | Number::Float(_)),
+                Expr::Neg(x) => decimal(x),
+                _ => false,
+            }
+        }
+        self.exprs.get(h.index()).is_some_and(decimal)
+    }
+
+    /// `a op b` simplified, each a math (`Some(handle)`) or a number, when
+    /// it is an exact number ([`Self::is_exact_number`]): a lowered math's
+    /// arithmetic on the exact number a reader typed (ADR 0141). `op` is
+    /// `+`, `-`, `*`, `/`, or `n` for the negation of `a`. None for another
+    /// result, or a number that is no finite one.
+    pub fn exact_arith(
+        &mut self,
+        op: char,
+        a: (Option<Handle>, f64),
+        b: (Option<Handle>, f64),
+    ) -> Option<Handle> {
+        let operand = |this: &Self, (h, v): (Option<Handle>, f64)| -> Option<Expr> {
+            match h {
+                Some(h) => this.exprs.get(h.index()).cloned(),
+                None if v.is_finite() && v.fract() == 0.0 && v.abs() < 9.0e15 => {
+                    Some(Expr::Num(Number::Int(v as i64)))
+                }
+                None if v.is_finite() => Some(number(v)),
+                None => None,
+            }
+        };
+        let x = operand(self, a)?;
+        let e = match op {
+            'n' => Expr::Neg(Box::new(x)),
+            _ => {
+                let y = operand(self, b)?;
+                match op {
+                    '+' => Expr::Add(vec![x, y]),
+                    '-' => Expr::Add(vec![x, Expr::Neg(Box::new(y))]),
+                    '*' => Expr::Mul(vec![x, y]),
+                    '/' => Expr::Mul(vec![
+                        x,
+                        Expr::Pow(Box::new(y), Box::new(Expr::Num(Number::Int(-1)))),
+                    ]),
+                    _ => return None,
+                }
+            }
+        };
+        let h = self.push(me::simplify(&e));
+        self.is_exact_number(h).then_some(h)
+    }
+
     /// `h` simplified.
     pub fn simplify(&mut self, h: Handle) -> Handle {
         let e = me::simplify(&self.exprs[h.index()]);
@@ -2000,9 +2075,15 @@ impl Engine {
     pub fn saved_form(&self, h: Handle, scratch: &mut Engine) -> serde_json::Value {
         let e = self.exprs[h.index()].clone();
         let text = self.text(h);
-        let same = scratch
-            .convert_text(&text)
-            .is_ok_and(|p| me::expr::flatten(p) == me::expr::flatten(e.clone()));
+        // A quotient of two numbers (`5/2`) is saved as its tree, as the
+        // rational number it reads back as from that tree is (a decimal
+        // typed, `2.5`): so a reload saves either the same way (ADR 0141).
+        let quotient = matches!(&e, Expr::Div(a, b)
+            if matches!(**a, Expr::Num(_)) && matches!(**b, Expr::Num(_)));
+        let same = !quotient
+            && scratch
+                .convert_text(&text)
+                .is_ok_and(|p| me::expr::flatten(p) == me::expr::flatten(e.clone()));
         if same {
             serde_json::Value::String(text)
         } else {

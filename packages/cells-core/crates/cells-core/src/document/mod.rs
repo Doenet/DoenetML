@@ -101,6 +101,10 @@ pub struct Built {
     /// All cells: the constants, then the essential cells, then the
     /// derived ones.
     pub cells: Vec<f64>,
+    /// The exact number a cell's value is, where a reader typed one into a
+    /// math lowered to numbers and exact arithmetic carried it (ADR 0141):
+    /// a math handle, beside the number. Empty unless one was typed.
+    pub exact: crate::fx::FxMap<CellIdx, u32>,
     /// Number of essential cells, which follow the constants.
     pub n_essential: usize,
     /// Number of constants, `cells[..n_const]`: values no tick changes.
@@ -225,6 +229,7 @@ impl Built {
             strings.push(s);
         }
         let mut built = Built {
+            exact: Default::default(),
             cells,
             n_essential,
             n_const,
