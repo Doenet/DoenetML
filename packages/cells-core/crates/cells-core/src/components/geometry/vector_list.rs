@@ -112,6 +112,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
+impl ComponentType {
+    /// The type of the row a list of points of this type holds for an
+    /// entry (ADR 0041, decision 4), where it is no point: a list of
+    /// vectors holds vectors.
+    pub(crate) fn points_row_type(self) -> Option<ComponentType> {
+        (self == ComponentType::VectorList).then_some(ComponentType::Vector)
+    }
+
+    /// The name after an entry of this type of list that is the entry
+    /// itself, read and written as it: a vector list's entry is its
+    /// `displacement` (#4378).
+    pub(crate) fn entry_itself(self) -> Option<&'static str> {
+        (self == ComponentType::VectorList).then_some("displacement")
+    }
+}
+
 #[cfg(test)]
 #[path = "vector_list.spec.rs"]
 mod spec;

@@ -3335,49 +3335,38 @@ expectedFailures:
             - 'after step 3 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'after step 3 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
     cells:
-        ref: "#3445, #2989, #4378, #4098"
-        reason: 'unsupported: a <list type="vector">; a point of three coordinates is an error; a property after an index is too deep; and a point read in a math newValue is cells-bad-math'
+        ref: "#2989, #4098"
+        reason: "an entry of three coordinates in a list of points or vectors is an error, so each list is an error box and no write is an error for its dimension, and a point read in a math newValue is cells-bad-math"
         fails:
-            - "after the load: v shows"
-            - "after the load: b shows"
+            - 'after the load: v shows'
+            - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
             - 'after the load: no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'after the load: no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
             - 'after the load: unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
-            - "after step 1 (click): v shows"
+            - 'after step 1 (click): v shows'
             - 'after step 1 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
             - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
             - 'after step 1 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
-            - "after step 2 (click): v shows"
+            - 'after step 2 (click): v shows'
             - 'after step 2 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 2 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
             - 'after step 2 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
             - 'after step 2 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
-            - "after the load: unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) (3,4,5)</list>\""
-            - 'after the load: unexpected error cells-unknown-prop at "$vl[1].displacement"'
-            - 'after the load: unexpected error cells-unknown-prop at "$vl[2].displacement"'
-            - "after step 1 (click): unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) (3,4,5)</list>\""
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$vl[1].displacement"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$vl[2].displacement"'
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u4\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"(5,6)\\\"/>\""
-            - "after step 2 (click): unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) (3,4,5)</list>\""
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$vl[1].displacement"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$vl[2].displacement"'
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u4\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"(5,6)\\\"/>\""
-            - 'after step 3 (click): v shows "⟦⟧ | ⟦⟧", expected "(2, 2), (3, 4, 5) | (1, 2), (5, 6, 7)"'
-            - "after step 3 (click): no error at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"(5,6,7)\\\"/>\""
-            - "after step 3 (click): no error at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].displacement\\\" newValue=\\\"(5,6)\\\"/>\""
-            - "after step 3 (click): no error at \"<updateValue name=\\\"u3\\\" target=\\\"$pl[1].coords\\\" newValue=\\\"(5,6,7)\\\"/>\""
-            - "after step 3 (click): unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) (3,4,5)</list>\""
-            - "after step 3 (click): unexpected error cells-bad-math at \"<list name=\\\"pl\\\" type=\\\"point\\\">(1,2) (3,4,5)</list>\""
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$vl[1].displacement"'
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$vl[2].displacement"'
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u4\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"(5,6)\\\"/>\""
-            - "after step 3 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"u6\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"$P+(1,1)\\\"/>\""
+            - 'after step 3 (click): v shows'
+            - 'after step 3 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 3 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
+            - 'after step 3 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 3 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
+            - 'after step 3 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
+            - 'after step 3 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
 ```
 
 ```yaml case
