@@ -1537,6 +1537,11 @@ pub struct Flags {
     /// is not rendered, its default prop is still an output, and nothing
     /// else of it.
     pub value_in_text: bool,
+    /// Never drawn, but the view reads its value for its parent (a
+    /// `<shortDescription>`, its parent's accessible name, CORE-REQUESTS
+    /// row 181): placed wherever its parent is, so its rendered props
+    /// are kept, and nothing it holds is drawn.
+    pub read_by_view: bool,
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,

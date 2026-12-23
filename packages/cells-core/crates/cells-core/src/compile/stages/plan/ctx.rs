@@ -187,6 +187,41 @@ impl<'a> PlanCtx<'_, 'a> {
         self.elem_shown(k, wiring, &show)
     }
 
+    /// Reference `p` to one math, in a text: read as that math's text or
+    /// LaTeX (`x²`, as `$m.text`), as an element child is
+    /// (CORE-REQUESTS row 181).
+    fn read_as_text(&mut self, p: RefId, latex: bool) {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.then.is_some()
+            || !plan.entries.is_empty()
+            || self.reference_entries(p).is_some()
+            || self.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::Math)
+        {
+            return;
+        }
+        use crate::compile::ir::{RefProp, ValueText};
+        let (prop, then) = match self.p.ar.refs[p.index()].prop {
+            Some(prop) => (prop, Some(ValueText { latex })),
+            None => {
+                let Some(ty) = self.reference_type(p).ok().flatten() else {
+                    return;
+                };
+                // Its own text where it has one (a `<math>`'s, rounded as
+                // it shows), else its value's (a `<function>`'s formula).
+                match RefProp::named(ty, if latex { "latex" } else { "text" }) {
+                    Some(own) => (own, None),
+                    None => match ty.def().default_prop.and_then(|d| RefProp::named(ty, d)) {
+                        Some(prop) => (prop, Some(ValueText { latex })),
+                        None => return,
+                    },
+                }
+            }
+        };
+        let plan = &mut self.p.ar.refs[p.index()];
+        plan.prop = Some(prop);
+        plan.then = then;
+    }
+
     fn children_joined_as(
         &mut self,
         wiring: &mut ElemWiring,
@@ -225,6 +260,9 @@ impl<'a> PlanCtx<'_, 'a> {
                 Child::Macro(id) => {
                     let node = self.p.rd.ref_children(t)[id.index()].node;
                     let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
+                    if let Joined::Text { latex } = mode {
+                        self.read_as_text(p, latex);
+                    }
                     self.joined_ref(wiring, p)
                 }
                 Child::Elem(k)
