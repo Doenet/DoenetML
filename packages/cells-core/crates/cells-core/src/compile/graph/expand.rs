@@ -67,6 +67,19 @@ impl<'c> Stamp<'c> {
             self.set(s, Def::Alias(target));
             self.label(s, target, &label);
         }
+        // A flag written on the copy that holds it always is its own, as
+        // the build keeps it (#4557).
+        let component_type = self.c.plans.templates[t.index()].row(e).component_type;
+        for k in 0..crate::components::HOLD_PROPS.len() {
+            let Some(pi) = component_type.hold_prop(k).filter(|&pi| pi < n) else {
+                continue;
+            };
+            let plan = self.c.plans.templates[t.index()].plan(e);
+            if matches!(plan.props.get(pi), Some(Source::Leaf(Leaf::Const(v))) if *v == 1.0) {
+                let s = self.g.port(t, e, pi);
+                self.set(s, Def::Const(Some(1.0)));
+            }
+        }
     }
 
     /// Place `$ref` child `id` of template `t`: the missing value is a
