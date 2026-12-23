@@ -1215,14 +1215,6 @@ expectedFailures:
         reason: "a type written on a repeat doesn't convert: e0081 at the for of the empty list and the blank"
         fails:
             - 'after the load: unexpected error doenet-e0081 at "for=\"$e $nothing\""'
-    cells:
-        ref: "#3825"
-        reason: "a repeat's for of a reference that names nothing, of a group or of two references is refused"
-        fails:
-            - 'after the load: no error at "$nothing"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$nothing\" type=\"text\" valueName=\"v\"><point extend=\"$v\"/></repeat>"'
-            - 'after the load: unexpected error doenet-w0104 at "<repeat for=\"$g\" type=\"text\" valueName=\"x\"><point extend=\"$x\"/></repeat>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$e $nothing\" type=\"text\" valueName=\"w\"><point extend=\"$w\"/></repeat>"'
 ```
 
 ---

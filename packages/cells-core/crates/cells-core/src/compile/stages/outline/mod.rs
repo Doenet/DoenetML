@@ -78,6 +78,10 @@ struct Outlining<'a> {
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
+    /// The bodies of the repeats whose `for` names nothing: no iteration
+    /// is made, so an extend of the item extends nothing, unchecked
+    /// (DIAGNOSTICS-2.4).
+    items_of_nothing: HashSet<TemplateId>,
     /// The `$ref` children a container copy was looked for at, planned
     /// from template, scope and node, that named nothing then: planned
     /// again once the repeats' items are typed, so what one names through
@@ -226,6 +230,7 @@ impl<'a> Outlining<'a> {
             no_branch_names: false,
             choice_own: None,
             repeat_items: Vec::new(),
+            items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
             response_extends: Vec::new(),

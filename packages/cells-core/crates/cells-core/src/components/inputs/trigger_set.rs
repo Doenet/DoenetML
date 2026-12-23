@@ -27,6 +27,11 @@ component! {
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
+        // Where it sits in a graph, as a text's (#4110).
+        ..anchor
+    }
+    combined_props {
+        anchor: [anchorX, anchorY],
     }
     attributes {
         triggerWhen: Content,

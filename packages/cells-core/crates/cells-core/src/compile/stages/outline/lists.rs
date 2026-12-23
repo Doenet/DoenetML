@@ -168,6 +168,12 @@ impl Outlining<'_> {
         }
         for &p in refs {
             let plan = &self.ar.refs[p.index()];
+            // A `<functionIterates>`' iterates whose count is a cell
+            // (CORE-REQUESTS row 176).
+            if self.names_live_iterates(t, p) {
+                capped = true;
+                continue;
+            }
             if plan.prop.is_some()
                 || !plan.entries.is_empty()
                 || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
@@ -186,6 +192,40 @@ impl Outlining<'_> {
                 .is_some();
         }
         capped || found && (written > 1 || sequence)
+    }
+
+    /// Whether reference `p` of template `t` names, by a path of names
+    /// alone, the iterates of a `<functionIterates>` whose `numIterates`
+    /// is not written as a number: its `iterates` (its default prop) or
+    /// its `allIteratesWithInitial`, a collection whose count is a cell.
+    fn names_live_iterates(&self, t: TemplateId, p: RefId) -> bool {
+        use crate::components::structure::function_iterates::{count_written, iterates_count};
+        let plan = &self.ar.refs[p.index()];
+        if !plan.entries.is_empty() || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd().template_up(t, plan.hops);
+        let row = &self.outlined(rt).elems[x.index()];
+        let ty = row.component_type;
+        let position = match plan.prop {
+            None => None,
+            Some(rp) if rp.of == ty => match rp.sel {
+                PropSel::At(PropAt::Position(k)) => Some(k),
+                _ => return false,
+            },
+            Some(_) => return false,
+        };
+        if iterates_count(ty, position).is_none() {
+            return false;
+        }
+        let written = self
+            .dast
+            .attr_peek(row.node, "numIterates")
+            .and_then(|a| self.rd().attr_text(a));
+        !count_written(written.as_deref())
     }
 
     /// The hint for `<list>` `e` of template `t`, an info, where it has no

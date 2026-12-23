@@ -193,6 +193,13 @@ const TEXT_STYLE_KEYS: [&str; 4] = [
 /// list the core resolves that default as style 1, the list's `marker`
 /// counting as graphical (#4042, comment 7939327234).
 pub(crate) fn insert_text_style(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    // A graphical object drawn as text (a function in a paragraph) is in
+    // the text color of where it sits: its own style is its drawing's in a
+    // graph (INHERITANCE-1.5).
+    let c = match r.doc.parent(c) {
+        Some(p) if r.doc.component_type(c).is_graphical() => p,
+        _ => c,
+    };
     if !r.doc.writes_style_number(c) {
         return;
     }
