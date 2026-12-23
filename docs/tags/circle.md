@@ -20,7 +20,8 @@ a reference's exact `value`, written at the end of the document without changing
 ### circle.definition: a circle is given by its `center` and its `radius`
 
 **Statement.** `center` is a circle's center, a point, and `radius` its radius. Unwritten, the
-center is the origin and the radius 1. A negative radius is 0. A point may be a reference to a
+center is the origin and the radius 1. A comma outside brackets in `center`, as in `center="1, 2"`,
+is an error at the circle (LISTS-1.7). A negative radius is 0. A point may be a reference to a
 point, which it then is (ATTRIBUTES-1.2: a drag of the circle moves the point, INTERACTION-1.2).
 With nothing else written, a circle isn't filled, has no label, and a reader can drag it. Outside a
 graph a circle draws nothing, and its properties can still be read: at the document's top level
@@ -81,6 +82,23 @@ name: outside a graph a circle draws nothing, and its properties are read
 doenetML: <circle name="c" center="(1,2)" radius="2"/><p>$c.radius $c.diameter</p>
 expect:
     shows: "2 4"
+```
+
+```yaml case
+name: a comma outside brackets in a circle's center is an error, less-than and greater-than signs around it or not
+doenetML: <graph><circle center="1,2"/><circle center="&lt;1,2&gt;"/></graph>
+expect:
+    diagnostics:
+        - { level: error, marks: '<circle center="1,2"/>', code: doenet-e0098 }
+        - { level: error, marks: '<circle center="&lt;1,2&gt;"/>', code: doenet-e0098 }
+expectedFailures:
+    cells:
+        ref: "#4402"
+        reason: "no diagnostic for the first, and a warning for the second"
+        fails:
+            - 'after the load: no error at "<circle center=\"1,2\"/>"'
+            - 'after the load: no error at "<circle center=\"&lt;1,2&gt;\"/>"'
+            - 'after the load: unexpected warning doenet-w0033 at "<circle center=\"&lt;1,2&gt;\"/>"'
 ```
 
 ### circle.through: points written as `through` the circle passes through
@@ -435,10 +453,12 @@ doenetML: |
       <circle name="c" center="$mc" radius="2"/>
       <circle name="d" radius="$mr"/>
     </graph>
+    <graph><circle name="e" extend="$c"/></graph>
 expect:
     renders:
         c: { center: [null, null], radius: 2 }
         d: { center: [0, 0], radius: null }
+        e: { center: [null, null], radius: 2 }
 steps:
     - do: typeMath
       name: mc
@@ -446,22 +466,69 @@ steps:
       expect:
           renders:
               c: { center: [1, 2], radius: 2 }
+              e: { center: [1, 2], radius: 2 }
     - do: typeMath
       name: mr
       value: "3"
       expect:
           renders:
               d: { center: [0, 0], radius: 3 }
+    # A drag writes the input, and a value typed after it, or cleared, is read again.
+    - do: drag
+      name: c
+      to: [-7, 1]
+      expect:
+          renders:
+              c: { center: [-7, 1], radius: 2 }
+              e: { center: [-7, 1], radius: 2 }
+          references:
+              - { ref: $mc, value: "(-7,1)" }
+    - do: typeMath
+      name: mc
+      value: "(-7,-4)"
+      expect:
+          renders:
+              c: { center: [-7, -4], radius: 2 }
+              e: { center: [-7, -4], radius: 2 }
+    - do: drag
+      name: e
+      to: [6, 9]
+      expect:
+          renders:
+              c: { center: [6, 9], radius: 2 }
+              e: { center: [6, 9], radius: 2 }
+          references:
+              - { ref: $mc, value: "(6,9)" }
+    - do: typeMath
+      name: mc
+      value: ""
+      expect:
+          renders:
+              c: { center: [null, null], radius: 2 }
+              e: { center: [null, null], radius: 2 }
+    - do: typeMath
+      name: mc
+      value: "(5,4)"
+      expect:
+          renders:
+              c: { center: [5, 4], radius: 2 }
+              e: { center: [5, 4], radius: 2 }
 expectedFailures:
     cells:
         ref: "#3444"
-        reason: "a center from a math input is an arity error, and the circle isn't drawn"
+        reason: "a center from a math input is an arity error: the circle and its extend aren't drawn, and a drag of it throws"
         fails:
             - "after the load: renders c: it is not drawn"
+            - "after the load: renders e: it is not drawn"
             - 'after the load: unexpected error cells-arity-mismatch at "<circle name=\"c\"'
+            - 'after the load: unexpected error cells-boxed-referent at "<circle name=\"e\"'
             - "after step 1 (typeMath): renders c: it is not drawn"
+            - "after step 1 (typeMath): renders e: it is not drawn"
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<circle name=\"c\"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<circle name=\"e\"'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<circle name=\"c\"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<circle name=\"e\"'
+            - "after step 3 (drag): Error: no drag for a <_error>"
 ```
 
 ### circle.point-not-a-point: a point written as a number is an error; one written as a symbol keeps its math
@@ -512,9 +579,13 @@ expectedFailures:
 
 ```yaml case
 name: a center written as a symbol keeps its math, with no diagnostic
-doenetML: <graph><circle name="c" center="A" radius="1"/></graph>
+doenetML: |
+    <graph>
+      <circle name="c" center="A" radius="1"/>
+      <circle name="d" center="A" through="B"/>
+    </graph>
 expect:
-    shows: "[graph: circle]"
+    shows: "[graph: circle, circle]"
     references:
         - { ref: $c.center, value: A }
 expectedFailures:
@@ -525,10 +596,12 @@ expectedFailures:
             - "after the load: $c.center is"
     cells:
         ref: "#4070, #3441"
-        reason: "the center is NaN, with a warning at the whole tag"
+        reason: "the center is NaN, and a center or a through point that isn't a point is a warning at the whole tag"
         fails:
             - "after the load: $c.center is"
             - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"c\"'
+            - 'after the load: unexpected warning cells-point-not-numerical at "<circle name=\"d\"'
+            - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"d\"'
 ```
 
 ```yaml case
@@ -606,8 +679,12 @@ an index reaching one point and a second index one coordinate (`$c.throughPoints
 to it (PROPERTIES-1.2), through an input bound to it, scales the circle about its center, moving
 the points it passes through, and the points they are written from; a circle through a single
 point with no `center` written keeps the point instead, its center moving. A negative radius
-written is 0, as a negative `radius` attribute is. Whether an area or
-a circumference worked out from numbers is written exactly (`9π`) or as a decimal is open (#4066),
+written is 0, as a negative `radius` attribute is. A center written to a circle whose center isn't
+written (through a point extending its `center`) moves it as a drag does (circle.drag): the points
+it passes through, and the points they are written from, move by the same amount, and the radius
+stays. Where one of those points is constrained to a grid, the circle moves whole, by where that
+point lands (point.drag-constrained), as a whole drag does (circle.drag). Whether an area or a
+circumference worked out from numbers is written exactly (`9π`) or as a decimal is open (#4066),
 so the cases check them as values compared as math, never as shown.
 
 ```yaml case
@@ -1062,4 +1139,1783 @@ steps:
           renders:
               b: { center: [3, 6], radius: 5 }
               Q: { coords: [6, 10] }
+```
+
+```yaml case
+name: a circle with nothing written, dragged, through an input bound to its radius, a point extending its center, and its extends
+principle: [REFERENCES-1.4, circle.properties]
+doenetML: |
+    <mathInput name="ri">$c.radius</mathInput>
+    <graph><circle name="c"/></graph>
+    <graph><point name="C" extend="$c.center"/></graph>
+    <math name="rn" extend="$c.radius"/>
+    <graph name="g2"><circle name="e" extend="$c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        c: { center: [0, 0], radius: 1 }
+        g2.e: { center: [0, 0], radius: 1 }
+        g3.e: { center: [0, 0], radius: 1 }
+        C: { coords: [0, 0] }
+    references:
+        - { ref: $ri, value: 1 }
+        - { ref: $rn, value: 1 }
+steps:
+    - do: drag
+      name: c
+      to: [2, 3]
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 1 }
+              g2.e: { center: [2, 3], radius: 1 }
+              g3.e: { center: [2, 3], radius: 1 }
+              C: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 1 }
+              - { ref: $rn, value: 1 }
+    - do: typeMath
+      name: ri
+      value: "-4"
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 0 }
+              g2.e: { center: [2, 3], radius: 0 }
+              g3.e: { center: [2, 3], radius: 0 }
+              C: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 0 }
+              - { ref: $rn, value: 0 }
+    - do: typeMath
+      name: ri
+      value: "5"
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 5 }
+              g2.e: { center: [2, 3], radius: 5 }
+              g3.e: { center: [2, 3], radius: 5 }
+              C: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+    - do: drag
+      name: C
+      to: [-6, -2]
+      expect:
+          renders:
+              c: { center: [-6, -2], radius: 5 }
+              g2.e: { center: [-6, -2], radius: 5 }
+              g3.e: { center: [-6, -2], radius: 5 }
+              C: { coords: [-6, -2] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+    - do: drag
+      name: g2.e
+      to: [-7, 9]
+      expect:
+          renders:
+              c: { center: [-7, 9], radius: 5 }
+              g2.e: { center: [-7, 9], radius: 5 }
+              g3.e: { center: [-7, 9], radius: 5 }
+              C: { coords: [-7, 9] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+    - do: drag
+      name: g3.e
+      to: [6, -8]
+      expect:
+          renders:
+              c: { center: [6, -8], radius: 5 }
+              g2.e: { center: [6, -8], radius: 5 }
+              g3.e: { center: [6, -8], radius: 5 }
+              C: { coords: [6, -8] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+```
+
+```yaml case
+name: a center from a point, dragged with the circle, through a point extending the center, and through the extends
+principle: [REFERENCES-1.4, circle.properties, INTERACTION-1.2]
+doenetML: |
+    <mathInput name="ri">$c.radius</mathInput>
+    <graph><point name="O">(-1,3)</point><circle name="c" center="$O"/></graph>
+    <graph><point name="C" extend="$c.center"/></graph>
+    <math name="rn" extend="$c.radius"/>
+    <graph name="g2"><circle name="e" extend="$c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        c: { center: [-1, 3], radius: 1 }
+        g2.e: { center: [-1, 3], radius: 1 }
+        g3.e: { center: [-1, 3], radius: 1 }
+        C: { coords: [-1, 3] }
+        O: { coords: [-1, 3] }
+    references:
+        - { ref: $ri, value: 1 }
+        - { ref: $rn, value: 1 }
+steps:
+    - do: drag
+      name: c
+      to: [2, 3]
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 1 }
+              g2.e: { center: [2, 3], radius: 1 }
+              g3.e: { center: [2, 3], radius: 1 }
+              C: { coords: [2, 3] }
+              O: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 1 }
+              - { ref: $rn, value: 1 }
+    - do: typeMath
+      name: ri
+      value: "-4"
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 0 }
+              g2.e: { center: [2, 3], radius: 0 }
+              g3.e: { center: [2, 3], radius: 0 }
+              C: { coords: [2, 3] }
+              O: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 0 }
+              - { ref: $rn, value: 0 }
+    - do: typeMath
+      name: ri
+      value: "5"
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 5 }
+              g2.e: { center: [2, 3], radius: 5 }
+              g3.e: { center: [2, 3], radius: 5 }
+              C: { coords: [2, 3] }
+              O: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+    - do: drag
+      name: O
+      to: [11, -14]
+      expect:
+          renders:
+              c: { center: [11, -14], radius: 5 }
+              g2.e: { center: [11, -14], radius: 5 }
+              g3.e: { center: [11, -14], radius: 5 }
+              C: { coords: [11, -14] }
+              O: { coords: [11, -14] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+    - do: drag
+      name: C
+      to: [-6, -2]
+      expect:
+          renders:
+              c: { center: [-6, -2], radius: 5 }
+              g2.e: { center: [-6, -2], radius: 5 }
+              g3.e: { center: [-6, -2], radius: 5 }
+              C: { coords: [-6, -2] }
+              O: { coords: [-6, -2] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+    - do: drag
+      name: g2.e
+      to: [-7, 9]
+      expect:
+          renders:
+              c: { center: [-7, 9], radius: 5 }
+              g2.e: { center: [-7, 9], radius: 5 }
+              g3.e: { center: [-7, 9], radius: 5 }
+              C: { coords: [-7, 9] }
+              O: { coords: [-7, 9] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+    - do: drag
+      name: g3.e
+      to: [6, -8]
+      expect:
+          renders:
+              c: { center: [6, -8], radius: 5 }
+              g2.e: { center: [6, -8], radius: 5 }
+              g3.e: { center: [6, -8], radius: 5 }
+              C: { coords: [6, -8] }
+              O: { coords: [6, -8] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+```
+
+```yaml case
+name: a radius from an input, kept by the drags, and a negative typed into it or into an input bound to the radius is 0
+principle: [REFERENCES-1.4, circle.properties, circle.definition]
+doenetML: |
+    <mathInput name="ri">$c.radius</mathInput>
+    <mathInput name="dr" prefill="2"/>
+    <graph><circle name="c" radius="$dr"/></graph>
+    <graph><point name="C" extend="$c.center"/></graph>
+    <math name="rn" extend="$c.radius"/>
+    <graph name="g2"><circle name="e" extend="$c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        c: { center: [0, 0], radius: 2 }
+        g2.e: { center: [0, 0], radius: 2 }
+        g3.e: { center: [0, 0], radius: 2 }
+        C: { coords: [0, 0] }
+    references:
+        - { ref: $ri, value: 2 }
+        - { ref: $rn, value: 2 }
+        - { ref: $dr, value: 2 }
+steps:
+    - do: drag
+      name: c
+      to: [2, 3]
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 2 }
+              g2.e: { center: [2, 3], radius: 2 }
+              g3.e: { center: [2, 3], radius: 2 }
+              C: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 2 }
+              - { ref: $rn, value: 2 }
+              - { ref: $dr, value: 2 }
+    - do: typeMath
+      name: ri
+      value: "-4"
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 0 }
+              g2.e: { center: [2, 3], radius: 0 }
+              g3.e: { center: [2, 3], radius: 0 }
+              C: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 0 }
+              - { ref: $rn, value: 0 }
+              - { ref: $dr, value: 0 }
+    - do: typeMath
+      name: ri
+      value: "5"
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 5 }
+              g2.e: { center: [2, 3], radius: 5 }
+              g3.e: { center: [2, 3], radius: 5 }
+              C: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+              - { ref: $dr, value: 5 }
+    - do: typeMath
+      name: dr
+      value: "-3"
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 0 }
+              g2.e: { center: [2, 3], radius: 0 }
+              g3.e: { center: [2, 3], radius: 0 }
+              C: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 0 }
+              - { ref: $rn, value: 0 }
+              - { ref: $dr, value: -3 }
+    - do: typeMath
+      name: dr
+      value: "7"
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 7 }
+              g2.e: { center: [2, 3], radius: 7 }
+              g3.e: { center: [2, 3], radius: 7 }
+              C: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 7 }
+              - { ref: $rn, value: 7 }
+              - { ref: $dr, value: 7 }
+    - do: drag
+      name: C
+      to: [-6, -2]
+      expect:
+          renders:
+              c: { center: [-6, -2], radius: 7 }
+              g2.e: { center: [-6, -2], radius: 7 }
+              g3.e: { center: [-6, -2], radius: 7 }
+              C: { coords: [-6, -2] }
+          references:
+              - { ref: $ri, value: 7 }
+              - { ref: $rn, value: 7 }
+              - { ref: $dr, value: 7 }
+    - do: drag
+      name: g2.e
+      to: [-7, 9]
+      expect:
+          renders:
+              c: { center: [-7, 9], radius: 7 }
+              g2.e: { center: [-7, 9], radius: 7 }
+              g3.e: { center: [-7, 9], radius: 7 }
+              C: { coords: [-7, 9] }
+          references:
+              - { ref: $ri, value: 7 }
+              - { ref: $rn, value: 7 }
+              - { ref: $dr, value: 7 }
+    - do: drag
+      name: g3.e
+      to: [6, -8]
+      expect:
+          renders:
+              c: { center: [6, -8], radius: 7 }
+              g2.e: { center: [6, -8], radius: 7 }
+              g3.e: { center: [6, -8], radius: 7 }
+              C: { coords: [6, -8] }
+          references:
+              - { ref: $ri, value: 7 }
+              - { ref: $rn, value: 7 }
+              - { ref: $dr, value: 7 }
+```
+
+```yaml case
+name: a center from a point and a radius from an input, dragged with the circle and through the extends
+principle: [REFERENCES-1.4, circle.properties, INTERACTION-1.2]
+doenetML: |
+    <mathInput name="ri">$c.radius</mathInput>
+    <mathInput name="dr" prefill="3"/>
+    <graph><point name="O">(-3,5)</point><circle name="c" radius="$dr" center="$O"/></graph>
+    <graph><point name="C" extend="$c.center"/></graph>
+    <math name="rn" extend="$c.radius"/>
+    <graph name="g2"><circle name="e" extend="$c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        c: { center: [-3, 5], radius: 3 }
+        g2.e: { center: [-3, 5], radius: 3 }
+        g3.e: { center: [-3, 5], radius: 3 }
+        C: { coords: [-3, 5] }
+        O: { coords: [-3, 5] }
+    references:
+        - { ref: $ri, value: 3 }
+        - { ref: $rn, value: 3 }
+        - { ref: $dr, value: 3 }
+steps:
+    - do: drag
+      name: c
+      to: [2, 3]
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 3 }
+              g2.e: { center: [2, 3], radius: 3 }
+              g3.e: { center: [2, 3], radius: 3 }
+              C: { coords: [2, 3] }
+              O: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 3 }
+              - { ref: $rn, value: 3 }
+              - { ref: $dr, value: 3 }
+    - do: typeMath
+      name: ri
+      value: "-4"
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 0 }
+              g2.e: { center: [2, 3], radius: 0 }
+              g3.e: { center: [2, 3], radius: 0 }
+              C: { coords: [2, 3] }
+              O: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 0 }
+              - { ref: $rn, value: 0 }
+              - { ref: $dr, value: 0 }
+    - do: typeMath
+      name: ri
+      value: "5"
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 5 }
+              g2.e: { center: [2, 3], radius: 5 }
+              g3.e: { center: [2, 3], radius: 5 }
+              C: { coords: [2, 3] }
+              O: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+              - { ref: $dr, value: 5 }
+    - do: drag
+      name: O
+      to: [11, -14]
+      expect:
+          renders:
+              c: { center: [11, -14], radius: 5 }
+              g2.e: { center: [11, -14], radius: 5 }
+              g3.e: { center: [11, -14], radius: 5 }
+              C: { coords: [11, -14] }
+              O: { coords: [11, -14] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+              - { ref: $dr, value: 5 }
+    - do: typeMath
+      name: dr
+      value: "-3"
+      expect:
+          renders:
+              c: { center: [11, -14], radius: 0 }
+              g2.e: { center: [11, -14], radius: 0 }
+              g3.e: { center: [11, -14], radius: 0 }
+              C: { coords: [11, -14] }
+              O: { coords: [11, -14] }
+          references:
+              - { ref: $ri, value: 0 }
+              - { ref: $rn, value: 0 }
+              - { ref: $dr, value: -3 }
+    - do: typeMath
+      name: dr
+      value: "7"
+      expect:
+          renders:
+              c: { center: [11, -14], radius: 7 }
+              g2.e: { center: [11, -14], radius: 7 }
+              g3.e: { center: [11, -14], radius: 7 }
+              C: { coords: [11, -14] }
+              O: { coords: [11, -14] }
+          references:
+              - { ref: $ri, value: 7 }
+              - { ref: $rn, value: 7 }
+              - { ref: $dr, value: 7 }
+    - do: drag
+      name: C
+      to: [-6, -2]
+      expect:
+          renders:
+              c: { center: [-6, -2], radius: 7 }
+              g2.e: { center: [-6, -2], radius: 7 }
+              g3.e: { center: [-6, -2], radius: 7 }
+              C: { coords: [-6, -2] }
+              O: { coords: [-6, -2] }
+          references:
+              - { ref: $ri, value: 7 }
+              - { ref: $rn, value: 7 }
+              - { ref: $dr, value: 7 }
+    - do: drag
+      name: g2.e
+      to: [-7, 9]
+      expect:
+          renders:
+              c: { center: [-7, 9], radius: 7 }
+              g2.e: { center: [-7, 9], radius: 7 }
+              g3.e: { center: [-7, 9], radius: 7 }
+              C: { coords: [-7, 9] }
+              O: { coords: [-7, 9] }
+          references:
+              - { ref: $ri, value: 7 }
+              - { ref: $rn, value: 7 }
+              - { ref: $dr, value: 7 }
+    - do: drag
+      name: g3.e
+      to: [6, -8]
+      expect:
+          renders:
+              c: { center: [6, -8], radius: 7 }
+              g2.e: { center: [6, -8], radius: 7 }
+              g3.e: { center: [6, -8], radius: 7 }
+              C: { coords: [6, -8] }
+              O: { coords: [6, -8] }
+          references:
+              - { ref: $ri, value: 7 }
+              - { ref: $rn, value: 7 }
+              - { ref: $dr, value: 7 }
+```
+
+```yaml case
+name: a center and a through point from points, a point extending the center moving the center alone, and a radius written through a point's x scaling the through point
+principle: [REFERENCES-1.4, circle.properties, circle.through, INTERACTION-1.2]
+doenetML: |
+    <graph><point name="P">(3,4)</point><point name="T">(5,6)</point><circle name="c" center="$P" through="$T"/></graph>
+    <graph><point name="C" extend="$c.center"/><point name="R" x="$c.radius" y="0"/></graph>
+    <math name="rn" extend="$c.radius"/>
+    <graph name="g2"><circle name="e" extend="$c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        c: { center: [3, 4], radius: 2.8284271247461903 }
+        g2.e: { center: [3, 4], radius: 2.8284271247461903 }
+        g3.e: { center: [3, 4], radius: 2.8284271247461903 }
+        P: { coords: [3, 4] }
+        T: { coords: [5, 6] }
+        C: { coords: [3, 4] }
+        R: { coords: [2.8284271247461903, 0] }
+    references:
+        - { ref: $rn, value: 2.8284271247461903 }
+steps:
+    - do: drag
+      name: c
+      to: [1, -2]
+      expect:
+          renders:
+              c: { center: [1, -2], radius: 2.8284271247461903 }
+              g2.e: { center: [1, -2], radius: 2.8284271247461903 }
+              g3.e: { center: [1, -2], radius: 2.8284271247461903 }
+              P: { coords: [1, -2] }
+              T: { coords: [3, 0] }
+              C: { coords: [1, -2] }
+              R: { coords: [2.8284271247461903, 0] }
+          references:
+              - { ref: $rn, value: 2.8284271247461903 }
+    - do: drag
+      name: P
+      to: [-5, 5]
+      expect:
+          renders:
+              c: { center: [-5, 5], radius: 9.433981132056603 }
+              g2.e: { center: [-5, 5], radius: 9.433981132056603 }
+              g3.e: { center: [-5, 5], radius: 9.433981132056603 }
+              P: { coords: [-5, 5] }
+              T: { coords: [3, 0] }
+              C: { coords: [-5, 5] }
+              R: { coords: [9.433981132056603, 0] }
+          references:
+              - { ref: $rn, value: 9.433981132056603 }
+    - do: drag
+      name: C
+      to: [1, -1]
+      expect:
+          renders:
+              c: { center: [1, -1], radius: 2.23606797749979 }
+              g2.e: { center: [1, -1], radius: 2.23606797749979 }
+              g3.e: { center: [1, -1], radius: 2.23606797749979 }
+              P: { coords: [1, -1] }
+              T: { coords: [3, 0] }
+              C: { coords: [1, -1] }
+              R: { coords: [2.23606797749979, 0] }
+          references:
+              - { ref: $rn, value: 2.23606797749979 }
+    - do: drag
+      name: T
+      to: [-4, 3]
+      expect:
+          renders:
+              c: { center: [1, -1], radius: 6.4031242374328485 }
+              g2.e: { center: [1, -1], radius: 6.4031242374328485 }
+              g3.e: { center: [1, -1], radius: 6.4031242374328485 }
+              P: { coords: [1, -1] }
+              T: { coords: [-4, 3] }
+              C: { coords: [1, -1] }
+              R: { coords: [6.4031242374328485, 0] }
+          references:
+              - { ref: $rn, value: 6.4031242374328485 }
+    - do: drag
+      name: R
+      to: [1.6007810593582121, 0]
+      expect:
+          renders:
+              c: { center: [1, -1], radius: 1.6007810593582121 }
+              g2.e: { center: [1, -1], radius: 1.6007810593582121 }
+              g3.e: { center: [1, -1], radius: 1.6007810593582121 }
+              P: { coords: [1, -1] }
+              T: { coords: [-0.25, 0] }
+              C: { coords: [1, -1] }
+              R: { coords: [1.6007810593582121, 0] }
+          references:
+              - { ref: $rn, value: 1.6007810593582121 }
+    - do: drag
+      name: g2.e
+      to: [5, -2]
+      expect:
+          renders:
+              c: { center: [5, -2], radius: 1.6007810593582121 }
+              g2.e: { center: [5, -2], radius: 1.6007810593582121 }
+              g3.e: { center: [5, -2], radius: 1.6007810593582121 }
+              P: { coords: [5, -2] }
+              T: { coords: [3.75, -1] }
+              C: { coords: [5, -2] }
+              R: { coords: [1.6007810593582121, 0] }
+          references:
+              - { ref: $rn, value: 1.6007810593582121 }
+    - do: drag
+      name: g3.e
+      to: [0, 2]
+      expect:
+          renders:
+              c: { center: [0, 2], radius: 1.6007810593582121 }
+              g2.e: { center: [0, 2], radius: 1.6007810593582121 }
+              g3.e: { center: [0, 2], radius: 1.6007810593582121 }
+              P: { coords: [0, 2] }
+              T: { coords: [-1.25, 3] }
+              C: { coords: [0, 2] }
+              R: { coords: [1.6007810593582121, 0] }
+          references:
+              - { ref: $rn, value: 1.6007810593582121 }
+```
+
+```yaml case
+name: a circle through one point, dragged and through its extends, and a radius written that keeps the point
+principle: [REFERENCES-1.4, circle.properties, circle.through]
+doenetML: |
+    <mathInput name="ri">$c.radius</mathInput>
+    <graph><point name="T">(2,-3)</point><circle name="c" through="$T"/></graph>
+    <graph><point name="C" extend="$c.center"/></graph>
+    <math name="rn" extend="$c.radius"/>
+    <graph name="g2"><circle name="e" extend="$c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        c: { center: [2, -4], radius: 1 }
+        g2.e: { center: [2, -4], radius: 1 }
+        g3.e: { center: [2, -4], radius: 1 }
+        T: { coords: [2, -3] }
+        C: { coords: [2, -4] }
+    references:
+        - { ref: $ri, value: 1 }
+        - { ref: $rn, value: 1 }
+steps:
+    - do: drag
+      name: c
+      to: [2, 3]
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 1 }
+              g2.e: { center: [2, 3], radius: 1 }
+              g3.e: { center: [2, 3], radius: 1 }
+              T: { coords: [2, 4] }
+              C: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 1 }
+              - { ref: $rn, value: 1 }
+    - do: typeMath
+      name: ri
+      value: "-4"
+      expect:
+          renders:
+              c: { center: [2, 4], radius: 0 }
+              g2.e: { center: [2, 4], radius: 0 }
+              g3.e: { center: [2, 4], radius: 0 }
+              T: { coords: [2, 4] }
+              C: { coords: [2, 4] }
+          references:
+              - { ref: $ri, value: 0 }
+              - { ref: $rn, value: 0 }
+    - do: typeMath
+      name: ri
+      value: "5"
+      expect:
+          renders:
+              c: { center: [2, -1], radius: 5 }
+              g2.e: { center: [2, -1], radius: 5 }
+              g3.e: { center: [2, -1], radius: 5 }
+              T: { coords: [2, 4] }
+              C: { coords: [2, -1] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+    - do: drag
+      name: T
+      to: [11, -9]
+      expect:
+          renders:
+              c: { center: [11, -14], radius: 5 }
+              g2.e: { center: [11, -14], radius: 5 }
+              g3.e: { center: [11, -14], radius: 5 }
+              T: { coords: [11, -9] }
+              C: { coords: [11, -14] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+    - do: drag
+      name: C
+      to: [-6, -2]
+      expect:
+          renders:
+              c: { center: [-6, -2], radius: 5 }
+              g2.e: { center: [-6, -2], radius: 5 }
+              g3.e: { center: [-6, -2], radius: 5 }
+              T: { coords: [-6, 3] }
+              C: { coords: [-6, -2] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+    - do: drag
+      name: g2.e
+      to: [-7, 9]
+      expect:
+          renders:
+              c: { center: [-7, 9], radius: 5 }
+              g2.e: { center: [-7, 9], radius: 5 }
+              g3.e: { center: [-7, 9], radius: 5 }
+              T: { coords: [-7, 14] }
+              C: { coords: [-7, 9] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+    - do: drag
+      name: g3.e
+      to: [6, -8]
+      expect:
+          renders:
+              c: { center: [6, -8], radius: 5 }
+              g2.e: { center: [6, -8], radius: 5 }
+              g3.e: { center: [6, -8], radius: 5 }
+              T: { coords: [6, -3] }
+              C: { coords: [6, -8] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+```
+
+```yaml case
+name: a circle through one point with a radius from an input, a radius written keeping the point, and a negative one 0
+principle: [REFERENCES-1.4, circle.properties, circle.through, circle.definition]
+doenetML: |
+    <mathInput name="ri">$c.radius</mathInput>
+    <mathInput name="dr" prefill="13"/>
+    <graph><point name="T">(2,-3)</point><circle name="c" through="$T" radius="$dr"/></graph>
+    <graph><point name="C" extend="$c.center"/></graph>
+    <math name="rn" extend="$c.radius"/>
+    <graph name="g2"><circle name="e" extend="$c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        c: { center: [2, -16], radius: 13 }
+        g2.e: { center: [2, -16], radius: 13 }
+        g3.e: { center: [2, -16], radius: 13 }
+        T: { coords: [2, -3] }
+        C: { coords: [2, -16] }
+    references:
+        - { ref: $ri, value: 13 }
+        - { ref: $rn, value: 13 }
+        - { ref: $dr, value: 13 }
+steps:
+    - do: drag
+      name: c
+      to: [2, 3]
+      expect:
+          renders:
+              c: { center: [2, 3], radius: 13 }
+              g2.e: { center: [2, 3], radius: 13 }
+              g3.e: { center: [2, 3], radius: 13 }
+              T: { coords: [2, 16] }
+              C: { coords: [2, 3] }
+          references:
+              - { ref: $ri, value: 13 }
+              - { ref: $rn, value: 13 }
+              - { ref: $dr, value: 13 }
+    - do: typeMath
+      name: ri
+      value: "-4"
+      expect:
+          renders:
+              c: { center: [2, 16], radius: 0 }
+              g2.e: { center: [2, 16], radius: 0 }
+              g3.e: { center: [2, 16], radius: 0 }
+              T: { coords: [2, 16] }
+              C: { coords: [2, 16] }
+          references:
+              - { ref: $ri, value: 0 }
+              - { ref: $rn, value: 0 }
+              - { ref: $dr, value: 0 }
+    - do: typeMath
+      name: ri
+      value: "5"
+      expect:
+          renders:
+              c: { center: [2, 11], radius: 5 }
+              g2.e: { center: [2, 11], radius: 5 }
+              g3.e: { center: [2, 11], radius: 5 }
+              T: { coords: [2, 16] }
+              C: { coords: [2, 11] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+              - { ref: $dr, value: 5 }
+    - do: drag
+      name: T
+      to: [11, -9]
+      expect:
+          renders:
+              c: { center: [11, -14], radius: 5 }
+              g2.e: { center: [11, -14], radius: 5 }
+              g3.e: { center: [11, -14], radius: 5 }
+              T: { coords: [11, -9] }
+              C: { coords: [11, -14] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+              - { ref: $dr, value: 5 }
+    - do: typeMath
+      name: dr
+      value: "-3"
+      expect:
+          renders:
+              c: { center: [11, -9], radius: 0 }
+              g2.e: { center: [11, -9], radius: 0 }
+              g3.e: { center: [11, -9], radius: 0 }
+              T: { coords: [11, -9] }
+              C: { coords: [11, -9] }
+          references:
+              - { ref: $ri, value: 0 }
+              - { ref: $rn, value: 0 }
+              - { ref: $dr, value: -3 }
+    - do: typeMath
+      name: dr
+      value: "7"
+      expect:
+          renders:
+              c: { center: [11, -16], radius: 7 }
+              g2.e: { center: [11, -16], radius: 7 }
+              g3.e: { center: [11, -16], radius: 7 }
+              T: { coords: [11, -9] }
+              C: { coords: [11, -16] }
+          references:
+              - { ref: $ri, value: 7 }
+              - { ref: $rn, value: 7 }
+              - { ref: $dr, value: 7 }
+    - do: drag
+      name: C
+      to: [-6, -2]
+      expect:
+          renders:
+              c: { center: [-6, -2], radius: 7 }
+              g2.e: { center: [-6, -2], radius: 7 }
+              g3.e: { center: [-6, -2], radius: 7 }
+              T: { coords: [-6, 5] }
+              C: { coords: [-6, -2] }
+          references:
+              - { ref: $ri, value: 7 }
+              - { ref: $rn, value: 7 }
+              - { ref: $dr, value: 7 }
+    - do: drag
+      name: g2.e
+      to: [-7, 9]
+      expect:
+          renders:
+              c: { center: [-7, 9], radius: 7 }
+              g2.e: { center: [-7, 9], radius: 7 }
+              g3.e: { center: [-7, 9], radius: 7 }
+              T: { coords: [-7, 16] }
+              C: { coords: [-7, 9] }
+          references:
+              - { ref: $ri, value: 7 }
+              - { ref: $rn, value: 7 }
+              - { ref: $dr, value: 7 }
+    - do: drag
+      name: g3.e
+      to: [6, -8]
+      expect:
+          renders:
+              c: { center: [6, -8], radius: 7 }
+              g2.e: { center: [6, -8], radius: 7 }
+              g3.e: { center: [6, -8], radius: 7 }
+              T: { coords: [6, -1] }
+              C: { coords: [6, -8] }
+          references:
+              - { ref: $ri, value: 7 }
+              - { ref: $rn, value: 7 }
+              - { ref: $dr, value: 7 }
+```
+
+```yaml case
+name: a circle through two points dragged onto each other, and its radius written through a point's x
+principle: [REFERENCES-1.4, circle.properties, circle.through]
+doenetML: |
+    <graph><point name="A">(2,-3)</point><point name="B">(3,4)</point><circle name="c" through="$A $B"/></graph>
+    <graph><point name="C" extend="$c.center"/><point name="R" x="$c.radius" y="0"/></graph>
+    <math name="rn" extend="$c.radius"/>
+    <graph name="g2"><circle name="e" extend="$c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        c: { center: [2.5, 0.5], radius: 3.5355339059327378 }
+        g2.e: { center: [2.5, 0.5], radius: 3.5355339059327378 }
+        g3.e: { center: [2.5, 0.5], radius: 3.5355339059327378 }
+        A: { coords: [2, -3] }
+        B: { coords: [3, 4] }
+        C: { coords: [2.5, 0.5] }
+        R: { coords: [3.5355339059327378, 0] }
+    references:
+        - { ref: $rn, value: 3.5355339059327378 }
+steps:
+    - do: drag
+      name: c
+      to: [-1.5, 3.5]
+      expect:
+          renders:
+              c: { center: [-1.5, 3.5], radius: 3.5355339059327378 }
+              g2.e: { center: [-1.5, 3.5], radius: 3.5355339059327378 }
+              g3.e: { center: [-1.5, 3.5], radius: 3.5355339059327378 }
+              A: { coords: [-2, 0] }
+              B: { coords: [-1, 7] }
+              C: { coords: [-1.5, 3.5] }
+              R: { coords: [3.5355339059327378, 0] }
+          references:
+              - { ref: $rn, value: 3.5355339059327378 }
+    - do: drag
+      name: A
+      to: [4, -1]
+      expect:
+          renders:
+              c: { center: [1.5, 3], radius: 4.716990566028302 }
+              g2.e: { center: [1.5, 3], radius: 4.716990566028302 }
+              g3.e: { center: [1.5, 3], radius: 4.716990566028302 }
+              A: { coords: [4, -1] }
+              B: { coords: [-1, 7] }
+              C: { coords: [1.5, 3] }
+              R: { coords: [4.716990566028302, 0] }
+          references:
+              - { ref: $rn, value: 4.716990566028302 }
+    - do: drag
+      name: B
+      to: [4, -1]
+      expect:
+          renders:
+              c: { center: [4, -1], radius: 0 }
+              g2.e: { center: [4, -1], radius: 0 }
+              g3.e: { center: [4, -1], radius: 0 }
+              A: { coords: [4, -1] }
+              B: { coords: [4, -1] }
+              C: { coords: [4, -1] }
+              R: { coords: [0, 0] }
+          references:
+              - { ref: $rn, value: 0 }
+    - do: drag
+      name: B
+      to: [8, -3]
+      expect:
+          renders:
+              c: { center: [6, -2], radius: 2.23606797749979 }
+              g2.e: { center: [6, -2], radius: 2.23606797749979 }
+              g3.e: { center: [6, -2], radius: 2.23606797749979 }
+              A: { coords: [4, -1] }
+              B: { coords: [8, -3] }
+              C: { coords: [6, -2] }
+              R: { coords: [2.23606797749979, 0] }
+          references:
+              - { ref: $rn, value: 2.23606797749979 }
+    - do: drag
+      name: C
+      to: [8, -5]
+      expect:
+          renders:
+              c: { center: [8, -5], radius: 2.23606797749979 }
+              g2.e: { center: [8, -5], radius: 2.23606797749979 }
+              g3.e: { center: [8, -5], radius: 2.23606797749979 }
+              A: { coords: [6, -4] }
+              B: { coords: [10, -6] }
+              C: { coords: [8, -5] }
+              R: { coords: [2.23606797749979, 0] }
+          references:
+              - { ref: $rn, value: 2.23606797749979 }
+    - do: drag
+      name: R
+      to: [1.118033988749895, 0]
+      expect:
+          renders:
+              c: { center: [8, -5], radius: 1.118033988749895 }
+              g2.e: { center: [8, -5], radius: 1.118033988749895 }
+              g3.e: { center: [8, -5], radius: 1.118033988749895 }
+              A: { coords: [7, -4.5] }
+              B: { coords: [9, -5.5] }
+              C: { coords: [8, -5] }
+              R: { coords: [1.118033988749895, 0] }
+          references:
+              - { ref: $rn, value: 1.118033988749895 }
+    - do: drag
+      name: g2.e
+      to: [9, -4]
+      expect:
+          renders:
+              c: { center: [9, -4], radius: 1.118033988749895 }
+              g2.e: { center: [9, -4], radius: 1.118033988749895 }
+              g3.e: { center: [9, -4], radius: 1.118033988749895 }
+              A: { coords: [8, -3.5] }
+              B: { coords: [10, -4.5] }
+              C: { coords: [9, -4] }
+              R: { coords: [1.118033988749895, 0] }
+          references:
+              - { ref: $rn, value: 1.118033988749895 }
+    - do: drag
+      name: g3.e
+      to: [6, 1]
+      expect:
+          renders:
+              c: { center: [6, 1], radius: 1.118033988749895 }
+              g2.e: { center: [6, 1], radius: 1.118033988749895 }
+              g3.e: { center: [6, 1], radius: 1.118033988749895 }
+              A: { coords: [5, 1.5] }
+              B: { coords: [7, 0.5] }
+              C: { coords: [6, 1] }
+              R: { coords: [1.118033988749895, 0] }
+          references:
+              - { ref: $rn, value: 1.118033988749895 }
+```
+
+```yaml case
+name: a center from a point constrained to a grid, with a through point, landing where the grid puts the center
+principle: [REFERENCES-1.4, circle.properties, point.constraints]
+doenetML: |
+    <graph><point name="P">(3,4)<constrainToGrid dx="3" dy="2"/></point><point name="T">(5,6)</point><circle name="c" center="$P" through="$T"/></graph>
+    <graph><point name="C" extend="$c.center"/><point name="R" x="$c.radius" y="0"/></graph>
+    <math name="rn" extend="$c.radius"/>
+    <graph name="g2"><circle name="e" extend="$c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        c: { center: [3, 4], radius: 2.8284271247461903 }
+        g2.e: { center: [3, 4], radius: 2.8284271247461903 }
+        g3.e: { center: [3, 4], radius: 2.8284271247461903 }
+        P: { coords: [3, 4] }
+        T: { coords: [5, 6] }
+        C: { coords: [3, 4] }
+        R: { coords: [2.8284271247461903, 0] }
+    references:
+        - { ref: $rn, value: 2.8284271247461903 }
+steps:
+    - do: drag
+      name: c
+      to: [1, -2]
+      expect:
+          renders:
+              c: { center: [0, -2], radius: 2.8284271247461903 }
+              g2.e: { center: [0, -2], radius: 2.8284271247461903 }
+              g3.e: { center: [0, -2], radius: 2.8284271247461903 }
+              P: { coords: [0, -2] }
+              T: { coords: [2, 0] }
+              C: { coords: [0, -2] }
+              R: { coords: [2.8284271247461903, 0] }
+          references:
+              - { ref: $rn, value: 2.8284271247461903 }
+    - do: drag
+      name: P
+      to: [-5, 5]
+      expect:
+          renders:
+              c: { center: [-6, 6], radius: 10 }
+              g2.e: { center: [-6, 6], radius: 10 }
+              g3.e: { center: [-6, 6], radius: 10 }
+              P: { coords: [-6, 6] }
+              T: { coords: [2, 0] }
+              C: { coords: [-6, 6] }
+              R: { coords: [10, 0] }
+          references:
+              - { ref: $rn, value: 10 }
+    - do: drag
+      name: C
+      to: [1, -1]
+      expect:
+          renders:
+              c: { center: [0, 0], radius: 2 }
+              g2.e: { center: [0, 0], radius: 2 }
+              g3.e: { center: [0, 0], radius: 2 }
+              P: { coords: [0, 0] }
+              T: { coords: [2, 0] }
+              C: { coords: [0, 0] }
+              R: { coords: [2, 0] }
+          references:
+              - { ref: $rn, value: 2 }
+    - do: drag
+      name: T
+      to: [-4, 3]
+      expect:
+          renders:
+              c: { center: [0, 0], radius: 5 }
+              g2.e: { center: [0, 0], radius: 5 }
+              g3.e: { center: [0, 0], radius: 5 }
+              P: { coords: [0, 0] }
+              T: { coords: [-4, 3] }
+              C: { coords: [0, 0] }
+              R: { coords: [5, 0] }
+          references:
+              - { ref: $rn, value: 5 }
+    - do: drag
+      name: R
+      to: [1.25, 0]
+      expect:
+          renders:
+              c: { center: [0, 0], radius: 1.25 }
+              g2.e: { center: [0, 0], radius: 1.25 }
+              g3.e: { center: [0, 0], radius: 1.25 }
+              P: { coords: [0, 0] }
+              T: { coords: [-1, 0.75] }
+              C: { coords: [0, 0] }
+              R: { coords: [1.25, 0] }
+          references:
+              - { ref: $rn, value: 1.25 }
+    - do: drag
+      name: g2.e
+      to: [4, -1]
+      expect:
+          renders:
+              c: { center: [3, 0], radius: 1.25 }
+              g2.e: { center: [3, 0], radius: 1.25 }
+              g3.e: { center: [3, 0], radius: 1.25 }
+              P: { coords: [3, 0] }
+              T: { coords: [2, 0.75] }
+              C: { coords: [3, 0] }
+              R: { coords: [1.25, 0] }
+          references:
+              - { ref: $rn, value: 1.25 }
+    - do: drag
+      name: g3.e
+      to: [-2, 4]
+      expect:
+          renders:
+              c: { center: [-3, 4], radius: 1.25 }
+              g2.e: { center: [-3, 4], radius: 1.25 }
+              g3.e: { center: [-3, 4], radius: 1.25 }
+              P: { coords: [-3, 4] }
+              T: { coords: [-4, 4.75] }
+              C: { coords: [-3, 4] }
+              R: { coords: [1.25, 0] }
+          references:
+              - { ref: $rn, value: 1.25 }
+```
+
+```yaml case
+name: a through point constrained to a grid, landing where the grid puts it, also when a radius is written
+principle: [REFERENCES-1.4, circle.properties, point.constraints]
+doenetML: |
+    <graph><point name="P">(3,4)</point><point name="T">(5,7)<constrainToGrid dx="3" dy="2"/></point><circle name="c" center="$P" through="$T"/></graph>
+    <graph><point name="C" extend="$c.center"/><point name="R" x="$c.radius" y="0"/></graph>
+    <math name="rn" extend="$c.radius"/>
+    <graph name="g2"><circle name="e" extend="$c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        c: { center: [3, 4], radius: 5 }
+        g2.e: { center: [3, 4], radius: 5 }
+        g3.e: { center: [3, 4], radius: 5 }
+        P: { coords: [3, 4] }
+        T: { coords: [6, 8] }
+        C: { coords: [3, 4] }
+        R: { coords: [5, 0] }
+    references:
+        - { ref: $rn, value: 5 }
+steps:
+    - do: drag
+      name: c
+      to: [1, -2]
+      expect:
+          renders:
+              c: { center: [0, -2], radius: 5 }
+              g2.e: { center: [0, -2], radius: 5 }
+              g3.e: { center: [0, -2], radius: 5 }
+              P: { coords: [0, -2] }
+              T: { coords: [3, 2] }
+              C: { coords: [0, -2] }
+              R: { coords: [5, 0] }
+          references:
+              - { ref: $rn, value: 5 }
+    - do: drag
+      name: P
+      to: [-5, 5]
+      expect:
+          renders:
+              c: { center: [-5, 5], radius: 8.54400374531753 }
+              g2.e: { center: [-5, 5], radius: 8.54400374531753 }
+              g3.e: { center: [-5, 5], radius: 8.54400374531753 }
+              P: { coords: [-5, 5] }
+              T: { coords: [3, 2] }
+              C: { coords: [-5, 5] }
+              R: { coords: [8.54400374531753, 0] }
+          references:
+              - { ref: $rn, value: 8.54400374531753 }
+    - do: drag
+      name: C
+      to: [1, -1]
+      expect:
+          renders:
+              c: { center: [1, -1], radius: 3.605551275463989 }
+              g2.e: { center: [1, -1], radius: 3.605551275463989 }
+              g3.e: { center: [1, -1], radius: 3.605551275463989 }
+              P: { coords: [1, -1] }
+              T: { coords: [3, 2] }
+              C: { coords: [1, -1] }
+              R: { coords: [3.605551275463989, 0] }
+          references:
+              - { ref: $rn, value: 3.605551275463989 }
+    - do: drag
+      name: T
+      to: [-4, 3]
+      expect:
+          renders:
+              c: { center: [1, -1], radius: 6.4031242374328485 }
+              g2.e: { center: [1, -1], radius: 6.4031242374328485 }
+              g3.e: { center: [1, -1], radius: 6.4031242374328485 }
+              P: { coords: [1, -1] }
+              T: { coords: [-3, 4] }
+              C: { coords: [1, -1] }
+              R: { coords: [6.4031242374328485, 0] }
+          references:
+              - { ref: $rn, value: 6.4031242374328485 }
+    - do: drag
+      name: R
+      to: [1.6007810593582121, 0]
+      expect:
+          renders:
+              c: { center: [1, -1], radius: 1.4142135623730951 }
+              g2.e: { center: [1, -1], radius: 1.4142135623730951 }
+              g3.e: { center: [1, -1], radius: 1.4142135623730951 }
+              P: { coords: [1, -1] }
+              T: { coords: [0, 0] }
+              C: { coords: [1, -1] }
+              R: { coords: [1.4142135623730951, 0] }
+          references:
+              - { ref: $rn, value: 1.4142135623730951 }
+    - do: drag
+      name: g2.e
+      to: [5, -2]
+      expect:
+          renders:
+              c: { center: [4, -1], radius: 1.4142135623730951 }
+              g2.e: { center: [4, -1], radius: 1.4142135623730951 }
+              g3.e: { center: [4, -1], radius: 1.4142135623730951 }
+              P: { coords: [4, -1] }
+              T: { coords: [3, 0] }
+              C: { coords: [4, -1] }
+              R: { coords: [1.4142135623730951, 0] }
+          references:
+              - { ref: $rn, value: 1.4142135623730951 }
+    - do: drag
+      name: g3.e
+      to: [-1, 3]
+      expect:
+          renders:
+              c: { center: [-2, 3], radius: 1.4142135623730951 }
+              g2.e: { center: [-2, 3], radius: 1.4142135623730951 }
+              g3.e: { center: [-2, 3], radius: 1.4142135623730951 }
+              P: { coords: [-2, 3] }
+              T: { coords: [-3, 4] }
+              C: { coords: [-2, 3] }
+              R: { coords: [1.4142135623730951, 0] }
+          references:
+              - { ref: $rn, value: 1.4142135623730951 }
+```
+
+```yaml case
+name: two through points, one constrained to a grid, dragged whole and through the extends
+principle: [REFERENCES-1.4, circle.through, circle.properties]
+doenetML: |
+    <graph><point name="A">(2,-3)<constrainToGrid dx="3" dy="2"/></point><point name="B">(3,4)</point><circle name="c" through="$A $B"/></graph>
+    <graph><point name="C" extend="$c.center"/><point name="R" x="$c.radius" y="0"/></graph>
+    <math name="rn" extend="$c.radius"/>
+    <graph name="g2"><circle name="e" extend="$c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        c: { center: [3, 1], radius: 3 }
+        g2.e: { center: [3, 1], radius: 3 }
+        g3.e: { center: [3, 1], radius: 3 }
+        A: { coords: [3, -2] }
+        B: { coords: [3, 4] }
+        C: { coords: [3, 1] }
+        R: { coords: [3, 0] }
+    references:
+        - { ref: $rn, value: 3 }
+steps:
+    - do: drag
+      name: c
+      to: [0, -5]
+      expect:
+          renders:
+              c: { center: [0, -5], radius: 3 }
+              g2.e: { center: [0, -5], radius: 3 }
+              g3.e: { center: [0, -5], radius: 3 }
+              A: { coords: [0, -8] }
+              B: { coords: [0, -2] }
+              C: { coords: [0, -5] }
+              R: { coords: [3, 0] }
+          references:
+              - { ref: $rn, value: 3 }
+    - do: drag
+      name: A
+      to: [4, -1]
+      expect:
+          renders:
+              c: { center: [1.5, -1], radius: 1.8027756377319946 }
+              g2.e: { center: [1.5, -1], radius: 1.8027756377319946 }
+              g3.e: { center: [1.5, -1], radius: 1.8027756377319946 }
+              A: { coords: [3, 0] }
+              B: { coords: [0, -2] }
+              C: { coords: [1.5, -1] }
+              R: { coords: [1.8027756377319946, 0] }
+          references:
+              - { ref: $rn, value: 1.8027756377319946 }
+    - do: drag
+      name: B
+      to: [8, -3]
+      expect:
+          renders:
+              c: { center: [5.5, -1.5], radius: 2.9154759474226504 }
+              g2.e: { center: [5.5, -1.5], radius: 2.9154759474226504 }
+              g3.e: { center: [5.5, -1.5], radius: 2.9154759474226504 }
+              A: { coords: [3, 0] }
+              B: { coords: [8, -3] }
+              C: { coords: [5.5, -1.5] }
+              R: { coords: [2.9154759474226504, 0] }
+          references:
+              - { ref: $rn, value: 2.9154759474226504 }
+    - do: drag
+      name: c
+      to: [-2.5, 3.5]
+      expect:
+          renders:
+              c: { center: [-3.5, 4.5], radius: 2.9154759474226504 }
+              g2.e: { center: [-3.5, 4.5], radius: 2.9154759474226504 }
+              g3.e: { center: [-3.5, 4.5], radius: 2.9154759474226504 }
+              A: { coords: [-6, 6] }
+              B: { coords: [-1, 3] }
+              C: { coords: [-3.5, 4.5] }
+              R: { coords: [2.9154759474226504, 0] }
+          references:
+              - { ref: $rn, value: 2.9154759474226504 }
+    - do: drag
+      name: g3.e
+      to: [-6.5, 7.5]
+      expect:
+          renders:
+              c: { center: [-6.5, 8.5], radius: 2.9154759474226504 }
+              g2.e: { center: [-6.5, 8.5], radius: 2.9154759474226504 }
+              g3.e: { center: [-6.5, 8.5], radius: 2.9154759474226504 }
+              A: { coords: [-9, 10] }
+              B: { coords: [-4, 7] }
+              C: { coords: [-6.5, 8.5] }
+              R: { coords: [2.9154759474226504, 0] }
+          references:
+              - { ref: $rn, value: 2.9154759474226504 }
+    - do: drag
+      name: C
+      to: [-5.5, 7]
+      expect:
+          renders:
+              c: { center: [-6.5, 6.5], radius: 2.9154759474226504 }
+              g2.e: { center: [-6.5, 6.5], radius: 2.9154759474226504 }
+              g3.e: { center: [-6.5, 6.5], radius: 2.9154759474226504 }
+              A: { coords: [-9, 8] }
+              B: { coords: [-4, 5] }
+              C: { coords: [-6.5, 6.5] }
+              R: { coords: [2.9154759474226504, 0] }
+          references:
+              - { ref: $rn, value: 2.9154759474226504 }
+expectedFailures:
+    js:
+        ref: "#375"
+        reason: "a center written moves the free point the whole amount and snaps the constrained one, so the circle changes size"
+        fails:
+            - "after step 6 (drag): renders c: center"
+            - "after step 6 (drag): renders c: radius"
+            - "after step 6 (drag): renders g2.e: center"
+            - "after step 6 (drag): renders g2.e: radius"
+            - "after step 6 (drag): renders g3.e: center"
+            - "after step 6 (drag): renders g3.e: radius"
+            - "after step 6 (drag): renders B: coords"
+            - "after step 6 (drag): renders C: coords"
+            - "after step 6 (drag): renders R: coords"
+            - "after step 6 (drag): $rn is"
+```
+
+```yaml case
+name: three through points, one constrained to a grid, dragged whole and through the extends
+principle: [REFERENCES-1.4, circle.through, circle.properties]
+doenetML: |
+    <graph><point name="A">(2,-3)</point><point name="B">(3,4)<constrainToGrid dx="3" dy="2"/></point><point name="D">(-3,4)</point><circle name="c" through="$A $B $D"/></graph>
+    <graph><point name="C" extend="$c.center"/></graph>
+    <math name="rn" extend="$c.radius"/>
+    <graph name="g2"><circle name="e" extend="$c"/></graph>
+    <graph name="g3" extend="$g2"/>
+    <math name="dm" extend="$c.diameter"/>
+expect:
+    renders:
+        c: { center: [0, 0.8571428571428571], radius: 4.344830378784443 }
+        g2.e: { center: [0, 0.8571428571428571], radius: 4.344830378784443 }
+        g3.e: { center: [0, 0.8571428571428571], radius: 4.344830378784443 }
+        A: { coords: [2, -3] }
+        B: { coords: [3, 4] }
+        D: { coords: [-3, 4] }
+        C: { coords: [0, 0.8571428571428571] }
+    references:
+        - { ref: $rn, value: 4.344830378784443 }
+        - { ref: $dm, value: 8.689660757568886 }
+steps:
+    - do: drag
+      name: c
+      to: [5, 3.857142857142857]
+      expect:
+          renders:
+              c: { center: [6, 4.857142857142857], radius: 4.344830378784443 }
+              g2.e: { center: [6, 4.857142857142857], radius: 4.344830378784443 }
+              g3.e: { center: [6, 4.857142857142857], radius: 4.344830378784443 }
+              A: { coords: [8, 1] }
+              B: { coords: [9, 8] }
+              D: { coords: [3, 8] }
+              C: { coords: [6, 4.857142857142857] }
+          references:
+              - { ref: $rn, value: 4.344830378784443 }
+              - { ref: $dm, value: 8.689660757568886 }
+    - do: drag
+      name: g2.e
+      to: [1, 2.6571428571428566]
+      expect:
+          renders:
+              c: { center: [0, 2.8571428571428568], radius: 4.344830378784443 }
+              g2.e: { center: [0, 2.8571428571428568], radius: 4.344830378784443 }
+              g3.e: { center: [0, 2.8571428571428568], radius: 4.344830378784443 }
+              A: { coords: [2, -1] }
+              B: { coords: [3, 6] }
+              D: { coords: [-3, 6] }
+              C: { coords: [0, 2.8571428571428568] }
+          references:
+              - { ref: $rn, value: 4.344830378784443 }
+              - { ref: $dm, value: 8.689660757568886 }
+    - do: drag
+      name: c
+      to: [7, -0.14285714284714324]
+      expect:
+          renders:
+              c: { center: [6, 0.8571428571428568], radius: 4.344830378784443 }
+              g2.e: { center: [6, 0.8571428571428568], radius: 4.344830378784443 }
+              g3.e: { center: [6, 0.8571428571428568], radius: 4.344830378784443 }
+              A: { coords: [8, -3] }
+              B: { coords: [9, 4] }
+              D: { coords: [3, 4] }
+              C: { coords: [6, 0.8571428571428568] }
+          references:
+              - { ref: $rn, value: 4.344830378784443 }
+              - { ref: $dm, value: 8.689660757568886 }
+    - do: drag
+      name: C
+      to: [8.6, 2.6]
+      expect:
+          renders:
+              c: { center: [9, 2.857142857142857], radius: 4.344830378784443 }
+              g2.e: { center: [9, 2.857142857142857], radius: 4.344830378784443 }
+              g3.e: { center: [9, 2.857142857142857], radius: 4.344830378784443 }
+              A: { coords: [11, -1] }
+              B: { coords: [12, 6] }
+              D: { coords: [6, 6] }
+              C: { coords: [9, 2.857142857142857] }
+          references:
+              - { ref: $rn, value: 4.344830378784443 }
+              - { ref: $dm, value: 8.689660757568886 }
+expectedFailures:
+    js:
+        ref: "#375"
+        reason: "a center written moves the free points the whole amount and snaps the constrained one, so the circle changes size"
+        fails:
+            - "after step 4 (drag): renders c: center"
+            - "after step 4 (drag): renders c: radius"
+            - "after step 4 (drag): renders g2.e: center"
+            - "after step 4 (drag): renders g2.e: radius"
+            - "after step 4 (drag): renders g3.e: center"
+            - "after step 4 (drag): renders g3.e: radius"
+            - "after step 4 (drag): renders A: coords"
+            - "after step 4 (drag): renders D: coords"
+            - "after step 4 (drag): renders C: coords"
+            - "after step 4 (drag): $rn is"
+            - "after step 4 (drag): $dm is"
+```
+
+```yaml case
+name: three through points, two constrained to one grid, dragged whole and through the extends
+principle: [REFERENCES-1.4, circle.through]
+doenetML: |
+    <graph><point name="A">(2,-3)</point><point name="B">(3,4)<constrainToGrid dx="3" dy="2"/></point><point name="D">(-3,4)<constrainToGrid dx="3" dy="2"/></point><circle name="c" through="$A $B $D"/></graph>
+    <graph><point name="C" extend="$c.center"/></graph>
+    <math name="rn" extend="$c.radius"/>
+    <graph name="g2"><circle name="e" extend="$c"/></graph>
+    <graph name="g3" extend="$g2"/>
+    <math name="dm" extend="$c.diameter"/>
+expect:
+    renders:
+        c: { center: [0, 0.8571428571428571], radius: 4.344830378784443 }
+        g2.e: { center: [0, 0.8571428571428571], radius: 4.344830378784443 }
+        g3.e: { center: [0, 0.8571428571428571], radius: 4.344830378784443 }
+        A: { coords: [2, -3] }
+        B: { coords: [3, 4] }
+        D: { coords: [-3, 4] }
+        C: { coords: [0, 0.8571428571428571] }
+    references:
+        - { ref: $rn, value: 4.344830378784443 }
+        - { ref: $dm, value: 8.689660757568886 }
+steps:
+    - do: drag
+      name: c
+      to: [5, 3.857142857142857]
+      expect:
+          renders:
+              c: { center: [6, 4.857142857142857], radius: 4.344830378784443 }
+              g2.e: { center: [6, 4.857142857142857], radius: 4.344830378784443 }
+              g3.e: { center: [6, 4.857142857142857], radius: 4.344830378784443 }
+              A: { coords: [8, 1] }
+              B: { coords: [9, 8] }
+              D: { coords: [3, 8] }
+              C: { coords: [6, 4.857142857142857] }
+          references:
+              - { ref: $rn, value: 4.344830378784443 }
+              - { ref: $dm, value: 8.689660757568886 }
+    - do: drag
+      name: g2.e
+      to: [1.0999999999999996, 2.6571428571428566]
+      expect:
+          renders:
+              c: { center: [0, 2.8571428571428568], radius: 4.344830378784443 }
+              g2.e: { center: [0, 2.8571428571428568], radius: 4.344830378784443 }
+              g3.e: { center: [0, 2.8571428571428568], radius: 4.344830378784443 }
+              A: { coords: [2, -1] }
+              B: { coords: [3, 6] }
+              D: { coords: [-3, 6] }
+              C: { coords: [0, 2.8571428571428568] }
+          references:
+              - { ref: $rn, value: 4.344830378784443 }
+              - { ref: $dm, value: 8.689660757568886 }
+    - do: drag
+      name: g3.e
+      to: [7.1, -0.04285714285714315]
+      expect:
+          renders:
+              c: { center: [6, 0.8571428571428568], radius: 4.344830378784443 }
+              g2.e: { center: [6, 0.8571428571428568], radius: 4.344830378784443 }
+              g3.e: { center: [6, 0.8571428571428568], radius: 4.344830378784443 }
+              A: { coords: [8, -3] }
+              B: { coords: [9, 4] }
+              D: { coords: [3, 4] }
+              C: { coords: [6, 0.8571428571428568] }
+          references:
+              - { ref: $rn, value: 4.344830378784443 }
+              - { ref: $dm, value: 8.689660757568886 }
+```
+
+```yaml case
+name: a point constrained to a circle stays on it as the circle moves and shrinks, also through the graph's extend
+principle: [point.constraints, REFERENCES-1.4]
+doenetML: |
+    <math hide name="pX">$X.x</math>
+    <graph><point name="X">(3,0)</point><point name="O">(0,0)</point></graph>
+    <graph name="g1">
+      <circle name="c" radius="$pX" center="$O"/>
+      <point name="P" x="0" y="-6"><constrainTo>$c</constrainTo></point>
+    </graph>
+    <graph name="g2" extend="$g1"/>
+    <graph><point name="C" extend="$c.center"/></graph>
+    <math name="rn" extend="$c.radius"/>
+expect:
+    renders:
+        P: { coords: [0, -3] }
+        g2.P: { coords: [0, -3] }
+        g2.c: { center: [0, 0], radius: 3 }
+        C: { coords: [0, 0] }
+    references:
+        - { ref: $rn, value: 3 }
+steps:
+    - do: drag
+      name: O
+      to: [0, 2]
+      expect:
+          renders:
+              P: { coords: [0, -1] }
+              g2.P: { coords: [0, -1] }
+              g2.c: { center: [0, 2], radius: 3 }
+              C: { coords: [0, 2] }
+          references:
+              - { ref: $rn, value: 3 }
+    - do: drag
+      name: X
+      to: [1, 0]
+      expect:
+          renders:
+              P: { coords: [0, 1] }
+              c: { center: [0, 2], radius: 1 }
+              g2.c: { center: [0, 2], radius: 1 }
+              C: { coords: [0, 2] }
+          references:
+              - { ref: $rn, value: 1 }
+    - do: drag
+      name: P
+      to: [5, 2]
+      expect:
+          renders:
+              P: { coords: [1, 2] }
+              g2.P: { coords: [1, 2] }
+              C: { coords: [0, 2] }
+          references:
+              - { ref: $rn, value: 1 }
+    - do: drag
+      name: g2.c
+      to: [-3, 2]
+      expect:
+          renders:
+              c: { center: [-3, 2], radius: 1 }
+              O: { coords: [-3, 2] }
+              P: { coords: [-2, 2] }
+              g2.P: { coords: [-2, 2] }
+              C: { coords: [-3, 2] }
+          references:
+              - { ref: $rn, value: 1 }
+    - do: drag
+      name: g2.P
+      to: [-3, 8]
+      expect:
+          renders:
+              P: { coords: [-3, 3] }
+              g2.P: { coords: [-3, 3] }
+              C: { coords: [-3, 2] }
+          references:
+              - { ref: $rn, value: 1 }
+```
+
+```yaml case
+name: a point constrained to a filled circle's interior stays inside it as the circle moves and shrinks, also through the graph's extend
+principle: [point.constraints, REFERENCES-1.4]
+doenetML: |
+    <math hide name="pX">$X.x</math>
+    <graph><point name="X">(3,0)</point><point name="O">(0,0)</point></graph>
+    <graph name="g1">
+      <circle name="c" radius="$pX" center="$O" filled/>
+      <point name="P" x="0" y="-6"><constrainToInterior>$c</constrainToInterior></point>
+    </graph>
+    <graph name="g2" extend="$g1"/>
+    <graph><point name="C" extend="$c.center"/></graph>
+    <math name="rn" extend="$c.radius"/>
+expect:
+    renders:
+        P: { coords: [0, -3] }
+        g2.P: { coords: [0, -3] }
+        C: { coords: [0, 0] }
+    references:
+        - { ref: $rn, value: 3 }
+steps:
+    - do: drag
+      name: O
+      to: [0, 2]
+      expect:
+          renders:
+              P: { coords: [0, -1] }
+              C: { coords: [0, 2] }
+          references:
+              - { ref: $rn, value: 3 }
+    - do: drag
+      name: P
+      to: [0, 1]
+      expect:
+          renders:
+              P: { coords: [0, 1] }
+              C: { coords: [0, 2] }
+          references:
+              - { ref: $rn, value: 3 }
+    - do: drag
+      name: O
+      to: [0, -1]
+      expect:
+          renders:
+              P: { coords: [0, 1] }
+              C: { coords: [0, -1] }
+          references:
+              - { ref: $rn, value: 3 }
+    - do: drag
+      name: O
+      to: [5, 1]
+      expect:
+          renders:
+              P: { coords: [2, 1] }
+              C: { coords: [5, 1] }
+          references:
+              - { ref: $rn, value: 3 }
+    - do: drag
+      name: X
+      to: [1, 0]
+      expect:
+          renders:
+              c: { center: [5, 1], radius: 1 }
+              P: { coords: [4, 1] }
+              C: { coords: [5, 1] }
+          references:
+              - { ref: $rn, value: 1 }
+    - do: drag
+      name: P
+      to: [5.3, 1.5]
+      expect:
+          renders:
+              P: { coords: [5.3, 1.5] }
+              C: { coords: [5, 1] }
+          references:
+              - { ref: $rn, value: 1 }
+    - do: drag
+      name: P
+      to: [-9, 1]
+      expect:
+          renders:
+              P: { coords: [4, 1] }
+              C: { coords: [5, 1] }
+          references:
+              - { ref: $rn, value: 1 }
+    - do: drag
+      name: g2.c
+      to: [-3, 1]
+      expect:
+          renders:
+              c: { center: [-3, 1], radius: 1 }
+              P: { coords: [-2, 1] }
+              g2.P: { coords: [-2, 1] }
+              C: { coords: [-3, 1] }
+          references:
+              - { ref: $rn, value: 1 }
+    - do: drag
+      name: g2.P
+      to: [-9, 1]
+      expect:
+          renders:
+              P: { coords: [-4, 1] }
+              g2.P: { coords: [-4, 1] }
+              C: { coords: [-3, 1] }
+          references:
+              - { ref: $rn, value: 1 }
+    - do: drag
+      name: g2.P
+      to: [-2.8, 1.2]
+      expect:
+          renders:
+              P: { coords: [-2.8, 1.2] }
+              g2.P: { coords: [-2.8, 1.2] }
+              C: { coords: [-3, 1] }
+          references:
+              - { ref: $rn, value: 1 }
+```
+
+```yaml case
+name: a point written from the center's coordinates, swapped, moves the circle, and the circle moves it
+principle: [INTERACTION-1.2, PROPERTIES-1.2]
+doenetML: |
+    <graph>
+      <circle name="c"/>
+      <point name="P">($c.center.y, $c.center.x)</point>
+      <point name="C" extend="$c.center"/>
+    </graph>
+expect:
+    renders:
+        c: { center: [0, 0], radius: 1 }
+        P: { coords: [0, 0] }
+steps:
+    - do: drag
+      name: c
+      to: [-7, 2]
+      expect:
+          renders:
+              c: { center: [-7, 2], radius: 1 }
+              P: { coords: [2, -7] }
+              C: { coords: [-7, 2] }
+    - do: drag
+      name: P
+      to: [-3, -5]
+      expect:
+          renders:
+              c: { center: [-5, -3], radius: 1 }
+              P: { coords: [-3, -5] }
+              C: { coords: [-5, -3] }
+    - do: drag
+      name: C
+      to: [1, -4]
+      expect:
+          renders:
+              c: { center: [1, -4], radius: 1 }
+              P: { coords: [-4, 1] }
+              C: { coords: [1, -4] }
 ```

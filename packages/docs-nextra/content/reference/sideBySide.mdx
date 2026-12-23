@@ -11,6 +11,12 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 `<sideBySide>{:dn}` is a [Sectional](../concepts/essentialConcepts#component-types) 
 component that takes enclosed sectional components and renders them in a side-by-side horizontal format.
 
+Each block component inside it, such as a `<p>{:dn}`, a list, a `<graph>{:dn}` or a `<slider>{:dn}`,
+is a panel of its own. An `<answer>{:dn}`, an input, a `<math>{:dn}`, a displayed equation or plain
+text is not a panel by itself: put it in a [`<stack>{:dn}`](stack), which is one panel and can hold
+anything. Written directly in a `<sideBySide>{:dn}`, it gives a warning that says to use a
+`<stack>{:dn}`.
+
 <AttrPropDisplay name='sideBySide'/>
 
 
@@ -46,6 +52,32 @@ component that takes enclosed sectional components and renders them in a side-by
 
 
 Three examples of different components placed in a `<sideBySide>{:dn}` are illustrated. By default, portions are assigned an equal percentage width, with no margin. These settings can be modified with the `widths` and `margins` attributes.
+
+
+---
+
+### Example: An answer in a `<stack>{:dn}`
+
+
+```doenet-example
+<sideBySide name="sbs">
+  <p>Expand <m>(x+1)^2</m>.</p>
+  <stack>
+    Write your answer in expanded form.
+    <answer><label>Expansion</label>x^2+2x+1</answer>
+  </stack>
+</sideBySide>
+```
+
+```yaml expect
+expect:
+    renders:
+        sbs: { widths: [50, 50] }
+```
+
+
+
+An `<answer>{:dn}` and plain text are not panels by themselves, so they go in a `<stack>{:dn}`. The paragraph and the stack are the two panels, each half the width.
 
 
 

@@ -246,6 +246,10 @@ expect:
         c: { movable: false, verticesMovable: [false, false, false] }
         r: { movable: false, verticesMovable: [false, false, false, false] }
         free: { movable: true, verticesMovable: [true, true, true] }
+    references:
+        - { ref: $pg.fixed, value: true }
+        - { ref: $c.fixed, value: true }
+        - { ref: $free.fixed, value: false }
 steps:
     - do: drag
       name: pg
@@ -1038,6 +1042,306 @@ steps:
 ```
 
 ```yaml case
+principle: ATTRIBUTES-1.2
+name: a polyline's and a rectangle's draggable and verticesDraggable from boolean inputs follow them
+doenetML: |
+    <booleanInput name="d"/><booleanInput name="vd"/>
+    <booleanInput name="rd"/><booleanInput name="rvd"/>
+    <graph>
+      <polyline name="p" draggable="$d" verticesDraggable="$vd" vertices="(1,3) (5,7) (-2,6)"/>
+      <rectangle name="q" draggable="$rd" verticesDraggable="$rvd" vertices="(1,3) (5,7)"/>
+    </graph>
+expect:
+    renders:
+        p: { movable: false, verticesMovable: [false, false, false] }
+        q: { movable: false, verticesMovable: [false, false, false, false] }
+    references:
+        - { ref: $p.draggable, value: false }
+        - { ref: $p.verticesDraggable, value: false }
+        - { ref: $q.draggable, value: false }
+        - { ref: $q.verticesDraggable, value: false }
+steps:
+    - do: drag
+      name: p
+      part: 1
+      to: [4, 7]
+      expect:
+          renders:
+              p: { vertices: [[1, 3], [5, 7], [-2, 6]] }
+    - do: drag
+      name: p
+      to: [[4, 7], [8, 11], [1, 10]]
+      expect:
+          renders:
+              p: { vertices: [[1, 3], [5, 7], [-2, 6]] }
+    - do: drag
+      name: q
+      part: 1
+      to: [4, 7]
+      expect:
+          renders:
+              q: { vertices: [[1, 3], [5, 3], [5, 7], [1, 7]] }
+    - do: drag
+      name: q
+      to: [[2, 4], [6, 4], [6, 8], [2, 8]]
+      expect:
+          renders:
+              q: { vertices: [[1, 3], [5, 3], [5, 7], [1, 7]] }
+    - do: setBoolean
+      name: vd
+      value: true
+      expect:
+          renders:
+              p: { movable: false, verticesMovable: [true, true, true] }
+          references:
+              - { ref: $p.draggable, value: false }
+              - { ref: $p.verticesDraggable, value: true }
+    - do: drag
+      name: p
+      part: 1
+      to: [4, 7]
+      expect:
+          renders:
+              p: { vertices: [[4, 7], [5, 7], [-2, 6]] }
+    - do: drag
+      name: p
+      to: [[5, 8], [6, 8], [-1, 7]]
+      expect:
+          renders:
+              p: { vertices: [[4, 7], [5, 7], [-2, 6]] }
+    - do: setBoolean
+      name: rvd
+      value: true
+      expect:
+          renders:
+              q: { movable: false, verticesMovable: [true, true, true, true] }
+          references:
+              - { ref: $q.draggable, value: false }
+              - { ref: $q.verticesDraggable, value: true }
+    - do: drag
+      name: q
+      part: 2
+      to: [6, 2]
+      expect:
+          renders:
+              q: { vertices: [[1, 2], [6, 2], [6, 7], [1, 7]] }
+    - do: drag
+      name: q
+      to: [[2, 3], [7, 3], [7, 8], [2, 8]]
+      expect:
+          renders:
+              q: { vertices: [[1, 2], [6, 2], [6, 7], [1, 7]] }
+    - do: setBoolean
+      name: d
+      value: true
+      expect:
+          renders:
+              p: { movable: true, verticesMovable: [true, true, true] }
+          references:
+              - { ref: $p.draggable, value: true }
+              - { ref: $p.verticesDraggable, value: true }
+    - do: drag
+      name: p
+      part: 2
+      to: [-3, 2]
+      expect:
+          renders:
+              p: { vertices: [[4, 7], [-3, 2], [-2, 6]] }
+    - do: drag
+      name: p
+      to: [[3, 8], [-4, 3], [-3, 7]]
+      expect:
+          renders:
+              p: { vertices: [[3, 8], [-4, 3], [-3, 7]] }
+    - do: setBoolean
+      name: rd
+      value: true
+      expect:
+          renders:
+              q: { movable: true, verticesMovable: [true, true, true, true] }
+          references:
+              - { ref: $q.draggable, value: true }
+              - { ref: $q.verticesDraggable, value: true }
+    - do: drag
+      name: q
+      part: 3
+      to: [6, 8]
+      expect:
+          renders:
+              q: { vertices: [[1, 2], [6, 2], [6, 8], [1, 8]] }
+    - do: drag
+      name: q
+      to: [[2, 3], [7, 3], [7, 9], [2, 9]]
+      expect:
+          renders:
+              q: { vertices: [[2, 3], [7, 3], [7, 9], [2, 9]] }
+    - do: setBoolean
+      name: vd
+      value: false
+      expect:
+          renders:
+              p: { movable: true, verticesMovable: [false, false, false] }
+          references:
+              - { ref: $p.draggable, value: true }
+              - { ref: $p.verticesDraggable, value: false }
+    - do: drag
+      name: p
+      part: 3
+      to: [9, 3]
+      expect:
+          renders:
+              p: { vertices: [[3, 8], [-4, 3], [-3, 7]] }
+    - do: drag
+      name: p
+      to: [[-4, 1], [-11, -4], [-10, 0]]
+      expect:
+          renders:
+              p: { vertices: [[-4, 1], [-11, -4], [-10, 0]] }
+    - do: setBoolean
+      name: rvd
+      value: false
+      expect:
+          renders:
+              q: { movable: true, verticesMovable: [false, false, false, false] }
+          references:
+              - { ref: $q.draggable, value: true }
+              - { ref: $q.verticesDraggable, value: false }
+    - do: drag
+      name: q
+      part: 3
+      to: [9, 3]
+      expect:
+          renders:
+              q: { vertices: [[2, 3], [7, 3], [7, 9], [2, 9]] }
+    - do: drag
+      name: q
+      to: [[-4, 1], [1, 1], [1, 7], [-4, 7]]
+      expect:
+          renders:
+              q: { vertices: [[-4, 1], [1, 1], [1, 7], [-4, 7]] }
+expectedFailures:
+    cells:
+        ref: "#3320"
+        reason: "draggable and verticesDraggable read as a number, 1 or 0"
+        fails:
+            - "after the load: $p.draggable is"
+            - "after the load: $p.verticesDraggable is"
+            - "after the load: $q.draggable is"
+            - "after the load: $q.verticesDraggable is"
+            - "after step 5 (setBoolean): $p.draggable is"
+            - "after step 5 (setBoolean): $p.verticesDraggable is"
+            - "after step 8 (setBoolean): $q.draggable is"
+            - "after step 8 (setBoolean): $q.verticesDraggable is"
+            - "after step 11 (setBoolean): $p.draggable is"
+            - "after step 11 (setBoolean): $p.verticesDraggable is"
+            - "after step 14 (setBoolean): $q.draggable is"
+            - "after step 14 (setBoolean): $q.verticesDraggable is"
+            - "after step 17 (setBoolean): $p.draggable is"
+            - "after step 17 (setBoolean): $p.verticesDraggable is"
+            - "after step 20 (setBoolean): $q.draggable is"
+            - "after step 20 (setBoolean): $q.verticesDraggable is"
+```
+
+```yaml case
+principle: ATTRIBUTES-1.2
+name: a polygon's verticesDraggable from a boolean input follows it, apart from its draggable, and both read back as properties
+doenetML: |
+    <booleanInput name="bi"/>
+    <booleanInput name="vi"/>
+    <graph><polygon name="pg" draggable="$bi" verticesDraggable="$vi" vertices="(0,0) (3,0) (1,2)"/></graph>
+expect:
+    shows: "[false] [false] [graph: polygon]"
+    renders:
+        pg: { movable: false, verticesMovable: [false, false, false] }
+    references:
+        - { ref: $pg.draggable, value: false }
+        - { ref: $pg.verticesDraggable, value: false }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [5, 5]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: setBoolean
+      name: vi
+      value: true
+      expect:
+          renders:
+              pg: { movable: false, verticesMovable: [true, true, true] }
+          references:
+              - { ref: $pg.draggable, value: false }
+              - { ref: $pg.verticesDraggable, value: true }
+    - do: drag
+      name: pg
+      part: 1
+      to: [4, 4]
+      expect:
+          renders:
+              pg: { vertices: [[4, 4], [3, 0], [1, 2]] }
+    - do: drag
+      name: pg
+      to: [[5, 5], [4, 1], [2, 3]]
+      expect:
+          renders:
+              pg: { vertices: [[4, 4], [3, 0], [1, 2]] }
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          renders:
+              pg: { movable: true, verticesMovable: [true, true, true] }
+          references:
+              - { ref: $pg.draggable, value: true }
+    - do: drag
+      name: pg
+      part: 2
+      to: [6, 1]
+      expect:
+          renders:
+              pg: { vertices: [[4, 4], [6, 1], [1, 2]] }
+    - do: drag
+      name: pg
+      to: [[5, 5], [7, 2], [2, 3]]
+      expect:
+          renders:
+              pg: { vertices: [[5, 5], [7, 2], [2, 3]] }
+    - do: setBoolean
+      name: vi
+      value: false
+      expect:
+          renders:
+              pg: { movable: true, verticesMovable: [false, false, false] }
+          references:
+              - { ref: $pg.verticesDraggable, value: false }
+    - do: drag
+      name: pg
+      part: 3
+      to: [9, 3]
+      expect:
+          renders:
+              pg: { vertices: [[5, 5], [7, 2], [2, 3]] }
+    - do: drag
+      name: pg
+      to: [[4, 6], [6, 3], [1, 4]]
+      expect:
+          renders:
+              pg: { vertices: [[4, 6], [6, 3], [1, 4]] }
+expectedFailures:
+    cells:
+        ref: "#3320"
+        reason: "draggable and verticesDraggable read as a number, 1 or 0"
+        fails:
+            - "after the load: $pg.draggable is"
+            - "after the load: $pg.verticesDraggable is"
+            - "after step 2 (setBoolean): $pg.draggable is"
+            - "after step 2 (setBoolean): $pg.verticesDraggable is"
+            - "after step 5 (setBoolean): $pg.draggable is"
+            - "after step 8 (setBoolean): $pg.verticesDraggable is"
+```
+
+```yaml case
 name: endpointsDraggable holds a line segment's endpoints alone, and draggable the whole segment
 doenetML: |
     <graph>
@@ -1173,8 +1477,8 @@ fixed button still acts when clicked: `fixed` protects a value, and a button has
 nothing and buttons still work; `disabled` is what stops a button.
 
 A document a host shows read-only (the `readOnly` flag) takes no change from the reader: every input
-and button is as if disabled. A reader can still open and close a hint and a solution, and an action
-that does only that, such as a `<callAction>` whose `revealHint` a hint's opening triggers, still
+and button is as if disabled. A reader can still open and close a hint, a solution, an aside, a proof
+and a collapsible section, and an action that does only that, such as a `<callAction>` whose `revealHint` a hint's opening triggers, still
 acts. Every other change is refused, whether a reader makes it or an action would.
 
 `disabled` is an attribute only of what a reader works with, and of what holds it:
@@ -1303,6 +1607,25 @@ expectedFailures:
             - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<callAction target=\"$h2\"'
             - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<callAction target=\"$h3\"'
             - "after step 3 (close): Error: can't close \"h1\""
+```
+
+```yaml case
+name: read-only, a reader opens and closes an aside, a proof and a collapsible section, and a text input takes nothing
+flags: { readOnly: true }
+doenetML: <aside name="a"><title>T</title><p>hi</p></aside><proof name="b"><title>U</title><p>ho</p></proof><section name="c" collapsible><title>V</title><p>ha</p></section><textInput name="ti"/>
+expect: { shows: "T U V ha []" }
+steps:
+    - { do: open, name: a, expect: { shows: "T hi U V ha []" } }
+    - { do: close, name: a, expect: { shows: "T U V ha []" } }
+    - { do: open, name: b, expect: { shows: "T U ho V ha []" } }
+    - { do: close, name: c, expect: { shows: "T U ho V []" } }
+    - { do: typeText, name: ti, value: x, expect: { shows: "T U ho V []" } }
+expectedFailures:
+    cells:
+        ref: "#4084"
+        reason: "no step opens an aside or a proof, or closes a section"
+        fails:
+            - "after step 1 (open): Error"
 ```
 
 ```yaml case
@@ -2606,6 +2929,80 @@ expectedFailures:
             - "after step 1 (typeMath): $P.backgroundColor is"
             - "after step 1 (typeMath): $P.textStyleDescription is"
             - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
+```
+
+```yaml case
+name: a vector drawn as text reports the text and background colors of its style, one defined in setup, and of a styleNumber that changes
+doenetML: |
+    <setup>
+      <styleDefinition styleNumber="2" textColor="green"/>
+      <styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/>
+    </setup>
+    <mathInput name="sn" prefill="1"/>
+    <p><vector name="a">(1,1)</vector> <vector name="b" styleNumber="2">(1,-1)</vector> <vector name="c" styleNumber="$sn">(-1,1)</vector></p>
+expect:
+    references:
+        - { ref: $a.textColor, value: blue }
+        - { ref: $a.backgroundColor, value: none }
+        - { ref: $a.textStyleDescription, value: blue }
+        - { ref: $b.textColor, value: green }
+        - { ref: $b.backgroundColor, value: none }
+        - { ref: $b.textStyleDescription, value: green }
+        - { ref: $c.textColor, value: blue }
+        - { ref: $c.backgroundColor, value: none }
+        - { ref: $c.textStyleDescription, value: blue }
+    diagnostics:
+        - { level: info, marks: 'styleNumber="2"' }
+        - { level: info, marks: 'styleNumber="$sn"' }
+steps:
+    - do: typeMath
+      name: sn
+      value: "2"
+      expect:
+          references:
+              - { ref: $c.textColor, value: green }
+              - { ref: $c.backgroundColor, value: none }
+              - { ref: $c.textStyleDescription, value: green }
+          diagnostics:
+              - { level: info, marks: 'styleNumber="2"' }
+              - { level: info, marks: 'styleNumber="$sn"' }
+    - do: typeMath
+      name: sn
+      value: "3"
+      expect:
+          references:
+              - { ref: $c.textColor, value: red }
+              - { ref: $c.backgroundColor, value: blue }
+              - { ref: $c.textStyleDescription, value: red with a blue background }
+          diagnostics:
+              - { level: info, marks: 'styleNumber="2"' }
+              - { level: info, marks: 'styleNumber="$sn"' }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "textColor, backgroundColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
+        fails:
+            - 'after the load: $a.textColor is'
+            - 'after the load: $a.backgroundColor is'
+            - 'after the load: $a.textStyleDescription is'
+            - 'after the load: $b.textColor is'
+            - 'after the load: $b.backgroundColor is'
+            - 'after the load: $b.textStyleDescription is'
+            - 'after the load: $c.textColor is'
+            - 'after the load: $c.backgroundColor is'
+            - 'after the load: $c.textStyleDescription is'
+            - 'after the load: no info at "styleNumber=\"2\""'
+            - 'after the load: no info at "styleNumber=\"$sn\""'
+            - 'after step 1 (typeMath): $c.textColor is'
+            - 'after step 1 (typeMath): $c.textStyleDescription is'
+            - 'after step 1 (typeMath): no info at "styleNumber=\"2\""'
+            - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
+            - 'after step 1 (typeMath): $c.backgroundColor is'
+            - 'after step 2 (typeMath): $c.textColor is'
+            - 'after step 2 (typeMath): $c.textStyleDescription is'
+            - 'after step 2 (typeMath): no info at "styleNumber=\"2\""'
+            - 'after step 2 (typeMath): no info at "styleNumber=\"$sn\""'
+            - 'after step 2 (typeMath): $c.backgroundColor is'
 ```
 
 ```yaml case
@@ -4019,6 +4416,30 @@ steps:
           diagnostics:
               - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
               - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+    - do: typeMath
+      name: a
+      value: "8"
+      expect:
+          shows: "[2] [1] 2, 3, 4, 5, 6, 7 [2] [5]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+    - do: typeMath
+      name: step
+      value: "6"
+      expect:
+          shows: "[2] [6] 2 [2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+    - do: typeMath
+      name: b
+      value: "41"
+      expect:
+          shows: "[2] [6] 2 [2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
 expectedFailures:
     js:
         ref: "#3178"
@@ -4032,6 +4453,12 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
     cells:
         ref: "#3178"
         reason: "no warning at a binding that can never write"
@@ -4044,6 +4471,12 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
 ```
 
 ```yaml case
@@ -5627,18 +6060,30 @@ expectedFailures:
 name: a vector's display settings travel to its extends, its displacement and its ends
 doenetML: |
     <p name="p1"><vector tail="(2.58106823,510.523950183)" head="(5.2164162,623.5234601)" name="v1"/></p>
+    <p name="p1d"><vector extend="$v1.displacement"/></p>
+    <p name="p1t"><point extend="$v1.tail"/></p>
+    <p name="p1h"><point extend="$v1.head"/></p>
     <p name="p2"><vector extend="$v1" name="v2" displayDigits="6"/></p>
     <p name="p2d"><vector extend="$v2.displacement"/></p>
     <p name="p2t"><point extend="$v2.tail"/></p>
+    <p name="p2h"><point extend="$v2.head"/></p>
     <p name="p3"><vector extend="$v1" name="v3" displayDecimals="0"/></p>
+    <p name="p3d"><vector extend="$v3.displacement"/></p>
+    <p name="p3t"><point extend="$v3.tail"/></p>
     <p name="p3h"><point extend="$v3.head"/></p>
 expect:
     showsOf:
         - { name: p1, shows: "(2.64, 113)" }
+        - { name: p1d, shows: "(2.64, 113)" }
+        - { name: p1t, shows: "(2.58, 510.52)" }
+        - { name: p1h, shows: "(5.22, 623.52)" }
         - { name: p2, shows: "(2.63535, 113)" }
         - { name: p2d, shows: "(2.63535, 113)" }
         - { name: p2t, shows: "(2.58107, 510.524)" }
+        - { name: p2h, shows: "(5.21642, 623.523)" }
         - { name: p3, shows: "(3, 113)" }
+        - { name: p3d, shows: "(3, 113)" }
+        - { name: p3t, shows: "(3, 511)" }
         - { name: p3h, shows: "(5, 624)" }
 expectedFailures:
     cells:
@@ -5646,7 +6091,9 @@ expectedFailures:
         reason: "a vector shows its displacement without its display settings"
         fails:
             - 'after the load: p1 shows'
+            - 'after the load: p1d shows'
             - 'after the load: p3 shows'
+            - 'after the load: p3d shows'
 ```
 
 ```yaml case
@@ -5760,7 +6207,9 @@ expectedFailures:
 
 A reference or a copy shows its source's label unless it writes its own; a copy shows the label its
 source showed, its name included, and `labelIsName` written on the copy doesn't change it. A
-property reference has no label. A reference to a label keeps its markup: `$l`, and `$P.label`, in a
+property reference has no label. A `<label>` child comes first even when it is hidden, or holds only an
+empty `<m>`: the object then shows no label, not its name. A `_` or a `^` in a label's text is shown
+as written; only math is typeset. A reference to a label keeps its markup: `$l`, and `$P.label`, in a
 `<p>` are the label with its `<em>` and math; in a `<text>`, a `<boolean>`, an input or a graph,
 where a string is wanted, it is the label's text. `$l.value` is the label's text, its math kept as
 math (PROPERTIES-1.1). A `<label>` child that is hidden labels nothing: while it is hidden, the
@@ -5783,7 +6232,7 @@ with several children is refused: INTERACTION-2.2.
 
 **Related.** PROPERTIES-1.1, REFERENCES-1.8, INHERITANCE-1.7, INTERACTION-2.2.
 
-**Status.** Known violations: #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`).
+**Status.** Known violations: #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`); #4376 (the cells core refuses `hide` on a label, and draws a label of an empty math as its delimiters); #4375 (the cells core: the value of a label that holds math).
 
 **Cases.**
 
@@ -6198,6 +6647,60 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a label child that is empty or hidden is the label, not the name, whatever labelIsName says
+doenetML: <graph><point name="Pa" labelIsName><label><m></m></label></point><point name="Pb" labelIsName><label hide>H</label></point></graph><p name="p">[$Pa.label] [$Pb.label]</p>
+expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { Pa: { label: "" }, Pb: { label: "" } } }
+expectedFailures:
+    cells:
+        ref: "#4376"
+        reason: "an empty math is drawn as LaTeX's delimiters, and hide on a label is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders Pa: label"
+            - "after the load: renders Pb: label"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label hide>H</label>"'
+```
+
+```yaml case
+name: an underscore and a caret in a label's text are shown as written
+doenetML: <textInput name="i"><label>a_b^c</label></textInput><graph><point name="P"><label>a_b^c</label></point></graph><p name="p">$i.label $P.label</p>
+expect: { showsOf: [{ name: p, shows: a_b^c a_b^c }] }
+```
+
+```yaml case
+name: an input's label is empty while its label child is hidden, though it has labelIsName
+doenetML: <booleanInput name="h"/><textInput name="ti" labelIsName><label hide="$h">T</label></textInput><p name="p">[$ti.label]</p>
+expect: { showsOf: [{ name: p, shows: "[T]" }] }
+steps:
+    - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "[]" }] } }
+    - { do: setBoolean, name: h, value: false, expect: { showsOf: [{ name: p, shows: "[T]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4376"
+        reason: "hide on a label is refused"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
+            - "after step 1 (setBoolean): p shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
+```
+
+```yaml case
+name: an input's label read through a reference keeps its math, and follows a value in it
+doenetML: <mathInput name="n" prefill="1"/><textInput name="ti"><label>T $n <m>\frac{1}{2}</m></label></textInput><p name="p">$ti.label</p>
+expect: { showsOf: [{ name: p, shows: "T 1 \\frac{1}{2}" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "T 2 \\frac{1}{2}" }] } }
+expectedFailures:
+    cells:
+        ref: "#3982"
+        reason: "a label in a paragraph is not drawn"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+```
+
+```yaml case
 name: an updateValue's label child keeps its math
 doenetML: <boolean name="b"/><updateValue name="uv" target="$b" newValue="not $b"><label>we have <m>\prod_{i=1}^3 y_i</m></label></updateValue>
 expect:
@@ -6238,20 +6741,20 @@ enabled: it belongs to no answer.
 
 ```yaml case
 name: disableAfterCorrect disables the inputs inside after a correct submission
-doenetML: <answer name="a" disableAfterCorrect><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$mi.disabled</p>
-expect: { shows: "[answer] false" }
+doenetML: <answer name="a" disableAfterCorrect><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$mi.disabled $mi</p>
+expect: { shows: "[answer] false ＿" }
 steps:
     - do: typeMath
       name: mi
       value: x
-      expect: { shows: "[answer] false" }
+      expect: { shows: "[answer] false x" }
     - do: submit
       name: a
-      expect: { shows: "[answer] true" }
+      expect: { shows: "[answer] true x" }
     - do: typeMath
       name: mi
       value: y
-      expect: { shows: "[answer] true" }
+      expect: { shows: "[answer] true x" }
 expectedFailures:
     cells:
         ref: "#2982"

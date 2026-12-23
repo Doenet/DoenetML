@@ -362,9 +362,10 @@ source.
   object (a `<curve>` not drawn from a function, an angle) has no description yet, a graph drawn in a
   graph is described by its kind alone, and an off-graph indicator isn't described. A graph's tick
   scale factors and its controls (`addControls`) aren't described. Grading isn't checked yet.
-- `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
-  (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a
-  case checks such a vertex's value, with a reference check, not what it `renders`.
+- `renders` reads what a core sends. A vertex or an endpoint with a coordinate that is blank or
+  isn't a number (`(a,4)`) isn't drawn; it is sent with `null` for that coordinate and the other
+  kept (`[null, 4]`), as a point's `coords` are. The JavaScript core sends such a vertex of a
+  polygon or a polyline as `[null, null]` (#4408). A case checks such a vertex's value with a reference check too.
 - A line written as an equation is drawn through two points a core picks, and the cores pick
   different ones, after a drag too: a case checks such a line's `slope`, `equation` and intercepts,
   never the `points` it `renders` or `$l.points`.
@@ -514,7 +515,8 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
   apart (a number typed `math`), which a reference check compares by value.
 - `a load in a host's locale`: a load with the language a host gives the document
-  (`documentLocale`), which the case's `flags` can't set.
+  (`documentLocale`), which the case's `flags` can't set, or the translated words of a document
+  that writes its own `lang`: a case loads no translations, so its words are English.
 - `a load with a host's initial counters`: a load with the counters a hosting page starts the
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
@@ -523,6 +525,9 @@ The features of the case format a row may name, as `open: needs a format feature
   (ready with a duration, started, a segment watched, paused, ended, a new source), which no step
   makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`
   after it.
+- `a statistics table's drawn cells`: the text of each cell of the table a
+  `<summaryStatistics>` draws (its statistics rounded, padded, a count whole), which `shows` gives
+  nothing for and `renders` describes only for what a graph draws.
 
 ### The check
 

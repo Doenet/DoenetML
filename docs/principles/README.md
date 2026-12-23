@@ -671,6 +671,11 @@ An `expect` has any of:
   radius isn't more than 0, a polygon with fewer than two vertices, a line in three dimensions):
   a case about such a shape checks its values, not what it `renders`.
 
+  Each point in a shape's fields (a line's `points`, a segment's `endpoints`, a ray's `endpoint` and
+  `through`, a polygon's or a polyline's `vertices`) is a list of numbers, as a point's `coords`:
+  a coordinate that is blank or isn't a number is `null`, and the others are kept, so a vertex
+  `($mi,7)` with `mi` empty is `[null, 7]`.
+
   A `<legend>`'s fields, `kind: legend`:
     - `position`: the corner it is drawn in, in lowercase: `upperright` (the default),
       `upperleft`, `lowerright` or `lowerleft`.

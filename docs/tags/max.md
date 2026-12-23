@@ -6,7 +6,8 @@ core and the cells core.
 
 What it shares with the other list operators is the principles': its items are found as a
 `<list>`'s are, and a wrapper of several is one item it can't compare, an error at load at the tag
-(LISTS-2.5); a blank is kept as a part of an expression (VALUES-2.3).
+(LISTS-2.5); an item of another value type, such as a `<text>`, converts as in a `<list>` with
+`type` written, with no error (LISTS-2.5, LISTS-2.8); a blank is kept as a part of an expression (VALUES-2.3).
 
 ## The value
 

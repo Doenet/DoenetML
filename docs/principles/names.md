@@ -89,6 +89,35 @@ expect:
 ```
 
 ```yaml case
+name: isResponse written in another case is applied, with a warning
+doenetML: |
+    <mathInput name="mi" prefill="1" />
+    <graph><point name="P">(0,0)</point></graph>
+    <answer name="a"><award><when>$mi < <math extend="$P.x" isresPoNse /></when></award></answer>
+    <p>$a.submittedResponse $a.creditAchieved</p>
+expect:
+    shows: "[1] [graph] [answer] ＿ 0"
+    diagnostics: [{ level: warning, marks: isresPoNse, code: doenet-w0197 }]
+steps:
+    - { do: drag, name: P, to: [3, -3], expect: { diagnostics: [{ level: warning, marks: isresPoNse }] } }
+    - { do: submit, name: a, expect: { shows: "[1] [graph] [answer] 3 1", diagnostics: [{ level: warning, marks: isresPoNse }] } }
+    - { do: typeMath, name: mi, value: "4", expect: { diagnostics: [{ level: warning, marks: isresPoNse }] } }
+    - { do: submit, name: a, expect: { shows: "[4] [graph] [answer] 3 0", diagnostics: [{ level: warning, marks: isresPoNse }] } }
+    - { do: drag, name: P, to: [8, 9], expect: { diagnostics: [{ level: warning, marks: isresPoNse }] } }
+    - { do: submit, name: a, expect: { shows: "[4] [graph] [answer] 8 1", diagnostics: [{ level: warning, marks: isresPoNse }] } }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "isResponse is refused, so every reference is a response"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$P.x\" isresPoNse />"'
+            - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
+            - "after step 6 (submit): shows"
+```
+
+```yaml case
 name: an old spelling of a camelCase attribute is applied with a warning, for one release
 doenetML: <graph name="g" xmin="-5"/><p>$g.xMin</p>
 expect:
