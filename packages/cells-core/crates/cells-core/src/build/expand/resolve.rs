@@ -371,8 +371,21 @@ impl<'c> Builder<'c> {
             // A collection read as a value is the list of its items' values
             // (`ComponentType::value_sel`).
             None => match component_type.value_sel() {
-                Some(sel) => Some(sel),
-                None => return Err(Error::NoDefaultProp(self.slots().comp_label(comp))),
+                // A collection whose items each hold a math or a number.
+                Some(sel)
+                    if component_type.default_prop().is_some()
+                        || self.child_comps(comp).iter().all(|&k| {
+                            let k = match self.components.referent[k.index()] {
+                                r if r != CompIdx::NONE => r,
+                                _ => k,
+                            };
+                            let kt = self.components.component_type[k.index()];
+                            kt.math_list_ports().is_some() || kt.value_typed_by_element()
+                        }) =>
+                {
+                    Some(sel)
+                }
+                _ => return Err(Error::NoDefaultProp(self.slots().comp_label(comp))),
             },
         };
         let slots = sel

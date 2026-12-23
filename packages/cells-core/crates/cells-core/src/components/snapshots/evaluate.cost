@@ -1,11 +1,11 @@
 a symbolic math at a number follows both: cells 33 · essential 6 · constant 22 · instrs 5 · components 9
 an evaluation of a math input, read in a math: cells 30 · essential 7 · constant 14 · instrs 9 · components 7
 a function of several variables takes its inputs in order: cells 28 · essential 0 · constant 28 · instrs 0 · components 8
-a free symbol of the formula stays free: cells 16 · essential 0 · constant 16 · instrs 0 · components 5
-a function defined by an evaluation is one formula: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
+a free symbol of the formula stays free: cells 17 · essential 0 · constant 17 · instrs 0 · components 5
+a function defined by an evaluation is one formula: cells 14 · essential 0 · constant 14 · instrs 0 · components 4
 at a symbol, an expression: cells 13 · essential 0 · constant 13 · instrs 0 · components 3
 a numeric function at a pole is an infinity: cells 21 · essential 0 · constant 21 · instrs 0 · components 8
 it simplifies or expands its value as written: cells 18 · essential 0 · constant 18 · instrs 0 · components 5
 an evaluation of a function no formula inlines is a leaf, as inlining reads: cells 24 · essential 1 · constant 13 · instrs 10 · components 10
 an evaluation as an answer's content: cells 44 · essential 11 · constant 20 · instrs 12 · components 6
-in a condition, an evaluation of a function no formula inlines stays refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 4
+in a condition, an evaluation of a function no formula inlines stays refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 4

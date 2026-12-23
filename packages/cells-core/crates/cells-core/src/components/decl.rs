@@ -1507,6 +1507,11 @@ pub struct Flags {
     /// (a `<p>`, CORE-REQUESTS 89): a container a copy of which is its
     /// content, with no numbering, checking or state of its own.
     pub gathered_whole: bool,
+    /// Drawn in text as its value (a `<function>` as its formula,
+    /// function.text, CORE-REQUESTS 130): outside a graph, where its type
+    /// is not rendered, its default prop is still an output, and nothing
+    /// else of it.
+    pub value_in_text: bool,
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,
