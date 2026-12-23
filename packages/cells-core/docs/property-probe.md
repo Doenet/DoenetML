@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   788 | 6164 |   13% |
+| properties missing                                  |   783 | 6164 |   13% |
 | … attribute echo                                    |    89 |      |       |
 | … computed                                          |   609 |      |       |
-| … meta                                              |    61 |      |       |
+| … meta                                              |    56 |      |       |
 | … style                                             |    29 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   867 | 4863 |   18% |
+| attributes refused                                  |   862 | 4863 |   18% |
 | property references failing otherwise               |    18 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -91,7 +91,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `cumulativeMin`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `cumulativeProduct`              |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `cumulativeSum`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
-| `curve`                          |         12/47 |    1 |     0 |    0 |       11 |          7/34 |
+| `curve`                          |         11/47 |    0 |     0 |    0 |       11 |          6/34 |
 | `definition`                     |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
 | `delete`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `derivative`                     |         17/54 |    0 |     2 |    0 |       15 |          5/35 |
@@ -105,8 +105,8 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `ellipsis`                       |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
 | `em`                             |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `endpoint`                       |          7/40 |    0 |     0 |    0 |        7 |          5/30 |
-| `equilibriumCurve`               |         12/49 |    1 |     0 |    0 |       11 |          7/35 |
-| `equilibriumLine`                |          4/38 |    1 |     0 |    0 |        3 |          2/26 |
+| `equilibriumCurve`               |         11/49 |    0 |     0 |    0 |       11 |          6/35 |
+| `equilibriumLine`                |          3/38 |    0 |     0 |    0 |        3 |          1/26 |
 | `equilibriumPoint`               |          7/40 |    0 |     0 |    0 |        7 |          5/30 |
 | `evaluate`                       |         20/53 |    1 |     0 |    2 |       17 |         10/32 |
 | `example`                        |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
@@ -150,7 +150,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `lcm`                            |          6/52 |    1 |     0 |    2 |        3 |         10/30 |
 | `legend`                         |          1/15 |    0 |     0 |    0 |        1 |          2/13 |
 | `li`                             |          1/20 |    0 |     0 |    0 |        1 |          0/15 |
-| `line`                           |          4/36 |    1 |     0 |    0 |        3 |          2/25 |
+| `line`                           |          3/36 |    0 |     0 |    0 |        3 |          1/25 |
 | `lineSegment`                    |          0/30 |    0 |     0 |    0 |        0 |          3/28 |
 | `list`                           |           0/8 |    0 |     0 |    0 |        0 |          5/19 |
 | `lorem`                          |           0/7 |    0 |     0 |    0 |        0 |          1/13 |
@@ -214,7 +214,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `proof`                          |          2/30 |    0 |     1 |    0 |        1 |          0/32 |
 | `q`                              |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `question`                       |          1/33 |    0 |     1 |    0 |        0 |          1/34 |
-| `ray`                            |          1/25 |    1 |     0 |    0 |        0 |          2/22 |
+| `ray`                            |          0/25 |    0 |     0 |    0 |        0 |          1/22 |
 | `rectangle`                      |          2/42 |    0 |     0 |    0 |        2 |         14/41 |
 | `ref`                            |          1/11 |    0 |     0 |    0 |        1 |           1/9 |
 | `regionBetweenCurveXAxis`        |          0/15 |    0 |     0 |    0 |        0 |          1/15 |

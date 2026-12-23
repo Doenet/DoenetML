@@ -7,14 +7,14 @@
         "missing_by_kind": {
             "attribute echo": 89,
             "computed": 609,
-            "meta": 61,
+            "meta": 56,
             "style": 29
         },
-        "missing_properties": 788,
+        "missing_properties": 783,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 18,
-        "refused_attributes": 867,
+        "refused_attributes": 862,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -876,8 +876,7 @@
                     "numCurvatureChangePoints",
                     "curvatureChangePoints",
                     "f"
-                ],
-                "meta": ["draggable"]
+                ]
             },
             "properties": 47,
             "property_errors": [
@@ -886,7 +885,6 @@
             ],
             "refused": [
                 "disabled",
-                "draggable",
                 "numDiscretizationPoints",
                 "periodic",
                 "extrapolateBackward",
@@ -1070,8 +1068,7 @@
                     "numCurvatureChangePoints",
                     "curvatureChangePoints",
                     "f"
-                ],
-                "meta": ["draggable"]
+                ]
             },
             "properties": 49,
             "property_errors": [
@@ -1080,7 +1077,6 @@
             ],
             "refused": [
                 "disabled",
-                "draggable",
                 "numDiscretizationPoints",
                 "periodic",
                 "extrapolateBackward",
@@ -1091,11 +1087,10 @@
         "equilibriumLine": {
             "attributes": 26,
             "missing": {
-                "computed": ["variables", "latex", "text"],
-                "meta": ["draggable"]
+                "computed": ["variables", "latex", "text"]
             },
             "properties": 38,
-            "refused": ["disabled", "draggable"]
+            "refused": ["disabled"]
         },
         "equilibriumPoint": {
             "attributes": 30,
@@ -1711,11 +1706,10 @@
         "line": {
             "attributes": 25,
             "missing": {
-                "computed": ["variables", "latex", "text"],
-                "meta": ["draggable"]
+                "computed": ["variables", "latex", "text"]
             },
             "properties": 36,
-            "refused": ["disabled", "draggable"]
+            "refused": ["disabled"]
         },
         "lineSegment": {
             "attributes": 28,
@@ -2503,11 +2497,9 @@
         },
         "ray": {
             "attributes": 22,
-            "missing": {
-                "meta": ["draggable"]
-            },
+            "missing": {},
             "properties": 25,
-            "refused": ["disabled", "draggable"]
+            "refused": ["disabled"]
         },
         "rectangle": {
             "attribute_errors": [

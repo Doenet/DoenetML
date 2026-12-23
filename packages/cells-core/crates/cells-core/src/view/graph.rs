@@ -798,11 +798,6 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 if flag_or(r.doc, c, "filled", false) {
                     out.insert("filled".into(), true.into());
                 }
-                // A circle written not draggable is drawn as one a reader
-                // can't drag.
-                if !flag_or(r.doc, c, "draggable", true) {
-                    out.insert("draggable".into(), false.into());
-                }
                 out
             }),
         ),
@@ -1237,6 +1232,15 @@ pub(crate) fn graph_label_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         );
     }
     out.insert("selectedStyle".into(), Value::Object(style_of(r, c)));
+    // Whether a reader may drag it (ADR 0070), which its renderer reads,
+    // where its type has the flag (a line's, a ray's, a circle's). Not a
+    // curve's, drawn as a polyline through its samples, which a reader
+    // does not drag (`curve_name`).
+    if prop_cell(r.doc, c, "draggable").is_some()
+        && r.doc.component_type(c) != crate::components::ComponentType::Curve
+    {
+        out.insert("draggable".into(), r.bool(c, "draggable").into());
+    }
     hold_props(r, c, &mut out);
     out
 }

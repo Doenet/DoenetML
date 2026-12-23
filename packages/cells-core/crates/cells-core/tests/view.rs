@@ -4274,3 +4274,32 @@ fn a_maths_list_among_pieces_is_its_entries() {
     let (_, root) = view(&doc, DisplayFlags::default());
     assert_eq!(shown(&root).iter().filter(|n| *n == "number").count(), 4);
 }
+
+/// A line, a ray and a circle send whether a reader may drag them, which
+/// their renderers read (ADR 0070): `draggable`, and `movable` false
+/// where it is false.
+#[test]
+fn a_line_ray_circle_and_curve_send_draggable() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription>
+           <line name="l" through="(0,0) (1,1)" draggable="false"/><line name="m" through="(0,0) (1,2)"/>
+           <ray name="r" endpoint="(0,0)" through="(1,1)" draggable="false"/>
+           <circle name="c" draggable="false"/>
+           <curve name="u" through="(0,0) (1,1) (2,0)" draggable="false"/></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for n in ["l", "r", "c"] {
+        let p = props(element(&root, &v, &doc, n));
+        assert_eq!(p["draggable"], Value::Bool(false), "{n}");
+        assert_eq!(p["movable"], Value::Bool(false), "{n}");
+    }
+    // A curve is drawn as a polyline through its samples, which a reader
+    // does not drag: no `draggable`, and not movable.
+    let p = props(element(&root, &v, &doc, "u"));
+    assert!(p.get("draggable").is_none());
+    assert_eq!(p["movable"], Value::Bool(false));
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["draggable"], Value::Bool(true));
+    assert_eq!(p["movable"], Value::Bool(true));
+}

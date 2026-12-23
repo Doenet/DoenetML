@@ -463,9 +463,7 @@ count.draggable                    #2866
 count.unordered                    #2866
 count.x                            #2866
 count.y                            #2866
-curve@draggable                    #2866
 curve@numDiscretizationPoints      #2866
-curve.draggable                    #2866
 derivative@applyStyleToLabel       #2866
 derivative.latex                   #2866
 derivative.text                    #2866
@@ -492,11 +490,7 @@ ellipsis.text                      #2866
 endpoint.latex                     #2866
 endpoint.numDimensions             #2866
 endpoint.value                     #2866
-equilibriumCurve@draggable         #2866
 equilibriumCurve@numDiscretizationPoints #2866
-equilibriumCurve.draggable         #2866
-equilibriumLine@draggable          #2866
-equilibriumLine.draggable          #2866
 equilibriumLine.latex              #2866
 equilibriumLine.text               #2866
 equilibriumLine.variables          #2866
@@ -620,8 +614,6 @@ lcm.unordered                      #2866
 lcm.x                              #2866
 lcm.y                              #2866
 legend@applyStyleToLabel           #2866
-line@draggable                     #2866
-line.draggable                     #2866
 line.latex                         #2866
 line.text                          #2866
 line.variables                     #2866
@@ -804,8 +796,6 @@ product.draggable                  #2866
 product.unordered                  #2866
 product.x                          #2866
 product.y                          #2866
-ray@draggable                      #2866
-ray.draggable                      #2866
 rectangle@allowDilation            #2866
 rectangle@allowReflection          #2866
 rectangle@allowRotation            #2866
