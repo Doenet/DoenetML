@@ -6,3 +6,4 @@ clamp: a point constrained to it rides its graph: cells 432 · essential 5 · co
 wrap: into [0, 1) by default: cells 17 · essential 0 · constant 17 · instrs 0 · components 5
 wrap: into given bounds, in either order: cells 24 · essential 0 · constant 24 · instrs 0 · components 8
 wrap: equal bounds hold every value there: cells 13 · essential 0 · constant 13 · instrs 0 · components 3
+it says how its function evaluates: cells 20 · essential 0 · constant 20 · instrs 0 · components 7
