@@ -1115,21 +1115,22 @@ expectedFailures:
 
 ```yaml case
 name: bound and shuffled, the choices a text names are chosen, and written, in the order shown
-variants: [1, 2, 3]
+# The first variant is the one the visibility check (#3307) loads: in it neither input's drawn order is the written one or its reverse, which that check cannot tell from a leak.
+variants: [3, 7, 9]
 doenetML: |
     <p name="o">$ci.choiceTexts</p>
-    <choiceInput name="ci" bindValueTo="$ti" shuffleOrder selectMultiple><choice>cat</choice><choice>dog</choice><choice>monkey</choice><choice>mouse</choice></choiceInput>
+    <choiceInput name="ci" bindValueTo="$ti" shuffleOrder selectMultiple><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>
     <textInput name="ti" prefill="monkey"/>
     <choiceInput name="cs" bindValueTo="$ts" shuffleOrder><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>
     <textInput name="ts" prefill="monkey"/>
     <choiceInput name="cx" extend="$cs" inline/>
     <p name="q"><boolean>$ci.selectedIndices[1] &lt; $ci.selectedIndices[2]</boolean> <boolean><indexOf type="text" target="$cs">$cs.choiceTexts</indexOf> = $cs.selectedIndex</boolean> <boolean>$cx.selectedIndex = $cs.selectedIndex</boolean></p>
-expect: { showsOf: [{ name: o, shows: "«a», «b», «c», «d»" }, { name: ti, shows: "[monkey]" }] }
+expect: { showsOf: [{ name: o, shows: "«a», «b», «c»" }, { name: ti, shows: "[monkey]" }] }
 steps:
     - do: choose
       name: ci
-      text: [cat, dog, monkey, mouse]
-      expect: { showsOf: [{ name: o, shows: "«a», «b», «c», «d»" }, { name: ti, shows: "[«a», «b», «c», «d»]" }] }
+      text: [cat, dog, monkey]
+      expect: { showsOf: [{ name: o, shows: "«a», «b», «c»" }, { name: ti, shows: "[«a», «b», «c»]" }] }
     - do: typeText
       name: ti
       value: dog, cat
@@ -1147,31 +1148,31 @@ expectedFailures:
         ref: "#2995"
         reason: "bindValueTo is an unsupported attribute, and choiceTexts not a property; an extend draws no choices (#3692)"
         fails:
-            - "after the load (variant 1): o shows"
+            - "after the load (variant 3): o shows"
             - 'unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" shuffleOrder '
             - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"cs\" bindValueTo=\"$ts\" shuffleOrder>'
             - 'unexpected error cells-unknown-prop at "$cs.choiceTexts"'
-            - "after step 1 (choose) (variant 1): o shows"
-            - "after step 1 (choose) (variant 1): ti shows"
-            - "after step 2 (typeText) (variant 1): q shows"
-            - "after step 3 (typeText) (variant 1): cs shows"
-            - "after step 3 (typeText) (variant 1): q shows"
-            - 'after step 4 (choose) (variant 1): Error: no choice of "cx" shows "cat": it shows []'
-            - "after the load (variant 2): o shows"
-            - "after step 1 (choose) (variant 2): o shows"
-            - "after step 1 (choose) (variant 2): ti shows"
-            - "after step 2 (typeText) (variant 2): q shows"
-            - "after step 3 (typeText) (variant 2): cs shows"
-            - "after step 3 (typeText) (variant 2): q shows"
-            - 'after step 4 (choose) (variant 2): Error: no choice of "cx" shows "cat": it shows []'
-            - "after the load (variant 3): o shows"
             - "after step 1 (choose) (variant 3): o shows"
             - "after step 1 (choose) (variant 3): ti shows"
             - "after step 2 (typeText) (variant 3): q shows"
             - "after step 3 (typeText) (variant 3): cs shows"
             - "after step 3 (typeText) (variant 3): q shows"
             - 'after step 4 (choose) (variant 3): Error: no choice of "cx" shows "cat": it shows []'
+            - "after the load (variant 7): o shows"
+            - "after step 1 (choose) (variant 7): o shows"
+            - "after step 1 (choose) (variant 7): ti shows"
+            - "after step 2 (typeText) (variant 7): q shows"
+            - "after step 3 (typeText) (variant 7): cs shows"
+            - "after step 3 (typeText) (variant 7): q shows"
+            - 'after step 4 (choose) (variant 7): Error: no choice of "cx" shows "cat": it shows []'
+            - "after the load (variant 9): o shows"
+            - "after step 1 (choose) (variant 9): o shows"
+            - "after step 1 (choose) (variant 9): ti shows"
+            - "after step 2 (typeText) (variant 9): q shows"
+            - "after step 3 (typeText) (variant 9): cs shows"
+            - "after step 3 (typeText) (variant 9): q shows"
+            - 'after step 4 (choose) (variant 9): Error: no choice of "cx" shows "cat": it shows []'
 ```
 
 ```yaml case
