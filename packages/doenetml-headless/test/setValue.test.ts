@@ -8,7 +8,7 @@ import {
     submit,
     type ValueToSet,
 } from "../src";
-import { failsOnCells } from "./knownFailures";
+import { CORE, failsOnCells } from "./knownFailures";
 
 async function withCore(
     doenetML: string,
@@ -47,7 +47,7 @@ async function refusal(promise: Promise<unknown>) {
 describe("setValue and submit", () => {
     failsOnCells(
         "#3163",
-        'a booleanInput named inside an answer is not found by its name ("Nothing in the document answers to bi"), and math, fraction, matrix and point values are not set',
+        'a boolean answer whose award has a <when> is unsupported, so its booleanInput "bi" is not built ("Nothing in the document answers to bi")',
     )(
         "sets every supported component type, and the answers grade it",
         async () => {
@@ -331,10 +331,7 @@ describe("setValue and submit", () => {
         );
     });
 
-    failsOnCells(
-        "#3163",
-        "a choice value no reader could make is refused as targetDisabled, not invalidValue",
-    )("refuses a choice selection no reader could make", async () => {
+    it("refuses a choice selection no reader could make", async () => {
         await withCore(
             `<answer name="c"><choiceInput name="ci">
                 <choice credit="1">red</choice><choice>green</choice><choice>blue</choice>
@@ -502,7 +499,7 @@ describe("setValue and submit", () => {
 
     failsOnCells(
         "#3163",
-        "a mathInput bound to a <math simplify> leaves x + x unsimplified",
+        'a textInput bound to a <number> is refused at load (its value takes a text, not converted), so "ti" is an error box',
     )(
         "takes a value the document changes, and does not refuse for an action the change sets off",
         async () => {
@@ -531,7 +528,11 @@ describe("setValue and submit", () => {
                     };
                     // A bound <math simplify> simplifies what is typed
                     await setValue(core, "mi", "x+x");
-                    expect(await read("m")).toEqual(["*", 2, "x"]);
+                    // (a math read as the cells core's API encodes it, its
+                    // text; the JavaScript core's, its syntax tree)
+                    expect(await read("m")).toEqual(
+                        CORE === "cells" ? "2 x" : ["*", 2, "x"],
+                    );
                     // A bound <number> writes the text its own way
                     await setValue(core, "ti", "2.50");
                     expect(await read("n")).toBe(2.5);
@@ -590,10 +591,7 @@ describe("setValue and submit", () => {
         );
     });
 
-    failsOnCells(
-        "#3163",
-        "a pretzel cannot be submitted, and submitting the document (component 0) is refused",
-    )("submits a pretzel, and everything in the document", async () => {
+    it("submits a pretzel, and everything in the document", async () => {
         await withCore(
             `<document name="d">
                 <answer name="a">x</answer><answer name="b">y</answer>
