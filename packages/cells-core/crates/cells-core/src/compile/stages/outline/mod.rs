@@ -42,6 +42,11 @@ struct Outlining<'a> {
     /// The container copies (`<graph extend="$g"/>`) the walk found, which
     /// get their clones once every name is in the table.
     container_copies: Vec<(TemplateId, ElemId)>,
+    /// The container copies of a spreadsheet's cell by its address
+    /// (`<cell extend="$s.cells[2][1]"/>`), expanded once the
+    /// spreadsheets' grids are made; and whether they are.
+    grid_copies: Vec<(TemplateId, ElemId)>,
+    grids_made: bool,
     /// By (template, element), the container copies expanding now and
     /// those done: one reached again while it expands is a cycle.
     expanding: HashSet<(TemplateId, ElemId)>,
@@ -88,6 +93,11 @@ struct Outlining<'a> {
     ref_copies: HashSet<(TemplateId, ElemId)>,
     /// The elements holding one of the parser's error nodes (ADR 0096).
     parse_holders: HashSet<NodeId>,
+    /// The choices written directly in an element whose content is math
+    /// text (`<math><conditionalContent>…`), by node, with that element's
+    /// node: a case of text there is a math of its own (CORE-REQUESTS
+    /// row 14).
+    math_choices: HashMap<NodeId, NodeId>,
     /// Whether the element whose children are being outlined, or the
     /// nearest one that does not stand as its children, keeps blank text
     /// (ADR 0096).
@@ -147,6 +157,8 @@ impl<'a> Outlining<'a> {
             boxes,
             work: Outline::default(),
             container_copies: Vec::new(),
+            grid_copies: Vec::new(),
+            grids_made: false,
             expanding: HashSet::new(),
             expanded: HashSet::new(),
             repeat_copies: Vec::new(),
@@ -161,6 +173,7 @@ impl<'a> Outlining<'a> {
             clone_stops: HashMap::new(),
             ref_copies: HashSet::new(),
             parse_holders: blank_text::parse_holders(dast),
+            math_choices: HashMap::new(),
             blank_receiver: true,
             scientific_answer: false,
         }
@@ -228,6 +241,12 @@ impl<'a> Outlining<'a> {
             self.ar.truncate_refs(n);
         }
         crate::trace::span("sheet grids").run(|| self.add_sheet_grids());
+        self.grids_made = true;
+        for (t, e) in std::mem::take(&mut self.grid_copies) {
+            // A failure is boxed in place: only a cycle is returned, which
+            // is reported where it is read.
+            let _ = self.expand_container_copy(t, e);
+        }
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
@@ -729,6 +748,11 @@ impl<'a> Outlining<'a> {
                 .is_some_and(|a| self.rd().attr_text(a).is_some())
         {
             component_type.excluding()
+        } else if typed == crate::components::values::typed_sequence::SeqKind::Number
+            && d.attr_peek(el, "exclude").is_some()
+        {
+            // One that follows a value: counted where it runs (#3003).
+            component_type.excluding_by_value()
         } else {
             component_type
         };
@@ -1164,7 +1188,7 @@ impl<'a> Outlining<'a> {
                     None => return Err(Error::BadCollect),
                 };
                 ComponentType::from_tag(text.trim())
-                    .filter(|k| k.copyable())
+                    .filter(|k| k.copyable() || k.def().flags.gathered_whole)
                     .ok_or_else(|| Error::BadCollectType(text.trim().into()))?
             }
             Some(Settle::ListByEntry(settle)) => {
@@ -1181,7 +1205,7 @@ impl<'a> Outlining<'a> {
     /// `splitSymbols`, `functionSymbols` (ADR 0083) and
     /// `parseScientificNotation` (ADR 0104). One written with a
     /// reference is read by default here; its record refuses it.
-    fn math_read(&self, el: NodeId) -> MathRead {
+    pub(super) fn math_read(&self, el: NodeId) -> MathRead {
         let d = self.dast;
         let text = |name: &str| d.attr(el, name).and_then(|a| self.rd().attr_text(a));
         let opts = crate::sym::ParseOpts {
@@ -1286,6 +1310,17 @@ impl<'a> Outlining<'a> {
                         // Never made, so nothing of it is checked as made.
                         mark_read(d, n);
                         continue;
+                    }
+                    if let Some(o) = owner
+                        && ComponentType::from_tag(tag)
+                            .is_some_and(|ty| ty.def().machinery == Some(Machinery::Choice))
+                        && let o_node = self.outlined(t).elems[o.index()].node
+                        && o_node != NodeId::NONE
+                        && ComponentType::from_tag(d.str(o_node)).is_some_and(|ty| {
+                            matches!(ty.def().settle, Some(Settle::FromMathText(_)))
+                        })
+                    {
+                        self.math_choices.insert(n, o_node);
                     }
                     kids.push(Child::Elem(self.add_elem(t, n, name_scope)));
                 }

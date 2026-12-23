@@ -188,11 +188,16 @@ impl<'c> Builder<'c> {
         let mut k = 0i64;
         for term in &ip.terms {
             match term {
-                IndexTerm::Cell(cell) => {
+                IndexTerm::Cell(cell, neg) => {
                     let s = self.resolve_one(*cell, scope)?;
-                    index = Some(match index {
-                        None => s,
-                        Some(a) => self.op_slot(OpSpec::Add, &[a, s], scope),
+                    index = Some(match (index, neg) {
+                        (None, false) => s,
+                        (None, true) => {
+                            let zero = self.const_slot(0.0);
+                            self.op_slot(OpSpec::Sub, &[zero, s], scope)
+                        }
+                        (Some(a), false) => self.op_slot(OpSpec::Add, &[a, s], scope),
+                        (Some(a), true) => self.op_slot(OpSpec::Sub, &[a, s], scope),
                     });
                 }
                 IndexTerm::Const(c) => k += c,
@@ -231,7 +236,7 @@ impl<'c> Builder<'c> {
                     }
                     self.scopes[s].2 as i64
                 }
-                IndexTerm::Cell(_) => unreachable!("a cell index is resolved as `Chosen`"),
+                IndexTerm::Cell(..) => unreachable!("a cell index is resolved as `Chosen`"),
             };
         }
         total
@@ -456,6 +461,26 @@ impl<'c> Builder<'c> {
             }
             return Ok(vec![slot]);
         }
+        // A derived prop read up the tree: `hidden`, or the `disabled` of
+        // a type with no flag (ADR 0133).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && let Some(up) = crate::components::derived::up_of(op)
+            && let Resolved::Comp(c) = target
+        {
+            let slot = self.up_slot(c, up, scope);
+            self.derived.insert(slot, ValueType::Number);
+            return Ok(vec![slot]);
+        }
+        // What reaches no element has no ancestors to read: no `disabled`
+        // from one.
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && crate::components::derived::up_of(op)
+                == Some(crate::components::derived::Up::Disabled)
+        {
+            return Ok(vec![self.const_slot(0.0)]);
+        }
         // A derived prop: its operator over the props it reads, made here
         // (ADR 0127).
         if let Some(RefProp { of, sel }) = prop
@@ -622,6 +647,66 @@ pub(in crate::build) fn in_range(len: usize, k: i64) -> Option<usize> {
 }
 
 impl Builder<'_> {
+    /// `up` of component `c` (ADR 0133), as the template graph reads it
+    /// (`up_node`): for `hidden`, whether its `hide` or an ancestor's
+    /// holds; for `disabled`, its nearest ancestor's flag, else 0. A
+    /// port that holds a constant is read as one, so a port the build
+    /// elided (ADR 0123) or a case the build makes is no input.
+    fn up_slot(
+        &mut self,
+        c: CompIdx,
+        up: crate::components::derived::Up,
+        scope: ScopeId,
+    ) -> SlotId {
+        use crate::aggregate::AggregateTree;
+        use crate::components::derived::Up;
+        let parent = |b: &Self, x: CompIdx| {
+            Some(b.components.parent[x.index()]).filter(|p| *p != CompIdx::NONE)
+        };
+        let mut here = Some(c);
+        if up == Up::Disabled {
+            here = parent(self, c);
+        }
+        let mut inputs = Vec::new();
+        while let Some(x) = here {
+            let ty = self.components.component_type[x.index()];
+            match up {
+                Up::Hidden => {
+                    if let Some(pi) = ty.prop_index("hide") {
+                        match self.const_of(x, pi) {
+                            Some(v) if v.is_nan() || v == 0.0 => {}
+                            Some(_) => return self.const_slot(1.0),
+                            None => inputs.push(self.slot(x, pi)),
+                        }
+                    }
+                }
+                Up::Disabled => {
+                    if let Some(pi) = ty.disabled_prop() {
+                        return match self.const_of(x, pi) {
+                            Some(v) => {
+                                self.const_slot(f64::from(u8::from(v != 0.0 && !v.is_nan())))
+                            }
+                            None => {
+                                let flag = self.slot(x, pi);
+                                self.op_slot(OpSpec::Truthy, &[flag], scope)
+                            }
+                        };
+                    }
+                }
+            }
+            here = parent(self, x);
+        }
+        let mut acc: Option<SlotId> = None;
+        for input in inputs {
+            let holds = self.op_slot(OpSpec::Truthy, &[input], scope);
+            acc = Some(match acc {
+                Some(a) => self.op_slot(OpSpec::Max, &[a, holds], scope),
+                None => holds,
+            });
+        }
+        acc.unwrap_or_else(|| self.const_slot(0.0))
+    }
+
     /// The items of list of components `c` (LISTS-2.5), in order: its
     /// children, a copied list of components among them its items in
     /// its place (LISTS-2.5).

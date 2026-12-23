@@ -655,6 +655,31 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 );
                 out.insert("clickTarget".into(), r.doc.click_target(c).into());
                 image_attribution(r.doc, c, &mut out);
+                // In a graph: as wide, in the graph's units, as its width
+                // written in pixels, else that percent of the graph's
+                // width, else its size's (`widthForGraph`, CORE-REQUESTS
+                // row 72).
+                let doc = r.doc;
+                if let Some(graph) = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+                    .find(|&p| doc.component_type(p).tag() == "graph")
+                {
+                    let written = doc
+                        .attr_text(c, "width")
+                        .and_then(|w| crate::components::Length::parse(&w));
+                    let size = match written {
+                        Some(w) if w.absolute => w.size,
+                        Some(w) => w.size / 100.0 * (r.num(graph, "xMax") - r.num(graph, "xMin")),
+                        None => {
+                            crate::components::containers::media::percent_width(&r.text(c, "size"))
+                                / 100.0
+                                * (r.num(graph, "xMax") - r.num(graph, "xMin"))
+                        }
+                    };
+                    out.insert(
+                        "widthForGraph".into(),
+                        json!({ "size": size, "isAbsolute": true }),
+                    );
+                }
                 out
             }),
         ),

@@ -126,6 +126,9 @@ impl<'a> Planning<'a> {
                 },
                 // The values it records beside its inputs (ADR 0098).
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
+                // A child boxed as an error (an unknown tag, NAMES-1.1): the
+                // error is at it, as at an award boxed for how it is made.
+                ty if ty.plays(Role::Refused) => boxed_awards = true,
                 // The text a text answer compares with (ADR 0067).
                 _ if text_child == Some(self.rd.owned_row(t, e, k).node) => {}
                 // The boolean a boolean answer compares with (ADR 0077).
@@ -2518,7 +2521,7 @@ impl<'a> Planning<'a> {
                 ))
             }
         };
-        self.check_references_are_responses(t, answer_e, form, responses)?;
+        self.check_references_are_responses(t, answer_e, form)?;
         let feedback = self.award_feedback(t, form.e, &form.attr_els(), &mut wiring);
         let awarded = award_awarded(&mut wiring, answer_e, awards, j, credited);
         wiring.set_public_sources(award::Props {
@@ -2651,7 +2654,6 @@ impl<'a> Planning<'a> {
         t: TemplateId,
         answer_e: ElemId,
         form: &AwardForm,
-        responses: &[((u32, ElemId), ElemId)],
     ) -> Result<()> {
         let d = self.rd.dast;
         let Some(a) = form
@@ -2686,11 +2688,9 @@ impl<'a> Planning<'a> {
                     let named = self.rd.input_named(&self.ar, t, p);
                     // An input no when reads by a reference, as one a
                     // `<math extend>` in a when reads (#3679), is a response
-                    // outlining made all the same.
-                    let input = named.is_some_and(|(key, _)| {
-                        responses.iter().any(|(k, _)| *k == key)
-                            || self.rd.answer_response(t, answer_e, key).is_some()
-                    });
+                    // outlining made all the same; one no reference in a
+                    // when names is none, nor refused (#3705).
+                    let input = named.is_some();
                     let value = named.is_none()
                         && self
                             .rd
