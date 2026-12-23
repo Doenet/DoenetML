@@ -194,6 +194,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             )));
         }
     }
+    // A newValue that would change a point's or a vector's dimension, both
+    // written, can never act (#4120, INTERACTION-1.6): `(4,5,6)` for
+    // `<point>(1,2)</point>`.
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Some(text) = attrs
+            .newValue
+            .as_ref()
+            .and_then(|v| ctx.literal_text(&v.nodes))
+        && let Some(new_dims) = crate::compile::tuple_dims(&text)
+        && let Some(dims) = ctx.ref_written_dims(*p)
+        && new_dims != dims
+    {
+        return Err(crate::error::Error::ActionCannotAct(format!(
+            "this <updateValue> can never act: its newValue has {new_dims} coordinates, and its target, written with {dims}, can't change its dimension."
+        )));
+    }
     // A written `type` that disagrees with the target's is an error at
     // it, and ignored: the target's is used. A number and a math agree
     // (`doenet-e0096`, ACTIONS-1.3).

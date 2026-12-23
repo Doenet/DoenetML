@@ -105,7 +105,24 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
 
     const updateValue = () => {
         send("updateValue");
+        edited.current = false;
+        committed.current = latestText.current;
     };
+    // Whether a blur has anything to commit. DoenetViewer's renderer
+    // commits on every blur, and its core ignores a commit that changes
+    // nothing (`inputUpdateValue`), so an unchanged blur triggers no
+    // `triggerWith` (CORE-REQUESTS row 145). Here the renderer skips it: a
+    // blur commits only when the field was typed in since it was last
+    // committed and its text differs from the text it had then. Until it
+    // is typed in, the text it shows counts as committed, so a change the
+    // core makes on its own is not committed again.
+    const edited = React.useRef(false);
+    const committed = React.useRef(text);
+    const latestText = React.useRef(text);
+    React.useLayoutEffect(() => {
+        latestText.current = text;
+        if (!edited.current) committed.current = text;
+    }, [text]);
 
     // `DoenetViewer`'s classes.
     const className =
@@ -120,12 +137,18 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     latest.current = {
         onChange: (e) => {
             typedSinceDraw.current = true;
+            edited.current = true;
+            latestText.current = e.target.value;
             type(e.target.value);
         },
         onFocus: () => slotEditing.setEditing(true),
         onBlur: () => {
             slotEditing.setEditing(false);
-            updateValue();
+            if (edited.current && latestText.current !== committed.current) {
+                updateValue();
+            } else {
+                edited.current = false;
+            }
         },
         // As `DoenetViewer`'s, as Enter is pressed: in an expanded input,
         // before its line break is typed, so the value committed is the
