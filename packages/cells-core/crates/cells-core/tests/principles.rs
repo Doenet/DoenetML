@@ -47,7 +47,7 @@ fn repeats_1_1_value_name_and_index_name_must_differ() {
     let (code, message) = load_error(
         r#"<repeatForSequence from="1" to="2" valueName="v" indexName="v">$v</repeatForSequence>"#,
     );
-    assert_eq!(code, "cells-bad-attribute-value");
+    assert_eq!(code, "doenet-w0189");
     assert!(message.contains("valueName"), "{message}");
 }
 

@@ -375,7 +375,10 @@ fn plan_and_check<T>(
                     errors.push(Diagnostic::error(Some(*mark), &f.error));
                     continue;
                 }
-                errors.push(Diagnostic::error(node, &f.error));
+                // A reader of a box reports nothing (DIAGNOSTICS-2.4).
+                if !matches!(f.error, Error::BoxedReferent(_)) || node.is_none() {
+                    errors.push(Diagnostic::error(node, &f.error));
+                }
                 if node.is_none() {
                     unboxed.get_or_insert(f.error);
                 }
@@ -726,6 +729,31 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
         }
         if read.len() == all.len() {
             break;
+        }
+    }
+    // A sort by a prop compares each component's prop of that name (a
+    // sort of paragraphs by their `text`, LISTS-2.5).
+    for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+        if dast.kind(n) != crate::dast::NodeKind::Element {
+            continue;
+        }
+        for a in dast.attrs(n) {
+            if !dast.attr_name(a).eq_ignore_ascii_case("sortByProp") {
+                continue;
+            }
+            let spelled: String = dast
+                .attr_children(a)
+                .iter()
+                .filter(|&&k| dast.kind(k) == crate::dast::NodeKind::Text)
+                .map(|&k| dast.str(k))
+                .collect();
+            if let Some(&name) = all
+                .iter()
+                .find(|&&d| d.eq_ignore_ascii_case(spelled.trim()))
+                && !read.contains(&name)
+            {
+                read.push(name);
+            }
         }
     }
     read

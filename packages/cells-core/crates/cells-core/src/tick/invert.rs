@@ -347,7 +347,34 @@ impl RequestEngine<'_> {
                 if !moved.is_empty() && moved.len() < pts.len() {
                     return self.push_group(moved, origin, top);
                 }
-                self.inversion.dropped.push(origin);
+                // A drag whose writes disagree takes what they give, the
+                // first write to a cell kept, with no shift
+                // (INTERACTION-1.4): points read through plain arithmetic
+                // (a segment's ends `($x,1) (2$x,3)`). A shape whose
+                // points one vector instruction makes (a rigid polygon's)
+                // stays put, and a group an inverse makes (a centroid's,
+                // which must round-trip) is dropped (ADR 0006).
+                let by_vector = !top
+                    || pts.iter().flat_map(|p| p.cells).any(|c| {
+                        self.program
+                            .producer_of(c)
+                            .and_then(|i| self.program.instrs.get(i.index()))
+                            .is_some_and(|ins| matches!(ins.op, Op::Vec(..)))
+                    });
+                if by_vector {
+                    self.inversion.dropped.push(origin);
+                    return;
+                }
+                for p in pts {
+                    if top {
+                        self.asked();
+                    }
+                    self.push(p.cells[0], p.values[0], origin);
+                    if top {
+                        self.asked();
+                    }
+                    self.push(p.cells[1], p.values[1], origin);
+                }
                 return;
             }
             let mut shift: Option<(f64, f64)> = None;

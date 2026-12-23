@@ -300,3 +300,23 @@ fn a_count_rounded_up_ends_at_to_and_one_not_near_a_whole_number_is_rounded_down
     assert_eq!(text(&doc, "w"), "1, 2, 3, 4, 5, 6, 7, 8");
     assert_eq!(text(&doc, "p"), "0 2 0");
 }
+
+/// A sequence with `fixed="false"` written on it takes a write to an
+/// entry, a drag of a point read from it, kept through a reload (#3799);
+/// one without holds its entries, as a generated sequence does.
+#[test]
+fn a_sequence_with_fixed_false_takes_a_drag_kept_through_a_reload() {
+    const SRC: &str = r#"<sequence name="s" from="1" to="2" fixed="false"/><graph><point name="P">($s[1], 0)</point></graph><p name="p">$P</p>
+<sequence name="t" from="1" to="2"/><graph><point name="Q">($t[1], 0)</point></graph>"#;
+    let mut doc = load_unpruned(SRC).unwrap();
+    move_point(&mut doc, "P", 3.0, 4.0);
+    assert_eq!(text(&doc, "s"), "3, 2");
+    assert_eq!(text(&doc, "p"), "(3, 4)");
+    let t = doc.request(&[req(&doc, "Q", "x", 3.0)]);
+    assert!(!t.dropped.is_empty(), "a fixed sequence takes no write");
+    assert_eq!(text(&doc, "t"), "1, 2");
+    let saved = doc.save_state();
+    let mut fresh = load_unpruned(SRC).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(text(&fresh, "s"), "3, 2");
+}

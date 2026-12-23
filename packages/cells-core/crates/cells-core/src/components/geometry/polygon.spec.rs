@@ -95,11 +95,13 @@ spec! {
         expect { "p.vertices" = [3, 5, 9, -9, -3, 1], "P.coords" = (3, -3) }
     }
 
-    case "a whole drag one shift cannot make is dropped" {
+    case "a center request one shift cannot make is dropped; a whole drag deforms" {
         // `3$P` and `$P+2$m` move by different shifts when `P` moves, so
         // no value of `P` moves both by the shift asked: a request on the
-        // center, or every vertex asked at once, is dropped (ADR 0006),
-        // where the later write to `P` would land it elsewhere.
+        // center is dropped (ADR 0006), where the later write to `P` would
+        // land it elsewhere. Every vertex asked at once, the renderer's
+        // whole drag, takes what the writes give, the first to `P` kept
+        // (INTERACTION-1.4).
         doenet r#"<math name="m" fixed>(-3,2)</math>
                   <graph>
                     <point name="P">(2,1)</point>
@@ -110,8 +112,7 @@ spec! {
         request { "p.cx" = -3.7 }
         dropped(1)
         request { "p.vertex1" = (8, -1), "p.vertex2" = (7, 4), "p.vertex3" = (-3, 6) }
-        dropped(1)
-        expect { "p.vertices" = [7, -2, 6, 3, -4, 5], "p.center" = (3, 2) }
+        expect { "p.vertices" = [8.0, -1.0, 7.0, 4.0, -11.0 / 3.0, 16.0 / 3.0] }
     }
 
     case "a whole drag moves a point two vertices share by one shift" {

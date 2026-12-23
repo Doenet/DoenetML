@@ -85,6 +85,25 @@ pub(crate) enum Leaf {
     Scope(ScopeConst),
 }
 
+impl Leaf {
+    /// A given text holding no value yet: the missing value (ADR 0046),
+    /// shown as the blank, as an unsubmitted response is (#4604), not the
+    /// empty text a [`Leaf::GivenText`] of none holds.
+    pub(crate) fn missing_text() -> Leaf {
+        Leaf::GivenText(Some(StrId::NONE))
+    }
+}
+
+/// The value a given text leaf of `id` holds: its string, NaN (the empty
+/// text) for none, the missing value for [`Leaf::missing_text`].
+pub(crate) fn given_text_value(id: Option<StrId>) -> f64 {
+    match id {
+        None => f64::NAN,
+        Some(s) if s == StrId::NONE => crate::program::MISSING,
+        Some(s) => s.to_value(),
+    }
+}
+
 impl Flow {
     /// An operator over `args`, boxed: see [`Leaf::given_math`].
     pub(crate) fn op(spec: OpSpec, args: Vec<Arg>) -> Flow {

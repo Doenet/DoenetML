@@ -1390,7 +1390,7 @@ impl<'c> Stamp<'c> {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
                 Leaf::Given(v) => Def::Given(Some(*v)),
-                Leaf::GivenText(id) => Def::Given(Some(id.map_or(f64::NAN, StrId::to_value))),
+                Leaf::GivenText(id) => Def::Given(Some(crate::compile::ir::given_text_value(*id))),
                 // A handle, the engine's.
                 Leaf::GivenMath(tree) => {
                     self.origin = tree.as_deref().cloned().map(MathOrigin::Tree);

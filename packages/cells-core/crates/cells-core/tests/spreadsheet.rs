@@ -244,3 +244,25 @@ fn a_cells_prefill_may_hold_references() {
         doc.diagnostics()
     );
 }
+
+/// What is typed into a copied range lands on the source's places, a
+/// cell's or a place's own, and typing into the source shows in the copy
+/// (ADR 0134); a fixed cell refuses it through the copy too.
+#[test]
+fn typing_into_a_copied_range_changes_its_source() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2"><row><cell>a</cell><cell fixed>b</cell></row></spreadsheet>
+<spreadsheet name="t"><cellBlock extend="$s.rangeA1B2"/></spreadsheet>
+<text name="x">$s.cellA1 $t.cellA1 [$s.cellB2] [$t.cellB2]</text>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "x", "value"), "a a [] []");
+    assert_eq!(type_at(&mut doc, "t", 0, 0, "p"), 0);
+    assert_eq!(type_at(&mut doc, "t", 1, 1, "q"), 0);
+    assert_eq!(text(&doc, "x", "value"), "p p [q] [q]");
+    assert_eq!(type_at(&mut doc, "s", 0, 0, "r"), 0);
+    assert_eq!(text(&doc, "x", "value"), "r r [q] [q]");
+    // The source's fixed cell refuses it through the copy.
+    assert_eq!(type_at(&mut doc, "t", 0, 1, "z"), 1);
+    assert_eq!(text(&doc, "x", "value"), "r r [q] [q]");
+}

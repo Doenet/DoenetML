@@ -90,6 +90,13 @@ steps:
           references:
               - { ref: $g.xMin, value: -4 }
               - { ref: $g.xMax, value: 6 }
+expectedFailures:
+    cells:
+        ref: "#3949"
+        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
+        fails:
+            - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
 ```
 
 ```yaml case
@@ -149,12 +156,11 @@ expectedFailures:
             - "after step 1 (typeMath): $g.xMin is"
             - 'after step 1 (typeMath): no info at "xMin=\"$n\""'
     cells:
-        ref: "#3072"
-        reason: "the bound is NaN, with no info"
+        ref: "#3949"
+        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
-            - "after step 1 (typeMath): renders g: xMin"
-            - "after step 1 (typeMath): $g.xMin is"
-            - 'after step 1 (typeMath): no info at "xMin=\"$n\""'
+            - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after step 2 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
 ```
 
 ### graph.crossed-bounds: bounds that cross are kept as written, with a warning at the graph
@@ -1392,6 +1398,14 @@ steps:
       expect:
           renders:
               g2: { grid: medium }
+expectedFailures:
+    cells:
+        ref: "#3949"
+        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the grid can't be used"
+        fails:
+            - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```
 
 ```yaml case
@@ -1473,10 +1487,11 @@ expectedFailures:
             - 'after step 1 (typeText): no info at "grid=\"$t\""'
             - 'after step 1 (typeText): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$t\"/>"'
     cells:
-        ref: "#3072"
-        reason: "no info"
+        ref: "#3949"
+        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the grid can't be used"
         fails:
-            - 'after step 1 (typeText): no info at "grid=\"$t\""'
+            - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```
 
 ```yaml case
@@ -1486,13 +1501,6 @@ expect:
     shows: "[graph] ⟦⟧"
     diagnostics:
         - { level: error, marks: "$g.grid" }
-expectedFailures:
-    cells:
-        ref: "#4078"
-        reason: "$g.grid is the grid's text, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$g.grid"'
 ```
 
 ```yaml case
@@ -2034,6 +2042,13 @@ doenetML: <mathInput name="n" prefill="10"/><graph name="g" identicalAxisScales 
 expect: { renders: { g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 1 } } }
 steps:
     - { do: typeMath, name: n, value: "30", expect: { renders: { g: { xMin: -10, xMax: 30, yMin: -10, yMax: 10, aspectRatio: 2 } } } }
+expectedFailures:
+    cells:
+        ref: "#3949"
+        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
+        fails:
+            - 'after the load: unexpected info cells-bound-default at "xMax=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-bound-default at "xMax=\"$n\""'
 ```
 
 ### graph.layout: `displayMode` and `horizontalAlign` place a graph on the page
@@ -4180,8 +4195,8 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153, #4252"
-        reason: "a text input takes no anchor, positionFromAnchor, draggable or disabled, and has none of them as a property"
+        ref: "#2985, #4153"
+        reason: "a text input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
         fails:
             - "renders ti"
             - "renders u"
@@ -4502,8 +4517,8 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153, #4252"
-        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them, nor disabled, as a property"
+        ref: "#2985, #4153"
+        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
         fails:
             - "renders ti"
             - "renders u"

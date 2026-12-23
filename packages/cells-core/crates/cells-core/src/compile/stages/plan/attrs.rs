@@ -518,6 +518,11 @@ impl<'a> Planning<'a> {
                 let message = boolean_as_number(&self.rd.dast.macro_display(node));
                 self.ar.type_mix(node, &message)
             }
+            // A group of several is read as its content (PLACEMENT-1.1):
+            // math text of it.
+            ChildValue::Reference(p) if self.rd.group_of_several(&self.ar, t, *p).is_some() => {
+                Source::math(self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)?)
+            }
             // A list of no entries is the missing value where one value is
             // read (ADR 0041, decision 5; ADR 0046); an entry past a list's
             // end reads it through the reference.
