@@ -4916,20 +4916,6 @@ steps:
           shows: "[answer] [answer] [answer] 0 1 0"
           diagnostics:
               - { level: warning, marks: credit="y" }
-expectedFailures:
-    js:
-        ref: "#3733"
-        reason: "no warning"
-        fails:
-            - 'no warning at "credit=\"y\"'
-    cells:
-        ref: "#3734"
-        reason: 'the answer with credit="y" is refused'
-        fails:
-            - "after the load: shows"
-            - 'no warning at "credit=\"y\"'
-            - 'unexpected error cells-bad-attribute-value at "<answer name=\"a\"><award credit=\"y\"><when>'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -6495,19 +6481,6 @@ expect:
     shows: "[answer] [answer] [] 1, 0, 0, 0.4, 1, 1, 0, 0.4, 0"
     diagnostics:
         - { level: warning, marks: credit="abc" }
-expectedFailures:
-    js:
-        ref: "#3733"
-        reason: "no warning at a credit that isn't a number"
-        fails:
-            - 'no warning at "credit=\"abc\"'
-    cells:
-        ref: "#3734"
-        reason: 'the answer with credit="abc" is refused, so its award''s credit is a blank, with no warning'
-        fails:
-            - "after the load: shows"
-            - 'no warning at "credit=\"abc\"'
-            - 'unexpected error cells-bad-attribute-value at "<answer name=\"b\">'
 ```
 
 ```yaml case
@@ -7503,22 +7476,6 @@ steps:
               mi2: { correctness: incorrect }
           diagnostics:
               - { level: warning, marks: credit="abc" }
-expectedFailures:
-    js:
-        ref: "#3733"
-        reason: "no warning at a credit that isn't a number"
-        fails:
-            - 'after the load: no warning at "credit=\"abc\"'
-            - 'after step 1 (typeMath): no warning at "credit=\"abc\"'
-            - 'after step 2 (typeMath): no warning at "credit=\"abc\"'
-            - 'after step 3 (submit): no warning at "credit=\"abc\"'
-    cells:
-        ref: "#3734"
-        reason: 'the answer with credit="abc" is refused, so there is no input to type in'
-        fails:
-            - 'after the load: no warning at "credit=\"abc\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<answer name=\"ans\"'
-            - 'after step 1 (typeMath): Error: "mi1" does not resolve'
 ```
 
 ```yaml case
