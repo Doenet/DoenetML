@@ -391,3 +391,18 @@ fn a_structural_sequence_is_held_by_its_fixed() {
     write(&mut doc, "b", 5.0);
     assert_eq!(text(&doc, "t"), "1, 2");
 }
+
+/// A math sequence leaves out a term equal to an exclude that reads a
+/// value, by its value, and counts the rest (#3799).
+#[test]
+fn a_math_sequence_leaves_out_a_term_equal_to_an_exclude_read_from_a_value() {
+    let mut doc = load_unpruned(
+        r#"<mathInput name="e" prefill="x+x+x"/><p><sequence name="s" type="math" from="x" step="x" length="6" exclude="2x $e 6x"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "s"), "x, 4 x, 5 x");
+    type_into(&mut doc, "e", "5x");
+    assert_eq!(text(&doc, "s"), "x, 3 x, 4 x");
+    type_into(&mut doc, "e", "12x");
+    assert_eq!(text(&doc, "s"), "x, 3 x, 4 x, 5 x");
+}

@@ -165,15 +165,10 @@ const TEXT_STYLE_KEYS: [&str; 4] = [
 /// list the core resolves that default as style 1, the list's `marker`
 /// counting as graphical (#4042, comment 7939327234).
 pub(crate) fn insert_text_style(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
-    let doc = r.doc;
-    let mut at = Some(c);
-    let mut written = false;
-    while let Some(k) = at {
-        if doc.attr_through(k, "styleNumber").is_some() {
-            written = true;
-            break;
-        }
-        at = doc.parent(k);
+    let mut reads = Vec::new();
+    let written = r.doc.writes_style_number(c, &mut reads);
+    for cell in reads {
+        r.cell(cell);
     }
     if !written {
         return;
@@ -826,11 +821,16 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ["upperright", "upperleft", "lowerright", "lowerleft"].contains(&p.as_str())
                     })
                     .unwrap_or_else(|| "upperright".into());
-                props([
+                let mut out = props([
                     ("legendElements", legend_elements(r, c).into()),
                     ("position", position.into()),
                     ("boxed", flag_or(r.doc, c, "boxed", false).into()),
-                ])
+                ]);
+                // Its layer, 1 unless written (docs/tags/legend.md): above
+                // the curves it describes at layer 0, its box covering them.
+                layer_prop(r.doc, c, &mut out);
+                out.entry("layer".to_string()).or_insert_with(|| 1.0.into());
+                out
             }),
         ),
         ("function", curve()),

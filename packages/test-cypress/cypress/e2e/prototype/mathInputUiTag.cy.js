@@ -868,16 +868,12 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#a2").should("contain.text", "11");
     });
 
-    knownFailure(
-        "#3359",
-        "an input's rawRendererValue reads blank on the cells core",
-        "typed | closed by an enclosing bracket becomes a given bar, not an absolute value",
-        () => {
-            // A typed `|` opens an absolute value. If the student instead closes
-            // the bracket around it, as in P(A|B) or {x|x>0}, it was a "given" /
-            // "such that" bar and becomes `\mid`. Before, MathQuill produced
-            // P(A|(B)|) here.
-            loadPrototype(`
+    it("typed | closed by an enclosing bracket becomes a given bar, not an absolute value", () => {
+        // A typed `|` opens an absolute value. If the student instead closes
+        // the bracket around it, as in P(A|B) or {x|x>0}, it was a "given" /
+        // "such that" bar and becomes `\mid`. Before, MathQuill produced
+        // P(A|(B)|) here.
+        loadPrototype(`
     <answer name="ans">
         <mathInput name="mi" />
         <award><when>$mi = P(A|B)</when></award>
@@ -894,51 +890,43 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     <p><number name="credit">$ans.creditAchieved</number></p>
     `);
 
-            cy.get("#mi textarea").type("P(A|B){enter}", { force: true });
-            cy.get("#abs textarea").type("f(|x-1|)+|x|{enter}", {
-                force: true,
-            });
-            cy.get("#set textarea").type("{{}x|x>0}{enter}", { force: true });
-            cy.get("#brack textarea").type("[a|b]{enter}", { force: true });
-            // A forgotten closing bar: f(|x) gives f(\mid x). Typing the missing
-            // | after x turns the given bar back into an absolute value.
-            cy.get("#repair textarea").type("f(|x)", { force: true });
-            cy.get("#repair .mq-editable-field").should("contain.text", "∣");
-            cy.get("#repair textarea").type("{leftArrow}|{enter}", {
-                force: true,
-            });
+        cy.get("#mi textarea").type("P(A|B){enter}", { force: true });
+        cy.get("#abs textarea").type("f(|x-1|)+|x|{enter}", {
+            force: true,
+        });
+        cy.get("#set textarea").type("{{}x|x>0}{enter}", { force: true });
+        cy.get("#brack textarea").type("[a|b]{enter}", { force: true });
+        // A forgotten closing bar: f(|x) gives f(\mid x). Typing the missing
+        // | after x turns the given bar back into an absolute value.
+        cy.get("#repair textarea").type("f(|x)", { force: true });
+        cy.get("#repair .mq-editable-field").should("contain.text", "∣");
+        cy.get("#repair textarea").type("{leftArrow}|{enter}", {
+            force: true,
+        });
 
-            cy.get("#miLatex").should("have.text", "P\\left(A\\mid B\\right)");
-            cy.get("#absLatex").should(
-                "have.text",
-                "f\\left(\\left|x-1\\right|\\right)+\\left|x\\right|",
-            );
-            cy.get("#setLatex").should(
-                "have.text",
-                "\\left\\{x\\mid x>0\\right\\}",
-            );
-            cy.get("#brackLatex").should(
-                "have.text",
-                "\\left[a\\mid b\\right]",
-            );
-            cy.get("#repairLatex").should(
-                "have.text",
-                "f\\left(\\left|x\\right|\\right)",
-            );
-            cy.get("#credit").should("have.text", "1");
-        },
-    );
+        cy.get("#miLatex").should("have.text", "P\\left(A\\mid B\\right)");
+        cy.get("#absLatex").should(
+            "have.text",
+            "f\\left(\\left|x-1\\right|\\right)+\\left|x\\right|",
+        );
+        cy.get("#setLatex").should(
+            "have.text",
+            "\\left\\{x\\mid x>0\\right\\}",
+        );
+        cy.get("#brackLatex").should("have.text", "\\left[a\\mid b\\right]");
+        cy.get("#repairLatex").should(
+            "have.text",
+            "f\\left(\\left|x\\right|\\right)",
+        );
+        cy.get("#credit").should("have.text", "1");
+    });
 
-    knownFailure(
-        "#3359",
-        "an input's rawRendererValue reads blank on the cells core",
-        "virtual keyboard | key behaves like a typed bar",
-        () => {
-            // The key types `|`, so closing the bracket around it gives a given
-            // bar, and it pairs with a single bar, as for a typed `|`. It once
-            // wrote `\vert`, which MathQuill displayed as the words "vertical
-            // bar", and then `\mid`, which never paired.
-            loadPrototype(`
+    it("virtual keyboard | key behaves like a typed bar", () => {
+        // The key types `|`, so closing the bracket around it gives a given
+        // bar, and it pairs with a single bar, as for a typed `|`. It once
+        // wrote `\vert`, which MathQuill displayed as the words "vertical
+        // bar", and then `\mid`, which never paired.
+        loadPrototype(`
     <answer name="ans">
         <mathInput name="mi" />
         <award><when>$mi = P(A|B)</when></award>
@@ -949,59 +937,50 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     <p><number name="credit">$ans.creditAchieved</number></p>
     `);
 
-            cy.get("#mi textarea").type("P(A", { force: true });
-            cy.get(".open-keyboard-button").click();
-            cy.get("#virtual-keyboard-tray .virtual-keyboard-tab-list button")
-                .contains("$%∞")
-                .click({ force: true });
-            cy.get("#virtual-keyboard-tray .key-vert").click({ force: true });
-            cy.get("#mi textarea").type("B){enter}", { force: true });
+        cy.get("#mi textarea").type("P(A", { force: true });
+        cy.get(".open-keyboard-button").click();
+        cy.get("#virtual-keyboard-tray .virtual-keyboard-tab-list button")
+            .contains("$%∞")
+            .click({ force: true });
+        cy.get("#virtual-keyboard-tray .key-vert").click({ force: true });
+        cy.get("#mi textarea").type("B){enter}", { force: true });
 
-            // f(|x) makes a given bar; the key's bar after x pairs with it.
-            cy.get("#pair textarea").type("f(|x){leftArrow}", { force: true });
-            cy.get("#pair .mq-editable-field").should("contain.text", "∣");
-            cy.get("#virtual-keyboard-tray .key-vert").click({ force: true });
-            cy.get("#pair textarea").type("{enter}", { force: true });
+        // f(|x) makes a given bar; the key's bar after x pairs with it.
+        cy.get("#pair textarea").type("f(|x){leftArrow}", { force: true });
+        cy.get("#pair .mq-editable-field").should("contain.text", "∣");
+        cy.get("#virtual-keyboard-tray .key-vert").click({ force: true });
+        cy.get("#pair textarea").type("{enter}", { force: true });
 
-            cy.get("#mi .mq-editable-field").should(
-                "not.contain.text",
-                "vertical",
-            );
-            cy.get("#miLatex").should("have.text", "P\\left(A\\mid B\\right)");
-            cy.get("#pairLatex").should(
-                "have.text",
-                "f\\left(\\left|x\\right|\\right)",
-            );
-            cy.get("#credit").should("have.text", "1");
-        },
-    );
+        cy.get("#mi .mq-editable-field").should("not.contain.text", "vertical");
+        cy.get("#miLatex").should("have.text", "P\\left(A\\mid B\\right)");
+        cy.get("#pairLatex").should(
+            "have.text",
+            "f\\left(\\left|x\\right|\\right)",
+        );
+        cy.get("#credit").should("have.text", "1");
+    });
 
-    knownFailure(
-        "#3359",
-        "an input's rawRendererValue reads blank on the cells core",
-        "virtual keyboard abs key after a given bar does not pair with it",
-        () => {
-            // A typed | pairs with a single bar into an absolute value. The abs
-            // key asks for a new absolute value explicitly, so it must not do
-            // that.
-            loadPrototype(`
+    it("virtual keyboard abs key after a given bar does not pair with it", () => {
+        // A typed | pairs with a single bar into an absolute value. The abs
+        // key asks for a new absolute value explicitly, so it must not do
+        // that.
+        loadPrototype(`
     <mathInput name="mi" />
     <p><text name="miLatex">$mi.rawRendererValue</text></p>
     `);
 
-            cy.get("#mi textarea").type("f(|x)", { force: true });
-            cy.get("#mi .mq-editable-field").should("contain.text", "∣");
-            cy.get("#mi textarea").type("{leftArrow}", { force: true });
-            cy.get(".open-keyboard-button").click();
-            cy.get("#virtual-keyboard-tray .key-abs").click({ force: true });
-            cy.get("#mi textarea").type("y{enter}", { force: true });
+        cy.get("#mi textarea").type("f(|x)", { force: true });
+        cy.get("#mi .mq-editable-field").should("contain.text", "∣");
+        cy.get("#mi textarea").type("{leftArrow}", { force: true });
+        cy.get(".open-keyboard-button").click();
+        cy.get("#virtual-keyboard-tray .key-abs").click({ force: true });
+        cy.get("#mi textarea").type("y{enter}", { force: true });
 
-            cy.get("#miLatex").should(
-                "have.text",
-                "f\\left(\\mid x\\left|y\\right|\\right)",
-            );
-        },
-    );
+        cy.get("#miLatex").should(
+            "have.text",
+            "f\\left(\\mid x\\left|y\\right|\\right)",
+        );
+    });
 
     knownFailure(
         "#3359",
@@ -1043,16 +1022,12 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2928",
-        "a bar deleted from P(A|B| leaves the field showing two blanks",
-        "deleting one bar of an absolute value leaves a single bar; typing | pairs it again",
-        () => {
-            // Students see bars, not which bars MathQuill has paired. Leaving
-            // P(A|B unfinished makes MathQuill close it as P(A|B|). Deleting
-            // either bar must leave the other as a single bar, and typing a bar
-            // must pair with any single bar, wherever it came from.
-            loadPrototype(`
+    it("deleting one bar of an absolute value leaves a single bar; typing | pairs it again", () => {
+        // Students see bars, not which bars MathQuill has paired. Leaving
+        // P(A|B unfinished makes MathQuill close it as P(A|B|). Deleting
+        // either bar must leave the other as a single bar, and typing a bar
+        // must pair with any single bar, wherever it came from.
+        loadPrototype(`
     <answer name="ans">
         <mathInput name="mi" />
         <award><when>$mi = P(A|B)</when></award>
@@ -1075,95 +1050,88 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     <p><number name="credit">$ans.creditAchieved</number></p>
     `);
 
-            cy.get("#mi textarea").type("P(A|B", { force: true });
-            cy.get("#mi textarea").blur();
-            cy.get("#mi .mq-ghost").should("not.exist");
-            // Focus rather than let .type() click, which would move the cursor.
-            cy.get("#mi textarea").focus();
-            // Move to just after the closing bar MathQuill added when the input
-            // lost focus (extra right arrows stop at the end), and delete it.
-            cy.get("#mi textarea").type(
-                "{rightArrow}{rightArrow}{rightArrow}{leftArrow}{backspace}{enter}",
-                {
-                    force: true,
-                },
-            );
-            cy.get("#mi .mq-editable-field").should("contain.text", "∣");
-
-            cy.get("#reopen textarea").type("P(A|B", { force: true });
-            cy.get("#reopen textarea").blur();
-            cy.get("#reopen .mq-ghost").should("not.exist");
-            cy.get("#reopen textarea").focus();
-            cy.get("#reopen textarea").type(
-                "{rightArrow}{rightArrow}{rightArrow}{leftArrow}{backspace}",
-                {
-                    force: true,
-                },
-            );
-            cy.get("#reopen .mq-editable-field").should("contain.text", "∣");
-            cy.get("#reopen textarea").type("|{enter}", { force: true });
-
-            // Deleting the opening bar leaves the closing one.
-            cy.get("#left textarea").type(
-                "|x|{leftArrow}{leftArrow}{leftArrow}{del}{enter}",
-                {
-                    force: true,
-                },
-            );
-
-            // A single bar loaded from LaTeX pairs with a typed bar too.
-            cy.get("#saved .mq-editable-field").should("contain.text", "∣");
-            cy.get("#saved textarea").focus();
-            cy.get("#saved textarea").type(
-                "{rightArrow}{rightArrow}{rightArrow}|{enter}",
-                { force: true },
-            );
-
-            cy.get("#saved .mq-editable-field").should("not.contain.text", "∣");
-
-            // A bar typed before the content pairs with a single bar to its
-            // right.
-            cy.get("#right .mq-editable-field").should("contain.text", "∣");
-            cy.get("#right textarea").focus();
-            cy.get("#right textarea").type("{home}|{enter}", { force: true });
-
-            // A bar typed right next to a single bar does not pair with it, so
-            // {x∣|x|<1} can be typed.
-            cy.get("#adjacent textarea").type("{{}x|}{leftArrow}|x|<1{enter}", {
+        cy.get("#mi textarea").type("P(A|B", { force: true });
+        cy.get("#mi textarea").blur();
+        cy.get("#mi .mq-ghost").should("not.exist");
+        // Focus rather than let .type() click, which would move the cursor.
+        cy.get("#mi textarea").focus();
+        // Move to just after the closing bar MathQuill added when the input
+        // lost focus (extra right arrows stop at the end), and delete it.
+        cy.get("#mi textarea").type(
+            "{rightArrow}{rightArrow}{rightArrow}{leftArrow}{backspace}{enter}",
+            {
                 force: true,
-            });
+            },
+        );
+        cy.get("#mi .mq-editable-field").should("contain.text", "∣");
 
-            // Deleting the faint closing bar of an unfinished |B leaves a single
-            // bar; deleting the only solid bar of |x removes the pair.
-            cy.get("#ghost textarea").type("P(A|B{del}){enter}", {
+        cy.get("#reopen textarea").type("P(A|B", { force: true });
+        cy.get("#reopen textarea").blur();
+        cy.get("#reopen .mq-ghost").should("not.exist");
+        cy.get("#reopen textarea").focus();
+        cy.get("#reopen textarea").type(
+            "{rightArrow}{rightArrow}{rightArrow}{leftArrow}{backspace}",
+            {
                 force: true,
-            });
-            cy.get("#solid textarea").type(
-                "|x{leftArrow}{leftArrow}{del}{enter}",
-                {
-                    force: true,
-                },
-            );
-            cy.get("#miLatex").should("have.text", "P\\left(A\\mid B\\right)");
-            cy.get("#reopenLatex").should(
-                "have.text",
-                "P\\left(A\\left|B\\right|\\right)",
-            );
-            cy.get("#leftLatex").should("have.text", "x\\mid");
-            cy.get("#savedLatex").should("have.text", "a\\left|b\\right|");
-            cy.get("#rightLatex").should("have.text", "\\left|a\\right|b");
-            cy.get("#adjacentLatex").should(
-                "have.text",
-                "\\left\\{x\\mid\\left|x\\right|<1\\right\\}",
-            );
-            cy.get("#ghostLatex").should(
-                "have.text",
-                "P\\left(A\\mid B\\right)",
-            );
-            cy.get("#solidLatex").should("have.text", "x");
-            cy.get("#credit").should("have.text", "1");
-        },
-    );
+            },
+        );
+        cy.get("#reopen .mq-editable-field").should("contain.text", "∣");
+        cy.get("#reopen textarea").type("|{enter}", { force: true });
+
+        // Deleting the opening bar leaves the closing one.
+        cy.get("#left textarea").type(
+            "|x|{leftArrow}{leftArrow}{leftArrow}{del}{enter}",
+            {
+                force: true,
+            },
+        );
+
+        // A single bar loaded from LaTeX pairs with a typed bar too.
+        cy.get("#saved .mq-editable-field").should("contain.text", "∣");
+        cy.get("#saved textarea").focus();
+        cy.get("#saved textarea").type(
+            "{rightArrow}{rightArrow}{rightArrow}|{enter}",
+            { force: true },
+        );
+
+        cy.get("#saved .mq-editable-field").should("not.contain.text", "∣");
+
+        // A bar typed before the content pairs with a single bar to its
+        // right.
+        cy.get("#right .mq-editable-field").should("contain.text", "∣");
+        cy.get("#right textarea").focus();
+        cy.get("#right textarea").type("{home}|{enter}", { force: true });
+
+        // A bar typed right next to a single bar does not pair with it, so
+        // {x∣|x|<1} can be typed.
+        cy.get("#adjacent textarea").type("{{}x|}{leftArrow}|x|<1{enter}", {
+            force: true,
+        });
+
+        // Deleting the faint closing bar of an unfinished |B leaves a single
+        // bar; deleting the only solid bar of |x removes the pair.
+        cy.get("#ghost textarea").type("P(A|B{del}){enter}", {
+            force: true,
+        });
+        cy.get("#solid textarea").type("|x{leftArrow}{leftArrow}{del}{enter}", {
+            force: true,
+        });
+        cy.get("#miLatex").should("have.text", "P\\left(A\\mid B\\right)");
+        cy.get("#reopenLatex").should(
+            "have.text",
+            "P\\left(A\\left|B\\right|\\right)",
+        );
+        cy.get("#leftLatex").should("have.text", "x\\mid");
+        cy.get("#savedLatex").should("have.text", "a\\left|b\\right|");
+        cy.get("#rightLatex").should("have.text", "\\left|a\\right|b");
+        cy.get("#adjacentLatex").should(
+            "have.text",
+            "\\left\\{x\\mid\\left|x\\right|<1\\right\\}",
+        );
+        cy.get("#ghostLatex").should("have.text", "P\\left(A\\mid B\\right)");
+        cy.get("#solidLatex").should("have.text", "x");
+        cy.get("#credit").should("have.text", "1");
+    });
 
     it("commits the value when focus goes on from the tray to somewhere else", () => {
         // Focus moving into the tray is not the reader leaving the input, so

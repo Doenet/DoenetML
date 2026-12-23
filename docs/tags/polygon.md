@@ -388,12 +388,6 @@ expect:
         - { ref: "$x.vertices[2]", value: "(4,0)" }
         - { ref: "$x.vertices[3][2]", value: 3 }
         - { ref: "$x.vertices[2].x", value: 4 }
-expectedFailures:
-    cells:
-        ref: "#4059"
-        reason: "numSides is unknown"
-        fails:
-            - "after the load: $x.numSides is"
 ```
 
 ```yaml case
@@ -563,13 +557,6 @@ expect:
         - { ref: $b.draggable, value: false }
         - { ref: $b.verticesDraggable, value: true }
         - { ref: $c.preserveSimilarity, value: true }
-expectedFailures:
-    cells:
-        ref: "#4059, #3320"
-        reason: "filled, rigid and preserveSimilarity are unknown properties, and draggable and verticesDraggable read as a number, 1 or 0"
-        fails:
-            - "after the load: $a.preserveSimilarity is"
-            - "after the load: $c.preserveSimilarity is"
 ```
 
 ### polygon.style-description: its style in words
@@ -1374,7 +1361,17 @@ expectedFailures:
         ref: "#4189"
         reason: "allowReflection written as a reference is an error at load: neither polygon is drawn, and each callAction is an error"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - 'after step 1 (click): renders pg: it'
+            - 'after step 1 (click): no info at "<callAction'
+            - 'after step 1 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - 'after step 2 (click): renders r: it'
+            - 'after step 2 (click): no info at "<callAction'
+            - 'after step 2 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - 'after step 4 (click): renders pg: it'
+            - 'after step 4 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - 'after step 5 (click): renders r: it'
+            - 'after step 5 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
 ```

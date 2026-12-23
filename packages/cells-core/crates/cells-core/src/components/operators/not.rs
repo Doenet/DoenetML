@@ -10,7 +10,7 @@ component! {
     /// literal, one reference, or a condition), and `value` its negation.
     /// A request cannot change it, as in the current core.
     tags: ["not"],
-    flags: [copyable],
+    flags: [copyable, compares_nothing],
     value: Boolean,
     props {
         operand: by_planner,

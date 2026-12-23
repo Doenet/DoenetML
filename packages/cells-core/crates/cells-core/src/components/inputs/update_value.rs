@@ -253,14 +253,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .at_attr("type"),
         );
     }
-    let choice_target = match &attrs.target {
-        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx
+    // A literal newValue naming none of a choice input target's written
+    // choices, letter case and the spaces around ignored as its click
+    // compares them (#3770), can never act: an error at load (#4120,
+    // ACTIONS-1.6).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx
             .reference_type(*p)
             .ok()
             .flatten()
-            .is_some_and(|ty| ty == ComponentType::ChoiceInput),
-        _ => false,
-    };
+            .is_some_and(|ty| ty == ComponentType::ChoiceInput)
+        && let Some(literal) = attrs
+            .newValue
+            .as_ref()
+            .and_then(|v| ctx.literal_text(&v.nodes))
+        && let Some(choices) = ctx.ref_written_choice_texts(*p)
+        && !choices
+            .iter()
+            .any(|c| c.trim().eq_ignore_ascii_case(literal.trim()))
+    {
+        return Err(crate::error::Error::ActionCannotAct(format!(
+            "this <updateValue> can never act: its newValue \"{}\" is the text of none of its target's choices. Write the text of one of them.",
+            literal.trim()
+        )));
+    }
     let target = match attrs.target {
         // A point's coordinates are its expression's, `targetExpr`, which
         // a tuple writes; one of one coordinate (`$Q.xs`, #2989) holds no
@@ -277,8 +293,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Post::None
     };
     // With no `type` written, `newValue` is read as the target's type
-    // (ACTIONS-1.3): a text target's as a text. A choice input's text is
-    // chosen, not written (#3770).
+    // (ACTIONS-1.3): a text target's as a text, a choice input's the text
+    // of the choice it chooses (#3770).
     let new_value = new_value(
         ctx,
         attrs.newValue,
@@ -286,7 +302,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .r#type
             .as_deref()
             .filter(|_| !overridden)
-            .or((kind == Some(ValueKind::Text) && !choice_target).then_some("text")),
+            .or((kind == Some(ValueKind::Text)).then_some("text")),
         target_expr.is_some().then_some(post),
         &mut wiring,
     )?;
@@ -459,6 +475,9 @@ fn reads_as_condition(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) 
 /// for a target that holds one, on the target's expression, anything
 /// else on its value. An expression for a
 /// target that holds none (a numeric `<math>`) is no value it can take.
+/// A choice input's sequence of its choices' texts, in the order shown.
+const CHOICE_TEXTS: usize = 3;
+
 fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
     let prop = match (view.holds_math(at.newValue), view.holds_math(at.targetExpr)) {
@@ -487,6 +506,30 @@ fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         }
         (false, false) => at.target,
     };
+    // A choice input's value: the choice shown whose text is the new one,
+    // letter case and the spaces around ignored as its bind's are
+    // (#3695), chosen as a reader chooses it (#3770). One naming no choice
+    // is the write its value can't take, which changes nothing and says so
+    // (ACTIONS-1.4).
+    let choice_input = super::choice_input::Props::AT;
+    if prop == at.target
+        && let Some(ci) = view.owner_of(
+            at.target,
+            ComponentType::ChoiceInput,
+            choice_input.selectedValue,
+        )
+    {
+        let new = view.text_of_value(view.value(at.newValue));
+        let place = view.sequence_of(ci, CHOICE_TEXTS).iter().position(|&t| {
+            view.text_of_value(t)
+                .trim()
+                .eq_ignore_ascii_case(new.trim())
+        });
+        return match place {
+            Some(i) => view.act_with(ci, "updateSelectedIndices", &[(i + 1) as f64]),
+            None => vec![view.refused()],
+        };
+    }
     vec![view.request(prop, view.value(at.newValue))]
 }
 
