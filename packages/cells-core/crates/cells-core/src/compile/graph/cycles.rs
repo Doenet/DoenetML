@@ -45,7 +45,47 @@ pub(crate) fn check_cycles(
 ) -> std::result::Result<CycleFindings, Failure> {
     let findings = check_counts(g, c)?;
     check_loops(g, c)?;
+    check_number_counts(g, c)?;
     Ok(findings)
+}
+
+/// A count of a repeat or a load-time choice that reads a number its own
+/// count decides: a section's after it in the same sequence (NAMES-1.7,
+/// DIAGNOSTICS-2.5). A number past a repeat or a choice is a scope
+/// constant the graph does not hold (ADR 0037), so the loop is not among
+/// its reads and is found here, marked where it is written (#4346).
+fn check_number_counts(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Result<(), Failure> {
+    for (s, counts) in &g.number_counts {
+        for &k in counts {
+            let mut prev: FxMap<GraphNode, GraphNode> = FxMap::default();
+            prev.insert(k, k);
+            let mut stack = vec![k];
+            let mut found = false;
+            while let Some(v) = stack.pop() {
+                if v == *s {
+                    found = true;
+                    break;
+                }
+                for &w in g.reads(v) {
+                    if let std::collections::hash_map::Entry::Vacant(slot) = prev.entry(w) {
+                        slot.insert(v);
+                        stack.push(w);
+                    }
+                }
+            }
+            if !found {
+                continue;
+            }
+            let mut members = vec![*s];
+            let mut v = *s;
+            while v != k {
+                v = prev[&v];
+                members.push(v);
+            }
+            return Err(loop_failure(g, c, &members));
+        }
+    }
+    Ok(())
 }
 
 /// A cycle named by component `k`, failing on the node the author wrote
@@ -336,6 +376,12 @@ fn check_scc(
     if !cycle {
         return Ok(());
     }
+    Err(loop_failure(g, c, members))
+}
+
+/// The failure for a loop through `members`: named at its first named
+/// member, marked at the references written on it (NAMES-1.7).
+fn loop_failure(g: &TemplateGraph, c: CompiledRef<'_>, members: &[GraphNode]) -> Failure {
     // The first member made that is a named component's port, else any
     // component's.
     let mut by_order = members.to_vec();
@@ -370,7 +416,7 @@ fn check_scc(
             boxes,
         };
     }
-    Err(failure)
+    failure
 }
 
 /// The references written on the loop of `members` (NAMES-1.7,

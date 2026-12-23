@@ -401,6 +401,9 @@ pub(crate) mod axis_label {
             // Whether its text holds LaTeX in `\(` and `\)`, as a
             // label's (#2866).
             hasLatex: computed(OpSpec::Sym(crate::program::SymKind::HasLatex), [value]) { derived },
+            // Its text as LaTeX, as a label's; made only where read
+            // (ADR 0127).
+            latex: by_planner { text, derived },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
         }
@@ -432,7 +435,14 @@ pub(crate) mod axis_label {
             Some(source) => Wire::from(source),
             None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
         };
-        wiring.set_planned(Planned { value });
+        let latex = match ctx.reads_prop("latex") {
+            false => Wire::absent(),
+            true => match ctx.children_as_text(&mut wiring, true)? {
+                Some(source) => Wire::from(source),
+                None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
+            },
+        };
+        wiring.set_planned(Planned { value, latex });
         Ok(wiring)
     }
 }

@@ -170,6 +170,40 @@ component! {
     planner: Plan(plan),
 }
 
+/// A plain input bound to a list, by `bindValueTo` or by its content of
+/// one reference (`<mathInput>$l</mathInput>`), holds one math, which a
+/// list is not (LISTS-1.7): it is bound to a blank instead, an input of its
+/// own, with a warning that suggests `list` (doenet-w0203, as the current
+/// core's `mathInputBoundToList`).
+fn unbind_from_list(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) {
+    if matches!(attrs.list, Some(Some(true))) {
+        return;
+    }
+    let bound = attrs
+        .bindValueTo
+        .or(match (&attrs.children.value, &attrs.prefill) {
+            (ChildValue::Reference(p), None) => Some(*p),
+            _ => None,
+        });
+    let Some(p) = bound else {
+        return;
+    };
+    if ctx.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::List) {
+        return;
+    }
+    let source = ctx.ref_shown(p);
+    let message = format!(
+        "A `<mathInput>` holds one math, and `{source}` is a list, so it is bound to a blank. To edit a list, write `<mathInput list>{source}</mathInput>`."
+    );
+    ctx.type_mix(Some(p), &message);
+    if attrs.bindValueTo == Some(p) {
+        attrs.bindValueTo = None;
+    } else {
+        attrs.children.value = ChildValue::Blank;
+        attrs.children.references = 0;
+    }
+}
+
 /// The position of `expr`: the entered expression, a math cell; NaN when bound.
 pub const EXPR: usize = Props::AT.expr;
 
@@ -182,7 +216,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let default_digits = ctx.written_attr_nodes("displayDigits").is_none()
         && ctx.written_attr_nodes("displayDecimals").is_none();
     let at = Props::PORTS;
-    let attrs = Attrs::of(ctx.record());
+    let mut attrs = Attrs::of(ctx.record());
+    unbind_from_list(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
     let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");

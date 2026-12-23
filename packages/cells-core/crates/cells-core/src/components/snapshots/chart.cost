@@ -1,3 +1,4 @@
 its values are its children, whatever its type: cells 24 · essential 1 · constant 23 · instrs 0 · components 15
 no type, or one it does not know, is none: cells 9 · essential 0 · constant 9 · instrs 0 · components 7
 a chart's aspectRatio, barWidth and title: cells 72 · essential 0 · constant 72 · instrs 0 · components 16
+a chart's size, width and short description read back: cells 29 · essential 0 · constant 29 · instrs 0 · components 10

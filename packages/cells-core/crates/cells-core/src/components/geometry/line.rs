@@ -72,6 +72,9 @@ component! {
         // The third coordinates of its points, a math tuple, in a shape in
         // space (ADR 0137); read by an index, never planned in the plane.
         zs: by_planner { unnamed },
+        // Its equation's variables, as `variables` names them, `x` and
+        // `y` unless two are written.
+        variables: by_planner,
     }
     list {
         names: [points, endpoints],
@@ -173,8 +176,19 @@ fn equation_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
+    let (vx, vy) = variables(&Attrs::of(ctx.record()));
     let mut wiring = plan_as(ctx, ComponentType::Line, [])?;
     wiring.set_prop(Props::PORTS.draggable, draggable);
+    // Its variables, a list of two symbols.
+    let mut args = Vec::with_capacity(4);
+    for name in [vx, vy] {
+        args.push(wiring.hidden(ctx.symbol(&name)));
+        args.push(wiring.hidden(Source::constant(NO_VALUE)));
+    }
+    wiring.set_prop(
+        Props::PORTS.variables,
+        Wire::computed(OpSpec::Sym(SymKind::ListOfMath), args),
+    );
     // In space (ADR 0137): three coordinates, the third a tuple of its own.
     let zs: Vec<Option<Source>> = Attrs::of(ctx.record())
         .through
@@ -355,6 +369,7 @@ pub(super) fn plan_as(
                 text: Wire::absent(),
                 latex: Wire::absent(),
                 zs: Wire::absent(),
+                variables: Wire::absent(),
             }
             .into_iter()
             .enumerate()
@@ -463,6 +478,7 @@ pub(super) fn plan_as(
             text: Wire::absent(),
             latex: Wire::absent(),
             zs: Wire::absent(),
+            variables: Wire::absent(),
         }
         .into_iter()
         .enumerate()
