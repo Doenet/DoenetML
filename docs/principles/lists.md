@@ -5150,6 +5150,19 @@ expect:
         - { level: error, marks: '<list name="l"><point>(1,2)</point><line through="(0,0) (1,1)"/></list>', code: doenet-e0076 }
 ```
 
+```yaml case
+name: a repeat over an empty list of maths makes no iterations, and a list made from one in a case holds none
+principle: LISTS-2.5
+doenetML: <setup><list name="z" type="math"/><repeat name="rz" for="$z" valueName="v"><math>$v</math></repeat><conditionalContent name="cc0"><case condition="true"><repeat name="r" for="$z" valueName="v"><math>$v</math></repeat></case></conditionalContent><list name="le0" extend="$cc0.r"/></setup><p>$rz.numItems $le0.numItems</p>
+expect: { shows: "0 0" }
+expectedFailures:
+    cells:
+        ref: "#4577"
+        reason: "a repeat over an empty list stops the load (of maths here, of texts in the issue)"
+        fails:
+            - 'does not load: Error: prop ''value'' of <mathValue> expects 1 cell(s) but the reference'
+```
+
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
 
 **Rule.** Every list written as text (a `<list>`, an attribute made as a list such as `vertices`

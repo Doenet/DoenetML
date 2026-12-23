@@ -2147,6 +2147,38 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+principle: COPIES-1.11
+name: a formula written in a copy of a function replaces the source's, a reference too, and a label leaves it; a pattern's content and a piecewise function's pieces written in a copy replace the source's
+doenetML: |
+    <setup><math name="m">x^2</math><math name="m3">x^3</math><function name="f">$m</function><function name="g">x^2</function><function name="h">x^4</function>
+    <function name="fr" copy="$f">$m3</function><function name="gr" copy="$g">$m3</function><function name="fh" copy="$h">$f</function><function name="fl" copy="$f"><label>L</label></function>
+    <matchesPattern name="mp" pattern="()^2">x^2</matchesPattern><matchesPattern name="mc" copy="$mp">y</matchesPattern>
+    <piecewiseFunction name="pf"><function domain="(-10,0)">-x</function></piecewiseFunction><piecewiseFunction name="pfc" copy="$pf"><function domain="[0,10)">x</function></piecewiseFunction></setup>
+    <p name="p">$fr.formula|$gr.formula|$fh.formula|$fl.formula $fl.label|$mp $mc|$$pf(-2) $$pfc(-2) $$pfc(2)</p>
+expect: { showsOf: [{ name: p, shows: "x^{3}|x^{3}|x^{2}|x^{2} L|true false|2 NaN 2" }] }
+expectedFailures:
+    cells:
+        ref: "#4296"
+        reason: "a piecewise function given an argument shows its cases, not evaluated"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+principle: COPIES-1.5
+name: coordinates written in a copy of a list's entry replace the entry's, and the list keeps its own
+doenetML: <setup><list type="point" name="pl">(1,2) (3,4)</list></setup><p name="p"><point name="P" copy="$pl[1]">(7,8)</point>|$P.x|$pl</p>
+expect: { showsOf: [{ name: p, shows: "(7, 8)|7|(1, 2), (3, 4)" }] }
+expectedFailures:
+    cells:
+        ref: "#3844"
+        reason: "content on a copy of a list entry is unsupported"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" copy=\"$pl[1]\">(7,8)</point>"'
+```
+
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
 
 **Rule.** A `<label>`, `<shortDescription>` or `<description>` written on a copy replaces the
@@ -2213,7 +2245,7 @@ doenetML: <conditionalContent name="cc" condition="true"><p>shown</p></condition
 expect: { shows: shown }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4752"
         reason: "a copy of a conditionalContent is banned"
         fails:
             - "after the load: shows"
@@ -2236,6 +2268,91 @@ doenetML: |
     <repeat for="5 6" valueName="v" type="number"><module copy="$mod" num="$v" /></repeat>
     <repeatForSequence from="5" to="6" valueName="w"><module copy="$mod" num="$w" /></repeatForSequence>
 expect: { shows: "1 5 6 5 6" }
+```
+
+```yaml case
+name: a condition written on a copy of a conditionalContent written with a case or an else is ignored, with a warning at it, and one its source ignores isn't given to its copy
+doenetML: |
+    <p><conditionalContent name="c1"><case condition="false">yes</case><else>no</else></conditionalContent></p>
+    <p><conditionalContent name="c2"><case condition="true">one</case></conditionalContent></p>
+    <p><conditionalContent name="c3"><else>other</else></conditionalContent></p>
+    <p><conditionalContent name="c4" condition="2>3"><case>four</case></conditionalContent></p>
+    <p name="q"><conditionalContent copy="$c1" condition="1=1"/>|<conditionalContent copy="$c2" condition="1=2"/>|<conditionalContent copy="$c3" condition="1>2"/>|<conditionalContent copy="$c4"/></p>
+expect:
+    shows: "no one other four no|one|other|four"
+    diagnostics:
+        - { level: warning, marks: condition="2>3", code: doenet-w0079 }
+        - { level: warning, marks: condition="1=1", code: doenet-w0079 }
+        - { level: warning, marks: condition="1=2", code: doenet-w0079 }
+        - { level: warning, marks: condition="1>2", code: doenet-w0079 }
+expectedFailures:
+    cells:
+        ref: "#4752"
+        reason: "a copy of a conditionalContent is refused, and the condition beside a case gives no warning (#3834)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "condition=\"2>3\""'
+            - 'after the load: no warning at "condition=\"1=1\""'
+            - 'after the load: no warning at "condition=\"1=2\""'
+            - 'after the load: no warning at "condition=\"1>2\""'
+            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c1\" condition=\"1=1\"/>"'
+            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c2\" condition=\"1=2\"/>"'
+            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c3\" condition=\"1>2\"/>"'
+            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c4\"/>"'
+```
+
+```yaml case
+name: a condition written on a copy of a conditionalContent of one case is its condition, a reference in it followed; a copy with none keeps the source's, and a copy with state takes the one written
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent name="c" condition="$b"><text>yes</text></conditionalContent>
+    <p name="q"><conditionalContent copy="$c" condition="true"/>|<conditionalContent copy="$c" condition="not $b"/>|<conditionalContent copy="$c"/>|<conditionalContent copyWithState="$c" condition="true"/></p>
+expect: { showsOf: [{ name: q, shows: "yes|yes||yes" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "yes||yes|yes" }] } }
+expectedFailures:
+    cells:
+        ref: "#4752"
+        reason: "a copy of a conditionalContent is refused"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c\" condition=\"true\"/>"'
+            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c\" condition=\"not $b\"/>"'
+            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c\"/>"'
+            - 'after the load: unexpected error cells-banned at "<conditionalContent copyWithState=\"$c\" condition=\"true\"/>"'
+            - "after step 1 (setBoolean): q shows"
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent copy=\"$c\" condition=\"true\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent copy=\"$c\" condition=\"not $b\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent copy=\"$c\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent copyWithState=\"$c\" condition=\"true\"/>"'
+```
+
+```yaml case
+principle: COPIES-1.10
+name: valueName and indexName written on a copy of a repeat name its own values, in what it copies and in the children written in it, and the copy follows its source's sequence
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <p><repeatForSequence from="$n" to="3" valueName="v" indexName="j" name="r"><number>$v</number></repeatForSequence></p>
+    <p><repeatForSequence copy="$r" valueName="u"><text>x</text><number>2$u</number></repeatForSequence></p>
+    <p><repeatForSequence copy="$r" indexName="i"><number>10$i</number></repeatForSequence></p>
+    <p><repeat for="1 2" valueName="v" name="r2"><number>$v</number></repeat></p>
+    <p><repeat copy="$r2" valueName="u" indexName="i"><number>$u$i</number></repeat></p>
+    <p><repeatForSequence from="1" to="2" name="r4"><number>7</number></repeatForSequence></p>
+    <p><repeatForSequence copy="$r4" valueName="u"><number>2$u</number></repeatForSequence></p>
+expect: { shows: "[1] 1, 2, 3 1x2, 2x4, 3x6 110, 220, 330 1, 2 11, 24 7, 7 72, 74" }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 2, 3 2x4, 3x6 210, 320 1, 2 11, 24 7, 7 72, 74" } }
+expectedFailures:
+    cells:
+        ref: "#4753"
+        reason: "a valueName or indexName written on a copy leaves the source's $v unknown, an error box in each iteration of the source and of the copies"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-w0104 at "$v"'
+            - 'after the load: unexpected error doenet-w0104 at "$v"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
+            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
 ```
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name

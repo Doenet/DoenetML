@@ -3140,6 +3140,58 @@ expectedFailures:
             - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<sort><shuffle>$cc.rr</shuffle></sort>"'
 ```
 
+```yaml case
+name: an attribute deciding a substitute's content, or children, written inside its extend are an error, and so are children inside an extend of a function, a math input or a boolean input; a label inside one is its own
+doenetML: |
+    <setup><substitute name="s" type="math" match="x" replacement="y">x+1</substitute><function name="f">x^2</function></setup>
+    <mathInput name="mi" prefill="q"><label>a</label></mathInput><booleanInput name="bi"><label>b</label></booleanInput>
+    <p name="p"><substitute extend="$s" replacement="z"/>|<substitute extend="$s">x+2</substitute>|<function extend="$f">x^3</function>|<mathInput extend="$mi">x</mathInput>|<booleanInput extend="$bi">true</booleanInput>|<mathInput name="mil" extend="$mi"><label>c</label></mathInput> $mil.label|after</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦e0056⟧|⟦e0057⟧|⟦e0057⟧|⟦e0057⟧|⟦e0057⟧|[q] c|after" }]
+    diagnostics:
+        - { level: error, marks: <substitute extend="$s" replacement="z"/>, code: doenet-e0056 }
+        - { level: error, marks: <substitute extend="$s">x+2</substitute>, code: doenet-e0057 }
+        - { level: error, marks: <function extend="$f">x^3</function>, code: doenet-e0057 }
+        - { level: error, marks: <mathInput extend="$mi">x</mathInput>, code: doenet-e0057 }
+        - { level: error, marks: <booleanInput extend="$bi">true</booleanInput>, code: doenet-e0057 }
+expectedFailures:
+    cells:
+        ref: "#4754"
+        reason: "the extend of the substitute with a replacement, and of the math input with content, are no error; the boolean input's is unsupported"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<substitute extend=\"$s\" replacement=\"z\"/>"'
+            - 'after the load: no error at "<mathInput extend=\"$mi\">x</mathInput>"'
+```
+
+```yaml case
+principle: REFERENCES-2.2
+name: a tag of each kind of collection, and a list, made by extend from one, is the same collection, with no diagnostic
+doenetML: |
+    <setup><list name="l">3 1 2</list><list name="lo"><point>(3,4)</point><point>(1,2)</point></list><list name="tl" type="text">c a b</list><list name="bl" type="boolean">true false</list><list name="il" type="interval">[3, 4] (1, 2)</list>
+    <sequence name="sq" from="3" step="-1" length="3"/><sequence name="sq0" from="3" step="-1" length="0"/>
+    <group name="g" hide><math>3</math><math>1</math></group><group name="g0" hide></group><collect name="c" componentType="math" from="$g"/><collect name="c0" componentType="math" from="$g0"/>
+    <sort name="so">3 1 2</sort><sort name="so0"></sort><shuffle name="sh">3 1 2</shuffle><shuffle name="sh0"/>
+    <repeat name="rp" for="3 1" valueName="v"><math name="m">$v</math></repeat>
+    <select name="se" numToSelect="2"><option><math name="m">3</math></option><option><math name="m">1</math></option><option><math name="m">2</math></option></select>
+    <point name="P" xs="3 1 2"/><polygon name="poly" vertices="(3,4) (1,2)"/>
+    <conditionalContent name="cc"><case condition="true"><repeat name="r" for="3 1" valueName="v"><math>$v</math></repeat></case></conditionalContent><list name="le" extend="$cc.r"/>
+    <list name="rl" extend="$l"/><list name="rlo" extend="$lo"/><sequence name="rsq" extend="$sq"/><collect name="rc" extend="$c"/><sort name="rso" extend="$so"/><shuffle name="rsh" extend="$sh"/><repeat name="rrp" extend="$rp"/><select name="rse" extend="$se"/><list name="rP" extend="$P.xs"/><list name="rpoly" extend="$poly.vertices"/><list name="rle" extend="$le"/></setup>
+    <p name="q">$rl.numItems $rlo.numItems $tl.numItems $bl.numItems $il.numItems $rsq.numItems $sq0.numItems $rc.numItems $c0.numItems $rso.numItems $so0.numItems $rsh.numItems $sh0.numItems $rrp.numItems $rse.numItems $rP.numItems $rpoly.numItems $rle.numItems</p>
+expect: { showsOf: [{ name: q, shows: "3 2 3 2 2 3 0 2 0 3 0 3 0 2 2 3 2 2" }] }
+expectedFailures:
+    cells:
+        ref: "#4755"
+        reason: "an extend of a collect, a select, and a list made from a repeat in a case are refused; a list made from a polygon's vertices counts NaN"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"le\" extend=\"$cc.r\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect name=\"rc\" extend=\"$c\"/>"'
+            - 'after the load: unexpected error cells-banned at "<select name=\"rse\" extend=\"$se\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<list name=\"rle\" extend=\"$le\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$rse.numItems"'
+```
+
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
 
 **Rule.** With `<p name="e" extend="$p"/>`, `$e.t` reaches e's own counterpart of p's `t`, linked to
