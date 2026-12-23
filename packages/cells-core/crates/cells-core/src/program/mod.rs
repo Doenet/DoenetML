@@ -1089,7 +1089,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = inputs.solution(engine, k as usize);
         }
-        SymKind::OdeLatex { .. } | SymKind::TextLength => unreachable!("text runs in step_sym"),
+        SymKind::OdeLatex { .. } | SymKind::TextLength | SymKind::HasLatex => {
+            unreachable!("text runs in step_sym")
+        }
         SymKind::Join { .. }
         | SymKind::JoinWith { .. }
         | SymKind::Order { .. }
@@ -1735,6 +1737,14 @@ fn run_text(
             out[0] = match (piece, texts) {
                 (Some(piece), Some(t)) => t.intern(&piece),
                 _ => MISSING,
+            };
+        }
+        SymKind::HasLatex => {
+            let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+            out[0] = if is_missing(v(0)) {
+                0.0
+            } else {
+                f64::from(u8::from(text_ops::label_has_latex(text)))
             };
         }
         SymKind::TextLength => {

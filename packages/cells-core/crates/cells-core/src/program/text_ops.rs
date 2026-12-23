@@ -393,6 +393,14 @@ pub fn normal_size(text: &str, percent: bool) -> Option<String> {
     Some(format!("{}{unit}", size_number_text(v)))
 }
 
+/// Whether a label holds LaTeX: `\(`, then `\)` on the same line.
+pub fn label_has_latex(text: &str) -> bool {
+    text.split('\n').any(|line| {
+        line.find("\\(")
+            .is_some_and(|open| line[open + 2..].contains("\\)"))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

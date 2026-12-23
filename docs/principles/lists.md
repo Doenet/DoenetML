@@ -590,12 +590,6 @@ steps:
       value: "u"
       expect: { references: [{ ref: "$r[1].mi", value: "u" }] }
     - { do: typeMath, name: "gc[2]", value: "w", expect: { shows: "[2] [u], [w] [u], [w] [u], [w] v: u, w" } }
-expectedFailures:
-    cells:
-        ref: "#3015, #3847"
-        reason: "a reference to a collect, and a repeat over one, are refused, so its entries can't be typed into"
-        fails:
-            - "after step 1 (typeMath): Error"
 ```
 
 ```yaml case
@@ -625,19 +619,45 @@ steps:
     - { do: typeMath, name: "w2[2]", value: "v", expect: { shows: "[2] [u], [v] [u], [v] [u], [v] [u], [v] [u], [v] u, v 1a: u, v 1b: u, v 1c: u, v 1d: u, v 1e: u, v" } }
 expectedFailures:
     cells:
-        ref: "#3015, #3847, #3868"
-        reason: "a reference to a collect, a repeat over one and an extend of a group holding a repeat are refused, so the entries can't be typed into"
+        ref: "#3015, #3868"
+        reason: "typing through a group of the collect reaches its source and the list of values follows, but a list extending that list is refused (e0065, read as a group) and so is an extend of the group holding it (cells-unsupported, #3868)"
         fails:
             - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
-            - 'after the load: unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "$al1b"'
+            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$al1b"'
+            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$al1b"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$al1b"'
+            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$al1b"'
+            - "after step 5 (typeMath): shows"
+            - 'after step 5 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$al1b"'
+            - "after step 6 (typeMath): shows"
+            - 'after step 6 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$al1b"'
+            - "after step 7 (typeMath): shows"
+            - 'after step 7 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 7 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 7 (typeMath): unexpected error cells-unsupported at "$al1b"'
+            - "after step 8 (typeMath): shows"
+            - 'after step 8 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 8 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 8 (typeMath): unexpected error cells-unsupported at "$al1b"'
 ```
 
 ```yaml case
@@ -3173,13 +3193,6 @@ expect:
           marks: <sort><number>3</number><text>a</text></sort>
           quotes: [<number>, <text>]
           code: doenet-e0076
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the message names the types, `number, text`, not the tags written"
-        fails:
-            - 'after the load: no error at "<sort><number>3</number><text>a</text></sort>"'
-            - 'after the load: unexpected error doenet-e0076 at "<sort><number>3</number><text>a</text></sort>"'
 ```
 
 ```yaml case
@@ -4564,12 +4577,6 @@ expect:
     shows: "(1, 2) (1, 2) 2"
     diagnostics:
         - { level: info, marks: styleNumber="2", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "an entry of a list of points reads no styleNumber: blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5048,13 +5055,6 @@ expect: { shows: "1, 2 \\langle 1, 2 \\rangle" }
 name: the points of a repeat in brackets are a tuple of vectors
 doenetML: <math>(<repeat for="1 2" valueName="n"><point>($n, $n^2)</point></repeat>)</math>
 expect: { shows: "((1,1),(2,4))" }
-expectedFailures:
-    cells:
-        ref: "#3796"
-        reason: "a repeat inside a math is refused: an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>(<repeat for=\"1 2\" valueName=\"n\"><point>($n, $n^2)</point></repeat>)</math>"'
 ```
 
 ```yaml case

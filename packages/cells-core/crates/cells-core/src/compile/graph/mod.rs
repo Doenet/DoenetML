@@ -1631,6 +1631,13 @@ impl<'c> Stamp<'c> {
                 // The one coordinate of a point of one dimension (`$Q.xs`,
                 // #2989) is its first, as the build reads it.
                 let lone = nodes.len() == 1 && j == 0;
+                // A reference naming nothing at the load (an entry of an
+                // empty list): each coordinate the blank, as the build
+                // reads it (#3444).
+                let missing = self.missing();
+                if nodes.is_empty() || nodes[..] == [None] || nodes[..] == [Some(missing)] {
+                    return (missing, None);
+                }
                 if !lone && (nodes.len() < 2 || nodes.len() <= j as usize) {
                     let component_type = self.c.plans.templates[t.index()].row(e).component_type;
                     self.fail(Error::ArityMismatch {
@@ -1941,6 +1948,8 @@ impl<'c> Stamp<'c> {
             None => match &self.g.defs[n.index()] {
                 Def::Op(op) => match **op {
                     GraphOp::Spec(OpSpec::Sym(SymKind::Entry)) => PortType::Math,
+                    // A math's text or LaTeX (#4417).
+                    GraphOp::Spec(OpSpec::Sym(SymKind::MathText { .. })) => PortType::Text,
                     GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => {
                         let mut kind = PortType::Num;
                         for &input in &op.inputs()[1..] {

@@ -2692,22 +2692,13 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
     cells:
-        ref: "#4176"
-        reason: "a sequence whose length is a value, written in a list, is an error at the list (cells-no-default-prop)"
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$l[4]"'
             - 'after the load: no info at "$t[4]"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
 ```
 
 ```yaml case

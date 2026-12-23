@@ -82,7 +82,7 @@ pub(crate) fn entries_list(engine: &mut Engine, h: Handle) -> Handle {
     engine.store(e)
 }
 
-/// `h` read as a vector ([`engine::vector_entries`]): the tuple of its
+/// `h` read as a vector ([`engine::vector_entries`](crate::sym::engine::vector_entries)): the tuple of its
 /// entries, one entry alone itself.
 pub(crate) fn entries_vector(engine: &mut Engine, h: Handle) -> Handle {
     let mut xs = crate::sym::engine::vector_entries(engine.expr(h));
