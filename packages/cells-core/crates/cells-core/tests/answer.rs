@@ -1597,3 +1597,16 @@ fn a_for_answer_naming_no_answer_is_a_warning() {
         .expect("the warning");
     assert_eq!(w.attribute.as_deref(), Some("forAnswer"));
 }
+
+/// A boolean input's response, named through the answer's record, is a
+/// boolean, `true` or `false` (#3688).
+#[test]
+fn a_boolean_response_in_the_record_shows_as_a_boolean() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="mi"/><booleanInput name="bi"/><award><when>$mi = x and $bi</when></award></answer><p name="p">$a.currentResponses.bi</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "false");
+    common::set(&mut doc, "bi", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "true");
+}
