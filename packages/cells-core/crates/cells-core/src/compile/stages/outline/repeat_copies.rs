@@ -28,9 +28,14 @@ impl Outlining<'_> {
         loop {
             let mut pending = std::mem::take(&mut self.repeat_copies);
             for (t, id) in std::mem::take(&mut self.work.macros) {
-                if seen.insert((t, id))
-                    && let Some(e) = self.repeat_ref(t, id)
-                {
+                let fresh = seen.insert((t, id));
+                // A text's pieces (`$t.words`, #2988): a structure of its
+                // own where the reference stands.
+                if fresh && let Some(e) = self.pieces_ref(t, id) {
+                    self.replace_ref_child(t, id, e);
+                    continue;
+                }
+                if fresh && let Some(e) = self.repeat_ref(t, id) {
                     self.replace_ref_child(t, id, e);
                     // A clone of a table (`repeat_ref`) has nothing to
                     // rebuild.
@@ -120,6 +125,56 @@ impl Outlining<'_> {
                 return None;
             }
         }
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        self.work.to_plan.push((t, e));
+        Some(e)
+    }
+
+    /// The structure a bare `$ref` child `id` naming a text's
+    /// `characters`, `words` or `list` (no index) stands as (#2988): an
+    /// element playing [`Role::TextPieces`] extending the reference, its
+    /// node the reference's, planned as one with the reference its child.
+    fn pieces_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+        let site = self
+            .outlined(t)
+            .sites
+            .iter()
+            .any(|s| matches!(s.child, Child::Macro(k) if k == id));
+        let RefChild {
+            node: m,
+            owner,
+            has_index,
+        } = self.outlined(t).ref_children[id.index()];
+        if site || has_index || self.boxes.prior.contains(&m) {
+            return None;
+        }
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let n = self.ar.refs.len();
+        let p = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .filter(|&p| {
+                let plan = &self.ar.refs[p.index()];
+                plan.entries.is_empty()
+                    && plan.prop.is_some_and(|rp| {
+                        crate::components::operators::split::pieces::split_of(rp.of, &rp.name())
+                            .is_some()
+                    })
+            });
+        let Some(p) = p else {
+            self.ar.truncate_refs(n);
+            return None;
+        };
+        let e = self
+            .push_elem(t, m, Role::TextPieces.ty(), StrId::NONE, scope)
+            .expect("an element with no name is no duplicate");
+        {
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.extend = Some(p);
+            el.copy = CopyKind::Extend;
+        }
+        // Its body: one piece, a text, per iteration.
+        self.add_item_body(t, e);
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
         self.work.to_plan.push((t, e));
         Some(e)
@@ -391,14 +446,6 @@ impl Outlining<'_> {
         let Body::Repeat { template: ob } = self.outlined(rt).elems[re.index()].body else {
             return;
         };
-        let by_node: HashMap<NodeId, ElemId> = self
-            .outlined(ob)
-            .elems
-            .iter()
-            .enumerate()
-            .filter(|(_, x)| x.node != NodeId::NONE)
-            .map(|(i, x)| (x.node, ElemId::from_index(i)))
-            .collect();
         let base = self.ar.refs[p.index()].clone();
         if base.steps.iter().any(|s| match s {
             Step::Iter(ix) | Step::Item(_, ix) => {
@@ -408,24 +455,63 @@ impl Outlining<'_> {
         }) {
             return;
         }
+        self.link_rows(&base, sub, ob, &[]);
+    }
+
+    /// [`Self::link_rebuilt_iterations`] for rebuilt template `sub`,
+    /// whose counterpart in the source is `ob`, reached from the source
+    /// repeat `base` names through the repeats `inner` of the source's
+    /// iterations, outermost first: each plain component extends its
+    /// counterpart, and a repeat in an iteration links its own iterations
+    /// the same way, one level down (references.md, an extend of a repeat
+    /// of points in a repeat).
+    fn link_rows(&mut self, base: &RefPlan, sub: TemplateId, ob: TemplateId, inner: &[ElemId]) {
+        let by_node: HashMap<NodeId, ElemId> = self
+            .outlined(ob)
+            .elems
+            .iter()
+            .enumerate()
+            .filter(|(_, x)| x.node != NodeId::NONE)
+            .map(|(i, x)| (x.node, ElemId::from_index(i)))
+            .collect();
+        let depth = inner.len() as u32 + 1;
         for y in ElemId::below(self.outlined(sub).elems.len()) {
             let node = self.outlined(sub).elems[y.index()].node;
             let Some(&x) = by_node.get(&node) else {
                 continue;
             };
-            // One with a body of its own (a select's picks, a repeat's
-            // iterations) is not reached by an alias of its ports: it
-            // stays its own, refused if it draws (decision 3).
-            if !matches!(self.outlined(ob).elems[x.index()].body, Body::Plain) {
-                continue;
+            match (
+                &self.outlined(sub).elems[y.index()].body,
+                &self.outlined(ob).elems[x.index()].body,
+            ) {
+                (Body::Plain, Body::Plain) => {}
+                // A repeat in an iteration: its iterations linked to its
+                // counterpart's in the source's iteration of the same
+                // position.
+                (&Body::Repeat { template: ys }, &Body::Repeat { template: xs }) => {
+                    let mut deeper = inner.to_vec();
+                    deeper.push(x);
+                    self.link_rows(base, ys, xs, &deeper);
+                    continue;
+                }
+                // One with a body of its own (a select's picks) is not
+                // reached by an alias of its ports: it stays its own,
+                // refused if it draws (decision 3).
+                _ => continue,
             }
-            let mut steps: Vec<Step> = base.steps.iter().map(|s| s.shifted(1)).collect();
+            let mut steps: Vec<Step> = base.steps.iter().map(|s| s.shifted(depth)).collect();
+            for (i, &r) in inner.iter().enumerate() {
+                steps.push(Step::Iter(IndexPlan {
+                    terms: vec![IndexTerm::Iter(depth - 1 - i as u32)],
+                }));
+                steps.push(Step::Elem(r));
+            }
             steps.push(Step::Iter(IndexPlan {
                 terms: vec![IndexTerm::Iter(0)],
             }));
             steps.push(Step::Elem(x));
             let link = self.ar.push_ref(RefPlan::made(
-                base.hops + 1,
+                base.hops + depth,
                 steps,
                 None,
                 RefDisplay::Spelled("(the repeat's iteration)".into()),

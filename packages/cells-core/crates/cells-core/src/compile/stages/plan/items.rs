@@ -18,6 +18,10 @@ pub(crate) struct ItemCtx<'p> {
     owner_ty: ComponentType,
     /// The item's wiring, whose hidden ports hold what the function makes.
     wiring: ElemWiring,
+    /// The DoenetML, and the repeat's node in it (NONE for one outlining
+    /// made), for what attributes it writes.
+    dast: &'p crate::dast::Dast,
+    owner_node: NodeId,
 }
 
 impl ItemCtx<'_> {
@@ -32,6 +36,18 @@ impl ItemCtx<'_> {
         let k = self.index();
         self.wiring
             .hidden(Source::computed_k(crate::program::OpSpec::Add, k, -1.0))
+    }
+
+    /// Whether the repeat writes attribute `name`: with `fixed` its items
+    /// may take writes, which its hold decides (a sequence's, #3799).
+    pub(crate) fn owner_writes(&self, name: &str) -> bool {
+        self.owner_node != NodeId::NONE && self.dast.attr_peek(self.owner_node, name).is_some()
+    }
+
+    /// A given value `v` of the iteration, `id`, which a write sets and a
+    /// reload keeps (a sequence's written entry, #3799).
+    pub(crate) fn given(&mut self, id: GivenId, v: f64) -> Port {
+        self.wiring.hidden_wire(Wire::given(id, v))
     }
 
     /// A constant `v`, for an operator the item's props read (an entry's
@@ -61,7 +77,13 @@ impl ItemCtx<'_> {
     fn owner_ref(&mut self, port: Port) -> RefId {
         let (_, e) = self.owner;
         let name = self.owner_ty.prop_defs()[port.index()].name;
-        let prop = RefProp::named(self.owner_ty, name).expect("a table prop of the repeat");
+        // A private prop, which no reference names, by its place.
+        let prop = RefProp::named(self.owner_ty, name).unwrap_or_else(|| {
+            RefProp::of(
+                self.owner_ty,
+                crate::components::PropSel::At(crate::components::PropAt::Position(port.index())),
+            )
+        });
         let plan = RefPlan::made(
             1,
             vec![Step::Elem(e)],
@@ -91,7 +113,11 @@ impl Planning<'_> {
         let Some((sub, body)) = self.rd.body_rows(t, e) else {
             return;
         };
-        let owner_ty = self.rd.own_row(t, e).component_type;
+        let owner_row = self.rd.own_row(t, e);
+        let owner_ty = owner_row.component_type;
+        let owner_node = owner_row.node;
+        let owner_writes_fixed =
+            owner_node != NodeId::NONE && self.rd.dast.attr_peek(owner_node, "fixed").is_some();
         let has_item = self.has_item(t, e);
         let item = has_item.then(|| owner_ty.def().item).flatten();
         for (i, el) in body.iter().enumerate() {
@@ -111,10 +137,19 @@ impl Planning<'_> {
                         owner: (t, e),
                         owner_ty,
                         wiring: ElemWiring::of(item_ty),
+                        dast: self.rd.dast,
+                        owner_node,
                     };
                     let wires = wire(&mut ctx);
                     let mut wiring = ctx.wiring;
                     wiring.set_planned(wires);
+                    // Its given values (a sequence's written entry, #3799)
+                    // are saved by what gave them.
+                    if !wiring.given().is_empty() {
+                        self.planned
+                            .given
+                            .insert((sub, ElemId::from_index(i)), wiring.given().clone());
+                    }
                     let mut props = wiring.finish().0;
                     // An item's label (INHERITANCE-1.9): it has none of
                     // its own (`plan_label` plans an element's).
@@ -152,6 +187,16 @@ impl Planning<'_> {
                 _ => continue,
             };
             self.tables[sub.index()].plans[i].props = props;
+            // An item of a repeat that writes `fixed` is held by it, as
+            // what is written inside a container is (a sequence's entry
+            // with `fixed="$fx"`, #3799). An error in the flag is the
+            // repeat's, which its own hold reports.
+            if i == 0 && owner_writes_fixed {
+                let at = ElemId::from_index(i);
+                if let Ok(hold) = self.plan_hold(sub, at) {
+                    self.tables[sub.index()].plans[i].hold = hold;
+                }
+            }
         }
     }
 

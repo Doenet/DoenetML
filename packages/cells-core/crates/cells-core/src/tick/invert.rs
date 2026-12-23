@@ -756,6 +756,66 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // A capped list read whole, of one-cell entries (a select's
+                // values, #3892): a desired value of as many entries as are
+                // live writes each that changes, one live entry the whole
+                // value; an expression to a math cell, its value to a
+                // number. Any other value is dropped.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::LiveList { width: 1, .. }
+                    ) =>
+                {
+                    let SymKind::LiveList { n, kinds, .. } = self.program.syms[s.index()].kind
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let inputs = self.program.operands_at(start, 1 + n as usize);
+                    let live = self.cells[inputs[0].index()];
+                    let m = if live.fract() == 0.0 && live >= 1.0 {
+                        (live as usize).min(n as usize)
+                    } else {
+                        0
+                    };
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let engine = &mut *self.sym.engine;
+                    let want: Option<Vec<Handle>> = match m {
+                        _ if d.is_nan() => None,
+                        0 => None,
+                        1 => Some(vec![Handle::from_value(d)]),
+                        _ => {
+                            let d = Handle::from_value(d);
+                            (1..=m)
+                                .map(|k| engine.entry(d, k as f64))
+                                .collect::<Option<Vec<_>>>()
+                                .filter(|_| engine.entry(d, m as f64 + 1.0).is_none())
+                        }
+                    };
+                    match want {
+                        Some(want) => {
+                            for (i, (&w, &input)) in want.iter().zip(&inputs[1..]).enumerate() {
+                                let have = self.cells[input.index()];
+                                if crate::program::texts::kind_at(kinds, i + 1)
+                                    == crate::program::texts::KIND_MATH
+                                {
+                                    let same = !have.is_nan()
+                                        && engine.equals_syntax(Handle::from_value(have), w);
+                                    if !same {
+                                        produced.write(input, w.to_value());
+                                    }
+                                } else {
+                                    let v = engine.evaluate(w, None);
+                                    if v.is_finite() && v != have {
+                                        produced.write(input, v);
+                                    }
+                                }
+                            }
+                            true
+                        }
+                        None => false,
+                    }
+                }
                 // A `<math>` of maths and references (CORE-REQUESTS row
                 // 77): the desired expression matched against the
                 // template, each leaf written the part where it stands, an

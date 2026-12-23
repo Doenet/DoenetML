@@ -536,6 +536,18 @@ impl<'c> Stamp<'c> {
             let node = self.up_node(t, at_t, at_e, up);
             return (vec![Some(node)], label);
         }
+        // A choice's stand-in for what it picks (a case's content) sits in
+        // the choice, as the build's picked component does: its
+        // `disabled` is read from the choice up (INHERITANCE-1.4).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && crate::components::derived::up_of(op) == Some(Up::Disabled)
+            && let At::Comp(Comp::Made(m)) = at
+            && let Some(Comp::Elem(ot, oe)) = self.made_owner(m)
+        {
+            let node = self.up_node_from(t, Some((ot, oe)), Up::Disabled);
+            return (vec![Some(node)], label);
+        }
         // What reaches no element has no ancestors to read: no `disabled`
         // from one.
         if let Some(RefProp { sel, .. }) = prop
@@ -573,6 +585,24 @@ impl<'c> Stamp<'c> {
             }
             let spec = crate::components::derived::DERIVED[op as usize].spec;
             let node = self.op(t, spec, inputs);
+            // A text's piece by its index (`$t.words[2]`, #2988), as a
+            // build takes it.
+            if let Some(by) = crate::components::derived::pieces_split(op)
+                && let [entry] = &entries[..]
+            {
+                let (index, index_label) = if entry.index.is_dynamic() {
+                    let (index, index_label) = self.dynamic_index(&entry.index, t);
+                    (self.or_missing(index), index_label)
+                } else {
+                    let k = self.index_value(&entry.index, t);
+                    (self.constant(k as f64), Label::new())
+                };
+                let how = self.constant(by.code());
+                let s = self.op(t, OpSpec::Sym(SymKind::SplitPiece), vec![node, index, how]);
+                self.label(s, node, &label);
+                self.label(s, index, &index_label);
+                return (vec![Some(s)], Label::new());
+            }
             if crate::components::derived::indexed_in_handle(op) {
                 let (mut nodes, mut label) = (vec![Some(node)], label);
                 for entry in &entries {
@@ -612,10 +642,20 @@ impl<'c> Stamp<'c> {
     /// `disabled`, its nearest ancestor's flag, else 0. The build reads
     /// the same ports (`Expand::up_slot`).
     fn up_node(&mut self, t: TemplateId, at: TemplateId, e: ElemId, up: Up) -> GraphNode {
-        let mut here = Some((at, e));
-        if up == Up::Disabled {
-            here = self.enclosing(at, e);
-        }
+        let here = match up {
+            Up::Disabled => self.enclosing(at, e),
+            _ => Some((at, e)),
+        };
+        self.up_node_from(t, here, up)
+    }
+
+    /// `up` read from element `here` up, `here` included (`up_node`).
+    fn up_node_from(
+        &mut self,
+        t: TemplateId,
+        mut here: Option<(TemplateId, ElemId)>,
+        up: Up,
+    ) -> GraphNode {
         let mut acc: Option<GraphNode> = None;
         while let Some((tx, ex)) = here {
             let ty = self.component_type(Comp::Elem(tx, ex));

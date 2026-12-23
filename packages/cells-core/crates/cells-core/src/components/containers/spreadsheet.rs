@@ -46,6 +46,11 @@ component! {
         columnHeaders: by_planner { boolean, rendered },
         fixedRowsTop: by_planner { rendered },
         fixedColumnsLeft: by_planner { rendered },
+        // The rows and columns hidden, by number from 1, read back as a
+        // list (PROPERTIES-2.1); the renderer reads the attribute as
+        // written (ADR 0089). Made only where read (ADR 0127).
+        hiddenRows: by_planner { derived },
+        hiddenColumns: by_planner { derived },
     }
     presentation {
         width,
@@ -85,6 +90,11 @@ pub(crate) mod grid {
         props {
             numRows: by_planner,
             numColumns: by_planner,
+            // Its rows' texts, as its formulas read them (#2970); made
+            // only where a reference reads an evaluated cell (ADR 0127).
+            packedTexts: aggregate(TextsWith(crate::program::texts::Sep::Record), Iterations) {
+                private, text, derived
+            },
         }
         children: None,
     }
@@ -101,8 +111,18 @@ pub(crate) mod grid_row {
         renders: Never,
         structure: Repeat { count: numColumns },
         item: SpreadsheetPlace(super::place),
+        default_prop: packedTexts,
         props {
             numColumns: by_planner,
+            // Its places' texts, as the grid's formulas read them (#2970),
+            // and, for its places, the grid's and its own row from 0: made
+            // only where a reference reads an evaluated cell (ADR 0127).
+            // Its default prop, which the grid joins, so not private.
+            packedTexts: aggregate(TextsWith(crate::program::texts::Sep::Unit), Iterations) {
+                text, derived
+            },
+            sheetTexts: by_planner { private, text, derived },
+            sheetRow: by_planner { private, derived },
         }
         children: None,
     }
@@ -127,6 +147,19 @@ pub(crate) mod place {
             math: by_planner,
             number: by_planner,
             typed: by_planner { private, text },
+            // What it shows once its formula is computed, and that read
+            // as a number (`spreadsheet.evaluated-cells`): planned only
+            // where a reference reads an evaluated cell (ADR 0127).
+            evaluated: by_planner { text, derived },
+            evaluatedNumber: by_planner { derived },
+            // Its text read as a point (`pointsInCells`, #2970): a tuple
+            // of two, its coordinates; else a point with none. Planned
+            // only where a reference reads a point in a cell (ADR 0127).
+            pointX: by_planner { derived },
+            pointY: by_planner { derived },
+        }
+        combined_props {
+            point: [pointX, pointY],
         }
         children: None,
     }
@@ -298,7 +331,40 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let unit = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("px")))));
         Wire::computed(super::section::join_with(2, Sep::Empty), vec![px, unit])
     };
+    // A list written as numbers, read back as the list of them; one
+    // written with a reference, not made.
+    let mut hidden = |name: &str| {
+        if !ctx.reads_prop(name) {
+            return Wire::absent();
+        }
+        let referenced = ctx
+            .written_attr_nodes(name)
+            .is_some_and(|nodes| !nodes.is_empty());
+        let text = match ctx.written_attr_text(name) {
+            Some(text) => text,
+            None if referenced => return Wire::absent(),
+            None => String::new(),
+        };
+        let numbers: Option<Vec<f64>> = text
+            .split(|c: char| c.is_whitespace() || c == ',')
+            .filter(|t| !t.is_empty())
+            .map(|t| t.parse::<f64>().ok())
+            .collect();
+        let Some(numbers) = numbers else {
+            return Wire::absent();
+        };
+        let mut args = Vec::new();
+        for v in numbers {
+            // No expression: the entry is the number.
+            args.push(wiring.hidden(Source::constant(NO_VALUE)));
+            args.push(wiring.hidden(Source::constant(v)));
+        }
+        Wire::computed(OpSpec::Sym(SymKind::ListOfMath), args)
+    };
+    let (hidden_rows, hidden_columns) = (hidden("hiddenRows"), hidden("hiddenColumns"));
     wiring.set_planned(Planned {
+        hiddenRows: hidden_rows,
+        hiddenColumns: hidden_columns,
         height,
         minNumRows: min_rows,
         minNumColumns: min_cols,
@@ -323,19 +389,76 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 
 /// A row of the grid: its count of columns, the grid's.
 fn row(ctx: &mut ItemCtx<'_>) -> grid_row::Planned {
+    let evaluated = crate::compile::reads_name("evaluated");
     grid_row::Planned {
         numColumns: Wire::own(ctx.owner(grid::Props::PORTS.numColumns)),
+        sheetTexts: if evaluated {
+            Wire::own(ctx.owner(grid::Props::PORTS.packedTexts))
+        } else {
+            Wire::absent()
+        },
+        sheetRow: if evaluated {
+            Wire::own(ctx.index_from_zero())
+        } else {
+            Wire::absent()
+        },
     }
 }
 
 /// A place: what the reader typed, the blank at first, and its text
 /// read as math.
-fn place(_ctx: &mut ItemCtx<'_>) -> place::Planned {
+/// Where a reference reads an evaluated cell, what it shows once its
+/// formula is computed over the grid's texts (#2970).
+fn place(ctx: &mut ItemCtx<'_>) -> place::Planned {
     let own = place::Props::PORTS;
+    let (evaluated, evaluated_number) = if crate::compile::reads_name("evaluated") {
+        let row = grid_row::Props::PORTS;
+        let texts = ctx.owner(row.sheetTexts);
+        let r = ctx.owner(row.sheetRow);
+        let c = ctx.index_from_zero();
+        (
+            Wire::computed(OpSpec::Sym(SymKind::SheetEvaluated), vec![texts, r, c]),
+            Wire::computed(OpSpec::Sym(SymKind::TextAsNumber), vec![own.evaluated]),
+        )
+    } else {
+        (Wire::absent(), Wire::absent())
+    };
+    let (point_x, point_y) = if crate::compile::reads_name("pointX") {
+        // Two entries, as a tuple of two is read as a column of two.
+        let rows = ctx.computed(
+            OpSpec::Sym(SymKind::MatrixSize {
+                cols: false,
+                remembers: false,
+            }),
+            vec![own.math],
+        );
+        let two = ctx.constant(2.0);
+        let is_pair = ctx.computed(OpSpec::Eq, vec![rows, two]);
+        // A choose counts its candidates from 1: none, else the entry.
+        let one = ctx.constant(1.0);
+        let pick = ctx.computed(OpSpec::Add, vec![is_pair, one]);
+        let none = ctx.constant(crate::program::MISSING);
+        let mut coord = |k: f64| {
+            let k = ctx.constant(k);
+            let entry = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![own.math, k]);
+            let x = ctx.computed(OpSpec::Sym(SymKind::Evaluate), vec![entry]);
+            Wire::computed(
+                OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+                vec![pick, none, x],
+            )
+        };
+        (coord(1.0), coord(2.0))
+    } else {
+        (Wire::absent(), Wire::absent())
+    };
     place::Planned {
+        pointX: point_x,
+        pointY: point_y,
         typed: Source::Leaf(Leaf::GivenText(None)).into(),
         math: Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![own.text]),
         number: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![own.math]),
+        evaluated,
+        evaluatedNumber: evaluated_number,
     }
 }
 

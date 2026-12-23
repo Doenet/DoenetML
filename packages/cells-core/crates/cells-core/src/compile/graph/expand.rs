@@ -80,6 +80,15 @@ impl<'c> Stamp<'c> {
                 self.set(s, Def::Const(Some(1.0)));
             }
         }
+        // And a choice input's `inline` written on it (#3692).
+        let plan = self.c.plans.templates[t.index()].plan(e);
+        if let Some((pi, v)) =
+            crate::components::own_copy_inline(component_type, |pi| plan.props.get(pi).cloned())
+            && pi < n
+        {
+            let s = self.g.port(t, e, pi);
+            self.set(s, Def::Const(Some(v)));
+        }
     }
 
     /// Place `$ref` child `id` of template `t`: the missing value is a
@@ -98,6 +107,12 @@ impl<'c> Stamp<'c> {
         let (at, prop, label) = self.resolve(p, t);
         let through_iteration = matches!(at, At::Iter(_));
         let entries = !self.c.plans.refs[p.index()].entries.is_empty();
+        // An entry two cells wide is a point (an entry of a sort of
+        // points, #4313).
+        let point_entry = self.c.plans.refs[p.index()]
+            .entries
+            .last()
+            .is_some_and(|x| x.width == 2);
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
@@ -251,6 +266,12 @@ impl<'c> Stamp<'c> {
                     && (prop.of.lists_points()
                         || matches!(at, At::Comp(c) if self.shape(c).lists_points())) =>
             {
+                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
+                self.place_value(m, Role::ListPoint.ty());
+                self.made_point(m, &targets, &label);
+            }
+            // An entry of a sort of points shows as that point (#4313).
+            (at, Some(prop)) if point_entry => {
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
                 self.place_value(m, Role::ListPoint.ty());
                 self.made_point(m, &targets, &label);

@@ -114,13 +114,6 @@ doenetML: |
 expect:
     references:
         - { ref: $Q, value: "(1,5)" }
-expectedFailures:
-    cells:
-        ref: "#3326"
-        reason: "the point is right, but a request on it can't land (each coordinate reads the matrix twice), and the core warns so"
-        fails:
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<point name=\"Q\">$A$P</point>": a request on ''Q.x'' is refused'
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<point name=\"Q\">$A$P</point>": a request on ''Q.y'' is refused'
 ```
 
 ```yaml case
@@ -445,14 +438,6 @@ expect:
     shows: "3"
     diagnostics:
         - { level: warning, marks: '<point name="P" x="3"><math>5</math></point>' }
-expectedFailures:
-    cells:
-        ref: "#2989, #3370"
-        reason: "a point has two coordinates: one is an error, cells-bad-math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<point name=\"P\" x=\"3\"><math>5</math></point>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\" x=\"3\"><math>5</math></point>"'
 ```
 
 ### point.properties: its coordinates are its properties, and an index selects one

@@ -1084,6 +1084,31 @@ impl Engine {
         }
         let numeric = matches!(op, Reduction::Sum | Reduction::Product | Reduction::Mean)
             && xs.iter().all(is_number);
+        // A min or a max of entries that each have a numerical value is
+        // the least or the greatest of them, as written (`2/3`): a max
+        // compares its items by value (max.md, min.md).
+        if matches!(op, Reduction::Min | Reduction::Max) {
+            let values: Vec<f64> = xs
+                .iter()
+                .map(|x| {
+                    let h = self.push(x.clone());
+                    self.evaluate(h, None)
+                })
+                .collect();
+            if values.iter().all(|v| !v.is_nan()) {
+                let mut best = 0;
+                for (i, &v) in values.iter().enumerate() {
+                    let better = match op {
+                        Reduction::Min => v < values[best],
+                        _ => v > values[best],
+                    };
+                    if better {
+                        best = i;
+                    }
+                }
+                return self.push(xs[best].clone());
+            }
+        }
         let call = |f: &str, xs: Vec<Expr>| Expr::Apply(Box::new(Expr::sym(f)), xs);
         let sum = |xs: Vec<Expr>| match <[Expr; 1]>::try_from(xs) {
             Ok([x]) => x,
@@ -1673,6 +1698,18 @@ impl Engine {
             return match var {
                 Some((_, x)) if !crate::program::is_missing(x) => self.ode_value(h, x),
                 _ => f64::NAN,
+            };
+        }
+        // A piecewise function's cases (ADR 0104): the formula of the row
+        // whose condition holds at `var`, NaN where none does, as a
+        // function outside its domain is.
+        if let Ok(row) = super::piecewise::chosen(&self.exprs[h.index()], var) {
+            return match row {
+                Some(formula) => {
+                    let formula = self.push(formula.clone());
+                    self.evaluate(formula, var)
+                }
+                None => f64::NAN,
             };
         }
         let e = &self.exprs[h.index()];

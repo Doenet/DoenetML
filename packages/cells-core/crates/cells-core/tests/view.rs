@@ -933,6 +933,29 @@ fn a_disabled_choice_is_sent_disabled() {
     );
 }
 
+/// While an edit is typed and not entered, a math input's box shows it,
+/// as the current core's does (#3627): as typed, where the LaTeX typed is
+/// sent with it (unrounded, even where it can't be read), else as read.
+/// Entered, the box shows the value.
+#[test]
+fn a_math_inputs_box_shows_the_edit_being_typed() {
+    let mut doc = load(r#"<mathInput name="mi" prefill="x+1"/>"#).unwrap();
+    let text = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        props(element(&root, &view, doc, "mi"))["text"].clone()
+    };
+    let mi = doc.resolve_path("mi").unwrap();
+    let edit = doc.parse_math("x+12").unwrap();
+    doc.act(mi, "updateImmediateValue", &[edit]);
+    assert_eq!(text(&doc), "x + 12");
+    let edit = doc.parse_math("345.15389319x").unwrap();
+    let typed = doc.typed_text("345.15389319x");
+    doc.act(mi, "updateImmediateValue", &[edit, typed]);
+    assert_eq!(text(&doc), "345.15389319x");
+    doc.act(mi, "updateValue", &[]);
+    assert_eq!(text(&doc), "345.1538932 x");
+}
+
 /// Graphs (step 5, PR 5): a point sends its coordinates in a graph and
 /// their LaTeX in text; a function in a graph is a polyline through its
 /// samples; a value in a graph sends its anchor.
@@ -4195,6 +4218,44 @@ fn a_name_in_a_list_is_reached_through_its_extend() {
     .unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "x");
+}
+
+/// What the renderers read of a graphical object's label and drag is
+/// accepted and sent: an endpoint's label style and mask, a parabola's,
+/// and whether a polygon's coordinates show while it is dragged.
+#[test]
+fn label_and_drag_settings_are_sent_on_more_graphical_types() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription>
+           <endpoint name="e" applyStyleToLabel maskLabel showCoordsWhenDragging="false" labelIsName>(1,2)</endpoint>
+           <parabola name="q" applyStyleToLabel maskLabel showCoordsWhenDragging="false" labelIsName/>
+           <polygon name="g" vertices="(0,0) (1,0) (0,1)" showCoordsWhenDragging="false"/>
+           <polygon name="h" vertices="(0,0) (1,0) (0,1)"/></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for n in ["e", "q"] {
+        let p = props(element(&root, &v, &doc, n));
+        assert_eq!(p["applyStyleToLabel"], Value::Bool(true), "{n}");
+        assert_eq!(p["maskLabel"], Value::Bool(true), "{n}");
+        assert_eq!(p["showCoordsWhenDragging"], Value::Bool(false), "{n}");
+    }
+    assert_eq!(
+        props(element(&root, &v, &doc, "g"))["showCoordsWhenDragging"],
+        Value::Bool(false)
+    );
+    assert!(
+        props(element(&root, &v, &doc, "h"))
+            .get("showCoordsWhenDragging")
+            .is_none()
+    );
 }
 
 /// A math's `list` among a list's pieces contributes its entries, one

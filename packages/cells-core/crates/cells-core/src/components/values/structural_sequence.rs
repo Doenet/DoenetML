@@ -243,6 +243,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
+impl ComponentType {
+    /// Whether an iteration of this type that a rebuild drops forgets
+    /// what was written to it, so one brought back is the type's own: a
+    /// structural sequence's entry, as the current core makes its
+    /// replacements anew (#3799). A repeat's iteration keeps its state.
+    pub(crate) fn forgets_dropped_iterations(self) -> bool {
+        self == ComponentType::StructuralSequence
+    }
+}
+
 /// The most letters a sequence of letters whose parameters follow a value
 /// shows (ADR 0104): the numbers 1 to 702, `a` to `zz`, whose letters the
 /// compile interns; an entry past them is missing.
@@ -323,12 +333,47 @@ fn letters_of(ctx: &PlanCtx<'_, '_>, attrs: &Attrs) -> Result<super::typed_seque
 /// count; each item `from + (k - 1) step` ([`SymKind::SequenceTerm`]).
 /// `to`, which would count it by dividing expressions, and `exclude` are
 /// refused.
-fn plan_maths(ctx: &mut PlanCtx<'_, '_>, attrs: Attrs) -> Result<ElemWiring> {
-    if attrs.to.is_some() || !attrs.exclude.is_empty() || attrs.length.is_none() {
+fn plan_maths(ctx: &mut PlanCtx<'_, '_>, mut attrs: Attrs) -> Result<ElemWiring> {
+    if attrs.to.is_some() || attrs.length.is_none() {
         return Err(Error::Unsupported(
-            "<sequence type=\"math\"> whose count follows a value with a `to` or an `exclude`, or no `length`"
+            "<sequence type=\"math\"> whose count follows a value with a `to`, or no `length`"
                 .into(),
         ));
+    }
+    // Its excludes as math, each term equal to one left out (#3799): math
+    // text written, or a value read.
+    let exclude: Vec<Source> = ctx
+        .list_entries(std::mem::take(&mut attrs.exclude), f64::INFINITY)?
+        .into_iter()
+        .map(|entry| match entry {
+            ListEntry::Text(_, text) => match ctx.entry_math(&ListEntry::Text(0, text)) {
+                Some(id) => Source::sym_expr(id, crate::program::Post::None),
+                None => Source::absent(),
+            },
+            ListEntry::Math(id) => Source::sym_expr(id, crate::program::Post::None),
+            // A math cell of the value read, a number's as math.
+            ListEntry::Ref(p) => ctx
+                .operand_expr(&Source::reference(p))
+                .map_or_else(Source::absent, |id| {
+                    Source::sym_expr(id, crate::program::Post::None)
+                }),
+        })
+        .collect();
+    if exclude.len() > MAX_EXCLUDE {
+        return Err(Error::Unsupported(format!(
+            "<sequence type=\"math\"> whose count follows a value, excluding more than {MAX_EXCLUDE} values"
+        )));
+    }
+    let length_text = attrs.length.as_ref().and_then(|l| ctx.source_text(l));
+    if !exclude.is_empty()
+        && length_text
+            .and_then(|t| t.trim().parse::<f64>().ok())
+            .is_some_and(|l| l > crate::program::MAX_MATH_TERMS as f64)
+    {
+        return Err(Error::Unsupported(format!(
+            "<sequence type=\"math\"> with an `exclude` that reads a value, of more than {} terms",
+            crate::program::MAX_MATH_TERMS
+        )));
     }
     let mut wiring = ElemWiring::of(ctx.component_type());
     let math = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &str| -> Result<Wire> {
@@ -344,21 +389,50 @@ fn plan_maths(ctx: &mut PlanCtx<'_, '_>, attrs: Attrs) -> Result<ElemWiring> {
     let step = math(ctx, &mut wiring, "step")?;
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
     let length = attrs.length.expect("a length, checked above");
+    let at = Props::PORTS;
+    // Its count: the terms left (`SymKind::SequenceTermsLeft`), else the
+    // length.
+    let num_components = if exclude.is_empty() {
+        Wire::from(length.clone())
+    } else {
+        let mut args = vec![at.length, at.from, at.step];
+        args.extend(excludes());
+        Wire::computed(
+            OpSpec::Sym(SymKind::SequenceTermsLeft {
+                n_exclude: MAX_EXCLUDE as u8,
+                count: true,
+            }),
+            args,
+        )
+    };
+    let mut exclude = exclude.into_iter().map(Wire::from);
+    let [
+        exclude1,
+        exclude2,
+        exclude3,
+        exclude4,
+        exclude5,
+        exclude6,
+        exclude7,
+        exclude8,
+        exclude9,
+        exclude10,
+    ] = std::array::from_fn(|_| exclude.next().unwrap_or_else(Wire::absent));
     wiring.set_planned(Planned {
         from,
         step,
-        length: Wire::from(length.clone()),
-        exclude1: Wire::absent(),
-        exclude2: Wire::absent(),
-        exclude3: Wire::absent(),
-        exclude4: Wire::absent(),
-        exclude5: Wire::absent(),
-        exclude6: Wire::absent(),
-        exclude7: Wire::absent(),
-        exclude8: Wire::absent(),
-        exclude9: Wire::absent(),
-        exclude10: Wire::absent(),
-        numComponents: Wire::from(length),
+        length: Wire::from(length),
+        exclude1,
+        exclude2,
+        exclude3,
+        exclude4,
+        exclude5,
+        exclude6,
+        exclude7,
+        exclude8,
+        exclude9,
+        exclude10,
+        numComponents: num_components,
         hide,
         lowercase: Wire::constant(1.0),
     });
@@ -372,11 +446,29 @@ pub(crate) const MATHS: ComponentDef = DEFINITION.item(ItemDecl {
     wire: math_item,
 });
 
-/// Entry `k` of a math sequence: `from + (k - 1) step`.
+/// Entry `k` of a math sequence: `from + (k - 1) step`, or with an
+/// `exclude` written the `k`-th term left (#3799).
 fn math_item(ctx: &mut ItemCtx<'_>) -> Vec<(Port, Wire)> {
     let at = Props::PORTS;
-    let args = vec![ctx.index(), ctx.owner(at.from), ctx.owner(at.step)];
-    let value = ctx.computed(OpSpec::Sym(SymKind::SequenceTerm), args);
+    let value = if ctx.owner_writes("exclude") {
+        let mut args = vec![
+            ctx.index(),
+            ctx.owner(at.length),
+            ctx.owner(at.from),
+            ctx.owner(at.step),
+        ];
+        for x in excludes() {
+            args.push(ctx.owner(x));
+        }
+        let left = SymKind::SequenceTermsLeft {
+            n_exclude: MAX_EXCLUDE as u8,
+            count: false,
+        };
+        ctx.computed(OpSpec::Sym(left), args)
+    } else {
+        let args = vec![ctx.index(), ctx.owner(at.from), ctx.owner(at.step)];
+        ctx.computed(OpSpec::Sym(SymKind::SequenceTerm), args)
+    };
     super::math_value::Planned {
         value: Wire::own(value),
     }
@@ -456,12 +548,28 @@ fn item(ctx: &mut ItemCtx<'_>) -> prop::number::Planned {
     for x in excludes() {
         args.push(ctx.owner(x));
     }
+    let entry = OpSpec::Vec(VecOp::SequenceEntry {
+        n_exclude: MAX_EXCLUDE as u8,
+    });
+    if !ctx.owner_writes("fixed") {
+        return prop::number::Planned {
+            value: Wire::computed(entry, args),
+        };
+    }
+    // With `fixed` written (`fixed="false"`), the entry takes a write,
+    // which its hold decides, kept while the sequence's `from` and `step`
+    // are those it was written at (#3799): a value written, missing while
+    // none is, and the `from` and `step` it was written at.
+    let computed = ctx.computed(entry, args);
+    let written = ctx.given(GivenId::Children(0), NO_VALUE);
+    let written_from = ctx.given(GivenId::Children(1), NO_VALUE);
+    let written_step = ctx.given(GivenId::Children(2), NO_VALUE);
+    let from = ctx.owner(at.from);
+    let step = ctx.owner(at.step);
     prop::number::Planned {
         value: Wire::computed(
-            OpSpec::Vec(VecOp::SequenceEntry {
-                n_exclude: MAX_EXCLUDE as u8,
-            }),
-            args,
+            OpSpec::Vec(VecOp::SequenceWritten),
+            vec![computed, written, written_from, written_step, from, step],
         ),
     }
 }

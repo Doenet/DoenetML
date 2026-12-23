@@ -128,9 +128,9 @@ spec! {
         expect { "q[1].value" = "g", "q[5].value" = "k" }
     }
 
-    case "math whose count follows a value is refused (ADR 0074)" {
+    case "math whose count follows a value through a `to` is refused (ADR 0074)" {
         doenet r#"<mathInput name="e"><label>e</label></mathInput>
-                  <sequence name="s" type="math" from="x" length="3" exclude="$e"/>"#;
+                  <sequence name="s" type="math" from="x" to="$e"/>"#;
         diagnostics["cells-unsupported"]
     }
 }

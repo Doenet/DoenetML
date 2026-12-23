@@ -320,3 +320,89 @@ fn a_sequence_with_fixed_false_takes_a_drag_kept_through_a_reload() {
     fresh.restore_state(&saved).unwrap();
     assert_eq!(text(&fresh, "s"), "3, 2");
 }
+
+/// Set entry `name`'s bound value, as typing into a math input bound to
+/// a number does.
+fn write(doc: &mut cells_core::Document, name: &str, v: f64) {
+    doc.request(&[req(doc, name, "value", v)]);
+}
+
+/// The text a sequence `s` shows, its entries.
+fn entries(doc: &cells_core::Document) -> String {
+    text(doc, "s")
+}
+
+/// A sequence whose count follows a value, with `fixed="false"`, takes a
+/// write to an entry, kept through a reload while its `from` and `step`
+/// stay, and gone once they change (#3799).
+#[test]
+fn a_structural_sequence_with_fixed_false_keeps_a_write_until_its_values_move() {
+    const SRC: &str = r#"<mathInput name="from" prefill="1"/>
+<p><sequence name="s" from="$from" to="5" fixed="false"/></p>
+<mathInput name="a" bindValueTo="$s[2]"/>"#;
+    let mut doc = load_unpruned(SRC).unwrap();
+    write(&mut doc, "a", 9.0);
+    assert_eq!(entries(&doc), "1, 9, 3, 4, 5");
+    let saved = doc.save_state();
+    let mut doc = load_unpruned(SRC).unwrap();
+    doc.restore_state(&saved).unwrap();
+    assert_eq!(entries(&doc), "1, 9, 3, 4, 5");
+    type_into(&mut doc, "from", "2");
+    assert_eq!(entries(&doc), "2, 3, 4, 5");
+}
+
+/// A change of the length alone keeps the written entries that remain;
+/// one dropped and brought back is the sequence's again (#3799).
+#[test]
+fn a_structural_sequence_entry_brought_back_is_its_own() {
+    const SRC: &str = r#"<mathInput name="n" prefill="2"/>
+<p><sequence name="s" from="1" length="$n" fixed="false"/></p>
+<mathInput name="a" bindValueTo="$s[1]"/><mathInput name="c" bindValueTo="$s[3]"/>"#;
+    let mut doc = load_unpruned(SRC).unwrap();
+    write(&mut doc, "a", 7.0);
+    type_into(&mut doc, "n", "3");
+    assert_eq!(entries(&doc), "7, 2, 3");
+    write(&mut doc, "c", 10.0);
+    assert_eq!(entries(&doc), "7, 2, 10");
+    type_into(&mut doc, "n", "2");
+    type_into(&mut doc, "n", "3");
+    assert_eq!(entries(&doc), "7, 2, 3");
+}
+
+/// `fixed` read from an input holds the entries while it is true; a
+/// sequence that writes no `fixed` holds them always (#3799).
+#[test]
+fn a_structural_sequence_is_held_by_its_fixed() {
+    const SRC: &str = r#"<booleanInput name="fx"/><mathInput name="step" prefill="2"/>
+<p><sequence name="s" from="1" step="$step" to="7" fixed="$fx"/></p>
+<mathInput name="a" bindValueTo="$s[1]"/>
+<mathInput name="n" prefill="2"/><p><sequence name="t" length="$n"/></p>
+<mathInput name="b" bindValueTo="$t[1]"/>"#;
+    let mut doc = load_unpruned(SRC).unwrap();
+    write(&mut doc, "a", 21.0);
+    assert_eq!(entries(&doc), "21, 3, 5, 7");
+    set(&mut doc, "fx", "value", 1.0);
+    type_into(&mut doc, "step", "3");
+    write(&mut doc, "a", 9.0);
+    assert_eq!(entries(&doc), "1, 4, 7");
+    set(&mut doc, "fx", "value", 0.0);
+    write(&mut doc, "a", 9.0);
+    assert_eq!(entries(&doc), "9, 4, 7");
+    write(&mut doc, "b", 5.0);
+    assert_eq!(text(&doc, "t"), "1, 2");
+}
+
+/// A math sequence leaves out a term equal to an exclude that reads a
+/// value, by its value, and counts the rest (#3799).
+#[test]
+fn a_math_sequence_leaves_out_a_term_equal_to_an_exclude_read_from_a_value() {
+    let mut doc = load_unpruned(
+        r#"<mathInput name="e" prefill="x+x+x"/><p><sequence name="s" type="math" from="x" step="x" length="6" exclude="2x $e 6x"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "s"), "x, 4 x, 5 x");
+    type_into(&mut doc, "e", "5x");
+    assert_eq!(text(&doc, "s"), "x, 3 x, 4 x");
+    type_into(&mut doc, "e", "12x");
+    assert_eq!(text(&doc, "s"), "x, 3 x, 4 x, 5 x");
+}

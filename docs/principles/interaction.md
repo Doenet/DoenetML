@@ -898,14 +898,6 @@ expectedFailures:
             - 'after step 1 (editText): no warning at "<textInput name=\"ti\">$t</textInput>"'
             - 'after step 2 (typeText): no warning at "<textInput name=\"ti\">$t</textInput>"'
             - 'after step 3 (typeText): no warning at "<textInput name=\"ti\">$t</textInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<textInput name=\"ti\">$t</textInput>"'
-            - 'after step 1 (editText): no warning at "<textInput name=\"ti\">$t</textInput>"'
-            - 'after step 2 (typeText): no warning at "<textInput name=\"ti\">$t</textInput>"'
-            - 'after step 3 (typeText): no warning at "<textInput name=\"ti\">$t</textInput>"'
 ```
 
 ```yaml case
@@ -1693,14 +1685,6 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uv\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load: the click is refused with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -1733,18 +1717,6 @@ steps:
               - { level: error, marks: '<updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/>' }
 expectedFailures:
     js:
-        ref: "#4120"
-        reason: "no error at load: each click is refused with a warning"
-        fails:
-            - "after the load: btn shows"
-            - 'after the load: no error at "<updateValue name=\"uvd\"'
-            - 'after the load: no error at "<updateValue name=\"uvh\"'
-            - 'after the load: no error at "<updateValue name=\"uvt\"'
-            - "after step 1 (click): btn shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uvd\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uvh\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uvt\"'
-    cells:
         ref: "#4120"
         reason: "no error at load: each click is refused with a warning"
         fails:
@@ -2507,12 +2479,6 @@ steps:
       name: P
       to: [7, 8]
       expect: { shows: "1 2 8 [graph]" }
-expectedFailures:
-    cells:
-        ref: "#3608"
-        reason: "the sum of two changeable values is written: a becomes 5"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -2604,13 +2570,6 @@ steps:
               P2: { coords: [1, 2] }
               Q2: { coords: [3, 4] }
               M2: { coords: [2, 3] }
-expectedFailures:
-    cells:
-        ref: "#3374"
-        reason: "the drag is passed back to the point that is only draggable=\"false\""
-        fails:
-            - "after step 2 (drag): renders P2: coords"
-            - "after step 2 (drag): renders M2: coords"
 ```
 
 ```yaml case
@@ -3320,14 +3279,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning, and typing writes a: a becomes 8"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ```yaml case
@@ -3359,13 +3310,6 @@ steps:
               - { level: warning, marks: '<textInput name="ti">$h</textInput>', quotes: ["$h"] }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<textInput name=\"ti\">$h</textInput>"'
-            - 'after step 1 (typeText): no warning at "<textInput name=\"ti\">$h</textInput>"'
-            - 'after step 2 (typeText): no warning at "<textInput name=\"ti\">$h</textInput>"'
-    cells:
         ref: "#3178"
         reason: "no warning: the input snaps back silently"
         fails:
@@ -3582,16 +3526,6 @@ steps:
     - { do: typeMath, name: ni, value: "1", expect: { shows: "3 4 3 4 [3] [4]", diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }] } }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the binding: the inputs snap back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-    cells:
         ref: "#3178"
         reason: "no warning at the binding: the inputs snap back silently"
         fails:

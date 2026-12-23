@@ -118,6 +118,80 @@ fn handle(v: f64) -> Option<Handle> {
     (!v.is_nan()).then_some(Handle::from_value(v))
 }
 
+/// The formula of the first row of piecewise expression `e` whose
+/// condition holds, with `var` bound: Ok(None) where no row's holds (the
+/// function has no value there), Err where a condition can't be decided
+/// (a free symbol in it). Not piecewise: Err.
+pub(crate) fn chosen<'a>(e: &'a Expr, var: Option<(&str, f64)>) -> Result<Option<&'a Expr>, ()> {
+    for row in rows(e).ok_or(())? {
+        let Expr::Seq(SeqKind::Tuple, pair) = row else {
+            return Err(());
+        };
+        let [formula, condition] = &pair[..] else {
+            return Err(());
+        };
+        if holds(condition, var).ok_or(())? {
+            return Ok(Some(formula));
+        }
+    }
+    Ok(None)
+}
+
+/// Whether a condition of the cases holds, with `var` bound: an
+/// inequality or equation chain over numbers, `true`, an `or` of them, or
+/// membership of the real line or the empty set. None when it can't be
+/// decided.
+fn holds(e: &Expr, var: Option<(&str, f64)>) -> Option<bool> {
+    use me::expr::RelOp;
+    match e {
+        Expr::Bool(b) => Some(*b),
+        Expr::Or(xs) => {
+            let mut all = Some(false);
+            for x in xs {
+                match holds(x, var) {
+                    Some(true) => return Some(true),
+                    Some(false) => {}
+                    None => all = None,
+                }
+            }
+            all
+        }
+        Expr::Relation { operands, ops } => {
+            if let ([v, Expr::Sym(set)], [RelOp::In]) = (&operands[..], &ops[..]) {
+                let x = super::workarounds::evaluate_f64(v, var);
+                return match set.name().as_str() {
+                    _ if x.is_nan() => None,
+                    "R" => Some(true),
+                    "emptyset" => Some(false),
+                    _ => None,
+                };
+            }
+            let xs: Vec<f64> = operands
+                .iter()
+                .map(|x| super::workarounds::evaluate_f64(x, var))
+                .collect();
+            if xs.iter().any(|x| x.is_nan()) {
+                return None;
+            }
+            let mut all = true;
+            for (op, pair) in ops.iter().zip(xs.windows(2)) {
+                let (a, b) = (pair[0], pair[1]);
+                all &= match op {
+                    RelOp::Lt => a < b,
+                    RelOp::Le => a <= b,
+                    RelOp::Gt => a > b,
+                    RelOp::Ge => a >= b,
+                    RelOp::Eq => a == b,
+                    RelOp::Ne => a != b,
+                    _ => return None,
+                };
+            }
+            Some(all)
+        }
+        _ => None,
+    }
+}
+
 /// The rows of `e` when it is a piecewise expression.
 pub(crate) fn rows(e: &Expr) -> Option<&[Expr]> {
     match e {

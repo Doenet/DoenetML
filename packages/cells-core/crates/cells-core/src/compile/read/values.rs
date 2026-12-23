@@ -168,6 +168,11 @@ impl<'a> SourceReader<'a> {
             return None;
         };
         let plan = &ar.refs[p.index()];
+        // An entry two cells wide is a point (an entry of a sort of points,
+        // #4313).
+        if plan.entries.last().is_some_and(|x| x.width == 2) {
+            return Some(ValueKind::Point);
+        }
         if plan.entries.is_empty()
             && let Some((cur_t, e)) = self.static_target(ar, t, p)
         {
@@ -564,12 +569,25 @@ impl<'a> SourceReader<'a> {
         nodes: &[NodeId],
     ) -> Result<Option<Vec<Source>>> {
         let d = self.dast;
-        if nodes.iter().any(|&n| d.kind(n) == NodeKind::Element) {
-            return Ok(None);
-        }
+        let elements = nodes.iter().any(|&n| d.kind(n) == NodeKind::Element);
         let Ok((toks, src)) = self.math_tokens(ar, t, scope, nodes) else {
             return Ok(None);
         };
+        // A lone `<math>` holding a scalar written as one
+        // (`<point><math>5</math></point>`): one coordinate, its value.
+        if elements {
+            return Ok(match toks[..] {
+                [Token::Cell(p)]
+                    if ar.refs[p.index()].prop.is_none()
+                        && self
+                            .static_target(ar, t, p)
+                            .is_some_and(|(rt, re)| self.holds_scalar(rt, re)) =>
+                {
+                    Some(vec![Source::reference(p)])
+                }
+                _ => None,
+            });
+        }
         if toks.is_empty() {
             return Ok(None);
         }

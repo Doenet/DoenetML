@@ -220,12 +220,28 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         }
         d
     };
+    let editing = prop_cell(r.doc, c, "immediateValue").filter(|&cell| {
+        let v = r.cell(cell);
+        !v.is_nan() && v.to_bits() != handle.to_bits()
+    });
     let (text, latex) = match (&typing, expr) {
         _ if prefill_latex.is_some() => {
             let l = prefill_latex.clone().unwrap_or_default();
             (l.clone(), l)
         }
         (Some(t), _) if !t.handle.is_nan() => r.doc.handle_text_latex(t.handle),
+        // An edit typed and not entered (`updateImmediateValue`, its
+        // `immediateValue` while it is typed over the current
+        // expression): the box shows it as typed, the LaTeX the bridge
+        // sent, unrounded and even where it can't be read, as the current
+        // core's does (#3627); else as read.
+        (None, _) if let Some(cell) = editing => match r.text(c, "typedLatex") {
+            typed if !typed.is_empty() => (typed.clone(), typed),
+            _ => (
+                r.doc.display_plain_text(cell, &display),
+                r.doc.display_latex(cell, &display),
+            ),
+        },
         (_, Some(cell)) if !handle.is_nan() => (
             r.doc.display_plain_text(cell, &display),
             r.doc.display_latex(cell, &display),
@@ -355,7 +371,7 @@ pub(crate) fn boolean_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let choices = children_of_type(r.doc, c, "choice");
+    let choices = children_of_type(r.doc, choice_source(r.doc, c), "choice");
     let n = choices.len();
     let mut out = Props::new();
     presentation(r, c, &mut out);
@@ -909,6 +925,23 @@ fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     String::new()
 }
 
+/// The choice input whose choices choice input `c` draws: its own, or,
+/// where it has none, those of the choice input it extends (#3692), as
+/// the current core draws an extend's copies of them.
+pub(crate) fn choice_source(doc: &Document, c: CompIdx) -> CompIdx {
+    let mut at = c;
+    for _ in 0..16 {
+        if !children_of_type(doc, at, "choice").is_empty() {
+            return at;
+        }
+        match doc.components.referent(at) {
+            Some(r) if is_tag(doc, r, "choiceInput") && r != at => at = r,
+            _ => return at,
+        }
+    }
+    at
+}
+
 /// The items of a widget whose display shuffles them, in the order shown:
 /// a choice input's choices, a Parsons problem's blocks; none for any
 /// other. The order is the first `n` of its list cells, read with `read`;
@@ -918,10 +951,11 @@ pub(crate) fn shown_items(
     c: CompIdx,
     mut read: impl FnMut(crate::document::CellIdx) -> f64,
 ) -> Option<Vec<CompIdx>> {
-    let items = if is_tag(doc, c, "choiceInput") {
-        children_of_type(doc, c, "choice")
+    let (c, items) = if is_tag(doc, c, "choiceInput") {
+        let src = choice_source(doc, c);
+        (src, children_of_type(doc, src, "choice"))
     } else if is_tag(doc, c, "parsons") {
-        parsons_blocks(doc, c)
+        (c, parsons_blocks(doc, c))
     } else {
         return None;
     };

@@ -537,6 +537,7 @@ component_types! {
     /// `<substitute type="text">`: a text with a match replaced.
     SubstituteText => operators::substitute::text::DEFINITION,
     Split => operators::split::DEFINITION,
+    TextPieces => operators::split::pieces::DEFINITION,
     Series => operators::series::DEFINITION,
     // structure-pages group
     /// `<paginator>`: a block showing one of its children at a time.
@@ -2007,6 +2008,24 @@ impl ComponentType {
     }
 }
 
+/// Of a copy of a choice input that aliases its referent's ports (a bare
+/// extend, `ListLen::AsReferent`), the `inline` it writes itself, which
+/// is its own and not its referent's (#3692): its position and value, when
+/// its planned source (`prop`) is a constant.
+pub(crate) fn own_copy_inline(
+    ty: ComponentType,
+    prop: impl Fn(usize) -> Option<crate::compile::api::Source>,
+) -> Option<(usize, f64)> {
+    if !ty.def().flags.drawn_extend_is_bare {
+        return None;
+    }
+    let pi = ty.prop_index("inline")?;
+    match prop(pi)? {
+        crate::compile::api::Source::Leaf(crate::compile::api::Leaf::Const(v)) => Some((pi, v)),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::ComponentType;
@@ -2425,10 +2444,20 @@ mod tests {
         // math or a list of maths is read as its math (#3163).
         // `names_group_of_several`: a shuffle keeps a group of several
         // whole, one operand (#3163).
+        // `group_of_several`: a group of several written with text and
+        // elements alone is its content in a text or a boolean (#3015).
         // `read_as_operand`: a one-input operator over math read as its
         // operand's text is, by the `format`, `splitSymbols` and the like
         // the operator writes, as a `<math>`'s are (#2986).
-        const PLAN_CTX_METHODS: usize = 139;
+        // `expr_is_numeric`: whether a tuple's entry is lowered, so a
+        // simplify reaches a symbolic one alone (CORE-REQUESTS 138, 139).
+        // `ref_prop_name`: a text's pieces take their split from the prop
+        // their reference reads, `$t.words` (#2988).
+        // `ref_written_dims`: how many coordinates a point or a vector
+        // writes, for an updateValue that would change it (#4120).
+        // `referent_dims`: a point whose content is one point of three
+        // coordinates has its three (#2989).
+        const PLAN_CTX_METHODS: usize = 144;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

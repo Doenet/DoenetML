@@ -148,6 +148,11 @@ impl View {
             }
             if wrapped && self.is_list(doc, c, c) {
                 self.list_items(&mut r, c, &mut children, c);
+            } else if tag == "choiceInput" && super::inputs::choice_source(doc, c) != c {
+                // An extend of a choice input draws its source's choices
+                // (#3692), as a copy of a label draws the label's children.
+                let src = super::inputs::choice_source(doc, c);
+                self.children(&mut r, src, &mut children, src);
             } else if let Some(label) = label_copied {
                 // A copy of a label (`$ti.label`) draws the label's
                 // children, its markup kept (CORE-REQUESTS row 118).
@@ -630,6 +635,9 @@ impl View {
     ) {
         let doc = r.doc;
         let by_scope = is(doc.component_type(k), PER_SCOPE);
+        // A text's pieces (`$t.characters`, #2988) are what they hold, a
+        // space or nothing among them, each an item.
+        let pieces = doc.component_type(k).tag() == "_textPieces";
         let mut items: Vec<Vec<FlatDastContent>> = Vec::new();
         // Empty spans before the first item.
         let mut lead: Vec<FlatDastContent> = Vec::new();
@@ -664,6 +672,10 @@ impl View {
                 }
                 continue;
             }
+            if part.is_empty() && pieces {
+                items.push(Vec::new());
+                continue;
+            }
             if part.is_empty() {
                 // An empty part still begins its iteration's item.
                 if chunk.is_some() && scope != last_scope {
@@ -673,7 +685,7 @@ impl View {
                 continue;
             }
             // The space between two gathered or grouped children is no item.
-            if !by_scope && part.iter().all(is_space) {
+            if !by_scope && !pieces && part.iter().all(is_space) {
                 continue;
             }
             match items.last_mut() {
@@ -686,7 +698,7 @@ impl View {
         // gathered or grouped children, only the whitespace a comma takes
         // the place of goes.
         let count = items.len();
-        for (i, item) in items.iter_mut().enumerate() {
+        for (i, item) in items.iter_mut().enumerate().filter(|_| !pieces) {
             let first = by_scope || i > 0;
             let last = by_scope || i + 1 < count;
             if first {
@@ -699,7 +711,9 @@ impl View {
                 }
             }
         }
-        items.retain(|item| !item.is_empty());
+        if !pieces {
+            items.retain(|item| !item.is_empty());
+        }
         let block = items.iter().flatten().any(|e| match e {
             FlatDastContent::Element(e) => self
                 .component_of(e.id)
