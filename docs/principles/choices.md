@@ -2003,20 +2003,32 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a name of different types in the cases is an error, bare and on a tag
-doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent><p>$x</p><math extend="$x"/>
+name: a name of different types in the cases is an error, bare and on a tag, the tag made with a blank and its error box after it
+doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent><p>$x</p>
 expect:
-    shows: "[false] a ⟦e0094⟧ ⟦e0094⟧"
+    shows: "[false] a ⟦e0094⟧"
     diagnostics:
         - { level: error, marks: $x, code: doenet-e0094 }
-        - { level: error, marks: $x, code: doenet-e0094 }
+steps:
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent><math extend="$x"/>
+      expect:
+          shows: "[false] a ＿ ⟦e0094⟧"
+          diagnostics:
+              - { level: error, marks: $x, code: doenet-e0094 }
 expectedFailures:
     js:
-        ref: "#3886"
-        reason: "the error on a tag made from a reference is marked at the tag"
+        ref: "#3886, #2674"
+        reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
-            - 'after the load: no error at "$x"'
-            - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$x\"'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$x"'
+            - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$x\"/>"'
+    cells:
+        ref: "#4594"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
+        fails:
+            - 'after step 1 (load): shows'
 ```
 
 ```yaml case
@@ -5109,24 +5121,46 @@ doenetML: |
     <mathInput name="n" />
     <p name="pa">a: <conditionalContent name="cc"><case condition="$n > 0">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>
     <p name="pa1">a1: $cc</p>
-    <p name="pb1">b1: <text extend="$cc[1]" /></p>
 expect:
-    shows: "[] a: The elephant trumpets. a1: The elephant trumpets. b1: ⟦e0095⟧"
+    shows: "[] a: The elephant trumpets. a1: The elephant trumpets."
     references:
         - { ref: $pa.text, value: "a: The elephant trumpets." }
         - { ref: $pa1.text, value: "a1: The elephant trumpets." }
-        - { ref: $pb1.text, value: "b1: " }
-    diagnostics:
-        - { level: error, marks: "$cc[1]", code: doenet-e0095 }
 steps:
     - do: typeMath
       name: n
       value: "1"
       expect:
-          shows: "[1] a: The fox jumps. a1: The fox jumps. b1: ⟦e0095⟧"
+          shows: "[1] a: The fox jumps. a1: The fox jumps."
           references:
               - { ref: $pa.text, value: "a: The fox jumps." }
               - { ref: $pa1.text, value: "a1: The fox jumps." }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          shows: "[0] a: The elephant trumpets. a1: The elephant trumpets."
+          references:
+              - { ref: $pa.text, value: "a: The elephant trumpets." }
+              - { ref: $pa1.text, value: "a1: The elephant trumpets." }
+    - do: load
+      doenetML: |
+          <setup><text name="animal1">fox</text><text name="verb1">jumps</text><text name="animal2">elephant</text><text name="verb2">trumpets</text></setup>
+          <mathInput name="n" />
+          <p name="pa">a: <conditionalContent name="cc"><case condition="$n > 0">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>
+          <p name="pb1">b1: <text extend="$cc[1]" /></p>
+      expect:
+          shows: "[] a: The elephant trumpets. b1: ＿ ⟦e0095⟧"
+          references:
+              - { ref: $pb1.text, value: "b1: " }
+          diagnostics:
+              - { level: error, marks: "$cc[1]", code: doenet-e0095 }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          shows: "[1] a: The fox jumps. b1: ＿ ⟦e0095⟧"
+          references:
               - { ref: $pb1.text, value: "b1: " }
           diagnostics:
               - { level: error, marks: "$cc[1]", code: doenet-e0095 }
@@ -5134,46 +5168,50 @@ steps:
       name: n
       value: "0"
       expect:
-          shows: "[0] a: The elephant trumpets. a1: The elephant trumpets. b1: ⟦e0095⟧"
+          shows: "[0] a: The elephant trumpets. b1: ＿ ⟦e0095⟧"
           references:
-              - { ref: $pa.text, value: "a: The elephant trumpets." }
-              - { ref: $pa1.text, value: "a1: The elephant trumpets." }
               - { ref: $pb1.text, value: "b1: " }
           diagnostics:
               - { level: error, marks: "$cc[1]", code: doenet-e0095 }
 expectedFailures:
     js:
-        ref: "#3886"
-        reason: "the error on a tag made from a reference is marked at the tag"
+        ref: "#3886, #2674"
+        reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
-            - 'after the load: no error at "$cc[1]"'
-            - 'after the load: unexpected error doenet-e0095 at "<text extend=\"$cc[1]\" />"'
-            - 'after step 1 (typeMath): no error at "$cc[1]"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0095 at "<text extend=\"$cc[1]\" />"'
-            - 'after step 2 (typeMath): no error at "$cc[1]"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0095 at "<text extend=\"$cc[1]\" />"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): no error at "$cc[1]"'
+            - 'after step 3 (load): unexpected error doenet-e0095 at "<text extend=\"$cc[1]\" />"'
+            - 'after step 4 (typeMath): shows'
+            - 'after step 4 (typeMath): no error at "$cc[1]"'
+            - 'after step 4 (typeMath): unexpected error doenet-e0095 at "<text extend=\"$cc[1]\" />"'
+            - 'after step 5 (typeMath): shows'
+            - 'after step 5 (typeMath): no error at "$cc[1]"'
+            - 'after step 5 (typeMath): unexpected error doenet-e0095 at "<text extend=\"$cc[1]\" />"'
     cells:
         ref: "#3015, #3837"
-        reason: "a bare reference to a <conditionalContent> is refused, and a <p> has no text property"
+        reason: "a bare reference to a <conditionalContent> is refused, and the text of a <p> holding one is not known; the text of the <p> holding the tag made from $cc[1] includes the ＿ the tag shows"
         fails:
             - "after the load: shows"
             - "after the load: $pa.text is"
             - "after the load: $pa1.text is"
-            - "after the load: $pb1.text is"
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
             - 'after the load: unexpected error cells-banned at "$cc"'
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): $pa.text is"
             - "after step 1 (typeMath): $pa1.text is"
-            - "after step 1 (typeMath): $pb1.text is"
+            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "$cc"'
             - "after step 2 (typeMath): shows"
             - "after step 2 (typeMath): $pa.text is"
             - "after step 2 (typeMath): $pa1.text is"
-            - "after step 2 (typeMath): $pb1.text is"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "$cc"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
-            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
             - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "$cc"'
+            - "after step 3 (load): $pb1.text is"
+            - 'after step 3 (load): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
+            - "after step 4 (typeMath): $pb1.text is"
+            - 'after step 4 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
+            - "after step 5 (typeMath): $pb1.text is"
+            - 'after step 5 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
 ```
 
 ```yaml case
