@@ -464,16 +464,16 @@ functions in a math: `sum`, `prod`, `mean`, `median`, `variance`, `std`, `count`
 `mod`, `round`, `floor`, `ceil`, `abs`, `sign`, `sqrt`, `cbrt`, `nthroot`, `exp`, `ln`, `log`
 (natural), `log10`, `binom`, `nCr`, `nPr`, and the trigonometric functions `sin`, `cos`, `tan`,
 `sec`, `csc` and `cot` and their inverses, each with two names (`arcsin` or `asin`, `arccos` or
-`acos`, and so on to `arccot` or `acot`). `n!` is the factorial,
-`|x|` is `abs(x)`, and in LaTeX (math.format) `\lfloor x \rfloor` and `\lceil x \rceil` are
-`floor(x)` and `ceil(x)`. A word that isn't a function is the product of its letters
-(math.split-symbols): `product`, `var`, `stdev` and `factorial` aren't functions.
+`acos`, and so on to `arccot` or `acot`). `n!` is the factorial, `|x|` is `abs(x)`, and in LaTeX
+(math.format) `\lfloor x \rfloor` and `\lceil x \rceil` are `floor(x)` and `ceil(x)`. A word that
+isn't a function is the product of its letters (math.split-symbols): `product`, `var`, `stdev` and
+`factorial` aren't functions.
 
-A function is kept as written, `min(3, 1, 2)`, `⌊2.9⌋` or `|-3|`, and isn't a number
-(math.number), until a full simplify (math.simplify) computes it; `simplify="numbers"` combines
-the numbers in its arguments and doesn't compute it.
-A full simplify computes each function below whose arguments are numbers, as the tag of the same
-name computes its items, a fraction staying exact (`mean(1/2, 1/3)` is `5/12`):
+A function is kept as written, `min(3, 1, 2)`, `⌊2.9⌋` or `|-3|`, and isn't a number (math.number),
+until a full simplify (math.simplify) computes it; `simplify="numbers"` combines the numbers in its
+arguments and doesn't compute it. A full simplify computes each function below whose arguments are
+numbers, as the tag of the same name computes its items, a fraction staying exact (`mean(1/2, 1/3)`
+is `5/12`):
 
 - `sum`, `prod`, `mean` and `median` as sum.value, product.value, mean.value and median.middle;
 - `variance` and `std` the sample's, as variance.sample and standardDeviation.sample, `std` where
@@ -503,9 +503,9 @@ functions with no `simplify`: `<number>mod(17, 3)</number>` is 2, and
 
 Not stated yet: whether `gcd` and `lcm` are functions in a math; how many a `count` of a tuple is
 (`count((1, 2, 3))`); what a full simplify does with a function of an exact number that isn't a
-fraction (`floor(pi)`, `min(pi, 3)`), and with a `std` whose value isn't a fraction (`std(1, 2)`, which
-both cores leave as written); a second argument to `round`; and whether a written decimal
-is read exactly (#4720).
+fraction (`floor(pi)`, `min(pi, 3)`), and with a `std` whose value isn't a fraction (`std(1, 2)`,
+which both cores leave as written); a second argument to `round`; and whether a written decimal is
+read exactly (#4720).
 
 ```yaml case
 name: a function is kept as written until a full simplify computes it

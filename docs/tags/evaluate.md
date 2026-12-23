@@ -213,8 +213,8 @@ expect: { showsOf: [{ name: p, shows: "＿ ＿ 0 \\sin(10 y)|＿ 0 0 \\sin(10 y)
 
 **Statement.** A function is symbolic unless it writes `symbolic="false"`. An evaluation of a
 symbolic function puts the inputs in its formula and simplifies the result as the function's
-`simplify` and `expand` say: `simplify="none"` keeps `sin(0)`, and `expand` expands. An evaluation of
-a numerical function (`symbolic="false"`) is a number, and `NaN` where a symbol is left in it, a
+`simplify` and `expand` say: `simplify="none"` keeps `sin(0)`, and `expand` expands. An evaluation
+of a numerical function (`symbolic="false"`) is a number, and `NaN` where a symbol is left in it, a
 variable that isn't the function's included (VALUES-2.3); a function whose formula is a tuple gives
 a tuple of them. On an `<evaluate>`, `forceSymbolic` evaluates it symbolically whatever the
 function's `symbolic` says, and `forceNumeric` numerically. `$$f(…)` and an extend of an evaluate

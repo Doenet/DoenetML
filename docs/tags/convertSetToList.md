@@ -8,13 +8,12 @@ check it, run on the JavaScript core and the cells core.
 
 ### convertSetToList.value: a set's distinct elements, as a list in the order written
 
-**Statement.** A convertSetToList of a set is a list of the set's elements, each once, in the
-order they are first written: `{1,2,3,2,1}` is `1, 2, 3`. A value that isn't a set, such as a
-tuple, is kept as it is. `{}`, the empty set (LISTS-2.9), has no elements, so it is an empty list,
-which shows nothing (LISTS-1.7) and
-adds nothing wherever it is used: a `<count>` of it is 0, and it puts no term in a `<sum>` and no
-entry in a `<list>`. A set whose elements come from references to values written later
-in the document is converted as its elements resolve.
+**Statement.** A convertSetToList of a set is a list of the set's elements, each once, in the order
+they are first written: `{1,2,3,2,1}` is `1, 2, 3`. A value that isn't a set, such as a tuple, is
+kept as it is. `{}`, the empty set (LISTS-2.9), has no elements, so it is an empty list, which shows
+nothing (LISTS-1.7) and adds nothing wherever it is used: a `<count>` of it is 0, and it puts no
+term in a `<sum>` and no entry in a `<list>`. A set whose elements come from references to values
+written later in the document is converted as its elements resolve.
 
 ```yaml case
 principle: REFERENCES-2.4
