@@ -2725,6 +2725,14 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
             Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![x, Expr::sym("%")]),
             Err(_) => Expr::Blank,
         },
+        Shape::Degree => match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![x, Expr::sym("deg")]),
+            Err(_) => Expr::Blank,
+        },
+        Shape::Dollar => match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![Expr::sym("$"), x]),
+            Err(_) => Expr::Blank,
+        },
     }
 }
 
@@ -3038,12 +3046,26 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             Tree::Shape(Shape::Equation, all(operands)?)
         }
         Expr::Intersect(xs) => Tree::Shape(Shape::Intersect, all(xs)?),
-        // A percent of what it follows (`$n%`, math.notation).
+        // A unit, which a math shows as written (math.notation): a
+        // percent or a degree of what it follows (`$n%`, `$n deg`), a
+        // dollar before its amount (`$5`).
         Expr::OtherOp(name, args)
             if name.name() == "unit"
                 && matches!(&args[..], [_, Expr::Sym(u)] if u.name() == "%") =>
         {
             Tree::Shape(Shape::Percent, vec![to_tree(&args[0])?])
+        }
+        Expr::OtherOp(name, args)
+            if name.name() == "unit"
+                && matches!(&args[..], [_, Expr::Sym(u)] if u.name() == "deg") =>
+        {
+            Tree::Shape(Shape::Degree, vec![to_tree(&args[0])?])
+        }
+        Expr::OtherOp(name, args)
+            if name.name() == "unit"
+                && matches!(&args[..], [Expr::Sym(u), _] if u.name() == "$") =>
+        {
+            Tree::Shape(Shape::Dollar, vec![to_tree(&args[1])?])
         }
         Expr::Interval { endpoints, closed } => Tree::Shape(
             Shape::Interval([closed.0, closed.1]),
