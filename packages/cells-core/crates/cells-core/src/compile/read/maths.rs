@@ -1636,11 +1636,13 @@ fn split_input(d: &Dast, nodes: &[NodeId], spaces: bool) -> Vec<Vec<InputItem>> 
     entries
 }
 
-/// Whether math text calls `mod`, which a `<math>` keeps as written
-/// (CORE-REQUESTS row 190).
+/// Whether math text calls `mod`, `min` or `max`, which a `<math>` keeps
+/// as written, as the current core does (CORE-REQUESTS row 190, #4740).
 fn calls_kept_as_written(toks: &[Token]) -> bool {
-    toks.windows(2)
-        .any(|w| matches!(&w[0], Token::Ident(f) if f == "mod") && w[1] == Token::LParen)
+    toks.windows(2).any(|w| {
+        matches!(&w[0], Token::Ident(f) if matches!(f.as_str(), "mod" | "min" | "max"))
+            && w[1] == Token::LParen
+    })
 }
 
 impl SourceReader<'_> {
