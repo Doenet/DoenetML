@@ -23,6 +23,9 @@ component! {
     /// there are, at most `maxNumber`.
     tags: ["vectorList"],
     flags: [copyable, located, internal],
+    // Over a value of its own where an entry is of other than two
+    // coordinates (#2989, ADR 0137 amended).
+    over_value: OverValueVectorList,
     default_prop: vectors,
     props {
         numVectors: list_len { rendered },

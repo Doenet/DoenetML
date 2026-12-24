@@ -281,8 +281,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList'
     cells:
-        ref: "#2957, #4643"
-        reason: "the deprecation warning marks the whole tag, not the attribute; an extend of the paragraph shows the iterations with commas"
+        ref: "#4643"
+        reason: "an extend of the paragraph shows the iterations with commas"
         fails:
             - "after the load: shows"
 ```
@@ -486,7 +486,7 @@ expectedFailures:
         fails:
             - 'no warning at "asList=\"false\""'
     cells:
-        ref: "#2957, #4681, #3796, #4315"
+        ref: "#4681, #3796, #4315"
         reason: "an evaluation given a list in a math shows its formula, 3 - 4, not -1"
         fails:
             - "after the load: shows"
@@ -649,8 +649,8 @@ expectedFailures:
             - 'after the load: no warning at "asList"'
             - 'after the load: no warning at "asList=\"false\""'
     cells:
-        ref: "#2957, #3837"
-        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $b.text is'
             - 'after the load: $c.text is'
@@ -689,8 +689,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#2957, #3837"
-        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $a.text is'
             - 'after the load: $b.text is'
@@ -723,8 +723,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#2957, #3837"
-        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $a.text is'
             - 'after the load: $b.text is'
@@ -758,8 +758,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#2957, #3837, #4689"
-        reason: "the deprecation warning marks the whole tag; a paragraph holding a list has no text; a reference to an iteration holding a repeat is refused"
+        ref: "#3837, #4689"
+        reason: "a paragraph holding a list has no text; a reference to an iteration holding a repeat is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: $b.text is'
@@ -961,16 +961,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3847"
-        reason: "a collect of texts or booleans is read as entries only written last in a list, and before other items is an error at it, a blank entry; a bare reference to a collect of maths in a math is the blank without its warning"
+        reason: "a collect of texts or booleans is read as entries only written last in a list, and before other items is an error at it, a blank entry"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$cm"'
-            - 'after the load: unexpected error cells-unsupported at "$ct"'
-            - 'after the load: unexpected error cells-unsupported at "$cb"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): no warning at "$cm"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$ct"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$cb"'
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "$ct"'
+            - 'unexpected error cells-unsupported at "$cb"'
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -6135,12 +6131,6 @@ expect:
     shows: "2, 3|1, 2|1, 2, 3|hello world, goodbye|a, b, c|f(a, b), g|true, false 2 2 3 2 hello world|3 2 f(a, b)|2"
     diagnostics:
         - { level: info, marks: '<list type="text" name="t2">f(a, b) g</list>', code: doenet-i0065 }
-expectedFailures:
-    cells:
-        ref: "#4653"
-        reason: "no info for a text entry holding a comma"
-        fails:
-            - 'after the load: no info at "<list type=\"text\" name=\"t2\">f(a, b) g</list>"'
 ```
 
 ```yaml case
@@ -6647,16 +6637,11 @@ expectedFailures:
             - 'after the load: no warning at "$g"'
     cells:
         ref: "#3015, #3796"
-        reason: "a reference to a repeat, a selection of several or a group in a number is an error, with an error box"
+        reason: "a bare reference to a select of several picks in a number is refused (cells-banned), where a repeat or a group holding one is the blank with a warning"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$r"'
             - 'after the load: no warning at "$s"'
-            - 'after the load: no warning at "$q"'
-            - 'after the load: no warning at "$g"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$r</number>"'
             - 'after the load: unexpected error cells-banned at "<number>$s</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
 ```
 
 ```yaml case
@@ -7519,11 +7504,10 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0065 at "<textList><text>x,y</text> z</textList>"'
     cells:
         ref: "#4653"
-        reason: "no info for a text entry holding a comma"
+        reason: "the info at a retired `<textList>` names it `<list>`, the tag the parser reads it as"
         fails:
-            - 'after the load: no info at "<list type=\"text\"><text>red, green</text> blue</list>" quoting ["red, green","<list>"]'
-            - 'after the load: no info at "<textList><text>x,y</text> z</textList>" quoting ["x,y","<textList>"]'
-            - 'after the load: no info at "<sort><text>b, c</text><text>a</text></sort>" quoting ["b, c","<sort>"]'
+            - 'after the load: no info at "<textList><text>x,y</text> z</textList>"'
+            - 'after the load: unexpected info doenet-i0065 at "<textList><text>x,y</text> z</textList>"'
 ```
 
 ```yaml case
@@ -7541,10 +7525,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#4653"
-        reason: "no info for a text entry holding a comma"
+        reason: "the info is decided at load from the entries the DoenetML writes: none for a list a property makes"
         fails:
-            - 'after the load: no info at "$ci.choiceTexts" quoting ["a, b"]'
-            - 'after the load: no info at "<list extend=\"$ci.choiceTexts\"/>" quoting ["a, b","<list>"]'
+            - 'after the load: no info at "$ci.choiceTexts"'
+            - 'after the load: no info at "<list extend=\"$ci.choiceTexts\"/>"'
 ```
 
 ```yaml case
@@ -7598,13 +7582,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4653"
-        reason: "no info for a text entry holding a comma"
+        reason: "the info is decided at load from the entries the DoenetML writes: none where a setup's list is shown by reference or a module copy, nor for an entry only the run knows"
         fails:
-            - 'after the load: no info at "$l" quoting ["a, b"]'
-            - 'after the load: no info at "<list type=\"text\"><text>d, e</text></list>" quoting ["d, e","<list>"]'
-            - 'after the load: no info at "<list type=\"text\"><text>f, g</text></list>" quoting ["f, g","<list>"]'
-            - 'after step 1 (load): no info at "<list><list type=\"text\">$ti c</list></list>" quoting ["a, b","<list>"]'
-            - 'after step 1 (load): no info at "<list><list type=\"text\"><text>e, f</text></list> g</list>" quoting ["e, f","<list>"]'
+            - 'after the load: no info at "$l"'
+            - 'after the load: no info at "<list type=\"text\"><text>d, e</text></list>"'
+            - 'after step 1 (load): no info at "<list><list type=\"text\">$ti c</list></list>"'
 ```
 
 ```yaml case
@@ -7641,12 +7623,10 @@ expectedFailures:
             - 'after step 1 (setBoolean): no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
     cells:
         ref: "#4653"
-        reason: "no info for a text entry holding a comma"
+        reason: "the info is decided at load from the entries the DoenetML writes: none for an entry only the run knows (a text input's)"
         fails:
-            - 'after the load: no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
-            - 'after the load: no info at "<textList hide=\"!$b\"><text>c, d</text></textList>" quoting ["c, d"]'
-            - 'after step 1 (setBoolean): no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
-            - 'after step 1 (setBoolean): no info at "<textList hide=\"!$b\"><text>c, d</text></textList>" quoting ["c, d"]'
+            - 'after the load: no info at "<list type=\"text\" hide>$ti d</list>"'
+            - 'after step 1 (setBoolean): no info at "<list type=\"text\" hide>$ti d</list>"'
 ```
 
 ```yaml case
@@ -9435,11 +9415,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4534, #4315"
-        reason: "a list holding a math whose value is a list in a point's brackets is an arity error"
+        reason: "a list holding a math whose value is a list in a point's brackets is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<point name=\"P\">($l)</point>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"Q\">($l, 7)</point>"'
+            - 'unexpected error cells-unsupported at "<point name=\"P\">($l)</point>"'
+            - 'unexpected error cells-unsupported at "<point name=\"Q\">($l, 7)</point>"'
             - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
@@ -11080,15 +11060,6 @@ expect:
         - { ref: "$l[3]", value: true }
         - { ref: "$l[4]", value: false }
         - { ref: "$l[5]", value: true }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "an index into a list past a reference, where a component written after it has its own hide, is refused: which entry it is, and so whether it is hidden, isn't known at load"
-        fails:
-            - 'after the load: $l[2] is'
-            - 'after the load: $l[3] is'
-            - 'after the load: $l[4] is'
-            - 'after the load: $l[5] is'
 ```
 
 ```yaml case
@@ -11283,8 +11254,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList=\"false\""'
     cells:
-        ref: "#3645, #2957, #4501"
-        reason: "the cumulativeSum's displayDigits is dropped, a sum of a tally's counts is NaN, and the warning is at the whole tag"
+        ref: "#3645, #4501"
+        reason: "the cumulativeSum's displayDigits is dropped, and a sum of a tally's counts is NaN"
         fails:
             - 'after the load: shows'
 ```

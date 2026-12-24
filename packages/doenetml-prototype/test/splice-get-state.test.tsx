@@ -166,6 +166,32 @@ describe("SPLICE.getState", () => {
         expect(worker.initialize).toHaveBeenCalledTimes(2);
     });
 
+    it("boots on the worker it has when a host answers before the first boot is through", async () => {
+        // Ported from overlappingInitialization's case: the first boot's
+        // initialize is still running when the answer comes.
+        let release!: () => void;
+        const { worker, requests, store } = await mount(
+            { flags: { allowLoadState: true } },
+            (w) => {
+                w.initialize.mockImplementationOnce(
+                    () => new Promise<void>((r) => (release = r)),
+                );
+            },
+        );
+        await vi.waitFor(() => expect(requests).toHaveLength(1));
+        expect(worker.returnDast).not.toHaveBeenCalled();
+        await answer({ message_id: requests[0].message_id, state: saved });
+        await vi.waitFor(() =>
+            expect(worker.initialize).toHaveBeenCalledTimes(2),
+        );
+        await act(async () => release());
+        await vi.waitFor(() => expect(worker.returnDast).toHaveBeenCalled());
+        // One worker throughout, and the document is the restored one.
+        expect(store.instance.worker).toBe(worker);
+        expect(worker.initialize.mock.calls[1][0].initialState).toEqual(saved);
+        expect(worker.returnDast).toHaveBeenCalledTimes(1);
+    });
+
     it("isn't asked without allowLoadState, with an initialState, or with allowLocalState", async () => {
         for (const props of [
             {},

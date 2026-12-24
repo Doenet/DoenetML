@@ -441,6 +441,46 @@ describe("documents sharing a worker (#1466)", () => {
     });
 });
 
+describe("a document not rendering (#2918)", () => {
+    it("renders a source edited while it was not rendering", async () => {
+        // Ported from noRenderCoreWorker's case: `render={false}` draws
+        // nothing but still loads, and a source changed meanwhile is the
+        // one drawn once `render` turns true.
+        const container = document.createElement("div");
+        const root = createRoot(container);
+        const loaded = vi.fn();
+        const show = (doenetML: string, render: boolean) =>
+            act(async () =>
+                root.render(
+                    <DoenetML
+                        doenetML={doenetML}
+                        render={render}
+                        initializedCallback={loaded}
+                    />,
+                ),
+            );
+        try {
+            await show("<p>first source</p>", false);
+            await vi.waitFor(() => expect(loaded).toHaveBeenCalled(), {
+                timeout: 10000,
+            });
+            expect(container.textContent).not.toContain("first source");
+            await show("<p>edited source</p>", false);
+            await vi.waitFor(() => expect(loaded).toHaveBeenCalledTimes(2), {
+                timeout: 10000,
+            });
+            expect(container.textContent).not.toContain("source");
+            await show("<p>edited source</p>", true);
+            await vi.waitFor(() =>
+                expect(container.textContent).toContain("edited source"),
+            );
+            expect(container.textContent).not.toContain("first source");
+        } finally {
+            await act(async () => root.unmount());
+        }
+    });
+});
+
 describe("ending a document's worker", () => {
     it("ends the thread of a worker whose own terminate never answers", async () => {
         vi.useFakeTimers();

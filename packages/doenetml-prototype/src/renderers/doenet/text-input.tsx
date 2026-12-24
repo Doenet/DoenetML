@@ -5,7 +5,7 @@ import {
     useInputValidationState,
     withValidationState,
 } from "./_input-credit";
-import { useT } from "../../i18n";
+import { useContentT, useT } from "../../i18n";
 import { useDescription } from "./_description";
 import {
     controlAriaProps,
@@ -80,6 +80,8 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     const stretch = expanded && widthProp?.isAbsolute !== true;
     const state = useInputValidationState(labelProps.creditAchieved);
     const t = useT();
+    // A verdict is the document's word, as `DoenetViewer`'s (`tContent`).
+    const tContent = useContentT();
     const { descriptionId, description } = useDescription(
         node.data.props,
         htmlId,
@@ -224,7 +226,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
                               shortDescription: withValidationState(
                                   labelProps.shortDescription,
                                   state,
-                                  t,
+                                  tContent,
                               ),
                           }
                         : labelProps,

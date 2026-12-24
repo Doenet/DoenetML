@@ -265,3 +265,61 @@ fn a_copy_carries_its_source_nodes() {
     assert_eq!(points.len(), 2);
     assert!(points[0].is_some() && points[0] == points[1], "{points:?}");
 }
+
+/// A choice's content is named through the choice, as the current core's
+/// root names reach it, in a copy too: `m2.cc.a`, not `m2.a`, so copies
+/// share no id; a group is passed through (CORE-REQUESTS row 213).
+#[test]
+fn a_choices_content_is_named_through_the_choice_in_a_copy_too() {
+    for (src, tag, ids) in [
+        (
+            r#"<module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><conditionalContent condition="true" name="cc"><answer name="a">x</answer></conditionalContent></module><module copy="$m" name="m2"/>"#,
+            "answer",
+            ["cc.a", "m2.cc.a"],
+        ),
+        (
+            r#"<section name="s"><conditionalContent name="cc"><case condition="true"><p name="a">x</p></case></conditionalContent></section><section copy="$s" name="s2"/>"#,
+            "p",
+            ["cc.a", "s2.cc.a"],
+        ),
+        (
+            r#"<section name="s"><select name="sel"><option><p name="a">x</p></option></select></section><section copy="$s" name="s2"/>"#,
+            "p",
+            ["s2.sel.a", "sel.a"],
+        ),
+        (
+            r#"<section name="s"><group name="g"><p name="a">x</p></group></section><section copy="$s" name="s2"/>"#,
+            "p",
+            ["a", "s2.a"],
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let (_v, root) = view(&doc, DisplayFlags::default());
+        let mut got = html_ids_of(&root, tag);
+        got.sort();
+        assert_eq!(got, ids, "{src}");
+    }
+    let doc = load(
+        r#"<conditionalContent condition="true" name="cc"><answer name="a">x</answer></conditionalContent>"#,
+    )
+    .unwrap();
+    let (_v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(html_ids_of(&root, "answer"), ["cc.a"]);
+}
+
+/// Content another document gave is named from the element holding it,
+/// its edge (NAMES-1.6): `gradedApplet.cc.a`, not `cc.a` (row 213).
+#[test]
+fn external_content_is_named_from_its_edge() {
+    use cells_core::testing::dast::{document, el, load as load_dast};
+    let dast = document([el("section").name("gradedApplet").child(
+        el("conditionalContent")
+            .name("cc")
+            .attr("condition", "true")
+            .source_doc(1)
+            .child(el("answer").name("a").text("x").source_doc(1)),
+    )]);
+    let doc = load_dast(dast).unwrap();
+    let (_v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(html_ids_of(&root, "answer"), ["gradedApplet.cc.a"]);
+}

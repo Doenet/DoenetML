@@ -3675,6 +3675,28 @@ impl<'a> Planning<'a> {
             (r.prop.is_none() && self.rd.own_row(rt, re).component_type.gathers())
                 .then_some(ValueKind::List)
         });
+        // The element a whole reference to an input names, through a
+        // case's interface the one in the case the name finds, and its
+        // type: a list input's response is a list of none where none is
+        // (one in a case not shown, ANSWERS-1.2, #3681), not the blank.
+        let named_input = {
+            let r = &self.ar.refs[p.index()];
+            match self.rd.ref_target(&self.ar, t, p) {
+                Ok((Some(ty), Some(last))) if r.prop.is_none() && r.entries.is_empty() => {
+                    let at = match r.steps.last() {
+                        Some(Step::Iface(cid, id)) => self.rd.iface_path_target(*cid, id),
+                        _ => Some(last),
+                    };
+                    at.and_then(|(rt, re)| self.rd.outlined_elem(rt, re).ok())
+                        .map(|el| (ty, el.node))
+                        .filter(|&(_, node)| node != NodeId::NONE)
+                }
+                _ => None,
+            }
+        };
+        let list_input = |attr: &str, ok: fn(ComponentType) -> bool| {
+            named_input.is_some_and(|(ty, node)| ok(ty) && self.rd.attr_on(node, attr))
+        };
         let props = match kind {
             Some(ValueKind::Number | ValueKind::Boolean) => response::Props {
                 response: Source::reference(p),
@@ -3688,8 +3710,20 @@ impl<'a> Planning<'a> {
             Some(ValueKind::Math | ValueKind::Point | ValueKind::List) => {
                 let id = self.ar.arena.push(Expr::Cell(p));
                 self.ar.sym_text.insert(id, SymText::Leaf(p));
+                let list_input = list_input(
+                    "list",
+                    crate::components::inputs::math_input::list_attr_makes_a_list,
+                );
+                let response = if list_input {
+                    Source::op(
+                        OpSpec::Sym(SymKind::EmptyIfMissing { text: false }),
+                        vec![Arg::Ref(p, crate::compile::ir::Sel::Whole)],
+                    )
+                } else {
+                    Source::sym_expr(id, Post::None)
+                };
                 response::Props {
-                    response: Source::sym_expr(id, Post::None),
+                    response,
                     submitted: Source::Leaf(Leaf::given_math(None)),
                     value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.submitted]),
                     creditAchieved: Source::absent(),
@@ -3698,7 +3732,27 @@ impl<'a> Planning<'a> {
             // A text (a `<label>`'s, a `<text>`'s), its submitted copy a
             // text (ANSWERS-2.1).
             Some(ValueKind::Text) => response::Props {
-                response: Source::reference(p),
+                // A choice input selecting several: the empty text where
+                // it is not shown (#3681).
+                response: if list_input("selectMultiple", crate::components::is_choice_input) {
+                    Source::op(
+                        OpSpec::Sym(SymKind::EmptyIfMissing { text: true }),
+                        vec![Arg::Ref(p, crate::compile::ir::Sel::Whole)],
+                    )
+                } else if named_input.is_some_and(|(ty, _)| crate::components::is_choice_input(ty))
+                {
+                    // One selecting one: the blank while none is chosen
+                    // (#3706).
+                    Source::op(
+                        OpSpec::Sym(SymKind::TextOnBlank),
+                        vec![
+                            Arg::Ref(p, crate::compile::ir::Sel::Whole),
+                            Arg::Const(crate::program::MISSING),
+                        ],
+                    )
+                } else {
+                    Source::reference(p)
+                },
                 // Nothing submitted yet: the missing value, shown blank.
                 submitted: Source::Leaf(Leaf::missing_text()),
                 value: Source::own(at.submitted),

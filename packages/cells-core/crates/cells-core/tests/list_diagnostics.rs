@@ -106,3 +106,24 @@ fn a_sort_or_shuffle_in_a_list_gives_items_of_its_entries_kind() {
         assert_eq!(codes, want, "{src}");
     }
 }
+
+/// A repeat, and a group holding a repeat, in a number are several
+/// components, not one value: the blank, with w0203 at the reference, as
+/// in a math (LISTS-1.7, #3015).
+#[test]
+fn a_repeat_or_a_group_holding_one_in_a_number_is_a_type_mismatch() {
+    let doc = load(
+        r#"<setup><repeat name="r" for="1 2"><line through="(0,0) (1,2)"/></repeat><repeat name="q" for="1 2" valueName="v"><number>$v</number></repeat><group name="g"><repeat for="1"><line through="(0,0) (1,2)"/></repeat></group></setup>
+        <p name="p"><number>$r</number>|<number>$q</number>|<number>$g</number></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "＿|＿|＿");
+    assert_eq!(
+        diagnostics(&doc),
+        [
+            ("Warning".to_string(), "doenet-w0203"),
+            ("Warning".to_string(), "doenet-w0203"),
+            ("Warning".to_string(), "doenet-w0203")
+        ]
+    );
+}

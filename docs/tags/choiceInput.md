@@ -1422,13 +1422,4 @@ steps:
       name: cj
       index: 1
       expect: { shows: "[cat] [The expression factors] false|The expression factors" }
-expectedFailures:
-    cells:
-        ref: "#3745"
-        reason: "the text of a choice holding a <conditionalContent> is NaN"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
-            - "after step 2 (choose): shows"
-            - "after step 3 (choose): shows"
 ```

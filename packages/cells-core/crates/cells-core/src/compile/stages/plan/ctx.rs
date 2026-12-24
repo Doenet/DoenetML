@@ -112,12 +112,24 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Where nodes are planned: a referent's scope for nodes under that
-    /// referent (its children), else the element's.
+    /// referent (its children); the scope a module attribute is read in
+    /// for the attribute that is the element's content (ADR 0117), so a
+    /// reference there is read where it is written, even past the edge of
+    /// content another document gave (NAMES-1.6); else the element's.
     fn scope_for(&self, nodes: &[NodeId]) -> ElemId {
-        nodes
-            .first()
-            .and_then(|n| self.referents.iter().find(|b| b.subtree.contains(n)))
-            .map_or_else(|| self.scope(), |b| b.scope)
+        let Some(&first) = nodes.first() else {
+            return self.scope();
+        };
+        if let Some(b) = self.referents.iter().find(|b| b.subtree.contains(&first)) {
+            return b.scope;
+        }
+        let d = self.p.rd.dast;
+        match self.p.rd.module_attr(&self.p.ar, self.t, self.e) {
+            Some((_, a)) if d.attr_children(a).contains(&first) => {
+                self.p.rd.module_attr_scope(&self.p.ar, self.t, self.e)
+            }
+            _ => self.scope(),
+        }
     }
 
     /// The string id of the element's children when they are one literal
@@ -385,8 +397,12 @@ impl<'a> PlanCtx<'_, 'a> {
                     // its quotes (a choice of `dark <em>blue</em>` is
                     // `dark blue`, as it shows).
                     if ty.def().default_prop.is_none() {
-                        // Any other (an `<m>`) has no text to join.
-                        if !ty.is_inline_markup()
+                        // Any other (an `<m>`) has no text to join; a
+                        // `<conditionalContent>` the text of the case it
+                        // shows (a choice's, #3745).
+                        let reactive = matches!(self.p.rd.own_row(t, k).body, Body::Choice(_));
+                        if !reactive
+                            && !ty.is_inline_markup()
                             && !matches!(
                                 ty.text_kind(),
                                 Some(crate::components::TextKind::Delimited(..))
@@ -1314,6 +1330,44 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Whether the list reference `p` names holds, written as a child, a
+    /// component whose value is a list of its own and which the list
+    /// keeps as one entry (`<list>$k 3</list>` with `$k` a
+    /// `<convertSetToList>`).
+    fn holds_a_list_entry(&self, p: RefId) -> bool {
+        let rd = &self.p.rd;
+        let Some((lt, le)) = rd.static_target(&self.p.ar, self.t, p) else {
+            return false;
+        };
+        let listed = |ty: ComponentType| {
+            ty.def().flags.value_is_list
+                || (ty.lists_entries() && !crate::components::values::list::is_list(ty))
+        };
+        let d = rd.dast;
+        let Ok(el) = rd.outlined_elem(lt, le) else {
+            return false;
+        };
+        let node = el.node;
+        let by_ref = node != NodeId::NONE && d.children(node).iter().any(|&c| {
+            if d.kind(c) != NodeKind::Macro {
+                return false;
+            }
+            let &[name] = d.macro_path(c) else {
+                return false;
+            };
+            matches!(
+                rd.lookup(lt, le, name),
+                Ok(Some((hops, x)))
+                    if rd.outlined_elem(rd.template_up(lt, hops), x).is_ok_and(|el| listed(el.component_type))
+            )
+        });
+        by_ref
+            || rd.elem_children(lt, le).into_iter().any(|k| {
+                rd.outlined_elem(lt, k)
+                    .is_ok_and(|el| listed(el.component_type))
+            })
+    }
+
     /// [`Self::coords`] of a tuple an entry of which is a list whose
     /// entries the DoenetML fixes (`($l, 7)`, `($l)`): the list's entries
     /// spliced among the coordinates, as a math in brackets reads them
@@ -1347,6 +1401,15 @@ impl<'a> PlanCtx<'_, 'a> {
             let pieces: Vec<Vec<Token>> = match entry[..] {
                 [Token::Cell(p)] if self.p.rd.names_a_list(&self.p.ar, self.t, p) => {
                     let listed = self.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+                    // An entry whose value is a list (a `<convertSetToList>`
+                    // in it) is no one coordinate: refused, rather than a
+                    // list read as a number (#4315).
+                    if self.holds_a_list_entry(p) {
+                        self.p.ar.truncate_refs(n_refs);
+                        return Err(Error::Unsupported(
+                            "a list holding a list among a point's coordinates".into(),
+                        ));
+                    }
                     let refs: Option<Vec<Vec<Token>>> = listed
                         .into_iter()
                         .map(|le| match le {
@@ -2920,6 +2983,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// literally as its content (`<point>(1,2)</point>`: 2), nothing else
     /// giving them; None otherwise (#4120, INTERACTION-1.6).
     pub(crate) fn ref_written_dims(&mut self, p: RefId) -> Option<usize> {
+        if let Some(dims) = self.written_entry_dims(p) {
+            return Some(dims);
+        }
         let mut plan = self.p.ar.refs[p.index()].clone();
         let whole = match &plan.prop {
             None => true,
@@ -2960,6 +3026,61 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let text: String = d.children(node).iter().map(|&n| d.str(n)).collect();
         crate::compile::tuple_dims(&text)
+    }
+
+    /// The count of coordinates of entry `k` of a list of points or
+    /// vectors written as its own pieces of text (`$vl[1].displacement`,
+    /// `$pl[2].coords` of `<list type="vector">(1,2) (3,4,5)</list>`), the
+    /// index a number written: the entries of that piece, fixed at the
+    /// load (#2989, ACTIONS-1.3). None for any other reference.
+    fn written_entry_dims(&mut self, p: RefId) -> Option<usize> {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        if let Some(rp) = plan.prop
+            && !matches!(rp.name().as_ref(), "coords" | "head" | "displacement")
+        {
+            return None;
+        }
+        // `[k]` on a list of points (a point of it), or on a list over a
+        // value, an iteration and its one item.
+        let n = plan.steps.len();
+        let k = match (&plan.steps[n.saturating_sub(2)..], &plan.entries[..]) {
+            ([.., Step::Item(_, index)], []) => {
+                let k = index.constant_value()?;
+                plan.steps.pop();
+                k
+            }
+            ([Step::Iter(index), Step::Elem(_)], []) => {
+                let k = index.constant_value()?;
+                plan.steps.truncate(n - 2);
+                k
+            }
+            _ => return None,
+        };
+        if k < 1 {
+            return None;
+        }
+        plan.prop = None;
+        let q = self.p.ar.push_ref(plan);
+        let row = self.ref_written_row(q)?;
+        if !(row.component_type.lists_points()
+            || matches!(row.component_type.tag(), "pointList" | "vectorList"))
+        {
+            return None;
+        }
+        let d = self.p.rd.dast;
+        let node = row.node;
+        if node == NodeId::NONE
+            || d.children(node).is_empty()
+            || !d
+                .children(node)
+                .iter()
+                .all(|&n| d.kind(n) == NodeKind::Text)
+        {
+            return None;
+        }
+        let text: String = d.children(node).iter().map(|&n| d.str(n)).collect();
+        let pieces = crate::components::values::list::split_pieces(&text);
+        crate::compile::tuple_dims(pieces.get(k as usize - 1)?)
     }
 
     /// The tag written for the element reference `p` names by a path of
@@ -4159,6 +4280,18 @@ impl<'a> PlanCtx<'_, 'a> {
         let text = spell(&texts);
         let id = ar.arena.push(Expr::Operator(args.to_vec()));
         ar.sym_text.insert(id, SymText::Spelled(text));
+        id
+    }
+
+    /// Math text `text` read by the engine as `opts` say (an
+    /// `<evaluate>`'s input written with its `splitSymbols`,
+    /// `functionSymbols` and `parseScientificNotation`, #2866): an
+    /// operator over nothing, spelled as the text.
+    pub(crate) fn text_math_as(&mut self, text: &str, opts: crate::sym::ParseOpts) -> ExprId {
+        let ar = &mut self.p.ar;
+        let id = ar.arena.push(Expr::Operator(Vec::new()));
+        ar.sym_text
+            .insert(id, SymText::SpelledAs(text.to_string(), Box::new(opts)));
         id
     }
 
