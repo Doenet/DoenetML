@@ -302,6 +302,9 @@ impl SourceReader<'_> {
                 m,
                 "math: write its content there, or name it and write its value as a reference",
             )?;
+            // Notation written in math (an `<me>`) is the math its LaTeX
+            // writes, though it shows its text elsewhere (#3666).
+            let p = self.notation_as_math(ar, t, m, p).unwrap_or(p);
             // A group of one stands in as its component, read as its
             // value here as in a text (ADR 0076 §5, LISTS-2.4); not a
             // `<when>`, which an award reads as its condition.
@@ -892,7 +895,19 @@ impl SourceReader<'_> {
             plans: plans.clone().into(),
             opts: opts.clone().map(Box::new),
         };
-        let parsed = self.parse_tokens(ar, &toks, mt.src());
+        // A `<math>` keeps `mod(a, b)` and `round(x, n)` as written, as the
+        // current core does (`mod(17, 3)`, no number): the engine's to
+        // read; where a number is read, they lower (CORE-REQUESTS rows 190
+        // and 195).
+        let keeps_as_written = mt.read.is_some() && calls_kept_as_written(&toks);
+        let parsed = if keeps_as_written {
+            Err(Error::BadMath {
+                text: mt.src().text(self.dast),
+                reason: "kept as written".into(),
+            })
+        } else {
+            self.parse_tokens(ar, &toks, mt.src())
+        };
         // Text too deep to parse is not handed to the engine, whose walks
         // recurse as deep.
         if let Err(Error::BadMath { reason, .. }) = &parsed
@@ -1605,4 +1620,69 @@ fn split_input(d: &Dast, nodes: &[NodeId], spaces: bool) -> Vec<Vec<InputItem>> 
     flush(&mut text, &mut entries);
     entries.retain(|e| !e.is_empty());
     entries
+}
+
+/// Whether math text calls `mod`, or `round` with two arguments, which a
+/// `<math>` keeps as written (CORE-REQUESTS rows 190 and 195).
+fn calls_kept_as_written(toks: &[Token]) -> bool {
+    toks.windows(2).enumerate().any(|(i, w)| {
+        let Token::Ident(f) = &w[0] else {
+            return false;
+        };
+        if w[1] != Token::LParen {
+            return false;
+        }
+        match f.as_str() {
+            "mod" => true,
+            "round" => {
+                // A comma at the call's own depth.
+                let mut depth = 0usize;
+                for t in &toks[i + 1..] {
+                    if t.opens() {
+                        depth += 1;
+                    } else if t.closes() {
+                        depth -= 1;
+                        if depth == 0 {
+                            return false;
+                        }
+                    } else if *t == Token::Comma && depth == 1 {
+                        return true;
+                    }
+                }
+                false
+            }
+            _ => false,
+        }
+    })
+}
+
+impl SourceReader<'_> {
+    /// Plan `p` of element `n`, written where math is read, read as the
+    /// `math` of notation that shows its text elsewhere (an `<me>`,
+    /// #3666): None for anything else, or a plan that names a prop.
+    fn notation_as_math(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        n: NodeId,
+        p: RefId,
+    ) -> Option<RefId> {
+        let d = self.dast;
+        if d.kind(n) != NodeKind::Element {
+            return None;
+        }
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.static_target(ar, t, p)?;
+        let ty = self.elem(rt, x).component_type;
+        if ty.def().encloses.is_none() || ty.def().default_prop == Some("math") {
+            return None;
+        }
+        let math = RefProp::named(ty, "math")?;
+        let mut plan = plan.clone();
+        plan.prop = Some(math);
+        Some(ar.push_ref(plan))
+    }
 }

@@ -605,7 +605,33 @@ impl Outlining<'_> {
         }
         // A hand-graded answer with nothing to check types into an input
         // it makes, as one with content does (ADR 0098).
-        let needs_input = !self.rd().answer_content(t, e, el).is_empty()
+        // A `<when>` that is all its content, with no award, is its
+        // condition, compared with no input it makes (#3667).
+        let content = self.rd().answer_content(t, e, el);
+        let kept: Vec<NodeId> = content
+            .iter()
+            .copied()
+            .filter(|&n| !self.rd().is_blank(n))
+            .collect();
+        // Written there, or shown by a composite there.
+        let whens: Vec<NodeId> = self
+            .rd()
+            .elem_children(t, e)
+            .into_iter()
+            .filter(|&k| {
+                self.outlined(t).elems[k.index()]
+                    .component_type
+                    .plays(Role::When)
+            })
+            .map(|k| self.outlined(t).elems[k.index()].written())
+            .collect();
+        let lone_when = forms.is_empty()
+            && match (&kept[..], &whens[..]) {
+                ([], [_]) => true,
+                ([w], [one]) => w == one,
+                _ => false,
+            };
+        let needs_input = (!content.is_empty() && !lone_when)
             || forms.iter().any(|f| f.when.is_none())
             || (forms.is_empty() && self.rd().hand_graded(el)?)
             // Only awards boxed for how they are made: the answer still has
@@ -1207,6 +1233,20 @@ impl Outlining<'_> {
             else {
                 return;
             };
+            // A bare reference to notation (an `<me>`) is the math it
+            // writes as content, not its text (#3666).
+            if self.ar.refs[p.index()].prop.is_none()
+                && self
+                    .rd()
+                    .static_target(&self.ar, t, p)
+                    .is_some_and(|(rt, x)| {
+                        crate::compile::read::shows_notation(
+                            self.outlined(rt).elems[x.index()].component_type,
+                        )
+                    })
+            {
+                return;
+            }
             let Some(k) = self.rd().ref_value_kind(&self.ar, t, p) else {
                 return;
             };

@@ -2577,6 +2577,10 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
             operands: xs,
         },
         Shape::Equation => Expr::Blank,
+        Shape::Percent => match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![x, Expr::sym("%")]),
+            Err(_) => Expr::Blank,
+        },
     }
 }
 
@@ -2890,6 +2894,13 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             Tree::Shape(Shape::Equation, all(operands)?)
         }
         Expr::Intersect(xs) => Tree::Shape(Shape::Intersect, all(xs)?),
+        // A percent of what it follows (`$n%`, math.notation).
+        Expr::OtherOp(name, args)
+            if name.name() == "unit"
+                && matches!(&args[..], [_, Expr::Sym(u)] if u.name() == "%") =>
+        {
+            Tree::Shape(Shape::Percent, vec![to_tree(&args[0])?])
+        }
         Expr::Interval { endpoints, closed } => Tree::Shape(
             Shape::Interval([closed.0, closed.1]),
             vec![to_tree(&endpoints.0)?, to_tree(&endpoints.1)?],

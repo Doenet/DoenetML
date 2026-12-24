@@ -2664,7 +2664,9 @@ mod tests {
         // `iteration_reference_kind`: a typed list refuses a repeat whose
         // iterations are each a bare reference rather than read it as one
         // wrong entry (CORE-REQUESTS row 175).
-        const PLAN_CTX_METHODS: usize = 173;
+        // `reads_response`: a `<boolean>` of an answer's response, missing
+        // before a submission, is false (ANSWERS-1.2).
+        const PLAN_CTX_METHODS: usize = 174;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -15,6 +15,7 @@ mod ops;
 mod range;
 pub(crate) mod refuse;
 mod scalar;
+pub(crate) mod special;
 pub mod text_ops;
 pub mod texts;
 mod vector;
@@ -32,6 +33,7 @@ pub use scalar::{
     EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round, symbolic, symbolic_handle,
     unsymbolic,
 };
+pub(crate) use scalar::{ln, log10, modulo};
 pub use texts::{TextFind, Texts, Typed};
 pub use vector::Statistic;
 pub(crate) use vector::forced_draw;

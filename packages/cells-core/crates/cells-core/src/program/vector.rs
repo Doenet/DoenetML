@@ -374,7 +374,13 @@ pub enum VecOp {
     /// writes the slope and signed length the ends have, and `P` where it
     /// sits on them, as the current core's `<lineSegment slope length>`
     /// does.
-    SegmentPolar,
+    SegmentPolar {
+        /// The slope is the author's: a drag that leaves the segment
+        /// vertical writes it Infinity and puts the direction in the
+        /// length's sign (#3250, #4424). Else the slope, held, keeps the
+        /// direction (`-Infinity` down) and the length stays a distance.
+        slope_written: bool,
+    },
     /// Inputs (ax, ay, mx, my, t); outputs a segment's two ends, `A` and
     /// `A + (M - A) / t`, so `M` is the point at `t` along it, as the
     /// current core's `<lineSegment endpoints midpoint>` makes it. A
@@ -2401,7 +2407,7 @@ impl VecOp {
             VecOp::PolygonMeasures { n } => 2 * n as usize,
             VecOp::Turn => 5,
             VecOp::Attract => 5,
-            VecOp::SegmentPolar | VecOp::SegmentMirror => 5,
+            VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => 5,
             VecOp::SegmentMeasures => 4,
             VecOp::Scan { n, .. } | VecOp::Sort { n, .. } => n as usize,
             VecOp::Shuffle { n } => n as usize + 1,
@@ -2444,7 +2450,7 @@ impl VecOp {
             VecOp::LinePointsFromCoeffs => 0b111,
             VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract => 0b11,
             VecOp::Constrain { .. } => 0b11,
-            VecOp::SegmentPolar | VecOp::SegmentMirror | VecOp::SegmentMeasures => first(4),
+            VecOp::SegmentPolar { .. } | VecOp::SegmentMirror | VecOp::SegmentMeasures => first(4),
             VecOp::First { .. }
             | VecOp::WeightedMean { .. }
             | VecOp::SequencePick { .. }
@@ -2604,7 +2610,7 @@ impl VecOp {
             VecOp::PolarSlope | VecOp::PolarDirection { .. } => 2,
             VecOp::LinePointsFromCoeffs => 4,
             VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract => 2,
-            VecOp::SegmentPolar | VecOp::SegmentMirror => 4,
+            VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => 4,
             VecOp::SegmentMeasures => 2,
             VecOp::PolygonMeasures { .. } => 2,
             VecOp::First { .. }
@@ -2865,7 +2871,7 @@ impl VecOp {
                 out[0] = perimeter;
                 out[1] = area;
             }
-            VecOp::SegmentPolar => {
+            VecOp::SegmentPolar { .. } => {
                 let [x1, y1, x2, y2] = segment_polar(&inp[..5]);
                 out[0] = x1;
                 out[1] = y1;
@@ -3228,12 +3234,12 @@ impl VecOp {
                 out.write(inputs[1], want(1));
                 true
             }
-            VecOp::SegmentPolar => {
+            VecOp::SegmentPolar { slope_written } => {
                 let t = inp[4];
                 // One end asked alone holds the other where it is, as the
                 // current core's segment does (#3369).
                 let (e1, e2) = ([want(0), want(1)], [want(2), want(3)]);
-                let (m, l) = slope_and_signed_length(e1, e2, inp[2]);
+                let (m, l) = slope_and_signed_length(e1, e2, inp[2], slope_written);
                 let p = [e1[0] + t * (e2[0] - e1[0]), e1[1] + t * (e2[1] - e1[1])];
                 let next = [p[0], p[1], m, l];
                 if !next[0].is_finite() || !next[1].is_finite() || next[3].is_nan() {
@@ -4225,10 +4231,11 @@ fn invert_rigid(
             let (c, s) = if rotate {
                 let theta = fmath::atan2(my, mx) - fmath::atan2(oy, ox);
                 let stretch = if dilate {
+                    // No nearer the pivot than `min_shrink` (#4142).
                     if om2 == 0.0 {
                         1.0
                     } else {
-                        ((mx * mx + my * my) / om2).sqrt()
+                        (mx * mx + my * my).sqrt().max(min_shrink) / om2.sqrt()
                     }
                 } else {
                     1.0
@@ -4345,14 +4352,23 @@ fn segment_polar(inp: &[f64]) -> [f64; 4] {
 /// The slope and signed length that put `e2` from `e1` along `dir(m)`, as
 /// the current core's `getSlopeAndSignedLength`: the length carries the
 /// sign of the run; a vertical segment's slope is ∞, whichever way it
-/// points, and its length carries the sign of the rise (#3250, #4424);
-/// ends that coincide keep `fallback` with length 0.
-fn slope_and_signed_length(e1: [f64; 2], e2: [f64; 2], fallback: f64) -> (f64, f64) {
+/// points, and its length carries the sign of the rise, where the slope
+/// is the author's (#3250, #4424); else its slope is ±∞ and its length
+/// the distance, as the current core's. Ends that coincide keep
+/// `fallback` with length 0.
+fn slope_and_signed_length(
+    e1: [f64; 2],
+    e2: [f64; 2],
+    fallback: f64,
+    slope_written: bool,
+) -> (f64, f64) {
     let (dx, dy) = (e2[0] - e1[0], e2[1] - e1[1]);
     if dx == 0.0 && dy == 0.0 {
         (fallback, 0.0)
-    } else if dx == 0.0 {
+    } else if dx == 0.0 && slope_written {
         (f64::INFINITY, dy)
+    } else if dx == 0.0 {
+        (f64::INFINITY.copysign(dy), dy.abs())
     } else {
         (dy / dx, fmath::hypot(dx, dy) * dx.signum())
     }
@@ -4614,7 +4630,9 @@ mod writes {
             VecOp::PolygonMeasures { n: 3 },
             VecOp::Turn,
             VecOp::Attract,
-            VecOp::SegmentPolar,
+            VecOp::SegmentPolar {
+                slope_written: true,
+            },
             VecOp::SegmentMirror,
             VecOp::SegmentMeasures,
             VecOp::RegularFrame {
@@ -4872,7 +4890,7 @@ mod writes {
             | VecOp::ProjectCircle
             | VecOp::ProjectLine
             | VecOp::Attract => points(1).collect(),
-            VecOp::SegmentPolar | VecOp::SegmentMirror => points(2).collect(),
+            VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => points(2).collect(),
             VecOp::SegmentMeasures => vec![vec![0], vec![1]],
             VecOp::LinePointsFromCoeffs | VecOp::Pair { dim: 2, .. } => points(2).collect(),
             VecOp::Pair { .. } => vec![vec![0], vec![1]],

@@ -662,6 +662,19 @@ impl Outlining<'_> {
         }
         for &p in refs {
             if let Typed::Is(PropType::Is(x) | PropType::ListOf(x)) = rd.ref_type(&self.ar, t, p) {
+                // A list of points held as one math (`$f.extrema`): a
+                // point for each entry (CORE-REQUESTS row 192).
+                let plan = &self.ar.refs[p.index()];
+                let x = if plan.entries.is_empty()
+                    && plan.prop.is_some_and(|rp| {
+                        crate::components::types::POINTS_AS_MATH.contains(&&*rp.name())
+                    })
+                    && PropType::Is(x).value_kind() == Some(ValueKind::Math)
+                {
+                    Role::ListPoint.ty()
+                } else {
+                    x
+                };
                 items.push(entry(x).unwrap_or(x));
             }
         }

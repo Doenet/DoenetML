@@ -486,6 +486,17 @@ impl Document {
         Some(attrs.text(&self.strings, value).to_string())
     }
 
+    /// Whether `comp` writes a `ref` attribute, as a literal or as a
+    /// reference (`ref="$P"`), whether or not it names anything.
+    pub(crate) fn writes_ref(&self, comp: crate::document::CompIdx) -> bool {
+        let Some(&node) = self.components.dast_node.get(comp.index()) else {
+            return false;
+        };
+        node != crate::dast::NodeId::NONE
+            && (self.loaded.literal_attrs.references_ref(node)
+                || self.attr_text(comp, "ref").is_some())
+    }
+
     /// [`Self::attr_text`] of `comp`, else of the nearest of its referents
     /// that writes it: a reference is shown as its referent is, unless it
     /// says otherwise (ADR 0024), as the bridge's `attrThrough`.

@@ -44,4 +44,20 @@ spec! {
         expect { "t.value" = "display|inline|display" }
         diagnostics []
     }
+
+    // Whether a set's value is compared in any order (#2866): as written
+    // on an interval or a subset of the reals, else not given, as a
+    // `<math>`'s; a matrix's never, as the current core's.
+    case "unordered on an interval, a subset of the reals and a matrix" {
+        doenet r#"<interval name="i" unordered>(1,2)</interval><interval name="j">(1,2)</interval>
+                  <subsetOfReals name="s" unordered>(4,5]</subsetOfReals><subsetOfReals name="r">(4,5]</subsetOfReals>
+                  <matrix name="m"><row>1 2</row></matrix>
+                  <text name="t">$m.unordered</text>"#;
+        expect {
+            "i.unordered" = 1, "j.unordered" = f64::NAN,
+            "s.unordered" = 1, "r.unordered" = f64::NAN,
+            "t.value" = "false",
+        }
+        diagnostics []
+    }
 }

@@ -1,0 +1,61 @@
+# `<isBetween>`
+
+What an `<isBetween>` makes: `true` when its value lies between two limits, else `false`. This is a
+tag spec ([README](README.md)): each statement has an id from what it says, and under it the cases
+that check it, run on the JavaScript core and the cells core. A blank value isn't between any
+limits, since a boolean is never blank (VALUES-1.3).
+
+Not stated yet: a limit written with a letter in the DoenetML (`limits="-1 y"`). The JavaScript
+core makes the isBetween `false`; the cells core refuses the attribute, an error at load
+(`cells-bad-attribute-value`).
+
+## The value
+
+### isBetween.value: between the two limits, in either order, the limits included unless `strict`
+
+**Statement.** An isBetween is `true` when its value is a number that lies between the two numbers
+of `limits`, written in either order, the limits themselves included. With `strict` the limits
+aren't included, so equal limits hold no value. It is `false` when its value has no number: `NaN`
+(`0/0`), or a math with a letter in it, read as written as isNumber reads it (VALUES-2.9), so `x-x`
+and `0y` aren't between `-1` and `5` though they would cancel to `0`; and it is `false` when a
+limit given by reference has no number, a blank or a letter.
+It follows its value, its limits and `strict` as they change.
+
+```yaml case
+name: between limits in either order, included or strict, as the value, the limits and strict change
+doenetML: |
+    <mathInput name="x"/><mathInput name="x1"/><mathInput name="x2"/><booleanInput name="strict"/>
+    <p name="p"><isBetween limits="$x1 $x2" strict="$strict">$x</isBetween></p>
+expect: { showsOf: [{ name: p, shows: "false" }] }
+steps:
+    - { do: typeMath, name: x, value: "3", expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: typeMath, name: x1, value: "3", expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: typeMath, name: x2, value: "3", expect: { showsOf: [{ name: p, shows: "true" }] } }
+    - { do: setBoolean, name: strict, value: true, expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: typeMath, name: x2, value: "5", expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: setBoolean, name: strict, value: false, expect: { showsOf: [{ name: p, shows: "true" }] } }
+    - { do: typeMath, name: x, value: "4", expect: { showsOf: [{ name: p, shows: "true" }] } }
+    - { do: setBoolean, name: strict, value: true, expect: { showsOf: [{ name: p, shows: "true" }] } }
+    - { do: typeMath, name: x1, value: "8", expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: typeMath, name: x, value: "7", expect: { showsOf: [{ name: p, shows: "true" }] } }
+    - { do: typeMath, name: x2, value: "8", expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: setBoolean, name: strict, value: false, expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: typeMath, name: x2, value: "6", expect: { showsOf: [{ name: p, shows: "true" }] } }
+    - { do: typeMath, name: x1, value: "y", expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: typeMath, name: x1, value: "8", expect: { showsOf: [{ name: p, shows: "true" }] } }
+    - { do: typeMath, name: x, value: "0/0", expect: { showsOf: [{ name: p, shows: "false" }] } }
+```
+
+```yaml case
+name: a math with a letter isn't between the limits, even one that would cancel
+doenetML: |
+    <mathInput name="x"/>
+    <p name="p"><isBetween limits="-1 5">$x</isBetween>|<isBetween limits="-1 5" strict>$x</isBetween></p>
+expect: { showsOf: [{ name: p, shows: "false|false" }] }
+steps:
+    - { do: typeMath, name: x, value: "2", expect: { showsOf: [{ name: p, shows: "true|true" }] } }
+    - { do: typeMath, name: x, value: "y", expect: { showsOf: [{ name: p, shows: "false|false" }] } }
+    - { do: typeMath, name: x, value: "x-x", expect: { showsOf: [{ name: p, shows: "false|false" }] } }
+    - { do: typeMath, name: x, value: "y+1", expect: { showsOf: [{ name: p, shows: "false|false" }] } }
+    - { do: typeMath, name: x, value: "0y", expect: { showsOf: [{ name: p, shows: "false|false" }] } }
+```
