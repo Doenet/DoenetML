@@ -301,6 +301,33 @@ impl ElemPlan {
     }
 }
 
+/// The display props of a copy made whole from its referent
+/// ([`ListLen::AsReferent`]) that `plan`, of an element of type `ty`,
+/// gives a source of their own rather than the referent's: a `hide` it is
+/// hidden by too (INHERITANCE-2.4, #3897), a setting it writes. None
+/// written as a text or echoed, which the views read as written; none that
+/// reads a port of the element's own past the referent's, which such a
+/// copy does not have, nor a value a change sets.
+pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
+    let of_its_own = |s: &Source| match s {
+        Source::Leaf(Leaf::Const(v)) => !v.is_nan(),
+        Source::Flow(Flow::Alias(Arg::Ref(_, Sel::Whole))) => true,
+        Source::Flow(Flow::Op(_, args)) => !args.iter().any(|a| matches!(a, Arg::Own(_))),
+        _ => false,
+    };
+    ty.prop_defs()
+        .iter()
+        .enumerate()
+        .filter(|(pi, d)| {
+            matches!(d.from, crate::components::PropFrom::Display)
+                && d.choices.is_none()
+                && d.echo.is_none()
+                && plan.props.get(*pi).is_some_and(of_its_own)
+        })
+        .map(|(pi, _)| pi)
+        .collect()
+}
+
 /// A stage of the compile, as recorded for the stage that made a box.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Stage {

@@ -7,10 +7,6 @@
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'line1' has no prop 'data'"
     },
-    "reference/bestFitLine.mdx#44f4c154b5": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'dx' is not supported on <constrainToGrid> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/bestFitLine.mdx#b1d1bf4af7": {
         "ref": "#3163",
         "reason": "cells-unsupported-attribute: attribute 'variables' is not supported on <bestFitLine> in this core: nothing reads it, so the tag is made without it"

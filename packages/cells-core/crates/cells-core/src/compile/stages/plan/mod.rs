@@ -251,11 +251,12 @@ impl<'a> Planning<'a> {
             // A literal index past an end the DoenetML fixes names nothing
             // in any state: an error where it is written (DIAGNOSTICS-2.7),
             // as among a list's children.
-            if let Ok(p) = planned
-                && written_here
-            {
-                self.error_past_fixed_end(t, p);
-            }
+            let planned = match planned {
+                Ok(p) if written_here && self.error_past_fixed_end(t, p) => {
+                    Ok(self.rd.nothing(&mut self.ar, m))
+                }
+                planned => planned,
+            };
             // `$l[k]` that may be a component written with its own `hide`
             // (#2982): that component, or an error where it can't be told.
             let planned = match planned {
@@ -755,6 +756,7 @@ impl<'a> Planning<'a> {
         self.plan_elem_inner(t, e)?;
         self.plan_anchor(t, e)?;
         self.plan_display(t, e)?;
+        self.hide_with_choice(t, e);
         self.plan_entry_numbers(t, e);
         self.plan_label(t, e)?;
         self.plan_links(t, e)?;

@@ -173,4 +173,11 @@ spec! {
         request { "n.value" = 5 }
         expect { "g3.q.numVertices" = 5, "q[5].coords" = (2.0 * fmath::cos(0.4 * PI), -2.0 * fmath::sin(0.4 * PI)) }
     }
+
+    // A vertex shown in text is its coordinates.
+    case "a vertex shows its coordinates in text" {
+        doenet r#"<graph><regularPolygon name="p" numVertices="4"/></graph>
+                  <text name="t">$p.vertex1 $p.vertices[1]</text>"#;
+        expect { "t.value" = "(1, 0) (1, 0)" }
+    }
 }

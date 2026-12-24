@@ -104,6 +104,11 @@ impl<'a> Boxes<'a> {
                 self.errors.push(Diagnostic::error(Some(*mark), error));
                 self.marked.insert(*mark);
             }
+            // One that says where it is written.
+            Error::AtNode { mark, error } => {
+                self.errors.push(Diagnostic::error(Some(*mark), error));
+                self.marked.insert(*mark);
+            }
             _ => self.errors.push(Diagnostic::error(Some(node), error)),
         }
         self.here.insert(node);

@@ -756,11 +756,6 @@ expectedFailures:
             - 'after the load: no error at "$v.xs[3].text"'
             - 'after the load: unexpected warning doenet-w0104 at "$Q.xs[0].latex"'
             - 'after the load: unexpected warning doenet-w0104 at "$Q.xs[0]"'
-    cells:
-        ref: "#3075, #4587"
-        reason: "a literal index past the end of a list of points is silent, a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
