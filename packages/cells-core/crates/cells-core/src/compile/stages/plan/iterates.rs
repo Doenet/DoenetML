@@ -610,12 +610,17 @@ impl<'a> Planning<'a> {
         }
         // One number, text or boolean: one item, as a literal list's
         // reference is (REPEATS-2.1).
-        if self.ar.refs[fp.index()].prop.is_none()
+        // So is each response of an answer's record of several (#3706).
+        let one_value = self.ar.refs[fp.index()].prop.is_none()
             && self.ar.refs[fp.index()].entries.is_empty()
-            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, fp)
-            && super::repeat_literal::one_value_kind(self.rd.referent_row(rt, re).component_type)
-                .is_some()
-        {
+            && self
+                .rd
+                .static_target(&self.ar, t, fp)
+                .is_some_and(|(rt, re)| {
+                    let ty = self.rd.referent_row(rt, re).component_type;
+                    super::repeat_literal::one_value_kind(ty).is_some()
+                });
+        if one_value || self.rd.record_responses(&self.ar, t, fp).is_some() {
             self.rd.dast.attr(el, "type");
             let kind = self.item_kind(t, e)?;
             return self.plan_repeat_for_literal(t, e, kind);
