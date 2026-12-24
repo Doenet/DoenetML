@@ -512,12 +512,6 @@ name: in a repeat, an index into a scalar value is a blank in that iteration
 principle: VALUES-2.3
 doenetML: <setup><list name="l">(1,2) 5 (3,4,7)</list></setup><p><repeat for="$l" valueName="x"><math>$x[1]</math></repeat></p><p><repeat for="$l" valueName="x"><number>$x[3]</number></repeat></p><p><repeat for="$l" valueName="x"><math>$x[2] + 1</math></repeat></p>
 expect: { shows: "1, ＿, 3 ＿, ＿, 7 2+1, ＿+1, 4+1" }
-expectedFailures:
-    cells:
-        ref: "#3816"
-        reason: "$x[1] of a scalar item is the scalar itself: 1, 5, 3"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -555,14 +549,15 @@ expectedFailures:
             - 'after the load: no error at "$l[2][2]"'
             - 'after the load: no error at "$l[2][1]"'
     cells:
-        ref: "#3815"
-        reason: "the point reads (＿, 1) with no diagnostic, and a drag writes over the item, 3 becoming 8"
+        ref: "#4773"
+        reason: "the errors' boxes in the graph, and the errors that stand through the drags, which the case leaves out"
         fails:
-            - "after the load: renders Q: coords"
-            - 'after the load: no error at "$l[2][2]"'
-            - 'after the load: no error at "$l[2][1]"'
+            - "after the load: shows"
             - "after step 1 (drag): shows"
-            - "after step 1 (drag): renders Q: coords"
+            - 'after step 1 (drag): unexpected error cells-no-entry at "$l[2][2]"'
+            - 'after step 1 (drag): unexpected error cells-no-entry at "$l[2][1]"'
+            - 'after step 2 (drag): unexpected error cells-no-entry at "$l[2][2]"'
+            - 'after step 2 (drag): unexpected error cells-no-entry at "$l[2][1]"'
 ```
 
 ```yaml case
@@ -941,13 +936,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$pl[1][1][1]"'
             - 'after the load: unexpected warning doenet-w0100 at "$pl[2].value[1][1]"'
             - 'after the load: unexpected warning doenet-w0100 at "$pl[2].xs[1][1]"'
-    cells:
-        ref: "#3816"
-        reason: "an index into a math that is one number is a silent blank or gives it"
-        fails:
-            - "after the load: p1 shows"
-            - 'after the load: no error at "$ml[1][1]"'
-            - 'after the load: no error at "$ml[2][2][1]"'
 ```
 
 ```yaml case
@@ -1418,17 +1406,11 @@ expectedFailures:
             - 'after step 2 (typeMath): no error at "$ml[2][1]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$ml[2][1]"'
     cells:
-        ref: "#3816, #3462"
-        reason: "an index into a scalar entry gives the scalar, c, with no error, and the coordinate typed in is lost on reload"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index a reader enters is a permanent info at compile, doenet-i0054"
         fails:
-            - "after the load: p1 shows"
-            - 'after the load: no error at "$ml[2][1]"'
             - 'after the load: unexpected info doenet-i0054 at "$tl[2][$k]"'
-            - "after step 1 (typeMath): p1 shows"
-            - 'after step 1 (typeMath): no error at "$ml[2][1]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$tl[2][$k]"'
-            - "after step 2 (typeMath): p1 shows"
-            - 'after step 2 (typeMath): no error at "$ml[2][1]"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$tl[2][$k]"'
 ```
 

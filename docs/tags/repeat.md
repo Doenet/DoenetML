@@ -1203,14 +1203,6 @@ expectedFailures:
             - "after the load: renders r[1].P: it does not resolve"
             - "after the load: renders r[2].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[2].P" does not resolve'
-    cells:
-        ref: "#3815"
-        reason: "an index into the number item reads (＿, 1), and a drag writes over the item, 3 becoming 8; the tuple item reads (2, 3)"
-        fails:
-            - 'after the load: renders r[2].P: coords'
-            - 'after step 1 (drag): shows'
-            - 'after step 1 (drag): renders r[2].P: coords'
-            - 'after step 2 (drag): shows'
 ```
 
 ```yaml case

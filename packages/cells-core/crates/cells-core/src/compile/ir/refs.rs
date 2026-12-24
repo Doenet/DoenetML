@@ -184,9 +184,22 @@ impl EntryIndex {
     /// handle, `Item(k)` a symbolic projection).
     pub(crate) const IN_HANDLE: u8 = 0;
 
+    /// The width of an entry an author's index names inside the value one
+    /// cell holds (`$x[1]`, `$l[2][1]`): as [`Self::IN_HANDLE`], but a
+    /// scalar is no sequence of one, so it has none (NAMES-1.3, #3816).
+    pub(crate) const INSIDE: u8 = u8::MAX;
+
     /// Whether it is an entry inside the value one cell holds.
     pub(crate) fn in_handle(&self) -> bool {
-        self.width == Self::IN_HANDLE
+        matches!(self.width, Self::IN_HANDLE | Self::INSIDE)
+    }
+
+    /// The operator that projects it from a math.
+    pub(crate) fn projection(&self) -> crate::program::SymKind {
+        match self.width {
+            Self::INSIDE => crate::program::SymKind::EntryInside,
+            _ => crate::program::SymKind::Entry,
+        }
     }
 }
 

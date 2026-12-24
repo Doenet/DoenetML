@@ -939,9 +939,13 @@ impl<'c> Builder<'c> {
                     self.const_slot(k as f64)
                 }
             };
-            let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, index], scope);
+            let s = self.op_slot(OpSpec::Sym(entry.projection()), &[expr, index], scope);
             self.typed_slots.push((s, ValueType::Math));
             return Ok(vec![s]);
+        }
+        // A number, a text or a boolean an author indexes has no entries.
+        if entry.width == EntryIndex::INSIDE {
+            return Ok(vec![self.missing_slot()]);
         }
         Ok(vec![match cell {
             Some(index) => self.choose_over(index, &[slot], scope),
