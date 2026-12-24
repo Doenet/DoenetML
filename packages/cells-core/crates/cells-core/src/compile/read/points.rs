@@ -40,13 +40,29 @@ impl<'a> SourceReader<'a> {
             match &toks[i] {
                 Token::Cell(p) => {
                     let p = *p;
+                    i += 1;
+                    // A list of points named whole (`through="$pts"`): a
+                    // point per entry, where its source counts them
+                    // (#4058).
+                    if ar.refs[p.index()].prop.is_none()
+                        && let Some((n_ty, n)) = self
+                            .static_target(ar, t, p)
+                            .and_then(|(cur_t, e)| self.literal_point_list_len(cur_t, e))
+                    {
+                        for (ty, k) in (1..=n).map(|k| (n_ty, k)) {
+                            let mut plan = ar.refs[p.index()].clone();
+                            plan.prop =
+                                crate::compile::ir::RefProp::named(ty, &format!("point{k}"));
+                            out.push(GivenPoint::Ref(ar.push_ref(plan)));
+                        }
+                        continue;
+                    }
                     // A list prop expands to its items.
                     let items = self.array_items_of_plan(ar, t, p)?;
                     match items {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
                         None => out.push(GivenPoint::Ref(p)),
                     }
-                    i += 1;
                 }
                 Token::LParen => {
                     let start = i;
@@ -298,6 +314,48 @@ impl<'a> SourceReader<'a> {
             return Ok(None);
         }
         Ok(el.component_type.table_points().map(|items| items.len()))
+    }
+
+    /// The points of list of points `e` of template `t` (`<pointList>`,
+    /// which plays `PointValues`) and its type, counted
+    /// from its source, where its children are tuples written out alone;
+    /// None otherwise (a reference among them may name several).
+    fn literal_point_list_len(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(crate::components::ComponentType, usize)> {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        if !el
+            .component_type
+            .plays(crate::components::Role::PointValues)
+            || el.node == NodeId::NONE
+        {
+            return None;
+        }
+        let mut n = 0;
+        let mut depth = 0i32;
+        for &node in d.children(el.node) {
+            match d.kind(node) {
+                NodeKind::Text => {
+                    for c in d.str(node).chars() {
+                        match c {
+                            '(' => {
+                                if depth == 0 {
+                                    n += 1;
+                                }
+                                depth += 1;
+                            }
+                            ')' => depth -= 1,
+                            _ => {}
+                        }
+                    }
+                }
+                _ => return None,
+            }
+        }
+        (n > 0).then_some((el.component_type, n))
     }
 
     /// Points in a point-list attribute, counted from its text alone.

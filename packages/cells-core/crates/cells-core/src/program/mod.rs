@@ -15,6 +15,7 @@ mod ops;
 mod range;
 pub(crate) mod refuse;
 mod scalar;
+pub(crate) mod special;
 pub mod text_ops;
 pub mod texts;
 mod vector;
@@ -27,12 +28,12 @@ pub use instr::{
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
-pub(crate) use scalar::modulo;
 pub(crate) use scalar::round_to_decimals;
 pub use scalar::{
     EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round, symbolic, symbolic_handle,
     unsymbolic,
 };
+pub(crate) use scalar::{ln, log10, modulo};
 pub use texts::{TextFind, Texts, Typed};
 pub use vector::Statistic;
 pub(crate) use vector::forced_draw;
@@ -250,7 +251,7 @@ impl Holds {
 }
 
 #[inline(always)]
-fn differs(new: f64, old: f64) -> bool {
+pub(crate) fn differs(new: f64, old: f64) -> bool {
     new != old
         && !(new.is_nan()
             && old.is_nan()

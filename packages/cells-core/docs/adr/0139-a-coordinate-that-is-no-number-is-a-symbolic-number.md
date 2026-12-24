@@ -101,3 +101,41 @@ every document.
 - A `<number>` written as a reference to a coordinate that is no number
   (`<number>$P.x</number>`) shows the math, where the current core shows
   `NaN`.
+
+## Amendment (2026-12-24): a lowered math takes a symbolic entry
+
+Stream 4, at the orchestrator's call; stream 18, which owns this ADR, told
+before the push. Decision 3 widens past coordinates. A math the build
+lowers to a number (ADR 0005) dropped an entry that is no number:
+`<math name="a">1</math><mathInput>$a</mathInput>`, typed `x`, kept `1`,
+where the current core gives `x [x]`. A list of such maths bound to a list
+input (`<list>$a $b</list>`, typed `x, y`) dropped it too.
+
+1. **A lowered math's own value takes a symbolic number.** A math input
+   bound to a `<math>` that writes one number and nothing else (no
+   reference, `extend` or `copy`; `PlanCtx::ref_content_one_number(p,
+   true)`) reads it through `NumberAsMath { writes: true, symbolic: true }`,
+   as a coordinate is read. So does a math list's entry naming one, in
+   the list itself and in a list input's entries. An entry that is no
+   number lands as a symbolic number of its math, and a number lands as a
+   number, as before.
+2. **A number leaf's write, kept only on a math.** A template's leaf that
+   reads a number cell, given an expression that is no number, writes it
+   as a symbolic number when the cell is essential
+   (`Inversion::symbolic_leaves`). The document keeps that write only
+   where the cell is a math's value (`math_value_cells`), so a `<number>`
+   still refuses the entry.
+3. **Two symbolic writes differ.** The document writes a value that
+   `differs` (decision 6) from the old one, so `z` typed over `x` lands.
+   Before, any two NaNs counted as the same write.
+4. **A list of points read whole** (`$c.throughPoints`, `$g.vertices`)
+   shows a symbolic coordinate as its math, as each point does.
+
+Everything that computes from such a math still sees NaN, as decision 2
+asks: `<number>$a</number>` is NaN, as in the current core. A math that
+computes from it (`<math>$a+1</math>`, lowered) shows NaN where the current
+core shows `x + 1`; that waits on decision 5's arithmetic, operator by
+operator. The cells are roots of reclamation like every other cell (ADR
+0142), and a touched one saves as kind `"s"` (decision 7).
+`tests/symbolic_entry.rs` pins the single input, the list and the point
+lists.
