@@ -323,7 +323,10 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     let (t, _) = TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w))?;
     // An `<m>` among maths is the math its LaTeX writes, as a `<math>`
     // reads it (#3163).
-    if *t == "math" && item.def().default_prop.is_none() && item.prop_index("math").is_some() {
+    if *t == "math"
+        && item.def().default_prop.is_none_or(|p| p == "math")
+        && item.prop_index("math").is_some()
+    {
         return None;
     }
     // An object or notation with no value (a `<line>`, an `<m>`) among

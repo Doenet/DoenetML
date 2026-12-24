@@ -1011,13 +1011,25 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let ty = self.p.rd.own_row(self.t, x).component_type;
-        if ty.def().default_prop.is_some() || ty.def().encloses.is_none() {
+        if ty.def().default_prop.is_some_and(|d| d != "math") || ty.def().encloses.is_none() {
             return None;
         }
         let math = RefProp::named(ty, "math")?;
         let mut plan = plan.clone();
         plan.prop = Some(math);
         Some(self.p.ar.push_ref(plan))
+    }
+
+    /// Whether a reference to the element alone (`$m`, or an extend of
+    /// it) is written anywhere: one with its name as its whole path. Over
+    /// the document, not resolved, so it may plan what no one reads.
+    pub(crate) fn named_by_bare_reference(&self) -> bool {
+        let name = self.elem().name;
+        let d = self.p.rd.dast;
+        name != StrId::NONE
+            && (0..d.len()).map(NodeId::from_index).any(|n| {
+                d.kind(n) == NodeKind::Macro && matches!(d.macro_path(n), [part] if *part == name)
+            })
     }
 
     /// Whether the element is written where its parent reads a value (ADR
@@ -1654,13 +1666,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// where it names a whole component of math with a display setting
     /// written on it (`<math displayDigits="2">`, a `<round>`'s
     /// `displayDecimals`): what a `<text>` of it shows, as the current
-    /// core's text reads a math's `text` (INHERITANCE-1.8). None for any
-    /// other reference, read as its value.
+    /// core's text reads a math's `text` (INHERITANCE-1.8); or names
+    /// notation read as its math, whose own text is shown (an `<m>`,
+    /// #4267). None for any other reference, read as its value.
     pub(crate) fn referent_display_text(&mut self, p: RefId) -> Option<RefId> {
         let plan = &self.p.ar.refs[p.index()];
         if !plan.entries.is_empty() {
             return None;
         }
+        let plan_prop_none = plan.prop.is_none();
         // A number's math keeps its display settings (PROPERTIES-1.1):
         // `$n.math` is shown as `$n` is.
         let p = match plan.prop {
@@ -1678,6 +1692,15 @@ impl<'a> PlanCtx<'_, 'a> {
         let ty = row.component_type;
         if row.node == NodeId::NONE || ty.resolve_prop("text").is_none() {
             return None;
+        }
+        // Notation read as its math (an `<m>`) shows its own text, the
+        // text of its math (#4267).
+        let notation = matches!(
+            ty.typing().and_then(|t| t.stands_in),
+            Some(crate::components::types::StandsIn::Shows { prop: "math", .. })
+        );
+        if notation && plan_prop_none {
+            return self.with_prop(p, "text").ok();
         }
         let written = [
             "displayDigits",

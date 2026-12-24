@@ -194,3 +194,31 @@ fn a_numbers_scripts_in_a_maths_text_are_unicode() {
     assert_eq!(text("p"), "1.54 * 10⁻¹⁷");
     assert_eq!(text("q"), "1.54 * 10^(-17)");
 }
+
+/// An `<m>` read where a value is is its math: in a `<math>`, with a blank
+/// for an empty input in it, and in a `<mathInput>`; an `<m>`, an `<me>`
+/// read as a text is the text of its math, and an extend of one is made
+/// into what it shows and nothing further; in a `<boolean>` it is no
+/// boolean, named as itself (#4267).
+#[test]
+fn notation_read_as_a_value_is_its_math() {
+    let doc = load(
+        r#"<m name="m">x^2+y</m><m name="n">\frac{1}{2}</m><me name="e">x^2</me><m name="a">x = <mathInput/> + 3</m>
+        <p name="p"><text>$m</text>; <text>$n</text>; <text>$e</text>; <text>a $m b</text>|<math>$m+1</math>|<math>$a</math>|<mathInput>$m</mathInput>|<boolean>$m</boolean>|<text extend="$e"/>|<math extend="$m"/></p><p name="q"><number extend="$e"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        common::text(&doc, "p"),
+        "x² + y; 1/2; x²; a x² + y b|x² + y + 1|x = ＿ + 3|x² + y|false|x²|x² + y"
+    );
+    // An `<me>` is made only into a text, which a number is not.
+    assert!(doc.diagnostics().iter().any(|d| {
+        d.message
+            .starts_with("cannot extend a <md> (extend=\"$e\") as a <number>")
+    }));
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message == "$m is a <m>, not true or false")
+    );
+}

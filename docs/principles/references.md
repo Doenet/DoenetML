@@ -3837,13 +3837,11 @@ doenetML: |
 expect: { shows: "0 = -x + y|x|x|hi|1|(1, 2)" }
 expectedFailures:
     cells:
-        ref: "#4166, #4267"
-        reason: "a line or an m where a math is read is an error, and an m in a text a blank"
+        ref: "#4166"
+        reason: "a line where a math is read is an error"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-default-prop at "<math>$l</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$e</math>"'
-            - 'after the load: unexpected warning doenet-w0203 at "$e"'
 ```
 
 ```yaml case

@@ -1749,7 +1749,9 @@ fn run_text(
                 MISSING
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                engine.math_of_latex(text).to_value()
+                // A blank to write on is the blank, as in its text (#4267).
+                let text = text.replace(crate::sym::MATH_BLANK_LATEX, "\u{ff3f}");
+                engine.math_of_latex(&text).to_value()
             };
         }
         SymKind::NotationText { rows } => {
