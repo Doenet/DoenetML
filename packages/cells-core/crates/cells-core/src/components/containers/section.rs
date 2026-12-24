@@ -467,6 +467,15 @@ pub(crate) fn unwritten_boxed(ctx: &PlanCtx<'_, '_>, tag: &str, on: bool) -> Res
     }
 }
 
+/// Whether a division written as `tag` takes a `renameTo`: only one that
+/// groups divisions (`<problems>`, `<exercises>`), as in the current
+/// core. On any other the attribute is an error, and the division is made
+/// without it (DIAGNOSTICS-2.8, CORE-REQUESTS rows 179 and 207): its
+/// heading the view draws included.
+pub(crate) fn takes_rename_to(tag: &str) -> bool {
+    SECTION_TAGS.iter().any(|s| s.tag == tag && s.as_list)
+}
+
 /// An `asList` on a division whose sections inside this core numbers
 /// among themselves, never as a list's items (an `<aside>`, a `<proof>`):
 /// off is accepted, on or a reference refused rather than ignored.

@@ -1080,6 +1080,25 @@ impl ComponentType {
                 ("feedbacks", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
             ],
+            // As a choice input of texts, its values maths (#3731).
+            MathChoiceInput => &[
+                ("choiceOrder", ListOf(Integer)),
+                ("preliminaryIndex", Is(Integer)),
+                ("selectedIndex", Is(Integer)),
+                ("selectedChoice", Is(Integer)),
+                ("submittedChoice", Is(Integer)),
+                ("selectedValue", Is(Math)),
+                ("valueChanged", Is(Boolean)),
+                ("numSelectedIndices", Is(Integer)),
+                ("selectedIndices", ListOf(Integer)),
+                ("selectedValues", ListOf(Math)),
+                ("choiceTexts", ListOf(Text)),
+                ("choiceMaths", ListOf(Math)),
+                ("numChoices", Is(Integer)),
+                // Its submitted choice's feedbacks (#2993).
+                ("feedbacks", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
+            ],
             Choice => &[
                 ("math", Is(Math)),
                 ("selected", Is(Boolean)),

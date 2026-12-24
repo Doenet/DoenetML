@@ -15,10 +15,6 @@
         "ref": "#2983, #4110",
         "reason": "anchor is an unsupported attribute on a triggerSet (an error box, and no anchor property), and a circle's styleNumber can't take an updateValue's change (doenet-w0223)",
         "fails": [
-            "after the load: shows",
-            "after the load: $go.anchor is",
-            "after step 1 (click): shows",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,5)\\\"\"",
             "unexpected info doenet-w0223 at \"<updateValue \\n      target=\\\"$circ.styleNumber\\\" \\n      newValue=\\\"$circ.styleNumber + 1\\\"\\n    />\""
         ]
     },
@@ -26,10 +22,6 @@
         "ref": "#2983, #4110",
         "reason": "anchor is an unsupported attribute on a triggerSet (an error box), and a circle's styleNumber can't take an updateValue's change (doenet-w0223)",
         "fails": [
-            "after the load: shows",
-            "after step 1 (setBoolean): shows",
-            "after step 2 (setBoolean): shows",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,5)\\\"\"",
             "unexpected info doenet-w0223 at \"<updateValue \\n        target=\\\"$circ.styleNumber\\\" \\n        newValue=\\\"$circ.styleNumber + 1\\\"\\n      />\""
         ]
     }

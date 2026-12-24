@@ -149,7 +149,8 @@
                 },
                 {
                     "diff": "dom:answer",
-                    "issue": 3348
+                    "issue": 3680,
+                    "note": "CORE-REQUESTS row 211: a considerAsResponses holding a conditionalContent is refused at load"
                 },
                 {
                     "diff": "dom:document",

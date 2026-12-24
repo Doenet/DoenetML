@@ -138,6 +138,18 @@ impl<'a> Planning<'a> {
                             Expr::Cell(q) => Some(*q),
                             _ => None,
                         },
+                        // A number as math (a coordinate in a math list).
+                        Source::Flow(Flow::Op(spec, args))
+                            if matches!(
+                                **spec,
+                                OpSpec::Sym(crate::program::SymKind::NumberAsMath { .. })
+                            ) =>
+                        {
+                            match args[..] {
+                                [Arg::Ref(q, Sel::Whole)] => Some(q),
+                                _ => None,
+                            }
+                        }
                         _ => None,
                     };
                     if let Some(q) = q.filter(|q| made.contains(q)) {
