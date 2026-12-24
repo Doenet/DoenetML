@@ -999,11 +999,9 @@ impl Outlining<'_> {
         Ok(out)
     }
 
-    /// Whether element `g` of template `t` is a `<group>` that holds
-    /// nothing: no element, no reference and no text but white space.
     /// The text element `re` of template `rt` holds, written in the source
     /// as text alone: no element, reference, copy or extend, and not as
-    /// LaTeX (`isLatex`).
+    /// LaTeX (`isLatex`, unless written "false").
     fn written_text_of(&self, rt: TemplateId, re: ElemId) -> Option<String> {
         let el = &self.outlined(rt).elems[re.index()];
         let d = self.rd().dast;
@@ -1011,7 +1009,10 @@ impl Outlining<'_> {
         if el.extend.is_some()
             || el.cloned
             || el.node == NodeId::NONE
-            || d.attr_peek(el.node, "isLatex").is_some()
+            || d.attr_peek(el.node, "isLatex").is_some_and(|a| {
+                let v: String = d.attr_children(a).iter().map(|&n| d.str(n)).collect();
+                !v.trim().eq_ignore_ascii_case("false")
+            })
         {
             return None;
         }
@@ -1021,6 +1022,8 @@ impl Outlining<'_> {
             .then(|| kids.iter().map(|&c| d.str(c)).collect())
     }
 
+    /// Whether element `g` of template `t` is a `<group>` that holds
+    /// nothing: no element, no reference and no text but white space.
     fn empty_group(&self, t: TemplateId, g: ElemId) -> bool {
         let el = &self.outlined(t).elems[g.index()];
         let ty = el.component_type;

@@ -32,6 +32,7 @@ pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
+pub(crate) use shape::entry_item_type;
 pub use shape::{ListShape, Live};
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,

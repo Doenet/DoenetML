@@ -5200,12 +5200,17 @@ impl Planning<'_> {
                     _ => true,
                 },
             };
-            if shown {
-                "Check Work"
+            // In the document's language where the host gave the word
+            // (CORE-REQUESTS 216).
+            let (id, english) = if shown {
+                ("answer-submit-label", "Check Work")
             } else {
-                "Submit Response"
-            }
-            .to_string()
+                ("answer-submit-label-no-correctness", "Submit Response")
+            };
+            self.host
+                .words
+                .get(id)
+                .map_or_else(|| english.to_string(), str::to_string)
         };
         Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, &text))))
     }

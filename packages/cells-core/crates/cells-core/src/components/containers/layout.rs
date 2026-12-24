@@ -80,7 +80,10 @@ mod table {
         let numbered = super::number_flag(attrs.number);
         let at = Props::PORTS;
         let shown = super::shown_number(&mut wiring, &numbered, at.tableNumber, at.numbered);
-        let name = super::counted_name(ctx, &mut wiring, "Table", at.tableShown);
+        let word = ctx
+            .host_word("table-name")
+            .unwrap_or_else(|| "Table".into());
+        let name = super::counted_name(ctx, &mut wiring, &word, at.tableShown);
         let enumeration = super::enumeration(&mut wiring, &numbered, at.tableNumber, at.numbered);
         wiring.set_planned(Planned {
             numbered: numbered.into(),
@@ -162,7 +165,8 @@ pub(crate) fn shown_number(
     )
 }
 
-/// A figure's or a table's name (#3001): `word` ("Figure", "Table"), then
+/// A figure's or a table's name (#3001): `word` ("Figure", "Table", or
+/// the host's word in the document's language, CORE-REQUESTS 217), then
 /// its number, from port `number`, when it has one.
 pub(crate) fn counted_name(
     ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
