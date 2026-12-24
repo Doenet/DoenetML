@@ -140,20 +140,6 @@ steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b» |«a», |«b»" } }
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128); an extend of that extend is cells-uncopyable-type"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'unexpected error cells-unsupported at "<p extend=\"$p1\" name=\"p3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p3\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p3\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p3\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p3\"/>"'
 ```
 
 ```yaml case
@@ -171,24 +157,6 @@ steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b» |«a», |«b» |«a», |«b»" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128); an extend of an extend of what holds it is cells-uncopyable-type, and one more extend a boxed referent"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'unexpected error cells-unsupported at "$r"'
-            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p2\" name=\"p4\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p4\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p2\" name=\"p4\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p4\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p2\" name=\"p4\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p4\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p2\" name=\"p4\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p4\"/>"'
 ```
 
 ```yaml case
@@ -201,13 +169,6 @@ doenetML: |
     </select>
     <select extend="$o"/>
 expect: { shows: "|«a»||«b»| |«a»||«b»|" }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "the extend shows the same picks, but a selection nested in a pick draws again: a follower's pick contents are not linked to the source's yet (ADR 0140, decision 3)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -219,13 +180,6 @@ doenetML: |
     </select>
     <select extend="$o"/>
 expect: { shows: "|«a»||«b»| |«a»||«b»|" }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "an extend of a <select> is cells-banned"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -5188,30 +5142,16 @@ expectedFailures:
             - 'after step 1 (reload): unexpected warning doenet-w0104 at "<repeat extend=\"$cx.x.y\"/>"'
     cells:
         ref: "#3075, #4742, #4745"
-        reason: "each repeat but the one past the picks is refused (cells-banned) at the tag, not an error at the reference; a copy of a section holding a select is refused"
+        reason: "a repeat made from a name one branch lacks is refused (cells-banned) at the tag, not an error at the reference; a copy of a section holding a select is refused"
         fails:
             - 'after the load: no error at "$sec2.ss[3].rq"'
-            - 'after the load: no error at "$cx.x.y"'
-            - 'after the load: no error at "$cr.rr.x.y"'
             - 'after the load: no error at "$cl.rl"'
-            - 'after the load: no error at "$su.rr"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s[3].r\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cx.x.y\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cr.rr.x.y\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$su.rr\"/>"'
             - 'after step 1 (reload): no error at "$sec2.ss[3].rq"'
-            - 'after step 1 (reload): no error at "$cx.x.y"'
-            - 'after step 1 (reload): no error at "$cr.rr.x.y"'
             - 'after step 1 (reload): no error at "$cl.rl"'
-            - 'after step 1 (reload): no error at "$su.rr"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$s[3].r\"/>"'
             - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cx.x.y\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cr.rr.x.y\"/>"'
             - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$su.rr\"/>"'
 ```
 
 ```yaml case
@@ -6745,15 +6685,6 @@ expect:
         - { level: error, marks: $g.x, quotes: ["$g.x", "`s`"], code: doenet-e0094 }
         - { level: error, marks: $g.y, quotes: ["$g.y", "`s`"], code: doenet-e0093 }
         - { level: error, marks: $h.x, quotes: ["$h.x", "`s2`"], code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3893, #3015"
-        reason: "an extend of a <select> is refused (cells-banned), $s in a group is refused, and names after the groups are unknown"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$h.x"'
-            - 'after the load: unexpected error cells-unsupported at "$s"'
-            - 'after the load: unexpected error cells-unknown-prop at "$h.x"'
 ```
 
 ```yaml case
@@ -6956,12 +6887,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4584"
-        reason: "an index after a one-pick select is cells-unsupported"
+        reason: "an index after a one-pick select is the missing value, not the entry of what it picks"
         fails:
             - 'after the load: shows'
-            - "after the load: unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
             - 'after step 1 (load): shows'
-            - "after step 1 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
 ```
 
 ```yaml case
@@ -7058,32 +6987,6 @@ expectedFailures:
             - 'after step 7 (load): no error at "$s[4].n"'
             - 'after step 8 (load): p shows'
             - 'after step 8 (load): no error at "$g[5]"'
-    cells:
-        ref: "#4584, #4728"
-        reason: "an index after a one-pick select gives the whole list, a blank, or an error (cells-uncopyable-type, or e0095 where the options hold lists or a setup), and one after a conditional is e0095"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeatForSequence>'
-            - 'after the load: unexpected error cells-uncopyable-type at "$s[3]": cannot copy a <repeatForSequence>'
-            - "after step 1 (load): p shows"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - 'after step 3 (load): unexpected error cells-uncopyable-type at "$s[1]": cannot copy a <repeat>'
-            - 'after step 3 (load): unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeat>'
-            - 'after step 5 (load): no error at "$s[3]" quoting ["$s[3]","<repeat>","2 iterations"]'
-            - 'after step 5 (load): unexpected error cells-uncopyable-type at "$s[3]": cannot copy a <repeat>'
-            - "after step 6 (load): p shows"
-            - "after step 7 (load): p shows"
-            - "after step 8 (load): p shows"
-            - "after step 9 (load): p shows"
-            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[2]"'
-            - 'after step 6 (load): unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 6 (load): unexpected error doenet-e0095 at "$s[2]"'
-            - 'after step 7 (load): unexpected error doenet-e0095 at "$s[2]"'
-            - 'after step 8 (load): unexpected error doenet-e0095 at "$g[2]"'
-            - 'after step 9 (load): unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 9 (load): unexpected error doenet-e0095 at "$s[2]"'
 ```
 
 ---

@@ -3250,12 +3250,10 @@ expectedFailures:
             - 'after step 3 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'after step 3 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
     cells:
-        ref: "#2989, #4098"
-        reason: "a point entry of a list over a value of its own pieces takes no write (w0223), and a point read in a math newValue is cells-bad-math"
+        ref: "#4098"
+        reason: "a point read in a math newValue is cells-bad-math"
         fails:
-            - "after step 2 (click): v shows"
             - "after step 3 (click): v shows"
-            - 'unexpected info doenet-w0223 at "<updateValue name=\"u5\" target=\"$pl[2].coords\" newValue=\"(5,6,7)\"/>"'
             - 'unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
 ```
 
@@ -3798,7 +3796,6 @@ expectedFailures:
             - 'after step 1 (click): no error at "<updateValue name=\"ur\"'
             - 'after step 1 (click): no error at "<updateValue name=\"urs\"'
             - "after the load: shows"
-            - 'after the load: btn shows "⟦⟧", expected "⟦⟧ ⟦⟧ ⟦⟧"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"ur\" target=\"$r\" newValue=\"7\"/>"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"urs\" target=\"$rs\" newValue=\"7\"/>"'
             - "after step 1 (click): shows"
@@ -3808,6 +3805,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "$g"'
             - 'after step 1 (click): unexpected error cells-action-never-acts at "<updateValue name=\"uv\" target=\"$g\" newValue=\"7\"/>"'
             - 'after step 1 (click): unexpected warning doenet-w0203 at "$g"'
+            - "after the load: btn shows"
 ```
 
 ```yaml case

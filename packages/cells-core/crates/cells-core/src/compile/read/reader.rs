@@ -57,6 +57,10 @@ pub(in crate::compile) struct Arenas {
     /// planned as naming nothing, its error reported already
     /// ([`Boxes::naming_nothing`](crate::compile::ir::boxes::Boxes)).
     pub(in crate::compile) naming_nothing: crate::fx::HashSet<NodeId>,
+    /// The collects read as as many points as their source gathers
+    /// ([`GatheredCount`](crate::compile::ir::GatheredCount)), for the
+    /// check to compare with what it stamps.
+    pub(in crate::compile) gathered_counts: Vec<crate::compile::ir::GatheredCount>,
     /// The expression arena: cell leaves hold plan ids.
     pub(in crate::compile) arena: Arena<RefId>,
     /// The names a `<label for>` written apart from its input names,
@@ -394,6 +398,25 @@ impl Arenas {
             display: RefDisplay::Written,
             node,
         })
+    }
+
+    /// Reference `p` to a component's `hide` (`$n.hide`) as 1 or 0, where a
+    /// number or a condition counts it: a `hide` not given is false, not
+    /// the missing value its cell holds. None for any other reference.
+    pub(in crate::compile) fn own_hide_as_number(&mut self, p: RefId) -> Option<RefId> {
+        let mut plan = self.refs[p.index()].clone();
+        let prop = plan.prop?;
+        if plan.then.is_some()
+            || !plan.entries.is_empty()
+            || RefProp::named(prop.of, "hide")? != prop
+        {
+            return None;
+        }
+        plan.prop = Some(RefProp::named(
+            prop.of,
+            crate::components::derived::OWN_HIDE,
+        )?);
+        Some(self.push_ref(plan))
     }
 
     /// Plan `p`, to change: a prop named on it after it was planned.

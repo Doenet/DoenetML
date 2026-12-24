@@ -3,9 +3,10 @@
 // DoenetViewer's pane in place of a stopped document, which the spec rules
 // out: a cycle is an error (e0005) at a component on it, and the rest renders
 // (DIAGNOSTICS, `docs/principles/diagnostics.md`; the JS core's stop is its
-// known violation #3071). So that case checks what the spec says, as a known
-// failure: the cells core shows n as NaN with no error. The control case is
-// as it was.
+// known violation #3071). So that case checks for that error, and is marked an
+// accepted divergence: by NAMES-1.7 the cells core finds no cycle in it, as
+// n's `hide` isn't made from n's content, and shows n as 0 (#4793). The
+// control case is as it was.
 //
 // E2E for what a reader sees when something they do creates a circular
 // dependency in a document that loaded fine (#2137).
@@ -48,8 +49,8 @@ describe(
         }
 
         knownFailure(
-            "#2934",
-            "a cycle made by an update gives no e0005, and n shows NaN (the cells core, CORE-REQUESTS row 215; DIAGNOSTICS: a cycle is e0005 at a component on it, and the rest renders)",
+            "#4793",
+            "an accepted divergence: by NAMES-1.7 a property reads what it is made from, so `$n.hide` in n's content is no cycle, and n shows 0 (CORE-REQUESTS row 215)",
             "a cycle an action makes is an error at it, and the rest still works",
             () => {
                 renderDoenetML(`

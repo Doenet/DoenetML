@@ -164,6 +164,12 @@ pub(in crate::build) struct Builder<'c> {
     /// Slots defining a cell that is not a number, with its type. A cell's
     /// type is its defining slot's, so an alias never changes it.
     pub(in crate::build) typed_slots: Vec<(SlotId, ValueType)>,
+    /// The slots of given numbers written as exact ones, `1/2`, each with
+    /// the text its math is read from (ADR 0141).
+    pub(in crate::build) exact_texts: Vec<(SlotId, StrId)>,
+    /// The value slots of written `<number>`s, where a coordinate is
+    /// written as an exact number (`SymState::decimal`).
+    pub(in crate::build) decimal_slots: Vec<SlotId>,
     pub(in crate::build) components: ComponentTable,
     pub(in crate::build) slot_base: Vec<SlotId>,
     /// Per component, its elided ports, a bit each (ADR 0123): port `pi`
@@ -226,6 +232,12 @@ pub(in crate::build) struct Builder<'c> {
     /// By a reactive choice standing for the one component each case
     /// shows (CHOICES-1.5), the stand-in made for it.
     pub(in crate::build) shown_stand_ins: HashMap<CompIdx, CompIdx>,
+    /// Per scope of a body shown again (a pick, a case, an iteration of an
+    /// extend, ADR 0140): the element it is of and the reference to the one
+    /// shown. What is drawn in it is drawn there ([`Builder::draw_site`]).
+    pub(in crate::build) shown: HashMap<ScopeId, (TemplateId, ElemId, RefId)>,
+    /// Which pick, from 1, each pick scope of a select is.
+    pub(in crate::build) pick_ordinal: HashMap<ScopeId, u32>,
     pub(in crate::build) missing: Option<SlotId>,
     /// The slots of the operators derived props are, made where a
     /// reference is resolved, by what they hold (ADR 0127).
@@ -309,6 +321,12 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) sym_templates: Vec<Tree<SlotId>>,
     /// Slots defining a cell that is not a number, with its type.
     pub(in crate::build) typed_slots: Vec<(SlotId, ValueType)>,
+    /// The slots of given numbers written as exact ones, `1/2`, each with
+    /// the text its math is read from (ADR 0141).
+    pub(in crate::build) exact_texts: Vec<(SlotId, StrId)>,
+    /// The value slots of written `<number>`s, where a coordinate is
+    /// written as an exact number (`SymState::decimal`).
+    pub(in crate::build) decimal_slots: Vec<SlotId>,
     pub(in crate::build) components: ComponentTable,
     pub(in crate::build) slot_base: Vec<SlotId>,
     /// Per component, its elided ports, a bit each (ADR 0123): port `pi`
@@ -386,13 +404,44 @@ impl<'c> Builder<'c> {
     pub(in crate::build) fn stage(mut self) -> std::result::Result<Expanded<'c>, Failure> {
         let staged = (|| {
             crate::trace::span("expand").run(|| self.expand_all())?;
-            crate::trace::span("resolve").run(|| self.resolve_all())
+            crate::trace::span("resolve").run(|| self.resolve_all())?;
+            self.keep_numbers_decimal();
+            Ok(())
         })();
         staged.map_err(|error| Failure {
             error,
             node: self.failed_node,
         })?;
         Ok(self.finish())
+    }
+
+    /// Where a coordinate is written as an exact number (`1/2`, ADR 0141),
+    /// give each written `<number>` a value cell of its own, a copy of what
+    /// it aliases, for the exact number to stop at: `<number>$P.x</number>`
+    /// is 0.5, and so is a math that reads it, as on the current core.
+    fn keep_numbers_decimal(&mut self) {
+        if self.exact_texts.is_empty() {
+            return;
+        }
+        for c in CompIdx::below(self.components.component_type.len()) {
+            let Some(crate::components::TextKind::Number(pi)) =
+                self.components.component_type[c.index()].text_kind()
+            else {
+                continue;
+            };
+            if self.components.dast_node[c.index()] == NodeId::NONE {
+                continue;
+            }
+            let s = self.slot(c, pi);
+            if let BuiltSource::Alias(of) = self.sources[s.index()] {
+                let whole = self.components.referent(c).is_some();
+                if whole {
+                    continue;
+                }
+                self.sources[s.index()] = self.op_source(OpSpec::Copy, &[of]);
+            }
+            self.decimal_slots.push(s);
+        }
     }
 
     /// What expand made, for the stages after it; its working state is
@@ -405,6 +454,8 @@ impl<'c> Builder<'c> {
             engine,
             sym_templates,
             typed_slots,
+            exact_texts,
+            decimal_slots,
             components,
             slot_base,
             elided_ports,
@@ -439,6 +490,8 @@ impl<'c> Builder<'c> {
             engine,
             sym_templates,
             typed_slots,
+            exact_texts,
+            decimal_slots,
             components,
             slot_base,
             elided_ports,
@@ -686,6 +739,8 @@ impl<'c> Builder<'c> {
             math_constants: constants,
             sym_templates: Vec::new(),
             typed_slots: Vec::new(),
+            exact_texts: Vec::new(),
+            decimal_slots: Vec::new(),
             components: ComponentTable {
                 component_type: Vec::with_capacity(guess),
                 name: Vec::with_capacity(guess),
@@ -734,6 +789,8 @@ impl<'c> Builder<'c> {
             coord_maths: HashMap::default(),
             stand_ins: HashMap::default(),
             shown_stand_ins: HashMap::default(),
+            shown: HashMap::default(),
+            pick_ordinal: HashMap::default(),
             missing: None,
             derived: HashMap::default(),
             style_texts: Vec::new(),
@@ -1185,6 +1242,7 @@ impl<'c> Builder<'c> {
                             self.scope_repeat.resize(s.index() + 1, CompIdx::NONE);
                         }
                         self.scope_repeat[s.index()] = comp;
+                        self.shown_again((t, ElemId::from_index(e)), s);
                         self.enter_scope(s, template);
                         let mut these = self.expand(template, s, comp)?;
                         kids.append(&mut these);
@@ -1953,8 +2011,16 @@ impl<'c> Builder<'c> {
                 // What a select picks, shown by a bare reference to the
                 // select, is hidden with the select too (INHERITANCE-2.4,
                 // #3897).
+                // An entry of it (`$s[1]`) is a part of it, shown.
+                let node = self.compiled.plans.refs[plan.index()].node;
                 let picked_from = match &target {
-                    Resolved::Iter(c, _) if self.comp_choice.contains_key(c) => Some(*c),
+                    Resolved::Iter(c, _)
+                        if self.comp_choice.contains_key(c)
+                            && (node == NodeId::NONE
+                                || !self.compiled.dast.macro_ends_in_index(node)) =>
+                    {
+                        Some(*c)
+                    }
                     _ => None,
                 };
                 let referent = self.single_component(target, plan)?;
@@ -2609,13 +2675,23 @@ impl<'c> Builder<'c> {
                 self.note_response_copy(comp, owner, rp.sel);
             }
         }
-        // A copy of a type with a list was made whole by `place_list_copy`.
+        // A copy of a type with a list was made whole by `place_list_copy`:
+        // only the settings of its own are left.
         if extend.is_some()
             && self.compiled.plans.templates[inst.template.index()]
                 .plan(inst.elem)
                 .list
                 == ListLen::AsReferent
         {
+            let c = self.compiled.plans;
+            let plan = c.templates[inst.template.index()].plan(inst.elem);
+            for pi in crate::compile::ir::own_settings(component_type, plan) {
+                if pi < self.slots().n_public(comp) {
+                    let source = self.plan_source(&plan.props[pi], inst, pi)?;
+                    let s = self.slot(comp, pi);
+                    self.set_source(s, source);
+                }
+            }
             return Ok(());
         }
         let n_props = self.compiled.plans.templates[inst.template.index()]
@@ -2685,7 +2761,12 @@ impl<'c> Builder<'c> {
         Ok(match plan {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
-                Leaf::Given(v) => BuiltSource::Given(*v),
+                Leaf::Given(v, exact) => {
+                    if *exact != StrId::NONE {
+                        self.exact_texts.push((s, *exact));
+                    }
+                    BuiltSource::Given(*v)
+                }
                 Leaf::GivenText(id) => {
                     BuiltSource::Given(crate::compile::ir::given_text_value(*id))
                 }
@@ -2702,14 +2783,11 @@ impl<'c> Builder<'c> {
                 // What the document's variant picks, when it decides them
                 // (ADR 0085).
                 Leaf::Scope(ScopeConst::Draw) => {
-                    match self.forced_draw(inst.scope, inst.template, inst.elem) {
+                    let (scope, t, e) = self.draw_site(inst.scope, inst.template, inst.elem)?;
+                    match self.forced_draw(scope, t, e) {
                         Some(v) => BuiltSource::Const(v),
                         None => {
-                            let h = choice::splitmix(self.seeded_stream(
-                                inst.scope,
-                                inst.template,
-                                inst.elem,
-                            ));
+                            let h = choice::splitmix(self.seeded_stream(scope, t, e));
                             BuiltSource::Const((h >> 11) as f64 / (1u64 << 53) as f64)
                         }
                     }
@@ -2820,7 +2898,8 @@ impl<'c> Builder<'c> {
                                 BuiltSource::Const(crate::program::MISSING)
                             }
                             Some(Ok(BuiltSource::Const(h))) if !h.is_nan() => {
-                                BuiltSource::Const(crate::program::symbolic(h as u32))
+                                let h = self.engine.simplify(crate::sym::Handle::new(h as u32));
+                                BuiltSource::Const(crate::program::symbolic(h.get()))
                             }
                             _ => BuiltSource::Const(f64::NAN),
                         }

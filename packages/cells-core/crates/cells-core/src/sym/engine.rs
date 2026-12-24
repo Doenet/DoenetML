@@ -163,6 +163,55 @@ pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
     }
 }
 
+/// What [`Engine::instantiate`] puts for [`crate::program::WHOLE`], until
+/// [`join_whole`] takes it out: no name an author can write.
+const NO_COORDINATE: &str = "\u{0}no coordinate";
+
+/// Makes each tuple in `e` whose second entry is [`NO_COORDINATE`], a
+/// point written as one math that is no point (#4070), its first entry;
+/// that entry read anywhere else is the blank.
+fn join_whole(e: &mut Expr) {
+    let none = |e: &Expr| *e == Expr::sym(NO_COORDINATE);
+    if none(e) {
+        *e = Expr::Blank;
+        return;
+    }
+    match e {
+        Expr::Seq(_, xs) if xs.get(1).is_some_and(none) => {
+            let mut first = xs.swap_remove(0);
+            join_whole(&mut first);
+            *e = first;
+        }
+        Expr::Add(xs)
+        | Expr::Mul(xs)
+        | Expr::Seq(_, xs)
+        | Expr::And(xs)
+        | Expr::Or(xs)
+        | Expr::Union(xs)
+        | Expr::Intersect(xs) => xs.iter_mut().for_each(join_whole),
+        Expr::Apply(f, xs) => {
+            join_whole(f);
+            xs.iter_mut().for_each(join_whole);
+        }
+        Expr::Div(a, b) | Expr::Pow(a, b) | Expr::Index(a, b) => {
+            join_whole(a);
+            join_whole(b);
+        }
+        Expr::Neg(x) | Expr::Not(x) | Expr::Prime(x) => join_whole(x),
+        // Rarer nodes: the entry, wherever it is in them, is the blank.
+        _ if e.children().into_iter().any(holds_none) => {
+            let blank = HashMap::from([(NO_COORDINATE.to_string(), Expr::Blank)]);
+            *e = me::substitute(e, &blank);
+        }
+        _ => {}
+    }
+}
+
+/// Whether `e` holds [`NO_COORDINATE`].
+fn holds_none(e: &Expr) -> bool {
+    *e == Expr::sym(NO_COORDINATE) || e.children().into_iter().any(holds_none)
+}
+
 impl Engine {
     /// An engine holding no expression. Sets the math crate's limits for
     /// this thread to the core's ([`limits`]): the crate reads them from a
@@ -640,8 +689,15 @@ impl Engine {
             return template;
         }
         let mut subs = HashMap::with_capacity(leaves.len());
+        let mut whole = false;
         for &(cell, math) in leaves.iter() {
             let v = cells[cell as usize];
+            // A point that is one math (#4070) goes in as that math.
+            if !math && v.to_bits() == crate::program::WHOLE.to_bits() {
+                whole = true;
+                subs.insert(leaf_name(cell, math), Expr::sym(NO_COORDINATE));
+                continue;
+            }
             // A missing value, and a math leaf with no expression (a blank
             // input), take part as the blank (VALUES-2.3, ADR 0046).
             let e = if crate::program::is_missing(v) || (math && v.is_nan()) {
@@ -656,7 +712,10 @@ impl Engine {
             };
             subs.insert(leaf_name(cell, math), e);
         }
-        let e = me::substitute(&self.exprs[template.index()], &subs);
+        let mut e = me::substitute(&self.exprs[template.index()], &subs);
+        if whole {
+            join_whole(&mut e);
+        }
         self.push(e)
     }
 
@@ -1552,6 +1611,24 @@ impl Engine {
             }
         }
         self.exprs.get(h.index()).is_some_and(exact)
+    }
+
+    /// The exact number `text` writes, simplified as the current core
+    /// simplifies a coordinate (`2/4` is 1/2, `sqrt(2)/2` stays): none for
+    /// text with a decimal in it, or that is no finite number (ADR 0141).
+    pub fn exact_of_text(&mut self, text: &str) -> Option<Handle> {
+        fn decimal(e: &Expr) -> bool {
+            matches!(
+                e,
+                Expr::Num(Number::Float(_) | Number::Rat(_, _, me::num::Spelling::Decimal))
+            ) || e.children().into_iter().any(decimal)
+        }
+        let e = me::simplify(&self.convert_text(text).ok()?);
+        if decimal(&e) || matches!(e, Expr::Blank) {
+            return None;
+        }
+        let h = self.push(e);
+        self.evaluate(h, None).is_finite().then_some(h)
     }
 
     /// Whether `h`, as parsed, is a decimal literal (`2.5`): a rational

@@ -151,14 +151,6 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] [19 / 1], [29 / 2] 29" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "the item read through an iteration of the repeat ($r[2].d) is not the iteration it stands for, but a blank (NaN)"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
 ```
 
 ```yaml case

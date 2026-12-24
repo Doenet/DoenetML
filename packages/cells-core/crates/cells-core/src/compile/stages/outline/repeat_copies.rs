@@ -347,10 +347,28 @@ impl Outlining<'_> {
                     .ok_or_else(not_a_repeat)?;
                 Reader::new(d, &self.settled)
                     .plan_ref_naming(&mut self.ar, t, name_scope, m)
-                    .map_err(|_| not_a_repeat())?
+                    .map_err(|e| {
+                        // One that names nothing is an error at it
+                        // (DIAGNOSTICS-2.7).
+                        if crate::compile::read::is_names_nothing(&e) {
+                            Error::AtNode {
+                                mark: m,
+                                error: Box::new(e),
+                            }
+                        } else {
+                            not_a_repeat()
+                        }
+                    })?
             }
         };
         let plan = &self.ar.refs[p.index()];
+        // Its error was given at the reference.
+        if plan.names_nothing() {
+            let written = self.ar.ref_display(d, p).to_string();
+            self.ar.truncate_refs(planned);
+            self.outlined_mut(t).elems[e.index()].extend = None;
+            return Err(Error::BoxedReferent(written));
+        }
         let target = (plan.prop.is_none() && plan.entries.is_empty())
             .then(|| {
                 known
@@ -562,10 +580,10 @@ impl Outlining<'_> {
     /// the same DoenetML, extends its counterpart in the repeat's
     /// iteration `i`, so they are one: one state, the same draws, and a
     /// write to either is the repeat's. A `copy` makes new iterations and
-    /// is left as rebuilt. A component with a body of its own (a select,
-    /// a repeat) or in a template inside an iteration has no counterpart
-    /// reached this way and stays its own; planning refuses the repeat if
-    /// it holds state (`refuse_stateful_extends`).
+    /// is left as rebuilt. What a repeat or a choice in an iteration holds
+    /// is linked the same way (`link_body`), a select in one picking as its
+    /// counterpart does (`Builder::draw_site`); planning refuses the repeat
+    /// if state is left that is not linked (`refuse_stateful_extends`).
     fn link_rebuilt_iterations(
         &mut self,
         t: TemplateId,
@@ -585,81 +603,16 @@ impl Outlining<'_> {
             return;
         };
         let base = self.ar.refs[p.index()].clone();
-        if base.steps.iter().any(|s| match s {
-            Step::Iter(ix) | Step::Item(_, ix) => {
-                ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
-            }
-            _ => false,
-        }) {
+        if super::choice::dynamic_path(&base) {
             return;
         }
-        self.link_rows(&base, sub, ob, &[]);
-    }
-
-    /// [`Self::link_rebuilt_iterations`] for rebuilt template `sub`,
-    /// whose counterpart in the source is `ob`, reached from the source
-    /// repeat `base` names through the repeats `inner` of the source's
-    /// iterations, outermost first: each plain component extends its
-    /// counterpart, and a repeat in an iteration links its own iterations
-    /// the same way, one level down (references.md, an extend of a repeat
-    /// of points in a repeat).
-    fn link_rows(&mut self, base: &RefPlan, sub: TemplateId, ob: TemplateId, inner: &[ElemId]) {
-        let by_node: HashMap<NodeId, ElemId> = self
-            .outlined(ob)
-            .elems
-            .iter()
-            .enumerate()
-            .filter(|(_, x)| x.node != NodeId::NONE)
-            .map(|(i, x)| (x.node, ElemId::from_index(i)))
-            .collect();
-        let depth = inner.len() as u32 + 1;
-        for y in ElemId::below(self.outlined(sub).elems.len()) {
-            let node = self.outlined(sub).elems[y.index()].node;
-            let Some(&x) = by_node.get(&node) else {
-                continue;
-            };
-            match (
-                &self.outlined(sub).elems[y.index()].body,
-                &self.outlined(ob).elems[x.index()].body,
-            ) {
-                (Body::Plain, Body::Plain) => {}
-                // A repeat in an iteration: its iterations linked to its
-                // counterpart's in the source's iteration of the same
-                // position.
-                (&Body::Repeat { template: ys }, &Body::Repeat { template: xs }) => {
-                    let mut deeper = inner.to_vec();
-                    deeper.push(x);
-                    self.link_rows(base, ys, xs, &deeper);
-                    continue;
-                }
-                // One with a body of its own (a select's picks) is not
-                // reached by an alias of its ports: it stays its own,
-                // refused if it draws (decision 3).
-                _ => continue,
-            }
-            let mut steps: Vec<Step> = base.steps.iter().map(|s| s.shifted(depth)).collect();
-            for (i, &r) in inner.iter().enumerate() {
-                steps.push(Step::Iter(IndexPlan {
-                    terms: vec![IndexTerm::Iter(depth - 1 - i as u32)],
-                }));
-                steps.push(Step::Elem(r));
-            }
-            steps.push(Step::Iter(IndexPlan {
-                terms: vec![IndexTerm::Iter(0)],
-            }));
-            steps.push(Step::Elem(x));
-            let link = self.ar.push_ref(RefPlan::made(
-                base.hops + depth,
-                steps,
-                None,
-                RefDisplay::Spelled("(the repeat's iteration)".into()),
-            ));
-            let row = &mut self.outlined_mut(sub).elems[y.index()];
-            row.extend = Some(link);
-            row.cloned = true;
-            row.copy = CopyKind::Extend;
-            self.work.clones.linked.insert((sub, y), (ob, x));
-            crate::compile::read::record_read(&mut self.work.reads, sub, y, link);
-        }
+        // From an iteration, the source's iteration of the same position.
+        let mut at = base.clone();
+        at.hops += 1;
+        at.steps = base.steps.iter().map(|s| s.shifted(1)).collect();
+        at.steps.push(Step::Iter(IndexPlan {
+            terms: vec![IndexTerm::Iter(0)],
+        }));
+        self.link_body(&at, sub, ob, "(the repeat's iteration)");
     }
 }

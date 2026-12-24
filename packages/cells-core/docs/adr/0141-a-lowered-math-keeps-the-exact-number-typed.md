@@ -136,3 +136,32 @@ other branch), not lowered numbers. The same exact carry applies:
   shows the fraction typed.
 
 A drag still writes a decimal: its request carries no exact form.
+
+## Amendment (2026-12-24): a written coordinate is exact (#2987)
+
+The current core keeps a coordinate as the math it is written as,
+simplified: a point at `(1/2, 2)` shows `\frac{1}{2}`, and what is worked
+out from it by arithmetic (a line's slope, a vector's displacement) is
+exact too. The map now also starts from what is written.
+
+- A coordinate given as a number that is worked out from numbers with no
+  decimal (`1/2`, `pi/2`) keeps its text on its given leaf
+  (`Leaf::Given`'s second field), whether it stands in a tuple, or in `x`,
+  `y`, `z` or `xs`. The build reads the text once, simplifies it and puts it
+  in the map beside the number. `0.5` and `1.5/2` stay decimals.
+- The map is in `SymState::exact`, so each step carries it as it runs
+  (`Program::carry_exact`), a build's folded run included, rather than in a
+  pass after the tick. With an empty map nothing is carried.
+- Where a step makes math out of numbers (a template, a tuple, a list, a
+  text of math), an exact input stands in it as its math, for that step
+  alone (`SymKind::makes_math_of_numbers`).
+- A `<number>` is a number alone: the map stops at its value
+  (`SymState::decimal`), so `<math>$n</math>`, with `n` a `<number>` of a
+  coordinate, is `0.5`.
+- A circle's center and radius, a segment's midpoint and length, and a line
+  segment's slope are decimals, as on the current core.
+- A drag or any other write of a coordinate drops its exact number, and a
+  saved coordinate comes back as it was saved.
+- Not done: a line's `equation` of exact points still has decimal
+  coefficients (`2.5 y`), where the current core has `\frac{5 y}{2}`; and a
+  coordinate `e` is shown as a decimal.

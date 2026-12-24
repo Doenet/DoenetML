@@ -3,7 +3,8 @@
 //! another shape (as written, or as a clone in a copied container), is
 //! settled once every name is in the table, by what the reference names:
 //! a repeat-like element whose iterations each hold one point (a repeat,
-//! a list over a math value's points, another shape settled so) makes it
+//! a list over a math value's points, another shape settled so) or a
+//! collect of points whose count its source does not say makes it
 //! a repeat-like type of its own, its count the source's and its item a
 //! point per iteration; anything else leaves it the static shape it is.
 
@@ -122,6 +123,16 @@ impl Outlining<'_> {
             }
             let ty = self.outlined(t).elems[e.index()].component_type;
             let item = ty.over_iterations()?.def().item?.ty;
+            // A collect of points whose count a repeat, a choice or an
+            // action decides (#3847): a point per component gathered. One
+            // counted by its source leaves the static shape, which reads
+            // each (`SourceReader::collect_points`).
+            if let Body::Collect { component_type } = self.outlined(st).elems[se.index()].body {
+                let rd = Reader::new(self.dast, &self.settled);
+                return (component_type == item
+                    && rd.gathered_count(&mut self.ar, st, se).is_none())
+                .then_some(p);
+            }
             self.rd().point_per_iteration(st, se, item).map(|_| p)
         });
         let Some(p) = over else {

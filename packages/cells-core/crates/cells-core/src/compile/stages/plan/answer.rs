@@ -438,6 +438,8 @@ impl<'a> Planning<'a> {
             responses.push((key, r));
         }
         let mut made_input = false;
+        // Whether its own response is a list input's.
+        let mut own_list = false;
         // Content beside a `forAnswer` input, with a `<considerAsResponses>`
         // and no input added, is compared with no input (ANSWERS-1.3).
         let mut response = match (needs_input, response_attr, inputs.as_slice()) {
@@ -465,7 +467,13 @@ impl<'a> Planning<'a> {
                         "an <answer> comparing a <booleanInput>: <answer type=\"boolean\">".into(),
                     ));
                 };
-                Source::alias(Arg::Elem(*mi, Port::table(expr)))
+                let live = Arg::Elem(*mi, Port::table(expr));
+                own_list = self.is_list_input(t, *mi);
+                if own_list {
+                    empty_list_if_missing(live)
+                } else {
+                    Source::alias(live)
+                }
             }
             (true, None, []) => {
                 made_input = true;
@@ -539,7 +547,7 @@ impl<'a> Planning<'a> {
                         Source::computed(OpSpec::Sym(eq), vec![ports.submitted, ports.correct])
                     },
                     weight,
-                    kind: Kind::Math,
+                    kind: Kind::Math { list: own_list },
                     entered_by: Vec::new(),
                     own: true,
                 },
@@ -609,6 +617,7 @@ impl<'a> Planning<'a> {
         {
             response = Source::alias(Arg::Elem(r, response::Props::PORTS.response));
             submitted = Source::alias(Arg::Elem(r, response::Props::PORTS.submitted));
+            own_list = self.list_responses.contains(&(t, r));
         } else if !needs_input
             && responses.is_empty()
             && !records_values
@@ -616,7 +625,13 @@ impl<'a> Planning<'a> {
             && let Some(ResponseKind::Math(expr)) =
                 self.rd.owned_row(t, e, *mi).component_type.response()
         {
-            response = Source::alias(Arg::Elem(*mi, Port::table(expr)));
+            let live = Arg::Elem(*mi, Port::table(expr));
+            own_list = self.is_list_input(t, *mi);
+            response = if own_list {
+                empty_list_if_missing(live)
+            } else {
+                Source::alias(live)
+            };
             own_input = true;
         }
         let one_input = made_input || inputs.len() == 1;
@@ -631,7 +646,7 @@ impl<'a> Planning<'a> {
                 submitted,
                 credit: Source::own(best),
                 weight,
-                kind: Kind::Math,
+                kind: Kind::Math { list: own_list },
                 // A recorded value is never blank: something was entered.
                 entered_by: if records_values {
                     Vec::new()
@@ -957,7 +972,7 @@ impl<'a> Planning<'a> {
             ))
         } else {
             match max {
-                Some(Source::Leaf(Leaf::Given(v))) if self.host.max_num_attempts.is_some() => {
+                Some(Source::Leaf(Leaf::Given(v, _))) if self.host.max_num_attempts.is_some() => {
                     let id = GivenId::Attr(Attr::declared("maxNumAttempts", u8::MAX), 0);
                     Some(Source::own(wiring.hidden_wire(Wire::given(id, v))))
                 }
@@ -980,15 +995,7 @@ impl<'a> Planning<'a> {
         // live ones, and the submitted ones once it was submitted, else the
         // empty text, as the current core's empty list shows.
         let listed = {
-            let made: Vec<ElemId> = self
-                .rd
-                .elem_children(t, e)
-                .into_iter()
-                .filter(|&k| {
-                    let row = self.rd.owned_row(t, e, k);
-                    row.written() == NodeId::NONE && row.component_type.plays(Role::Response)
-                })
-                .collect();
+            let made = self.rd.responses_in_order(t, e);
             if made.len() > 1 && made.len() < crate::limits::MAX_VEC_IN {
                 let mut ports = |port: Port| -> Vec<Port> {
                     made.iter()
@@ -1095,11 +1102,7 @@ impl<'a> Planning<'a> {
         self.rd.dast.attr(el, "displayDigitsForResponses");
         let credit = if hand { Source::constant(0.0) } else { credit };
         let responded = match kind {
-            Kind::Math => {
-                let finite =
-                    wiring.hidden(Source::computed(OpSpec::IsFinite, vec![ports.submitted]));
-                Source::computed_k(OpSpec::NanTo, finite, 0.0)
-            }
+            Kind::Math { list } => math_entered(wiring, ports.submitted, list),
             Kind::Text => {
                 let empty = self.ar.intern_literal(d, "");
                 let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
@@ -1160,7 +1163,12 @@ impl<'a> Planning<'a> {
                         // Never submitted: blank too.
                         wiring.hidden(Source::computed(OpSpec::Min, vec![not_blank, ever]))
                     }
-                    _ => response_entered(wiring, r, kind, ever),
+                    _ => response_entered(
+                        wiring,
+                        r,
+                        (kind, self.list_responses.contains(&(t, r))),
+                        ever,
+                    ),
                 };
                 entered = Some(match entered {
                     None => one,
@@ -1258,6 +1266,7 @@ impl<'a> Planning<'a> {
             numFeedbacks: feedbacks.count,
             feedback: feedbacks.first,
             feedbacks: feedbacks.all,
+            feedbackEntries: feedbacks.entries,
             showCorrectness: correctness.show,
             colorCorrectness: correctness.color,
             colorCorrectnessWritten: correctness.color_written,
@@ -1325,6 +1334,7 @@ impl<'a> Planning<'a> {
             count: Source::constant(0.0),
             first: Source::Leaf(Leaf::GivenText(Some(empty))),
             all: Source::Leaf(Leaf::GivenText(Some(empty))),
+            entries: Source::absent(),
         };
         let children = self.rd.elem_children(t, e);
         if let Some(&ci) = children.iter().find(|&&k| {
@@ -1337,6 +1347,7 @@ impl<'a> Planning<'a> {
                 count: Source::alias(Arg::Elem(ci, at.numFeedbacks)),
                 first: Source::Leaf(Leaf::GivenText(Some(empty))),
                 all: Source::alias(Arg::Elem(ci, at.feedbacks)),
+                entries: Source::alias(Arg::Elem(ci, at.feedbackEntries)),
             };
         }
         let awards: Vec<ElemId> = children
@@ -1384,6 +1395,15 @@ impl<'a> Planning<'a> {
             .iter()
             .map(|&a| wiring.hidden(Source::alias(Arg::Elem(a, at.feedbacks))))
             .collect();
+        let entries = if crate::compile::reads_name("feedbacks") {
+            let each: Vec<Port> = awards
+                .iter()
+                .map(|&a| wiring.hidden(Source::alias(Arg::Elem(a, at.feedbackEntries))))
+                .collect();
+            Source::computed(crate::program::texts::entries_joined(each.len()), each)
+        } else {
+            Source::absent()
+        };
         AnswerFeedback {
             count: Source::own(total),
             first: Source::computed(
@@ -1393,6 +1413,7 @@ impl<'a> Planning<'a> {
                 branches,
             ),
             all: Source::computed(crate::program::texts::words_joined(each.len()), each),
+            entries,
         }
     }
 
@@ -1468,6 +1489,7 @@ impl<'a> Planning<'a> {
                 count: Source::constant(0.0),
                 first: Source::Leaf(Leaf::GivenText(Some(empty))),
                 all: Source::Leaf(Leaf::GivenText(Some(empty))),
+                entries: Source::absent(),
             };
         }
         let Some(first) = texts.first() else {
@@ -1476,6 +1498,7 @@ impl<'a> Planning<'a> {
                 count: Source::constant(0.0),
                 first: Source::constant(crate::program::MISSING),
                 all: Source::Leaf(Leaf::GivenText(Some(empty))),
+                entries: Source::absent(),
             };
         };
         let at = award::Props::PORTS;
@@ -1491,6 +1514,14 @@ impl<'a> Planning<'a> {
         let first = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(first))));
         let all = self.ar.intern_literal(d, &texts.join(" "));
         let all = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(all))));
+        let entries = if crate::compile::reads_name("feedbacks") {
+            let each = texts.join(crate::program::texts::Sep::Entries.as_str());
+            let each = self.ar.intern_literal(d, &each);
+            let each = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(each))));
+            Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, each])
+        } else {
+            Source::absent()
+        };
         AwardFeedback {
             text: text_source,
             count: Source::computed_k(OpSpec::Mul, shows, texts.len() as f64),
@@ -1499,6 +1530,7 @@ impl<'a> Planning<'a> {
                 vec![pick, missing, first],
             ),
             all: Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, all]),
+            entries,
         }
     }
 
@@ -1950,13 +1982,30 @@ impl<'a> Planning<'a> {
         among: Option<&[ElemId]>,
         wiring: &mut ElemWiring,
     ) -> Source {
-        let repeats: Vec<(ElemId, usize)> = self
+        let mut repeats: Vec<(ElemId, usize)> = self
             .rd
             .considered_repeats_of(t, e)
             .iter()
             .filter(|(x, _, refs)| !refs.is_empty() && among.is_none_or(|a| a.contains(x)))
             .map(|(x, _, refs)| (*x, refs.len()))
             .collect();
+        // Each input in a repeat written in it, one per iteration
+        // (ANSWERS-1.2), where all of its responses are counted.
+        if among.is_none() {
+            for x in self.rd.elem_children(t, e) {
+                let Body::Repeat { template } = self.rd.owned_row(t, e, x).body else {
+                    continue;
+                };
+                let per = self
+                    .rd
+                    .iteration_responses_of(t, e)
+                    .filter(|&(tb, _, _)| tb == template)
+                    .count();
+                if per > 0 && !repeats.iter().any(|&(k, _)| k == x) {
+                    repeats.push((x, per));
+                }
+            }
+        }
         let mut sum: Option<Port> = None;
         for (x, per) in repeats {
             let ty = self.rd.owned_row(t, e, x).component_type;
@@ -2667,6 +2716,7 @@ impl<'a> Planning<'a> {
                 numFeedbacks: feedback.count,
                 feedback: feedback.first,
                 feedbacks: feedback.all,
+                feedbackEntries: feedback.entries,
                 matchPartial: Source::absent(),
                 symbolicEquality: Source::absent(),
                 expandOnCompare: Source::absent(),
@@ -2695,7 +2745,9 @@ impl<'a> Planning<'a> {
             Formed {
                 response: Source::alias(Arg::Elem(ti, text_input::Props::PORTS.value)),
                 correct: Source::absent(),
-                submitted: Source::Leaf(Leaf::GivenText(None)),
+                // Nothing submitted yet: the missing value, shown blank
+                // (ANSWERS-1.2).
+                submitted: Source::Leaf(Leaf::missing_text()),
                 credit: Source::own(best),
                 weight,
                 kind: Kind::Text,
@@ -2910,6 +2962,7 @@ impl<'a> Planning<'a> {
                     numFeedbacks: feedback.count,
                     feedback: feedback.first,
                     feedbacks: feedback.all,
+                    feedbackEntries: feedback.entries,
                     matchPartial: Source::absent(),
                     symbolicEquality: Source::absent(),
                     expandOnCompare: Source::absent(),
@@ -2939,7 +2992,9 @@ impl<'a> Planning<'a> {
             Formed {
                 response: Source::alias(Arg::Elem(bi, value)),
                 correct: Source::absent(),
-                submitted: Source::given(NO_VALUE),
+                // Nothing submitted yet: the missing value, shown blank
+                // (ANSWERS-1.2), which a boolean made from it reads as false.
+                submitted: Source::given(crate::program::MISSING),
                 credit,
                 weight,
                 kind: Kind::Other,
@@ -3258,6 +3313,7 @@ impl<'a> Planning<'a> {
             numFeedbacks: feedback.count,
             feedback: feedback.first,
             feedbacks: feedback.all,
+            feedbackEntries: feedback.entries,
             matchPartial: Source::absent(),
             symbolicEquality: Source::absent(),
             expandOnCompare: Source::absent(),
@@ -3513,7 +3569,8 @@ impl<'a> Planning<'a> {
                         let row = self.rd.owned_row(t, answer_e, x);
                         row.written() == n
                             && row.component_type.structure_kind().is_none()
-                            && row.component_type.default_prop().is_some()
+                            && (row.component_type.default_prop().is_some()
+                                || row.component_type.shows_equation())
                     }) => {}
                 _ => return Err(refused()),
             }
@@ -3666,6 +3723,16 @@ impl<'a> Planning<'a> {
             self.plan_entry_response(t, r, items);
             return Ok(());
         }
+        // A line: its equation, as a math reads it (#4481).
+        let object = self.rd.object_read(&self.ar, t, p);
+        let p = match object.and_then(|(_, _, ty)| RefProp::named(ty, "equation")) {
+            Some(equation) => {
+                let mut plan = self.ar.refs[p.index()].clone();
+                plan.prop = Some(equation);
+                self.ar.push_ref(plan)
+            }
+            None => p,
+        };
         let at = response::Props::PORTS;
         // What a `<collect isResponse>` collects, read whole: the list of
         // their values (#3668).
@@ -3710,15 +3777,9 @@ impl<'a> Planning<'a> {
             Some(ValueKind::Math | ValueKind::Point | ValueKind::List) => {
                 let id = self.ar.arena.push(Expr::Cell(p));
                 self.ar.sym_text.insert(id, SymText::Leaf(p));
-                let list_input = list_input(
-                    "list",
-                    crate::components::inputs::math_input::list_attr_makes_a_list,
-                );
+                let list_input = self.names_list_input(t, p);
                 let response = if list_input {
-                    Source::op(
-                        OpSpec::Sym(SymKind::EmptyIfMissing { text: false }),
-                        vec![Arg::Ref(p, crate::compile::ir::Sel::Whole)],
-                    )
+                    empty_list_if_missing(Arg::Ref(p, crate::compile::ir::Sel::Whole))
                 } else {
                     Source::sym_expr(id, Post::None)
                 };
@@ -3881,7 +3942,16 @@ impl<'a> Planning<'a> {
             input_type,
             choice_text.unwrap_or(PropSel::At(PropAt::Position(response.prop()))),
         ));
-        let live = Source::reference(self.ar.push_ref(live));
+        // A `<mathInput list>` holding nothing: a list of none, not the
+        // blank, once submitted (ANSWERS-1.2, #3706).
+        let holds_list = math && self.names_list_input(t, p);
+        let q = self.ar.push_ref(live);
+        let live = if holds_list {
+            self.list_responses.insert((t, r));
+            empty_list_if_missing(Arg::Ref(q, crate::compile::ir::Sel::Whole))
+        } else {
+            Source::reference(q)
+        };
         let submitted_port = response::Props::PORTS.submitted;
         let (submitted, value) = if math {
             (
@@ -3920,6 +3990,33 @@ impl<'a> Planning<'a> {
         if matches!(response, ResponseKind::Boolean(_)) {
             plan.reads_as = Some(Role::BooleanValue.ty());
         }
+    }
+
+    /// Whether element `x` of template `t` is a `<mathInput list>`.
+    fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
+        self.rd.outlined_elem(t, x).is_ok_and(|el| {
+            crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type)
+                && el.node != NodeId::NONE
+                && self.rd.attr_on(el.node, "list")
+        })
+    }
+
+    /// Whether reference `p` of template `t` names a `<mathInput list>`
+    /// whole, through a case's interface the one in the case the name
+    /// finds.
+    fn names_list_input(&self, t: TemplateId, p: RefId) -> bool {
+        let r = &self.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return false;
+        }
+        let Ok((_, Some(last))) = self.rd.ref_target(&self.ar, t, p) else {
+            return false;
+        };
+        let at = match r.steps.last() {
+            Some(Step::Iface(cid, id)) => self.rd.iface_path_target(*cid, id),
+            _ => Some(last),
+        };
+        at.is_some_and(|(rt, x)| self.is_list_input(rt, x))
     }
 
     /// Plans answer `e`'s implicit input, which outlining made.
@@ -4601,6 +4698,8 @@ struct AnswerFeedback {
     first: Source,
     /// All of them, joined by spaces.
     all: Source,
+    /// The same, as an index takes one ([`Sep::Entries`](crate::program::texts::Sep::Entries)).
+    entries: Source,
 }
 
 struct AwardFeedback {
@@ -4612,6 +4711,8 @@ struct AwardFeedback {
     first: Source,
     /// Every one it shows, joined by a space, else the empty text.
     all: Source,
+    /// The same, as an index takes one ([`Sep::Entries`](crate::program::texts::Sep::Entries)).
+    entries: Source,
 }
 
 /// The current core's feedback definitions, under every document's own
@@ -4754,7 +4855,7 @@ fn best_award(wiring: &mut ElemWiring, awards: &[ElemId]) -> Port {
 fn response_entered(
     wiring: &mut ElemWiring,
     r: ElemId,
-    kind: Option<ResponseKind>,
+    (kind, list): (Option<ResponseKind>, bool),
     ever: Port,
 ) -> Port {
     let sub = wiring.hidden(Source::alias(Arg::Elem(
@@ -4763,8 +4864,8 @@ fn response_entered(
     )));
     match kind {
         Some(ResponseKind::Math(_)) | None => {
-            let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![sub]));
-            wiring.hidden(Source::computed_k(OpSpec::NanTo, finite, 0.0))
+            let entered = math_entered(wiring, sub, list);
+            wiring.hidden(entered)
         }
         Some(ResponseKind::Index(_)) => {
             let chosen =
@@ -4773,6 +4874,32 @@ fn response_entered(
         }
         Some(ResponseKind::Boolean(_) | ResponseKind::Text(_)) => ever,
     }
+}
+
+/// A list input's live response, `live` a list of none where it is missing
+/// (nothing entered): not the blank an unsubmitted response is
+/// (ANSWERS-1.2, #3706).
+fn empty_list_if_missing(live: Arg) -> Source {
+    Source::op(
+        OpSpec::Sym(SymKind::EmptyIfMissing { text: false }),
+        vec![live],
+    )
+}
+
+/// Whether the math submitted at `port` is something entered (ANSWERS-1.9):
+/// not missing, and a `list` input's with an entry.
+fn math_entered(wiring: &mut ElemWiring, port: Port, list: bool) -> Source {
+    let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![port]));
+    let entered = if list {
+        let count = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::ListCount),
+            vec![port],
+        ));
+        wiring.hidden(Source::computed(OpSpec::Min, vec![finite, count]))
+    } else {
+        finite
+    };
+    Source::computed_k(OpSpec::NanTo, entered, 0.0)
 }
 
 /// What an answer's form planned of it, beside what every form plans alike
@@ -4796,8 +4923,9 @@ struct Formed {
 /// What an answer's submitted response is, for whether it is blank.
 #[derive(Clone, Copy)]
 enum Kind {
-    /// An expression: blank while missing.
-    Math,
+    /// An expression: blank while missing, and a `list` input's while it
+    /// holds nothing.
+    Math { list: bool },
     /// A text: blank while all white space.
     Text,
     /// A choice: blank while none is selected.

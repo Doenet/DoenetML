@@ -82,6 +82,9 @@ struct Outlining<'a> {
     /// container copies they read through were made (`$g.s`, `g` a group
     /// made from a pick): tried again once they are (#3894).
     awaiting_choice_refs: Vec<(TemplateId, RefChildId)>,
+    /// The names registered for a choice shown again
+    /// (`register_shown_names`).
+    shown_names: HashSet<(TemplateId, ElemId, NameId)>,
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
@@ -249,6 +252,7 @@ impl<'a> Outlining<'a> {
             choice_own: None,
             choice_extend_target: None,
             awaiting_choice_refs: Vec::new(),
+            shown_names: HashSet::default(),
             repeat_items: Vec::new(),
             items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
@@ -394,6 +398,28 @@ impl<'a> Outlining<'a> {
         }
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
         crate::trace::span("read once").run(|| self.mark_superseded());
+        self.count_gathered();
+    }
+
+    /// How many each collect of points gathers, where its source says
+    /// ([`Settled::gathered`]), for those that read its points one by one.
+    fn count_gathered(&mut self) {
+        let points = crate::components::Role::ListPoint.ty();
+        for t in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(t);
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                if !matches!(
+                    self.outlined(t).elems[e.index()].body,
+                    Body::Collect { component_type } if component_type == points
+                ) {
+                    continue;
+                }
+                let rd = Reader::new(self.dast, &self.settled);
+                if let Some(n) = rd.gathered_count(&mut self.ar, t, e) {
+                    self.settled.gathered.insert((t, e), n);
+                }
+            }
+        }
     }
 
     /// Of each element's children of a type it uses only one of, the

@@ -4773,16 +4773,6 @@ steps:
       name: h2
       value: true
       expect: { shows: "[false] [true] [-3] a: dog a1: dog b: b1:" }
-expectedFailures:
-    cells:
-        ref: "#3871"
-        reason: "a tag made from a hidden conditional doesn't take its hide, and shows what the case shows"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (setBoolean): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 5 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -5031,12 +5021,6 @@ steps:
       name: h
       value: false
       expect: { shows: "[false] s1 s2 s1 s1 s1 s1 [s1] [s1] [] [s1] [s1] [s1] [w] [t] [s1]" }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "a <group> made from a select is refused (cells-uncopyable-type), an error box, so $x2.tin is unknown"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

@@ -326,7 +326,11 @@ impl<'c> Builder<'c> {
                     for _ in 0..*hops {
                         s = self.scopes[s].0;
                     }
-                    self.scopes[s].2 as i64
+                    // In a pick of a select, which pick it is.
+                    match self.pick_ordinal.get(&s) {
+                        Some(&j) => j as i64,
+                        None => self.scopes[s].2 as i64,
+                    }
                 }
                 IndexTerm::Cell(..) => unreachable!("a cell index is resolved as `Chosen`"),
             };
@@ -344,8 +348,19 @@ impl<'c> Builder<'c> {
             Resolved::Comp(c) => Ok(c),
             Resolved::Iter(repeat, s) => {
                 let comps = self.iteration_components(repeat, s);
-                if comps.len() == 1 {
-                    Ok(comps[0])
+                if let [one] = comps[..] {
+                    // A pick that is a group of one, beside options of its
+                    // component's type, stands for that component (#3668),
+                    // as the template graph has it.
+                    let mut one = one;
+                    if self.comp_choice.contains_key(&repeat) {
+                        while self.components.component_type[one.index()].stands_for_its_one()
+                            && let [held] = self.child_comps(one)[..]
+                        {
+                            one = held;
+                        }
+                    }
+                    Ok(one)
                 } else {
                     Err(Error::AmbiguousIteration(
                         self.compiled.ref_display(plan),
@@ -656,7 +671,7 @@ impl<'c> Builder<'c> {
     }
 
     /// `port_targets` before a text or LaTeX after the prop.
-    fn value_targets(
+    pub(in crate::build) fn value_targets(
         &mut self,
         target: Resolved,
         prop: Option<RefProp>,

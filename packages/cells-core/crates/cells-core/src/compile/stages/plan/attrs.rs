@@ -402,7 +402,7 @@ impl<'a> Planning<'a> {
                 // (#2987).
                 if matches!(
                     source,
-                    Source::Leaf(Leaf::Given(_) | Leaf::GivenText(_) | Leaf::GivenMath(_))
+                    Source::Leaf(Leaf::Given(_, _) | Leaf::GivenText(_) | Leaf::GivenMath(_))
                 ) {
                     self.planned
                         .given
@@ -436,6 +436,8 @@ impl<'a> Planning<'a> {
     /// list is read as it is. With `content`, the reference is what the
     /// element holds, which reads a text math reads as no number as NaN
     /// (VALUES-2.8, #4335); an extend reads it as missing (REFERENCES-1.1).
+    /// Math text of the imaginary unit (`i^2`) is evaluated by the engine:
+    /// its number where that is real, NaN where it is complex.
     pub(super) fn read_as_number(
         &self,
         t: TemplateId,
@@ -450,9 +452,6 @@ impl<'a> Planning<'a> {
             component_type.text_kind(),
             Some(TextKind::Number(v)) if v == pi
         );
-        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
-            return source;
-        };
         // A prop the type declares a number (an `<integer>`'s value before
         // it is rounded), though not the one it shows.
         let declared_number = component_type
@@ -460,6 +459,19 @@ impl<'a> Planning<'a> {
             .get(pi)
             .and_then(|def| component_type.prop_type(def.name))
             .is_some_and(PropType::is_number);
+        // `i` is the imaginary unit: `i^2` is a number, -1, which only the
+        // engine finds, as it does for `<math>i^2</math>`'s.
+        if let Source::Flow(Flow::Math(id)) = source
+            && (shows_number || declared_number)
+            && self.ar.arena.is_complex(id)
+        {
+            let held = Port::table(component_type.prop_defs().len() + hidden.len());
+            hidden.push(Source::sym_expr(id, crate::program::Post::None));
+            return Source::computed(OpSpec::Sym(crate::program::SymKind::Evaluate), vec![held]);
+        }
+        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
+            return source;
+        };
         let kind = self.rd.ref_value_kind(&self.ar, t, p);
         let held = Port::table(component_type.prop_defs().len() + hidden.len());
         match kind {
@@ -638,6 +650,12 @@ impl<'a> Planning<'a> {
             // math text of it.
             ChildValue::Reference(p) if self.rd.group_of_several(&self.ar, t, *p).is_some() => {
                 Source::math(self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)?)
+            }
+            // A boolean counted as 1 or 0: a `hide` not given is 0.
+            ChildValue::Reference(p)
+                if shows_number && let Some(p) = self.ar.own_hide_as_number(*p) =>
+            {
+                Source::reference(p)
             }
             // A list of no entries is the missing value where one value is
             // read (ADR 0041, decision 5; ADR 0046); an entry past a list's
@@ -885,7 +903,7 @@ pub(super) fn is_seeded_leaf(source: &Source) -> bool {
     matches!(
         source,
         Source::Leaf(
-            Leaf::Given(_)
+            Leaf::Given(_, _)
                 | Leaf::GivenText(_)
                 | Leaf::GivenMath(_)
                 | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))

@@ -27,21 +27,10 @@ impl<'c> Builder<'c> {
         if !def.reactive {
             // A clone of a select in a copy of a pick takes its original's
             // draws (#3894): the original is built before the copy.
-            let followed = def.follows.and_then(|p| match self.resolve(p, scope) {
-                Ok((Resolved::Comp(c0), None)) => self.comp_choice.get(&c0).map(|&i| {
-                    let picked = &self.choice_insts[i].branch_of;
-                    match def.follow_pick {
-                        // Pick k of it: the option that is.
-                        Some(k) => picked.get(k as usize - 1).copied().into_iter().collect(),
-                        None => picked.clone(),
-                    }
-                }),
-                _ => None,
-            });
-            let picks = match followed {
-                Some(picks) => picks,
-                None => self.pick(cid, scope),
-            };
+            // A clone of a select in a copy of a pick, and an extend of a
+            // select, take the draws of the select they show (#3894, ADR
+            // 0140).
+            let picks = self.pick(cid, scope)?;
             // A pick's scope is its option and which pick of it this is
             // (ADR 0017), so its state is the option's whatever order the
             // options were drawn in.
@@ -50,6 +39,10 @@ impl<'c> Builder<'c> {
                 let m = picked.entry(b).or_insert(0);
                 *m += 1;
                 let s = self.scope_for(scope, node, pick_position(b, *m));
+                self.pick_ordinal.insert(s, j as u32 + 1);
+                if def.follow_pick.is_none() {
+                    self.shown_again(def.at, s);
+                }
                 // What the variant picks in this option (ADR 0085).
                 self.assign_option(scope, def.at, j, b, s);
                 self.enter_scope(s, def.branches[b]);
@@ -91,6 +84,7 @@ impl<'c> Builder<'c> {
                 let active_slot = self.slot(case, active);
                 let source = self.op_source(OpSpec::Eq, &[choice, pos]);
                 self.set_source(active_slot, source);
+                self.shown_again(def.at, s);
                 self.enter_scope(s, def.branches[k - 1]);
                 let these = self.expand(def.branches[k - 1], s, case)?;
                 self.set_children(case, &these);
@@ -343,19 +337,37 @@ impl<'c> Builder<'c> {
     /// A select's picks: option indices drawn from a stream that depends on
     /// the document seed and the select's position (its element and the
     /// iteration chain it sits in), so it draws the same way in every build.
-    fn pick(&self, cid: ChoiceId, scope: ScopeId) -> Vec<usize> {
+    fn pick(&mut self, cid: ChoiceId, scope: ScopeId) -> Result<Vec<usize>> {
+        let own = &self.compiled.plans.choices[cid.index()];
+        // Pick k of another: the option that is (#3894).
+        if let (Some(p), Some(k)) = (own.follows, own.follow_pick) {
+            let (s, t, e) = self.site_of(p, scope, own.at.0)?;
+            let Body::Choice(source) = self.compiled.plans.templates[t.index()].row(e).body else {
+                return Ok(Vec::new());
+            };
+            let picks = self.pick(source, s)?;
+            return Ok(picks.get(k as usize - 1).copied().into_iter().collect());
+        }
+        // The select it is drawn as: itself, or the one it shows.
+        let (scope, t, e) = self.draw_site(scope, own.at.0, own.at.1)?;
+        // One in error picks nothing: its error is the explanation.
+        let Body::Choice(cid) = self.compiled.plans.templates[t.index()].row(e).body else {
+            return Ok(Vec::new());
+        };
         let def = &self.compiled.plans.choices[cid.index()];
         let n = def.branches.len();
         // A select with no options picks nothing.
         if n == 0 {
-            return Vec::new();
+            return Ok(Vec::new());
         }
-        let (t, e) = def.at;
+        if def.follow_pick.is_some() {
+            return self.pick(cid, scope);
+        }
         // What the document's variant picks (ADR 0085).
         if let Some(indices) = self.desired_indices(scope, t, e)
             && indices.iter().all(|&i| i >= 1 && i as usize <= n)
         {
-            return indices.iter().map(|&i| i as usize - 1).collect();
+            return Ok(indices.iter().map(|&i| i as usize - 1).collect());
         }
         let mut h = self.seeded_stream(scope, t, e);
         // The number the check evaluated (ADR 0037).
@@ -377,7 +389,7 @@ impl<'c> Builder<'c> {
                         options.swap(i, j);
                     }
                 }
-                return options;
+                return Ok(options);
             }
         }
         let mut weights = def.weights.clone();
@@ -399,7 +411,7 @@ impl<'c> Builder<'c> {
                 weights[b] = 0.0;
             }
         }
-        picks
+        Ok(picks)
     }
 
     /// Sources of the interface components of reactive choices: each
@@ -465,6 +477,197 @@ impl<'c> Builder<'c> {
 /// Expand, a load-time choice's seed: the stream a select draws from, stable
 /// across builds and versions.
 impl<'c> Builder<'c> {
+    /// Where the element at `(scope, t, e)` draws: there, unless it is
+    /// shown again (an extend of a select, or what is in a pick, a case or
+    /// an iteration of one shown again, ADR 0140), when it draws as what it
+    /// shows does. The bodies are outlined from the same DoenetML, so what
+    /// is in one has a counterpart of the same node in the other.
+    pub(super) fn draw_site(
+        &mut self,
+        mut scope: ScopeId,
+        mut t: TemplateId,
+        mut e: ElemId,
+    ) -> Result<(ScopeId, TemplateId, ElemId)> {
+        // An extend of an extend of itself is refused when compiled; the
+        // bound is for one that is not.
+        for _ in 0..1024 {
+            let follows = match self.compiled.plans.templates[t.index()].row(e).body {
+                Body::Choice(c) => {
+                    let def = &self.compiled.plans.choices[c.index()];
+                    def.follows
+                        .filter(|_| !def.reactive && def.follow_pick.is_none())
+                }
+                _ => None,
+            };
+            let next = match follows {
+                Some(p) => Some(self.site_of(p, scope, t)?),
+                None => self.shown_from(scope, t, e)?,
+            };
+            match next {
+                Some(at) => (scope, t, e) = at,
+                None => return Ok((scope, t, e)),
+            }
+        }
+        Err(Self::draws_unknown())
+    }
+
+    fn draws_unknown() -> Error {
+        Error::Unsupported(
+            "showing again what is drawn, where what it shows is not made yet: write it after what it shows"
+                .into(),
+        )
+    }
+
+    /// The element reference `p`, read from template `t` in `scope`, names:
+    /// its scope, template and place. By its names alone, whether it is
+    /// built yet or not; through an index, once it is.
+    fn site_of(
+        &mut self,
+        p: RefId,
+        scope: ScopeId,
+        t: TemplateId,
+    ) -> Result<(ScopeId, TemplateId, ElemId)> {
+        let plan = &self.compiled.plans.refs[p.index()];
+        let named = plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
+        if named && let Some(&Step::Elem(x)) = plan.steps.last() {
+            let (mut s, mut at) = (scope, t);
+            for _ in 0..plan.hops {
+                s = self.scopes[s].0;
+                at = self.compiled.plans.templates[at.index()]
+                    .parent
+                    .ok_or_else(Self::draws_unknown)?
+                    .0;
+            }
+            return Ok((s, at, x));
+        }
+        let (Resolved::Comp(c), None) = self.resolve(p, scope)? else {
+            return Err(Self::draws_unknown());
+        };
+        let inst = self
+            .instances
+            .get(self.comp_instance[c.index()].index())
+            .ok_or_else(Self::draws_unknown)?;
+        Ok((inst.scope, inst.template, inst.elem))
+    }
+
+    /// The element whose body scope `s` is of, when that element shows
+    /// another again: a repeat's iteration, a case or a pick.
+    pub(super) fn shown_again(&mut self, at: (TemplateId, ElemId), s: ScopeId) {
+        let row = self.compiled.plans.templates[at.0.index()].row(at.1);
+        let choice = match row.body {
+            Body::Choice(c) => Some(&self.compiled.plans.choices[c.index()]),
+            _ => None,
+        };
+        let p = match choice {
+            Some(def) if !def.reactive => def.follows.filter(|_| def.follow_pick.is_none()),
+            // A case is a copy of its element, not outlined again.
+            Some(def) if def.follows.is_some() => None,
+            _ => {
+                let bare = row.node != NodeId::NONE
+                    && self.compiled.dast.kind(row.node) == crate::dast::NodeKind::Macro;
+                row.extend.filter(|_| {
+                    row.source != NodeId::NONE
+                        && !row.cloned
+                        && (row.copy != crate::dast::CopyKind::Copy || bare)
+                })
+            }
+        };
+        if let Some(p) = p {
+            self.shown.insert(s, (at.0, at.1, p));
+        }
+    }
+
+    /// The counterpart of the element at `(scope, t, e)` in what the
+    /// innermost scope shown again that holds it shows; None when none
+    /// does.
+    fn shown_from(
+        &mut self,
+        scope: ScopeId,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Result<Option<(ScopeId, TemplateId, ElemId)>> {
+        if self.shown.is_empty() {
+            return Ok(None);
+        }
+        // Up to it: each body passed, innermost first, with the element
+        // whose it is and its scope's level.
+        let mut up: Vec<(ElemId, TemplateId, NodeId, u32)> = Vec::new();
+        let (mut s, mut at) = (scope, t);
+        let (owner, p) = loop {
+            if s == ScopeId::DOCUMENT {
+                return Ok(None);
+            }
+            let (parent, node, k) = self.scopes[s];
+            let Some((pt, pe)) = self.compiled.plans.templates[at.index()].parent else {
+                return Ok(None);
+            };
+            up.push((pe, at, node, k));
+            let found = self.shown.get(&s).copied();
+            (s, at) = (parent, pt);
+            if let Some((ot, oe, p)) = found {
+                debug_assert_eq!((ot, oe), (pt, pe));
+                break (oe, p);
+            }
+        };
+        let (mut their_scope, mut theirs, y) = self.site_of(p, s, at)?;
+        let mut first = Some(y);
+        debug_assert_eq!(up.last().map(|u| u.0), Some(owner));
+        for (pe, below, node, k) in up.into_iter().rev() {
+            // What a copy writes itself has none: its own.
+            let Some(y) = first.take().or_else(|| self.counterpart(at, pe, theirs)) else {
+                return Ok(None);
+            };
+            let plans = self.compiled.plans;
+            // One written in the DoenetML both are outlined from is keyed
+            // by its node in both; the owner and one made have their own.
+            let written = plans.templates[at.index()].row(pe).node;
+            let their_node = if written != NodeId::NONE
+                && plans.templates[theirs.index()].row(y).node == written
+            {
+                node
+            } else {
+                self.repeat_node(theirs, y)
+            };
+            let body = match (
+                &plans.templates[at.index()].row(pe).body,
+                &plans.templates[theirs.index()].row(y).body,
+            ) {
+                (Body::Repeat { .. }, Body::Repeat { template }) => Some(*template),
+                (Body::Choice(a), Body::Choice(b)) => plans.choices[a.index()]
+                    .branches
+                    .iter()
+                    .position(|&x| x == below)
+                    .and_then(|i| plans.choices[b.index()].branches.get(i).copied()),
+                _ => None,
+            };
+            theirs = body.ok_or_else(Self::draws_unknown)?;
+            their_scope = self.scope_for(their_scope, their_node, k);
+            at = below;
+        }
+        Ok(self
+            .counterpart(t, e, theirs)
+            .map(|y| (their_scope, theirs, y)))
+    }
+
+    /// The element of template `theirs` that element `x` of template `own`
+    /// is, both outlined from the same DoenetML: of its node and type, in
+    /// its place where it can be.
+    fn counterpart(&self, own: TemplateId, x: ElemId, theirs: TemplateId) -> Option<ElemId> {
+        let templates = &self.compiled.plans.templates;
+        let mine = templates[own.index()].row(x);
+        let n = templates[theirs.index()].elems.len();
+        let same = |y: ElemId| {
+            let row = templates[theirs.index()].row(y);
+            row.node == mine.node && row.component_type == mine.component_type
+        };
+        if x.index() < n && same(x) {
+            return Some(x);
+        }
+        (mine.node != NodeId::NONE)
+            .then(|| ElemId::below(n).find(|&y| same(y)))
+            .flatten()
+    }
+
     /// The start of a load-time choice's stream: the document seed mixed
     /// with the element's stable key and the stable levels of the scope it
     /// sits in, so it draws the same way in every build and in

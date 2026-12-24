@@ -26,6 +26,10 @@ pub(crate) struct Derived {
     pub(crate) up: Option<Up>,
 }
 
+/// The name of the row that reads `hide` as 1 or 0, which the planner
+/// alone uses: no reference can name it.
+pub(crate) const OWN_HIDE: &str = "own hide";
+
 /// The `of` of a prop of every type (ADR 0133).
 pub(crate) const EVERY_TYPE: &[ComponentType] = &[];
 
@@ -196,6 +200,19 @@ pub(crate) const TEXT_PIECED: &[ComponentType] = &[
     ComponentType::Latex,
     ComponentType::IntComma,
 ];
+
+/// What gives feedbacks (`$ans.feedbacks`, #2991, #2993).
+pub(crate) const FEEDBACK_GIVERS: &[ComponentType] = &[
+    ComponentType::Answer,
+    ComponentType::Award,
+    ComponentType::Choice,
+    ComponentType::ChoiceInput,
+    ComponentType::MathChoiceInput,
+];
+
+/// The row an index on `feedbacks` reads (`$ans.feedbacks[2]`,
+/// PROPERTIES-1.5): no name an author can write.
+pub(crate) const FEEDBACK_ENTRIES: &str = "_feedbacks[]";
 
 /// The row of a text's piece prop `name` (#2988): its text, one cell.
 const fn pieces_row(name: &'static str) -> Derived {
@@ -1173,6 +1190,19 @@ pub(crate) const DERIVED: &[Derived] = &[
     pieces_row("characters"),
     pieces_row("words"),
     pieces_row("list"),
+    // The feedbacks an index takes one of, held as one text.
+    Derived {
+        of: FEEDBACK_GIVERS,
+        name: FEEDBACK_ENTRIES,
+        spec: OpSpec::Sym(SymKind::Join {
+            n: 1,
+            kinds: 0,
+            booleans: false,
+        }),
+        args: &["feedbackEntries"],
+        echo: None,
+        up: None,
+    },
     // A math input's prefill as LaTeX, as written (`""` unwritten).
     echo(&[ComponentType::MathInput], "prefillLatex", ""),
     // A math's shape, as the current core's `mathVectorMatrixStateVariables`
@@ -1726,6 +1756,17 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: Some(Up::Hidden),
     },
+    // Its own `hide` where a number counts it (`<number
+    // convertBoolean>$n.hide</number>`): 0 where it isn't given, as
+    // `$n.hide` shows `false`. Its name can't be written in a reference.
+    Derived {
+        of: EVERY_TYPE,
+        name: OWN_HIDE,
+        spec: OpSpec::Truthy,
+        args: &["hide"],
+        echo: None,
+        up: None,
+    },
     // `disabled` of a type with no flag of its own: its nearest
     // ancestor's (ADR 0133).
     Derived {
@@ -1949,9 +1990,13 @@ pub(crate) fn indexed_spec(op: u8, entries: usize) -> OpSpec {
 }
 
 /// How derived prop `op` breaks its text when it is a text's piece prop
-/// (`$t.words[2]`, #2988): an index takes that piece (`SplitPiece`).
+/// (`$t.words[2]`, #2988), or a giver's feedbacks (`$ans.feedbacks[2]`): an
+/// index takes that piece (`SplitPiece`).
 pub(crate) fn pieces_split(op: u8) -> Option<crate::program::text_ops::SplitBy> {
     let d = &DERIVED[op as usize];
+    if d.name == FEEDBACK_ENTRIES {
+        return Some(crate::program::text_ops::SplitBy::Entry);
+    }
     let &ty = d.of.first()?;
     crate::components::operators::split::pieces::split_of(ty, d.name)
 }

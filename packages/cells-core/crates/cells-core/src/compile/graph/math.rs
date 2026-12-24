@@ -418,15 +418,34 @@ impl<'c> Stamp<'c> {
         let (at, prop, label) = self.resolve(p, t);
         // The type whose list it reads: the prop's, or the element's own
         // for a bare reference.
-        let of = match (&prop, &at) {
-            (Some(q), _) => Some(q.of),
-            (None, super::walk::At::Comp(c)) => Some(self.component_type(*c)),
-            _ => None,
+        let ty = self.type_named(&at);
+        let of = match (&prop, ty) {
+            (Some(q), Some(ty)) => Some((q.of, q.sel_on(ty))),
+            (Some(q), None) => Some((q.of, Some(q.sel))),
+            (None, Some(ty)) => Some((ty, ty.value_sel())),
+            (None, None) => None,
         };
-        let Some((of, live_at)) = of.and_then(|of| Some((of, of.live_len()?))) else {
+        let Some((of, sel, live_at)) =
+            of.and_then(|(of, sel)| Some((of, sel, of.live_value(sel)?)))
+        else {
             return (self.or_missing(None), label);
         };
-        let (entries, label) = self.port_targets(p, at.clone(), prop, label, t, None);
+        // A point's coordinates (#2989), every one it can have; else a
+        // list's entries.
+        let (entries, label) = match sel {
+            Some(sel @ PropSel::Parts { .. }) => {
+                let mut parts = Vec::with_capacity(sel.parts().len());
+                let mut label = label;
+                for &pi in sel.parts() {
+                    let part = RefProp::of(of, PropSel::At(PropAt::Position(usize::from(pi))));
+                    let (one, l) = self.value_targets(p, at.clone(), Some(part), label, t, Some(1));
+                    parts.push(one.first().copied().flatten());
+                    label = l;
+                }
+                (parts, label)
+            }
+            _ => self.port_targets(p, at.clone(), prop, label, t, None),
+        };
         let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(live_at)));
         let (live, _) = self.port_targets(p, at, Some(live_prop), label.clone(), t, Some(1));
         let Some(&live) = live.first() else {
@@ -443,6 +462,22 @@ impl<'c> Stamp<'c> {
             kinds: 0,
         });
         (self.op(t, spec, inputs), label)
+    }
+
+    /// The type of the component `at` names, as a build finds it: an
+    /// iteration's, its one component's; one an index chooses, any of them.
+    fn type_named(&self, at: &super::walk::At) -> Option<crate::components::ComponentType> {
+        use super::walk::At;
+        let c = match at {
+            At::Comp(c) => *c,
+            At::Iter(s) => match self.root_children(*s)[..] {
+                [one] => one,
+                _ => return None,
+            },
+            At::Chosen { items, .. } => return items.iter().find_map(|x| self.type_named(x)),
+            At::Missing => return None,
+        };
+        Some(self.component_type(c))
     }
 
     /// The value prop of element `e` that stands for its expression prop
