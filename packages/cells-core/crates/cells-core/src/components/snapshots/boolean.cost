@@ -26,4 +26,4 @@ two points compare by their coordinates: cells 35 · essential 10 · constant 19
 a text element alone is a type mix: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 hide as a condition: cells 13 · essential 3 · constant 9 · instrs 1 · components 4
 a line or an m read as a boolean is false with a warning: cells 15 · essential 4 · constant 11 · instrs 0 · components 9
-a literal takes the compare attributes; a comparison refuses one it can't make: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
+a literal takes the compare attributes; a comparison reads them: cells 16 · essential 0 · constant 16 · instrs 0 · components 7

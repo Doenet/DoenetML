@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 16,
-            "computed": 135,
+            "computed": 153,
             "meta": 5,
             "style": 9
         },
-        "missing_properties": 165,
+        "missing_properties": 183,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 466,
+        "refused_attributes": 463,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -92,7 +92,6 @@
             },
             "properties": 59,
             "refused": [
-                "numSignErrorsMatched",
                 "numPeriodicSetMatchesRequired",
                 "selectMultiple",
                 "shuffleOrder",
@@ -201,7 +200,6 @@
             "properties": 33,
             "refused": [
                 "disabled",
-                "numSignErrorsMatched",
                 "numPeriodicSetMatchesRequired",
                 "splitSymbols",
                 "parseScientificNotation"
@@ -413,7 +411,21 @@
         "clampFunction": {
             "attributes": 35,
             "missing": {
-                "computed": ["expandSpecified", "expand", "latex", "text"],
+                "computed": [
+                    "expandSpecified",
+                    "domain",
+                    "simplify",
+                    "expand",
+                    "variables",
+                    "latex",
+                    "text",
+                    "minimumLocations",
+                    "minimumValues",
+                    "maximumLocations",
+                    "maximumValues",
+                    "extremumLocations",
+                    "extremumValues"
+                ],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,
@@ -2185,16 +2197,26 @@
                 "computed": ["conditionSatisfied"]
             },
             "properties": 24,
-            "refused": [
-                "disabled",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired"
-            ]
+            "refused": ["disabled", "numPeriodicSetMatchesRequired"]
         },
         "wrapFunctionPeriodic": {
             "attributes": 35,
             "missing": {
-                "computed": ["expandSpecified", "expand", "latex", "text"],
+                "computed": [
+                    "expandSpecified",
+                    "domain",
+                    "simplify",
+                    "expand",
+                    "variables",
+                    "latex",
+                    "text",
+                    "minimumLocations",
+                    "minimumValues",
+                    "maximumLocations",
+                    "maximumValues",
+                    "extremumLocations",
+                    "extremumValues"
+                ],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,

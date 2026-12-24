@@ -14,6 +14,7 @@ const SETTINGS: &[(&str, &str)] = &[
     ("allowedErrorInNumbers", "0.01"),
     ("allowedErrorIsAbsolute", "true"),
     ("includeErrorInNumberExponents", "true"),
+    ("numSignErrorsMatched", "1"),
     ("caseInsensitiveMatch", "true"),
     ("matchBlanks", "true"),
 ];

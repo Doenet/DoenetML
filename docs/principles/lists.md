@@ -905,39 +905,6 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [x], [y] [x], [y] [x], [y] [x], [y] [x], [y] x, y 1a: x, y 1b: x, y 1c: x, y 1d: x, y 1e: x, y" } }
     - { do: typeMath, name: "w[1]", value: "u", expect: { shows: "[2] [u], [y] [u], [y] [u], [y] [u], [y] [u], [y] u, y 1a: u, y 1b: u, y 1c: u, y 1d: u, y 1e: u, y" } }
     - { do: typeMath, name: "w2[2]", value: "v", expect: { shows: "[2] [u], [v] [u], [v] [u], [v] [u], [v] [u], [v] u, v 1a: u, v 1b: u, v 1c: u, v 1d: u, v 1e: u, v" } }
-expectedFailures:
-    cells:
-        ref: "#3015, #3868"
-        reason: "typing through a group of the collect reaches its source and the list of values follows, but a list extending that list is refused (e0065, read as a group) and so is an extend of the group holding it (cells-unsupported, #3868)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "$al1b"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 7 (typeMath): shows"
-            - 'after step 7 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 7 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 8 (typeMath): shows"
-            - 'after step 8 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 8 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -4049,14 +4016,12 @@ steps:
               - { level: info, marks: <tally type="text" categories="1 x">1 x 1.0</tally>, code: doenet-i0050 }
 expectedFailures:
     cells:
-        ref: "#4180, #4535"
-        reason: "a piece written as a fraction in an indexOf is refused, 0.5 doesn't equal 1/2, and a tally gives no info for an unmatched item"
+        ref: "#4535"
+        reason: "a piece written as a fraction in an indexOf is refused, and 0.5 doesn't equal 1/2"
         fails:
             - "after the load: shows"
-            - 'after the load: no info at "<tally type=\"text\" categories=\"1 x\">1 x '
             - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"0.5\">1/2 3</indexOf>": '
             - "after step 1 (reload): shows"
-            - 'after step 1 (reload): no info at "<tally type=\"text\" categories=\"1 x\">1 x '
             - 'after step 1 (reload): unexpected error cells-unsupported at "<indexOf target=\"0.5\">1/2 3</indexOf>": '
 ```
 
@@ -4112,10 +4077,9 @@ expectedFailures:
             - 'after step 1 (reload): po2 shows'
     cells:
         ref: "#4180, #1965, #4535, #4624"
-        reason: "a blank equals a blank in an indexOf and isn't put after every other value in a sort or sortIndices; a tally counts a blank and gives no info for an unmatched item; a blank target is placed; a target of a value and a blank is refused"
+        reason: "a blank equals a blank in an indexOf and isn't put after every other value in a sort or sortIndices; a tally gives no info for an unmatched item it can only know as it runs; a blank target is placed; a target of a value and a blank is refused"
         fails:
             - 'after the load: pi shows'
-            - 'after the load: pt shows'
             - 'after the load: ps1 shows'
             - 'after the load: po1 shows'
             - 'after the load: po2 shows'
@@ -4124,7 +4088,6 @@ expectedFailures:
             - 'after the load: no info at "<tally categories=\"$e $e\">$e</tally>"'
             - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
             - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): pt shows'
             - 'after step 1 (reload): ps1 shows'
             - 'after step 1 (reload): po1 shows'
             - 'after step 1 (reload): po2 shows'
@@ -9409,7 +9372,10 @@ expectedFailures:
         ref: "#4430"
         reason: "each sorted entry has the fixed of the point written in its place, true false"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[1].fixed"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[2].fixed"'
+            - 'after the load: unexpected error cells-path-too-deep at "$h[1].fixed"'
 ```
 
 ```yaml case
@@ -10575,6 +10541,8 @@ expectedFailures:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): $ch16.text is'
             - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m16[1]|$m16|$g16|$m16[1].hide $m16[1].hidden</p>"'
+            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m16[1].hide"'
+            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m16[1].hidden"'
 ```
 
 ```yaml case
@@ -10832,17 +10800,33 @@ steps:
               - { level: warning, marks: '<mathList hide="$h">1</mathList>', code: doenet-w0267 }
 expectedFailures:
     cells:
-        ref: "#2982, #4502"
-        reason: "a property after an index into a sort holding a list is asked of the list, and an entry has no hidden"
+        ref: "#4502"
+        reason: "an entry's hide in a sort holding a hidden component is refused (the run picks which child shows there), and so is an entry's hidden past the end"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[1].value"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[2].text"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[1].hidden"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[2].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[2].hidden"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[3].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[3].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$s[4].hidden"'
+            - 'after the load: unexpected error cells-path-too-deep at "$sh[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$sh[2].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$sh[1].hidden"'
+            - 'after the load: unexpected error cells-path-too-deep at "$sh[2].hidden"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$s[1].value"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$s[2].text"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[1].hide"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[1].hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[2].hide"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[2].hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[3].hide"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[3].hidden"'
             - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[4].hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$sh[1].hide"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$sh[2].hide"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$sh[1].hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$sh[2].hidden"'
 ```
 
 ## Tier 3

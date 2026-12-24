@@ -989,3 +989,19 @@ fn a_copy_with_state_made_as_the_reader_types_starts_with_the_edit_entered() {
     assert_eq!(common::v(&fresh, "mi", "disabled"), 1.0);
     assert_eq!(fresh.save_state(), saved);
 }
+
+/// A list of a repeat over a collect of inputs reads each input's value
+/// as the math it is, not its handle, and an extend of the group holding
+/// it shows the same values, the repeat's item standing for the input it
+/// names (#3868, lists.md).
+#[test]
+fn a_list_of_a_repeat_over_collected_inputs_reads_their_maths_and_extends() {
+    let src = r#"<p name="src"><mathInput name="a" prefill="x"/><mathInput name="b" prefill="y"/></p><collect name="col" componentType="mathInput" from="$src"/><group name="al1"><p name="p1"><list type="math"><repeat for="$col" valueName="v">$v.value</repeat></list></p></group><group name="al1b" extend="$al1"/>"#;
+    let mut doc = load(src).unwrap();
+    no_errors(&doc);
+    assert_eq!(common::text(&doc, "p1"), "x, y");
+    assert_eq!(common::text(&doc, "al1b"), "x, y");
+    type_into(&mut doc, "a", "u");
+    assert_eq!(common::text(&doc, "p1"), "u, y");
+    assert_eq!(common::text(&doc, "al1b"), "u, y");
+}
