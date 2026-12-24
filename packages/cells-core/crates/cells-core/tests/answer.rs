@@ -489,7 +489,11 @@ fn a_choice_input_with_awards_decided_by_whens() {
         doc.resolve_path("ci").unwrap(),
     );
     doc.submit(a);
-    assert_eq!(doc.value("a", "creditAchieved"), Some(0.0), "nothing chosen");
+    assert_eq!(
+        doc.value("a", "creditAchieved"),
+        Some(0.0),
+        "nothing chosen"
+    );
     doc.act(ci, "updateSelectedIndices", &[2.0]);
     doc.submit(a);
     assert_eq!(doc.value("a", "creditAchieved"), Some(1.0));
