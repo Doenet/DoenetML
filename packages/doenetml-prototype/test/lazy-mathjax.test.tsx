@@ -1,0 +1,88 @@
+// @vitest-environment jsdom
+/**
+ * The document's MathJax (`src/lazy-mathjax.tsx`): loaded during the render
+ * for a source that may typeset, as `@doenet/utils`' `MathJaxContext` loads
+ * it, and otherwise only once something waits on it; and which sources may
+ * typeset (`mayTypesetMath`).
+ */
+// The prototype's entry first: its modules import one another in a cycle
+// that only resolves in the order the entry sets.
+import "../src/index";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MathJaxBaseContext } from "better-react-mathjax";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const engine = { startup: { promise: Promise.resolve() } };
+vi.mock("@doenet/utils/mathjax", async (original) => ({
+    ...(await original<object>()),
+    loadMathJax: vi.fn(() => Promise.resolve(engine)),
+}));
+const { loadMathJax } = await import("@doenet/utils/mathjax");
+const { LazyMathJaxContext } = await import("../src/lazy-mathjax");
+const { mayTypesetMath } = await import("../src/renderers/renderers");
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+afterEach(() => vi.mocked(loadMathJax).mockClear());
+
+function mount(eager: boolean, child?: React.ReactNode) {
+    const root = createRoot(document.createElement("div"));
+    act(() =>
+        root.render(
+            <LazyMathJaxContext config={{}} eager={eager}>
+                {child}
+            </LazyMathJaxContext>,
+        ),
+    );
+    return root;
+}
+
+describe("the document's MathJax", () => {
+    it("loads during the render for a source that may typeset", () => {
+        const root = mount(true);
+        expect(loadMathJax).toHaveBeenCalledTimes(1);
+        act(() => root.unmount());
+    });
+
+    it("loads for another source only once something waits on it, and once", async () => {
+        let context: React.ContextType<typeof MathJaxBaseContext>;
+        function Reader() {
+            context = React.useContext(MathJaxBaseContext);
+            return null;
+        }
+        const root = mount(false, <Reader />);
+        expect(loadMathJax).not.toHaveBeenCalled();
+        await expect(context!.promise).resolves.toBe(engine);
+        await context!.promise.then(() => {});
+        expect(loadMathJax).toHaveBeenCalledTimes(1);
+        act(() => root.unmount());
+    });
+});
+
+describe("which sources may typeset", () => {
+    it("is one naming math, a math renderer's tag, a graph or an answer", () => {
+        for (const source of [
+            "<p><m>x^2</m></p>",
+            "<math>x+1</math>",
+            "<p><point>(1,2)</point></p>",
+            "<function>x^2</function>",
+            "<mathInput/>",
+            "<choiceInput><choice>a</choice></choiceInput>",
+            "<graph/>",
+            "<answer>x</answer>",
+            "<P><M>x</M></P>",
+        ]) {
+            expect(mayTypesetMath(source), source).toBe(true);
+        }
+    });
+
+    it("is not one of text alone, nor a word that only starts like a tag", () => {
+        for (const source of [
+            "<section><title>Hi</title><p>Some <em>text</em>.</p></section>",
+            "<p><mathy/> math m</p>",
+        ]) {
+            expect(mayTypesetMath(source), source).toBe(false);
+        }
+    });
+});

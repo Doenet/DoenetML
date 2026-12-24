@@ -46,9 +46,10 @@ pub(crate) fn math_of_latex(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) 
     }
 }
 
-/// An `<m>` of one literal text, where its `latex` is read: that LaTeX
-/// a given text, which a change written to the `<m>` (through a label of
-/// it, #4375) sets, and what its `latex`, `text` and `math` read.
+/// An `<m>` of one literal text, where its `latex` is read (a label of
+/// one `<m>` reads it): that LaTeX a given text, which a change written
+/// to the label sets (#4375), and what its `latex`, `text` and `math`
+/// read.
 pub(crate) fn given_latex(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) {
     if !ctx.reads_prop("latex") {
         return;

@@ -156,7 +156,10 @@ export function cellsGraphToPrefigureInput(
                 componentType: child.name,
                 componentIdx: id,
             });
-            if (child.name === "graph") {
+            // A wrapper with no props of its own (the JS core's `asList`
+            // around a reference to several points): its children are the
+            // graph's, in its place.
+            if (child.name === "graph" || child.data.props === undefined) {
                 walk(child);
                 continue;
             }
