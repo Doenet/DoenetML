@@ -2871,20 +2871,22 @@ mod tests {
         // `names_several`: an action's target that is a wrapper of several
         // is refused, saying what to write (ACTIONS-1.6, #4120).
         // `expr_is_complex`: a `<number>` reads `i` as the imaginary unit.
-        // `live_points`: a best-fit line reads a collect of points whose
-        // count changes as a capped list of them (#3847).
+        // `names_points_collect`: a best-fit line reads a collect of points
+        // whose count changes as the list of them (#3847).
         // `own_one_number`: whether a `<mathInput>`'s own formula is one
         // number, so an entry solves it for its number (#3601).
         // `input_as_content`: the error of an input whose content is another
         // input alone, marked at it (REFERENCES-1.11, #3075).
         // `follow_dims`: a point or a vector whose coordinates are one
         // reference to a point takes its dimension (#2989).
+        // `point_math`: a list of points of any dimension reads the math a
+        // point of it is, so a write reaches that math once (#2989).
         // `live_coords`: a point's or a vector's coordinates with a list among
         // them whose count follows a value; `names_a_listed_tuple`: a math of
         // such a tuple named by them (#4315).
         // `entry_written`: what the DoenetML writes for a list's entry, read to
         // warn of a search's items written out of order (#4352, #4179).
-        const PLAN_CTX_METHODS: usize = 198;
+        const PLAN_CTX_METHODS: usize = 199;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
