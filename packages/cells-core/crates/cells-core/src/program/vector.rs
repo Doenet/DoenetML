@@ -2701,6 +2701,9 @@ impl VecOp {
             | VecOp::ChosenPlaces { .. }
             | VecOp::Shuffle { .. }
             | VecOp::Draws { .. }
+            // A missing exclude (past a live list's end, #3011) excludes
+            // nothing; a missing parameter is still no mean.
+            | VecOp::Moments { .. }
             | VecOp::SequenceParams { .. }
             | VecOp::SequenceCount { .. }
             | VecOp::SequenceEntry { .. }
