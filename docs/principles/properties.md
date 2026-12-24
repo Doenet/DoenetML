@@ -780,7 +780,6 @@ expectedFailures:
         reason: "a literal index past the end of a list of points is silent, a blank"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "$pl[5].x.latex"'
 ```
 
 ```yaml case
