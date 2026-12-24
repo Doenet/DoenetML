@@ -579,6 +579,30 @@ fn a_repeat_made_from_a_select_of_one_options_repeat_is_an_error() {
     assert_eq!(text(&doc, "p"), "");
 }
 
+/// A boolean in a selection's parameter is a type mix, warned at it, and
+/// the parameter it leaves unanalysable is the error at the attribute:
+/// both, as the current core gives (VALUES-1.4, #3075).
+#[test]
+fn a_boolean_in_a_parameter_is_warned_beside_its_error() {
+    let doc = load(
+        r#"<setup><boolean name="b">true</boolean></setup><p name="p"><selectFromSequence from="0" to="$b + 2"/></p>"#,
+    )
+    .unwrap();
+    let marked: Vec<_> = codes_of(&doc)
+        .into_iter()
+        .zip(doc.diagnostics().iter().map(|d| d.attribute.clone()))
+        .collect();
+    assert_eq!(
+        marked,
+        [
+            ("doenet-w0203", None),
+            ("doenet-e0074", Some("to".to_string()))
+        ],
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
 /// A copy of a select that writes a count of its own picks as many, and
 /// one that writes none picks as many as its referent: a copy picking one
 /// of a select of several is a math (REFERENCES-2.2, #3893).

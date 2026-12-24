@@ -166,6 +166,9 @@ impl Planning<'_> {
             .attr(row.attr_node(d, "for"), "for")
             .expect("a literal `for`");
         let mut pieces = Vec::new();
+        // Pieces that are lists of a length that follows a value: their
+        // positions among `pieces` and their references (REPEATS-2.1).
+        let mut spans = Vec::new();
         // Plain numbers stay numbers, of any type (ADR 0043): a math list
         // of them is numbers, unless one piece is no number.
         let numbers = kind == EntryKind::Math
@@ -197,6 +200,15 @@ impl Planning<'_> {
                         }
                         continue;
                     }
+                    // A list whose length follows a value (`$s` of a
+                    // `<sequence length="$n">`): its entries, as many as
+                    // it has now, in its place.
+                    if self.live_len(t, p, 0).is_some() {
+                        crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
+                        spans.push((pieces.len(), p));
+                        pieces.push(Source::absent());
+                        continue;
+                    }
                     let spliced =
                         self.list_entries(t, e, vec![ListPiece::Reference(p)], f64::INFINITY)?;
                     for entry in spliced {
@@ -215,7 +227,216 @@ impl Planning<'_> {
                 }
             }
         }
+        if !spans.is_empty() {
+            return self.plan_repeat_over_spans(t, e, kind, pieces, &spans);
+        }
         self.plan_repeat_over_pieces(t, e, kind, pieces, true)
+    }
+
+    /// When bare reference `p`, planned from template `t`, names a
+    /// sequence whose length follows a value (`<sequence length="$n">`):
+    /// its type, and the type of the one value each of its iterations
+    /// holds.
+    fn live_sequence(
+        &self,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(
+        crate::components::ComponentType,
+        crate::components::ComponentType,
+    )> {
+        let base = &self.ar.refs[p.index()];
+        if base.prop.is_some() || !base.entries.is_empty() {
+            return None;
+        }
+        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+        let ty = self.rd.referent_row(rt, re).component_type;
+        ty.count_prop()?;
+        if self.static_entries(t, p).is_some() {
+            return None;
+        }
+        let (_, body) = self.rd.body_rows(rt, re)?;
+        let [one] = body else {
+            return None;
+        };
+        one_value_kind(one.component_type)?;
+        Some((ty, one.component_type))
+    }
+
+    /// The count of the sequence bare reference `p`, planned from
+    /// template `t`, names, read `up` templates further down
+    /// ([`Self::live_sequence`]).
+    fn live_len(&mut self, t: TemplateId, p: RefId, up: u32) -> Option<RefId> {
+        let (ty, _) = self.live_sequence(t, p)?;
+        let mut counted = self.ar.refs[p.index()].clone();
+        counted.hops += up;
+        counted.steps = counted.steps.iter().map(|s| s.shifted(up)).collect();
+        counted.prop = Some(RefProp::of(
+            ty,
+            PropSel::At(PropAt::Position(ty.count_prop()?)),
+        ));
+        if up > 0 {
+            counted.node = NodeId::NONE;
+        }
+        Some(self.ar.push_ref(counted))
+    }
+
+    /// A repeat over `pieces` of `kind`, among them lists whose lengths
+    /// follow values (`spans`: their positions and references, the piece
+    /// there a placeholder): as many iterations as the other pieces and
+    /// the lists' entries now; iteration `i` the piece whose entries reach
+    /// past `i - 1` first, a list's entry `i` less the entries before it.
+    fn plan_repeat_over_spans(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        kind: EntryKind,
+        pieces: Vec<Source>,
+        spans: &[(usize, RefId)],
+    ) -> Result<()> {
+        let own_type = self.rd.own_row(t, e).component_type;
+        let n = pieces.len();
+        if n > crate::limits::MAX_VEC_IN - 1 {
+            return Err(Error::Unsupported(format!(
+                "<repeat for> of more than {} values",
+                crate::limits::MAX_VEC_IN - 1
+            )));
+        }
+        let span_at = |k: usize| spans.iter().position(|&(at, _)| at == k);
+        let mut wiring = ElemWiring::of(own_type);
+        let pieces = self.fit_pieces(t, e, kind, pieces, &mut wiring)?;
+        let ports: Vec<Option<Port>> = pieces
+            .into_iter()
+            .enumerate()
+            .map(|(k, s)| span_at(k).is_none().then(|| wiring.hidden(s)))
+            .collect();
+        // As many iterations as the other pieces and each list's entries.
+        let mut count = wiring.hidden(Source::constant((n - spans.len()) as f64));
+        for &(_, p) in spans {
+            let len = self.live_len(t, p, 0).expect("a list of live length");
+            let len = wiring.hidden(Source::reference(len));
+            count = wiring.hidden(Source::op(
+                OpSpec::Add,
+                vec![Arg::Own(count), Arg::Own(len)],
+            ));
+        }
+        wiring.set_public_sources(prop::repeat_for::Props {
+            count: Source::own(count),
+            numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            values: repeat_values(),
+            products: repeat_products(),
+            hide: self.repeat_hide(t, e),
+        });
+        self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
+        let Some((sub, body)) = self.rd.body_rows(t, e) else {
+            unreachable!("a repeat has a body template")
+        };
+        let item = body
+            .first()
+            .filter(|x| x.node == NodeId::NONE && x.component_type == item_type(kind))
+            .map(|x| x.component_type);
+        let Some(item) = item.filter(|_| self.has_item(t, e)) else {
+            return Ok(());
+        };
+        let [port] = item.entry_ports()[..] else {
+            unreachable!("a value's row has one entry port")
+        };
+        let repeat = self.ar.push_ref(RefPlan::made(
+            1,
+            vec![Step::Elem(e)],
+            None,
+            RefDisplay::Spelled("(repeat)".into()),
+        ));
+        let n_table = item.prop_defs().len();
+        // Hidden ports of the item after its table: the position, then
+        // what each piece needs.
+        let mut hidden = vec![Source::Leaf(Leaf::Scope(ScopeConst::IterIndex))];
+        let push = |hidden: &mut Vec<Source>, s: Source| {
+            hidden.push(s);
+            Arg::Own(Port::table(n_table + hidden.len() - 1))
+        };
+        let iter = Arg::Own(Port::table(n_table));
+        let mut values = Vec::with_capacity(n);
+        let mut conditions = Vec::with_capacity(n);
+        // The entries before piece `k`: the other pieces, and each list's
+        // length read from the item.
+        let mut ones_before = 0i64;
+        let mut lens_before: Vec<RefId> = Vec::new();
+        let mut end = push(&mut hidden, Source::constant(0.0));
+        for (k, port_k) in ports.iter().enumerate() {
+            match port_k {
+                Some(at) => {
+                    values.push(push(&mut hidden, Source::port_of(repeat, at.index())));
+                    let one = push(&mut hidden, Source::constant(1.0));
+                    end = push(&mut hidden, Source::op(OpSpec::Add, vec![end, one]));
+                    ones_before += 1;
+                }
+                None => {
+                    let p = spans[span_at(k).expect("a span")].1;
+                    let len = self.live_len(t, p, 1).expect("a list of live length");
+                    let index = self
+                        .iteration_index(body)
+                        .expect("an index beside the item");
+                    let mut terms = vec![
+                        IndexTerm::Cell(index, false),
+                        IndexTerm::Const(-ones_before),
+                    ];
+                    terms.extend(lens_before.iter().map(|&l| IndexTerm::Cell(l, true)));
+                    let (_, vty) = self.live_sequence(t, p).expect("a sequence");
+                    let mut plan = self.ar.refs[p.index()].clone();
+                    let spelled = display_of(self.rd.dast, &plan);
+                    plan.hops += 1;
+                    plan.steps = plan.steps.iter().map(|s| s.shifted(1)).collect();
+                    plan.steps.push(Step::Iter(IndexPlan { terms }));
+                    plan.steps.push(Step::Elem(ElemId::new(0)));
+                    plan.prop = Some(RefProp::of(
+                        vty,
+                        vty.default_sel().expect("a value has a default prop"),
+                    ));
+                    plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
+                    plan.node = NodeId::NONE;
+                    let q = self.ar.push_ref(plan);
+                    let value = self.piece_ref(kind, q);
+                    values.push(push(&mut hidden, value));
+                    let at = push(&mut hidden, Source::reference(len));
+                    end = push(&mut hidden, Source::op(OpSpec::Add, vec![end, at]));
+                    lens_before.push(len);
+                }
+            }
+            conditions.push(push(
+                &mut hidden,
+                Source::op(OpSpec::Le, vec![iter, end]),
+            ));
+        }
+        let which = push(
+            &mut hidden,
+            Source::op(
+                OpSpec::Vec(VecOp::First {
+                    n: crate::limits::byte(n),
+                }),
+                conditions,
+            ),
+        );
+        let mut args = vec![which];
+        args.extend(values);
+        let value = Source::op(
+            OpSpec::Vec(VecOp::Choose {
+                n: crate::limits::byte(n),
+            }),
+            args,
+        );
+        let mut props: Vec<Source> = (0..n_table)
+            .map(|i| {
+                if i == port {
+                    value.clone()
+                } else {
+                    Source::absent()
+                }
+            })
+            .collect();
+        props.extend(hidden);
+        self.tables[sub.index()].plans[0].props = props;
+        Ok(())
     }
 
     /// The values of a `<repeatForSequence>` of letters (`kind` a text)
