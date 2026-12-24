@@ -919,6 +919,12 @@ pub(crate) const DERIVED: &[Derived] = &[
         SymKind::LatexAsMath,
         &["latex"],
     ),
+    // An electron configuration is ordered, as the current core's.
+    echo(
+        &[ComponentType::ElectronConfiguration],
+        "unordered",
+        "false",
+    ),
     // A character's text: itself, as the current core's.
     echo(&[ComponentType::Ndash], "text", "–"),
     echo(&[ComponentType::Mdash], "text", "—"),
