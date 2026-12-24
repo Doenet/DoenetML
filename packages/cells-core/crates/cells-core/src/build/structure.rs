@@ -167,6 +167,9 @@ pub struct Structure {
     /// from: once computed, the build gives each its source's value again,
     /// which a computed source has only then (ADR 0056, decision 4).
     pub late_seeds: Vec<(crate::document::CellIdx, crate::document::CellIdx)>,
+    /// Each component that reads the first items of a collection
+    /// (`ElemPlan::capped`), by the cell of the collection's count.
+    pub capped: Vec<(crate::document::CellIdx, crate::CompIdx)>,
     /// Per value slot this build's own walk finds writable, in slot order:
     /// its essential key, whatever the record says.
     #[cfg(feature = "slot-records")]

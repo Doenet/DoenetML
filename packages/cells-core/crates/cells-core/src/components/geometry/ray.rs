@@ -82,16 +82,13 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
-    let point = |p: Option<PointAttr>, a: Attr| -> Result<Option<[Wire; 2]>> {
-        Ok(match p {
-            Some(p) => Some(Wire::point(&p.point()?, a, 0)),
-            None => None,
-        })
+    let mut point = |p: Option<PointAttr>, name, a: Attr| -> Result<Option<[Wire; 2]>> {
+        Ok(super::in_plane(ctx, name, p)?.map(|p| Wire::point(&p, a, 0)))
     };
     let given = PairGiven {
-        start: point(attrs.endpoint, attr::endpoint)?,
-        end: point(attrs.through, attr::through)?,
-        offset: point(attrs.direction, attr::direction)?,
+        start: point(attrs.endpoint, "endpoint", attr::endpoint)?,
+        end: point(attrs.through, "through", attr::through)?,
+        offset: point(attrs.direction, "direction", attr::direction)?,
         start_default: Wire::point_or_default(
             None,
             attr::endpoint,

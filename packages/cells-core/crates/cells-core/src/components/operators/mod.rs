@@ -119,7 +119,14 @@ pub(crate) fn operands(
     kind: PieceKind,
     given: bool,
 ) -> Result<Vec<Port>> {
-    operands_up_to(ctx, wiring, pieces, kind, given, MAX_VEC_IN - 1)
+    operands_up_to(
+        ctx,
+        wiring,
+        pieces,
+        kind,
+        given,
+        crate::limits::MAX_WIDE_VEC_IN - 1,
+    )
 }
 
 /// [`operands`], at most `max` of them: more than one instruction reads
