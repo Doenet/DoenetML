@@ -434,7 +434,20 @@ impl<'a> Planning<'a> {
         let entry = !flag.entries.is_empty();
         flag.entries.clear();
         flag.prop = None;
-        let item = flag.steps.iter().position(|s| matches!(s, Step::Item(..)));
+        // An entry of a list over a value is an iteration of it, held as
+        // the list is too.
+        let item = (0..flag.steps.len()).find(|&i| match flag.steps[i] {
+            Step::Item(..) => true,
+            Step::Iter(_) => {
+                let mut list = flag.clone();
+                list.steps.truncate(i);
+                let list = self.ar.push_ref(list);
+                self.rd
+                    .static_target(&self.ar, t, list)
+                    .is_some_and(|(lt, le)| self.rd.own_row(lt, le).component_type.is_over_value())
+            }
+            _ => false,
+        });
         if let Some(i) = item {
             flag.steps.truncate(i);
         }

@@ -2151,10 +2151,11 @@ impl<'a> SourceReader<'a> {
                     At::Iteration
                         if self.child_named(cur_t, ROOT_SCOPE, names[i])?.is_none()
                             && let Some(x) = self.one_elem(cur_t)
-                            && names_prop(
+                            && (names_prop(
                                 self.outlined(cur_t).elems[x.index()].component_type,
                                 name,
-                            ) =>
+                            ) || name.trim() == "value"
+                                && self.item_itself(cur_t).is_some()) =>
                     {
                         steps.push(Step::Elem(x));
                         at = At::Elem(x);
@@ -2937,8 +2938,19 @@ impl<'a> SourceReader<'a> {
                             // `value` is the same.
                             let in_points =
                                 matches!(steps.last(), Some(Step::Item(Collection::ListPoints, _)));
-                            let name = match component_type.entry_itself() {
-                                Some(itself) if in_points && name == "value" => itself,
+                            let itself = if in_points {
+                                component_type.entry_itself()
+                            } else if matches!(
+                                steps.as_slice(),
+                                [.., Step::Iter(_), Step::Elem(x)] if *x == e
+                            ) {
+                                // An entry of a list over a value (#2989).
+                                self.item_itself(cur_t)
+                            } else {
+                                None
+                            };
+                            let name = match itself {
+                                Some(itself) if name == "value" => itself,
                                 _ => name,
                             };
                             if component_type.entry_itself() == Some(name)
@@ -6145,6 +6157,16 @@ impl<'a> SourceReader<'a> {
         (!first.plays(Role::Group) && types.all(|ty| ty == Some(first))).then_some(first)
     }
 
+    /// The name after an entry of a list over a value that is the entry
+    /// itself, where `t` is such a list's item: a vector list's
+    /// `displacement`, which its `value` reads (#4378, #2989).
+    fn item_itself(&self, t: TemplateId) -> Option<&'static str> {
+        let (pt, e) = self.outlined(t).parent?;
+        self.outlined(pt).elems[e.index()]
+            .component_type
+            .entry_itself()
+    }
+
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
         let mut comps = self
             .outlined(t)
@@ -6238,6 +6260,78 @@ impl SourceReader<'_> {
         })
     }
 
+    /// The responses reference `p` of template `t` reads when it names an
+    /// answer's whole record of several (`$a.submittedResponses`, one per
+    /// response, in the order the answer makes them), and whether it reads
+    /// the submitted ones. None for anything else, and for an answer with
+    /// a response per iteration of a repeat, whose count is the run's.
+    pub(in crate::compile) fn record_responses(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(Vec<ElemId>, bool)> {
+        let rp = ar.refs[p.index()].prop?;
+        if rp.of.def().machinery != Some(crate::components::Machinery::Answer) {
+            return None;
+        }
+        let (plural, submitted) = response_names(&rp.name())?;
+        let (rt, e) = self.static_target(ar, t, p)?;
+        if !plural || self.iteration_responses_of(rt, e).next().is_some() {
+            return None;
+        }
+        let made = self.responses_in_order(rt, e);
+        (made.len() > 1).then_some((made, submitted))
+    }
+
+    /// The responses answer `e` of template `t` makes, in the order its
+    /// record holds them (ANSWERS-1.2): those of its `forAnswer` inputs,
+    /// of the inputs written in it as written, then of what it records
+    /// from outside it.
+    pub(in crate::compile) fn responses_in_order(&self, t: TemplateId, e: ElemId) -> Vec<ElemId> {
+        let mut made: Vec<ElemId> = self
+            .elem_children(t, e)
+            .into_iter()
+            .filter(|&k| {
+                let row = &self.outlined(t).elems[k.index()];
+                row.written() == NodeId::NONE && row.component_type.plays(Role::Response)
+            })
+            .collect();
+        let inputs = self.answer_responses_of(t, e);
+        let named = self.for_answer(t, e);
+        made.sort_by_key(|&r| {
+            let Some(&((hops, x), _)) = inputs.iter().find(|&&(_, x)| x == r) else {
+                return (2, NodeId::NONE);
+            };
+            if named.iter().any(|&(k, _)| k == (hops, x)) {
+                (0, NodeId::NONE)
+            } else if self.records_outside(t, e, r) {
+                (2, NodeId::NONE)
+            } else {
+                (1, self.outlined(t).elems[x.index()].node)
+            }
+        });
+        made
+    }
+
+    /// Response `k`, from 1, of the whole record reference `p` names
+    /// ([`Self::record_responses`]), as a reference to it.
+    pub(in crate::compile) fn record_entry(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+        k: usize,
+    ) -> Option<RefPlan> {
+        let (made, submitted) = self.record_responses(ar, t, p)?;
+        let &r = made.get(k.checked_sub(1)?)?;
+        let mut one = ar.refs[p.index()].clone();
+        let name = if submitted { "submitted" } else { "response" };
+        one.prop = RefProp::named(Role::Response.ty(), name);
+        one.steps.push(Step::Elem(r));
+        Some(one)
+    }
+
     /// The response answer `e` of template `t` records, and its prop, for
     /// `$a.submittedResponses.mi` (`field`, the input's name, resolved as
     /// a reference from the answer is) or, with no field, its one response
@@ -6314,6 +6408,18 @@ impl SourceReader<'_> {
                 .value_responses
                 .get(&(t, e))
                 .map_or(&[], Vec::as_slice);
+            // A response per iteration of a repeat in it, as many as the
+            // run counts: no field reads them whole yet, and the answer's
+            // own response is none of them.
+            if self.iteration_responses_of(t, e).next().is_some() {
+                return Err(if plural {
+                    Error::Unsupported(format!(
+                        "'${display}', all the responses of an <answer> with an input in a <repeat>: name one, as ${display}.r[1].mi"
+                    ))
+                } else {
+                    Error::SeveralResponses(display.to_string())
+                });
+            }
             return match (made, values) {
                 // Its responses not yet made: an extend naming it is
                 // planned again once they are.
@@ -6342,13 +6448,7 @@ impl SourceReader<'_> {
                 _ => Err(Error::SeveralResponses(display.to_string())),
             };
         };
-        let none = || {
-            let path: Vec<&str> = field
-                .iter()
-                .map(|&n| self.dast.strings.get(n).trim())
-                .collect();
-            Error::NoResponse(format!("{display}.{}", path.join(".")))
-        };
+        let none = || Error::NoResponse(display.to_string());
         // A value it records whose reference is written as the field
         // (`$m2` for `.m2`), with no index: one the path from the answer
         // can't reach, or whose target only the run knows, an input in a

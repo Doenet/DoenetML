@@ -133,6 +133,7 @@ pub fn invert_requests(
         write_rank: Vec::new(),
         asked_cells: HashSet::default(),
         asking: false,
+        extends: false,
     };
     // Point groups rank before scalar requests: a drag's points are what
     // was asked, and scalar requests beside them are what a snap added
@@ -257,6 +258,9 @@ struct RequestEngine<'a> {
     asked_cells: HashSet<CellIdx>,
     /// Whether what is being pushed is a request's own cell.
     asking: bool,
+    /// Whether what is pushed holds the write already made to its cell: an
+    /// entry replaced in the value that write left (`value_after`).
+    extends: bool,
 }
 
 impl RequestEngine<'_> {
@@ -280,7 +284,9 @@ impl RequestEngine<'_> {
                         // request it descends from, for a point its first
                         // coordinate's, whatever order they resolve in.
                         let rank = self.write_rank.get(i).copied().unwrap_or(u32::MAX);
-                        if self.rank < rank {
+                        // An entry written into the value the earlier write
+                        // left holds that write too: both land (#2989).
+                        if self.rank < rank || (self.extends && self.rank == rank) {
                             *earlier = value;
                             if let Some(r) = self.write_rank.get_mut(i) {
                                 *r = self.rank;
@@ -688,6 +694,7 @@ impl RequestEngine<'_> {
                 value: f64::NAN,
             });
             produced.clear();
+            self.extends = false;
             let ok = match ins.op {
                 Op::Vec(n_in, _, v, start) => {
                     let v = self.program.vecs[v.index()];
@@ -1662,6 +1669,7 @@ impl RequestEngine<'_> {
                         .flatten();
                     match written {
                         Some(w) => {
+                            self.extends = self.write_index.contains_key(&inputs[0]);
                             produced.write(inputs[0], w.to_value());
                             true
                         }

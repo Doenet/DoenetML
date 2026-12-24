@@ -564,7 +564,7 @@ impl<'c> Stamp<'c> {
     }
 
     /// `port_targets` before a text or LaTeX after the prop.
-    fn value_targets(
+    pub(super) fn value_targets(
         &mut self,
         p: RefId,
         at: At,

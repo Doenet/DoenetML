@@ -467,15 +467,6 @@ doenetML: |
     <p>$o[2].r</p>
     <p>|$o[2].r[2].s[1].p|</p>
 expect: { shows: "«a», «p», «q», «r», «s» «p», «q», «r», «s» |«r»|" }
-expectedFailures:
-    cells:
-        ref: "#3901, #3015"
-        reason: 'a bare reference to a repeat whose iterations draw ($o[2].r) is refused (cells-unsupported), as any is; the paths into its iterations work'
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "$o[2].r"'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "$o[2].r"'
 ```
 
 ## Options

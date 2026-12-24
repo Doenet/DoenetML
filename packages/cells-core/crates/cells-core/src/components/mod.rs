@@ -1202,6 +1202,42 @@ impl ComponentType {
         }
     }
 
+    /// The table position of the count of combined prop `sel`'s parts,
+    /// where a component's plan (`props`) leaves it to a value: a point
+    /// whose dimension is a math's (`<point>$mi</point>`, an entry of a
+    /// list over a value, #2989). None where the count is fixed, or `sel`
+    /// is no point's coordinates.
+    pub(crate) fn live_parts(
+        self,
+        sel: PropSel,
+        props: Option<&[crate::compile::api::Source]>,
+    ) -> Option<usize> {
+        use crate::compile::api::{Leaf, Source};
+        let at = self.parts_count(sel)?;
+        match props?.get(at)? {
+            Source::Leaf(Leaf::Const(_)) => None,
+            _ => Some(at),
+        }
+    }
+
+    /// The table position of what counts combined prop `sel`'s parts: a
+    /// point's `numDimensions`, for its `coords` (#2989).
+    fn parts_count(self, sel: PropSel) -> Option<usize> {
+        match self.text_kind() {
+            Some(TextKind::Coords(n, ..)) if sel.parts().len() == crate::limits::MAX_POINT_DIMS => {
+                Some(n)
+            }
+            _ => None,
+        }
+    }
+
+    /// The table position of the live length of the value `sel` names
+    /// read whole: a point's count of coordinates, else a capped list's.
+    pub(crate) fn live_value(self, sel: Option<PropSel>) -> Option<usize> {
+        sel.and_then(|sel| self.parts_count(sel))
+            .or_else(|| self.live_len())
+    }
+
     /// Whether the type's given list holds points, two cells an entry.
     pub fn lists_points(self) -> bool {
         self.list_width() == 2
@@ -1673,9 +1709,17 @@ impl ComponentType {
             // A reference read as its value is shown wherever it is (`$mi`
             // of a hidden input, INHERITANCE-1.5): it takes no `hide`.
             _ if name == "hide" => None,
-            // A math's expression: a math choice input's `selectedValue`,
-            // its default (#3731).
-            (_, Some(r)) if name == "expr" && self == ComponentType::MathChoiceInput => Some(r),
+            // A math's expression: a math choice input's `selectedValue`
+            // (#3731) and a subset input's `subsetValue`, their defaults.
+            (_, Some(r))
+                if name == "expr"
+                    && matches!(
+                        self,
+                        ComponentType::MathChoiceInput | ComponentType::SubsetOfRealsInput
+                    ) =>
+            {
+                Some(r)
+            }
             _ => Some(name),
         }
     }
@@ -2803,7 +2847,9 @@ mod tests {
         // `text_math_as`: an `<evaluate>`'s input text read with its
         // `splitSymbols`, `functionSymbols` and `parseScientificNotation`
         // (#2866).
-        const PLAN_CTX_METHODS: usize = 189;
+        // `own_one_number`: whether a `<mathInput>`'s own formula is one
+        // number, so an entry solves it for its number (#3601).
+        const PLAN_CTX_METHODS: usize = 191;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -78,6 +78,9 @@ struct Planning<'a> {
     /// and element: whether it is blank decides whether anything was
     /// entered (ANSWERS-1.9).
     response_kinds: Vec<(TemplateId, ElemId, ResponseKind)>,
+    /// The responses of a `<mathInput list>`, whose list of none is
+    /// nothing entered (ANSWERS-1.9).
+    list_responses: std::collections::HashSet<(TemplateId, ElemId)>,
     /// What the host set at load that planning reads.
     host: crate::compile::HostSettings,
     /// The `<cell>`s that extend a place of a spreadsheet's grid
@@ -169,6 +172,7 @@ impl<'a> Planning<'a> {
             },
             clones: Clones::default(),
             response_kinds: Vec::new(),
+            list_responses: Default::default(),
             host: Default::default(),
             place_texts: Default::default(),
         }
@@ -395,13 +399,15 @@ impl<'a> Planning<'a> {
                 let row = self.rd.own_row(t, e);
                 // A conditional rebuilt in a linked copy of what holds it
                 // (#3839): its cases made anew.
+                // So is a written extend or a bare reference of a choice.
+                let macro_child = row.node != NodeId::NONE
+                    && self.rd.dast.kind(row.node) == crate::dast::NodeKind::Macro;
                 if let Body::Choice(cid) = row.body
-                    && row.node == NodeId::NONE
                     && row.source != NodeId::NONE
-                    && row.copy != CopyKind::Copy
+                    && (row.copy != CopyKind::Copy && !row.copy.unlinked())
                     && !self.tables[t.index()].is_box(e)
                 {
-                    return Some((t, e, self.rd.choice(cid).branches.clone(), false));
+                    return Some((t, e, self.rd.choice(cid).branches.clone(), macro_child));
                 }
                 let Body::Repeat { template } = row.body else {
                     return None;
@@ -461,12 +467,9 @@ impl<'a> Planning<'a> {
                         || ty.takes_submissions()
                         // A bare `$r` shows what is drawn as text, which
                         // no drag reaches.
-                        || (ty.def().flags.located && !bare)
-                        || matches!(row.body, Body::Choice(cid) if !self.rd.choice(cid).reactive)
-                        || self.tables[b.index()].plans[x.index()]
-                            .props
-                            .iter()
-                            .any(|s| matches!(s, Source::Leaf(Leaf::Scope(ScopeConst::Draw)))))
+                        // What is drawn is drawn as in what is shown
+                        // (`Builder::draw_site`).
+                        || (ty.def().flags.located && !bare))
                     })
                 });
             if stateful {

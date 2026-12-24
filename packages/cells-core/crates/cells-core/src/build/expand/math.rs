@@ -295,15 +295,32 @@ impl<'c> Builder<'c> {
         let (target, prop) = self.resolve(plan, scope)?;
         // The type whose list it reads: the prop's, or the element's own
         // for a bare reference.
-        let of = match (&prop, &target) {
-            (Some(p), _) => Some(p.of),
-            (None, Resolved::Comp(c)) => Some(self.components.component_type[c.index()]),
-            _ => None,
+        let ty = self.type_named(&target);
+        let of = match (&prop, ty) {
+            (Some(p), Some(ty)) => Some((p.of, p.sel_on(ty))),
+            (Some(p), None) => Some((p.of, Some(p.sel))),
+            (None, Some(ty)) => Some((ty, ty.value_sel())),
+            (None, None) => None,
         };
-        let Some((of, at)) = of.and_then(|of| Some((of, of.live_len()?))) else {
+        let Some((of, sel, at)) = of.and_then(|(of, sel)| Some((of, sel, of.live_value(sel)?)))
+        else {
             return Ok(self.missing_slot());
         };
-        let entries = self.port_targets(target.clone(), prop, plan, None, scope)?;
+        // A point's coordinates (#2989), every one it can have; else a
+        // list's entries.
+        let entries = match sel {
+            Some(sel @ PropSel::Parts { .. }) => {
+                let mut parts = Vec::with_capacity(sel.parts().len());
+                for &pi in sel.parts() {
+                    let part = RefProp::of(of, PropSel::At(PropAt::Position(usize::from(pi))));
+                    let one =
+                        self.value_targets(target.clone(), Some(part), plan, Some(1), scope)?;
+                    parts.push(one.first().copied().unwrap_or_else(|| self.missing_slot()));
+                }
+                parts
+            }
+            _ => self.port_targets(target.clone(), prop, plan, None, scope)?,
+        };
         let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(at)));
         let live = self.port_targets(target, Some(live_prop), plan, Some(1), scope)?;
         let Some(&live) = live.first() else {
@@ -323,6 +340,24 @@ impl<'c> Builder<'c> {
         self.derived.insert(slot, ValueType::Math);
         self.typed_slots.push((slot, ValueType::Math));
         Ok(slot)
+    }
+
+    /// The type of the component `target` names: an iteration's, its one
+    /// component's; one an index chooses, any of them (they are of one
+    /// type). None for one that names no one component.
+    fn type_named(&self, target: &Resolved) -> Option<crate::components::ComponentType> {
+        let c = match target {
+            Resolved::Comp(c) => *c,
+            Resolved::Iter(repeat, s) => match self.iteration_components(*repeat, *s)[..] {
+                [one] => one,
+                _ => return None,
+            },
+            Resolved::Chosen { items, .. } => {
+                return items.iter().find_map(|x| self.type_named(x));
+            }
+            Resolved::Missing => return None,
+        };
+        Some(self.components.component_type[c.index()])
     }
 
     fn math_refs(&mut self, plan: RefId, scope: ScopeId) -> Result<Vec<SlotId>> {

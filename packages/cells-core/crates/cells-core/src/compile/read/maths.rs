@@ -335,6 +335,27 @@ impl SourceReader<'_> {
                 m,
                 "math: write its content there, or name it and write its value as a reference",
             )?;
+            // An answer's record of several responses in brackets is its
+            // responses there; outside them it is a mismatch, below
+            // (LISTS-1.7, #3706).
+            if placeholder_an_entry(toks, k)
+                && let Some((made, _)) = self.record_responses(ar, t, p)
+            {
+                let mut toks = Vec::with_capacity(2 * made.len());
+                for k in 1..=made.len() {
+                    let one = self
+                        .record_entry(ar, t, p, k)
+                        .expect("a response of the record");
+                    let q = ar.push_ref(one);
+                    if k > 1 {
+                        toks.push(Token::Comma);
+                    }
+                    toks.push(Token::Cell(q));
+                    plans.push(q);
+                }
+                pieces.push(toks);
+                continue;
+            }
             // Notation written in math (an `<me>`) is the math its LaTeX
             // writes, though it shows its text elsewhere (#3666).
             let p = self.notation_as_math(ar, t, m, p).unwrap_or(p);
