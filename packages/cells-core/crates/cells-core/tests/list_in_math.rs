@@ -2,7 +2,9 @@
 //! brackets, as an entry, it is its items (LISTS-1.7, LISTS-2.9). A
 //! sequence and a `<list>` written in the math are lists too.
 
-use cells_core::testing::test_utils::load;
+mod common;
+
+use cells_core::testing::test_utils::{load, load_unpruned};
 
 /// What `p` shows, and the codes of the document's diagnostics, in order.
 fn shown(src: &str) -> (String, Vec<String>) {
@@ -379,4 +381,30 @@ fn a_list_made_with_no_content_is_not_empty() {
     ] {
         assert_eq!(infos(tag, "math"), 2, "{tag}");
     }
+}
+
+/// A matrix input is built as a repeat over its rows, but its value is one
+/// matrix: read in a math, a number, a boolean, a matrix or an answer with
+/// no warning, and it follows what is typed.
+#[test]
+fn a_matrix_input_is_one_value() {
+    let mut doc = load_unpruned(
+        r#"<matrixInput name="m" numRows="1" numColumns="1"/>
+        <p name="p"><math>$m</math>|<math>$m+1</math>|<math>2$m</math>|<math>$m.value</math></p>
+        <p name="q"><math>$m+$m</math>|<boolean>$m=$m</boolean>|<number>$m+1</number></p>
+        <answer name="a"><award><when>$m=$m</when></award></answer>
+        <matrix name="A"><row>1 2</row><row>3 4</row></matrix><p name="r"><math>$A</math>|<math>$A+1</math></p>"#,
+    )
+    .unwrap();
+    let codes: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .collect();
+    assert!(!codes.contains(&"doenet-w0203".into()), "{codes:?}");
+    common::type_into(&mut doc, "m[1][1][1]", "x");
+    let shown = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(shown("p"), "[[x]]|[[x]] + 1|2 [[x]]|[[x]]");
+    assert_eq!(shown("q"), "[[x]] + [[x]]|true|NaN");
+    assert_eq!(shown("r"), "[[1, 2], [3, 4]]|[[1, 2], [3, 4]] + 1");
 }
