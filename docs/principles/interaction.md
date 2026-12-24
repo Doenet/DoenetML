@@ -174,13 +174,6 @@ steps:
       name: mi
       value: "5"
       expect: { shows: "5 4 [5]" }
-expectedFailures:
-    cells:
-        ref: "#3607"
-        reason: "bindValueTo is used: the input shows 4, and typing writes k"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case

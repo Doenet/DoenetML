@@ -1813,6 +1813,17 @@ impl Reader<'_> {
             }
             return Err(error);
         }
+        // Whether an input takes a list is its type, decided at load
+        // (TYPES-2.5): an error at a `list` written with a reference, and
+        // the input a plain one (#3625).
+        if matches!(decl.kind, AttrKind::LiteralFlag)
+            && crate::dast::same_attr("list", decl.name)
+            && self.attr_text(a).is_none()
+        {
+            let attr = d.attr_name(a).to_string();
+            ar.error_at(node, &Error::AttributeWrittenAsReference { attr });
+            return Ok(AttrValue::Absent);
+        }
         // A flag is a literal or exactly one reference; an expression was
         // read as a bare attribute, so always true (ATTRIBUTES-1.3).
         if matches!(decl.kind, AttrKind::Flag { .. })
