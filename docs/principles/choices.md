@@ -3075,15 +3075,10 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$r[1].cc.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$sec2.cc.x\"/>"'
     cells:
-        ref: "#4597, #4626"
-        reason: "a list made from the name is e0065 at the tag with a warning at the reference, and a choice input whose choices don't type it is no error"
+        ref: "#4626"
+        reason: "a choice input whose choices don't type it is no error"
         fails:
-            - 'after the load: no error at "$r[1].cc.x"'
-            - 'after the load: no error at "$sec2.cc.x"'
             - 'after the load: no error at "$ci"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$r[1].cc.x\"/>"'
-            - 'after the load: unexpected warning doenet-w0213 at "$r[1].cc.x"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$sec2.cc.x\"/>"'
 ```
 
 ```yaml case
@@ -4260,17 +4255,15 @@ steps:
       expect: { shows: "[true] 1 [1] [1] [1]" }
 expectedFailures:
     cells:
-        ref: "#4596, #4597"
-        reason: "a <group> made from the name is refused (cells-uncopyable-type), and a <list> made from a group of one math is e0065"
+        ref: "#4596"
+        reason: "a <group> made from the name is refused (cells-uncopyable-type)"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
             - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$x\"/>"'
             - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$x\"/>"'
 ```
 
 ```yaml case

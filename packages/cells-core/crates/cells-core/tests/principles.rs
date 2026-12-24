@@ -1740,3 +1740,39 @@ fn a_literal_index_past_a_collect_is_an_error() {
         assert_eq!(errors_and_shown(&src), (codes, "＿".to_string()), "{from}");
     }
 }
+
+/// DIAGNOSTICS-2.1: a table's part, a table or a short description where
+/// no parent uses it is a warning; one in a `<setup>`, one made by a
+/// repeat or a select where it is used, and a matrix's row are not.
+#[test]
+fn a_misplaced_table_part_or_description_is_a_warning() {
+    let warnings = |src: &str| -> Vec<String> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| matches!(d.code, "doenet-w0107" | "doenet-w0266"))
+            .map(|d| d.code.to_string())
+            .collect()
+    };
+    for src in [
+        "<p>x <cell>A</cell></p>",
+        "<row><cell>D</cell></row>",
+        "<p>a <tabular><row><cell>1</cell></row></tabular></p>",
+        "<tabular><row>loose <cell>A</cell></row></tabular>",
+        "<tabular><column><cell>X</cell></column></tabular>",
+        "<section><shortDescription>s</shortDescription></section>",
+    ] {
+        assert_eq!(warnings(src).len(), 1, "{src}");
+    }
+    for src in [
+        "<setup><row><cell>D</cell></row></setup>",
+        "<matrix><row>1 2</row></matrix>",
+        r#"<tabular><repeat for="1 2" valueName="v"><row><cell>$v</cell></row></repeat></tabular>"#,
+        r#"<tabular><select><option><row><cell>1</cell></row></option></select></tabular>"#,
+        "<tabular><shuffle><row><cell>1</cell></row><row><cell>2</cell></row></shuffle></tabular>",
+        "<mathInput><shortDescription>s</shortDescription></mathInput>",
+    ] {
+        assert_eq!(warnings(src), Vec::<String>::new(), "{src}");
+    }
+}

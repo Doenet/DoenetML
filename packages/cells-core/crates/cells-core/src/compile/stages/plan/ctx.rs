@@ -4241,6 +4241,12 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Whether reference `p` names whole a point or a vector the DoenetML
+    /// gives three coordinates (#2989).
+    pub(crate) fn names_three(&mut self, p: RefId) -> bool {
+        self.p.rd.names_three(&mut self.p.ar, self.t, p, 0)
+    }
+
     /// The count of coordinates of the element of type `ty` that reference
     /// `p` names as a whole, fixed at the load (#2989): its planned
     /// `numDimensions` when that is a constant, else, before it is planned,

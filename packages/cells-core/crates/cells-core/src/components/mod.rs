@@ -2916,9 +2916,11 @@ mod tests {
         // (#4387).
         // `list_as_one_value`: a `<boolean>` of a list is false, with a
         // warning (LISTS-2.8, #4458).
+        // `names_three`: a segment placed by a midpoint of three coordinates is
+        // in space (#2989).
         // `operand_rows`: a sort's operands, whose settings its rows show by
         // (#3857).
-        const PLAN_CTX_METHODS: usize = 204;
+        const PLAN_CTX_METHODS: usize = 205;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
