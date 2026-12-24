@@ -3641,9 +3641,14 @@ impl<'a> SourceReader<'a> {
                     && crate::components::values::list::holds_sources(ek)
                 {
                     let placed = self.authored_entries(cur_t, e).map_or(0, |kids| kids.len());
-                    let index = self.plan_index(ar, t, scope, expr, display)?;
-                    let k = index.constant_value();
-                    if k.is_none_or(|k| usize::try_from(k).is_ok_and(|k| k > placed))
+                    // An index that is no index is reported where the
+                    // entry is read, below.
+                    let k = self
+                        .plan_index(ar, t, scope, expr, display)
+                        .ok()
+                        .map(|index| index.constant_value());
+                    if let Some(k) = k
+                        && k.is_none_or(|k| usize::try_from(k).is_ok_and(|k| k > placed))
                         && self.hides_unplaced(cur_t, e, k.is_none())
                     {
                         let written = self.dast.macro_written(m);
