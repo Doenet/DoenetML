@@ -610,7 +610,9 @@ impl<'a> Planning<'a> {
     /// which an operator listing its operands lists as the live entries of
     /// a capped list.
     fn live_collection(&self, t: TemplateId, q: RefId) -> bool {
-        if self.live_iterates(t, q) {
+        // The values a choice input that selects several has chosen likewise
+        // (#3691).
+        if self.live_iterates(t, q) || self.rd.live_sequence(&self.ar, t, q).is_some() {
             return true;
         }
         let plan = &self.ar.refs[q.index()];
@@ -711,6 +713,9 @@ impl<'a> Planning<'a> {
         visiting: &mut Vec<(TemplateId, ElemId)>,
         points: bool,
     ) -> Option<usize> {
+        // In a choice shown again (`<conditionalContent extend="$cc"/>`), as
+        // many as the list it is made from.
+        let (t, x) = self.rd.linked_member(&self.ar, t, x);
         if visiting.contains(&(t, x)) {
             return None;
         }
@@ -894,6 +899,9 @@ impl<'a> Planning<'a> {
         let mut pieces = pieces;
         for piece in pieces.iter_mut() {
             if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece {
+                if matches!(piece, ListPiece::Reference(_)) {
+                    self.rd.name_chosen(&mut self.ar, t, p);
+                }
                 if let Some(q) = self.blank_valueless(t, e, piece, p) {
                     *piece = ListPiece::Reference(q);
                 } else {
@@ -1213,7 +1221,7 @@ impl<'a> Planning<'a> {
         // component beside it, the group holds several.
         let mut comps = el.children.iter().filter(|c| match c {
             Child::Text(id) => !self.rd.dast.strings.get(*id).trim().is_empty(),
-            _ => true,
+            c => !self.rd.never_shown(t, c),
         });
         match (comps.next(), comps.next()) {
             (None, _) => None,

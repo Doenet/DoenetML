@@ -470,11 +470,16 @@ impl<'a> Planning<'a> {
             .get(pi)
             .and_then(|def| component_type.prop_type(def.name))
             .is_some_and(PropType::is_number);
-        // `i` is the imaginary unit: `i^2` is a number, -1, which only the
-        // engine finds, as it does for `<math>i^2</math>`'s.
+        // A number only the engine finds: of math no operators compute
+        // (`i^2`, -1, with `i` the imaginary unit; `sum(3, 4)`), and of a
+        // list in brackets or a function's parentheses, its items there
+        // (`($l, 7)`, `max($l)`; LISTS-2.9, #4315).
         if let Source::Flow(Flow::Math(id)) = source
             && (shows_number || declared_number)
-            && self.ar.arena.is_complex(id)
+            && (!self.ar.arena.is_numeric(id) || self.reads_list_in_brackets(t, id))
+            // Not math no cell holds (a relation, `$n > 1`): no number, as
+            // the current core has it.
+            && self.engine_reads(id)
         {
             let held = Port::table(component_type.prop_defs().len() + hidden.len());
             hidden.push(Source::sym_expr(id, crate::program::Post::None));
@@ -648,11 +653,13 @@ impl<'a> Planning<'a> {
                 self.ar.type_mix(node, &message)
             }
             // A list, a repeat, a select of several or a group holding a repeat
-            // is several (a list whatever its count, #4458), not the one value a `<number>` reads: a
-            // type mismatch, the blank (LISTS-1.7, #3015), as in a math.
+            // is several (a list whatever its count, #4458), and so is what a
+            // collect gathers, not the one value a `<number>` reads: a type
+            // mismatch, the blank (LISTS-1.7, #3015), as in a math.
             ChildValue::Reference(p)
                 if shows_number
                     && (self.rd.names_several_whole(&self.ar, t, *p)
+                        || self.rd.names_a_collect(&self.ar, t, *p)
                         || self.rd.names_a_list_value(&self.ar, t, *p)) =>
             {
                 let node = self.ar.refs[p.index()].node;
@@ -717,6 +724,28 @@ impl<'a> Planning<'a> {
                     r => Source::math(r?),
                 }
             }
+        })
+    }
+
+    /// Whether the engine reads the text of expression `id` as math a cell
+    /// holds: not a relation, logic or a log with a base.
+    fn engine_reads(&self, id: ExprId) -> bool {
+        self.ar.sym_text.get(&id).is_some_and(|text| {
+            text.parse_tree::<RefId>(self.rd.dast, &mut crate::sym::Engine::new())
+                .is_ok()
+        })
+    }
+
+    /// Whether expression `id`, of math text read from template `t`, reads
+    /// a list in brackets, where it is its items (LISTS-2.9).
+    fn reads_list_in_brackets(&self, t: TemplateId, id: ExprId) -> bool {
+        let mut leaves = Vec::new();
+        self.ar.arena.cell_leaves(id, &mut leaves);
+        leaves.into_iter().any(|p| {
+            self.ar.list_brackets.contains_key(&p)
+                && (self.rd.names_a_list_value(&self.ar, t, p)
+                    || self.rd.names_iterations(&self.ar, t, p, false)
+                    || self.rd.names_a_collect(&self.ar, t, p))
         })
     }
 

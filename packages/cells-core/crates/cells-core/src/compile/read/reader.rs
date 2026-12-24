@@ -58,7 +58,7 @@ pub(in crate::compile) struct Arenas {
     /// ([`Boxes::naming_nothing`](crate::compile::ir::boxes::Boxes)).
     pub(in crate::compile) naming_nothing: crate::fx::HashSet<NodeId>,
     /// The collects read as as many points as their source gathers
-    /// ([`GatheredCount`](crate::compile::ir::GatheredCount)), for the
+    /// ([`GatheredCount`]), for the
     /// check to compare with what it stamps.
     pub(in crate::compile) gathered_counts: Vec<crate::compile::ir::GatheredCount>,
     /// The expression arena: cell leaves hold plan ids.
@@ -66,11 +66,18 @@ pub(in crate::compile) struct Arenas {
     /// The names a `<label for>` written apart from its input names,
     /// read once, when an answer first asks (`lint::labeled_for`).
     pub(in crate::compile) labeled_for: Option<crate::fx::HashSet<String>>,
+    /// The elements a reader never meets, once an answer asks
+    /// (`lint::never_shown`).
+    pub(in crate::compile) never_shown: Option<crate::fx::HashSet<crate::dast::NodeId>>,
     /// The math text of expressions that may be symbolic.
     pub(in crate::compile) sym_text: HashMap<ExprId, SymText>,
     /// The expressions written as a point's coordinates: one that is no
     /// number is the symbolic number that shows it (#3441).
     pub(in crate::compile) coord_exprs: crate::fx::HashSet<ExprId>,
+    /// The coordinates written as math with references in it (`2$m`): its
+    /// number, or its math where a value it reads is math and gives none
+    /// (#4070).
+    pub(in crate::compile) coord_maths: crate::fx::HashSet<ExprId>,
     /// Text the build needs that is not a DAST string, appended after the
     /// DAST's table (`intern_literal`).
     pub(in crate::compile) extra_strings: Vec<String>,

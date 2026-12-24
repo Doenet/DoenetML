@@ -1598,7 +1598,14 @@ impl SourceReader<'_> {
         plan.entries.is_empty()
             && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
                 let el = &self.outlined(rt).elems[re.index()];
+                let ty = el.component_type;
+                // One value built as a repeat, a matrix input's matrix over
+                // its rows of boxes, is no list.
+                let one = ty.default_prop().is_some_and(|d| {
+                    ty.prop_type(d).and_then(|p| p.value_kind()) != Some(ValueKind::List)
+                });
                 matches!(el.body, Body::Repeat { .. })
+                    && !one
                     && match plan.prop {
                         None => true,
                         // The property a bare reference reads.
@@ -1753,6 +1760,8 @@ impl SourceReader<'_> {
         )
     }
 
+    /// Whether reference `p` names, whole, a list sure to have no items: one
+    /// that makes nothing as written, not merely one that holds nothing.
     fn names_empty_list(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
@@ -1762,22 +1771,35 @@ impl SourceReader<'_> {
             return false;
         };
         let el = &self.outlined(rt).elems[x.index()];
-        // A sequence of a literal length 0 (LISTS-2.9).
-        if crate::components::values::sequence::is_static_sequence(el.component_type)
-            && el.node != NodeId::NONE
-        {
-            return self
-                .dast
-                .attr_peek(el.node, "length")
-                .and_then(|a| self.attr_text(a))
-                .is_some_and(|v| v.trim() == "0");
+        if el.node == NodeId::NONE {
+            return false;
         }
-        el.node != NodeId::NONE
-            && (crate::components::values::list::is_list(el.component_type)
-                || matches!(
-                    el.component_type.type_decl(),
-                    crate::components::TypeDecl::ListOf(_)
-                ))
+        let written = |attr: &str| {
+            let a = self.dast.attr_peek(el.node, attr)?;
+            Some(self.attr_text(a).map(|v| v.trim().to_string()))
+        };
+        // A sequence of a literal length 0 (LISTS-2.9), and a sampler or a
+        // selection that draws a literal 0: no other is, though it holds
+        // nothing.
+        let count = if crate::components::values::sequence::is_static_sequence(el.component_type) {
+            Some("length")
+        } else {
+            crate::components::structure::one_draw_count_attr(el.component_type)
+        };
+        if let Some(count) = count {
+            return matches!(written(count), Some(Some(v)) if v == "0");
+        }
+        // One its attribute makes the entries of (`<tally categories>`).
+        if let Some(attr) = crate::components::structure::entries_attr(el.component_type)
+            && written(attr).is_some_and(|v| v.as_deref() != Some(""))
+        {
+            return false;
+        }
+        (crate::components::values::list::is_list(el.component_type)
+            || matches!(
+                el.component_type.type_decl(),
+                crate::components::TypeDecl::ListOf(_)
+            ))
             && el.extend.is_none()
             && self
                 .dast

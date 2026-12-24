@@ -171,9 +171,10 @@ fn a_math_inputs_entries_are_inside_its_handle() {
     // An index that is no integer is rounded (NAMES-1.3): 3.6 is 4.
     set(&mut doc, "k", "value", 3.6);
     assert_eq!(expr(&doc, "mk", "expr"), "y");
-    // A scalar is a sequence of one.
+    // A scalar is counted as one, but has no entry an index names
+    // (NAMES-1.3, #3816).
     type_into(&mut doc, "m", "q");
-    assert_eq!(expr(&doc, "x", "expr"), "q");
+    assert!(v(&doc, "x", "expr").is_nan());
     assert_eq!(v(&doc, "n", "value"), 1.0);
     assert_eq!(reference::check(&doc), None);
 }

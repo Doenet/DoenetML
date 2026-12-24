@@ -100,3 +100,47 @@ fn a_response_of_one_value_has_no_entry() {
     }
     assert_eq!(shown("$d.currentResponses.lo[2]"), ("8".into(), vec![]));
 }
+
+/// A list of points, numbers or maths a `<considerAsResponses>` holds is
+/// one response holding the list, of as many items as it has when
+/// submitted, through a reload (answer.consider-as-responses); a list of
+/// texts, which no math holds, is refused.
+#[test]
+fn a_list_considered_as_a_response_is_one_holding_it() {
+    let text = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    let source = |considered: &str| {
+        format!(
+            r#"<mathInput name="n" prefill="2"/><graph><function name="f">x+1</function><cobwebPolyline name="cw" function="$f" initialPoint="(1,0)" numPoints="$n"/><polyline name="pl" vertices="(1,2) (3,4)"/></graph><list name="nl" type="number">5 6</list><list name="tl" type="text">a b</list><answer name="a"><award><when>true</when></award><considerAsResponses>{considered}</considerAsResponses></answer><p name="p">$a.numResponses|$a.currentResponses|$a.submittedResponses</p>"#
+        )
+    };
+    for (considered, two, three) in [
+        ("$cw.vertices", "(1, 0), (0, 0)", "(1, 0), (0, 0), (0, 0)"),
+        (
+            r#"<list type="math">$cw.vertices</list>"#,
+            "(1, 0), (0, 0)",
+            "(1, 0), (0, 0), (0, 0)",
+        ),
+        ("$pl.vertices", "(1, 2), (3, 4)", "(1, 2), (3, 4)"),
+        ("$nl", "5, 6", "5, 6"),
+    ] {
+        let src = source(considered);
+        let mut doc = load(&src).unwrap();
+        assert_eq!(text(&doc), format!("1|{two}|\u{ff3f}"), "{considered}");
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        common::type_into(&mut doc, "n", "3");
+        assert_eq!(text(&doc), format!("1|{three}|{two}"), "{considered}");
+        let mut fresh = load(&src).unwrap();
+        fresh.restore_state(&doc.save_state()).unwrap();
+        assert_eq!(text(&fresh), text(&doc), "{considered}, reloaded");
+    }
+    for considered in ["$tl", r#"<list type="text">a b</list>"#] {
+        let doc = load(&source(considered)).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.code == "cells-unsupported"),
+            "{considered}"
+        );
+    }
+}

@@ -65,3 +65,74 @@ fn a_drag_gives_it_a_number() {
     move_point(&mut doc, "Q", 4.0, 5.0);
     assert_eq!(text(&doc, "t"), "(4, 5)");
 }
+
+/// A coordinate of math with references shows its math where what it reads
+/// is math that gives no number, however the point is written, and takes a
+/// number through what it reads.
+#[test]
+fn math_reading_a_symbol_is_its_math() {
+    for written in [
+        r#"<point name="P" x="2$m" y="2"/>"#,
+        r#"<point name="P" xs="2$m 2"/>"#,
+        r#"<point name="P">(2$m,2)</point>"#,
+        r#"<point name="P" coords="(2$m,2)"/>"#,
+        r#"<polygon name="g" vertices="(2$m,2) (1,2) (3,4)"/><point name="P" extend="$g.vertices[1]"/>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"<math name="m">b</math><graph>{written}</graph>
+            <mathInput name="mi" bindValueTo="$P.x"/><p name="t">$P|$P.x</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "t"), "(2 b, 2)|2 b", "{written}");
+        let to = req(&doc, "mi", "value", 5.0);
+        assert!(doc.request(&[to]).dropped.is_empty(), "{written}");
+        assert_eq!(text(&doc, "t"), "(5, 2)|5", "{written}");
+        assert_eq!(v(&doc, "m", "value"), 2.5, "{written}");
+    }
+}
+
+/// With a symbol of its own too, and a text read as the math it writes.
+#[test]
+fn math_with_its_own_symbol_is_its_math() {
+    let doc = load(
+        r#"<mathInput name="m" prefill="3"/><text name="s">b</text><mathInput name="none"/>
+        <graph><point name="P">(2$m+c,2)</point><point name="Q">(2$s,2)</point><point name="R">($none+1,2)</point></graph>
+        <p name="t">$P|$Q|$R</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "t"), "(c + 6, 2)|(2 b, 2)|(＿, 2)");
+}
+
+/// A number typed in an input takes back every inverse arithmetic has.
+#[test]
+fn a_typed_number_keeps_its_inverses() {
+    for (written, m) in [
+        ("5-$m", 0.0),
+        ("sqrt($m)", 25.0),
+        ("$m*$k", 1.25),
+        ("1/$m", 0.2),
+        ("abs($m)", 5.0),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="m" prefill="3"/><number name="k">4</number>
+            <graph><point name="P">({written},2)</point></graph><mathInput name="mi" bindValueTo="$P.x"/>"#
+        ))
+        .unwrap();
+        let to = req(&doc, "mi", "value", 5.0);
+        assert!(doc.request(&[to]).dropped.is_empty(), "{written}");
+        assert_eq!(v(&doc, "m", "value"), m, "{written}");
+    }
+}
+
+/// A number typed as `1/3` reaches what the coordinate reads as a fraction
+/// (ADR 0141).
+#[test]
+fn an_exact_number_typed_stays_exact() {
+    let mut doc = load(
+        r#"<mathInput name="f" prefill="1"/><graph><point name="P" x="2$f" y="1"/></graph>
+        <mathInput name="i" bindValueTo="$P.x"/><p name="t">$f</p>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "i", "1/3");
+    assert_eq!(text(&doc, "t"), "1/6");
+}

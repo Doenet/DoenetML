@@ -371,6 +371,7 @@ impl<'a> Outlining<'a> {
         self.make_grid_refs();
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
+        crate::trace::span("drawn refs").run(|| self.make_drawn_refs());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
         crate::trace::span("answer children").run(|| self.add_answer_children());
         self.settled.answers_outlined = true;
@@ -1691,7 +1692,7 @@ impl<'a> Outlining<'a> {
     /// The children `nodes` of an element, outlined. With `keep_blank`
     /// (an element whose type keeps them, [`blank_text`]), whitespace-only
     /// text stays as written, as the current core keeps it (ADR 0096).
-    fn add_children(
+    pub(super) fn add_children(
         &mut self,
         t: TemplateId,
         owner: Option<ElemId>,
