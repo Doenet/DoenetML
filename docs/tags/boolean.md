@@ -889,13 +889,6 @@ many signs: `x-y = y-x` holds with `1`.
 name: numSignErrorsMatched forgives a sign error
 doenetML: <p><boolean>x-y = y-x</boolean>|<boolean numSignErrorsMatched="1">x-y = y-x</boolean></p>
 expect: { shows: "false|true" }
-expectedFailures:
-    cells:
-        ref: "#3535"
-        reason: "numSignErrorsMatched is not read on a boolean: an error, and the sign error counts"
-        fails:
-            - "after the load: shows"
-            - "unexpected error cells-unsupported-attribute"
 ```
 
 ### boolean.lists: lists compare entry by entry, in order unless told otherwise, and are sets in a membership
@@ -1069,13 +1062,6 @@ expect:
         - { ref: $c.numSignErrorsMatched, value: 1 }
         - { ref: $f.numSignErrorsMatched, value: 0 }
         - { ref: $f.includeErrorInNumberExponents, value: false }
-expectedFailures:
-    cells:
-        ref: "#3535"
-        reason: "caseInsensitiveMatch and numSignErrorsMatched are not read"
-        fails:
-            - "after the load: shows"
-            - "unexpected error cells-unsupported-attribute"
 ```
 
 ### boolean.text: a boolean is shown as `true` or `false`, and its `text` is in the document's language

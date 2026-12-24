@@ -152,6 +152,7 @@ const COMPARE_SETTINGS: &[&str] = &[
     "allowedErrorInNumbers",
     "allowedErrorIsAbsolute",
     "includeErrorInNumberExponents",
+    "numSignErrorsMatched",
     "caseInsensitiveMatch",
     "matchBlanks",
 ];
