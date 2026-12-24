@@ -582,6 +582,17 @@ impl RequestEngine<'_> {
                         None => return false,
                     }
                 }
+                // A symbolic operator with no way back (a collect's or a
+                // repeat's values) takes no write.
+                Some(Op::Sym(_, _, s, _))
+                    if self
+                        .program
+                        .syms
+                        .get(s.index())
+                        .is_some_and(|sym| sym.kind.writes() == 0) =>
+                {
+                    return false;
+                }
                 _ => return self.lands(cell),
             }
         }
@@ -1162,6 +1173,75 @@ impl RequestEngine<'_> {
                             }
                             true
                         }
+                    }
+                }
+                // A math in brackets of lists and values (LISTS-2.9): each
+                // item that changes is written where it stands, all of
+                // them or none (INTERACTION-1.1, INTERACTION-1.3).
+                Op::Sym(_, _, s, start)
+                    if matches!(self.program.syms[s.index()].kind, SymKind::Bracketed { .. }) =>
+                {
+                    let SymKind::Bracketed {
+                        n,
+                        lists,
+                        kinds,
+                        brackets,
+                    } = self.program.syms[s.index()].kind
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let inputs = self.program.operands_at(start, n as usize);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let is_math = |k| {
+                        crate::program::texts::kind_at(kinds, k) == crate::program::texts::KIND_MATH
+                    };
+                    let engine = &mut *self.sym.engine;
+                    let held: Vec<Handle> = inputs
+                        .iter()
+                        .enumerate()
+                        .map(|(k, c)| {
+                            let x = self.cells[c.index()];
+                            if x.is_nan() {
+                                engine.blank()
+                            } else if is_math(k) {
+                                Handle::from_value(x)
+                            } else {
+                                engine.num(x)
+                            }
+                        })
+                        .collect();
+                    let want = (!d.is_nan())
+                        .then(|| {
+                            engine.unbracketed(
+                                &held,
+                                lists,
+                                brackets.shape(),
+                                Handle::from_value(d),
+                            )
+                        })
+                        .flatten();
+                    let writes: Option<Vec<(CellIdx, f64)>> = want.and_then(|want| {
+                        want.into_iter()
+                            .enumerate()
+                            .filter_map(|(k, w)| Some((k, w?)))
+                            .map(|(k, w)| {
+                                let v = if is_math(k) {
+                                    w.to_value()
+                                } else {
+                                    self.sym.engine.evaluate(w, None)
+                                };
+                                (is_math(k) || v.is_finite()).then_some((inputs[k], v))
+                            })
+                            .collect()
+                    });
+                    match writes {
+                        Some(writes) if writes.iter().all(|&(c, _)| self.entry_lands(c)) => {
+                            for (cell, v) in writes {
+                                produced.write(cell, v);
+                            }
+                            true
+                        }
+                        _ => false,
                     }
                 }
                 // A capped list read whole, of one-cell entries (a select's

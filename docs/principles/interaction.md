@@ -2713,8 +2713,7 @@ INTERACTION-2.3.
 **Related.** INTERACTION-1.2, INTERACTION-2.2, INTERACTION-2.3, LISTS-2.9.
 
 **Status.** Known violations: #4351 (the JavaScript core: a drag back through a product writes a
-fraction in a math or a math input), #4706 (the cells core: an entry back through a list's items in
-brackets changes nothing).
+fraction in a math or a math input).
 
 **Cases.**
 
@@ -3428,13 +3427,6 @@ steps:
       name: ci
       value: "\\langle c, d \\rangle"
       expect: { shows: "y [y] \\langle c, d \\rangle [\\langle c, d \\rangle] c, d" }
-expectedFailures:
-    cells:
-        ref: "#4706"
-        reason: "an empty list beside one value in brackets keeps the brackets, and neither input takes an entry"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3453,16 +3445,6 @@ steps:
     - { do: typeMath, name: ci, value: "(e, f, g)", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
     - { do: typeMath, name: ei, value: "\\{5\\}", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
     - { do: typeMath, name: wi, value: "y", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] y [y]" } }
-expectedFailures:
-    cells:
-        ref: "#4706"
-        reason: "an empty list beside one value in brackets keeps the brackets, and no input takes an entry"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3496,21 +3478,6 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] (1, z) [(1, z)] (1, z) [(1, z)]" } }
     - { do: reload, expect: { shows: "[1] (1, z) [(1, z)] (1, z) [(1, z)]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] (1, 2, z) [(1, 2, z)] (1, 2, z) [(1, 2, z)]" } }
-expectedFailures:
-    cells:
-        ref: "#4706"
-        reason: "a sequence in a math's brackets, written or referenced, is refused: an error box"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (reload): shows"
-            - "after step 9 (typeMath): shows"
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back

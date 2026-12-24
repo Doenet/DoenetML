@@ -1098,6 +1098,9 @@ impl SourceReader<'_> {
         (component_type, node): (ComponentType, NodeId),
         mt: &MathText,
     ) -> Result<ParsedMath> {
+        if let Some(parts) = self.bracketed_lists(ar, t, scope, (component_type, node), mt)? {
+            return Ok(parts);
+        }
         // One expression; written as a tuple, the entries of a math that
         // holds them (ADR 0064 §1), unless it makes its tuples vectors or
         // intervals, which its one expression is made into.
@@ -1128,6 +1131,95 @@ impl SourceReader<'_> {
             entries.push(id);
         }
         Ok(ParsedMath::Entries(entries))
+    }
+
+    /// A `<math>` written as brackets of several parts, one at least a
+    /// list (`($l, x)`), each part apart: the list gives its items there,
+    /// and a value beside it is held where it stands (LISTS-2.9,
+    /// INTERACTION-1.3). None for any other, and for one read with settings
+    /// its one expression takes (vectors, intervals, assumptions, a value
+    /// for the blank).
+    fn bracketed_lists(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        (component_type, node): (ComponentType, NodeId),
+        mt: &MathText,
+    ) -> Result<Option<ParsedMath>> {
+        if component_type.resolve_prop("entries").is_none()
+            || self.shapes_tuples(node)
+            || (node != NodeId::NONE
+                && ["assumptions", "valueOnBlank"]
+                    .iter()
+                    .any(|a| self.dast.attr_peek(node, a).is_some()))
+            || mt.macros.is_empty()
+            || expr::bracket_parts(mt.tokens()).is_none_or(|(_, parts)| parts.len() < 2)
+        {
+            return Ok(None);
+        }
+        // Looked at first, and dropped where no part is a list.
+        let n = ar.refs.len();
+        let warned = ar.warnings.len();
+        let (toks, _) = self.resolve_math(ar, t, scope, mt)?;
+        let parts = expr::bracket_parts(&toks);
+        let list_of = |ar: &Arenas, part: &[Token]| match part {
+            [Token::Cell(p)]
+                if self.names_a_list(ar, t, *p)
+                    || self.names_a_collect(ar, t, *p)
+                    || self.names_live_list(ar, t, *p) =>
+            {
+                Some(*p)
+            }
+            _ => None,
+        };
+        let Some((brackets, parts)) =
+            parts.filter(|(_, parts)| parts.iter().any(|part| list_of(ar, part).is_some()))
+        else {
+            ar.truncate_refs(n);
+            ar.warnings.truncate(warned);
+            return Ok(None);
+        };
+        let mut out = Vec::with_capacity(parts.len());
+        for part in &parts {
+            let list = list_of(ar, part);
+            let id = self.parse_tokens(ar, part, mt.src())?;
+            ar.sym_text.insert(id, SymText::Spelled(spelled(part)));
+            out.push(match list {
+                Some(p) => {
+                    // Read apart, it is the list of its items, which the
+                    // brackets' operator joins.
+                    ar.list_brackets.remove(&p);
+                    BracketPart::List(p, id)
+                }
+                None => BracketPart::Value(id),
+            });
+        }
+        Ok(Some(ParsedMath::Bracketed(brackets, out)))
+    }
+
+    /// Whether plan `p` names, whole, a list whose length changes (ADR 0041
+    /// decision 2): a `<sequence length="$n"/>`, a sampler's draws, what a
+    /// repeat's iterations hold.
+    fn names_live_list(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        if !plan.entries.is_empty() {
+            return false;
+        }
+        self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+            let el = self.elem(rt, re);
+            match plan.prop {
+                None => {
+                    el.component_type.live_len().is_some() || matches!(el.body, Body::Repeat { .. })
+                }
+                // A repeat whose iterations each hold several, read as
+                // their products (ADR 0136).
+                Some(prop) => {
+                    matches!(el.body, Body::Repeat { .. })
+                        && RefProp::named(el.component_type, "products") == Some(prop)
+                }
+            }
+        })
     }
 
     /// Whether the `<math>` at `node` makes its tuples vectors or

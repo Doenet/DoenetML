@@ -159,6 +159,7 @@ impl Graph for Cells<'_> {
                     crate::program::SymKind::Tuple { .. }
                         | crate::program::SymKind::ListOf { .. }
                         | crate::program::SymKind::LiveList { .. }
+                        | crate::program::SymKind::Bracketed { .. }
                 ))
             )
         )

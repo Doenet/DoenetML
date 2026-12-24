@@ -10,7 +10,7 @@
 //! references sit; each piece is [`spelled`] and parsed by the engine.
 
 use super::RefId;
-use crate::sym::{Shape, Tree};
+use crate::sym::{Brackets, Shape, Tree};
 
 crate::index::index_type! {
     /// An expression: a position in an [`Arena`].
@@ -1168,6 +1168,32 @@ pub(crate) fn split_top(toks: &[Token], sep: &Token) -> Vec<Vec<Token>> {
 /// token run is one: the one reading of math text as a tuple.
 pub(crate) fn tuple_entries(toks: &[Token]) -> Option<Vec<Vec<Token>>> {
     unwrap_parens(toks).map(|inner| split_top(inner, &Token::Comma))
+}
+
+/// The brackets a whole token run is written in and its parts between
+/// their commas, `($l, x)`, `⟨$l, x⟩`, `{$l, x}` or `[$l, x]`: None for
+/// anything else, an interval's mixed brackets among it.
+pub(crate) fn bracket_parts(toks: &[Token]) -> Option<(Brackets, Vec<Vec<Token>>)> {
+    let brackets = match (toks.first()?, toks.last()?) {
+        (Token::LParen, Token::RParen) => Brackets::Round,
+        (Token::Open('['), Token::Close(']')) => Brackets::Square,
+        (Token::Open('{'), Token::Close('}')) => Brackets::Braces,
+        (Token::Open('⟨'), Token::Close('⟩')) => Brackets::Angle,
+        _ => return None,
+    };
+    let mut depth = 0i32;
+    for (i, t) in toks.iter().enumerate() {
+        if t.opens() {
+            depth += 1;
+        } else if t.closes() {
+            depth -= 1;
+        }
+        if depth == 0 && i + 1 != toks.len() {
+            return None;
+        }
+    }
+    let inner = toks.get(1..toks.len() - 1)?;
+    Some((brackets, split_top(inner, &Token::Comma)))
 }
 
 /// Strip one pair of enclosing parentheses, if the whole token run is
