@@ -2462,34 +2462,27 @@ steps:
 expectedFailures:
     cells:
         ref: "#2982, #4597, #4747, #4749, #4766"
-        reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a point or from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; unordered from a reference on a math is an error (e0090); the extend of a copy of a copy of the list shows 0, 1"
+        reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; unordered from a reference on a math is an error (e0090); the extend of a copy of a copy of the list shows 0, 1"
         fails:
-            - 'after the load: pa shows'
             - 'after the load: v shows'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after the load: unexpected error cells-list-of-lists at "$g"'
             - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
-            - 'after step 1 (setBoolean): pa shows'
             - 'after step 1 (setBoolean): v shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 3 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
             - 'after step 4 (setBoolean): u shows'
-            - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 4 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
