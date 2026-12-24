@@ -435,12 +435,30 @@ fn a_group_made_from_a_select_shows_its_picks() {
     for seed in 0..4 {
         for src in [
             r#"<p name="p1"><select name="s"><option><math>1</math></option><option><math>2</math></option></select></p><p name="p2"><group extend="$s"/></p>"#,
-            r#"<p name="p1"><select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option><option><math>3</math></option></select></p><p name="p2"><group extend="$s"/></p>"#,
+            r#"<p name="p1"><select name="s"><option><text>a</text></option><option><text>b</text></option></select></p><group name="g" extend="$s"/><p name="p2">$g</p>"#,
         ] {
             let doc = load_seeded(src, seed);
             assert_eq!(text(&doc, "p1"), text(&doc, "p2"), "seed {seed}: {src}");
         }
     }
+    // Its options holding a list of a type (`<list type="math">`), as the
+    // select's are.
+    let doc = load(
+        r#"<select name="s"><option><list type="math">1 2 3</list></option></select><group name="gs" extend="$s"/><p name="p">$gs</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    // A select of several is a collection: no group (REFERENCES-2.2).
+    let doc = load(
+        r#"<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><group extend="$s"/>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .collect();
+    assert_eq!(codes, ["doenet-e0065"], "{:?}", doc.diagnostics());
 }
 
 /// A select of several named bare through a group made from a pick, or
