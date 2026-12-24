@@ -7,7 +7,7 @@ conditions over numbers: cells 46 · essential 7 · constant 28 · instrs 11 · 
 functions the lowering does not know are evaluated by the engine: cells 14 · essential 1 · constant 8 · instrs 5 · components 5
 a condition over a function compares its value, symbolically as written: cells 19 · essential 0 · constant 19 · instrs 0 · components 6
 a condition comparing calls over a math input: cells 29 · essential 7 · constant 12 · instrs 10 · components 5
-equality of expressions under the compare attributes: cells 36 · essential 0 · constant 36 · instrs 0 · components 16
+equality of expressions under the compare attributes: cells 35 · essential 0 · constant 35 · instrs 0 · components 16
 equality with a math input follows what is typed: cells 26 · essential 7 · constant 13 · instrs 6 · components 5
 texts compare as text: cells 27 · essential 6 · constant 14 · instrs 7 · components 7
 a lone reference is its referent, and a write through a copy writes the input: cells 11 · essential 3 · constant 8 · instrs 0 · components 5

@@ -451,13 +451,4 @@ steps:
       name: n
       value: "9"
       expect: { shows: "[9] 3, 3, 3 | 0 1 2 | 3, 3, 3" }
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat in a list is an error, cells-no-default-prop, so the tally has no items"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
 ```

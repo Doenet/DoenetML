@@ -573,7 +573,7 @@ N	22
 N	234234823.34235235324
 N	2345.1535268
 N	25
-S	25%
+N	25%
 N	25236501.35
 ! unexpected '\'	25\\%
 N	2E+3
@@ -644,7 +644,7 @@ N	5.4285023408250342
 N	5.4321
 N	5/0
 N	50
-S	50%
+N	50%
 N	503
 N	54
 N	55.3
@@ -1070,10 +1070,10 @@ N	min( cellN0 , cellN1 , cellN2 )
 ! min does not take 1 arguments	min(3 17 5-4)
 N	min(3,17,5-4)
 S	mod( cellN0 )
-S	mod( cellN0 , 2)
-S	mod( cellN0 , 3)
-S	mod( cellN0 , cellN1 )
-S	mod(17,3)
+N	mod( cellN0 , 2)
+N	mod( cellN0 , 3)
+N	mod( cellN0 , cellN1 )
+N	mod(17,3)
 S	not  cellN0  cellN1
 S	not (a = b)
 S	not a

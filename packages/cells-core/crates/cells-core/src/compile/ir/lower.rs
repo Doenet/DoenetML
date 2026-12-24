@@ -279,7 +279,12 @@ impl Lower<'_> {
                 self.push(Expr::Neg(a))
             }
             E::Apply(head, args) => match &**head {
-                E::Sym(f) if let Some(func) = Func::named(&f.name()) => {
+                // A call of the engine's own (`mod`) that the lowering does
+                // not take is the engine's to read, as written.
+                E::Sym(f)
+                    if let Some(func) = Func::named(&f.name())
+                        && (func.takes(args.len()) || func != Func::Mod) =>
+                {
                     self.call(func, &f.name(), args)
                 }
                 _ => self.written(e),
@@ -299,6 +304,16 @@ impl Lower<'_> {
             E::Seq(_, xs) => self.shape(xs.iter()),
             E::Interval { endpoints, .. } => self.shape([&endpoints.0, &endpoints.1].into_iter()),
             E::Matrix(m) => self.shape(m.entries().iter()),
+            // A percent is its share where math is numeric, as the current
+            // core's `50%` is 0.5 (math.notation).
+            E::OtherOp(name, args)
+                if name.name() == "unit"
+                    && matches!(&args[..], [_, E::Sym(u)] if u.name() == "%") =>
+            {
+                let a = self.expr(&args[0])?;
+                let hundred = self.push(Expr::Num(100.0))?;
+                self.push(Expr::Div(a, hundred))
+            }
             _ => self.written(e),
         }
     }

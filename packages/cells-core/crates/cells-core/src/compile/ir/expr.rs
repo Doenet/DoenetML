@@ -256,6 +256,10 @@ pub(crate) enum Func {
     Max,
     /// `clamp(x, lo, hi)`, with number bounds.
     Clamp,
+    /// `mod(a, b)`: `a` less the multiple of `b` at or below it, as the
+    /// `<mod>` operator and the current core compute it (`mod(-4, 3)` is
+    /// 2, `mod(7, 0)` is 7).
+    Mod,
     Sqrt,
     Cbrt,
     Abs,
@@ -306,6 +310,7 @@ impl Func {
             "min" => Func::Min,
             "max" => Func::Max,
             "clamp" => Func::Clamp,
+            "mod" => Func::Mod,
             "sqrt" => Func::Sqrt,
             "cbrt" => Func::Cbrt,
             "abs" => Func::Abs,
@@ -364,6 +369,7 @@ impl Func {
         match self {
             Func::Min | Func::Max => n >= 2,
             Func::Clamp => n == 3,
+            Func::Mod => n == 2,
             _ => n == 1,
         }
     }
@@ -373,7 +379,9 @@ impl Func {
     pub(crate) fn lowered(self) -> Option<Lowered> {
         use crate::program::OpSpec as S;
         Some(match self {
-            Func::Round | Func::Floor | Func::Min | Func::Max | Func::Clamp => return None,
+            Func::Round | Func::Floor | Func::Min | Func::Max | Func::Clamp | Func::Mod => {
+                return None;
+            }
             Func::Sqrt => Lowered::Op(S::Sqrt),
             Func::Cbrt => Lowered::Op(S::Cbrt),
             Func::Abs => Lowered::Op(S::Abs),
@@ -415,6 +423,7 @@ impl Func {
             Func::Min => args.iter().copied().reduce(f64::min).unwrap(),
             Func::Max => args.iter().copied().reduce(f64::max).unwrap(),
             Func::Clamp => args[0].clamp(args[1], args[2]),
+            Func::Mod => crate::program::modulo(args[0], args[1]),
             Func::Sqrt => x.sqrt(),
             Func::Cbrt => crate::fmath::cbrt(x),
             Func::Abs => x.abs(),

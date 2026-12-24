@@ -145,6 +145,14 @@ fn exp_below_floor(e: &Expr) -> bool {
 /// that one's value is the `f64` walk's, which reads it as 0 against
 /// anything else. Every constant the core folds goes through here.
 pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
+    // A percent or a degree is its value (`50%` is 0.5, math.notation), as
+    // the current core evaluates one. A unit with no value (`circ`) stays.
+    if e.any_subexpr(&|x| matches!(x, Expr::OtherOp(name, _) if name.name() == "unit")) {
+        let plain = me::desugar_units(e);
+        if plain != *e {
+            return evaluate_to_constant(&plain);
+        }
+    }
     if exp_below_floor(e) {
         me::evaluate_fast_f64(e, &HashMap::new())
     } else {
