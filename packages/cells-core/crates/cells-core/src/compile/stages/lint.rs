@@ -348,8 +348,9 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
 /// a paragraph, at the paragraph (a shape at the top level is silent); a
 /// polygon's or a polyline's children, at it; text, a paragraph or a
 /// division in a graph, at the graph; anything but a `<label>` in a
-/// legend, at the legend; and a legend, an `<xLabel>` or a `<yLabel>`
-/// outside a graph, at it. A group, a repeat or a case is looked through.
+/// legend, at the legend; a legend, an `<xLabel>` or a `<yLabel>`
+/// outside a graph, at it; and a slider in a graph or a paragraph, at it
+/// (#4263). A group, a repeat or a case is looked through.
 fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     const SHAPES: &[&str] = &[
         "polygon",
@@ -371,8 +372,9 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         "exercise",
     ];
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
-    let watched =
-        |t: &str| SHAPES.contains(&t) || matches!(t, "graph" | "legend" | "xLabel" | "yLabel");
+    let watched = |t: &str| {
+        SHAPES.contains(&t) || matches!(t, "graph" | "legend" | "xLabel" | "yLabel" | "slider")
+    };
     if !NodeId::below(d.len()).any(|n| el(n).is_some_and(watched)) {
         return Vec::new();
     }
@@ -479,6 +481,22 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                     warn(n, "a legend draws only its `<label>`s: what else is inside `<legend>` is not drawn".to_string());
                 }
             }
+            // A slider in a graph is not drawn there, and one in a
+            // paragraph is drawn in it, though it is a block of its own
+            // (#4263).
+            "slider" => match o {
+                Some(o) if el(o) == Some("graph") => {
+                    warn(o, "`<slider>` inside `<graph>` is not drawn".to_string());
+                }
+                Some(o) if el(o) == Some("p") => {
+                    warn(
+                        o,
+                        "`<slider>` is a block of its own, not part of a paragraph: write it outside `<p>`"
+                            .to_string(),
+                    );
+                }
+                _ => {}
+            },
             "xLabel" | "yLabel" if !matches!(o.and_then(el), Some("graph" | "chart")) => {
                 warn(
                     n,

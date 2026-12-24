@@ -18,3 +18,5 @@ with no categories, read whole in parentheses it is a tuple of its counts: cells
 a blank is no category, and categories go as a sort puts them (#4180): cells 71 · essential 0 · constant 71 · instrs 0 · components 17
 an item written equal to no category written is an info (#4180): cells 14 · essential 0 · constant 14 · instrs 0 · components 4
 items that each equal a category are no info: cells 16 · essential 0 · constant 16 · instrs 0 · components 5
+a category written as text among maths is the math it writes (#4180): cells 20 · essential 0 · constant 20 · instrs 0 · components 7
+two categories that are one math are one category named twice: cells 15 · essential 0 · constant 15 · instrs 0 · components 7

@@ -961,13 +961,6 @@ expect:
     shows: "[graph: point]"
     renders: { P: { coords: [4, 1] } }
     diagnostics: [{ level: warning, marks: '<graph><slider name="s" initialValue="4"/><point name="P">($s,1)</point></graph>' }]
-expectedFailures:
-    cells:
-        ref: "#4263"
-        reason: "it is drawn in the graph, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<graph><slider name=\"s\" initialValue=\"4\"/><point name=\"P\">($s,1)</point></graph>"'
 ```
 
 ```yaml case
@@ -984,11 +977,4 @@ steps:
       expect:
           renders: { s: { value: 3 } }
           diagnostics: [{ level: warning, marks: '<p name="p">a <slider name="s"/> b $s</p>' }]
-expectedFailures:
-    cells:
-        ref: "#4263"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<p name=\"p\">a <slider name=\"s\"/> b $s</p>"'
-            - 'after step 1 (slide): no warning at "<p name=\"p\">a <slider name=\"s\"/> b $s</p>"'
 ```

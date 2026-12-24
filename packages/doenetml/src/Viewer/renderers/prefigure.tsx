@@ -5,17 +5,13 @@ import {
     isPrefigureRuntimeReady,
     isAbortError,
     warmupPrefigureInBackground,
-} from "./utils/prefigureRuntime";
-import {
     hasAnnotationsXml,
     sanitizeBuildResult,
-} from "./utils/prefigureSanitize";
-import {
     diagcessApi,
     ensureDiagcessScriptLoaded,
     queueDiagcessReinit,
     removeDiagcessMessages,
-} from "./utils/prefigureDiagcess";
+} from "@doenet/utils/prefigure/runtime";
 
 type PrefigureRendererProps = {
     id: string;
