@@ -19,8 +19,9 @@ vi.mock("@doenet/utils/mathjax", async (original) => ({
     loadMathJax: vi.fn(() => Promise.resolve(engine)),
 }));
 const { loadMathJax } = await import("@doenet/utils/mathjax");
-const { LazyMathJaxContext } = await import("../src/lazy-mathjax");
-const { mayTypesetMath } = await import("../src/renderers/renderers");
+const { LazyMathJaxContext, mayTypesetMath, preloadMathJaxForDast } =
+    await import("../src/lazy-mathjax");
+const { normalizeDocumentDast, lezerToDast } = await import("@doenet/parser");
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -60,6 +61,25 @@ describe("the document's MathJax", () => {
     });
 });
 
+describe("an expanded DAST", () => {
+    it("starts MathJax for a drawn document when it holds math its source doesn't name", () => {
+        const root = mount(false);
+        preloadMathJaxForDast(
+            normalizeDocumentDast(
+                lezerToDast("<section><p>Text</p></section>"),
+            ),
+        );
+        expect(loadMathJax).not.toHaveBeenCalled();
+        preloadMathJaxForDast(
+            normalizeDocumentDast(
+                lezerToDast("<section><p><m>x</m></p></section>"),
+            ),
+        );
+        expect(loadMathJax).toHaveBeenCalledTimes(1);
+        act(() => root.unmount());
+    });
+});
+
 describe("which sources may typeset", () => {
     it("is one naming math, a math renderer's tag, a graph or an answer", () => {
         for (const source of [
@@ -71,6 +91,8 @@ describe("which sources may typeset", () => {
             "<choiceInput><choice>a</choice></choiceInput>",
             "<graph/>",
             "<answer>x</answer>",
+            "<matrixInput/>",
+            "<codeEditor/>",
             "<P><M>x</M></P>",
         ]) {
             expect(mayTypesetMath(source), source).toBe(true);
