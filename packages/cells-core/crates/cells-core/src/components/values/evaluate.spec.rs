@@ -152,4 +152,17 @@ spec! {
             "r.value" = 2, "c.value" = 1, "d.value" = 2, "er.value" = 1,
         }
     }
+
+    // Its `formula`: its function at its inputs as an expression,
+    // symbolic whatever `forceNumeric` or the function's `symbolic` say;
+    // the blank with no function (the current core's).
+    case "formula is the function at the inputs, symbolic" {
+        doenet r#"<function name="f">x^2+a</function><function name="h" symbolic="false">x^2</function>
+                  <evaluate name="e" function="$f" input="3"/>
+                  <evaluate name="n" forceNumeric function="$f" input="y"/>
+                  <evaluate name="m" function="$h" input="t"/>
+                  <evaluate name="g"/>
+                  <text name="t">$e.formula|$n.formula|$m.formula|$g.formula</text>"#;
+        expect { "t.value" = "a + 9|y^2 + a|t^2|＿" }
+    }
 }

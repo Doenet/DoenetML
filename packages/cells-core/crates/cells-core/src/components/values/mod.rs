@@ -658,10 +658,10 @@ pub(crate) mod evaluate {
             input: by_planner,
             expr: by_planner { rendered, expr_of: expr },
             value: by_planner { rendered, expr_of: expr },
-            // The function's formula at its inputs, evaluated
-            // symbolically whatever its value is, as the current core's:
-            // planned where a document reads it.
-            formula: by_planner { expr_of: formula, derived },
+            // Its function at its inputs as an expression, symbolic
+            // whatever `forceNumeric` says, as the current core's
+            // `formula`. Made only where read (ADR 0127).
+            formula: by_planner { derived, expr_of: formula },
             // How its value shows (ADR 0058): its own, else its
             // function's (ADR 0095).
             displayDigits: display,
@@ -751,7 +751,8 @@ pub(crate) mod evaluate {
                 input,
                 expr: Wire::absent(),
                 value: Wire::absent(),
-                formula: Wire::from(Source::constant(crate::program::MISSING)),
+                // The blank, as the current core's.
+                formula: Wire::missing(),
             });
             return Ok(wiring);
         };
@@ -938,22 +939,22 @@ pub(crate) mod evaluate {
             }
             None => Wire::absent(),
         };
-        let numeric = numeric(&mut wiring);
         // A type evaluated numerically (a piecewise function) has no
         // formula: the blank, as the current core's.
         let formula = if !ctx.reads_prop("formula") {
             Wire::absent()
         } else if ty.is_some_and(|ty| ty.def().flags.evaluated_numerically) {
-            Wire::from(Source::constant(crate::program::MISSING))
+            Wire::missing()
         } else {
             Wire::own(at_inputs(&mut wiring, Some(1.0)))
         };
+        let numeric = numeric(&mut wiring);
         wiring.set_planned(Planned {
             function,
             input,
             expr,
-            value: Source::value_of(at.expr, numeric).into(),
             formula,
+            value: Source::value_of(at.expr, numeric).into(),
         });
         Ok(wiring)
     }

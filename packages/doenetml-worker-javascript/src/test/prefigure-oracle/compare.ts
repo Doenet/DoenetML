@@ -1,0 +1,204 @@
+/**
+ * How the oracle compares the two cores' PreFigure (#2925): the same
+ * normalization on both sides, and each difference sorted by its cause.
+ */
+import type { DiagnosticRecord } from "@doenet/utils";
+
+/** The codes the PreFigure conversion raises (`packages/utils/src/prefigure`). */
+export const PREFIGURE_CODES = new Set([
+    "doenet-w0060",
+    "doenet-w0061",
+    "doenet-w0062",
+    "doenet-w0063",
+    "doenet-w0064",
+    "doenet-w0084",
+    "doenet-w0085",
+    ...Array.from(
+        { length: 14 },
+        (_, i) => `doenet-w${String(86 + i).padStart(4, "0")}`,
+    ),
+    "doenet-w0118",
+    "doenet-w0170",
+    "doenet-w0171",
+    "doenet-w0172",
+    "doenet-w0173",
+    "doenet-w0174",
+    "doenet-w0175",
+]);
+
+export interface OracleCase {
+    source: "test" | "docs";
+    name: string;
+    doenetML: string;
+    theme?: string;
+}
+
+export interface OracleOutcome {
+    case: OracleCase;
+    status:
+        | "identical"
+        | "different"
+        | "js-throws"
+        | "cells-throws"
+        | "no-js-graph";
+    /** Whether the XML is the same once normalized, and the warnings. */
+    xmlSame?: boolean;
+    warningsSame?: boolean;
+    /** What differs, one cause per entry, for sorting. */
+    causes?: string[];
+    detail?: string;
+    js?: { xmls: string[]; warnings: string[] };
+    cells?: { xmls: string[]; warnings: string[] };
+}
+
+/**
+ * The normalization both sides get: whitespace between tags dropped, and
+ * each number written to 10 significant digits, so a last-bit floating
+ * difference is not a difference.
+ */
+export function normalizeXml(xml: string): string {
+    return xml
+        .replace(/>\s+</g, "><")
+        .replace(/-?\d+\.\d+(?:e[-+]?\d+)?/gi, (n) => {
+            const v = Number(n);
+            return Number.isFinite(v) ? String(Number(v.toPrecision(10))) : n;
+        });
+}
+
+/** A warning as compared: its code and arguments (positions aside). */
+export function warningKey(d: DiagnosticRecord): string {
+    const r = d as { code?: string; args?: unknown; message?: string };
+    return `${r.code ?? "?"} ${JSON.stringify(r.args ?? {})}`;
+}
+
+/** The elements of a diagram, each opening tag with its attributes. */
+function elementsOf(xml: string): string[] {
+    return [...xml.matchAll(/<([a-zA-Z-]+)\b[^>]*>/g)].map((m) => m[0]);
+}
+
+function tagOf(element: string): string {
+    return /<([a-zA-Z-]+)/.exec(element)?.[1] ?? "?";
+}
+
+/** The causes of a difference between two diagrams: per element tag. */
+function xmlCauses(js: string, cells: string): string[] {
+    const a = elementsOf(js);
+    const b = elementsOf(cells);
+    const causes = new Set<string>();
+    const count = (xs: string[]) => {
+        const m = new Map<string, number>();
+        for (const x of xs) m.set(x, (m.get(x) ?? 0) + 1);
+        return m;
+    };
+    const ca = count(a);
+    const cb = count(b);
+    const tagsA = count(a.map(tagOf));
+    const tagsB = count(b.map(tagOf));
+    for (const tag of new Set([...tagsA.keys(), ...tagsB.keys()])) {
+        const na = tagsA.get(tag) ?? 0;
+        const nb = tagsB.get(tag) ?? 0;
+        if (na > nb) causes.add(`xml: <${tag}> missing`);
+        else if (nb > na) causes.add(`xml: <${tag}> extra`);
+    }
+    for (const [el, n] of ca) {
+        if (
+            (cb.get(el) ?? 0) < n &&
+            tagsA.get(tagOf(el)) === tagsB.get(tagOf(el))
+        ) {
+            causes.add(`xml: <${tagOf(el)}> attributes`);
+        }
+    }
+    if (causes.size === 0) causes.add("xml: text or order");
+    return [...causes];
+}
+
+export function compareCase(
+    c: OracleCase,
+    js: { xmls: string[]; warnings: DiagnosticRecord[] },
+    cells: {
+        xmls: string[];
+        warnings: DiagnosticRecord[];
+        loadErrors: number;
+        loadErrorCodes?: string[];
+    },
+): OracleOutcome {
+    const jsXmls = js.xmls.map(normalizeXml);
+    const cellsXmls = cells.xmls.map(normalizeXml);
+    const causes: string[] = [];
+    let xmlSame = jsXmls.length === cellsXmls.length;
+    if (!xmlSame) {
+        causes.push(
+            `graphs: ${jsXmls.length} on JS, ${cellsXmls.length} on cells`,
+        );
+    }
+    for (let i = 0; i < Math.min(jsXmls.length, cellsXmls.length); i++) {
+        if (jsXmls[i] !== cellsXmls[i]) {
+            xmlSame = false;
+            causes.push(...xmlCauses(jsXmls[i], cellsXmls[i]));
+        }
+    }
+    const jsWarnings = js.warnings.map(warningKey).sort();
+    const cellsWarnings = cells.warnings.map(warningKey).sort();
+    const warningsSame =
+        JSON.stringify(jsWarnings) === JSON.stringify(cellsWarnings);
+    if (!warningsSame) {
+        const codes = (ws: string[]) => new Set(ws.map((w) => w.split(" ")[0]));
+        const a = codes(jsWarnings);
+        const b = codes(cellsWarnings);
+        for (const code of a)
+            if (!b.has(code)) causes.push(`warning: ${code} missing`);
+        for (const code of b)
+            if (!a.has(code)) causes.push(`warning: ${code} extra`);
+        if ([...a].every((x) => b.has(x)) && [...b].every((x) => a.has(x))) {
+            causes.push("warning: count or args");
+        }
+    }
+    for (const code of new Set(cells.loadErrorCodes ?? [])) {
+        causes.push(`cells: error at load ${code}`);
+    }
+    return {
+        case: c,
+        status: xmlSame && warningsSame ? "identical" : "different",
+        xmlSame,
+        warningsSame,
+        causes: [...new Set(causes)],
+        js: { xmls: js.xmls, warnings: jsWarnings },
+        cells: { xmls: cells.xmls, warnings: cellsWarnings },
+    };
+}
+
+export function summarize(outcomes: OracleOutcome[]) {
+    const compared = outcomes.filter(
+        (o) =>
+            o.status === "identical" ||
+            o.status === "different" ||
+            o.status === "cells-throws",
+    );
+    const bySource = (source: string) => {
+        const of = compared.filter((o) => o.case.source === source);
+        return {
+            identical: of.filter((o) => o.status === "identical").length,
+            xmlIdentical: of.filter((o) => o.xmlSame).length,
+            of: of.length,
+        };
+    };
+    const causes = new Map<string, number>();
+    for (const o of outcomes) {
+        for (const cause of o.causes ?? []) {
+            causes.set(cause, (causes.get(cause) ?? 0) + 1);
+        }
+        if (o.status === "cells-throws") {
+            const k = `cells throws: ${String(o.detail).split("\n")[0].slice(0, 100)}`;
+            causes.set(k, (causes.get(k) ?? 0) + 1);
+        }
+    }
+    return {
+        identical: compared.filter((o) => o.status === "identical").length,
+        of: compared.length,
+        tests: bySource("test"),
+        docs: bySource("docs"),
+        jsThrows: outcomes.filter((o) => o.status === "js-throws").length,
+        noJsGraph: outcomes.filter((o) => o.status === "no-js-graph").length,
+        causes: Object.fromEntries([...causes].sort((a, b) => b[1] - a[1])),
+    };
+}

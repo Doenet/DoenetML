@@ -6,11 +6,11 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 39,
-            "computed": 172,
+            "computed": 189,
             "meta": 5,
             "style": 9
         },
-        "missing_properties": 225,
+        "missing_properties": 242,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
@@ -706,6 +706,12 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
+                    "minimumLocations",
+                    "minimumValues",
+                    "maximumLocations",
+                    "maximumValues",
+                    "extremumLocations",
+                    "extremumValues",
                     "numDerivatives",
                     "derivVariables"
                 ],
@@ -963,7 +969,15 @@
         "function": {
             "attributes": 33,
             "missing": {
-                "computed": ["expandSpecified"]
+                "computed": [
+                    "expandSpecified",
+                    "minimumLocations",
+                    "minimumValues",
+                    "maximumLocations",
+                    "maximumValues",
+                    "extremumLocations",
+                    "extremumValues"
+                ]
             },
             "properties": 52,
             "refused": ["disabled", "applyStyleToLabel", "nearestPointAsCurve"]
@@ -1176,9 +1190,7 @@
         },
         "legend": {
             "attributes": 13,
-            "missing": {
-                "computed": ["label"]
-            },
+            "missing": {},
             "properties": 15,
             "refused": ["applyStyleToLabel"]
         },
@@ -1602,7 +1614,16 @@
         "piecewiseFunction": {
             "attributes": 27,
             "missing": {
-                "computed": ["expandSpecified", "text"],
+                "computed": [
+                    "expandSpecified",
+                    "text",
+                    "minimumLocations",
+                    "minimumValues",
+                    "maximumLocations",
+                    "maximumValues",
+                    "extremumLocations",
+                    "extremumValues"
+                ],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 51,

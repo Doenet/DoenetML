@@ -1428,10 +1428,9 @@ steps:
     - { do: typeMath, name: mi, value: "0.0000000007", expect: { showsOf: [{ name: mi, shows: "[0.0000000007]" }, { name: p, shows: "0.0000000007000000000|0.0000000007000000000|0.0000000007000000000|7 * 10^(-10)" }] } }
 expectedFailures:
     cells:
-        ref: "#3603, #3630, #2996"
-        reason: "value and immediateValue drop the settings, the box shows scientific notation, and the input has no text property"
+        ref: "#3603"
+        reason: "a math input's text writes a small number's power as superscripts (7 * 10⁻¹⁰), where the case writes 10^(-10)"
         fails:
-            - "after step 1 (typeMath): mj shows"
             - "after step 2 (typeMath): p shows"
 ```
 
@@ -1658,11 +1657,6 @@ expectedFailures:
             - "after step 4 (typeMath): p shows"
             - "after step 5 (typeMath): b shows"
             - "after step 6 (typeMath): c shows"
-    cells:
-        ref: "#3600"
-        reason: "after a save and reload, the input whose number has valueOnNaN shows 0, not the entry it kept (0.5)"
-        fails:
-            - "after a save and reload"
 ```
 
 ### mathInput.child-formula: content mixing text and references is a formula the input is bound to

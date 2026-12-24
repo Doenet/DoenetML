@@ -134,14 +134,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[-0.8] [answer] 1" } }
     - { do: choose, name: ci, text: unstable, expect: {} }
     - { do: submit, name: a, expect: { shows: "[-0.8] [answer] 0" } }
-expectedFailures:
-    cells:
-        ref: "#3754"
-        reason: "an answer holding a choice input and an award is refused, and choosing in it fails"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><choiceInput name=\"ci\"><'
-            - 'after step 1 (choose): Error: "ci" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -597,11 +589,6 @@ expectedFailures:
         reason: "the list response shows nothing before the first submission"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3706"
-        reason: "an answer whose award's <when> doesn't read its input records nothing at a submit"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
@@ -4122,12 +4109,6 @@ steps:
     - { do: typeMath, name: m2, value: "(1,)", expect: {} }
     - { do: submit, name: n, expect: {} }
     - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#4489"
-        reason: "with nothing entered, a condition read from a boolean outside the answer earns credit"
-        fails:
-            - "after step 2 (submit): p shows"
 ```
 
 ```yaml case
@@ -4205,15 +4186,6 @@ steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { showsOf: [{ name: p, shows: '1 1 1 1' }] } }
-expectedFailures:
-    cells:
-        ref: "#3754, #3759, #3009"
-        reason: "an answer holding a choice input and an award is refused, a comparison in credit is NaN, and credit shows before a submission"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\"'
-            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer name=\"a2\"'
-            - "after step 2 (submit): Error"
 ```
 
 ```yaml case

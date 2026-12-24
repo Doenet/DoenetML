@@ -333,14 +333,6 @@ expect:
     references:
         - { ref: $a, value: "3.1" }
         - { ref: $b, value: "3.1" }
-expectedFailures:
-    cells:
-        ref: "#3582"
-        reason: "a text whose whole content is a math, written or a reference, writes it at full precision: 3.14159"
-        fails:
-            - "after the load: shows"
-            - "after the load: $a is"
-            - "after the load: $b is"
 ```
 
 ```yaml case
@@ -4474,12 +4466,6 @@ expect:
         - { ref: $hvariancep.isNumber, value: true }
         - { ref: $fcount.isNumber, value: true }
         - { ref: $gcount.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "an operator has no isNumber"
-        fails:
-            - "after the load: $gvariancep.isNumber is"
 ```
 
 ```yaml case
@@ -4535,12 +4521,6 @@ expect:
         - { ref: $smod.isNumber, value: false }
         - { ref: $rvariancep.isNumber, value: true }
         - { ref: $scount.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "an operator has no isNumber"
-        fails:
-            - "after the load: $tvariancep.isNumber is"
 ```
 
 ```yaml case
