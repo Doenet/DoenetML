@@ -608,15 +608,29 @@ impl Outlining<'_> {
         // A `<when>` that is all its content, with no award, is its
         // condition, compared with no input it makes (#3667).
         let content = self.rd().answer_content(t, e, el);
+        let kept: Vec<NodeId> = content
+            .iter()
+            .copied()
+            .filter(|&n| !self.rd().is_blank(n))
+            .collect();
+        // Written there, or shown by a composite there.
+        let whens: Vec<NodeId> = self
+            .rd()
+            .elem_children(t, e)
+            .into_iter()
+            .filter(|&k| {
+                self.outlined(t).elems[k.index()]
+                    .component_type
+                    .plays(Role::When)
+            })
+            .map(|k| self.outlined(t).elems[k.index()].written())
+            .collect();
         let lone_when = forms.is_empty()
-            && matches!(
-                content
-                    .iter()
-                    .copied()
-                    .filter(|&n| !self.rd().is_blank(n))
-                    .collect::<Vec<_>>()[..],
-                [w] if self.rd().is_when_node(w)
-            );
+            && match (&kept[..], &whens[..]) {
+                ([], [_]) => true,
+                ([w], [one]) => w == one,
+                _ => false,
+            };
         let needs_input = (!content.is_empty() && !lone_when)
             || forms.iter().any(|f| f.when.is_none())
             || (forms.is_empty() && self.rd().hand_graded(el)?)
