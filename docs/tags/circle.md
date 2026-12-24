@@ -343,8 +343,8 @@ expectedFailures:
             - 'after the load: no info at "through=\"$A $B $C\""'
             - 'after step 2 (drag): no info at "through=\"$A $B $C\""'
     cells:
-        ref: "#4168"
-        reason: "no diagnostic: an info would be decided at compile, and the points can change"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "no info: a diagnostic is decided at compile, and the points can change"
         fails:
             - 'after the load: no info at "through=\"$A $B $C\""'
             - 'after step 2 (drag): no info at "through=\"$A $B $C\""'

@@ -726,7 +726,14 @@ fn function_names(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
         [("additionalFunctionNames", &attrs.additionalFunctionNames)]
     };
     for (attribute, text) in read {
-        let invalid: Vec<String> = words(text).into_iter().filter(|n| !valid(n)).collect();
+        let invalid: Vec<String> = text
+            .as_deref()
+            .map(names_of)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|n| !valid(n))
+            .map(str::to_string)
+            .collect();
         if invalid.is_empty() {
             continue;
         }
@@ -740,6 +747,20 @@ fn function_names(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
             ),
             &[("attribute", attribute.to_string()), ("names", names)],
         );
+    }
+}
+
+/// The names of a literal list of function names, as the current core
+/// reads a text list: separated by commas when there are any, else by
+/// spaces.
+fn names_of(text: &str) -> Vec<&str> {
+    if text.contains(',') {
+        text.split(',')
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .collect()
+    } else {
+        text.split_whitespace().collect()
     }
 }
 
@@ -785,15 +806,16 @@ pub(crate) fn effective_function_names(
         }
     };
     if let Some(reset) = reset {
-        for name in reset.split_whitespace().filter(|n| valid_function_name(n)) {
+        for name in names_of(reset)
+            .into_iter()
+            .filter(|n| valid_function_name(n))
+        {
             push(name, &mut out);
         }
         return Some(out);
     }
-    let removed: Vec<&str> = removed
-        .map(|r| r.split_whitespace().collect())
-        .unwrap_or_default();
-    let additional = additional.map(|a| a.split_whitespace().filter(|n| valid_function_name(n)));
+    let removed: Vec<&str> = removed.map(names_of).unwrap_or_default();
+    let additional = additional.map(|a| names_of(a).into_iter().filter(|n| valid_function_name(n)));
     for name in DEFAULT_FUNCTION_NAMES
         .iter()
         .copied()
