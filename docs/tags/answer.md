@@ -4214,8 +4214,8 @@ expectedFailures:
             - "after step 9 (submit): $a.creditAchieved is"
             - "after step 11 (submit): shows"
     cells:
-        ref: "#3668"
-        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points"
+        ref: "#4783"
+        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points; the spec conflicts with LISTS-2.5"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-list-of-lists at "$r"'
@@ -4259,8 +4259,8 @@ steps:
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0 } ] } }
 expectedFailures:
     cells:
-        ref: "#3668"
-        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points"
+        ref: "#4783"
+        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points; the spec conflicts with LISTS-2.5"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-list-of-lists at "$r"'
