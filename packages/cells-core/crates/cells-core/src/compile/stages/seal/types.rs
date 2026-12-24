@@ -920,10 +920,11 @@ impl<'s, 'a> Types<'s, 'a> {
                     let ty = self.one_cell(t, e, p, ArityOf::MathLeaf)?;
                     // A repeat's or a collect's values, or a list input's,
                     // in brackets: what they make of them (LISTS-2.9).
-                    if ty == PortType::Math
-                        && let Some(&bracket) = self.seal.ar.list_brackets.get(&p)
-                        && (self.names_collection_values(t, p)
-                            || self.seal.ar.list_maths.contains(&p))
+                    // A list input's expression is beside its value, a
+                    // number.
+                    if let Some(&bracket) = self.seal.ar.list_brackets.get(&p)
+                        && (self.seal.ar.list_maths.contains(&p)
+                            || (ty == PortType::Math && self.names_collection_values(t, p)))
                     {
                         // Math lowered to numbers has no place for as many
                         // items as the tick finds (`<number>max($s, 7)</number>`).
@@ -1945,6 +1946,16 @@ fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> 
             width: byte(width),
             bracket: Bracketed::None,
         }),
+        // So is a named sequence of a live length of its own
+        // (`$ci.selectedIndices`, #3691).
+        PropSel::At(PropAt::Sequence(s))
+            if matches!(shape.live_of(sel), Some(crate::components::Live::Prop(_))) =>
+        {
+            Some(LeafShape::Live {
+                width: byte(shape.sequence_width(s)),
+                bracket: Bracketed::None,
+            })
+        }
         PropSel::At(PropAt::Sequence(s)) => Some(LeafShape::List {
             width: byte(shape.sequence_width(s)),
             bracket: Bracketed::None,

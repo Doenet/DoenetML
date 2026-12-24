@@ -144,3 +144,57 @@ fn a_name_in_a_pick_of_several_is_extended() {
     );
     assert_eq!((text.as_str(), codes.len()), ("u", 0));
 }
+
+/// A `<list>` written as the `extend` or `copy` of one thing that is no list
+/// is the list of it alone; a text beside an atom is a mix of types, not
+/// left out (LISTS-1.8, LISTS-2.5, #4579).
+#[test]
+fn a_list_made_from_one_thing_is_the_list_of_it() {
+    let shows = |src: &str| {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        let codes: Vec<String> = doc
+            .diagnostics()
+            .iter()
+            .map(|d| d.code.to_string())
+            .collect();
+        (doc.rendered_text(doc.resolve_path("p").unwrap()), codes)
+    };
+    for (source, x, shown) in [
+        (r#"<atom name="a" atomicNumber="1"/>"#, "$a", ""),
+        (
+            r#"<repeatForSequence name="r" length="2" valueName="v"><repeatForSequence name="inner" length="1"><atom name="a" atomicNumber="$v"/></repeatForSequence></repeatForSequence>"#,
+            "$r[1].inner[1].a",
+            "",
+        ),
+        (r#"<math name="m">x</math>"#, "$m", "x"),
+        (r#"<text name="s">hi</text>"#, "$s", "hi"),
+        (r#"<point name="P">(1,2)</point>"#, "$P", "(1, 2)"),
+        (
+            r#"<repeatForSequence name="r" length="2" valueName="v"><math>$v</math></repeatForSequence>"#,
+            "$r[1]",
+            "1",
+        ),
+        (
+            r#"<repeatForSequence name="r" length="2" valueName="v"><atom atomicNumber="$v"/></repeatForSequence>"#,
+            "$r[1]",
+            "",
+        ),
+    ] {
+        for way in ["extend", "copy"] {
+            let src =
+                format!(r#"{source}<p name="p"><list name="w" {way}="{x}"/>|$w.numItems</p>"#);
+            assert_eq!(shows(&src), (format!("{shown}|1"), vec![]), "{src}");
+        }
+    }
+    for list in [
+        r#"<list>3 $a</list>"#,
+        r#"<list>$a 3</list>"#,
+        r#"<list>3 <atom symbol="C"/></list>"#,
+        r#"<list name="l">3 $l[1] $a</list>"#,
+    ] {
+        let src = format!(r#"<atom name="a" atomicNumber="1"/><p name="p">{list}</p>"#);
+        assert_eq!(shows(&src).1, ["doenet-e0076"], "{list}");
+    }
+    let src = r#"<atom name="a" atomicNumber="1"/><p name="p"><list name="l">$a, <atom symbol="C"/></list>$l.numItems</p>"#;
+    assert_eq!(shows(src), ("2".into(), vec![]));
+}

@@ -715,14 +715,6 @@ doenetML: |
     <p><boolean>min(3,1) = 1</boolean>|<boolean>round($n) = 3</boolean>|<boolean>mod(17,3) = 2</boolean>|<boolean>abs(-2) = 2</boolean>|<boolean>ceil($n) = 3</boolean>|<boolean>max(2, $n) > 2.5</boolean>|<boolean>sum(1,2) = 3</boolean></p>
 expect:
     shows: '1|17|3|3|-3|2|3|-1 21|51|7|3|76|12|3|1|6 true|true|true|true|true|true|true'
-expectedFailures:
-    cells:
-        ref: "#4739"
-        reason: "a number gives NaN for mod and the statistics, and a list given to a function there is a blank or an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning cells-bad-math at "<number>min($l)</number>"'
-            - 'after the load: unexpected error cells-bad-math at "<number>sum($l)</number>"'
 ```
 
 ```yaml case
