@@ -1254,7 +1254,7 @@ impl<'a> Planning<'a> {
                 if component_type.named_in_owner()
                     && let Planner::Plan(plan) = Self::planner(component_type)
                     && self.rd.enclosing_row(t, e).is_some_and(|(_, _, row)| {
-                        Some(row.component_type) == component_type.def().owner
+                        component_type.owned_within(row.component_type)
                     }) =>
             {
                 self.plan_with_extend(t, e, extend, plan)

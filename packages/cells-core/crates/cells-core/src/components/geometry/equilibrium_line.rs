@@ -88,7 +88,7 @@ component! {
     // A point constrained to it is projected onto it.
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     attributes {
-        through: Points,
+        through: PlanarPoints,
         slope: Scalar,
         parallelTo: Point,
         perpendicularTo: Point,
