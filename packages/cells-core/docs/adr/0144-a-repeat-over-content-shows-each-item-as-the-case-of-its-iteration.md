@@ -62,6 +62,14 @@ type (CHOICES-1.5): the rule REPEATS-2.1 states for `$v.P`.
   group of components of different types, and a group holding a group,
   are each one item" and the record-set cases whose `$d` is read whole
   are decided by this.
+- A group whose conditionals each write `false` as every condition, with
+  no else, is an empty group: no item. One that may show nothing, with
+  nothing beside it, is an item or none as the run says: refused. Beside
+  another component, it is part of one item of content.
+- The item of a repeat over objects (points, polygons) is not a choice: it
+  is chosen among them cell by cell, of the type they join at (a rectangle
+  beside a triangle, a polygon), and a list of the object's own
+  (`$v.vertices`) is refused.
 - A reference that names a collection (a list, a repeat, a collect) keeps
   the paths it had: splicing its items, or a record set (CHOICES-1.5).
 - `for` over sections (#4346) can ride on the same item, a section shown

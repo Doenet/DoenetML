@@ -1784,6 +1784,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.arena.is_numeric(id)
     }
 
+    /// Whether math text `id` is a number once `i` is read as the
+    /// imaginary unit (`i^2`), which only the engine evaluates.
+    pub(crate) fn expr_is_complex(&self, id: ExprId) -> bool {
+        self.p.ar.arena.is_complex(id)
+    }
+
     /// Math text `id` that is one reference naming, whole, a component
     /// with no value a math reads (`<math>$ion</math>`): a warning at it,
     /// and it names nothing, the blank (VALUES-1.3, #4513), as a
@@ -2857,7 +2863,6 @@ impl<'a> PlanCtx<'_, 'a> {
         numbers: Numbers,
         depth: u32,
     ) -> bool {
-        use crate::compile::expr::{Token, named_constant};
         let rd = &self.p.rd;
         let d = rd.dast;
         if node == NodeId::NONE || depth == 0 {
@@ -2867,8 +2872,30 @@ impl<'a> PlanCtx<'_, 'a> {
         if d.attr_peek(node, "extend").is_some() || d.attr_peek(node, "copy").is_some() {
             return false;
         }
-        let nodes = d.children(node).to_vec();
-        let Ok(mt) = self.math_text(&nodes) else {
+        self.nodes_one_number(rt, scope, d.children(node), numbers, depth)
+    }
+
+    /// Whether the element's own content `nodes` is one number, as
+    /// [`ref_content_one_number`](Self::ref_content_one_number) says of a
+    /// `<math>`'s: a `<mathInput>2$n+1</mathInput>`'s formula.
+    pub(crate) fn own_one_number(&self, nodes: &[NodeId], numbers: Numbers) -> bool {
+        self.nodes_one_number(self.t, self.scope_for(nodes), nodes, numbers, 8)
+    }
+
+    /// [`content_one_number`](Self::content_one_number) of content `nodes`,
+    /// its names looked up from `scope`.
+    fn nodes_one_number(
+        &self,
+        rt: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+        numbers: Numbers,
+        depth: u32,
+    ) -> bool {
+        use crate::compile::expr::{Token, named_constant};
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let Ok(mt) = self.math_text(nodes) else {
             return false;
         };
         // What a reference in it names.
@@ -3368,6 +3395,29 @@ impl<'a> PlanCtx<'_, 'a> {
         let live = ty.live_len()?;
         let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
+        Some((count, items))
+    }
+
+    /// The collect of points `p` names whole by a path of names alone, as a
+    /// capped list's points (#3847): a reference to how many it gathers and
+    /// one to each of its first `cap` (`$c[k]`), the missing value past its
+    /// end. None for anything else.
+    pub(crate) fn live_points(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+        let r = &self.p.ar.refs[p.index()];
+        let &Step::Elem(x) = r.steps.last()? else {
+            return None;
+        };
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        let Body::Collect { component_type } = self.p.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        if component_type != crate::components::Role::ListPoint.ty() {
+            return None;
+        }
+        let count = self.items_count(p)?;
+        let items = (1..=cap)
+            .map(|k| self.item_ref(p, k))
+            .collect::<Option<_>>()?;
         Some((count, items))
     }
 
@@ -4197,7 +4247,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (ADR 0074).
     pub(crate) fn source_text(&self, source: &Source) -> Option<String> {
         match source {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => {
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => {
                 Some(crate::sym::engine::number_text(*v))
             }
             Source::Flow(Flow::Math(id)) => match self.p.ar.sym_text.get(id)? {
@@ -4218,7 +4268,7 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn operand_expr(&mut self, source: &Source) -> Option<ExprId> {
         let ar = &mut self.p.ar;
         Some(match source {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => ar.arena.push(Expr::Num(*v)),
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => ar.arena.push(Expr::Num(*v)),
             Source::Flow(Flow::Math(id)) => *id,
             Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => {
                 let id = ar.arena.push(Expr::Cell(*p));

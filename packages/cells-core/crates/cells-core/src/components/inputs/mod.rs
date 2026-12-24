@@ -209,9 +209,6 @@ pub mod boolean_input {
         combined_props {
             anchor: [anchorX, anchorY],
         }
-        alternate_names {
-            immediateValueChanged: valueChanged,
-        }
         // Drawn as a button that stays pressed (booleanInput.toggle-button).
         presentation { asToggleButton }
         attributes {
@@ -353,6 +350,9 @@ pub mod choice {
             // spaces while it is submitted, else empty; and how many.
             feedbackText: by_planner { text },
             feedbacks: by_planner { text },
+            // The same, as an index takes one (`$x.feedbacks[2]`):
+            // joined by U+001E, planned where the document reads them.
+            feedbackEntries: by_planner { text, private },
             numFeedbacks: by_planner,
             // Whether it can't be chosen: written `disabled`
             // (choiceInput.choice-disabled, #3693), or submitted for less
@@ -540,9 +540,11 @@ pub mod choice {
             attrs.feedbackText.as_deref(),
         );
         let feedback_text = ctx.intern(attrs.feedbackText.as_deref().unwrap_or(""));
-        let (feedbacks, num_feedbacks) = if texts.is_empty() {
+        let reads_entries = crate::compile::reads_name("feedbacks");
+        let (feedbacks, entries, num_feedbacks) = if texts.is_empty() {
             (
                 Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))),
+                Wire::absent(),
                 Wire::constant(0.0),
             )
         } else {
@@ -551,11 +553,22 @@ pub mod choice {
             let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
             let all = ctx.intern(&texts.join(" "));
             let all = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(all))));
+            let entries = if reads_entries {
+                let each = ctx.intern(&texts.join(crate::program::texts::Sep::Entries.as_str()));
+                let each = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(each))));
+                Wire::from(Source::computed(
+                    OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+                    vec![pick, none, each],
+                ))
+            } else {
+                Wire::absent()
+            };
             (
                 Wire::from(Source::computed(
                     OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
                     vec![pick, none, all],
                 )),
+                entries,
                 Wire::from(Source::computed_k(
                     OpSpec::Mul,
                     at.submitted,
@@ -587,6 +600,7 @@ pub mod choice {
             },
             feedbackText: Wire::from(Source::Leaf(Leaf::GivenText(Some(feedback_text)))),
             feedbacks,
+            feedbackEntries: entries,
             numFeedbacks: num_feedbacks,
         });
         Ok(wiring)

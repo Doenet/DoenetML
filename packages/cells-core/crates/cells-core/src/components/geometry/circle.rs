@@ -167,7 +167,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             );
             Some(GivenPoint::Tuple([coords[0].clone(), coords[1].clone()]))
         }
-        // Not a point (`center="A"`): no center.
+        // A symbol or another math that is no point (`center="A"`) keeps its
+        // math, and isn't drawn (#4070).
+        Some(PointAttr::OtherDims(ref coords, Error::BadMath { .. }))
+            if let [x @ Source::Flow(Flow::Math(id))] = &coords[..]
+                && !ctx.expr_is_numeric(*id) =>
+        {
+            Some(GivenPoint::Tuple([
+                x.clone(),
+                Source::constant(crate::program::WHOLE),
+            ]))
+        }
+        // Not a point (`center="[1,2]"`): no center.
         Some(
             PointAttr::NotAPoint(Error::BadMath { .. })
             | PointAttr::OtherDims(_, Error::BadMath { .. }),
@@ -214,7 +225,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let tps: Vec<[Port; 2]> = wiring.items().collect();
     let tp = |k: usize, j: usize| tps[k][j];
     let [center_x, center_y] = match &center {
-        Some(c) => Wire::point(c, attr::center, 0),
+        // The current core holds a center as numbers, `1/2` as 0.5.
+        Some(c) => Wire::point(c, attr::center, 0).map(Wire::inexact),
         None => [Wire::own(at.cx), Wire::own(at.cy)],
     };
     // The through points the circle can use; more are ignored, with a

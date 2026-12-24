@@ -392,20 +392,33 @@ impl<'c> Stamp<'c> {
         // Any option may be this pick, so what a whole pick names must not
         // depend on which (ADR 0014).
         let branches = self.c.plans.choices[cid.index()].branches.clone();
-        let members: Vec<Option<Comp>> = branches
+        let mut members: Vec<Option<Comp>> = branches
             .iter()
             .map(|&b| match self.wrapped(b)[..] {
                 [one] => Some(one),
                 _ => None,
             })
             .collect();
+        let of_one_type = |s: &Self, members: &[Option<Comp>]| {
+            let mut types = members.iter().map(|m| m.map(|m| s.component_type(m)));
+            let first = types.next().flatten();
+            first.is_some() && types.all(|ty| ty == first)
+        };
+        // A group of one beside a component of its type stands for the one
+        // it holds (CHOICES-1.5, #3668), as the build has it. One that
+        // writes a `hide` does not: its hide would be lost.
+        if !of_one_type(self, &members) {
+            for m in members.iter_mut().flatten() {
+                while self.component_type(*m).stands_for_its_one()
+                    && !self.writes_hide(*m)
+                    && let [one] = self.children(*m)[..]
+                {
+                    *m = one;
+                }
+            }
+        }
+        let alike = of_one_type(self, &members);
         let first = members.first().copied().flatten();
-        let alike = first.is_some_and(|f| {
-            let ty = self.component_type(f);
-            members
-                .iter()
-                .all(|m| m.is_some_and(|m| self.component_type(m) == ty))
-        });
         let Some(first) = first.filter(|_| alike) else {
             self.fail(Error::Unsupported(format!(
                 "'${}' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
@@ -564,7 +577,7 @@ impl<'c> Stamp<'c> {
     }
 
     /// `port_targets` before a text or LaTeX after the prop.
-    fn value_targets(
+    pub(super) fn value_targets(
         &mut self,
         p: RefId,
         at: At,

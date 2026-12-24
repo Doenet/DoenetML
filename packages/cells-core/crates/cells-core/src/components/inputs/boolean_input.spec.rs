@@ -53,7 +53,7 @@ spec! {
     case "valueChanged is the input's own" {
         doenet r#"<booleanInput name="a"/><booleanInput name="b" bindValueTo="$a"/>
                   <boolean extend="$a.valueChanged" name="ac"/>
-                  <boolean extend="$b.immediateValueChanged" name="bc"/>"#;
+                  <boolean extend="$b.valueChanged" name="bc"/>"#;
         expect { "ac.value" = 0, "bc.value" = 0 }
         request { "a.value" = 1, "a.valueChanged" = 1 }
         expect { "ac.value" = 1, "bc.value" = 0 }
@@ -66,5 +66,11 @@ spec! {
         expect { "t.value" = "false" }
         request { "bi.value" = 1 }
         expect { "t.value" = "true" }
+    }
+
+    // Written bare, its prefill is true, as a flag is.
+    case "a bare prefill is true" {
+        doenet r#"<booleanInput name="a" prefill/><booleanInput name="b"/>"#;
+        expect { "a.value" = 1, "b.value" = 0 }
     }
 }

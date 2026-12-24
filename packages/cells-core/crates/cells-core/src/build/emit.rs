@@ -75,10 +75,14 @@ impl Emit<'_> {
         for k in self.x.consts.values() {
             op_const[k.index()] = true;
         }
+        // A number written as an exact one (`1/2`, ADR 0141) has a cell of
+        // its own, since a decimal of the same value has no exact form.
+        let written_exact: crate::fx::HashSet<usize> =
+            (self.x.exact_texts.iter().map(|(s, _)| s.index())).collect();
         let pooled = |s: usize| {
             (match self.x.sources[s] {
                 BuiltSource::Const(_) => true,
-                BuiltSource::Given(_) => !essential[s],
+                BuiltSource::Given(_) => !essential[s] && !written_exact.contains(&s),
                 _ => false,
             }) && (Some(SlotId::from_index(s)) == self.x.missing
                 || op_const[s]
@@ -503,6 +507,32 @@ impl Emit<'_> {
                 instrs.push(instr);
             }
         }
+        // The exact numbers coordinates are written as (ADR 0141), of those
+        // no reader has changed.
+        let mut exact = crate::fx::FxMap::default();
+        for &(slot, text) in &self.x.exact_texts {
+            let cell = slot_to_cell[slot.index()];
+            let BuiltSource::Given(v) = self.x.sources[slot.index()] else {
+                continue;
+            };
+            let changed = (cell.index().checked_sub(n_const))
+                .and_then(|k| essential_slots.get(k))
+                .is_some_and(|at| touched.contains(at));
+            if Some(cell) == dead_cell || changed || cells[cell.index()].to_bits() != v.to_bits() {
+                continue;
+            }
+            let dast = &self.x.compiled.dast.strings;
+            let text = match text.index().checked_sub(dast.len()) {
+                None => dast.get(text),
+                Some(k) => &self.x.compiled.plans.extra_strings[k],
+            };
+            if let Some(h) = self.x.engine.exact_of_text(text) {
+                exact.insert(cell, h.get());
+            }
+        }
+        let decimal: crate::fx::HashSet<CellIdx> = (self.x.decimal_slots.iter())
+            .map(|s| slot_to_cell[s.index()])
+            .collect();
         // The strings every later build appends to its own table, which a
         // folded join adds to (ADR 0053), so a string it makes keeps its id.
         let mut runtime_strings = self.x.session.runtime_strings.clone();
@@ -522,6 +552,8 @@ impl Emit<'_> {
             once.tapes = tapes.clone();
             once.style_texts = self.x.style_texts.clone();
             let mut state = crate::program::SymState::new(&once);
+            state.exact = std::mem::take(&mut exact);
+            state.decimal = decimal.clone();
             // The table the document will have: the build's own strings,
             // then those added since load.
             let mut strings = self.x.compiled.dast.strings.clone();
@@ -549,6 +581,7 @@ impl Emit<'_> {
                 },
                 &mut cells,
             );
+            exact = state.exact;
         }
         #[cfg(feature = "slot-records")]
         // What each template slot's cell is (`Structure::slot_classes`).
@@ -743,6 +776,8 @@ impl Emit<'_> {
             holds,
             owners,
             live,
+            exact,
+            decimal,
         })
     }
 

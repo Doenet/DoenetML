@@ -373,14 +373,6 @@ expectedFailures:
         reason: "a warning at the whole tag that the points need two coordinates"
         fails:
             - 'after the load: unexpected warning doenet-w0002 at "<line name=\"l\"'
-    cells:
-        ref: "#4070, #3441"
-        reason: "each point is NaN, with a warning at the whole tag"
-        fails:
-            - "after the load: $l.points[1] is"
-            - "after the load: $l.points[2] is"
-            - 'after the load: unexpected warning cells-point-not-numerical at "<line name=\"l\" through=\"A B\"/>": `through` holds `A`'
-            - 'after the load: unexpected warning cells-point-not-numerical at "<line name=\"l\" through=\"A B\"/>": `through` holds `B`'
 ```
 
 ```yaml case

@@ -81,4 +81,10 @@ spec! {
         expect { "a.value" = 3, "b.value" = 3 }
         diagnostics ["doenet-e0072", "doenet-e0072"]
     }
+
+    // Digits not written are the blank, not a number that isn't one.
+    case "numDigits not written is blank" {
+        doenet r#"<round name="r">2.6</round><text name="t">[$r.numDigits]</text>"#;
+        expect { "t.value" = "[＿]" }
+    }
 }

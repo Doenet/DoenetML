@@ -1425,7 +1425,17 @@ impl<'c> Stamp<'c> {
         {
             self.extends.insert((t, e), referent);
         }
-        if self.g.list_copies.contains_key(&(t, e)) {
+        if let Some(&n) = self.g.list_copies.get(&(t, e)) {
+            // The settings of its own, as the build keeps them.
+            let ty = c.plans.templates[t.index()].row(e).component_type;
+            for pi in crate::compile::ir::own_settings(ty, plan) {
+                if pi < n {
+                    let from = self.g.port(t, e, pi);
+                    let def = self.source(t, e, pi, from, &plan.props[pi]);
+                    self.origin = None;
+                    self.set(from, def);
+                }
+            }
             return;
         }
         self.share_math = !c.plans.expr_class.is_empty() && plan.hold.is_off();
@@ -1471,7 +1481,7 @@ impl<'c> Stamp<'c> {
         match src {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
-                Leaf::Given(v) => Def::Given(Known::of(*v)),
+                Leaf::Given(v, _) => Def::Given(Known::of(*v)),
                 Leaf::GivenText(id) => {
                     Def::Given(Known::of(crate::compile::ir::given_text_value(*id)))
                 }
@@ -1870,6 +1880,13 @@ impl<'c> Stamp<'c> {
             Comp::Elem(t, e) => self.c.plans.templates[t.index()].row(e).component_type,
             Comp::Made(m) => self.g.made[m as usize].component_type,
         }
+    }
+
+    /// Whether component `c` is an element that writes a `hide`.
+    pub(super) fn writes_hide(&self, c: Comp) -> bool {
+        let Comp::Elem(t, e) = c else { return false };
+        let node = self.c.plans.templates[t.index()].row(e).node;
+        !node.is_none() && self.c.dast.attr_peek(node, "hide").is_some()
     }
 
     /// The layout of component `c`'s list: its type's, with the entries

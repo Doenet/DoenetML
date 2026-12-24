@@ -464,6 +464,56 @@ impl Outlining<'_> {
         }
     }
 
+    /// Register the names choice `own`, element `e` of template `t`, shows
+    /// again at the ancestors it is in (`$g.x` of `<group name="g">$s</group>`,
+    /// CHOICES-1.5, #3893): not in the template itself, where the bare
+    /// name is its source's, and not where an ancestor holds a component of
+    /// that name already, the source among them. Two shown in one ancestor
+    /// are ambiguous there (NAMES-1.2).
+    fn register_shown_names(&mut self, t: TemplateId, e: ElemId, own: ChoiceId) {
+        let def = &self.settled.choices[own.index()];
+        if !def.reactive && def.num_to_select != Some(1) {
+            return;
+        }
+        let branches = def.branches.clone();
+        let Settled {
+            names, templates, ..
+        } = &mut self.settled;
+        let mut ids: Vec<NameId> = branches
+            .iter()
+            .flat_map(|&b| {
+                templates[b.index()]
+                    .elems
+                    .iter()
+                    .map(move |el| (b, el.name))
+            })
+            .filter(|&(_, name)| name != StrId::NONE)
+            .filter_map(|(b, name)| {
+                let id = names.id_of(self.dast, name)?;
+                names.entry(b, ROOT_SCOPE, id).is_some().then_some(id)
+            })
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let tpl = &templates[t.index()];
+        for id in ids {
+            let mut a = tpl.elems[e.index()].name_scope;
+            while a != ROOT_SCOPE {
+                match names.by_scope.get(&(t, a, id)).copied() {
+                    None => {
+                        names.by_scope.insert((t, a, id), e);
+                        self.shown_names.insert((t, a, id));
+                    }
+                    Some(x) if x != e && self.shown_names.contains(&(t, a, id)) => {
+                        names.by_scope.insert((t, a, id), AMBIGUOUS);
+                    }
+                    Some(_) => {}
+                }
+                a = tpl.elems[a.index()].name_scope;
+            }
+        }
+    }
+
     /// The `<option>` an `<option copy="$o">` copies, by its path of names
     /// (`$o1`, `$s1.a`): the one element of the first name in the
     /// document, then the one of each next name inside it. None for an
@@ -563,6 +613,17 @@ impl Outlining<'_> {
     }
 }
 
+/// What an option holds, for a bare reference to its pick.
+enum Copied {
+    /// One component, of this type.
+    Type(ComponentType),
+    /// What outlining can't tell: a `$ref` through an index, a property or
+    /// a branch, or to nothing.
+    Unknown,
+    /// Nothing, several components, or text.
+    Several,
+}
+
 /// Outlining, extends and copies of a reactive choice (#3767).
 impl Outlining<'_> {
     /// Rebuild each extend or copy of a reactive choice from its referent's
@@ -577,15 +638,25 @@ impl Outlining<'_> {
         for &(t, e) in &pending {
             self.rebuild_choice_extend(t, e, None, &pending, &mut done, 0);
         }
-        for (t, id) in std::mem::take(&mut self.work.macros) {
-            match self.choice_ref(t, id, false) {
-                Some((e, p)) => {
-                    self.replace_ref_child(t, id, e);
-                    self.rebuild_choice_extend(t, e, Some(p), &pending, &mut done, 0);
+        // One in a branch so rebuilt is met in the next round (a case that
+        // names another conditional, #3015).
+        let mut kept = Vec::new();
+        loop {
+            let round = std::mem::take(&mut self.work.macros);
+            if round.is_empty() {
+                break;
+            }
+            for (t, id) in round {
+                match self.choice_ref(t, id, false) {
+                    Some((e, p)) => {
+                        self.replace_ref_child(t, id, e);
+                        self.rebuild_choice_extend(t, e, Some(p), &pending, &mut done, 0);
+                    }
+                    None => kept.push((t, id)),
                 }
-                None => self.work.macros.push((t, id)),
             }
         }
+        self.work.macros = kept;
     }
 
     /// Each bare `$ref` child that waited for the container copies it
@@ -608,11 +679,11 @@ impl Outlining<'_> {
     }
 
     /// The extend a bare `$ref` child `id` makes when it names a reactive
-    /// choice or a select of several (no prop, no index): an element of
+    /// choice, or a select whose pick no one component stands for (no prop,
+    /// no index): an element of
     /// the choice's type where
     /// the reference stands, its node the reference's, with the plan.
-    /// `late`, once the container copies are made, a select of several
-    /// alone.
+    /// `late`, once the container copies are made, a select alone.
     fn choice_ref(&mut self, t: TemplateId, id: RefChildId, late: bool) -> Option<(ElemId, RefId)> {
         let site = self
             .outlined(t)
@@ -649,14 +720,16 @@ impl Outlining<'_> {
             };
             // A `<group>` is looked through, never rebuilt. A select of
             // several is shown again with its picks (ADR 0140); one of one
-            // stands in as its pick.
-            let def = &self.settled.choices[cid.index()];
-            let kind = if late {
-                !def.reactive && def.num_to_select != Some(1)
+            // stands in as its pick, where one component can.
+            let component_type = el.component_type;
+            let reactive = self.settled.choices[cid.index()].reactive;
+            let kind = if reactive {
+                !late
             } else {
-                def.reactive || def.num_to_select != Some(1)
+                !self.pick_stands_in(cid)
             };
-            (kind && !el.component_type.plays(Role::Group)).then_some((p, el.component_type))
+            (kind && !component_type.plays(Role::Group) && !self.within_choice(t, rt, re))
+                .then_some((p, component_type))
         });
         let Some((p, component_type)) = target else {
             self.ar.truncate_refs(n);
@@ -668,6 +741,96 @@ impl Outlining<'_> {
         self.outlined_mut(t).elems[e.index()].extend = Some(p);
         self.work.to_plan.push((t, e));
         Some((e, p))
+    }
+
+    /// Whether template `t` is under choice `re` of template `rt`, or under
+    /// one made from the same DoenetML: shown again there, it would hold
+    /// itself without end.
+    fn within_choice(&self, mut t: TemplateId, rt: TemplateId, re: ElemId) -> bool {
+        let source = self.source_node(rt, re);
+        while let Some((pt, pe)) = self.outlined(t).parent {
+            if (pt, pe) == (rt, re)
+                || (source != NodeId::NONE && self.source_node(pt, pe) == source)
+            {
+                return true;
+            }
+            t = pt;
+        }
+        false
+    }
+
+    /// Whether one component stands for the pick of select `cid`, named
+    /// bare: it picks one, and each option holds one component that can be
+    /// copied, all of one type as far as outlining tells, and no text
+    /// beside it, or text alone. Of any other, a part would be lost or
+    /// nothing shown, so it is shown again whole (#3015).
+    fn pick_stands_in(&mut self, cid: ChoiceId) -> bool {
+        let def = &self.settled.choices[cid.index()];
+        if def.num_to_select != Some(1) || def.branches.is_empty() {
+            return false;
+        }
+        let branches = def.branches.clone();
+        let words = |c: &Child| matches!(c, Child::Text(_));
+        if branches
+            .iter()
+            .all(|&b| self.outlined(b).children.iter().all(words))
+        {
+            return true;
+        }
+        let mut first = None;
+        branches.into_iter().all(|b| {
+            let children = self.outlined(b).children.clone();
+            match self.one_copied(b, &children, 0) {
+                Copied::Type(ty) => ty.copyable() && *first.get_or_insert(ty) == ty,
+                Copied::Unknown => true,
+                Copied::Several => false,
+            }
+        })
+    }
+
+    /// What `children`, of template `t`, hold, looking through a group, a
+    /// pick or a case of one, and through a `$ref`.
+    fn one_copied(&mut self, t: TemplateId, children: &[Child], depth: u32) -> Copied {
+        let d = self.dast;
+        let mut kept = children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(s) if d.strings.get(*s).trim().is_empty()));
+        let (Some(one), None) = (kept.next(), kept.next()) else {
+            return Copied::Several;
+        };
+        let (et, e) = match *one {
+            Child::Text(_) => return Copied::Several,
+            Child::Elem(e) => (t, e),
+            Child::Macro(id) => {
+                let RefChild { node, owner, .. } = self.outlined(t).ref_children[id.index()];
+                let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+                let n = self.ar.refs.len();
+                let target = Reader::new(self.dast, &self.settled)
+                    .plan_ref_naming(&mut self.ar, t, scope, node)
+                    .ok()
+                    .filter(|p| self.ar.refs[p.index()].prop.is_none())
+                    .and_then(|p| self.rd().static_target(&self.ar, t, p));
+                self.ar.truncate_refs(n);
+                match target {
+                    Some(at) => at,
+                    None => return Copied::Unknown,
+                }
+            }
+        };
+        let row = &self.outlined(et).elems[e.index()];
+        let ty = row.component_type;
+        if !ty.plays(Role::Group) || depth > 16 {
+            return Copied::Type(ty);
+        }
+        if row.extend.is_some() {
+            return Copied::Unknown;
+        }
+        // A group's own `hide` is kept by showing it whole.
+        if row.node != NodeId::NONE && d.attr_peek(row.node, "hide").is_some() {
+            return Copied::Several;
+        }
+        let held = row.children.clone();
+        self.one_copied(et, &held, depth + 1)
     }
 
     /// Choice `e` of template `t` extending prop `p` (`<feedback
@@ -857,6 +1020,7 @@ impl Outlining<'_> {
                 && let Body::Choice(own) = self.outlined(t).elems[e.index()].body
             {
                 self.link_rebuilt_branches(p, own, cid);
+                self.register_shown_names(t, e, own);
             }
             r
         })();
@@ -874,74 +1038,113 @@ impl Outlining<'_> {
     /// plain component of branch `k`, written in the same DoenetML,
     /// extends its counterpart in `src`'s branch `k` (ADR 0140 decision 3,
     /// as ADR 0128 decision 1 links a repeat's iterations), so the two are
-    /// one: one state, and a write to either is the source's. A select
-    /// links where it picks one; the pick of a select of several, and a
-    /// component with a body of its own (a select, a repeat), stay their
-    /// own, refused if they hold state (`refuse_stateful_extends`).
+    /// one: one state, and a write to either is the source's.
     pub(super) fn link_rebuilt_branches(&mut self, p: RefId, own: ChoiceId, src: ChoiceId) {
-        let def = &self.settled.choices[src.index()];
-        if !def.reactive && def.num_to_select != Some(1) {
-            return;
+        let base = self.ar.refs[p.index()].clone();
+        if !dynamic_path(&base) {
+            self.link_branches(&base, own, src);
         }
-        let reactive = def.reactive;
+    }
+
+    /// [`Self::link_rebuilt_branches`], the source choice named by `base`
+    /// from the template `own` stands in. A conditional links each case to
+    /// the source's; a select each of its picks to the source's pick of
+    /// the same position, which is the same option.
+    fn link_branches(&mut self, base: &RefPlan, own: ChoiceId, src: ChoiceId) {
+        let def = &self.settled.choices[src.index()];
+        let (reactive, one) = (def.reactive, def.num_to_select == Some(1));
         let theirs = def.branches.clone();
         let mine = self.settled.choices[own.index()].branches.clone();
         if mine.len() != theirs.len() {
             return;
         }
-        let base = self.ar.refs[p.index()].clone();
-        if base.steps.iter().any(|s| match s {
-            Step::Iter(ix) | Step::Item(_, ix) => {
-                ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
-            }
-            _ => false,
-        }) {
-            return;
-        }
         for (k, (&ys, &xs)) in mine.iter().zip(&theirs).enumerate() {
-            let by_node: HashMap<NodeId, ElemId> = self
-                .outlined(xs)
-                .elems
-                .iter()
-                .enumerate()
-                .filter(|(_, x)| x.node != NodeId::NONE)
-                .map(|(i, x)| (x.node, ElemId::from_index(i)))
-                .collect();
-            // A conditional's case `k`; a select's one pick, when it is
-            // this option.
-            let pick = if reactive { k as i64 + 1 } else { 1 };
-            for y in ElemId::below(self.outlined(ys).elems.len()) {
-                let row = &self.outlined(ys).elems[y.index()];
-                if row.cloned || !matches!(row.body, Body::Plain) {
-                    continue;
+            let pick = if reactive {
+                IndexPlan::constant(k as i64 + 1)
+            } else if one {
+                IndexPlan::constant(1)
+            } else {
+                IndexPlan {
+                    terms: vec![IndexTerm::Iter(0)],
                 }
-                let Some(&x) = by_node.get(&row.node) else {
-                    continue;
-                };
-                if !matches!(self.outlined(xs).elems[x.index()].body, Body::Plain) {
-                    continue;
-                }
-                let mut steps: Vec<Step> = base.steps.iter().map(|s| s.shifted(1)).collect();
-                steps.push(Step::Item(
-                    crate::components::Collection::Picks,
-                    IndexPlan::constant(pick),
-                ));
-                steps.push(Step::InOption(xs));
-                steps.push(Step::Elem(x));
-                let link = self.ar.push_ref(RefPlan::made(
-                    base.hops + 1,
-                    steps,
-                    None,
-                    RefDisplay::Spelled("(the choice's branch)".into()),
-                ));
-                let row = &mut self.outlined_mut(ys).elems[y.index()];
-                row.extend = Some(link);
-                row.cloned = true;
-                row.copy = CopyKind::Extend;
-                crate::compile::read::record_read(&mut self.work.reads, ys, y, link);
-            }
+            };
+            let mut at = base.clone();
+            at.hops += 1;
+            at.steps = base.steps.iter().map(|s| s.shifted(1)).collect();
+            at.steps
+                .push(Step::Item(crate::components::Collection::Picks, pick));
+            at.steps.push(Step::InOption(xs));
+            self.link_body(&at, ys, xs, "(the choice's branch)");
         }
     }
+
+    /// Links body `ys`, shown again from body `xs`, which `at` names from
+    /// `ys`: each plain component to its counterpart, and what a repeat or
+    /// a choice in it holds the same way, one level down.
+    pub(super) fn link_body(
+        &mut self,
+        at: &RefPlan,
+        ys: TemplateId,
+        xs: TemplateId,
+        label: &'static str,
+    ) {
+        let by_node: HashMap<NodeId, ElemId> = self
+            .outlined(xs)
+            .elems
+            .iter()
+            .enumerate()
+            .filter(|(_, x)| x.node != NodeId::NONE)
+            .map(|(i, x)| (x.node, ElemId::from_index(i)))
+            .collect();
+        for y in ElemId::below(self.outlined(ys).elems.len()) {
+            let row = &self.outlined(ys).elems[y.index()];
+            if row.cloned {
+                continue;
+            }
+            let Some(&x) = by_node.get(&row.node) else {
+                continue;
+            };
+            let mut steps = at.steps.clone();
+            steps.push(Step::Elem(x));
+            let plan = RefPlan::made(at.hops, steps, None, RefDisplay::Spelled(label.into()));
+            match (&row.body, &self.outlined(xs).elems[x.index()].body) {
+                (Body::Plain, Body::Plain) => {}
+                (&Body::Repeat { template: yb }, &Body::Repeat { template: xb }) => {
+                    let mut inner = plan.clone();
+                    inner.hops += 1;
+                    inner.steps = plan.steps.iter().map(|s| s.shifted(1)).collect();
+                    inner.steps.push(Step::Iter(IndexPlan {
+                        terms: vec![IndexTerm::Iter(0)],
+                    }));
+                    self.link_body(&inner, yb, xb, label);
+                    continue;
+                }
+                (&Body::Choice(yc), &Body::Choice(xc)) => {
+                    self.link_branches(&plan, yc, xc);
+                    continue;
+                }
+                _ => continue,
+            }
+            let link = self.ar.push_ref(plan);
+            let row = &mut self.outlined_mut(ys).elems[y.index()];
+            row.extend = Some(link);
+            row.cloned = true;
+            row.copy = CopyKind::Extend;
+            self.work.clones.linked.insert((ys, y), (xs, x));
+            crate::compile::read::record_read(&mut self.work.reads, ys, y, link);
+        }
+    }
+}
+
+/// Whether path `p` has an index a value gives, which names no one
+/// component to link to.
+pub(super) fn dynamic_path(p: &RefPlan) -> bool {
+    p.steps.iter().any(|s| match s {
+        Step::Iter(ix) | Step::Item(_, ix) => {
+            ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
+        }
+        _ => false,
+    })
 }
 
 /// Whether node `n` is inside element `o`.

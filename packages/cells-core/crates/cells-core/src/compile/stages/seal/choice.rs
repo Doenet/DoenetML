@@ -949,15 +949,40 @@ impl Seal<'_> {
         }
     }
 
+    /// The choice a message names for the one at `at`: itself, or for one
+    /// with no name that shows another again (`$s` in a group), that one.
+    fn named_choice(&self, at: (TemplateId, ElemId)) -> (TemplateId, ElemId) {
+        let (mut t, mut e) = at;
+        for _ in 0..64 {
+            let row = &self.templates[t.index()].elems[e.index()];
+            let Some(p) = row.extend.filter(|_| row.name == StrId::NONE) else {
+                break;
+            };
+            let plan = &self.ar.refs[p.index()];
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                break;
+            };
+            if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+                break;
+            }
+            for _ in 0..plan.hops {
+                match self.templates[t.index()].parent {
+                    Some((pt, _)) => t = pt,
+                    None => return at,
+                }
+            }
+            e = x;
+        }
+        (t, e)
+    }
+
     /// Why `name` is not in a choice's branch interface, as the current
     /// core says it: the branch that lacks it (the `<else>`, or a case or
     /// an option by number), or the two types it has.
     fn not_in_interface(&self, cid: ChoiceId, name: &str, empty_branch: bool) -> Error {
         let def = &self.choices[cid.index()];
-        let choice = elem_label(
-            self.dast,
-            &self.templates[def.at.0.index()].elems[def.at.1.index()],
-        );
+        let (t, e) = self.named_choice(def.at);
+        let choice = elem_label(self.dast, &self.templates[t.index()].elems[e.index()]);
         let what = if def.reactive { "case" } else { "option" };
         let of = format!("`{choice}`");
         let mut types_differ = false;

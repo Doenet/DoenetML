@@ -582,12 +582,6 @@ expectedFailures:
         fails:
             - "after step 2 (typeText): shows"
             - "after step 2 (typeText): $b is"
-    cells:
-        ref: "#3649"
-        reason: "the case runner's cells adapter doesn't send an entry equal to the value (doenetml-worker/src/cells/headless.ts, a harness diff sent to the orchestrator), so b follows a to y"
-        fails:
-            - "after step 2 (typeText): shows"
-            - "after step 2 (typeText): $b is"
 ```
 
 ```yaml case
@@ -1888,9 +1882,9 @@ expectedFailures:
         reason: "a list holding a select is refused, with w0213 at the select"
         fails:
             - "after the load: shows"
-            - 'unexpected warning doenet-w0213 at "<select><option><list name=\"e\" type=\"math\">1 2</list><'
-            - 'unexpected error cells-no-default-prop at "<mathInput list name=\"iso\">$so</mathInput>"'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"so\">'
+            - 'after the load: unexpected error doenet-w0104 at "$e"'
 ```
 
 ```yaml case

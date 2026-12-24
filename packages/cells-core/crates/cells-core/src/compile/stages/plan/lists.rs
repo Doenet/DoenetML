@@ -67,10 +67,8 @@ impl<'a> Planning<'a> {
         if splice != Splice::Value {
             crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
         }
-        if splice == Splice::Nothing
-            && let Some(error) = self.past_end(t, p)
-        {
-            self.ar.error_at(self.ar.refs[p.index()].node, &error);
+        if splice == Splice::Nothing {
+            self.report_past_end(t, p);
         }
         splice
     }
@@ -86,27 +84,22 @@ impl<'a> Planning<'a> {
     }
 
     /// An error at reference `p`, planned from template `t`, when it is a
-    /// literal index past an end the DoenetML fixes ([`Self::past_fixed_end`]).
-    pub(super) fn error_past_fixed_end(&mut self, t: TemplateId, p: RefId) {
-        if let Some(error) = self.past_fixed_end(t, p) {
-            self.ar.error_at(self.ar.refs[p.index()].node, &error);
-        }
-    }
-
-    /// The error of reference `p`, planned from template `t`, when it is a
     /// literal index past an end the DoenetML fixes (`$l[5]` of a list of
     /// three), which names nothing in any state (DIAGNOSTICS-2.7).
-    pub(super) fn past_fixed_end(&self, t: TemplateId, p: RefId) -> Option<Error> {
+    /// Whether it gave one.
+    pub(super) fn error_past_fixed_end(&mut self, t: TemplateId, p: RefId) -> bool {
         if self.splice_within(t, p, &mut Vec::new(), false) == Splice::Nothing
             || self.past_every_branch(t, p)
         {
-            self.past_end(t, p)
-        } else if self.past_fixed_points(t, p) {
-            let node = self.ar.refs[p.index()].node;
-            Some(Error::BadIndex(self.rd.dast.macro_written(node)))
-        } else {
-            None
+            return self.report_past_end(t, p);
         }
+        let past = self.past_fixed_points(t, p);
+        if past {
+            let node = self.ar.refs[p.index()].node;
+            let written = self.rd.dast.macro_written(node);
+            self.ar.error_at(node, &Error::IndexPastEnd(written));
+        }
+        past
     }
 
     /// Whether reference `p` of template `t` is a literal index past the
@@ -251,7 +244,7 @@ impl<'a> Planning<'a> {
 
     /// The error at reference `p`, which [`Splice::Nothing`] found past a
     /// fixed end. One below 1 is reported where the reference is planned.
-    fn past_end(&self, t: TemplateId, p: RefId) -> Option<Error> {
+    fn report_past_end(&mut self, t: TemplateId, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
         // An element in error (a box) has no end the DoenetML fixes: its
         // error is where it is written, not past its end here.
@@ -259,15 +252,21 @@ impl<'a> Planning<'a> {
             .fixed_target(t, p)
             .is_some_and(|at| self.tables[at.template.index()].is_box(at.elem))
         {
-            return None;
+            return false;
         }
         let past_end = plan
             .entries
             .first()
             .and_then(|x| x.index.constant_value())
             .is_some_and(|k| k >= 1);
-        (past_end && plan.node != NodeId::NONE && self.rd.dast.kind(plan.node) == NodeKind::Macro)
-            .then(|| Error::BadIndex(self.rd.dast.macro_written(plan.node)))
+        if past_end && plan.node != NodeId::NONE && self.rd.dast.kind(plan.node) == NodeKind::Macro
+        {
+            let node = plan.node;
+            let written = self.rd.dast.macro_written(node);
+            self.ar.error_at(node, &Error::IndexPastEnd(written));
+            return true;
+        }
+        false
     }
 
     /// The count of coordinates element `x` of template `rt`, of type
@@ -351,11 +350,16 @@ impl<'a> Planning<'a> {
                     template = b;
                     last = None;
                 }
+                // In the pick of a select of one option, the step before.
+                Step::InOption(b) => {
+                    named = false;
+                    template = *b;
+                    last = None;
+                }
                 Step::Iter(_)
                 | Step::Item(..)
                 | Step::Iface(..)
                 | Step::Named(_)
-                | Step::InOption(_)
                 | Step::Nothing => return None,
             }
         }
@@ -373,6 +377,11 @@ impl<'a> Planning<'a> {
         visiting: &mut Vec<(TemplateId, ElemId)>,
         points: bool,
     ) -> Splice {
+        // An answer's whole record of several responses
+        // (`$a.submittedResponses`): one entry per response (#3706).
+        if let Some((made, _)) = self.rd.record_responses(&self.ar, t, p) {
+            return Splice::Entries(made.len());
+        }
         // A reference that names nothing is one missing entry.
         match self.fixed_target(t, p) {
             Some(at) => self.splice_at(p, at, visiting, points),
@@ -734,6 +743,22 @@ impl<'a> Planning<'a> {
                         ListPiece::Text(_) | ListPiece::Math(_) => 1,
                         ListPiece::Reference(q) | ListPiece::Element(q) => {
                             match self.splice_within(t, *q, visiting, points) {
+                                // A list of points reads a collect as the
+                                // points it gathers (#3847), and a repeat
+                                // as its iterations': no count told here.
+                                Splice::Value
+                                    if points
+                                        && el.component_type.lists_points()
+                                        && self.counted_collection(t, *q) =>
+                                {
+                                    match self.rd.gathered_points(&self.ar, t, *q) {
+                                        Some(k) => k,
+                                        None => {
+                                            visiting.pop();
+                                            return None;
+                                        }
+                                    }
+                                }
                                 Splice::Value | Splice::Nothing => 1,
                                 Splice::Entries(k) => k,
                             }
@@ -1403,15 +1428,21 @@ impl<'a> Planning<'a> {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
                         None => match self.repeat_point_refs(t, p) {
                             Some(points) => out.extend(points.into_iter().map(GivenPoint::Ref)),
-                            // A collect's points, as many as it gathers
-                            // when built: no count a list of points fixes
-                            // (#3847). Refused, not read as one point.
-                            None if self.names_collect_whole(t, p) => {
-                                return Err(Error::Unsupported(
-                                    "a collect read as points (a polygon's vertices, a list of points): name each point, as `$c[1] $c[2]`".into(),
-                                ));
+                            // A collect's points, where its source counts
+                            // them (#3847); else refused, not read as one
+                            // point.
+                            None => {
+                                let reader = self.rd.own_row(t, e).node;
+                                match self.rd.collect_points(&mut self.ar, t, p, reader) {
+                                    CollectPoints::Not => out.push(GivenPoint::Ref(p)),
+                                    CollectPoints::Each(refs) => {
+                                        out.extend(refs.into_iter().map(GivenPoint::Ref));
+                                    }
+                                    CollectPoints::Live | CollectPoints::NoPoints => {
+                                        return Err(crate::compile::read::collect_as_points());
+                                    }
+                                }
                             }
-                            None => out.push(GivenPoint::Ref(p)),
                         },
                     },
                 },
@@ -1487,20 +1518,6 @@ impl<'a> Planning<'a> {
         Some(self.nothing_ref(p))
     }
 
-    /// Whether reference `p` of template `t` names a `<collect>` whole, by
-    /// a path of names alone.
-    fn names_collect_whole(&self, t: TemplateId, p: RefId) -> bool {
-        let plan = &self.ar.refs[p.index()];
-        plan.prop.is_none()
-            && plan.entries.is_empty()
-            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-            && plan.steps.last().is_some_and(|s| {
-                let &Step::Elem(x) = s else { return false };
-                let rt = self.rd.template_up(t, plan.hops);
-                matches!(self.rd.referent_row(rt, x).body, Body::Collect { .. })
-            })
-    }
-
     /// The points of the repeat reference `p` names by names alone, one
     /// per iteration, each a reference to that iteration's point, when the
     /// repeat is a sequence of points whose count is written literally
@@ -1517,7 +1534,7 @@ impl<'a> Planning<'a> {
             .point_per_iteration(st, se, crate::components::Role::ListPoint.ty())?;
         let row = self.rd.referent_row(st, se);
         let n = match tag_of(self.rd.dast, row) {
-            Some("repeatForSequence") => self.literal_sequence_count(row)?,
+            Some("repeatForSequence") => self.rd.literal_sequence_count(row)?,
             // A repeat over one sequence counted literally (`for="$s"`).
             Some("repeat") => {
                 let d = self.rd.dast;
@@ -1531,7 +1548,7 @@ impl<'a> Planning<'a> {
                 if tag_of(d, seq) != Some("sequence") {
                     return None;
                 }
-                self.literal_sequence_count(seq)?
+                self.rd.literal_sequence_count(seq)?
             }
             _ => return None,
         };
@@ -1591,6 +1608,7 @@ impl<'a> Planning<'a> {
         // known to fit, and no references.
         let n = match tag_of(d, row) {
             Some("repeatForSequence") => self
+                .rd
                 .literal_sequence_count(row)
                 .filter(|n| n.is_finite() && *n >= 0.0 && *n <= cap as f64),
             _ => None,
@@ -1607,31 +1625,6 @@ impl<'a> Planning<'a> {
             })
             .collect();
         Some((ty, Some(refs)))
-    }
-
-    /// The count of sequence `row` (a `<sequence>`, a
-    /// `<repeatForSequence>`) when its parameters are written literally,
-    /// as numbers, and it excludes none; None otherwise.
-    fn literal_sequence_count(&self, row: &Elem) -> Option<f64> {
-        let d = self.rd.dast;
-        let number = |name: &str| -> Option<Option<f64>> {
-            match d.attr_peek(row.attr_node(d, name), name) {
-                None => Some(None),
-                Some(a) => self.rd.attr_text(a)?.trim().parse::<f64>().ok().map(Some),
-            }
-        };
-        if d.attr_peek(row.attr_node(d, "exclude"), "exclude")
-            .is_some()
-        {
-            return None;
-        }
-        let (_, _, n) = crate::program::sequence_parameters(
-            number("from")?,
-            number("to")?,
-            number("step")?,
-            number("length")?,
-        )?;
-        Some(n)
     }
 
     /// A piece of a point list, `(a, b)`, as its two coordinates.
@@ -1708,6 +1701,10 @@ impl<'a> Planning<'a> {
                 rp.of,
                 PropSel::At(PropAt::Position(part as usize)),
             ));
+            return self.ar.push_ref(one);
+        }
+        // Entry `k` of an answer's whole record is its response `k`.
+        if let Some(one) = self.rd.record_entry(&self.ar, t, p, k) {
             return self.ar.push_ref(one);
         }
         // An entry of a wrapper of one is its component's (LISTS-2.4).

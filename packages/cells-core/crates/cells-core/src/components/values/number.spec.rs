@@ -31,6 +31,23 @@ spec! {
         expect { "a.value" = 7, "ta.value" = "7" }
     }
 
+    // `i` is the imaginary unit, as `<math>i^2</math>` and its number read
+    // it: what is real is its number, what isn't is NaN (what a complex
+    // number is in a number is open, #3501).
+    case "powers and products of i that are real are their number" {
+        doenet r#"<number name="a">i^2</number><number name="b">(1+i)(1-i)</number>
+                  <number name="c">|3+4i|</number><number name="d">i</number>
+                  <mathInput name="t" prefill="2"/><number name="e">i^$t + 3</number>
+                  <number name="m"><math>i^2</math></number>
+                  <integer name="j">i^2</integer><number name="x">i^2 + x</number>
+                  <list type="number" name="l">i^2 3</list><number name="l1">$l[1]</number>"#;
+        expect { "a.value" = -1, "b.value" = 2, "c.value" = 5, "d.value" = f64::NAN,
+                 "e.value" = 2, "m.value" = -1, "j.value" = -1, "x.value" = f64::NAN,
+                 "l1.value" = -1 }
+        request { "t.value" = 4 }
+        expect { "e.value" = 4 }
+    }
+
     case "a display setting written as math text is read as math (ATTRIBUTES-1.1)" {
         doenet r#"<number name="n" displayDigits="2+2">1.23456</number>"#;
         expect { "n.displayDigits" = 4 }

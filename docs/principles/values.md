@@ -2018,13 +2018,6 @@ expectedFailures:
             - 'after the load: no error at "$r[3].x"'
             - 'after step 1 (typeMath): no error at "$r[3].x"'
             - 'after step 2 (typeMath): no error at "$r[3].x"'
-    cells:
-        ref: "#2674, #3462"
-        reason: "a reference past a repeat's fixed end is a silent ＿, and the value typed into the piece is lost on reload"
-        fails:
-            - 'after the load: no error at "$r[3].x"'
-            - 'after step 1 (typeMath): no error at "$r[3].x"'
-            - 'after step 2 (typeMath): no error at "$r[3].x"'
 ```
 ```yaml case
 name: in a repeat, an operator over numbers one of which a list doesn't have is a blank, one over maths holds the blank, and a count counts it
@@ -2159,7 +2152,6 @@ expectedFailures:
         ref: "#3743, #4487"
         reason: "a missing text response shows nothing, and a text response compared in a <boolean> is refused"
         fails:
-            - "after the load: p shows"
             - "after the load: q shows"
             - 'after the load: unexpected error cells-unsupported at "<boolean>$a.submittedResponse = <text/></boolean>"'
             - "after step 1 (submit): q shows"
