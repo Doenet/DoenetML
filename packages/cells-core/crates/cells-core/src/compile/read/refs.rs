@@ -453,6 +453,25 @@ impl<'a> SourceReader<'a> {
     /// The type of the one component template `t` holds at its top, when
     /// it holds exactly one and that is an element (a `$ref` child's type
     /// is known only when it resolves).
+    /// How many components group element `e` of template `t` holds,
+    /// written or made by an extend (`<group extend="$r[1]"/>`), where
+    /// it holds several; None otherwise.
+    fn group_components(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let elem = &self.outlined(t).elems[e.index()];
+        if !elem.component_type.plays(crate::components::Role::Group) {
+            return None;
+        }
+        let n = elem
+            .children
+            .iter()
+            .filter(|c| match c {
+                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                _ => true,
+            })
+            .count();
+        (n > 1).then_some(n)
+    }
+
     fn single_child_type(&self, t: TemplateId) -> Option<ComponentType> {
         let mut comps = self
             .outlined(t)
@@ -1386,7 +1405,14 @@ impl<'a> SourceReader<'a> {
         fn unhidden(d: &crate::dast::Dast, n: NodeId) -> bool {
             d.children(n).iter().all(|&c| match d.kind(c) {
                 NodeKind::Text => true,
-                NodeKind::Element => d.attr_peek(c, "hide").is_none() && unhidden(d, c),
+                // A collection or an extend brings components from
+                // elsewhere, with their own hides.
+                NodeKind::Element => {
+                    d.attr_peek(c, "hide").is_none()
+                        && d.attr_peek(c, "extend").is_none()
+                        && !d.str(c).eq_ignore_ascii_case("collect")
+                        && unhidden(d, c)
+                }
                 _ => false,
             })
         }
@@ -1398,39 +1424,151 @@ impl<'a> SourceReader<'a> {
             && unhidden(d, el.node)
     }
 
-    /// Whether every operand written in ordered list `e` of template `t`
-    /// is an element whose own `hide`, and whatever hides it there, the
-    /// list reads per entry (#2982): an element that is no typed or capped
-    /// list and has no repeat, collection or choice of its own, alone or
-    /// in `<group>`s. Not a
-    /// reference, whose source's hide the list doesn't read, nor an entry
-    /// of a list or a repeat written in it: an entry's `hide` after an
-    /// index stays refused there, not read as false.
-    fn hides_known(&self, t: TemplateId, e: ElemId) -> bool {
-        let Some(kids) = self.authored_entries(t, e) else {
+    /// Whether ordered list `e` of template `t` reads the own `hide` of
+    /// every entry (#2982, #4502). Each operand is one of:
+    /// - an element whose `hide`, and whatever hides it there, the list
+    ///   reads: no list, repeat, collection or choice, alone or in
+    ///   `<group>`s;
+    /// - a typed list whose entries are its element children, or its text;
+    /// - a bare reference by names to either, which takes its source's own
+    ///   `hide` (INHERITANCE-2.4); not to an input or an answer, whose
+    ///   reference is its value.
+    ///
+    /// Elsewhere (a repeat's items, a collection's, an indexed reference)
+    /// an entry's `hide` after an index stays refused, not read as false.
+    fn hides_known(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let children = el.children.clone();
+        if !children.is_empty() {
+            return children.iter().all(|c| match c {
+                Child::Text(_) => true,
+                Child::Elem(k) => self.plain_operand(t, *k, 0) || self.typed_list_known(t, *k),
+                Child::Macro(_) => false,
+            });
+        }
+        // References alone: the outline keeps none of a sort's children,
+        // its written ones are read where they are.
+        let d = self.dast;
+        let (node, scope) = (el.node, el.name_scope);
+        if node == NodeId::NONE || el.source != NodeId::NONE || el.extend.is_some() || el.cloned {
+            return false;
+        }
+        let mut any = false;
+        for &c in d.children(node) {
+            match d.kind(c) {
+                NodeKind::Text => {}
+                NodeKind::Macro if self.ref_operand_known(ar, t, scope, c) => any = true,
+                _ => return false,
+            }
+        }
+        any
+    }
+
+    /// Whether element `k` of template `t` hides by its own `hide` alone,
+    /// or in `<group>`s that do: no typed or capped list, repeat,
+    /// collection or choice ([`Self::hides_known`]).
+    fn plain_operand(&self, t: TemplateId, k: ElemId, depth: usize) -> bool {
+        let el = &self.outlined(t).elems[k.index()];
+        if !matches!(el.body, Body::Plain)
+            || crate::components::values::list::holds_sources(el.component_type)
+            || el.component_type.live_len().is_some()
+            || el.extend.is_some()
+            || el.cloned
+        {
+            return false;
+        }
+        if !el.component_type.plays(crate::components::Role::Group) {
+            return true;
+        }
+        depth < 8
+            && el.children.iter().all(|c| match c {
+                Child::Elem(x) => self.plain_operand(t, *x, depth + 1),
+                Child::Text(s) => self.dast.strings.get(*s).trim().is_empty(),
+                Child::Macro(_) => false,
+            })
+    }
+
+    /// Whether element `k` of template `t` is a typed list whose entries'
+    /// own hides are known (#4502): its children all text, which hides
+    /// by nothing, or all elements with no group, list, repeat or choice
+    /// of their own, its `k`-th entry its `k`-th child.
+    fn typed_list_known(&self, t: TemplateId, k: ElemId) -> bool {
+        let el = &self.outlined(t).elems[k.index()];
+        if !matches!(el.body, Body::Plain)
+            || !crate::components::values::list::holds_sources(el.component_type)
+            || el.component_type.live_len().is_some()
+            || el.extend.is_some()
+            || el.cloned
+        {
+            return false;
+        }
+        let elems = el
+            .children
+            .iter()
+            .filter(|c| matches!(c, Child::Elem(_)))
+            .count();
+        // Its written children: the outline keeps no text beside elements.
+        let d = self.dast;
+        if el.node != NodeId::NONE
+            && !d.children(el.node).iter().all(|&c| match d.kind(c) {
+                NodeKind::Text => elems == 0 || d.str(c).trim().is_empty(),
+                NodeKind::Element => true,
+                _ => false,
+            })
+        {
+            return false;
+        }
+        el.children.iter().all(|c| match c {
+            Child::Text(s) => elems == 0 || self.dast.strings.get(*s).trim().is_empty(),
+            Child::Elem(x) => {
+                self.plain_operand(t, *x, 0)
+                    && !self.outlined(t).elems[x.index()]
+                        .component_type
+                        .plays(crate::components::Role::Group)
+            }
+            Child::Macro(_) => false,
+        })
+    }
+
+    /// Whether `$ref` child `id` of ordered list `e` names, by a path of
+    /// names alone, a component whose own `hide` is its entry's (#4502),
+    /// or a typed list whose entries' are known.
+    fn ref_operand_known(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+    ) -> bool {
+        let d = self.dast;
+        if d.macro_parts(node)
+            .any(|p| d.part_indices(p).next().is_some())
+        {
+            return false;
+        }
+        let Ok(r) = self.plan_ref_naming(ar, t, scope, node) else {
             return false;
         };
-        fn plain(rd: &SourceReader<'_>, t: TemplateId, k: ElemId, depth: usize) -> bool {
-            let el = &rd.outlined(t).elems[k.index()];
-            if !matches!(el.body, Body::Plain)
-                || crate::components::values::list::holds_sources(el.component_type)
-                || el.component_type.live_len().is_some()
-                || el.extend.is_some()
-                || el.cloned
-            {
-                return false;
-            }
-            if !el.component_type.plays(crate::components::Role::Group) {
-                return true;
-            }
-            depth < 8
-                && el.children.iter().all(|c| match c {
-                    Child::Elem(x) => plain(rd, t, *x, depth + 1),
-                    Child::Text(s) => rd.dast.strings.get(*s).trim().is_empty(),
-                    Child::Macro(_) => false,
-                })
+        let plan = &ar.refs[r.index()];
+        let Some(&Step::Elem(target)) = plan.steps.last() else {
+            return false;
+        };
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || plan.then.is_some()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return false;
         }
-        kids.into_iter().all(|k| plain(self, t, k, 0))
+        let rt = self.template_up(t, plan.hops);
+        let ty = self.outlined(rt).elems[target.index()].component_type;
+        // A bare reference to an input, an answer, an award or a choice is its value
+        // (REFERENCES-1.3), which the sort doesn't hide.
+        if ty.bare_reference_is_value() {
+            return false;
+        }
+        let group = ty.plays(crate::components::Role::Group);
+        (self.plain_operand(rt, target, 0) && !group) || self.typed_list_known(rt, target)
     }
 
     /// A path too deep that ends on `hide` or `hidden` after an entry of a
@@ -1461,7 +1599,7 @@ impl<'a> SourceReader<'a> {
         let r = self
             .walk_ref_upto(ar, t, scope, m, Some(names.len() - 1))
             .ok()?;
-        let plan = &ar.refs[r.index()];
+        let plan = &ar.refs[r.index()].clone();
         // An entry of a list of values: an entry that is a component has
         // its own path, no list prop.
         if plan.entries.is_empty()
@@ -1499,7 +1637,7 @@ impl<'a> SourceReader<'a> {
             && crate::components::ListShape::new(list_ty, None).own_hides()
             && plan.entries.len() == 1
             && plan.entries[0].index.constant_value().is_some()
-            && self.hides_known(rt, e)
+            && self.hides_known(ar, rt, e)
         {
             let plan = &mut ar.refs[r.index()];
             plan.node = m;
@@ -2218,6 +2356,14 @@ impl<'a> SourceReader<'a> {
                 if let At::Elem(e) = at
                     && !after_iface
                     && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
+                    // A group made from a choice reads names in its
+                    // branches alone (CHOICES-1.5, NAMES-1.3).
+                    && {
+                        let node = self.outlined(cur_t).elems[e.index()].node;
+                        node == NodeId::NONE
+                            || d.kind(node) != NodeKind::Element
+                            || d.str(node) != "group"
+                    }
                     && self.outlined(cur_t).elems[e.index()]
                         .component_type
                         .prop_index(name)
@@ -3093,17 +3239,25 @@ impl<'a> SourceReader<'a> {
                     let k = index
                         .constant_value()
                         .ok_or_else(|| Error::NotIndexable(display.to_string()))?;
+                    let held = || {
+                        self.outlined(cur_t)
+                            .children
+                            .iter()
+                            .filter(|c| !matches!(c, Child::Text(_)))
+                    };
                     let place = usize::try_from(k)
                         .ok()
                         .and_then(|k| k.checked_sub(1))
-                        .and_then(|k| {
-                            self.outlined(cur_t)
-                                .children
-                                .iter()
-                                .filter(|c| !matches!(c, Child::Text(_)))
-                                .nth(k)
-                        });
+                        .and_then(|k| held().nth(k));
                     let Some(&Child::Elem(x)) = place else {
+                        // Past them all: say how many it holds.
+                        let n = held().count();
+                        if place.is_none() && k >= 1 {
+                            return Err(Error::PastIteration(
+                                display.to_string(),
+                                format!("{n} component{}", if n == 1 { "" } else { "s" }),
+                            ));
+                        }
                         return Err(Error::NotIndexable(display.to_string()));
                     };
                     steps.push(Step::Elem(x));
@@ -3689,6 +3843,14 @@ impl<'a> SourceReader<'a> {
                                 .to_string(),
                             prop.into(),
                             base,
+                        ));
+                    }
+                    // A group of several, written or made from an
+                    // iteration: say what it holds.
+                    _ if let Some(n) = self.group_components(cur_t, e) => {
+                        return Err(Error::IndexIntoGroup(
+                            display.to_string(),
+                            format!("{n} component{}", if n == 1 { "" } else { "s" }),
                         ));
                     }
                     _ => return Err(Error::NotIndexable(display.to_string())),
@@ -4783,11 +4945,11 @@ impl<'a> SourceReader<'a> {
         Ok((Step::Iface(cid, Box::new([id])), tpl, elem))
     }
 
-    /// The children of value list `e` of template `t`, when they are every
-    /// one a component written in it, an entry each: what `$l[k].prop`
-    /// reads a property of, at a literal place `k` (LISTS-1.5). None for a
-    /// list with text or references among its children, whose entries are
-    /// no components.
+    /// The components written in value list `e` of template `t` before any
+    /// text or reference, an entry each at its place: what `$l[k].prop`
+    /// reads a property of, at a literal place `k` (LISTS-1.5). One after
+    /// a reference or text is not at its place among the components: what
+    /// comes before adds entries of its own. None where none is.
     fn authored_entries(&self, t: TemplateId, e: ElemId) -> Option<Vec<ElemId>> {
         let el = &self.outlined(t).elems[e.index()];
         let ty = el.component_type;
@@ -4801,6 +4963,24 @@ impl<'a> SourceReader<'a> {
                 Child::Text(s) if self.dast.strings.get(*s).trim().is_empty() => {}
                 _ => return None,
             }
+        }
+        // Its written children: the outline keeps no reference or text
+        // written beside elements, each of which adds entries before the
+        // elements after it, so only those before the first are at their
+        // place among the elements.
+        let d = self.dast;
+        if el.node != NodeId::NONE {
+            let before = d
+                .children(el.node)
+                .iter()
+                .take_while(|&&c| match d.kind(c) {
+                    NodeKind::Element => true,
+                    NodeKind::Text => d.str(c).trim().is_empty(),
+                    _ => false,
+                })
+                .filter(|&&c| d.kind(c) == NodeKind::Element)
+                .count();
+            kids.truncate(before);
         }
         (!kids.is_empty()).then_some(kids)
     }
@@ -5439,6 +5619,8 @@ fn is_names_nothing(e: &Error) -> bool {
             | Error::UnknownProp { .. }
             | Error::CollectionHasNoProp { .. }
             | Error::NotIndexable(_)
+            | Error::PastIteration(..)
+            | Error::IndexIntoGroup(..)
             | Error::IndexThroughProp(..)
             | Error::PathTooDeep(_)
             | Error::NameMissingInBranch { .. }

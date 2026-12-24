@@ -1991,3 +1991,30 @@ fn a_pick_of_bare_references_is_read_in_math() {
     let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert_eq!(codes, ["doenet-e0098"]);
 }
+
+/// A `<collect isResponse>` in a when makes what it collects responses, a
+/// response each (#3668): beside a text marked so, a collect of one math is
+/// two responses; a collect of two maths, two.
+#[test]
+fn a_collect_marked_is_response_records_a_response_per_component() {
+    for (src, after) in [
+        (
+            r#"<mathInput name="mi" prefill="x"><label>m</label></mathInput><textInput name="ti" prefill="t"><label>t</label></textInput><group name="g"><math>$mi</math></group>
+            <answer name="a"><award><when><collect from="$g" componentType="math" isResponse/> = x and <text isResponse>$ti</text> = t</when></award></answer>
+            <p name="p">$a.numSubmittedResponses $a.creditAchieved</p>"#,
+            "2 1",
+        ),
+        (
+            r#"<mathInput name="mi" prefill="x"><label>m</label></mathInput><mathInput name="mj" prefill="y"><label>n</label></mathInput><group name="g"><math>$mi</math><math>$mj</math></group>
+            <answer name="a"><award><when><collect from="$g" componentType="math" isResponse/> = x, y</when></award></answer>
+            <p name="p">$a.numSubmittedResponses $a.creditAchieved</p>"#,
+            "2 1",
+        ),
+    ] {
+        let mut doc = load(src).unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), after);
+    }
+}
