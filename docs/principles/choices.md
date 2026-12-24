@@ -6792,7 +6792,6 @@ expectedFailures:
             - 'after the load: no error at "$h.x"'
             - 'after the load: unexpected error cells-unsupported at "$s"'
             - 'after the load: unexpected error cells-unknown-prop at "$h.x"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s2\"/>"'
 ```
 
 ```yaml case

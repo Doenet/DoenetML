@@ -2772,11 +2772,7 @@ expectedFailures:
         reason: "numItems after a property of several values is refused (cells-path-too-deep)"
         fails:
             - 'after the load: q3 shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
             - 'after the load: unexpected error cells-path-too-deep at "$poly.vertices.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$Q.xs.numItems"'
 ```
 
 ```yaml case
@@ -3591,17 +3587,11 @@ expectedFailures:
         reason: "a property after the conditional is an unknown reference that says nothing of a name, and an index after it is refused (cells-not-indexable)"
         fails:
             - 'after step 1 (load): no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
-            - 'after step 1 (load): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
             - 'after step 1 (load): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$cc[2]"'
             - 'after step 2 (setBoolean): no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
-            - 'after step 2 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
             - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
             - 'after step 3 (reload): no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
-            - 'after step 3 (reload): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
             - 'after step 3 (reload): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 3 (reload): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -4047,12 +4037,6 @@ expectedFailures:
             - 'after step 2 (load): no error at "$r[2][2]" quoting ["$r[2][2]","$r[2].x","<repeatForSequence>","2 components"]'
             - 'after step 3 (load): p shows'
             - 'after step 3 (load): no error at "$r[1][2]" quoting ["$r[1][2]","$r[1].w","<repeat>","2 components"]'
-            - 'after step 6 (load): no error at "$s[1]" quoting ["$s[1]","option 1"]'
-            - 'after step 6 (load): no error at "$s[2]" quoting ["$s[2]","option 1"]'
-            - 'after step 6 (load): no error at "$s[3]" quoting ["$s[3]","option 1"]'
-            - 'after step 6 (load): unexpected error cells-unsupported at "$s[1]"'
-            - 'after step 6 (load): unexpected error cells-unsupported at "$s[2]"'
-            - 'after step 6 (load): unexpected error cells-unsupported at "$s[3]"'
             - 'after step 7 (load): no error at "$g[1]" quoting ["$g[1]","$g.x","<group>","2 components"]'
             - 'after step 7 (load): no error at "$g[2]" quoting ["$g[2]","$g.m","<group>","2 components"]'
             - 'after step 7 (load): no error at "$g[3]" quoting ["$g[3]","<group>","2 components"]'
@@ -4396,21 +4380,12 @@ expectedFailures:
         reason: "an index through a group holding a bare $cc or $s is refused (cells-not-indexable), a collect of groups is refused, an index into a sort's math is a silent blank, an index past a point's end is a blank with no box, and the error after a group of several doesn't say how many it holds"
         fails:
             - 'after step 1 (load): q shows'
-            - 'after step 2 (load): p shows'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$h6[1]"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$h6[2]"'
             - 'after step 4 (load): p shows'
             - 'after step 4 (load): unexpected error cells-bad-collect-type at "componentType=\"group\""'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[1][2]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[2][1]"'
             - 'after step 5 (load): p shows'
-            - 'after step 5 (load): unexpected error cells-not-indexable at "$g[1]"'
-            - 'after step 5 (load): unexpected error cells-not-indexable at "$g[2]"'
             - 'after step 5 (load): unexpected error cells-uncopyable-type at "$s[2]"'
-            - 'after step 6 (load): no error at "$g[1]" quoting ["$g[1]","4 components"]'
-            - 'after step 6 (load): no error at "$h[1]" quoting ["$h[1]","4 components"]'
-            - 'after step 6 (load): unexpected error cells-not-indexable at "$g[1]"'
-            - 'after step 6 (load): unexpected error cells-not-indexable at "$h[1]"'
             - 'after step 8 (load): q shows'
             - 'after step 8 (load): no error at "$sh[1][2]"'
             - 'after step 9 (load): q shows'
@@ -7187,7 +7162,6 @@ expectedFailures:
         reason: "unsupported: an evaluation inside a math given a list; a point of a list in brackets is an arity error; g(3, 4) shows a tuple"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<point>($l, 7)</point>"'
 ```
 
 ```yaml case
@@ -9338,8 +9312,6 @@ expectedFailures:
             - 'after the load: no info at "$so'
             - 'after the load: no info at "$sh'
             - 'after the load: no info at "$r'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>($so, 7)</math>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>($sh, 7)</math>"'
 ```
 
 ```yaml case
@@ -9428,11 +9400,7 @@ expectedFailures:
         reason: "a list in a point's brackets is an arity error"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<point>($l, $e)</point>"'
-            - 'unexpected error cells-unsupported at "<point>(1, $l, $e, 2)</point>"'
             - 'unexpected error cells-bad-math at "<point>(<sequence length=\"$n\"/>)</point>"'
-            - 'unexpected error cells-arity-mismatch at "<point>(<sequence length=\"$n\"/>, $e)</point>"'
-            - 'unexpected error cells-bad-math at "<point>(1, <sequence length=\"$n\"/>, $e, 2)</point>"'
             - "after step 1 (typeMath): shows"
             - 'no info at "$l"'
             - 'no info at "$e"'
