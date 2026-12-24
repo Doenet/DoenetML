@@ -4,7 +4,7 @@ a write to a sorted entry lands on its operand, and the sort sorts again: cells 
 a write to a sorted number among maths lands on the number: cells 34 · essential 9 · constant 15 · instrs 8 · components 11
 a write to a shuffled entry lands on the operand it shows: cells 39 · essential 9 · constant 18 · instrs 10 · components 11
 a shuffle holds every operand once, in the order the seed drew: cells 33 · essential 0 · constant 33 · instrs 0 · components 13
-a shuffled value follows its operand, in the place drawn: cells 26 · essential 1 · constant 16 · instrs 7 · components 11
+a shuffled value follows its operand, in the place drawn: cells 42 · essential 1 · constant 23 · instrs 16 · components 11
 an invalid type is reported and dropped: cells 16 · essential 0 · constant 16 · instrs 0 · components 5
 points sort by their first coordinate, each entry a point: cells 42 · essential 10 · constant 23 · instrs 7 · components 9
 points sort by the coordinate sortByComponent names: cells 42 · essential 10 · constant 23 · instrs 7 · components 9
