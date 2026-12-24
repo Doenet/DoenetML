@@ -44,6 +44,9 @@ component! {
         domainMax2: by_planner { rendered },
         domainMinClosed2: by_planner { rendered },
         domainMaxClosed2: by_planner { rendered },
+        // What each function is, for the renderer (`function_kind`).
+        functionKind1: by_planner { private, rendered },
+        functionKind2: by_planner { private, rendered },
         // Always 1: its functions' samples are there.
         curve: by_planner { rendered },
         // Each function's `SAMPLES` values over its interval, evenly
@@ -134,6 +137,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     let (f1, have1) = function_props(ctx, &mut wiring, p1)?;
     let (f2, have2) = function_props(ctx, &mut wiring, p2)?;
+    let kind1 = function_kind(ctx, &mut wiring, p1)?;
+    let kind2 = function_kind(ctx, &mut wiring, p2)?;
     let have1 = wiring.hidden_wire(have1);
     let have2 = wiring.hidden_wire(have2);
     let [g1, v1, lo1, hi1, loc1, hic1] = f1;
@@ -181,6 +186,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         domainMax2: hi2,
         domainMinClosed2: loc2,
         domainMaxClosed2: hic2,
+        functionKind1: kind1,
+        functionKind2: kind2,
         curve: Wire::constant(1.0),
         samples1,
         samples2,
@@ -277,6 +284,33 @@ pub(crate) fn function_props(
         (None, None) => Wire::constant(1.0),
     };
     Ok((props, have))
+}
+
+/// What the function `p` names is, as a field's and a region's
+/// `functionKind` codes it for the renderer: 2 a piecewise function's, 1
+/// an interpolated function's (one that holds pieces), else 0, a
+/// formula's (CORE-REQUESTS row 194).
+pub(crate) fn function_kind(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+) -> Result<Wire> {
+    let Some(ty) = ctx.reference_type(p)? else {
+        return Ok(Wire::constant(0.0));
+    };
+    Ok(if ty.plays(crate::components::Role::PiecewiseFunction) {
+        Wire::constant(2.0)
+    } else if ty.prop_index("pieces").is_some() {
+        let pieces = wiring.hidden(Source::reference(ctx.with_prop(p, "pieces")?));
+        let blank = wiring.hidden(Source::computed(
+            OpSpec::Sym(crate::program::SymKind::IsBlank),
+            vec![pieces],
+        ));
+        let zero = wiring.hidden_wire(Wire::constant(0.0));
+        Wire::computed(OpSpec::Eq, vec![blank, zero])
+    } else {
+        Wire::constant(0.0)
+    })
 }
 
 /// A point held in the region `p` names (`ConstrainTarget::Region`): its

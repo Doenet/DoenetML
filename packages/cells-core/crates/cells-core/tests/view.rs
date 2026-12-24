@@ -5240,6 +5240,16 @@ fn a_chart_sends_its_values_and_the_attributes_its_prefigure_drawing_reads() {
     assert_eq!(p["layout"], Value::from("stacked"));
     assert!(!p.contains_key("displayValues"));
     assert!(!p.contains_key("closed"));
+    let types = |name: &str| {
+        props(element(&root, &view, &doc, name))["fDefinitions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| d["functionType"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(types("r"), ["interpolated", "formula"]);
+    assert_eq!(types("q"), ["piecewise", "formula"]);
     let d = props(element(&root, &view, &doc, "d"));
     assert_eq!(d["values"], serde_json::json!([1.0]));
     assert!(!d.contains_key("legend"));
@@ -5355,6 +5365,43 @@ fn an_entrys_hide_by_its_source_and_a_vector_entrys_value() {
     assert_eq!(codes, vec!["cells-unsupported".to_string()]);
 }
 
+/// A list written as nothing but an `extend` (or `copy`) of a repeat is
+/// the list of the repeat's values, indexed by entry, as `<list>$r</list>`
+/// is, and so is a copy of it (#3015, copies.md).
+#[test]
+fn a_list_extending_a_repeat_is_indexed_by_its_values() {
+    let doc = load(
+        r#"<setup><repeat name="r" for="1 2" valueName="v"><math>2$v</math></repeat></setup><p><list name="e" extend="$r"/></p><p><list name="c" copyWithState="$e"/></p><p><mathList name="m" copy="$r"/></p><p name="p">$e[1]|$e[2]|$c[1]|$m[2]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "2|4|2|4");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-bad-index")
+    );
+}
+
+/// A typed list holding a repeat whose iterations are each a bare
+/// reference is refused, not one entry of the whole repeat (a NaN in a
+/// number list); with each written in a tag it is the iterations' values
+/// (CORE-REQUESTS row 175).
+#[test]
+fn a_typed_list_of_a_repeat_of_bare_references_is_refused() {
+    let doc = load(
+        r#"<numberList name="ns">3 1 2</numberList><setup><numberList name="vals"><repeatForSequence from="1" to="3" valueName="j">$ns[$j]</repeatForSequence></numberList><numberList name="ok"><repeatForSequence from="1" to="3" valueName="j"><number>$ns[$j]</number></repeatForSequence></numberList></setup><p name="p">$vals[2]|$ok[2]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "\u{ff3f}|1");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported" && d.message.contains("bare reference"))
+    );
+}
+
 #[test]
 fn a_graph_sends_its_annotations_and_keeps_those_whose_ref_names_nothing() {
     // CORE-REQUESTS row 188: an annotation's texts and settings are
@@ -5420,4 +5467,95 @@ fn a_graph_sends_its_annotations_and_keeps_those_whose_ref_names_nothing() {
     let doc = load(r#"<graph name="g"><point>(1,2)</point></graph>"#).unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     assert!(!props(element(&root, &v, &doc, "g")).contains_key("annotations"));
+}
+
+/// A field's function of two inputs sends its domain, an interval per
+/// input, which narrows the lattice (CORE-REQUESTS row 194), whether
+/// written on its formula or on the function it names.
+#[test]
+fn a_fields_function_of_two_inputs_sends_its_domain() {
+    let doc = load(
+        r#"<graph><slopeField name="s"><function variables="x y" domain="[0,5) (-2,2]">x y</function></slopeField>
+           <slopeField name="t">x y</slopeField>
+           <function name="f" variables="x y" domain="(-inf, inf) [0, inf)">(1, sqrt(y))</function>
+           <vectorField name="v">$f</vectorField></graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let domain =
+        |name: &str| props(element(&root, &view, &doc, name))["fDefinitions"][0]["domain"].clone();
+    let (inf, neg) = (
+        serde_json::json!({ "$": "Inf" }),
+        serde_json::json!({ "$": "-Inf" }),
+    );
+    assert_eq!(
+        domain("s"),
+        serde_json::json!([
+            ["interval", ["tuple", 0, 5], ["tuple", true, false]],
+            ["interval", ["tuple", -2, 2], ["tuple", false, true]]
+        ])
+    );
+    let whole = serde_json::json!(["interval", ["tuple", neg, inf], ["tuple", false, false]]);
+    assert_eq!(domain("t"), serde_json::json!([whole, whole]));
+    assert_eq!(
+        domain("v"),
+        serde_json::json!([
+            whole,
+            ["interval", ["tuple", 0, inf], ["tuple", true, false]]
+        ])
+    );
+}
+
+/// A field's function that is no formula sends its kind, as the current
+/// core's `definitionType`, which no renderer evaluates; its outputs
+/// written are its own (CORE-REQUESTS row 194).
+#[test]
+fn a_fields_function_sends_its_kind_and_its_written_outputs() {
+    let doc = load(
+        r#"<function name="g" through="(0,0) (1,1) (2,0)"/>
+           <piecewiseFunction name="h"><function domain="(-inf, 0]">x</function><function domain="(0, inf)">-x</function></piecewiseFunction>
+           <graph><slopeField name="a"><function through="(0,0) (1,1) (2,0)"/></slopeField>
+           <slopeField name="b">$g</slopeField>
+           <slopeField name="c">$h</slopeField>
+           <slopeField name="d"><function numOutputs="1">(x, y)</function></slopeField>
+           <vectorField name="e"><function through="(0,0) (1,1) (2,0)"/></vectorField>
+           <slopeField name="f">y - x</slopeField>
+           <regionBetweenCurves name="r" boundaryValues="0 2">$g<function>x</function></regionBetweenCurves>
+           <regionBetweenCurves name="q" boundaryValues="0 2">$h<function>x</function></regionBetweenCurves></graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let kind = |name: &str| {
+        let p = props(element(&root, &view, &doc, name));
+        let defs = p["fDefinitions"].as_array().unwrap().clone();
+        (
+            p["haveFunction"].as_bool().unwrap(),
+            defs.iter()
+                .map(|d| d["functionType"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>(),
+        )
+    };
+    let one = |k: &str| (true, vec![k.to_string()]);
+    assert_eq!(kind("a"), one("interpolated"));
+    assert_eq!(kind("b"), one("interpolated"));
+    assert_eq!(kind("c"), one("piecewise"));
+    assert_eq!(kind("d"), one("formula"));
+    assert_eq!(kind("e"), (false, vec![]));
+    assert_eq!(kind("f"), one("formula"));
+    let types = |name: &str| {
+        props(element(&root, &view, &doc, name))["fDefinitions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| d["functionType"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(types("r"), ["interpolated", "formula"]);
+    assert_eq!(types("q"), ["piecewise", "formula"]);
+    let d = props(element(&root, &view, &doc, "d"));
+    assert_eq!(d["fDefinitions"][0]["numOutputs"], 1.0);
+    assert_eq!(
+        d["fDefinitions"][0]["formula"],
+        serde_json::json!(["tuple", "x", "y"])
+    );
 }
