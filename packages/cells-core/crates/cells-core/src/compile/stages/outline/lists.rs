@@ -823,7 +823,9 @@ impl Outlining<'_> {
                 )
         };
         let composites = items.iter().filter(|&&i| composite(i)).count();
-        if written.is_none() && composites > 0 {
+        // One whose count reads the list itself is a cycle, found on it as
+        // it was (NAMES-1.7).
+        if written.is_none() && composites > 0 && !self.counts_by_itself(t, e) {
             let made: Vec<ComponentType> = el
                 .children
                 .iter()
@@ -854,6 +856,22 @@ impl Outlining<'_> {
             }
         }
         settle(written.as_deref(), &items)
+    }
+
+    /// Whether an attribute of an element written in list `e` of template
+    /// `t` names the list.
+    fn counts_by_itself(&self, t: TemplateId, e: ElemId) -> bool {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        if el.node == NodeId::NONE || el.name == StrId::NONE {
+            return false;
+        }
+        d.children(el.node)
+            .iter()
+            .filter(|&&n| d.kind(n) == NodeKind::Element)
+            .flat_map(|&n| d.attrs(n))
+            .flat_map(|a| d.attr_children(a))
+            .any(|&m| d.macro_path(m).first() == Some(&el.name))
     }
 
     /// Whether text other than blanks is written in element `node`.
