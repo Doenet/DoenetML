@@ -339,3 +339,15 @@ fn an_extend_of_what_holds_a_choice_shares_its_inputs() {
         );
     }
 }
+
+/// A name no branch carries, after a conditional or a select of one, is a
+/// property of the one component every branch holds, all of one type
+/// (REFERENCES-1.2, #4514), as after a group of one.
+#[test]
+fn a_property_after_a_choice_is_its_one_components() {
+    let src = r#"<setup><conditionalContent name="cc"><case condition="true"><line through="(0,0) (1,2)"/></case></conditionalContent>
+        <group name="g"><line through="(0,0) (1,2)"/></group><select name="s"><option><line through="(0,0) (1,2)"/></option></select></setup>
+        <p name="v"><number>$cc.slope</number>|<number>$g.slope</number>|<number>$s.slope</number></p>"#;
+    let doc = load(src).unwrap();
+    assert_eq!(text(&doc, "v"), "2|2|2");
+}

@@ -1137,6 +1137,28 @@ impl<'a> Outlining<'a> {
                         }
                         continue;
                     }
+                    // A composite showing nothing but a `<when>` (a
+                    // group, a conditional that is true): the when is
+                    // written there, the condition (#3667).
+                    if let Some(w) = self.rd().shown_when(n) {
+                        // The conditions on the way to it are read: a
+                        // literal true.
+                        let mut at = n;
+                        while at != w {
+                            let _ = d.attr(at, "condition");
+                            match d
+                                .children(at)
+                                .iter()
+                                .copied()
+                                .find(|&c| d.kind(c) == NodeKind::Element)
+                            {
+                                Some(c) => at = c,
+                                None => break,
+                            }
+                        }
+                        kids.push(Child::Elem(self.add_elem(t, w, child_scope)));
+                        continue;
+                    }
                     kids.push(Child::Elem(self.add_elem(t, n, child_scope)));
                 }
                 self.outlined_mut(t).elems[e.index()].children = kids;

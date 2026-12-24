@@ -639,6 +639,22 @@ impl SourceReader<'_> {
                 _ if when.is_none() && boolean.is_none() && self.is_answer_value_child(t, k) => {
                     values.push(self.outlined(t).elems[k.index()].written())
                 }
+                // A group with no attribute and no input in it is content,
+                // as what it holds is (#3667).
+                _ if when.is_none()
+                    && ty.plays(Role::Group)
+                    // Written plain, or a copy of a group (#3667).
+                    && self
+                        .dast
+                        .attrs(self.outlined(t).elems[k.index()].written())
+                        .all(|a| {
+                            let name = self.dast.attr_name(a);
+                            name.starts_with('_') || name.eq_ignore_ascii_case("copy")
+                        })
+                    && self.inputs_inside(t, k).is_none_or(|i| i.is_empty()) =>
+                {
+                    values.push(self.outlined(t).elems[k.index()].written())
+                }
                 other => {
                     return Err(Error::Unsupported(format!(
                         "a <{}> inside an <award>",
@@ -885,6 +901,80 @@ impl SourceReader<'_> {
         let mut plan = plan.clone();
         plan.steps.push(Step::Iface(cid, Box::new([])));
         ar.push_ref(plan)
+    }
+
+    /// The `<when>` composite `n` shows, in an award or an answer
+    /// (answer.when-condition, #3667): a `<group>` with no attribute, or a
+    /// `<conditionalContent>` whose condition is a literal `true` (or its
+    /// one `<case>` so), holding nothing but that when (and blank text).
+    /// Its when is then the award's condition, as one written there is.
+    pub(in crate::compile) fn shown_when(&self, n: NodeId) -> Option<NodeId> {
+        self.shown_when_of(n, false)
+    }
+
+    /// [`Self::shown_when`], a `name` allowed on the group: one a
+    /// reference names (`<award>$g</award>`).
+    pub(in crate::compile) fn named_group_shown_when(&self, n: NodeId) -> Option<NodeId> {
+        self.shown_when_of(n, true)
+    }
+
+    fn shown_when_of(&self, n: NodeId, named: bool) -> Option<NodeId> {
+        let d = self.dast;
+        if d.kind(n) != NodeKind::Element {
+            return None;
+        }
+        let ty = ComponentType::from_tag(d.str(n))?;
+        // Attributes the normalizer adds (`_madeBySugar`) aren't written.
+        let written = |el: NodeId| {
+            d.attrs(el)
+                .filter(|&a| !d.attr_name(a).starts_with('_'))
+                .count()
+        };
+        let literal_true = |el: NodeId| {
+            written(el) == 1
+                && d.attr_peek(el, "condition").is_some_and(|a| {
+                    self.attr_text(a)
+                        .is_some_and(|v| v.trim().eq_ignore_ascii_case("true"))
+                })
+        };
+        let only = |el: NodeId| -> Option<NodeId> {
+            let mut kids = d
+                .children(el)
+                .iter()
+                .copied()
+                .filter(|&c| !(d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty()))
+                .filter(|&c| d.kind(c) != NodeKind::Other);
+            match (kids.next(), kids.next()) {
+                (Some(one), None) if d.kind(one) == NodeKind::Element => Some(one),
+                _ => None,
+            }
+        };
+        let plain = d
+            .attrs(n)
+            .all(|a| d.attr_name(a).starts_with('_') || (named && d.attr_name(a) == "name"));
+        let inner = if ty.plays(Role::Group) && plain {
+            only(n)?
+        } else if d.str(n) == "conditionalContent" {
+            let one = only(n)?;
+            if d.str(one) == "case" && (literal_true(n) || literal_true(one)) {
+                // The normalizer wraps a case's children in a group.
+                let inner = only(one)?;
+                if d.str(inner) == "group" && written(inner) == 0 {
+                    only(inner)?
+                } else {
+                    inner
+                }
+            } else if literal_true(n) {
+                one
+            } else {
+                return None;
+            }
+        } else {
+            return None;
+        };
+        ComponentType::from_tag(d.str(inner))
+            .is_some_and(|ty| ty.plays(Role::When))
+            .then_some(inner)
     }
 
     /// Whether `n` is a `<group>`, with no attribute, holding awards and

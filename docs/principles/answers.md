@@ -1587,18 +1587,6 @@ steps:
               - { ref: $a6.creditAchieved, value: 0 }
           diagnostics:
               - { level: warning, marks: <award><group><math>x</math></group></award> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <group> or <conditionalContent> in an award, and a <when> outside one, are cells-unsupported"
-        fails:
-            - 'after the load: no warning at "<award><group><math>x</math></group></award>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\"><mathInput name=\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a3\"><mathInput name=\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a5\"><award><group><when>'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a6\"><mathInput name=\"'
-            - 'after step 1 (typeMath): Error: "i1" does not resolve: notFound'
-            - 'after the load: unexpected warning doenet-w0206 at "<award>$g</award>"'
 ```
 
 ```yaml case
@@ -1616,16 +1604,6 @@ expect:
         - { level: warning, marks: <award><group><p><when>true</when></p></group></award> }
         - { level: warning, marks: <award><group><p><when>true</when></p></group></award> }
         - { level: warning, marks: <p><when>true</when></p> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <group> in an award is cells-unsupported"
-        fails:
-            - 'after the load: no warning at "<award><group copy=\"$g\"/></award>"'
-            - 'after the load: no warning at "<award><group><p><when>true</when></p></group></award>"'
-            - 'after the load: no warning at "<p><when>true</when></p>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><mathInput/><award><'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput name=\"mi1\"/><'
 ```
 
 ```yaml case
@@ -1750,12 +1728,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <math>x</math> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <group> in an answer is cells-unsupported, and no w0205"
-        fails:
-            - 'after the load: no warning at "<math>x</math>"'
 ```
 
 ```yaml case
@@ -4649,18 +4621,6 @@ steps:
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: e, expect: {} }
     - { do: submit, name: sec2.t, expect: { showsOf: [{ name: p, shows: "1 1 1 | 1 1 1 | 1 1 1 | 1 1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#4337"
-        reason: "$s.x of a select of a point is an unknown reference (w0104); a copy of an award with a <when> is refused (#3705), an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numResponses and numSubmittedResponses are unknown (#2991)"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-w0104 at "$s.x"'
-            - 'unexpected error cells-unsupported at "<answer name=\"w\"><award referencesAreResponses=\"$s.x\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><award copy=\"$aw\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"es\"><award referencesAreResponses=\"$s.x\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"t\"><award referencesAreResponses=\"$s.x\">'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case

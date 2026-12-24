@@ -2132,6 +2132,38 @@ impl<'a> SourceReader<'a> {
                     }
                     continue;
                 }
+                // `$cc.slope`, `$s.slope`: a name no branch carries, which
+                // the choice has no prop of, is a prop of the one component
+                // every branch holds, all of one type, read through the
+                // choice's interface (REFERENCES-1.2, #4514), as `$g.slope`
+                // of a group of one is.
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
+                    && self.outlined(cur_t).elems[e.index()]
+                        .component_type
+                        .prop_index(name)
+                        .is_none()
+                    && !crate::components::derived::of_every_type(name)
+                    && let def = self.choice(cid)
+                    && (def.reactive || def.num_to_select == Some(1))
+                    && self.iface_step(cid, name, display).is_err()
+                    && !def.branches.is_empty()
+                    && def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                    && self
+                        .branches_type(&def.branches)
+                        .is_some_and(|ty| names_prop(ty, name) && ty.copyable() && !ty.symbolic())
+                {
+                    let b = def.branches[0];
+                    let x = self.one_elem(b).expect("each branch holds one");
+                    if !def.reactive {
+                        steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+                    }
+                    steps.push(Step::Iface(cid, Box::new([])));
+                    cur_t = b;
+                    at = At::Elem(x);
+                    after_iface = true;
+                }
                 let choice_here = match at {
                     At::Elem(e) if !after_iface => {
                         match self.outlined(cur_t).elems[e.index()].body {
