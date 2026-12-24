@@ -4013,11 +4013,6 @@ expectedFailures:
             - 'after step 10 (load): p shows'
             - 'after step 10 (load): no error at "$g[3]"'
             - 'after step 10 (load): unexpected warning doenet-w0188 at "$g[3]"'
-    cells:
-        ref: "#3811"
-        reason: "a group made from an iteration holding a repeat is refused (cells-banned)"
-        fails:
-            - 'after step 10 (load): unexpected error cells-banned at "<group name=\"g\" extend=\"$r[1]\"><text>more</text></group>"'
 ```
 
 ```yaml case
