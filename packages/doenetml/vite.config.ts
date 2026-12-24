@@ -122,6 +122,10 @@ export default defineConfig(({ mode }) => {
                     // another viewer to do as `DoenetViewer`'s renderers do
                     // (src/mathjax-tab-order.ts).
                     "mathjax-tab-order": "./src/mathjax-tab-order.ts",
+                    // PreFigure's runtime loader, sanitizing and diagcess,
+                    // for another viewer to build a diagram as
+                    // `DoenetViewer`'s `prefigure.tsx` does (src/prefigure.ts).
+                    prefigure: "./src/prefigure.ts",
                 },
                 formats: ["es"],
                 cssFileName: "style",

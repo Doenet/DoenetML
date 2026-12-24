@@ -2,12 +2,12 @@
  * `prefigure/prefigureDebounce.cy.js` ported to the prototype viewer on the cells core (#2934):
  * each load is sent to the prototype (`usePrototype`).
  *
- * The prototype has no PreFigure renderer yet (#2925), so a graph with
- * `renderer="prefigure"` asks for no build and each case that needs one
- * is a known failure. The points are still moved with `callAction1`, as in the
- * original: once the renderer exists, drive them through the page.
+ * The prototype draws a graph with `renderer="prefigure"`, and a chart,
+ * through PreFigure (`doenet/prefigure.tsx`, #2925). Its diagram XML is a
+ * stub until the view-to-XML converter lands, so a case that checks what
+ * the XML says, or that it follows the document, is a known failure.
  */
-import { knownFailure } from "./prototype";
+import { dragInGraph, knownFailure } from "./prototype";
 import {
     PREFIGURE_BUILD_DEBOUNCE_MS,
     REQUEST_SETTLE_BUFFER_MS,
@@ -28,25 +28,20 @@ describe(
             cy.visit("/");
         });
 
-        knownFailure(
-            "#2925",
-            "the prototype has no PreFigure renderer",
-            "sends initial PreFigure build request immediately",
-            () => {
-                requestTracker = installPrefigureBuildIntercept();
-                postDebounceTestDoenetML({ usePrototype: true });
+        it("sends initial PreFigure build request immediately", () => {
+            requestTracker = installPrefigureBuildIntercept();
+            postDebounceTestDoenetML({ usePrototype: true });
 
-                cy.wait(250);
-                expectBuildRequestCount(requestTracker, 1);
+            cy.wait(250);
+            expectBuildRequestCount(requestTracker, 1);
 
-                cy.wait(PREFIGURE_BUILD_DEBOUNCE_MS - 100);
-                expectBuildRequestCount(requestTracker, 1);
-            },
-        );
+            cy.wait(PREFIGURE_BUILD_DEBOUNCE_MS - 100);
+            expectBuildRequestCount(requestTracker, 1);
+        });
 
         knownFailure(
             "#2925",
-            "the prototype has no PreFigure renderer",
+            "the prototype's PreFigure XML does not follow the graph's points until the converter lands",
             "coalesces rapid point updates into one additional build",
             () => {
                 requestTracker = installPrefigureBuildIntercept();
@@ -55,26 +50,11 @@ describe(
                 waitPastDebounceWindow();
                 expectBuildRequestCount(requestTracker, 1);
 
-                cy.window().then(async (win) => {
-                    const pointIdx = await win.resolvePath1("P");
-                    const actions = [];
-
-                    for (let ind = 0; ind < 8; ind++) {
-                        actions.push(
-                            win.callAction1({
-                                actionName: "movePoint",
-                                componentIdx: pointIdx,
-                                args: {
-                                    x: ind * 0.5,
-                                    y: ind * 0.5,
-                                    skippable: true,
-                                },
-                            }),
-                        );
-                    }
-
-                    await Promise.all(actions);
-                });
+                // The original sent eight `movePoint`s with `callAction1`,
+                // which the prototype has none of: here P is dragged on the
+                // JSXGraph board the PreFigure graph extends, which moves it
+                // as rapidly.
+                dragInGraph("#g", [0, 0], [3.5, 3.5]);
 
                 cy.wait(REQUEST_SETTLE_BUFFER_MS + 400);
                 expectBuildRequestCount(requestTracker, 1);
@@ -90,7 +70,7 @@ describe(
 
         knownFailure(
             "#2925",
-            "the prototype has no PreFigure renderer",
+            "the prototype's PreFigure XML does not follow the graph's points until the converter lands",
             "renders only the latest build when an older response arrives later",
             () => {
                 requestTracker = installPrefigureBuildIntercept(
@@ -114,13 +94,7 @@ describe(
                 waitPastDebounceWindow();
                 expectBuildRequestCount(requestTracker, 1);
 
-                cy.window().then(async (win) => {
-                    await win.callAction1({
-                        actionName: "movePoint",
-                        componentIdx: await win.resolvePath1("P"),
-                        args: { x: 3, y: 3, skippable: true },
-                    });
-                });
+                dragInGraph("#g", [0, 0], [3, 3]);
 
                 waitPastDebounceWindow();
                 expectBuildRequestCount(requestTracker, 2);
@@ -130,56 +104,51 @@ describe(
             },
         );
 
-        knownFailure(
-            "#2925",
-            "the prototype has no PreFigure renderer",
-            "reintroduced prefigure graph builds immediately after being absent",
-            () => {
-                requestTracker = installPrefigureBuildIntercept();
+        it("reintroduced prefigure graph builds immediately after being absent", () => {
+            requestTracker = installPrefigureBuildIntercept();
 
-                postDebounceTestDoenetML({ usePrototype: true });
-                cy.wait(250);
-                expectBuildRequestCount(requestTracker, 1);
+            postDebounceTestDoenetML({ usePrototype: true });
+            cy.wait(250);
+            expectBuildRequestCount(requestTracker, 1);
 
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
 <text name="ready">ready</text>
 <graph name="g">
   <point name="P">(0,0)</point>
 </graph>
 `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#ready").should("have.text", "ready");
-                cy.wait(PREFIGURE_BUILD_DEBOUNCE_MS + REQUEST_SETTLE_BUFFER_MS);
-                expectBuildRequestCount(requestTracker, 1);
+            cy.get("#ready").should("have.text", "ready");
+            cy.wait(PREFIGURE_BUILD_DEBOUNCE_MS + REQUEST_SETTLE_BUFFER_MS);
+            expectBuildRequestCount(requestTracker, 1);
 
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
 <text name="ready">ready</text>
 <graph name="g">
   <point name="P">(0,0)</point>
 </graph>
 <graph name="prefig" renderer="prefigure" extend="$g" />
 `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#ready").should("have.text", "ready");
-                cy.wait(250);
-                expectBuildRequestCount(requestTracker, 2);
-            },
-        );
+            cy.get("#ready").should("have.text", "ready");
+            cy.wait(250);
+            expectBuildRequestCount(requestTracker, 2);
+        });
     },
 );

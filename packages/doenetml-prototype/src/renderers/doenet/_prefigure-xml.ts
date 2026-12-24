@@ -1,0 +1,60 @@
+import type {
+    FlatDastElement,
+    FlatDastRootWithErrors,
+} from "@doenet/doenetml-worker";
+
+/**
+ * What the PreFigure renderer asks of the converter: the diagram XML of a
+ * `<graph renderer="prefigure">` or a `<chart>`, from the core's view of
+ * it and its descendants, as the JavaScript core's `prefigureXML` is.
+ */
+export type PrefigureXmlRequest = {
+    /** The graph or chart, as the core's view sends it. */
+    node: FlatDastElement;
+    /** Every element of the view, by id, for its descendants. */
+    elements: FlatDastRootWithErrors["elements"];
+    /** The page's theme: PreFigure draws in the page's text color. */
+    darkMode: boolean;
+};
+
+/** The converter's answer: the XML, or null for nothing to draw (a chart
+ * with no type); and whether the author wrote `<annotations>`, which is
+ * when diagcess is run over what the build returns. */
+export type PrefigureXml = {
+    xml: string | null;
+    hasAuthorAnnotations: boolean;
+};
+
+/**
+ * The view-to-XML converter (#2925). Until it lands this gives the
+ * smallest diagram PreFigure builds, so that everything after the XML
+ * (the build, its debounce, sanitizing, diagcess, the frame) can be
+ * exercised against a build endpoint that a spec intercepts.
+ */
+export function prefigureXmlOf({
+    node,
+    elements,
+    darkMode,
+}: PrefigureXmlRequest): PrefigureXml {
+    const hasAuthorAnnotations = node.children.some(
+        (child) =>
+            typeof child === "object" &&
+            "id" in child &&
+            (elements[child.id] as FlatDastElement | undefined)?.name ===
+                "annotations",
+    );
+    if (node.name === "chart") {
+        // A chart's annotations are made from the marks it draws, so it
+        // always has some (the JavaScript core's `Chart.js`).
+        if (!(node.data.props as any).chartType) {
+            return { xml: null, hasAuthorAnnotations: false };
+        }
+        return { xml: stubXml(darkMode), hasAuthorAnnotations: true };
+    }
+    return { xml: stubXml(darkMode), hasAuthorAnnotations };
+}
+
+function stubXml(darkMode: boolean) {
+    const stroke = darkMode ? ` stroke="#ffffff"` : "";
+    return `<diagram dimensions="(300,300)" margins="5"><coordinates bbox="(-10,-10,10,10)"><axes axes="all"${stroke} /></coordinates><annotations></annotations></diagram>`;
+}
