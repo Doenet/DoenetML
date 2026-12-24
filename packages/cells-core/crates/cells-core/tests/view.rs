@@ -3181,6 +3181,41 @@ fn a_bare_selected_value_before_a_choice_is_the_blank() {
     assert_eq!(p["blank"], false);
 }
 
+/// A bare `$a` of an answer not yet submitted is sent as the blank,
+/// flagged as one, and once submitted the flag is sent false; a `$t` of
+/// an empty text input stays empty, with no flag (CORE-REQUESTS row 201).
+#[test]
+fn a_bare_reference_to_an_unsubmitted_answer_is_the_blank() {
+    let mut doc = load(
+        r#"<p><answer name="a" type="text"><award>x</award></answer></p><p name="p">$a</p><textInput name="t"/><p name="q">$t</p>"#,
+    )
+    .unwrap();
+    let text_in = |doc: &Document, name: &str| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let FlatDastElement::Element { children, .. } = element(&root, &view, doc, name) else {
+            panic!("{name} is drawn");
+        };
+        let id = children
+            .iter()
+            .find_map(|k| match k {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .unwrap();
+        props(&root.elements[&id]).clone()
+    };
+    let p = text_in(&doc, "p");
+    assert_eq!(p["value"], "＿");
+    assert_eq!(p["blank"], true);
+    let q = text_in(&doc, "q");
+    assert_eq!(q["value"], "");
+    assert!(!q.contains_key("blank"));
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    let p = text_in(&doc, "p");
+    assert_eq!(p["blank"], false);
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]
