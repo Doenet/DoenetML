@@ -1330,7 +1330,7 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 7 1 7 2 7 3 7 4 7 5 7 3 7" } }
 expectedFailures:
     cells:
-        ref: "#3794, #3949"
+        ref: "#3794, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "$r[3], an iteration of a paragraph read by index outside a math, is refused: an error box; the info stays once the index is valid"
         fails:
             - "shows"

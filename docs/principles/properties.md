@@ -281,7 +281,7 @@ principle: SAVING-2.1
 doenetML: |
     <spreadsheet name="ss"><cell name="coords" prefill="(1, 2)"/></spreadsheet>
     <graph><point name="P" coords="$(coords.math)"/></graph>
-    <p><mathInput name="x1" bindValueTo="$(P.x1)"/></p>
+    <p><mathInput name="x1" bindValueTo="$(P.x)"/></p>
 expect:
     shows: "[graph: point] [1]"
     references:
@@ -309,7 +309,7 @@ doenetML: |
     <tabular><row><cell extend="$ss.cellA1" name="A1"/></row></tabular>
     <spreadsheet name="ss"><cell name="coords"><math>(1,2)</math></cell></spreadsheet>
     <graph><point name="P" coords="$(coords.math)"/></graph>
-    <p><mathInput name="x1" bindValueTo="$(P.x1)"/></p>
+    <p><mathInput name="x1" bindValueTo="$(P.x)"/></p>
 expect:
     shows: "[graph: point] [1]"
     references:
@@ -384,13 +384,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3446"
-        reason: "an entry name is read with no warning"
-        fails:
-            - 'after the load: no warning at "$m.x4"'
-            - 'after step 1 (typeMath): no warning at "$m.x4"'
-            - 'after step 2 (typeMath): no warning at "$m.x4"'
-    cells:
-        ref: "#3448"
         reason: "an entry name is read with no warning"
         fails:
             - 'after the load: no warning at "$m.x4"'
@@ -599,7 +592,7 @@ steps:
     - { do: typeMath, name: w, value: "9", expect: { showsOf: [{ name: r, shows: "(1, 2), (3, 4), (9, 6)" }] } }
 expectedFailures:
     cells:
-        ref: "#3949, #4587"
+        ref: "#3949 (decided 2026-12-21; ADR 0013), #4587"
         reason: "an index from an input gives an info at each chain (#3949 (decided 2026-12-21; ADR 0013)), and a list of points read whole is several cells"
         fails:
             - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
@@ -673,7 +666,7 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "7|7|9|8, 10|7, 9|(8, 10) (7, 9)" }] } }
 expectedFailures:
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info at an index a reader enters into what has a length fixed at the load, decided at compile and kept"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$v.xs[$n].latex"'
@@ -887,12 +880,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$P.x1"'
             - 'after the load: no warning at "$P.x2"'
-    cells:
-        ref: "#3448"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$P.x1"'
-            - 'after the load: no warning at "$P.x2"'
 ```
 
 ```yaml case
@@ -918,6 +905,9 @@ steps:
       expect:
           renders:
               t: { vertices: [[-2, 6], [3, 4], [5, 0]] }
+          diagnostics:
+              - { level: warning, marks: $t.vertex1 }
+              - { level: warning, marks: $t.vertexX1_2 }
 expectedFailures:
     js:
         ref: "#3446"
@@ -925,12 +915,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$t.vertex1"'
             - 'after the load: no warning at "$t.vertexX1_2"'
-    cells:
-        ref: "#3448"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$t.vertex1"'
-            - 'after the load: no warning at "$t.vertexX1_2"'
+            - 'after step 1 (drag): no warning at "$t.vertex1"'
+            - 'after step 1 (drag): no warning at "$t.vertexX1_2"'
 ```
 
 ```yaml case
@@ -955,12 +941,18 @@ steps:
       expect:
           renders:
               l: { endpoints: [[-5, 9], [3, -4]] }
+          diagnostics:
+              - { level: warning, marks: $l.endpoint1 }
+              - { level: warning, marks: $l.endpoint2 }
     - do: drag
       name: A
       to: [0, 6]
       expect:
           renders:
               l: { endpoints: [[0, 6], [3, -4]] }
+          diagnostics:
+              - { level: warning, marks: $l.endpoint1 }
+              - { level: warning, marks: $l.endpoint2 }
 expectedFailures:
     js:
         ref: "#3446"
@@ -968,12 +960,10 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$l.endpoint1"'
             - 'after the load: no warning at "$l.endpoint2"'
-    cells:
-        ref: "#3448"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$l.endpoint1"'
-            - 'after the load: no warning at "$l.endpoint2"'
+            - 'after step 1 (drag): no warning at "$l.endpoint1"'
+            - 'after step 1 (drag): no warning at "$l.endpoint2"'
+            - 'after step 2 (drag): no warning at "$l.endpoint1"'
+            - 'after step 2 (drag): no warning at "$l.endpoint2"'
 ```
 
 ```yaml case
@@ -995,14 +985,6 @@ expectedFailures:
             - 'after the load: no warning at "$v.x2"'
             - 'after the load: no warning at "$v.headX1"'
             - 'after the load: no warning at "$v.headX2"'
-    cells:
-        ref: "#3448"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$v.x1"'
-            - 'after the load: no warning at "$v.x2"'
-            - 'after the load: no warning at "$v.headX1"'
-            - 'after the load: no warning at "$v.headX2"'
 ```
 
 ```yaml case
@@ -1016,12 +998,6 @@ expect:
 expectedFailures:
     js:
         ref: "#3446"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$m.x1"'
-            - 'after the load: no warning at "$m.x4"'
-    cells:
-        ref: "#3448"
         reason: "read with no warning"
         fails:
             - 'after the load: no warning at "$m.x1"'

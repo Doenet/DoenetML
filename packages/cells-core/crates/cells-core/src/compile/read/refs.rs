@@ -2778,6 +2778,20 @@ impl<'a> SourceReader<'a> {
                             } else {
                                 ar.prop_sel(self.dast, component_type, names[i])
                             };
+                            // A name made for an entry by rule is still read,
+                            // with a warning that suggests the index form
+                            // (PROPERTIES-1.5, #3448).
+                            if (sel.is_some() || named_entry(name).is_some())
+                                && component_type.is_entry_name(name)
+                            {
+                                ar.warn(
+                                    m,
+                                    "cells-entry-name",
+                                    &format!(
+                                        "`${display}` reads an entry by the name made for it, `{name}`, which is deprecated: read it by an index instead (as `$P[2]` or `$P.xs[2]` for a point's second coordinate, `$g.vertices[2]` for a polygon's second vertex)"
+                                    ),
+                                );
+                            }
                             let prop_of = |sel| RefProp::of(component_type, sel);
                             // `$c.nextControls[2]`, `$c.nextControls[2][1]`,
                             // `$c.nextControls[2].x`: a point of a named

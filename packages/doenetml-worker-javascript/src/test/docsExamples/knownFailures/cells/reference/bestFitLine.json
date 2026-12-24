@@ -3,10 +3,6 @@
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'line1' has no prop 'data'"
     },
-    "reference/bestFitLine.mdx#2fc40efb28": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'line1' has no prop 'latex'"
-    },
     "reference/bestFitLine.mdx#3f0c990020": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'line1' has no prop 'data'"

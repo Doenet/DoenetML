@@ -1799,8 +1799,8 @@ doenetML: |
     <conditionalContent name="cc">
         <case condition="$b">
             <graph><line name="l" /></graph>
-            <p>$l.point1</p>
-            <updateValue triggerWhen="$l.point1.x > 5" target="$b" newValue="false" type="boolean" />
+            <p>$l.points[1]</p>
+            <updateValue triggerWhen="$l.points[1].x > 5" target="$b" newValue="false" type="boolean" />
         </case>
         <else><graph><line name="l" /></graph> done</else>
     </conditionalContent>
@@ -6184,16 +6184,6 @@ expect:
     diagnostics:
         - { level: warning, marks: "$cc", quotes: ["$cc"], code: doenet-w0203 }
         - { level: warning, marks: "$cc", quotes: ["$cc"], code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4581"
-        reason: "a function given a conditionalContent is refused (cells-no-default-prop)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$cc" quoting ["$cc"]'
-            - 'after the load: no warning at "$cc" quoting ["$cc"]'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc, 1)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc 1\"/>"'
 ```
 
 ```yaml case
@@ -6365,42 +6355,22 @@ expectedFailures:
         reason: "a function given a conditionalContent is refused (cells-no-default-prop)"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$mix" quoting ["$mix"]'
-            - 'after the load: no warning at "$mix" quoting ["$mix"]'
             - 'after the load: unexpected error cells-no-default-prop at "$$f2($cc)"'
             - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f3($mix)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f3\" input=\"$mix\"/>"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no warning at "$mix" quoting ["$mix"]'
-            - 'after step 1 (setBoolean): no warning at "$mix" quoting ["$mix"]'
             - 'after step 1 (setBoolean): no info at "$$f2($cc)"'
             - 'after step 1 (setBoolean): no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "$$f2($cc)"'
             - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "$$f3($mix)"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f3\" input=\"$mix\"/>"'
             - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): no warning at "$mix" quoting ["$mix"]'
-            - 'after step 2 (setBoolean): no warning at "$mix" quoting ["$mix"]'
             - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "$$f2($cc)"'
             - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "$$f3($mix)"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f3\" input=\"$mix\"/>"'
             - 'after step 3 (reload): shows'
-            - 'after step 3 (reload): no warning at "$mix" quoting ["$mix"]'
-            - 'after step 3 (reload): no warning at "$mix" quoting ["$mix"]'
             - 'after step 3 (reload): unexpected error cells-no-default-prop at "$$f2($cc)"'
             - 'after step 3 (reload): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-            - 'after step 3 (reload): unexpected error cells-no-default-prop at "$$f3($mix)"'
-            - 'after step 3 (reload): unexpected error cells-no-default-prop at "<evaluate function=\"$f3\" input=\"$mix\"/>"'
             - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): no warning at "$mix" quoting ["$mix"]'
-            - 'after step 4 (setBoolean): no warning at "$mix" quoting ["$mix"]'
             - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "$$f2($cc)"'
             - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "$$f3($mix)"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f3\" input=\"$mix\"/>"'
 ```
 
 ```yaml case
@@ -6434,18 +6404,10 @@ expectedFailures:
         reason: "a function given a conditionalContent, a group or a select is refused, and a conditionalContent with only an else is refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$two" quoting ["$two"]'
-            - 'after the load: no warning at "$gtwo" quoting ["$gtwo"]'
-            - 'after the load: no warning at "$para" quoting ["$para"]'
             - 'after the load: no warning at "$$f($none, 4)"'
             - 'after the load: no warning at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
             - 'after the load: no warning at "$$h($gr)"'
             - 'after the load: unexpected error cells-unsupported at "$$f($cc2)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($two)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$h($two)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($gtwo)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$h($gtwo)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($para, 1)"'
 ```
 
 ```yaml case

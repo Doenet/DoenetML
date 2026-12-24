@@ -290,6 +290,8 @@ spec! {
                     <point name="A">(1,2)</point>
                     <line name="l" through="$A ($l.point1.y, $l.point1.x)"/>
                   </graph>"#;
+        // An entry read by its deprecated name (PROPERTIES-1.5, #3448).
+        diagnostics["cells-entry-name", "cells-entry-name"]
         expect { "l.point2" = (2, 1) }
     }
 
