@@ -9,6 +9,7 @@ use crate::components::values::curve::{
     referenced_function, whole_line,
 };
 use crate::components::{ComponentType, ConstrainTarget};
+use crate::dast::NodeId;
 use crate::error::{Error, Result};
 use crate::program::{BEZIER_POINT_CELLS, SymKind, VecOp, bezier_controls};
 
@@ -81,9 +82,16 @@ component! {
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
         numDiscretizationPoints: echo("1000"),
-        periodic: echo("false"),
-        extrapolateBackward: echo("false"),
-        extrapolateForward: echo("false"),
+        // Whether it is periodic, as written: read back only, as the
+        // current core reads it only to find a constrained point's
+        // nearest point, and a point is not constrained to a spline here
+        // (ADR 0087).
+        periodic: by_planner { boolean },
+        // Whether a spline is drawn past its first and last through
+        // points, as the current core's. Its samples run past them
+        // (`SymKind::SampleBezier`).
+        extrapolateBackward: by_planner { boolean },
+        extrapolateForward: by_planner { boolean },
         showCoordsWhenDragging: echo("true"),
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
@@ -96,15 +104,15 @@ component! {
         // horizontal), and where its curvature changes sign, each a list
         // of points and its count, as the current core's; empty for a
         // function's graph or a parametric curve.
-        xCriticalPoints: by_planner { derived },
+        xCriticalPoints: by_planner { derived, expr_when: xCriticalPoints },
         numXCriticalPoints: by_planner { derived },
-        yCriticalPoints: by_planner { derived },
+        yCriticalPoints: by_planner { derived, expr_when: yCriticalPoints },
         numYCriticalPoints: by_planner { derived },
-        curvatureChangePoints: by_planner { derived },
+        curvatureChangePoints: by_planner { derived, expr_when: curvatureChangePoints },
         numCurvatureChangePoints: by_planner { derived },
-        // How it is drawn past its first and last through points: none,
-        // the current core's "", as `extrapolateBackward` and
-        // `extrapolateForward` are refused where written.
+        // How a spline is drawn past its first and last through points,
+        // as the current core's: "" where it is not, else `line`,
+        // `parabolaVertical` or `parabolaHorizontal`.
         extrapolateBackwardMode: by_planner { text, derived },
         extrapolateForwardMode: by_planner { text, derived },
     }
@@ -149,6 +157,12 @@ component! {
         splineTension: Number(0.8),
         splineForm: Text,
         flipFunction: LiteralFlag,
+        extrapolateBackward: OptFlag,
+        extrapolateForward: OptFlag,
+        periodic: Flag(false),
+        // Read back as written (its echo); sampled as the curve's own
+        // `samples` say.
+        numDiscretizationPoints: Text,
         draggable: Flag(true),
     }
     // A click or a focus changes nothing of it; a button may wait on one
@@ -247,24 +261,26 @@ fn coordinates(
         domain: whole_line(),
         plain: false,
     };
-    let mut out = Vec::new();
+    // Each written function a coordinate, in the order written: a
+    // `<function>` member's, and a `<piecewiseFunction>`'s, which comes as
+    // math, as the current core's (`<curve><piecewiseFunction>..
+    // <piecewiseFunction>..</curve>` is parametric, CORE-REQUESTS row 197).
+    let mut written: Vec<(NodeId, Vec<Coordinate>)> = Vec::new();
     if let Some(nodes) = attrs.children.as_deref() {
-        // `$f`: the function it names.
-        if let Some(f) = referenced_function(ctx, nodes)? {
-            return Ok(vec![f]);
+        let pieces = piecewise_children(ctx, nodes);
+        if pieces.len() + attrs.functions.len() < 2 || pieces.is_empty() {
+            return children_coordinates(ctx, nodes, &variable, in_variable);
         }
-        let (toks, _) = ctx.math_tokens(nodes)?;
-        let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
-        for entry in entries {
-            out.push((ctx.sym_tokens(&entry)?, in_variable(&variable)));
+        for n in pieces {
+            let (toks, _) = ctx.math_tokens(&[n])?;
+            written.push((n, vec![(ctx.sym_tokens(&toks)?, in_variable(&variable))]));
         }
-        return Ok(out);
     }
     for member in &attrs.functions {
         let f = function::Attrs::of(&member.record);
         let nodes = f.children.clone().unwrap_or_default();
         if let Some(f) = referenced_function(ctx, &nodes)? {
-            out.push(f);
+            written.push((member.node, vec![f]));
             continue;
         }
         let var: Wire = match first_variable(ctx, &f)? {
@@ -275,6 +291,7 @@ fn coordinates(
         let (toks, _) = ctx.math_tokens(&nodes)?;
         // A function returning a tuple gives both coordinates.
         let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
+        let mut out = Vec::new();
         for entry in entries {
             out.push((
                 ctx.sym_tokens(&entry)?,
@@ -284,6 +301,46 @@ fn coordinates(
                     plain: false,
                 },
             ));
+        }
+        written.push((member.node, out));
+    }
+    written.sort_by_key(|&(n, _)| n);
+    Ok(written.into_iter().flat_map(|(_, c)| c).collect())
+}
+
+/// The `<piecewiseFunction>` elements a curve's math children are, blank
+/// text aside: none when anything else is among them.
+fn piecewise_children(ctx: &PlanCtx<'_, '_>, nodes: &[NodeId]) -> Vec<NodeId> {
+    let mut out = Vec::new();
+    for &n in nodes {
+        match ctx.literal_text(&[n]) {
+            Some(t) if t.trim().is_empty() => {}
+            Some(_) => return Vec::new(),
+            None if ctx.lone_element(&[n]).as_deref() == Some("piecewiseFunction") => out.push(n),
+            None => return Vec::new(),
+        }
+    }
+    out
+}
+
+/// The coordinates a curve's math children give: the function `$f`
+/// names, or each entry of a tuple written as math in `variable`.
+fn children_coordinates(
+    ctx: &mut PlanCtx<'_, '_>,
+    nodes: &[NodeId],
+    variable: &Source,
+    in_variable: impl Fn(&Source) -> FunctionParts,
+) -> Result<Vec<Coordinate>> {
+    let mut out = Vec::new();
+    {
+        // `$f`: the function it names.
+        if let Some(f) = referenced_function(ctx, nodes)? {
+            return Ok(vec![f]);
+        }
+        let (toks, _) = ctx.math_tokens(nodes)?;
+        let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
+        for entry in entries {
+            out.push((ctx.sym_tokens(&entry)?, in_variable(variable)));
         }
     }
     Ok(out)
@@ -525,7 +582,37 @@ pub(crate) struct CurveWires {
     points: Vec<[Wire; 2]>,
     /// A spline's [`SymKind::SampleBezier`] inputs and form; none for
     /// another curve.
-    spline: Option<(Vec<Port>, bool)>,
+    pub(crate) spline: Option<(Vec<Port>, bool)>,
+    /// A spline that may be extrapolated past an end: its
+    /// [`SymKind::SampleBezier`] inputs with `ends` (its flags then the
+    /// graph's bounds last) and its form.
+    pub(crate) ends: Option<(Vec<Port>, bool)>,
+}
+
+/// The cells of a `<curve>`'s `extrapolateBackward` and
+/// `extrapolateForward`, when it writes either; none for another type.
+fn extrapolate_flags(
+    attrs: &Attrs,
+    component_type: ComponentType,
+    wiring: &mut ElemWiring,
+) -> Option<[Port; 2]> {
+    if component_type != ComponentType::Curve
+        || (attrs.extrapolateBackward.is_none() && attrs.extrapolateForward.is_none())
+    {
+        return None;
+    }
+    let flag = |wiring: &mut ElemWiring, source: &Option<Source>, name| match source {
+        Some(s) => wiring.hidden_wire(Wire::scalar(s.clone(), GivenId::Attr(name, 0))),
+        None => wiring.hidden_wire(Wire::constant(0.0)),
+    };
+    Some([
+        flag(
+            wiring,
+            &attrs.extrapolateBackward,
+            attr::extrapolateBackward,
+        ),
+        flag(wiring, &attrs.extrapolateForward, attr::extrapolateForward),
+    ])
 }
 
 /// A function's graph's `parMin` and `parMax`, as the current core's
@@ -712,17 +799,48 @@ pub(crate) fn plan_curve(
         for (name, wires) in CONTROL_SEQUENCES.into_iter().zip(sequences) {
             wiring.set_sequence(name, wires);
         }
+        let flags = extrapolate_flags(&attrs, component_type, &mut wiring);
+        let ends = flags.is_some();
+        // Past an end, drawn to the graph's edge (none outside a graph).
+        let mut sampled = inputs.clone();
+        if let Some(flags) = flags {
+            sampled.extend(flags);
+            let graph = crate::components::prop::graph::Props::PORTS;
+            for bound in [graph.xmin, graph.xmax, graph.ymin, graph.ymax] {
+                let wire = match ctx.enclosing_graph_prop(bound) {
+                    Some(b) => Wire::own(wiring.hidden(b)),
+                    None => Wire::absent(),
+                };
+                sampled.push(wiring.hidden_wire(wire));
+            }
+        }
         let sample = |coord: u8| {
             Wire::computed(
-                OpSpec::Sym(SymKind::SampleBezier { coord, uniform }),
-                inputs.clone(),
+                OpSpec::Sym(SymKind::SampleBezier {
+                    coord,
+                    uniform,
+                    ends,
+                }),
+                sampled.clone(),
             )
+        };
+        // Its parameter runs past an end it extrapolates by as much again.
+        let len = (n - 1) as f64;
+        let (par_min, par_max) = match flags {
+            None => (constant(0.0), constant(len)),
+            Some([backward, forward]) => {
+                let more = wiring.hidden(Source::computed_k(OpSpec::Mul, forward, len));
+                (
+                    Source::computed_k(OpSpec::Mul, backward, -len).into(),
+                    Source::computed_k(OpSpec::Add, more, len).into(),
+                )
+            }
         };
         let props = table(
             [
                 kind_text(ctx, "bezier"),
-                constant(0.0),
-                constant((n - 1) as f64),
+                par_min,
+                par_max,
                 Wire::absent(),
                 Wire::absent(),
                 constant(1.0),
@@ -740,6 +858,7 @@ pub(crate) fn plan_curve(
                 props,
                 points,
                 spline: Some((inputs, uniform)),
+                ends: ends.then_some((sampled, uniform)),
             },
         ));
     }
@@ -822,6 +941,7 @@ pub(crate) fn plan_curve(
                     props,
                     points: Vec::new(),
                     spline: None,
+                    ends: None,
                 },
             ))
         }
@@ -875,6 +995,7 @@ pub(crate) fn plan_curve(
                     props,
                     points: Vec::new(),
                     spline: None,
+                    ends: None,
                 },
             ))
         }
@@ -902,18 +1023,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, mut wires) = plan_curve(ctx, ComponentType::Curve)?;
-    plan_analysis(ctx, &mut wiring, wires.spline.take());
-    for mode in [
-        Props::PORTS.extrapolateBackwardMode,
-        Props::PORTS.extrapolateForwardMode,
-    ] {
-        let none = Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))));
-        wiring.set_prop(mode, Wire::from(none));
-    }
-    let n = Attrs::of(ctx.record()).through.len();
-    wiring.set_sequence(
-        "hiddenControls",
-        (0..n).map(|_| Wire::constant(0.0)).collect(),
+    let at = Props::PORTS;
+    let ends = wires.ends.take();
+    plan_spline_extras(
+        ctx,
+        &mut wiring,
+        wires.spline.take(),
+        ends.clone(),
+        [
+            at.xCriticalPoints,
+            at.numXCriticalPoints,
+            at.yCriticalPoints,
+            at.numYCriticalPoints,
+            at.curvatureChangePoints,
+            at.numCurvatureChangePoints,
+            at.extrapolateBackwardMode,
+            at.extrapolateForwardMode,
+        ],
     );
     // Whether its controls always show, then its label position and its
     // label, planned after (`plan_display`, `plan_label`).
@@ -926,36 +1052,80 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ],
     );
     wiring.set_prop(Props::PORTS.draggable, draggable);
+    let attrs = Attrs::of(ctx.record());
+    // Its flags, the cells its samples read (the last six inputs start
+    // with them), else false.
+    let [backward, forward] = match &ends {
+        Some((inputs, _)) => {
+            let at = inputs.len() - 6;
+            [Wire::own(inputs[at]), Wire::own(inputs[at + 1])]
+        }
+        None => [Wire::constant(0.0), Wire::constant(0.0)],
+    };
+    wiring.set_prop(at.extrapolateBackward, backward);
+    wiring.set_prop(at.extrapolateForward, forward);
+    wiring.set_prop(
+        at.periodic,
+        Wire::scalar(attrs.periodic, GivenId::Attr(attr::periodic, 0)),
+    );
     Ok(wiring)
 }
 
-/// A curve's analysis, each list and its count made only where the
-/// document reads it (ADR 0127): where a spline's x- or y-coordinate is
-/// critical, and where its curvature changes sign, as the current core's;
-/// none for another curve, as the current core's are empty.
-fn plan_analysis(
+/// What a curve and an equilibrium curve hold beyond the table they
+/// share, by their ports: its analysis, each list and its count made only
+/// where the document reads it (ADR 0127): where a spline's x- or
+/// y-coordinate is critical, and where its curvature changes sign, as the
+/// current core's; none for another curve, as the current core's are
+/// empty. Then its extrapolate modes and its hidden controls.
+pub(crate) fn plan_spline_extras(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     spline: Option<(Vec<Port>, bool)>,
+    ends: Option<(Vec<Port>, bool)>,
+    [x, num_x, y, num_y, change, num_change, backward, forward]: [Port; 8],
 ) {
-    let at = Props::PORTS;
+    // How it is drawn past each end: where it is not, the current core's
+    // "", else the mode `SymKind::BezierEnds` gives, as its text, made
+    // only where read (ADR 0127).
+    for (forward_end, mode, name) in [
+        (false, backward, "extrapolateBackwardMode"),
+        (true, forward, "extrapolateForwardMode"),
+    ] {
+        let none = Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))));
+        let wire = match &ends {
+            Some((inputs, uniform)) if ctx.reads_prop(name) => {
+                let code = wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::BezierEnds {
+                        forward: forward_end,
+                        uniform: *uniform,
+                    }),
+                    inputs.clone(),
+                ));
+                let mut args = vec![code, wiring.hidden(none)];
+                for text in ["line", "parabolaVertical", "parabolaHorizontal"] {
+                    let id = ctx.intern(text);
+                    args.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))));
+                }
+                Wire::computed(OpSpec::Vec(VecOp::Choose { n: 4 }), args)
+            }
+            _ => Wire::from(none),
+        };
+        wiring.set_prop(mode, wire);
+    }
+    // No point's controls hidden, as `hide` on a `<controlVectors>` is
+    // refused.
+    let n = Attrs::of(ctx.record()).through.len();
+    wiring.set_sequence(
+        "hiddenControls",
+        (0..n).map(|_| Wire::constant(0.0)).collect(),
+    );
     let mut spline = spline;
     let kinds = [
+        (x, num_x, "xCriticalPoints", "numXCriticalPoints"),
+        (y, num_y, "yCriticalPoints", "numYCriticalPoints"),
         (
-            at.xCriticalPoints,
-            at.numXCriticalPoints,
-            "xCriticalPoints",
-            "numXCriticalPoints",
-        ),
-        (
-            at.yCriticalPoints,
-            at.numYCriticalPoints,
-            "yCriticalPoints",
-            "numYCriticalPoints",
-        ),
-        (
-            at.curvatureChangePoints,
-            at.numCurvatureChangePoints,
+            change,
+            num_change,
             "curvatureChangePoints",
             "numCurvatureChangePoints",
         ),

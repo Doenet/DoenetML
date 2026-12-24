@@ -424,5 +424,6 @@
     "doenet-w0268": "operator-no-items",
     "doenet-w0269": "component-size-percentage-does-nothing",
     "doenet-w0270": "for-answer-not-an-answer",
-    "doenet-w0271": "credit-not-a-number"
+    "doenet-w0271": "credit-not-a-number",
+    "doenet-w0272": "aggregate-scores-false-with-check-work"
 }

@@ -647,16 +647,16 @@ expect:
 ### function.properties: its formula, variables, domain and counts are properties; `lineWidth` is not
 
 **Statement.** A function's properties (PROPERTIES-1.1) include `formula` (function.formula),
-`variables`, its variables, one per input, `variable`, the first, `domain`, its domain, and
-`numInputs` and `numOutputs`. `lineWidth` is not a property: `$f.lineWidth` names nothing, an error
+`variables`, its variables, one per input, `variable`, the first, `domain`, and `numInputs` and
+`numOutputs`. What reading `domain` gives isn't stated yet (#4757, how a subset of R^n is represented). `lineWidth` is not a property: `$f.lineWidth` names nothing, an error
 (PROPERTIES-2.1, DIAGNOSTICS-2.7).
 
 ```yaml case
-name: the variables and the domain as properties
+name: the variables as properties
 doenetML: |
     <setup>
       <function name="f" variables="s t">s+t</function>
-      <function name="g" domain="[0,2)">x^2</function>
+      <function name="g">x^2</function>
     </setup>
     <p name="p">$f.variables</p>
 expect:
@@ -665,7 +665,6 @@ expect:
     references:
         - { ref: "$f.variables[2]", value: t }
         - { ref: $g.variable, value: x }
-        - { ref: "$g.domain[1]", value: "[0,2)" }
 ```
 
 ```yaml case

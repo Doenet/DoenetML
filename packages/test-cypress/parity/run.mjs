@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { collectCorpus, sampleCorpus, hash } from "./corpus.mjs";
 import { openBrowser, renderOne, VIEWERS } from "./render.mjs";
 import { compareRenders } from "./compare.mjs";
-import { writeReport } from "./report.mjs";
+import { writeReport, coreCrash } from "./report.mjs";
 
 const RANDOM =
     /<(select|sample|shuffle|lorem)|\b(randomizeOrder|shuffleOrder|randomize)\s*(=|\b)/i;
@@ -310,9 +310,13 @@ async function main() {
                 )
                     ? "an outside resource did not load (not comparable)"
                     : null;
+            // A crash of the cells core is reported as one, with its panic
+            // text, before the timeout or error box it leaves behind.
             const failedJs = renders.js.failed ?? offline(renders.js);
             const failedProto =
-                renders.prototype.failed ?? offline(renders.prototype);
+                coreCrash(renders.prototype.errors) ??
+                renders.prototype.failed ??
+                offline(renders.prototype);
             if (failedJs || failedProto) {
                 entry.failed = {
                     js: failedJs ?? null,

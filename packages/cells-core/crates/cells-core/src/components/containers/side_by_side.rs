@@ -5,7 +5,7 @@
 //! (`SideBySide.js`, #3001): a reader's change to it is refused
 //! (ATTRIBUTES-2.1).
 
-use super::table_layout::{fit_panels, margins_written, valigns_written, widths_written};
+use super::table_layout::{self, fit_panels, margins_written, valigns_written, widths_written};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
@@ -39,6 +39,30 @@ component! {
 /// panel, the margins and the gap. Panels it can't count here (a group
 /// or a repeat among its children) leave each absent.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A value written that can't be read is an error at it, read as not
+    // written, whole (`sideBySide.widths`, DIAGNOSTICS-2.8).
+    for (name, readable) in [
+        ("width", table_layout::sizes_readable as fn(&str) -> bool),
+        ("widths", table_layout::sizes_readable),
+        ("margins", table_layout::margins_readable),
+        ("vAlign", table_layout::valigns_readable),
+        ("vAligns", table_layout::valigns_readable),
+    ] {
+        if let Some(text) = ctx.written_attr_text(name)
+            && !readable(&text)
+        {
+            let (attr, text) = (name.to_string(), text.trim().to_string());
+            ctx.error_not_boxing(&if name.starts_with("vAlign") {
+                crate::error::Error::BadKeyword {
+                    attr,
+                    text,
+                    allowed: "top, middle, bottom".into(),
+                }
+            } else {
+                crate::error::Error::BadSize { attr, text }
+            });
+        }
+    }
     let Some(n) = ctx.child_count() else {
         let mut wiring = ElemWiring::with_list(ComponentType::SideBySide, 0);
         wiring.set_planned(Planned {

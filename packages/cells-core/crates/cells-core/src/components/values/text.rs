@@ -236,6 +236,7 @@ fn of_reference(
             }
         }
         None if let Some(source) = capped_text(ctx, wiring, p) => source.into(),
+        None if let Some(by) = ctx.ref_pieces(p) => pieces_joined(wiring, p, by).into(),
         None => match ctx.entry_kind(&one) {
             Some(kind) => shown(ctx, wiring, p, kind)
                 .unwrap_or_else(|| Source::reference(p))
@@ -245,6 +246,15 @@ fn of_reference(
                 .into(),
         },
     }
+}
+
+/// A text's pieces, reference `p` to its `characters`, `words` or `list`
+/// whole: joined by `, `, as the current core's list of texts shows
+/// (#2988).
+fn pieces_joined(wiring: &mut ElemWiring, p: RefId, by: SplitBy) -> Source {
+    let text = wiring.hidden(Source::reference(p));
+    let how = wiring.hidden(Source::constant(by.code()));
+    Source::computed(OpSpec::Sym(SymKind::SplitJoined), vec![text, how])
 }
 
 /// Reference `p`, as a `<text>`'s content, when it names a component with
@@ -298,6 +308,11 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
     }
     if let Some(refused) = unjoined_list(ctx, p) {
         return refused;
+    }
+    // A text's pieces read whole (`$t.words`): joined by `, `, as the
+    // current core's list of texts shows (#2988).
+    if let Some(by) = ctx.ref_pieces(p) {
+        return pieces_joined(wiring, p, by);
     }
     match ctx.entry_kind(&ListEntry::Ref(p)) {
         Some(kind) => shown(ctx, wiring, p, kind),

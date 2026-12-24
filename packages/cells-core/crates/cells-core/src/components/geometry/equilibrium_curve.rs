@@ -66,6 +66,15 @@ component! {
         // false, or false on a container around it. Last, set by name
         // after the table's start is planned by position.
         draggable: by_planner { rendered, boolean },
+        // A curve's analysis and extrapolate modes (`plan_spline_extras`).
+        xCriticalPoints: by_planner { derived, expr_when: xCriticalPoints },
+        numXCriticalPoints: by_planner { derived },
+        yCriticalPoints: by_planner { derived, expr_when: yCriticalPoints },
+        numYCriticalPoints: by_planner { derived },
+        curvatureChangePoints: by_planner { derived, expr_when: curvatureChangePoints },
+        numCurvatureChangePoints: by_planner { derived },
+        extrapolateBackwardMode: by_planner { text, derived },
+        extrapolateForwardMode: by_planner { text, derived },
     }
     list {
         names: [throughPoints, through],
@@ -76,7 +85,7 @@ component! {
         interactive: true,
         rendered: true,
         // A curve's (ADR 0091).
-        sequences: [vectorControlDirections],
+        sequences: [vectorControlDirections, hiddenControls],
         point_sequences: [
             previousControls,
             nextControls,
@@ -128,7 +137,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let stable = Wire::scalar(stable, GivenId::Attr(attr::stable, 0));
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
-    let (mut wiring, wires) = plan_curve(ctx, ComponentType::EquilibriumCurve)?;
+    let (mut wiring, mut wires) = plan_curve(ctx, ComponentType::EquilibriumCurve)?;
+    let at = Props::PORTS;
+    plain::plan_spline_extras(
+        ctx,
+        &mut wiring,
+        wires.spline.take(),
+        None,
+        [
+            at.xCriticalPoints,
+            at.numXCriticalPoints,
+            at.yCriticalPoints,
+            at.numYCriticalPoints,
+            at.curvatureChangePoints,
+            at.numCurvatureChangePoints,
+            at.extrapolateBackwardMode,
+            at.extrapolateForwardMode,
+        ],
+    );
     wires.finish(&mut wiring, [stable]);
     wiring.set_prop(Props::PORTS.draggable, draggable);
     Ok(wiring)

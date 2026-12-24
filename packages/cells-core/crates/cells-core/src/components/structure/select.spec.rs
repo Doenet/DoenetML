@@ -222,4 +222,21 @@ spec! {
                   <text name="x">$o[2].r</text><text name="y">$e.r</text><text name="z">$e.q</text>"#;
         expect { "x.value" = "b", "y.value" = "b", "z.value" = "a" }
     }
+
+    // DIAGNOSTICS-2.8, #3072: a `type` that names no type is an error at
+    // it, where the options are written; the parser reports one where it
+    // read text as options (`doenet-e0099`), so it is not reported twice.
+    case "a select's type that names no type is an error at it" {
+        doenet r#"<p><select type="banana"><option><math name="m">x+x</math></option></select></p>
+                  <p><select type="nothing">a b</select></p>"#;
+        diagnostics["cells-bad-keyword", "doenet-e0099"]
+    }
+
+    // INHERITANCE-1.5, DIAGNOSTICS-2.8, #3072: a styleNumber that is no
+    // number is an error at it, read as not written.
+    case "a styleNumber that isn't a number is an error, read as not written" {
+        doenet r#"<p styleNumber="3"><text name="t" styleNumber="two">a</text></p>"#;
+        expect { "t.styleNumber" = 3 }
+        diagnostics["cells-bad-number"]
+    }
 }

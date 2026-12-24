@@ -277,6 +277,39 @@ impl SourceReader<'_> {
                 pieces.push(Vec::new());
                 continue;
             }
+            // A component with no value a math reads, written here (a
+            // `<line>`): a warning at it, and the math made as if it were
+            // not written, the blank (VALUES-1.3, #4513).
+            if self.dast.kind(m) == NodeKind::Element
+                && self.value_elem(t, m).is_none()
+                && let Some(ty) = crate::components::ComponentType::from_tag(self.dast.str(m))
+                && ty.def().default_prop.is_none()
+                && crate::components::values::boolean::valueless(ty.tag())
+            {
+                ar.type_mix(
+                    m,
+                    &format!(
+                        "a <{}> has no value math can read. To read one of its properties, name it and write $name.prop",
+                        ty.tag()
+                    ),
+                );
+                // Its attributes are read, as it is: they make nothing here.
+                for a in self.dast.attrs(m) {
+                    self.dast.attr(m, self.dast.attr_name(a));
+                }
+                let nothing = ar.push_ref(RefPlan {
+                    then: None,
+                    hops: 0,
+                    steps: vec![Step::Nothing],
+                    prop: None,
+                    entries: Vec::new(),
+                    display: RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+                    node: m,
+                });
+                plans.push(nothing);
+                pieces.push(vec![Token::Cell(nothing)]);
+                continue;
+            }
             // A select that picks several, each option holding one
             // component, named whole or written here: the list of its
             // picks (#3668).
@@ -302,6 +335,9 @@ impl SourceReader<'_> {
                 m,
                 "math: write its content there, or name it and write its value as a reference",
             )?;
+            // Notation written in math (an `<me>`) is the math its LaTeX
+            // writes, though it shows its text elsewhere (#3666).
+            let p = self.notation_as_math(ar, t, m, p).unwrap_or(p);
             // A group of one stands in as its component, read as its
             // value here as in a text (ADR 0076 §5, LISTS-2.4); not a
             // `<when>`, which an award reads as its condition.
@@ -869,6 +905,21 @@ impl SourceReader<'_> {
                         .into(),
                 ));
             }
+            // A `<math>` keeps `mod(a, b)` as written here too, over the
+            // values of the elements in it (`mod(<number>17</number>, 3)`),
+            // as the current core does (CORE-REQUESTS row 190).
+            if mt.read.is_some() && calls_kept_as_written(&toks) {
+                let leaves = toks
+                    .iter()
+                    .filter_map(|t| match t {
+                        Token::Cell(p) => Some(ar.arena.push(expr::Expr::Cell(*p))),
+                        _ => None,
+                    })
+                    .collect();
+                let id = ar.arena.push(expr::Expr::Written(leaves));
+                ar.sym_text.insert(id, SymText::Spelled(spelled(&toks)));
+                return Ok(id);
+            }
             let id = self.parse_tokens(ar, &toks, mt.src())?;
             ar.sym_text.insert(id, SymText::Spelled(spelled(&toks)));
             return Ok(id);
@@ -892,7 +943,18 @@ impl SourceReader<'_> {
             plans: plans.clone().into(),
             opts: opts.clone().map(Box::new),
         };
-        let parsed = self.parse_tokens(ar, &toks, mt.src());
+        // A `<math>` keeps `mod(a, b)` as written, as the current core does
+        // (`mod(17, 3)`, no number): the engine's to read; where a number
+        // is read, it lowers (CORE-REQUESTS row 190).
+        let keeps_as_written = mt.read.is_some() && calls_kept_as_written(&toks);
+        let parsed = if keeps_as_written {
+            Err(Error::BadMath {
+                text: mt.src().text(self.dast),
+                reason: "kept as written".into(),
+            })
+        } else {
+            self.parse_tokens(ar, &toks, mt.src())
+        };
         // Text too deep to parse is not handed to the engine, whose walks
         // recurse as deep.
         if let Err(Error::BadMath { reason, .. }) = &parsed
@@ -1605,4 +1667,42 @@ fn split_input(d: &Dast, nodes: &[NodeId], spaces: bool) -> Vec<Vec<InputItem>> 
     flush(&mut text, &mut entries);
     entries.retain(|e| !e.is_empty());
     entries
+}
+
+/// Whether math text calls `mod`, which a `<math>` keeps as written
+/// (CORE-REQUESTS row 190).
+fn calls_kept_as_written(toks: &[Token]) -> bool {
+    toks.windows(2)
+        .any(|w| matches!(&w[0], Token::Ident(f) if f == "mod") && w[1] == Token::LParen)
+}
+
+impl SourceReader<'_> {
+    /// Plan `p` of element `n`, written where math is read, read as the
+    /// `math` of notation that shows its text elsewhere (an `<me>`,
+    /// #3666): None for anything else, or a plan that names a prop.
+    fn notation_as_math(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        n: NodeId,
+        p: RefId,
+    ) -> Option<RefId> {
+        let d = self.dast;
+        if d.kind(n) != NodeKind::Element {
+            return None;
+        }
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.static_target(ar, t, p)?;
+        let ty = self.elem(rt, x).component_type;
+        if ty.def().encloses.is_none() || ty.def().default_prop == Some("math") {
+            return None;
+        }
+        let math = RefProp::named(ty, "math")?;
+        let mut plan = plan.clone();
+        plan.prop = Some(math);
+        Some(ar.push_ref(plan))
+    }
 }

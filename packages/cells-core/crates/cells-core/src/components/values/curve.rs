@@ -80,6 +80,11 @@ component! {
         // stands out by, and its pieces as one value, for a reader.
         yscale: by_planner,
         pieces: by_planner,
+        // An interpolated function's spline for a renderer that draws its
+        // cubics (PreFigure, CORE-REQUESTS row 191): its knots, every one,
+        // and each segment's coefficients in `x - x_i`.
+        splineKnots: by_planner { rendered, private },
+        splineCoefficients: by_planner { rendered, private },
         // How it evaluates (ADR 0081): 1 when an `<evaluate>` of it is
         // symbolic (`symbolic`, true unless written false; an
         // interpolated function never is), and its expression then, else
@@ -491,7 +496,7 @@ fn domains_expr(ports: Vec<Port>) -> Wire {
 
 /// A function's `domain` prop from its domains, four ports per variable
 /// (`SymKind::Domains`).
-fn domain_of(ports: Vec<Port>) -> Wire {
+pub(crate) fn domain_of(ports: Vec<Port>) -> Wire {
     let n = u8::try_from(ports.len() / 4).expect("a function of at most 63 variables");
     Wire::computed(OpSpec::Sym(SymKind::Domains { n }), ports)
 }
@@ -812,6 +817,8 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             globalSupremum: extrema.global_supremum,
             yscale,
             pieces: Wire::absent(),
+            splineKnots: Wire::absent(),
+            splineCoefficients: Wire::absent(),
             symbolic: ev.symbolic,
             symbolicExpr: ev.symbolic_expr,
             substitutePost: ev.substitute_post,
@@ -910,6 +917,8 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         globalSupremum: extrema.global_supremum,
         yscale,
         pieces: Wire::absent(),
+        splineKnots: Wire::absent(),
+        splineCoefficients: Wire::absent(),
         symbolic: ev.symbolic,
         symbolicExpr: ev.symbolic_expr,
         substitutePost: ev.substitute_post,
@@ -1050,7 +1059,9 @@ fn plan_interpolated(
     }
     let spec = OpSpec::Sym(SymKind::Interpolate { n: n as u8 });
     let head = wiring.hidden(Source::computed(spec, inputs));
-    let outs: Vec<Port> = (1..spec.n_out())
+    let mut head_out = |k: u8| wiring.hidden(Source::Flow(Flow::VecOut(head, k)));
+    let (knots, coefficients) = (head_out(1), head_out(2));
+    let outs: Vec<Port> = (interpolate::HEAD_OUT..spec.n_out())
         .map(|k| {
             wiring.hidden(Source::Flow(Flow::VecOut(
                 head,
@@ -1102,6 +1113,8 @@ fn plan_interpolated(
         globalSupremum: extrema.global_supremum,
         yscale,
         pieces: Wire::own(head),
+        splineKnots: Wire::own(knots),
+        splineCoefficients: Wire::own(coefficients),
         symbolic: ev.symbolic,
         symbolicExpr: ev.symbolic_expr,
         substitutePost: ev.substitute_post,

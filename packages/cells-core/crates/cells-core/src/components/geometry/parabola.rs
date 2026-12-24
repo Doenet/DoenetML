@@ -33,6 +33,9 @@ component! {
         // `y = a x² + b x + c`, its numbers folded where they stand, as
         // the current core's `equation`.
         equation: by_planner,
+        // Whether a reader may drag it (ADR 0070): true unless written
+        // false, or false on a container around it.
+        draggable: by_planner { rendered, boolean },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
         // Its label as text (INHERITANCE-1.9): planned after its planner
@@ -58,6 +61,15 @@ component! {
     combined_props {
         vertex: [vertexX, vertexY],
     }
+    // Its through points as given, which a request moves, and the
+    // parabola with them (`$p.throughPoint2`, `$p.throughPointX2_1`).
+    list {
+        names: [throughPoints],
+        item: throughPoint,
+        coords: [throughX, throughY],
+        alternate_name: throughPointX,
+        attribute: through,
+    }
     alternate_names {
         vertexX1: vertexX,
         vertexX2: vertexY,
@@ -69,6 +81,13 @@ component! {
     attributes {
         through: Points,
         vertex: Point,
+        draggable: Flag(true),
+        // Read back as written (their echoes); drawn as a function's
+        // curve is, whatever they say.
+        flipFunction: Text,
+        numDiscretizationPoints: Text,
+        splineTension: Text,
+        splineForm: Text,
     }
     params {
         // The leading coefficient where the points leave it free, and,
@@ -94,9 +113,19 @@ const TOO_MANY_POINTS: (&str, &str) = (
 /// [-10, 10].
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
-    let mut wiring = ElemWiring::of(ComponentType::Parabola);
     let attrs = Attrs::of(ctx.record());
     let through = attrs.through;
+    // The through points are the list (ADR 0016), the coefficients
+    // planned over its ports, so a request on either reaches the other.
+    let mut wiring = ElemWiring::with_list(ComponentType::Parabola, through.len());
+    wiring.set_list(
+        through
+            .iter()
+            .enumerate()
+            .map(|(k, p)| Wire::point(p, attr::through, k))
+            .collect(),
+    );
+    let through_ports: Vec<[Port; 2]> = wiring.items().collect();
     let vertex = match attrs.vertex {
         Some(v) => Some(v.point()?),
         None => None,
@@ -119,8 +148,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             None => {}
         }
-        for (k, p) in through.iter().enumerate() {
-            args.extend(wiring.hidden_point_of(p, attr::through, k));
+        for p in &through_ports {
+            args.extend(*p);
         }
         let op = VecOp::Parabola {
             through: byte(through.len()),
@@ -135,7 +164,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (Some(xmin), Some(xmax)) => [xmin.into(), xmax.into()],
         _ => [Wire::constant(-10.0), Wire::constant(10.0)],
     };
+    let draggable = Wire::scalar(
+        ctx.draggable(attrs.draggable)?,
+        GivenId::Attr(attr::draggable, 0),
+    );
     wiring.set_planned(Planned {
+        draggable,
         a,
         b,
         c,

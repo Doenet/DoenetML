@@ -286,6 +286,35 @@ impl<'a> Planning<'a> {
                 "a <textInput> in an <answer> that is not type=\"text\"".into(),
             ));
         }
+        // A `<when>` that is all of an answer's content, with no award, is
+        // its condition, as an award's is (answer.when-condition, #3667).
+        let lone_when = if awards.is_empty() {
+            let kept: Vec<NodeId> = text_nodes
+                .iter()
+                .copied()
+                .filter(|&n| !self.rd.is_blank(n))
+                .collect();
+            // Written there, or shown by a composite there (#3667).
+            let whens: Vec<(ElemId, NodeId)> = self
+                .rd
+                .elem_children(t, e)
+                .into_iter()
+                .filter(|&k| self.rd.owned_row(t, e, k).component_type.plays(Role::When))
+                .map(|k| (k, self.rd.owned_row(t, e, k).written()))
+                .collect();
+            match (&kept[..], &whens[..]) {
+                ([], [one]) => Some(*one),
+                ([w_el], [one]) if one.1 == *w_el => Some(*one),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        let text_nodes = if lone_when.is_some() {
+            Vec::new()
+        } else {
+            text_nodes
+        };
         // Content beside several inputs is compared with none of them: a
         // warning at the answer, and it earns nothing (ANSWERS-1.3).
         let own_ignored = several
@@ -305,7 +334,7 @@ impl<'a> Planning<'a> {
         // One whose awards are boxed is the same: the error is at them. So
         // is one holding an input and nothing to check, which records what
         // is typed and earns nothing, as the current core draws it (#2928).
-        let nothing = text_nodes.is_empty() && awards.is_empty();
+        let nothing = text_nodes.is_empty() && awards.is_empty() && lone_when.is_none();
         if nothing
             && inputs.is_empty()
             && !boxed_awards
@@ -353,13 +382,16 @@ impl<'a> Planning<'a> {
                                             let ty = self.rd.referent_row(rt, x).component_type;
                                             ty.plays(Role::When) || ty.plays(Role::BooleanValue)
                                         });
-                                boolean && !value
+                                (boolean && !value) || self.group_shown_when(t, p).is_some()
                             }
                             Err(_) => false,
                         }
                     }
                     _ => false,
                 };
+                // Or a copy of a group showing a `<when>` (#3667).
+                let condition =
+                    condition || self.content_group_when(t, form.e, &form.nodes).is_some();
                 if !condition {
                     self.warn_several_inputs(form.el, inputs.len(), false);
                     never.push(form.e);
@@ -482,12 +514,12 @@ impl<'a> Planning<'a> {
         let mut submitted = Source::Leaf(Leaf::given_math(None));
         let weight = self.plan_weight(t, e, el)?;
 
-        if forms.is_empty() {
+        if forms.is_empty() && lone_when.is_none() {
             self.plan_written_responses(t, e, &mut responses);
             self.plan_iteration_responses(t, e);
             self.plan_considered(t, e, &considered, &responses)?;
             let mut compare = self.compare_attrs(&[el])?;
-            compare.unordered |= self.content_unordered(t, scope, &text_nodes);
+            compare.unordered |= !compare.ordered && self.content_unordered(t, scope, &text_nodes);
             let sets = self.content_is_set(&text_nodes);
             self.warn_exact_unneeded(&compare, sets);
             let eq = compare.content_equals();
@@ -546,7 +578,17 @@ impl<'a> Planning<'a> {
         if self.rd.color_inputs_separately(el)? {
             self.plan_input_credits(t, e, &awards, &reads, &responses, credited)?;
         }
-        let best = credited_awards(&mut wiring, &awards, credited);
+        let best = match lone_when {
+            Some((w, w_el)) => {
+                let compare = self.compare_attrs(&[w_el, el])?;
+                self.plan_when(t, w, w_el, compare)?;
+                wiring.hidden(Source::alias(Arg::Elem(
+                    w,
+                    when::Props::PORTS.fractionSatisfied,
+                )))
+            }
+            None => credited_awards(&mut wiring, &awards, credited),
+        };
         // The answer's own response is its first math or boolean one: a
         // text response is its input's alone.
         let first = responses.iter().take(read).find(|&&(_, r)| {
@@ -675,6 +717,54 @@ impl<'a> Planning<'a> {
                 &missing_operand(&text),
             );
         }
+    }
+
+    /// The `<when>` group `p` names shows (`<group name="g"><when>…</when>
+    /// </group>`, #3667), in the template the reference is planned in.
+    fn group_shown_when(&self, t: TemplateId, p: RefId) -> Option<ElemId> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        if rt != t {
+            return None;
+        }
+        let row = self.rd.referent_row(rt, x);
+        if !row.component_type.plays(Role::Group) || row.node == NodeId::NONE {
+            return None;
+        }
+        let w_el = self.rd.named_group_shown_when(row.node)?;
+        self.rd
+            .elem_children(rt, x)
+            .into_iter()
+            .find(|&k| self.rd.referent_row(rt, k).node == w_el)
+    }
+
+    /// Award content `nodes` (of award `a`) that is one reference to a
+    /// group showing a `<when>`: that when ([`Self::group_shown_when`]).
+    fn content_group_when(&mut self, t: TemplateId, a: ElemId, nodes: &[NodeId]) -> Option<ElemId> {
+        let d = self.rd.dast;
+        let kept: Vec<NodeId> = nodes
+            .iter()
+            .copied()
+            .filter(|&n| !self.rd.is_blank(n))
+            .collect();
+        let [m] = kept[..] else {
+            return None;
+        };
+        let scope = self.rd.own_row(t, a).name_scope;
+        let p = match d.kind(m) {
+            NodeKind::Macro => self.rd.plan_ref(&mut self.ar, t, scope, m).ok()?,
+            // A copy of a group (`<group copy="$h"/>`): the group it copies.
+            NodeKind::Element if d.str(m) == "group" && d.attr_peek(m, "copy").is_some() => {
+                let a_el = d.attr_peek(m, "copy")?;
+                let mac = self.rd.single_macro(a_el)?;
+                self.rd.plan_ref(&mut self.ar, t, scope, mac).ok()?
+            }
+            _ => return None,
+        };
+        self.group_shown_when(t, p)
     }
 
     /// The first reference in award `award` (written in answer `answer`)
@@ -1633,6 +1723,27 @@ impl<'a> Planning<'a> {
             }
         }
         contents.push((None, self.rd.answer_content(t, e, el)));
+        // What a group with no attribute, the answer's one content, holds:
+        // its content's type is that content's (#3667).
+        {
+            let kept: Vec<NodeId> = d
+                .children(el)
+                .iter()
+                .copied()
+                .filter(|&n| !self.rd.is_blank(n) && !self.rd.is_presentation_child(n))
+                .filter(|&n| {
+                    !(d.kind(n) == crate::dast::NodeKind::Element
+                        && ComponentType::from_tag(d.str(n)).is_some_and(|ty| ty.is_input()))
+                })
+                .collect();
+            if let [g] = kept[..]
+                && d.kind(g) == crate::dast::NodeKind::Element
+                && ComponentType::from_tag(d.str(g)).is_some_and(|ty| ty.plays(Role::Group))
+                && d.attrs(g).next().is_none()
+            {
+                contents.push((None, d.children(g).to_vec()));
+            }
+        }
         for (award, nodes) in contents {
             let content: Vec<NodeId> = nodes
                 .into_iter()
@@ -2634,11 +2745,12 @@ impl<'a> Planning<'a> {
         } else {
             content
         };
-        // One holding an input and nothing to check earns nothing (#2928).
+        // One holding an input and nothing to check earns nothing (#2928);
+        // so does a hand-graded one with nothing to check (ADR 0098, #3716).
         let credit = if awards.is_empty()
             && boolean_child.is_none()
             && content.is_empty()
-            && !inputs.is_empty()
+            && (!inputs.is_empty() || self.rd.hand_graded(el)?)
         {
             Source::constant(0.0)
         } else if awards.is_empty() {
@@ -2903,6 +3015,24 @@ impl<'a> Planning<'a> {
                     // response only where outlining made one (a choice
                     // input's too, #3879).
                     let Some((key, input_type)) = self.rd.for_answer_input(&self.ar, t, p) else {
+                        // An input read through its `immediateValue` is one
+                        // the award reads, for its own credit (#4453).
+                        let r = &self.ar.refs[p.index()];
+                        if r.prop.is_some_and(|q| q.is("immediateValue"))
+                            && let Some((rt, x)) = self.rd.static_target(&self.ar, t, p)
+                            && rt == t
+                            && self
+                                .rd
+                                .referent_row(rt, x)
+                                .component_type
+                                .response()
+                                .is_some()
+                        {
+                            let key = (r.hops, x);
+                            if !reads.contains(&key) {
+                                reads.push(key);
+                            }
+                        }
                         continue;
                     };
                     if !reads.contains(&key) {
@@ -2972,6 +3102,47 @@ impl<'a> Planning<'a> {
             {
                 wiring.hidden(Source::constant(0.0))
             }
+            // One reference to a group showing a `<when>`: that when is
+            // the condition (answer.when-condition, #3667).
+            None if several && let Some(w) = self.content_group_when(t, form.e, &form.nodes) => {
+                // A copy of the group, in the award, holds a clone of
+                // that when, which the award plans as its own.
+                let cloned = self.rd.elem_children(t, form.e).into_iter().find_map(|g| {
+                    if !self.rd.referent_row(t, g).component_type.plays(Role::Group) {
+                        return None;
+                    }
+                    self.rd
+                        .elem_children(t, g)
+                        .into_iter()
+                        .find(|&k| self.rd.referent_row(t, k).component_type.plays(Role::When))
+                });
+                match cloned {
+                    Some(cw) => {
+                        let w_el = self.rd.referent_row(t, w).node;
+                        let compare = self.compare_attrs(&[w_el, answer_el])?;
+                        self.plan_when(t, cw, w_el, compare)?;
+                        wiring.hidden(Source::alias(Arg::Elem(
+                            cw,
+                            when::Props::PORTS.fractionSatisfied,
+                        )))
+                    }
+                    None => wiring.hidden(Source::alias(Arg::Elem(
+                        w,
+                        when::Props::PORTS.fractionSatisfied,
+                    ))),
+                }
+            }
+            // Beside several inputs, content that can never earn credit
+            // (warned) is compared with nothing (#3667).
+            None if several
+                && never
+                && form.nodes.iter().any(|&n| {
+                    self.rd.dast.kind(n) == crate::dast::NodeKind::Element
+                        && self.rd.dast.str(n) == "group"
+                }) =>
+            {
+                wiring.hidden(Source::constant(0.0))
+            }
             // Beside several inputs, content that can earn credit is one
             // reference to what holds a `<when>` (an iteration of a repeat
             // of whens): the condition it holds (answer.when-condition,
@@ -2986,7 +3157,8 @@ impl<'a> Planning<'a> {
                 let id = self.answer_math(t, form.e, &els, &form.nodes)?;
                 let correct = wiring.hidden(Source::sym_expr(id, Post::None));
                 let mut compare = compare;
-                compare.unordered |= self.content_unordered(t, form.e, &form.nodes);
+                compare.unordered |=
+                    !compare.ordered && self.content_unordered(t, form.e, &form.nodes);
                 let sets = self.content_is_set(&form.nodes);
                 self.warn_exact_unneeded(&compare, sets);
                 wiring.hidden(Source::op(
@@ -3597,6 +3769,14 @@ impl<'a> Planning<'a> {
                 Source::Leaf(Leaf::missing_text()),
                 Source::own(submitted_port),
             )
+        } else if matches!(response, ResponseKind::Boolean(_)) {
+            // A `<booleanInput>`'s: nothing submitted yet is the missing
+            // value, shown blank (ANSWERS-1.2), which a boolean made from
+            // it reads as false.
+            (
+                Source::given(crate::program::MISSING),
+                Source::own(submitted_port),
+            )
         } else {
             (Source::given(0.0), Source::own(submitted_port))
         };
@@ -3641,7 +3821,6 @@ impl<'a> Planning<'a> {
                                         matches!(
                                             k,
                                             crate::components::TextKind::Number(_)
-                                                | crate::components::TextKind::Grouped(_)
                                                 | crate::components::TextKind::Math(..)
                                                 | crate::components::TextKind::Held(_)
                                         )
@@ -3902,6 +4081,18 @@ impl<'a> Planning<'a> {
             crate::components::inputs::math_input::wiring_of(min_width, value.into(), expr.into())
                 .finish()
                 .0;
+        // Nothing holds it (the answer's children are held as it is, in
+        // the view): its `fixed` and `fixLocation` are false, which a
+        // copy of it in an extended repeat reads (#3015), not missing.
+        let ty = self.rd.own_row(t, mi).component_type;
+        for k in 0..crate::components::DISABLED {
+            if let Some(pi) = ty.hold_prop(k)
+                && let Some(port) = self.tables[t.index()].plans[mi.index()].props.get_mut(pi)
+                && matches!(port, Source::Leaf(Leaf::Const(v)) if v.to_bits() == NO_VALUE.to_bits())
+            {
+                *port = Source::constant(0.0);
+            }
+        }
         Ok(mi)
     }
 

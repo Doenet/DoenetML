@@ -245,6 +245,19 @@ pub(crate) fn plan_list_as(
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
     let entries = ctx.list_entries(pieces.clone(), max)?;
+    // A repeat whose iterations are each a bare reference (`$ns[$j]`): its
+    // iterations are not read as entries yet, so it would be one entry of
+    // the whole repeat, a wrong value. Refused (row 175).
+    for entry in &entries {
+        if let ListEntry::Ref(p) = entry
+            && ctx.iteration_reference_kind(*p).is_some()
+        {
+            return Err(crate::error::Error::Unsupported(format!(
+                "a repeat whose iterations are each a bare reference, in a <{}>: write each in a tag of its type (`<number>$ns[$j]</number>`)",
+                component_type.tag()
+            )));
+        }
+    }
     let entries_written = entries.clone();
     // A capped typed list: each collection whose count is a cell is its
     // items, the live entries (ADR 0129, amended).
@@ -391,6 +404,27 @@ fn entry_wire(
 ) -> Wire {
     {
         match entry {
+            // A math the build lowers, one number written: its number as
+            // math, which a write through the list lands on as a number,
+            // or as a symbolic number (ADR 0139, amended). A template of
+            // it would leave the math no writer (#3610).
+            ListEntry::Ref(p)
+                if kind == EntryKind::Math
+                    && ctx.ref_written_tag(p) == Some("math")
+                    && ctx.ref_content_one_number(p, true) =>
+            {
+                Source::op(
+                    OpSpec::Sym(SymKind::NumberAsMath {
+                        writes: true,
+                        symbolic: true,
+                    }),
+                    vec![crate::compile::ir::Arg::Ref(
+                        p,
+                        crate::compile::ir::Sel::Whole,
+                    )],
+                )
+                .into()
+            }
             ListEntry::Ref(_) if kind == EntryKind::Math => {
                 let id = ctx.entry_math(&entry).expect("a reference is math");
                 Source::sym_expr(id, Post::None).into()

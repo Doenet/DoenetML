@@ -480,11 +480,23 @@ pub(crate) mod list {
             }
         }
         let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+        // Operands from a collection whose count only the run knows (a
+        // capped list read whole), written last: its items, the missing
+        // value past its count, which equals no target, as one target
+        // reads them (row 175).
+        let (pieces, piece_counts, piece_trailing) = super::super::sort::live_operands(ctx, pieces);
         let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, true);
         let ops = operands_of(ctx, pieces.clone(), read)?;
         let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
         let as_boolean = !as_text && read == Pieces::Boolean;
         let as_math = !as_text && !as_boolean && ops.iter().any(|o| o.kind == ValueKind::Math);
+        if !piece_counts.is_empty()
+            && (!piece_trailing || as_text || as_boolean || as_math || place)
+        {
+            return Err(Error::Unsupported(format!(
+                "<{tag}> of a collection whose count a value gives: only numbers, one collection written last, and not in <searchSorted>"
+            )));
+        }
         if place && !unsorted {
             warn_unless_sorted(ctx, &tag, &pieces, as_text);
         }

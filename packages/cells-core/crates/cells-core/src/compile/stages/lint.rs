@@ -50,6 +50,8 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
     list.extend(ignored_max_num_attempts(dast, &shown));
+    list.extend(ignored_aggregate_scores(dast, &shown));
+    list.extend(misplaced_award_content(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -137,12 +139,85 @@ fn ignored_max_num_attempts(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec
     out
 }
 
+/// `aggregateScores="false"` on a container whose `sectionWideCheckWork`
+/// is on does nothing: its check work aggregates its answers' scores. A
+/// warning at it (`doenet-w0272`, #4373). Only literals are read.
+fn ignored_aggregate_scores(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let literal = |n: NodeId, name: &str| -> Option<String> {
+        let a = d.attr_peek(n, name)?;
+        d.attr_children(a)
+            .iter()
+            .all(|&k| d.kind(k) == NodeKind::Text)
+            .then(|| attr_text(d, a).trim().to_ascii_lowercase())
+    };
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) {
+            continue;
+        }
+        if literal(n, "aggregateScores").as_deref() != Some("false") {
+            continue;
+        }
+        if !matches!(
+            literal(n, "sectionWideCheckWork").as_deref(),
+            Some("" | "true")
+        ) {
+            continue;
+        }
+        let mut w = Diagnostic::warning(
+            "doenet-w0272",
+            Some(n),
+            "This `aggregateScores=\"false\"` does nothing: a container with `sectionWideCheckWork` aggregates its answers' scores into one. Remove it, or remove `sectionWideCheckWork` to score the answers separately.".to_string(),
+        );
+        w.attribute = Some("aggregateScores".to_string());
+        out.push(w);
+    }
+    out
+}
+
+/// Content an award holds that it can't (#3667), a warning
+/// (`doenet-w0107`), as the current core's invalid children: a `<p>` in an
+/// `<award>`, looked through groups, at the award; and a `<when>` in a
+/// `<p>`, at the paragraph, where it is no condition.
+fn misplaced_award_content(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let is = |n: NodeId, tag: &str| d.kind(n) == NodeKind::Element && d.str(n) == tag;
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if shown.contains(&n) {
+            continue;
+        }
+        if is(n, "award") {
+            let mut todo: Vec<NodeId> = d.children(n).to_vec();
+            while let Some(c) = todo.pop() {
+                if is(c, "group") {
+                    todo.extend(d.children(c).iter().copied());
+                } else if is(c, "p") {
+                    out.push(Diagnostic::warning(
+                        "doenet-w0107",
+                        Some(n),
+                        "Invalid children for `<award>`: Found invalid children: `<p>`".to_string(),
+                    ));
+                    break;
+                }
+            }
+        } else if is(n, "p") && d.children(n).iter().any(|&c| is(c, "when")) {
+            out.push(Diagnostic::warning(
+                "doenet-w0107",
+                Some(n),
+                "Invalid children for `<p>`: Found invalid children: `<when>`".to_string(),
+            ));
+        }
+    }
+    out
+}
+
 /// What a `styleNumber` written on a graphical object does, decided at
 /// load (INHERITANCE-1.5, ADR 0126 decision 5), as the current core's
 /// `graphicalStyleNumberAtLoad`: a literal 0 on a type that draws in a
 /// style's colors is an error at the attribute (`doenet-e0108`), and it is
 /// drawn in style 1; one written on an object drawn as text where it is
-/// written, outside a graph and a setup, is an info (`doenet-i0067`).
+/// written, outside a graph and a setup, is an info (`doenet-i0067`). A
+/// text that is no number is an error at the attribute.
 fn style_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     let written: Vec<(NodeId, ComponentType, crate::dast::AttrId)> = NodeId::below(d.len())
         .filter(|&n| d.kind(n) == NodeKind::Element && !shown.contains(&n))
@@ -173,6 +248,21 @@ fn style_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic
             .all(|&c| d.kind(c) == NodeKind::Text)
             .then(|| children.iter().map(|&c| d.str(c)).collect::<String>())
             .map(|t| t.trim().to_string());
+        // A text that is no number is an error at the attribute, read as
+        // not written (DIAGNOSTICS-2.8, #3072).
+        if let Some(text) = literal.as_deref()
+            && !text.is_empty()
+            && !text.parse::<f64>().is_ok_and(f64::is_finite)
+        {
+            out.push(Diagnostic::error(
+                Some(n),
+                &crate::error::Error::BadNumber {
+                    attr: "styleNumber".into(),
+                    text: text.to_string(),
+                },
+            ));
+            continue;
+        }
         let tag = d.str(n);
         let mut args = BTreeMap::new();
         args.insert("componentType", tag.to_string());

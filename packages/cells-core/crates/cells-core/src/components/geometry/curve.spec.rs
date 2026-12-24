@@ -88,6 +88,65 @@ spec! {
         expect { "c.samplesX" = 0, "c.samples" = -1 }
     }
 
+    case "a spline extrapolated past each end, as the current core's (#2999)" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4) (-5, 6) (2, 1)" extrapolateBackward extrapolateForward/>
+                  </graph>
+                  <p>$c.extrapolateBackwardMode $c.extrapolateForwardMode</p>"#;
+        expect {
+            "c.extrapolateBackward" = 1, "c.extrapolateForward" = 1,
+            "c.extrapolateBackwardMode" = "parabolaVertical",
+            "c.extrapolateForwardMode" = "parabolaVertical",
+            "c.parMin" = -3, "c.parMax" = 6,
+            "c.samplesX" = -4.3580111488085524, "c.samples" = -28.716022297617098,
+        }
+    }
+
+    case "extrapolated as a boolean input says, its parameter range with it" {
+        doenet r#"<booleanInput name="b"/>
+                  <graph><curve name="c" through="(1, 2) (3, 4) (-5, 6) (2, 1)" extrapolateBackward="$b"/></graph>
+                  <p>$c.extrapolateBackwardMode</p>"#;
+        expect {
+            "c.extrapolateBackward" = 0, "c.extrapolateBackwardMode" = "",
+            "c.parMin" = 0, "c.parMax" = 3, "c.samplesX" = 1, "c.samples" = 2,
+        }
+        request { "b.value" = 1 }
+        expect {
+            "c.extrapolateBackward" = 1, "c.extrapolateBackwardMode" = "parabolaVertical",
+            "c.parMin" = -3, "c.parMax" = 3,
+            "c.samplesX" = -4.3580111488085524, "c.samples" = -28.716022297617098,
+        }
+    }
+
+    case "a spline extrapolated forward only, as a horizontal parabola" {
+        doenet r#"<graph><curve name="c" through="(0,0) (1,1) (2,0)" extrapolateForward periodic/></graph>
+                  <p>$c.extrapolateBackwardMode $c.extrapolateForwardMode</p>"#;
+        expect {
+            "c.extrapolateBackward" = 0, "c.periodic" = 1,
+            "c.extrapolateForwardMode" = "parabolaHorizontal",
+            "c.parMin" = 0, "c.parMax" = 4, "c.samplesX" = 0, "c.samples" = 0,
+        }
+    }
+
+    case "a straight spline extrapolated as lines, to the graph's edge" {
+        doenet r#"<graph><curve name="c" through="(0,0) (1,0) (2,0)" extrapolateBackward extrapolateForward/></graph>
+                  <p>$c.extrapolateBackwardMode $c.extrapolateForwardMode</p>"#;
+        expect {
+            "c.extrapolateBackwardMode" = "line", "c.extrapolateForwardMode" = "line",
+            "c.parMin" = -2, "c.parMax" = 4, "c.samplesX" = -20, "c.samples" = 0,
+        }
+    }
+
+    case "outside a graph, extrapolated at its own speed" {
+        doenet r#"<curve name="c" through="(0,0) (1,1) (2,4)" extrapolateBackward/>
+                  <p>$c.extrapolateBackwardMode $c.extrapolateForwardMode</p>"#;
+        expect {
+            "c.extrapolateBackwardMode" = "parabolaVertical", "c.extrapolateForwardMode" = "",
+            "c.parMin" = -2, "c.parMax" = 2,
+            "c.samplesX" = -1.6000000000000003, "c.samples" = -3.697381663323821,
+        }
+    }
+
     case "its spline's tension, as written" {
         doenet r#"<graph>
                     <curve name="c" through="(1, 2) (3, 4)"/>
@@ -173,6 +232,13 @@ spec! {
             "a.x" = -3, "a.y" = -1, "b.x" = 0, "b.y" = 1, "c1.value" = -1,
             "c2.value" = 1, "d.x" = 4, "d.y" = 3, "e.value" = 4,
         }
+    }
+
+    case "a list of its critical points is a list of points, as the current core's (CORE-REQUESTS row 192)" {
+        doenet r#"<graph decorative><curve name="c" through="(-2,6) (0,0) (1,1) (-6,3)"/>
+                  <list name="l" extend="$c.xCriticalPoints" styleNumber="2"/></graph>
+                  <number name="n">$c.numXCriticalPoints</number>"#;
+        expect { "l.numComponents" = 1, "n.value" = 1 }
     }
 
     case "both control vectors at a point, or all of them, wait for a decision (ADR 0091)" {

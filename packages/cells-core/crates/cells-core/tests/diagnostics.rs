@@ -1027,4 +1027,35 @@ fn a_tag_from_a_name_in_a_conditional_with_no_else_is_an_info() {
 <math extend="$cc.m"/>"#,
     );
     assert!(with.is_empty(), "{with:?}");
+    // A last case written `true` is shown whenever no case before it is.
+    let always = infos(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><number name="x">1</number></case><case condition="true"><number name="x">2.5</number></case></conditionalContent>
+<number extend="$x.value"/>"#,
+    );
+    assert!(always.is_empty(), "{always:?}");
+}
+
+/// A component with no value a value tag reads, named or written there (a
+/// `<line>`, an `<ion>`), is the blank with a warning at it, not an error
+/// (VALUES-1.3, #4513); a line in a math stays its equation's to decide.
+#[test]
+fn a_component_with_no_value_in_a_value_tag_is_a_blank_with_a_warning() {
+    let src = r#"<setup><line name="l" through="(0,0) (1,1)"/><ion name="i" symbol="Na"/></setup>
+        <p name="n"><number>$l</number>|<number><line through="(0,0) (1,1)"/></number>|<number>$i</number></p>
+        <p name="m"><math>$i</math></p>"#;
+    let doc = load(src).unwrap();
+    assert!(
+        errors(doc.diagnostics()).is_empty(),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let warnings = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0203")
+        .count();
+    assert_eq!(warnings, 4, "{:?}", doc.diagnostics());
+    let text = |name| doc.rendered_text(doc.resolve_path(name).unwrap());
+    assert_eq!(text("n"), "＿|＿|＿");
+    assert_eq!(text("m"), "＿");
 }

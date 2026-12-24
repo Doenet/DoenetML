@@ -30,6 +30,19 @@ pub enum PropType {
 use ComponentType as C;
 use PropType::*;
 
+/// The expression props that hold a list of points as one math (a
+/// function's `extrema`, a curve's `xCriticalPoints`): a math, as held,
+/// but a list made of one has a point for each of its entries, as the
+/// current core's (CORE-REQUESTS row 192).
+pub const POINTS_AS_MATH: &[&str] = &[
+    "minima",
+    "maxima",
+    "extrema",
+    "xCriticalPoints",
+    "yCriticalPoints",
+    "curvatureChangePoints",
+];
+
 /// The names that mean the same on every type that has them. A type's own
 /// declaration of a name takes its place.
 pub const COMMON: &[(&str, PropType)] = &[
@@ -455,6 +468,8 @@ impl ComponentType {
             Col => &[("width", Is(Text))],
             // An `<m>`'s LaTeX read as math (#3163).
             InlineMath => &[("math", Is(Math))],
+            // An `<me>`'s, an `<md>`'s, likewise, where math reads it (#3666).
+            DisplayMath => &[("math", Is(Math))],
             P
             | Error
             | Setup
@@ -468,7 +483,6 @@ impl ComponentType {
             | VariantControl
             | List
             | ListItem
-            | DisplayMath
             | NumberedDisplayMath
             | Stack
             | Row
@@ -769,7 +783,11 @@ impl ComponentType {
             // The values.
             Number => &[("value", Is(Number))],
             Integer => &[("valuePreRound", Is(Number)), ("value", Is(Integer))],
-            IntComma => &[("value", Is(Integer))],
+            IntComma => &[
+                ("value", Is(Text)),
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+            ],
             // A math written as a tuple's entries (ADR 0064 §1).
             Math | Coords => &[
                 ("value", Is(Math)),
@@ -1243,6 +1261,7 @@ impl ComponentType {
                 ("vertexX", Is(Number)),
                 ("vertexY", Is(Number)),
                 ("vertex", Is(Point)),
+                ("throughPoints", ListOf(Point)),
                 ("equation", Is(Math)),
                 ("parMin", Is(Number)),
                 ("parMax", Is(Number)),
@@ -1298,6 +1317,8 @@ impl ComponentType {
                 ("variablesExpr", Code),
                 ("numInputs", Is(Integer)),
                 ("numOutputs", Is(Integer)),
+                // An interval per input, as a function's.
+                ("domain", ListOf(Math)),
                 ("dx", Is(Number)),
                 ("dy", Is(Number)),
                 ("xoffset", Is(Number)),
@@ -1346,6 +1367,7 @@ impl ComponentType {
                 ("spanSteps", Is(Number)),
                 ("spanStepsEps", Is(Number)),
                 ("lengthFromTo", Is(Integer)),
+                ("lengthLess1", Is(Number)),
                 ("lengthFloor", Is(Integer)),
                 ("lengthNonNeg", Is(Integer)),
                 ("values", Is(Math)),

@@ -29,7 +29,7 @@ type HashSet<K> = std::collections::HashSet<K, BuildHasherDefault<IndexHasher>>;
 use crate::index::CellIdx;
 use crate::program::Produced;
 use crate::program::{InstrIdx, Program, SymRun};
-use crate::program::{Op, SymKind};
+use crate::program::{Op, SymKind, VecOp};
 use crate::sym::Handle;
 use crate::tick::Request;
 
@@ -71,6 +71,11 @@ pub struct Inversion {
     /// an exact one and it ran back through exact arithmetic (ADR 0141):
     /// the handle of the math, beside the number in `writes`.
     pub exact: Vec<(CellIdx, u32)>,
+    /// Essential cells a number leaf of a template wrote a symbolic number
+    /// to, an entry that is no number (ADR 0139, amended). The document
+    /// keeps such a write only where the cell is a lowered math's value;
+    /// a `<number>` takes no math.
+    pub symbolic_leaves: Vec<CellIdx>,
 }
 
 /// Whether two values written to one essential cell are the same: equal
@@ -335,6 +340,9 @@ impl RequestEngine<'_> {
     /// one shift cannot move together) is dropped whole: whichever write
     /// came later would land it elsewhere than asked (ADR 0006).
     fn push_group(&mut self, mut pts: Vec<PointRequest>, origin: Request, top: bool) {
+        if let Some(whole) = self.regular_whole(&pts) {
+            pts = whole;
+        }
         if pts.len() >= 2 {
             let reqs: Vec<(CellIdx, f64)> = pts
                 .iter()
@@ -448,6 +456,60 @@ impl RequestEngine<'_> {
             }
             self.push(p.cells[1], p.values[1], origin);
         }
+    }
+
+    /// Several vertices of one regular polygon asked together, a whole
+    /// drag: its center is asked to their mean and its first vertex to
+    /// the first one asked turned back about it, as the current core's
+    /// regular polygon inverts its vertices (the mean of all of them, a
+    /// vertex not asked where it is). None for any other group.
+    fn regular_whole(&self, pts: &[PointRequest]) -> Option<Vec<PointRequest>> {
+        let (head, _) = pts.split_first_chunk::<2>()?;
+        let vertex = |p: &PointRequest| -> Option<[CellIdx; 6]> {
+            let i = self.program.producer_of(p.cells[0])?;
+            let ins = self.program.instrs.get(i.index())?;
+            let Op::Vec(n_in, _, v, start) = ins.op else {
+                return None;
+            };
+            let op = self.program.vecs.get(v.index())?;
+            if !matches!(op, VecOp::RegularVertex) || ins.out != p.cells[0] {
+                return None;
+            }
+            self.program
+                .operands_at(start, n_in as usize)
+                .first_chunk::<6>()
+                .copied()
+        };
+        let at = |c: CellIdx| self.cells.get(c.index()).copied().unwrap_or(f64::NAN);
+        let first = vertex(&head[0])?;
+        let mut moved = (0.0, 0.0);
+        for p in pts {
+            if vertex(p)?[..5] != first[..5] {
+                return None;
+            }
+            moved.0 += p.values[0] - at(p.cells[0]);
+            moved.1 += p.values[1] - at(p.cells[1]);
+        }
+        let [cx, cy, vx, vy, n, k] = first;
+        let n = at(n);
+        let center = [at(cx) + moved.0 / n, at(cy) + moved.1 / n];
+        let [px, py] = head[0].values;
+        let (dx, dy) = (px - center[0], py - center[1]);
+        let (s, c) = crate::fmath::sin_cos(-at(k) * std::f64::consts::TAU / n);
+        let v = [center[0] + dx * c - dy * s, center[1] + dx * s + dy * c];
+        if !center.iter().chain(&v).all(|x| x.is_finite()) {
+            return None;
+        }
+        Some(vec![
+            PointRequest {
+                cells: [cx, cy],
+                values: center,
+            },
+            PointRequest {
+                cells: [vx, vy],
+                values: v,
+            },
+        ])
     }
 
     /// Start the next request asked: what it pushes takes the next rank.
@@ -1047,6 +1109,18 @@ impl RequestEngine<'_> {
                                         }
                                         if v.is_finite() && (v != have || exact) {
                                             produced.write(cell, v);
+                                        } else if !v.is_finite()
+                                            && self.program.producer_of(cell).is_none()
+                                            && self.essentials.contains(&cell.index())
+                                            && !engine.is_blank(w)
+                                        {
+                                            // An entry that is no number,
+                                            // to a cell of its own: a
+                                            // symbolic number, which the
+                                            // document keeps only on a
+                                            // math's value (ADR 0139).
+                                            produced.write(cell, crate::program::symbolic(w.get()));
+                                            self.inversion.symbolic_leaves.push(cell);
                                         }
                                     }
                                 }
@@ -1113,9 +1187,33 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // LaTeX in delimiters (a label's of one math, #4375): the
+                // text asked, its delimiters taken off where it has them,
+                // to the LaTeX.
+                Op::Sym(_, _, s, start)
+                    if matches!(self.program.syms[s.index()].kind, SymKind::DelimitedLatex) =>
+                {
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    match self.sym.texts.as_mut() {
+                        Some(texts) => match texts.get(d).map(str::to_string) {
+                            Some(text) => {
+                                let t = text.trim();
+                                let inner = t
+                                    .strip_prefix("\\(")
+                                    .and_then(|t| t.strip_suffix("\\)"))
+                                    .unwrap_or(t);
+                                let id = texts.intern(inner);
+                                produced.write(input, id);
+                                true
+                            }
+                            None => false,
+                        },
+                        None => false,
+                    }
+                }
                 // A math's text or LaTeX (#2987): the text written, read as
-                // math as a `<math>`'s text or LaTeX is, to its expression;
-                // dropped when it reads as no math.
+                // math as a `<math>`'s text or LaTeX is, to its expression.
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
@@ -1134,6 +1232,8 @@ impl RequestEngine<'_> {
                         .and_then(|t| t.get(d))
                         .map(str::to_string);
                     match text {
+                        // Text that reads as no math is refused, and the
+                        // math stays (#3613); the empty text is the blank.
                         Some(text) => {
                             let engine = &mut *self.sym.engine;
                             let h = if latex {
@@ -1143,11 +1243,52 @@ impl RequestEngine<'_> {
                                     &crate::sym::display::unicode_to_super_subscripts(&text),
                                 )
                             };
-                            produced.write(input, h.to_value());
-                            true
+                            if !latex && !text.trim().is_empty() && engine.is_blank(h) {
+                                false
+                            } else {
+                                produced.write(input, h.to_value());
+                                true
+                            }
                         }
                         None => false,
                     }
+                }
+                // A number's text (a text input bound to a `<number>`,
+                // #3613): the text written, read as a number's content is
+                // (`2/4` is 0.5), to its value; refused where it is no
+                // number (`x`, the empty text, LaTeX).
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::MathText {
+                            number: true,
+                            latex: false,
+                            ..
+                        }
+                    ) =>
+                {
+                    let input = self.program.operands_at(start, 2)[1];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let text = self
+                        .sym
+                        .texts
+                        .as_ref()
+                        .and_then(|t| t.get(d))
+                        .map(str::to_string);
+                    let v = text.map_or(f64::NAN, |text| {
+                        let engine = &mut *self.sym.engine;
+                        let h = engine
+                            .math_of_text(&crate::sym::display::unicode_to_super_subscripts(&text));
+                        if engine.is_blank(h) {
+                            f64::NAN
+                        } else {
+                            engine.evaluate(h, None)
+                        }
+                    });
+                    if v.is_finite() && v != self.cells[input.index()] {
+                        produced.write(input, v);
+                    }
+                    v.is_finite()
                 }
                 // A bound fraction input's box: the value it is bound to
                 // with that part replaced (the blank's parts are blank),

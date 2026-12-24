@@ -110,15 +110,15 @@ const PREFILLS: &[Findings] = &[
 const RESOLVE_FAILURES: &[Findings] = &[
     (
         "no-default-prop",
-        r#"<graph name="g"><point name="p">(1,2)</point></graph><number name="y">$g</number>"#,
+        // A graph a conditional shows, which only the walk sees; one named
+        // directly is a blank with a warning at load (#4513).
+        r#"<conditionalContent name="cc"><case condition="true"><graph name="g"><point name="p">(1,2)</point></graph></case></conditionalContent><number name="y">$cc</number>"#,
         &["'g' has no default prop, so a bare reference to it cannot supply a value"],
     ),
     (
         "numeric-function-in-symbolic-math",
-        r#"<number name="n">1</number><math name="m">round($n) + x</math>"#,
-        &[
-            "cannot parse math 'round( cellN0 ) + x': round, floor, min, max and clamp are for numeric math only",
-        ],
+        r#"<number name="n">1</number><math name="m">clamp($n, 0, 1) + x</math>"#,
+        &["cannot parse math 'clamp( cellN0 , 0, 1) + x': clamp is for numeric math only"],
     ),
     (
         "collect-from-by-a-cell",

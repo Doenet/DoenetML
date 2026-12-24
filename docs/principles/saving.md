@@ -630,6 +630,91 @@ steps:
     - { do: reload, expect: { shows: "[worked] «a» «b»" } }
 ```
 
+```yaml case
+name: 'a math, a number or a text with no anchor written, dragged by its anchor, keeps it through a reload, and what reads the anchor reads it as a point'
+doenetML: |
+    <graph>
+        <math name="c">1</math>
+        <point name="P" extend="$c.anchor" />
+    </graph>
+    <p name="p">$c.anchor</p>
+    <math name="m">$c.anchor</math>
+expect:
+    shows: "[graph: math, point] (0, 0) (0, 0)"
+    renders:
+        c: { anchor: [0, 0] }
+        P: { coords: [0, 0] }
+steps:
+    - do: drag
+      name: c
+      to: [3, 4]
+      expect:
+          shows: "[graph: math, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: reload
+      expect:
+          shows: "[graph: math, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: load
+      doenetML: |
+          <graph>
+              <number name="c">1</number>
+              <point name="P" extend="$c.anchor" />
+          </graph>
+          <p name="p">$c.anchor</p>
+          <math name="m">$c.anchor</math>
+      expect:
+          shows: "[graph: number, point] (0, 0) (0, 0)"
+          renders:
+              c: { anchor: [0, 0] }
+              P: { coords: [0, 0] }
+    - do: drag
+      name: c
+      to: [3, 4]
+      expect:
+          shows: "[graph: number, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: reload
+      expect:
+          shows: "[graph: number, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: load
+      doenetML: |
+          <graph>
+              <text name="c">1</text>
+              <point name="P" extend="$c.anchor" />
+          </graph>
+          <p name="p">$c.anchor</p>
+          <math name="m">$c.anchor</math>
+      expect:
+          shows: "[graph: text, point] (0, 0) (0, 0)"
+          renders:
+              c: { anchor: [0, 0] }
+              P: { coords: [0, 0] }
+    - do: drag
+      name: c
+      to: [3, 4]
+      expect:
+          shows: "[graph: text, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: reload
+      expect:
+          shows: "[graph: text, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+```
+
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
 
 **Rule.** An `extend` of an input, or any other reference that is the same component again, shares

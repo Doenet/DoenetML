@@ -174,6 +174,7 @@ pub(crate) fn compile(
     // planned (ADR 0084).
     let (styles, style_diagnostics) = crate::style::settle(&dast);
     list.extend(style_diagnostics);
+    list.extend(crate::style::prefigure_style_warnings(&dast, &styles));
     let styles = Arc::new(styles);
     let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;
@@ -328,7 +329,9 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         return vec![Diagnostic::error(None, &error)];
     }
     let mut list = stages::lint::lint(dast);
-    list.extend(crate::style::settle(dast).1);
+    let (styles, style_diagnostics) = crate::style::settle(dast);
+    list.extend(style_diagnostics);
+    list.extend(crate::style::prefigure_style_warnings(dast, &styles));
     // The build is not wanted, but its warnings are, with the planners'.
     // A failure with no element to box is in the list already.
     if let Ok((_, (warnings, written_maths))) = plan_and_check(
@@ -409,15 +412,39 @@ fn plan_and_check<T>(
     // the error, as the current core gives both; any other box reports its
     // error alone (#4346).
     let mut cycle_boxed: HashSet<NodeId> = HashSet::default();
+    // References on a tag that are an error by the branch rule: each names
+    // nothing in the compiles after, and its tag is made with the blank,
+    // the box after it (DIAGNOSTICS-2.7, #4594).
+    let mut naming_nothing: HashSet<NodeId> = HashSet::default();
     // Box what each of `failures` names, or fail with the first that
     // names nothing.
     let restart = |boxed: &mut HashSet<NodeId>,
                    cycle_boxed: &mut HashSet<NodeId>,
+                   naming_nothing: &mut HashSet<NodeId>,
                    errors: &mut Vec<Diagnostic>,
                    failures: Vec<Failure>| {
         let mut unboxed = None;
         for f in failures {
             crate::trace::count("boxed", 1);
+            // One a tag is made from (`extend="$cc.x"`, `copy`): the
+            // reference names nothing from now on, its error at it, and the
+            // tag is built.
+            if let Error::NameMissingInBranch { mark, .. }
+            | Error::NameTypeChangesWithBranch { mark, .. } = &f.error
+                && f.node.is_some_and(|n| {
+                    n != *mark
+                        && dast.attrs(n).any(|a| {
+                            ["extend", "copy"]
+                                .iter()
+                                .any(|k| dast.attr_name(a).eq_ignore_ascii_case(k))
+                                && dast.attr_children(a).contains(mark)
+                        })
+                })
+                && naming_nothing.insert(*mark)
+            {
+                errors.push(Diagnostic::error(Some(*mark), &f.error));
+                continue;
+            }
             let node = f.node.filter(|n| boxed.insert(*n));
             // A cycle is marked at each reference written on it and
             // boxes each component on it (NAMES-1.7, DIAGNOSTICS-2.5).
@@ -465,7 +492,7 @@ fn plan_and_check<T>(
     loop {
         let planned = {
             let _s = crate::trace::span("plan");
-            let planned = Compiler::compile(dast, &boxed, share, host.clone());
+            let planned = Compiler::compile(dast, &boxed, &naming_nothing, share, host.clone());
             if let Ok(p) = &planned {
                 crate::trace::count("templates", p.plans.templates.len());
                 crate::trace::count(
@@ -478,7 +505,7 @@ fn plan_and_check<T>(
         let planned = match planned {
             Ok(p) => p,
             Err(f) => {
-                restart(&mut boxed, &mut cycle_boxed, errors, f)?;
+                restart(&mut boxed, &mut cycle_boxed, &mut naming_nothing, errors, f)?;
                 continue;
             }
         };
@@ -501,7 +528,13 @@ fn plan_and_check<T>(
                 errors.extend(warnings);
                 return Ok((plans, checked));
             }
-            Err(f) => restart(&mut boxed, &mut cycle_boxed, errors, vec![f])?,
+            Err(f) => restart(
+                &mut boxed,
+                &mut cycle_boxed,
+                &mut naming_nothing,
+                errors,
+                vec![f],
+            )?,
         }
     }
 }
@@ -517,13 +550,14 @@ impl Compiler {
     pub(in crate::compile) fn compile<'a>(
         dast: &'a Dast,
         boxed: &'a HashSet<NodeId>,
+        naming_nothing: &'a HashSet<NodeId>,
         share: bool,
         host: HostSettings,
     ) -> std::result::Result<Attempt, Vec<Failure>> {
         let one = |f: Failure| vec![f];
         // What boxing records, handed to each stage that boxes.
         let (mut settled, tables, mut ar, mut boxes, mut work) =
-            stages::outline::outline(dast, Boxes::new(boxed));
+            stages::outline::outline(dast, Boxes::new(boxed).naming_nothing(naming_nothing));
         boxes.restart_if_needed().map_err(one)?;
         // The document's variants, from outlining's elements and the
         // source's literal attributes (ADR 0085).
@@ -934,6 +968,20 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                     .any(|a| dast.attr_peek(n, a).is_some())
             });
     if display_written && let Some(&name) = all.iter().find(|&&a| a == "text") {
+        read.push(name);
+    }
+    // A label of one `<math>` is its math's LaTeX (#4375).
+    let label_of_math = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            element(n)
+                && dast.str(n) == "label"
+                && dast
+                    .children(n)
+                    .iter()
+                    .any(|&c| element(c) && dast.str(c) == "math")
+        });
+    if label_of_math && let Some(&name) = all.iter().find(|&&a| a == "latex") {
         read.push(name);
     }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {

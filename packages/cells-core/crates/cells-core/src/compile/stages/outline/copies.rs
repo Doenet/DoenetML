@@ -866,7 +866,13 @@ impl Outlining<'_> {
     /// Whether element `e` of template `t` is a list written with no
     /// content, its `extend` or `copy` attribute `a` naming a repeat by
     /// `p` alone: read as a list holding that reference.
-    fn list_of_a_repeat(&self, t: TemplateId, e: ElemId, a: crate::dast::AttrId, p: RefId) -> bool {
+    pub(super) fn list_of_a_repeat(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        a: crate::dast::AttrId,
+        p: RefId,
+    ) -> bool {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
         let node = el.node;
@@ -969,10 +975,18 @@ impl Outlining<'_> {
             Step::Iface(cid, path) if !path.is_empty() => Some(*cid),
             _ => None,
         }) && self.settled.choices[choice.index()].reactive
+            // An `<else>`, or a case whose condition is written `true`,
+            // is shown whenever no case before it is: never missing.
             && !self.settled.choices[choice.index()]
                 .conditions
                 .iter()
-                .any(|c| c.is_none())
+                .any(|c| {
+                    c.is_none_or(|a| {
+                        self.rd()
+                            .attr_text(a)
+                            .is_some_and(|t| t.trim().eq_ignore_ascii_case("true"))
+                    })
+                })
         {
             let written = self.dast.macro_written(m);
             let tag = self.dast.str(node).to_string();
@@ -1332,7 +1346,20 @@ impl Outlining<'_> {
             // An index that names one element statically (`$l[1]` of a
             // list of components, #3163) is a copy of it; any other is
             // read where it resolves.
-            if has_index && !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            // So is one into an iteration by a literal index (`$r[1].g`),
+            // read through its path (REFERENCES-1.3).
+            let through_iteration = has_index
+                && plan.steps.iter().any(|s| matches!(s, Step::Iter(_)))
+                && matches!(plan.steps.last(), Some(Step::Elem(_)))
+                && plan.steps.iter().all(|s| match s {
+                    Step::Elem(_) => true,
+                    Step::Iter(ip) => ip.constant_value().is_some(),
+                    _ => false,
+                });
+            if has_index
+                && !through_iteration
+                && !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            {
                 return None;
             }
             // One outside the branches it is written in (a `$g` in a
@@ -1341,10 +1368,15 @@ impl Outlining<'_> {
             if plan.prop.is_some() {
                 return None;
             }
+            // So is one outside the repeat it is written in (a `$g` in
+            // an iteration), copied in each (REFERENCES-1.3).
             let mut b = t;
             for _ in 0..plan.hops {
                 let (pt, pe) = self.outlined(b).parent?;
-                if !matches!(self.outlined(pt).elems[pe.index()].body, Body::Choice(_)) {
+                if !matches!(
+                    self.outlined(pt).elems[pe.index()].body,
+                    Body::Choice(_) | Body::Repeat { .. }
+                ) {
                     return None;
                 }
                 b = pt;
@@ -1373,7 +1405,14 @@ impl Outlining<'_> {
                 });
                 return (shown && all).then_some((p, Role::Group.ty()));
             }
-            let (rt, r) = self.rd().static_target(&self.ar, t, p)?;
+            let (rt, r) = if through_iteration {
+                match self.rd().ref_target(&self.ar, t, p).ok()? {
+                    (Some(_), Some(at)) => at,
+                    _ => return None,
+                }
+            } else {
+                self.rd().static_target(&self.ar, t, p)?
+            };
             let el = &self.outlined(rt).elems[r.index()];
             let ty = el.component_type;
             // A `<group>` written where its owner shows its children is

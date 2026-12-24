@@ -1135,6 +1135,19 @@ impl<'a> SourceReader<'a> {
         scope: ElemId,
         m: NodeId,
     ) -> Result<RefId> {
+        // One an earlier compile found an error on a tag names nothing, its
+        // error reported already (#4594).
+        if ar.naming_nothing.contains(&m) {
+            return Ok(ar.push_ref(RefPlan {
+                then: None,
+                hops: 0,
+                steps: vec![Step::Nothing],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Written,
+                node: m,
+            }));
+        }
         let key = (t, scope, m);
         let hit = ar
             .walks
@@ -1752,18 +1765,21 @@ impl<'a> SourceReader<'a> {
         let mut responses_from: Option<(TemplateId, ElemId, bool, usize)> = None;
         // `$x` naming a component inside a choice's branches, which the
         // name table registers at the choice (CHOICES-1.5): `$cc.x`.
+        // An index in its first part reads into what it stands for.
+        let mut bare_index = false;
         if let Some((tpl, x)) =
             self.bare_iface(cur_t, e0, names[0], parts[0], &display, &mut steps)?
         {
             cur_t = tpl;
             at = At::Elem(x);
             after_iface = true;
+            bare_index = d.part_indices(parts[0]).next().is_some();
         }
         // Whether the last interface step is through a select of one option.
         let mut iface_single = false;
         for (i, &part) in parts.iter().enumerate() {
             // An index after an interface name: read by the index loop.
-            let mut index_after_iface = false;
+            let mut index_after_iface = i == 0 && bare_index;
             // An element outlined as a box (an earlier compile's, or one
             // outlining could not read) has no props, children or items: a
             // path through it ends at it, and reads as undefined when built
@@ -2131,6 +2147,38 @@ impl<'a> SourceReader<'a> {
                         break;
                     }
                     continue;
+                }
+                // `$cc.slope`, `$s.slope`: a name no branch carries, which
+                // the choice has no prop of, is a prop of the one component
+                // every branch holds, all of one type, read through the
+                // choice's interface (REFERENCES-1.2, #4514), as `$g.slope`
+                // of a group of one is.
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
+                    && self.outlined(cur_t).elems[e.index()]
+                        .component_type
+                        .prop_index(name)
+                        .is_none()
+                    && !crate::components::derived::of_every_type(name)
+                    && let def = self.choice(cid)
+                    && (def.reactive || def.num_to_select == Some(1))
+                    && self.iface_step(cid, name, display).is_err()
+                    && !def.branches.is_empty()
+                    && def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                    && self
+                        .branches_type(&def.branches)
+                        .is_some_and(|ty| names_prop(ty, name) && ty.copyable() && !ty.symbolic())
+                {
+                    let b = def.branches[0];
+                    let x = self.one_elem(b).expect("each branch holds one");
+                    if !def.reactive {
+                        steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+                    }
+                    steps.push(Step::Iface(cid, Box::new([])));
+                    cur_t = b;
+                    at = At::Elem(x);
+                    after_iface = true;
                 }
                 let choice_here = match at {
                     At::Elem(e) if !after_iface => {
@@ -4421,7 +4469,15 @@ impl<'a> SourceReader<'a> {
         }
         let (step, tpl, x) = self.iface_step(cid, d.strings.get(name), display)?;
         steps.push(step);
-        if d.part_indices(part).next().is_some() {
+        // An index reads into the component the name stands for, in
+        // whichever branch is shown, as after `$cc.x` (#3840): not yet
+        // into a choice or a repeat there.
+        if d.part_indices(part).next().is_some()
+            && matches!(
+                self.outlined(tpl).elems[x.index()].body,
+                Body::Repeat { .. } | Body::Choice(_)
+            )
+        {
             return Err(Error::Banned(format!(
                 "'${display}': an index after an interface name"
             )));

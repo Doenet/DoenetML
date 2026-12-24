@@ -857,6 +857,7 @@ export type MessageKey =
     | "award-content-several-inputs"
     | "for-answer-not-an-answer"
     | "credit-not-a-number"
+    | "aggregate-scores-false-with-check-work"
     | "award-content-for-answer-input"
     | "answer-label-not-on-input"
     | "choice-reference-in-choice-input"
@@ -1822,6 +1823,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "award-content-several-inputs",
     "for-answer-not-an-answer",
     "credit-not-a-number",
+    "aggregate-scores-false-with-check-work",
     "award-content-for-answer-input",
     "answer-label-not-on-input",
     "choice-reference-in-choice-input",

@@ -140,6 +140,24 @@ impl<'a> CompiledRef<'a> {
 }
 
 impl Plans {
+    /// Whether element `e` of template `t` is a copy of a type with a list
+    /// whose referent is an item a collect gathers (a repeat's item over a
+    /// `<collect>` of circles) by a position known as it is built (not a
+    /// cell's): its ports are its referent's, known once the collects have
+    /// gathered, so it is placed after them, where the others are placed
+    /// before (CORE-REQUESTS row 193). The template
+    /// graph and the build ask the same.
+    pub(crate) fn copies_gathered(&self, t: TemplateId, e: ElemId) -> bool {
+        let plan = self.templates[t.index()].plan(e);
+        plan.list == ListLen::AsReferent
+            && plan.extend.is_some_and(|p| {
+                self.refs[p.index()]
+                    .steps
+                    .iter()
+                    .any(|s| matches!(s, Step::Item(crate::components::Collection::Gathered, ip) if !ip.is_dynamic()))
+            })
+    }
+
     /// Where a collect's copy of element `source` takes the collect's
     /// style number in place of its source's, the copy's port and the
     /// collect's (a style number is last before the flags, so each type's

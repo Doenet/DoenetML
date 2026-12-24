@@ -412,8 +412,7 @@ impl ComponentType {
             ClampNumber | WrapNumberPeriodic => value(&[Number]),
             // An index is an integer.
             ArgMin | ArgMax | IndexOf | SearchSorted => value(&[Integer]),
-            IntComma => value(&[Integer]),
-            Pluralize | ExtractMathOperator => value(&[Text]),
+            Pluralize | ExtractMathOperator | IntComma => value(&[Text]),
             And | Or | Xor | Iff | Implies | Not | IsInteger | IsNumber | IsBetween | IsBlank | When => {
                 value(&[Boolean])
             }
@@ -737,7 +736,7 @@ impl ComponentType {
 
 #[path = "types.props.rs"]
 mod props;
-pub use props::{COMMON, PropType};
+pub use props::{COMMON, POINTS_AS_MATH, PropType};
 
 #[path = "types.places.rs"]
 mod places;
@@ -760,6 +759,31 @@ pub fn join(types: &[ComponentType]) -> Option<ComponentType> {
     supertypes(first)
         .into_iter()
         .find(|&s| rest.iter().all(|&t| is_a(t, s)))
+}
+
+/// The type lists of these types join at by their items, where it is no
+/// type of them all (ADR 0143, decision 1): lists of numbers beside lists
+/// of maths are a list of maths, as a number beside a math is a math. None
+/// unless every one is a list of numbers or of maths, one of maths.
+pub fn join_lists(types: &[ComponentType]) -> Option<ComponentType> {
+    use ComponentType as C;
+    let items: Vec<ComponentType> = types
+        .iter()
+        .map(|&t| t.numeric_list_item())
+        .collect::<Option<_>>()?;
+    items.contains(&C::Math).then_some(C::MathList)
+}
+
+impl ComponentType {
+    /// The item type of a list of numbers or of maths (a math, a number,
+    /// an integer); none for any other type.
+    pub fn numeric_list_item(self) -> Option<ComponentType> {
+        use ComponentType as C;
+        match self.type_decl() {
+            TypeDecl::ListOf(i) if i == C::Math || is_a(i, C::Number) => Some(i),
+            _ => None,
+        }
+    }
 }
 
 impl Conversion {

@@ -127,6 +127,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ctx.type_mix(Some(p), &message);
                 Source::constant(0.0).into()
             }
+            // An answer's response, missing before the first submission,
+            // is false until then: a boolean is never blank (VALUES-1.3,
+            // ANSWERS-1.2).
+            _ if ctx.reads_response(p) => {
+                ctx.compares_nothing();
+                let read = wiring.hidden(Source::reference(p));
+                Source::computed(crate::program::OpSpec::Truthy, vec![read]).into()
+            }
             _ => {
                 ctx.compares_nothing();
                 Source::reference(p).into()
@@ -142,6 +150,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 #[cfg(all(test, feature = "testing"))]
 #[path = "boolean.spec.rs"]
 mod spec;
+
+/// Whether a component of type `ty`, read whole in math, has no value
+/// there: one with no default prop that [`valueless`] says has none, but
+/// not one that shows as math (a `<line>`, its equation, REFERENCES-2.2).
+pub(crate) fn valueless_in_math(ty: ComponentType) -> bool {
+    ty.def().default_prop.is_none()
+        && valueless(ty.tag())
+        && !matches!(
+            ty.typing().and_then(|t| t.stands_in),
+            Some(crate::components::types::StandsIn::Shows { ty, .. }) if ty == ComponentType::Math
+        )
+}
 
 /// Whether `tag` names an object or notation with no value of its own (a
 /// `<line>`, an `<m>`): what a `<boolean>` reads as a type mix, false.

@@ -839,22 +839,10 @@ expectedFailures:
         ref: "#4267, #4452, #4237"
         reason: "an m has no value where a math reads it, an entry back through a math to a text changes nothing, and a text with fixLocation is drawn as movable"
         fails:
-            - "after the load: hm shows"
-            - "after the load: hm2 shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 2 (typeMath): hm shows"
             - "after step 2 (typeMath): renders m: text"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 4 (typeMath): hm2 shows"
             - "after step 4 (typeMath): renders m2: text"
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
 ```
 
 ### INHERITANCE-1.3: `draggable="false"`: the reader can't drag it
@@ -4655,6 +4643,47 @@ expectedFailures:
             - 'after step 3 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
 ```
 
+```yaml case
+principle: INHERITANCE-1.7
+name: an extend of a list is fixed when the list is or where it sits is; a copy has the fixed written on the list, decided over where it sits, in a repeat and in an extend or a copy of a group too
+doenetML: |
+    <booleanInput name="bi"/>
+    <setup>
+        <list name="nl" type="number" fixed="$bi" fixLocation="$bi">1 2</list>
+        <list name="nf" type="number" fixed="false">1 2</list>
+        <list name="ml" type="math" fixed displayDigits="5">1.23456789 2</list>
+    </setup>
+    <p name="pe"><list extend="$nl" name="e"/></p>
+    <p fixed><list extend="$nf" name="ep"/></p>
+    <group fixLocation><list extend="$nf" name="eg"/></group>
+    <p><list copy="$nl" name="cn"/></p>
+    <p fixed><list copy="$nl" name="cp"/></p>
+    <p name="pc"><list copy="$ml" name="c1"/></p>
+    <p fixed="false"><list copy="$ml" name="c2"/></p>
+    <repeat for="1 2" name="r"><list copy="$ml" name="c"/></repeat>
+    <group name="g"><p fixed="false"><list copy="$ml" name="c"/></p></group>
+    <group extend="$g" name="g2"/><group extend="$g2" name="g4"/><group copy="$g" name="g3"/>
+    <p name="v">$e.fixed $e.fixLocation|$ep.fixed $ep.fixLocation|$eg.fixed $eg.fixLocation|$cn.fixed $cn.fixLocation|$cp.fixed $cp.fixLocation|$c1.fixed $c2.fixed|$r[1].c.fixed $r[2].c.fixed $g.c.fixed $g2.c.fixed $g4.c.fixed $g3.c.fixed</p>
+expect:
+    showsOf:
+        - { name: pc, shows: "1.2346, 2" }
+        - { name: v, shows: "false false|true false|false true|false false|false false|true true|true true true true true true" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          showsOf:
+              - { name: v, shows: "true true|true false|false true|true true|true true|true true|true true true true true true" }
+expectedFailures:
+    cells:
+        ref: "#4746"
+        reason: "an extend of a list is not fixed by the fixed paragraph, or the location-fixed group, it sits in"
+        fails:
+            - 'after the load: v shows'
+            - 'after step 1 (setBoolean): v shows'
+```
+
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
 
 **Rule.** This follows from INHERITANCE-1.5. A reference takes its source's *own* `hide`,
@@ -5103,16 +5132,12 @@ steps:
       expect: { shows: "[false] [] [], [] [] [] [[] []]" }
 expectedFailures:
     cells:
-        ref: "#3015, #4586"
-        reason: "a bare reference to a group is refused (cells-uncopyable-type), and so is one to an iteration of several (cells-ambiguous-iteration)"
+        ref: "#4586"
+        reason: "a bare reference to an iteration of several is refused (cells-ambiguous-iteration)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "$outer"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$r[1].g"'
             - 'after the load: unexpected error cells-ambiguous-iteration at "$r[1]"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "$outer"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "$r[1].g"'
             - 'after step 1 (setBoolean): unexpected error cells-ambiguous-iteration at "$r[1]"'
 ```
 
