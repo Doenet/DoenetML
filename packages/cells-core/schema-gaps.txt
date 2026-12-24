@@ -99,20 +99,12 @@ anyOrder@asList                    #2866
 anyOrder@rendered                  #2866
 argMax@assumptions                 #2866
 argMax.assumptions                 #2866
-argMax@format                      #2866
 argMax@functionSymbols             #2866
-argMax@parseScientificNotation     #2866
-argMax@splitSymbols                #2866
-argMax@unordered                   #2866
 argMax.x                           #2866  accepted: LISTS-1.3, a number has no coordinates
 argMax.y                           #2866  accepted: LISTS-1.3, a number has no coordinates
 argMin@assumptions                 #2866
 argMin.assumptions                 #2866
-argMin@format                      #2866
 argMin@functionSymbols             #2866
-argMin@parseScientificNotation     #2866
-argMin@splitSymbols                #2866
-argMin@unordered                   #2866
 argMin.x                           #2866  accepted: LISTS-1.3, a number has no coordinates
 argMin.y                           #2866  accepted: LISTS-1.3, a number has no coordinates
 bestFitLine@parallelTo             #2866
@@ -129,16 +121,16 @@ chart.xMax                         #2866  parked: chart geometry, with the PreFi
 chart.xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
-clampFunction@extrema              #2866
-clampFunction@maxima               #2866
-clampFunction@minima               #2866
+clampFunction@extrema              #2866  accepted: the current core declares it and never gives it a value
+clampFunction@maxima               #2866  accepted: the current core declares it and never gives it a value
+clampFunction@minima               #2866  accepted: the current core declares it and never gives it a value
 clampFunction@numInputs            #2866
 clampFunction@numOutputs           #2866
 clampFunction@symbolic             #2866
-clampFunction@through              #2866
-clampFunction@throughSlopes        #2866
-clampFunction.latex                #2866
-clampFunction.text                 #2866
+clampFunction@through              #2866  accepted: the current core declares it and never gives it a value
+clampFunction@throughSlopes        #2866  accepted: the current core declares it and never gives it a value
+clampFunction.latex                #2866  accepted: the current core declares it and never gives it a value
+clampFunction.text                 #2866  accepted: the current core declares it and never gives it a value
 clampNumber@assumptions            #2866
 clampNumber.assumptions            #2866
 clampNumber@format                 #2866
@@ -179,13 +171,8 @@ controlVectors.padZeros            #2866
 controlVectors.unordered           #2866
 convertSetToList@assumptions       #2866
 convertSetToList.assumptions       #2866
-electronConfiguration@assumptions  #2866
-electronConfiguration.assumptions  #2866
-electronConfiguration@createIntervals #2866
-electronConfiguration@createVectors #2866
 electronConfiguration@expand       #2866
 electronConfiguration@simplify     #2866
-electronConfiguration@unordered    #2866
 evaluate@assumptions               #2866
 evaluate.assumptions               #2866
 evaluate@format                    #2866
@@ -200,9 +187,6 @@ ionicCompound@atomicNumber         #2866
 ionicCompound@charge               #2866
 ionicCompound@symbol               #2866
 legend@applyStyleToLabel           #2866
-matrix@createIntervals             #2866
-matrix@createVectors               #2866
-matrix@expand                      #2866
 matrix@format                      #2866
 matrix@unordered                   #2866
 matrix.x                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
@@ -241,22 +225,16 @@ series.x                           #2866
 slider@type                        #2866
 stickyGroup.label                  #2866
 stickyGroup@applyStyleToLabel      #2866
-subsetOfReals@assumptions          #2866
-subsetOfReals.assumptions          #2866
-subsetOfReals@createIntervals      #2866
-subsetOfReals@createVectors        #2866
-subsetOfReals@expand               #2866
-subsetOfReals@simplify             #2866
-wrapFunctionPeriodic@extrema       #2866
-wrapFunctionPeriodic@maxima        #2866
-wrapFunctionPeriodic@minima        #2866
+wrapFunctionPeriodic@extrema       #2866  accepted: the current core declares it and never gives it a value
+wrapFunctionPeriodic@maxima        #2866  accepted: the current core declares it and never gives it a value
+wrapFunctionPeriodic@minima        #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@numInputs     #2866
 wrapFunctionPeriodic@numOutputs    #2866
 wrapFunctionPeriodic@symbolic      #2866
-wrapFunctionPeriodic@through       #2866
-wrapFunctionPeriodic@throughSlopes #2866
-wrapFunctionPeriodic.latex         #2866
-wrapFunctionPeriodic.text          #2866
+wrapFunctionPeriodic@through       #2866  accepted: the current core declares it and never gives it a value
+wrapFunctionPeriodic@throughSlopes #2866  accepted: the current core declares it and never gives it a value
+wrapFunctionPeriodic.latex         #2866  accepted: the current core declares it and never gives it a value
+wrapFunctionPeriodic.text          #2866  accepted: the current core declares it and never gives it a value
 wrapNumberPeriodic@assumptions     #2866
 wrapNumberPeriodic.assumptions     #2866
 wrapNumberPeriodic@format          #2866
