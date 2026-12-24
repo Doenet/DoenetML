@@ -466,3 +466,26 @@ fn a_select_of_several_named_through_a_group_made_by_extend_shows_its_picks() {
     let parts: Vec<&str> = q.split('|').collect();
     assert_eq!(parts[2], parts[3], "{q}");
 }
+
+/// A repeat in a select's one option is the same in every pick: read
+/// through a pick it is that repeat, shown again, indexed, and a path
+/// goes on into its iterations (#3901).
+#[test]
+fn a_repeat_in_a_select_of_one_option_is_read_through_a_pick() {
+    let doc = load(
+        r#"<select name="o" numToSelect="2" withReplacement><option><repeat name="r" for="2 3" valueName="x"><number>$x^2</number></repeat></option></select><p name="a">$o[2].r</p><p name="b">$o[2].r[2]</p><select name="t" numToSelect="2" withReplacement><option><repeat name="r" for="2 3" valueName="x"><select numToSelect="2" name="s"><option><number name="p">$x^2</number></option><option><number name="p">$x^3</number></option></select></repeat></option></select><p name="c">$t[2].r[2].s[1].p $t[1].r[1].s[2].p</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert!(codes.is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "a"), "4, 9");
+    assert_eq!(text(&doc, "b"), "9");
+    let c = text(&doc, "c");
+    let (x, y) = c.split_once(' ').unwrap();
+    assert!(["9", "27"].contains(&x) && ["4", "8"].contains(&y), "{c}");
+}
