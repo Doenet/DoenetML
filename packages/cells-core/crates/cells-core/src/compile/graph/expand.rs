@@ -348,12 +348,14 @@ impl<'c> Stamp<'c> {
                 );
                 let target = self.or_missing(target);
                 if as_math && component_type == Role::MathValue.ty() {
+                    // A number that is no number, a segment's length over a
+                    // coordinate `a`, is its math (ADR 0139).
                     self.set(
                         s,
                         Def::op(
                             GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath {
                                 writes: false,
-                                symbolic: false,
+                                symbolic: true,
                             })),
                             vec![target],
                         ),
@@ -760,7 +762,7 @@ impl<'c> Stamp<'c> {
                 held.push((self.g.port(t, e, pi), (t, e), pi));
             }
         }
-        held.sort();
+        held.sort_unstable();
         // Whose a target is: that of the end of its aliases, as the build
         // resolves a reference straight to the port it names (#4557: a
         // `fixed` extend's alias through a reference node to its source's
