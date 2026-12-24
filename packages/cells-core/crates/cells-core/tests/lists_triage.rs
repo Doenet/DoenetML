@@ -167,15 +167,17 @@ fn a_plain_math_input_bound_to_a_list_is_bound_to_a_blank() {
 }
 
 /// A select of one (a `<selectFromSequence>` with no `numToSelect`) names
-/// one value: a plain math input bound to it is bound to that value, with
-/// no warning.
+/// one value: a plain math input bound to it is bound to that value. A
+/// value drawn is fixed, so the input warns that it can never write
+/// (#3178), and says nothing else.
 #[test]
 fn a_plain_math_input_bound_to_a_select_of_one_is_bound_to_it() {
     let doc = load(
         r#"<p><selectFromSequence name="b" from="6" to="6"/></p><mathInput name="mb"><label>b</label>$b</mathInput><p name="p">$mb</p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| &*d.code).collect();
+    assert_eq!(codes, ["cells-request-lands-nowhere"], "{:?}", doc.diagnostics());
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "6");
 }
 

@@ -2786,8 +2786,10 @@ impl<'a> PlanCtx<'_, 'a> {
             return false;
         }
         let toks = mt.tokens().to_vec();
-        // Nothing written is the blank, no number.
+        // Nothing written is the blank, no number, and so is a formula
+        // holding one (`2+()`): that shows its formula, not a number.
         !toks.is_empty()
+            && !crate::compile::ir::expr::holds_blank(&toks)
             && toks.iter().enumerate().all(|(i, t)| match t {
                 Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
                 Token::Ident(name) => {
