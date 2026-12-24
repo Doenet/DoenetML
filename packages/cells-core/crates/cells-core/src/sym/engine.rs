@@ -869,6 +869,47 @@ impl Engine {
         self.push(e)
     }
 
+    /// `h` with its entries as a matrix ([`Engine::as_matrix`]) those of
+    /// `d`, its shape kept; none for a `d` of another size.
+    pub fn with_matrix(&mut self, h: Handle, d: Handle) -> Option<Handle> {
+        if self.matrix_size(h) != self.matrix_size(d) {
+            return None;
+        }
+        let d = self.as_matrix(d);
+        let Expr::Matrix(m) = &self.exprs[d.index()] else {
+            return None;
+        };
+        let e = match &self.exprs[h.index()] {
+            Expr::Matrix(_) => return Some(d),
+            e => with_vector_entries(e, m.entries().to_vec())?,
+        };
+        Some(self.push(e))
+    }
+
+    /// `h` with its rows, or with `cols` its columns
+    /// ([`Engine::matrix_lines`]), those listed in `d`, each a matrix of
+    /// one row or column or a vector of as many entries; its shape kept,
+    /// none for another size.
+    pub fn with_matrix_lines(&mut self, h: Handle, d: Handle, cols: bool) -> Option<Handle> {
+        let (r, c) = self.matrix_size(h);
+        let (n, len) = if cols { (c, r) } else { (r, c) };
+        let lines = Self::list_items(&self.exprs[d.index()])?;
+        let lines: Vec<Vec<Expr>> = lines.iter().map(vector_entries).collect();
+        if lines.len() != n as usize || lines.iter().any(|l| l.len() != len as usize) {
+            return None;
+        }
+        let at = |i: u32, j: u32| {
+            let (line, k) = if cols { (j, i) } else { (i, j) };
+            lines.get(line as usize)?.get(k as usize).cloned()
+        };
+        let entries: Option<Vec<Expr>> = (0..r)
+            .flat_map(|i| (0..c).map(move |j| (i, j)))
+            .map(|(i, j)| at(i, j))
+            .collect();
+        let m = self.push(Expr::Matrix(me::Mat::new(r, c, entries?)?));
+        self.with_matrix(h, m)
+    }
+
     /// The list of `h`'s rows, read as [`Engine::as_matrix`] reads it,
     /// each a matrix of one row; with `cols`, of its columns, each a matrix
     /// of one column: a matrix's `rows` and `columns` (CORE-REQUESTS row

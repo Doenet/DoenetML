@@ -1640,6 +1640,42 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // A math read as a matrix (`$m.matrix`), or its rows or
+                // columns (#2987): the math with those entries, its shape
+                // kept, to its expression; dropped for another size, or a
+                // math lowered to a number.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::AsMatrix | SymKind::MatrixLines { .. }
+                    ) =>
+                {
+                    let kind = self.program.syms[s.index()].kind;
+                    let input = self.program.operands_at(start, 1)[0];
+                    let (h, d) = (
+                        self.value_after(input),
+                        desired[0].expect("the first output is asked: checked above"),
+                    );
+                    let written = (!h.is_nan() && !d.is_nan())
+                        .then(|| {
+                            let (h, d) = (Handle::from_value(h), Handle::from_value(d));
+                            let engine = &mut *self.sym.engine;
+                            match kind {
+                                SymKind::MatrixLines { cols } => {
+                                    engine.with_matrix_lines(h, d, cols)
+                                }
+                                _ => engine.with_matrix(h, d),
+                            }
+                        })
+                        .flatten();
+                    match written {
+                        Some(w) => {
+                            produced.write(input, w.to_value());
+                            true
+                        }
+                        None => false,
+                    }
+                }
                 // An entry inside a math handle (ADR 0041): the value
                 // with that entry replaced, its head kept, to what it
                 // reads; dropped for an index that names no entry.
