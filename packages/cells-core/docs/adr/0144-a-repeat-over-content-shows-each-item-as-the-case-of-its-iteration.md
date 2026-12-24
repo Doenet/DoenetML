@@ -54,6 +54,10 @@ type (CHOICES-1.5): the rule REPEATS-2.1 states for `$v.P`.
 
 ## Consequences
 
+- The item is in the tree beside what `$v` shows of it, so a walk that
+  counts components (section numbers, scores) skips it:
+  `Plans::is_iteration_item` and `AggregateTree::is_iteration_item`
+  (stream 21, 615afea36).
 - repeats.md "a paragraph and a group of paragraphs are content", "a
   group of components of different types, and a group holding a group,
   are each one item" and the record-set cases whose `$d` is read whole
