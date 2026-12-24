@@ -402,13 +402,16 @@ impl RequestEngine<'_> {
             );
             // A point asked to a number that lands on none, a coordinate
             // that isn't a number (`(a, 0)`) or a blank one, can't move: the
-            // whole object stays where it was (INTERACTION-1.4, #4062).
+            // whole object stays where it was (INTERACTION-1.4, #4062). So
+            // does one dragged whose coordinate, the author's or the
+            // reader's own, takes a number but isn't one now.
             let stuck = pts.iter().zip(realized.as_chunks::<2>().0).any(|(p, r)| {
                 !at_rest(self.cells, p)
-                    && p.values
-                        .iter()
-                        .zip(r)
-                        .any(|(v, r)| v.is_finite() && !r.is_finite())
+                    && p.cells.iter().zip(p.values).zip(r).any(|((c, v), r)| {
+                        v.is_finite()
+                            && (!r.is_finite()
+                                || top && self.cells.get(c.index()).is_some_and(|x| !x.is_finite()))
+                    })
             });
             if stuck {
                 self.inversion.dropped.push(origin);
@@ -1392,50 +1395,42 @@ impl RequestEngine<'_> {
                         let exact = self.exact.remove(&ins.out).is_some();
                         let desired = if as_written {
                             desired
-                        } else if !exact && engine.is_decimal_literal(desired) {
-                            let v = engine.evaluate(desired, None);
-                            engine.num(v)
                         } else {
                             // As the template's post would show it (`1/3`).
-                            engine.simplify(desired)
+                            let d = if exact {
+                                desired
+                            } else {
+                                engine.decimals(desired)
+                            };
+                            engine.simplify(d)
                         };
-                        // A tuple that matches only entry by entry writes
-                        // the entries that run backward; a leaf two
-                        // entries bind takes the first (INTERACTION-2.4).
-                        let binds = if as_written {
-                            engine.template_binds(template, desired).or_else(|| {
-                                let entries = engine.template_entry_binds(template, desired)?;
-                                let mut seen = HashSet::default();
-                                let binds: Vec<_> = entries
-                                    .into_iter()
-                                    .flatten()
-                                    .flatten()
-                                    .filter(|&(cell, _, _)| seen.insert(cell))
-                                    .collect();
-                                (!binds.is_empty()).then_some(binds)
-                            })
-                        } else {
-                            None
-                        };
-                        // A sum of another shape than the value asked: its
-                        // one term that is a leaf whose write lands takes
-                        // what makes the sum the value, the others kept
-                        // (INTERACTION-1.3, CORE-REQUESTS row 168).
-                        let solved = match binds {
-                            Some(_) => None,
-                            None => {
-                                let cells = self.cells;
-                                let value_of = |c: u32, _math: bool| {
-                                    cells.get(c as usize).copied().filter(|v| !v.is_nan())
-                                };
-                                engine.sum_term_values(template, desired, &value_of)
-                            }
-                        };
+                        let binds = as_written
+                            .then(|| engine.template_binds(template, desired))
+                            .flatten();
+                        // A value of another shape than the template: its
+                        // one leaf whose write lands takes what makes it the
+                        // value, the others kept, each entry of a tuple on
+                        // its own (INTERACTION-1.3, INTERACTION-2.4,
+                        // CORE-REQUESTS row 168).
                         let binds = binds.or_else(|| {
-                            solved?
+                            let lands: HashSet<u32> = self
+                                .sym
+                                .engine
+                                .template_leaves(template)
                                 .into_iter()
-                                .find(|&(cell, _, _)| self.lands(CellIdx::new(cell)))
-                                .map(|b| vec![b])
+                                .map(|(cell, _)| cell)
+                                .filter(|&cell| self.lands(CellIdx::new(cell)))
+                                .collect();
+                            let cells = self.cells;
+                            let solved = self.sym.engine.solve_template(
+                                template,
+                                desired,
+                                as_written,
+                                exact || !as_written,
+                                &|c| lands.contains(&c),
+                                &|c| cells.get(c as usize).copied().filter(|v| !v.is_nan()),
+                            );
+                            (!solved.is_empty()).then_some(solved)
                         });
                         let engine = &mut *self.sym.engine;
                         match binds {
@@ -1602,6 +1597,30 @@ impl RequestEngine<'_> {
                         }
                         None => false,
                     }
+                }
+                // A boolean's word (a text input bound to a `<boolean>`,
+                // #3552): the word written, in any case, to its value; any
+                // other text is refused (#3543).
+                Op::Sym(_, _, s, start)
+                    if matches!(self.program.syms[s.index()].kind, SymKind::BooleanWord) =>
+                {
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let text = self.sym.texts.as_ref().and_then(|t| t.get(d));
+                    let value = text.and_then(|t| {
+                        let t = t.trim();
+                        if t.eq_ignore_ascii_case("true") {
+                            Some(1.0)
+                        } else if t.eq_ignore_ascii_case("false") {
+                            Some(0.0)
+                        } else {
+                            None
+                        }
+                    });
+                    if let Some(v) = value {
+                        produced.write(input, v);
+                    }
+                    value.is_some()
                 }
                 // A number's text (a text input bound to a `<number>`,
                 // #3613): the text written, read as a number's content is

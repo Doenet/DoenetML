@@ -87,6 +87,51 @@ fn a_collect_in_a_math_is_a_blank_outside_brackets_and_its_items_in_them() {
     assert_eq!(codes, ["doenet-w0203"]);
 }
 
+/// A repeat, or a select of several, outside brackets in a math or a number
+/// is a list there: a blank, with a warning at the reference (LISTS-1.7,
+/// #3015). In brackets it is its items, and a function takes them.
+#[test]
+fn a_repeat_or_a_select_of_several_outside_brackets_is_a_blank() {
+    for list in [
+        r#"<repeat name="l" for="1 2" valueName="v"><number>$v</number></repeat>"#,
+        r#"<select name="l" numToSelect="2"><option><math>1</math></option><option><math>1</math></option></select>"#,
+    ] {
+        for (math, shown) in [
+            ("<math>$l</math>", "＿"),
+            ("<math>$l + 1</math>", "＿ + 1"),
+            ("<math>2$l</math>", "2 ＿"),
+            ("<number>$l</number>", "＿"),
+            ("<number>$l + 1</number>", "＿"),
+            ("<integer>2$l</integer>", "＿"),
+        ] {
+            let (text, codes) = self::shown(&format!(r#"{list}<p name="p">{math}</p>"#));
+            assert_eq!(text, shown, "{list} {math}");
+            assert_eq!(codes, ["doenet-w0203"], "{list} {math}");
+        }
+        let (text, codes) = self::shown(&format!(
+            r#"{list}<p name="p"><math>($l)</math> <math simplify>max($l)</math></p>"#
+        ));
+        assert!(codes.is_empty(), "{list} {codes:?}");
+        assert!(text.starts_with("(1, "), "{list} {text}");
+    }
+}
+
+/// A select of one pick is its component in a number, and one whose count
+/// is a reference is a list, whatever it counts.
+#[test]
+fn a_select_of_one_is_its_value_in_a_number_and_one_of_an_unknown_count_a_list() {
+    let (text, codes) = shown(
+        r#"<select name="s"><option><number>4</number></option></select><p name="p"><number>$s</number> <number>$s + 1</number></p>"#,
+    );
+    assert_eq!(text, "4 5");
+    assert!(codes.is_empty(), "{codes:?}");
+    let (text, codes) = shown(
+        r#"<number name="k">2</number><select name="s" numToSelect="$k"><option><number>4</number></option><option><number>4</number></option></select><p name="p"><number>$s</number> <number>$s + 1</number></p>"#,
+    );
+    assert_eq!(text, "＿ ＿");
+    assert_eq!(codes, ["doenet-i0023", "doenet-w0203", "doenet-w0203"]);
+}
+
 /// What `p` shows of `body`, beside a sequence `l` of `$n` items, `s` of
 /// one, `z` of none, an empty list `e` and a list `k` of two, and the codes
 /// of its diagnostics.

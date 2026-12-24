@@ -5068,6 +5068,13 @@ steps:
           shows: "[false] v 2 2 [⟦e0093⟧]"
           diagnostics:
               - { level: error, marks: $m.value, code: doenet-e0093 }
+expectedFailures:
+    cells:
+        ref: "#4796"
+        reason: "a property after a group holding one component is that component's (LISTS-2.4), so $m.value shows 2, with no error; the case expects an error"
+        fails:
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$m.value"'
 ```
 
 ```yaml case
@@ -5416,13 +5423,6 @@ expectedFailures:
             - 'after step 2 (load): shows'
             - 'after step 2 (load): no error at "$cc.x[1]"'
             - "after step 2 (load): unexpected error doenet-e0094 at \"<text name=\\\"t\\\" extend=\\\"$cc.x[1]\\\"/>\": `$cc.x[1]` can't be used: `x` holds `<math>` items in one case of `cc` and `<text>` items in another, so the type of its items would change with what is shown. Use the same type, or different names."
-    cells:
-        ref: "#3894, #4594"
-        reason: "an index after the name on a tag is refused (cells-banned at the tag), and a tag made from a reference in error is the box alone"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.x[1]"'
-            - "after the load: unexpected error cells-banned at \"<math name=\\\"m\\\" extend=\\\"$cc.x[1]\\\"/>\": not allowed: '$cc.x': an index after an interface name"
 ```
 
 ```yaml case
@@ -7003,8 +7003,8 @@ expectedFailures:
             - 'after step 3 (load): no error at "$cc[1]" quoting ["$cc[1]"]'
             - 'after step 3 (load): unexpected warning doenet-w0100 at "<point extend=\"$cc[1]\"/>"'
     cells:
-        ref: "#4594"
-        reason: "a point made from a reference that is an error shows one blank before its error box, not a blank for each coordinate"
+        ref: "#4799"
+        reason: "a point made from a reference in error shows one blank, as VALUES-1.2 says, not a blank for each coordinate"
         fails:
             - 'after step 3 (load): shows'
 ```

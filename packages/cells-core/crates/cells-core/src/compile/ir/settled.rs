@@ -100,6 +100,20 @@ impl Clones {
     }
 }
 
+/// A property read after a choice that each branch's one component gives in
+/// its own way, or that some lack (LISTS-2.4, #4514). Each branch has an
+/// element made for it, which extends the property of the branch's
+/// component, or nothing where that component lacks it. They carry one
+/// name, a `.` before the property's, which no author can write, so a
+/// reference reads them as an interface name the branches declare.
+pub(in crate::compile) struct BranchProp {
+    /// The name the elements carry.
+    pub(in crate::compile) id: NameId,
+    /// Whether some branch's component lacks the property: a warning at
+    /// each reference that reads it.
+    pub(in crate::compile) lacked: bool,
+}
+
 /// What outlining settles that the stages after it read and never change,
 /// beside what it settles of each element in the templates.
 /// A reference in a `<when>` where it is read: its template, the scope
@@ -118,6 +132,12 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) choices: Vec<ChoiceDef>,
     /// The name table.
     pub(in crate::compile) names: NameTable,
+    /// By (choice, property), a property references read after the choice
+    /// whose branches' components are of different types (`$cc.x`, #4514).
+    pub(in crate::compile) branch_props: HashMap<(ChoiceId, Box<str>), BranchProp>,
+    /// The elements made for them, each planned as one written with
+    /// `extend` is.
+    pub(in crate::compile) branch_prop_elems: HashSet<(TemplateId, ElemId)>,
     /// Whether every answer's children are outlined, the responses it
     /// records among them: before, a reference to an answer's one
     /// response can't yet tell whether it is the answer's own.

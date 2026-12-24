@@ -229,17 +229,38 @@ impl<'c> Builder<'c> {
                     inputs.extend([pair.0, pair.1]);
                 }
                 let s = self.slot(c, pi);
-                let source = if inputs.len() > u8::MAX as usize {
+                let (kind, unit) = if products {
+                    let per = crate::limits::byte(per);
+                    (SymKind::ListOfProducts { per }, 2 * usize::from(per).max(1))
+                } else {
+                    (SymKind::ListOfMath, 2)
+                };
+                // More items than one instruction reads: lists of them,
+                // joined.
+                let most = u8::MAX as usize;
+                let chunk = most / unit * unit;
+                let source = if inputs.len() <= most {
+                    self.op_source(OpSpec::Sym(kind), &inputs)
+                } else if chunk == 0 || inputs.len() > 64 * chunk {
                     BuiltSource::Const(f64::NAN)
                 } else {
-                    let kind = if products {
-                        SymKind::ListOfProducts {
-                            per: crate::limits::byte(per),
-                        }
-                    } else {
-                        SymKind::ListOfMath
+                    let lists: Vec<SlotId> = inputs
+                        .chunks(chunk)
+                        .map(|some| {
+                            let list = self.op_slot(OpSpec::Sym(kind), some, inst.scope);
+                            self.derived.insert(list, crate::program::ValueType::Math);
+                            self.typed_slots
+                                .push((list, crate::program::ValueType::Math));
+                            list
+                        })
+                        .collect();
+                    let join = SymKind::ListJoin {
+                        n: crate::limits::byte(lists.len()),
+                        lists: u64::MAX,
+                        kinds: 0,
+                        writes: false,
                     };
-                    self.op_source(OpSpec::Sym(kind), &inputs)
+                    self.op_source(OpSpec::Sym(join), &lists)
                 };
                 let op = if products {
                     AggOp::Products
@@ -375,6 +396,7 @@ impl<'c> Builder<'c> {
             );
             self.copy_into(copy, c);
             self.collect_style(copy, c, comp, inst);
+            self.collect_flags(copy, c, comp, inst);
             self.copy_children(copy, c, inst.scope);
             copies.push(copy);
         }
@@ -419,6 +441,40 @@ impl<'c> Builder<'c> {
         };
         let s = self.slot(copy, pi);
         self.set_source(s, BuiltSource::Alias(around));
+    }
+
+    /// The collect's flags on its copy `copy` of `of`, where `of` writes
+    /// none ([`Plans::collect_flags`], as the template graph asks): each is
+    /// set while its source's or the collect's is, and holds the copy.
+    fn collect_flags(&mut self, copy: CompIdx, of: CompIdx, collect: CompIdx, inst: Instance) {
+        let i = self.comp_instance[of.index()];
+        if i.is_none() {
+            return;
+        }
+        let source = self.instances[i.index()];
+        for flag in self.compiled.plans.collect_flags(
+            self.compiled.dast,
+            (source.template, source.elem),
+            (inst.template, inst.elem),
+        ) {
+            let s = self.slot(copy, flag.port);
+            let set = match flag.of {
+                None => BuiltSource::Const(1.0),
+                Some(at) => {
+                    let (Some(own), Some(around)) = (
+                        self.slot_or_const(of, flag.port),
+                        self.slot_or_const(collect, at),
+                    ) else {
+                        continue;
+                    };
+                    self.op_source(OpSpec::Max, &[own, around])
+                }
+            };
+            self.set_source(s, set);
+            if let Some(spares) = flag.spares {
+                self.entry_flags.push((copy, s, spares));
+            }
+        }
     }
 
     /// Give `copy`, a bare copy of collect `collect`, copies of what the

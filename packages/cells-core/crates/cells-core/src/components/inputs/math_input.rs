@@ -421,6 +421,43 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         wiring.set_planned([(at.prefill, source)]);
         return Ok(wiring);
     }
+    // A prefill written as math with references in it (`$m+x`): that math,
+    // read with the input's options and followed the same way, never
+    // written through (#3649).
+    if attrs.bindValueTo.is_none()
+        && blank
+        && let Some(prefill) = &attrs.prefill
+        && prefill.references > 0
+        && matches!(prefill.value, ChildValue::Math)
+    {
+        let latex = attrs
+            .format
+            .as_deref()
+            .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"));
+        let nodes = prefill.nodes.to_vec();
+        let id = ctx.math_read_with(&nodes, reading(&attrs, latex))?;
+        let source: Wire = if ctx.expr_is_numeric(id) {
+            // Of numbers alone, its number as math; the formula where a
+            // value it reads is symbolic.
+            let value = ctx.plan_expr(id);
+            let value = wiring.hidden(value);
+            let number = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::NumberAsMath {
+                    writes: false,
+                    symbolic: false,
+                }),
+                vec![value],
+            ));
+            let expr = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+            Source::computed(OpSpec::NanTo, vec![expr, number]).into()
+        } else {
+            Source::Flow(Flow::MathHandle(id, Post::None)).into()
+        };
+        let expr = following(&mut wiring);
+        planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
+        wiring.set_planned([(at.prefill, source)]);
+        return Ok(wiring);
+    }
     // Bound to a point (or a vector's tail, head or displacement), a
     // value of two cells: the tuple of them, inside math (ADR 0089), its
     // expression; typing a tuple writes each coordinate.

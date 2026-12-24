@@ -677,8 +677,12 @@ impl<'s, 'a> Types<'s, 'a> {
                     if declared.and_then(|p| p.held_as_text()) == Some(true) {
                         return Ok(PortType::Text);
                     }
-                    // Not a list's point, whose coordinates are numbers.
+                    // Not a list's point, whose coordinates are numbers;
+                    // nor what a reference that names nothing gives, only
+                    // ever the missing value, which joins with a number as
+                    // well as with a math.
                     if !points
+                        && !self.seal.ar.refs[p.index()].names_nothing()
                         && matches!(declared, Some(crate::components::PropType::Is(_)))
                         && declared.and_then(crate::components::PropType::value_kind)
                             == Some(crate::compile::api::ValueKind::Math)

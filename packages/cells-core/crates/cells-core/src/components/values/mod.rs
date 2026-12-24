@@ -236,6 +236,14 @@ pub(crate) fn plan_list(
     plan_list_as(ctx, pieces, max, false)
 }
 
+/// The error of a collection of a live count before other items of a list.
+fn collection_not_last() -> crate::error::Error {
+    crate::error::Error::Unsupported(
+        "a <repeat>, <collect> or <sequence> whose count a value gives beside other items of a typed <list>, but not last or not alone: write one, last"
+            .into(),
+    )
+}
+
 /// [`plan_list`], a math list's pieces of text and math text with their
 /// pairs made intervals when `intervals` (an `<intervalList>`'s, ADR 0041
 /// decision 8).
@@ -247,9 +255,12 @@ pub(crate) fn plan_list_as(
 ) -> crate::error::Result<(ElemWiring, usize)> {
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
-    // Read whatever its entries are, as an operator's are: a list of
-    // numbers takes them, and they change nothing in it.
-    ctx.list_read_opts();
+    // How a list of maths reads its text, read even where none of its
+    // entries is text. A list of another type doesn't take these settings:
+    // unread there, each is an error at it (LISTS-2.8).
+    if kind == EntryKind::Math {
+        ctx.list_read_opts();
+    }
     // A list whose whole content is a point's coordinates as a list
     // (`<list>$P.xs</list>`, #2989) is that one value, which a write to
     // the list passes to the point whole.
@@ -285,13 +296,20 @@ pub(crate) fn plan_list_as(
         }
         // Its live entries first: one such collection, written last.
         if !trailing {
-            return Err(crate::error::Error::Unsupported(
-                "a <repeat>, <collect> or <sequence> whose count a value gives beside other items of a typed <list>, but not last or not alone: write one, last"
-                    .into(),
-            ));
+            return Err(collection_not_last());
         }
         (entries, counts)
     } else {
+        // A repeat or a collect before other items, in a list of numbers:
+        // as one number it would be no value at all.
+        if kind == EntryKind::Number
+            && entries.len() > 1
+            && entries
+                .iter()
+                .any(|entry| matches!(entry, ListEntry::Ref(p) if ctx.items_count(*p).is_some()))
+        {
+            return Err(collection_not_last());
+        }
         (entries, Vec::new())
     };
     // A capped list of no collection, a module's list attribute (ADR 0117,

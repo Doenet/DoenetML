@@ -1,6 +1,7 @@
+a list of one where a number, an index or an attribute reads one value: cells 23 · essential 0 · constant 21 · instrs 2 · components 13
 a conditional in a number is the case it shows: cells 43 · essential 7 · constant 17 · instrs 19 · components 13
 a number reading a text that is no number is NaN, a blank one blank: cells 24 · essential 6 · constant 13 · instrs 5 · components 7
-powers and products of i that are real are their number: cells 40 · essential 7 · constant 27 · instrs 6 · components 15
+powers and products of i that are real are their number: cells 42 · essential 7 · constant 29 · instrs 6 · components 15
 a display setting written as math text is read as math (ATTRIBUTES-1.1): cells 8 · essential 0 · constant 8 · instrs 0 · components 2
 its content is math text, evaluated: cells 16 · essential 1 · constant 10 · instrs 5 · components 6
 a function of a literal is its value: cells 15 · essential 0 · constant 15 · instrs 0 · components 14
@@ -21,4 +22,4 @@ a point in its math is refused: cells 13 · essential 2 · constant 11 · instrs
 valueOnBlank: cells 31 · essential 7 · constant 15 · instrs 9 · components 7
 a number of a coordinate or a radius that holds a list's math entry is its value: cells 35 · essential 11 · constant 17 · instrs 7 · components 11
 a numeric attribute that is a math list's entry is its number: cells 48 · essential 8 · constant 29 · instrs 8 · components 14
-a true or false written in it is a number only with convertBoolean: cells 8 · essential 0 · constant 8 · instrs 0 · components 6
+a true or false written in it is a number only with convertBoolean: cells 12 · essential 0 · constant 12 · instrs 0 · components 6

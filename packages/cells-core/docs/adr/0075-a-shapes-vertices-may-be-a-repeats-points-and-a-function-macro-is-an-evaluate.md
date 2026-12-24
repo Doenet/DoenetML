@@ -160,6 +160,7 @@ shape over what the collect gathers, by this machinery. A collect whose
 count the DoenetML fixes is read as each of its points (`$c[1] $c[2] …`),
 wherever points are listed. A shape over points names its vertices by index
 (`$p.vertices[2]`); read whole they are still an error. A `<bestFitLine>`
-over a collect whose count changes reads up to 32 points, and is blank with
-more. Such a collect among other points, or in another shape, is refused.
+over a collect whose count changes reads the list of what it gathers
+(`SymKind::FitPoints`), however many, with any other points beside it. Such
+a collect among a polygon's other points, or in another shape, is refused.
 Tested by `tests/collect_points.rs`.

@@ -296,6 +296,26 @@ fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
     Some(ctx.type_mix(Some(p), &message))
 }
 
+/// The text of reference `p` as what holds it shows it (a choice's text):
+/// a list's without its hidden entries, which its value, what a `<text>`
+/// of it reads, keeps (LISTS-1.5, #4278).
+pub(crate) fn shown_text_of(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+) -> Source {
+    if ctx.ref_prop_name(p).is_none()
+        && let Some(entries) = ctx.reference_entries(p)
+        && let Some(hides) = ctx.child_hides(p, entries.len())
+    {
+        let kind = entries.first().and_then(|e| ctx.entry_kind(e));
+        if let Some(source) = hiding_by(ctx, wiring, p, &entries, kind, hides) {
+            return source;
+        }
+    }
+    text_of(ctx, wiring, p)
+}
+
 /// The text of reference `p` among other content: a static sequence's
 /// entries joined, a value its text ([`shown`]), a text itself.
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
@@ -454,11 +474,23 @@ fn hiding(
     entries: &[ListEntry],
     kind: Option<ValueKind>,
 ) -> Option<Source> {
+    let hides = ctx.entry_hides(p, entries.len())?;
+    hiding_by(ctx, wiring, p, entries, kind, hides)
+}
+
+/// [`hiding`], each entry's hide given.
+fn hiding_by(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+    entries: &[ListEntry],
+    kind: Option<ValueKind>,
+    hides: Vec<RefId>,
+) -> Option<Source> {
     // A point's entry is two cells, which the hide sequence follows.
     if kind == Some(ValueKind::Point) {
         return None;
     }
-    let hides = ctx.entry_hides(p, entries.len())?;
     if hides.len() != entries.len() || entries.len() > usize::from(u8::MAX) {
         return None;
     }
