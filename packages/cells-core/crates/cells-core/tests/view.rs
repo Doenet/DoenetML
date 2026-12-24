@@ -5328,6 +5328,23 @@ fn a_chart_sends_its_values_and_the_attributes_its_prefigure_drawing_reads() {
     assert!(!d.contains_key("legend"));
 }
 
+/// A series sends its `x` as the numbers written, and none where none is
+/// written: an empty `x` is still an `x` (the current core's, null when
+/// absent).
+#[test]
+fn a_charts_series_sends_its_x_as_written() {
+    let doc = load(
+        r#"<chart name="c" type="scatter" decorative><series x="1 2.5, 4">4 9 2</series><series>1 2</series><series x="">3</series></chart>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &view, &doc, "c"));
+    let series = p["series"].as_array().unwrap();
+    assert_eq!(series[0]["x"], serde_json::json!([1.0, 2.5, 4.0]));
+    assert!(series[1].get("x").is_none());
+    assert_eq!(series[2]["x"], serde_json::json!([]));
+}
+
 /// A chart's `<shortDescription>` child is its short description, as a
 /// graph's: the chart's list holds no element child, so it is found as a
 /// component whose parent the chart is.

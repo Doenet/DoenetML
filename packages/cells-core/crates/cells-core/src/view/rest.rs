@@ -980,7 +980,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             Some(&l) => super::inputs::label_value(r, l),
                             None => String::new(),
                         };
-                        Value::Object(serde_json::Map::from_iter(props([
+                        let mut one = serde_json::Map::from_iter(props([
                             (
                                 "labelHasLatex",
                                 super::inputs::label_has_latex(&label).into(),
@@ -989,7 +989,20 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             ("values", values.into()),
                             ("styleNumber", n.into()),
                             ("selectedStyle", Value::Object(style)),
-                        ])))
+                        ]));
+                        // Its `x`, the numbers written, where written: none
+                        // is no `x`, which an empty one is not (the current
+                        // core's `x`, null when absent). A reference in it is
+                        // refused at compile.
+                        if let Some(text) = r.doc.attr_through(k, "x") {
+                            let x: Vec<Value> = text
+                                .split(|ch: char| ch.is_whitespace() || ch == ',')
+                                .filter(|t| !t.is_empty())
+                                .map(|t| num(t.parse::<f64>().unwrap_or(f64::NAN)))
+                                .collect();
+                            one.insert("x".into(), x.into());
+                        }
+                        Value::Object(one)
                     })
                     .collect();
                 if !series.is_empty() {
