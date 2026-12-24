@@ -7207,11 +7207,10 @@ expect:
         - { level: warning, marks: $s, code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#3847, #4768"
-        reason: "a collect has no value, so it is no list and gives no warning; a sequence in LaTeX braces is read as one value, a blank with a warning"
+        ref: "#4768"
+        reason: "a sequence in LaTeX braces is read as one value, a blank with a warning, not a set of its item"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$c"'
             - 'after the load: unexpected warning doenet-w0203 at "$s"'
 ```
 
