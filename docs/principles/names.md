@@ -2576,13 +2576,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "a repeat over a section is refused"
-        fails:
-            - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$a\" valueName=\"v\">'
 ```
 
 ```yaml case
