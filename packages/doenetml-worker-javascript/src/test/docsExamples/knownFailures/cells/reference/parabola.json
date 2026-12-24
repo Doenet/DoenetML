@@ -1,6 +1,1 @@
-{
-    "reference/parabola.mdx#438971eaee": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'flipFunction' is not supported on <parabola> in this core: nothing reads it, so the tag is made without it"
-    }
-}
+{}

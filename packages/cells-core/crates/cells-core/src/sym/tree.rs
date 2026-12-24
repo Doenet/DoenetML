@@ -157,15 +157,26 @@ impl<L: Copy> Tree<L> {
             // entries there (LISTS-1.7): `($l, 7)` is `(1, 2, 7)`.
             Tree::Shape(head, ts) => {
                 let mut entries = Vec::with_capacity(ts.len());
+                let mut spliced = false;
                 for t in ts {
                     match (t, t.try_expand_leaves(f)?) {
                         (Tree::Cell { .. }, Tree::Shape(Shape::List, items))
                             if *head != Shape::List =>
                         {
+                            spliced = true;
                             entries.extend(items)
                         }
                         (_, entry) => entries.push(entry),
                     }
+                }
+                // Brackets that took a list's items are what the text
+                // written out with them reads: a tuple, an array or a vector
+                // of one entry that entry, of none an empty list, which the
+                // build reads as the blank (#4315).
+                if spliced && !matches!(*head, Shape::Set | Shape::List) && entries.len() <= 1 {
+                    return Ok(entries
+                        .pop()
+                        .unwrap_or(Tree::Shape(Shape::List, Vec::new())));
                 }
                 Tree::Shape(*head, entries)
             }
