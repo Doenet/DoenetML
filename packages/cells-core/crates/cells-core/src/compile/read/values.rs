@@ -158,6 +158,17 @@ impl<'a> SourceReader<'a> {
             return !self.draws_one(ar, t, p);
         }
         let plan = &ar.refs[p.index()];
+        // A `<list>` settled as the items it holds (one of a repeat).
+        if plan.prop.is_none()
+            && plan.entries.is_empty()
+            && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+                self.outlined(rt).elems[re.index()]
+                    .component_type
+                    .plays(Role::ItemList)
+            })
+        {
+            return true;
+        }
         // A point's or a vector's `xs`, its coordinates: several values,
         // unless the DoenetML fixes it one (#2989, LISTS-1.7).
         if let Some(rp) = plan.prop

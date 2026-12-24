@@ -110,17 +110,48 @@ fn a_typed_list_holding_a_repeat_holds_its_values() {
     assert_eq!(text("pn"), "1, 2, 3");
 }
 
-/// A repeat written in a math is the list of its items (#3163 D); one
-/// beside other items of a typed list is as many entries as it makes
-/// (#3847).
+/// Several values written in a math outside brackets are a type mismatch, a
+/// blank with a warning at them (LISTS-1.7): a repeat, whatever its count, a
+/// `<list>` of one, a select of several. A reference to such a list likewise.
 #[test]
-fn a_repeat_in_a_math_and_beside_items_of_a_typed_list() {
+fn a_repeat_or_a_list_of_one_in_a_math_is_the_blank() {
+    let two = r#"<select numToSelect="2"><option><math>1</math></option><option><math>1</math></option></select>"#;
+    for (written, shown) in [
+        (r#"<repeat for="2 3" valueName="v">$v</repeat>"#, "\u{ff3f}"),
+        (r#"<repeat for="2" valueName="v">$v</repeat>"#, "\u{ff3f}"),
+        (
+            r#"3<repeat for="2 3" valueName="v">$v</repeat>"#,
+            "3 \u{ff3f}",
+        ),
+        (
+            r#"<list><repeat for="2 3" valueName="v">$v</repeat></list>"#,
+            "\u{ff3f}",
+        ),
+        ("$l + 1", "\u{ff3f} + 1"),
+        (two, "\u{ff3f}"),
+    ] {
+        let doc = load(&format!(
+            r#"<list name="l"><repeat for="1 2" valueName="v">$v</repeat></list><math name="m">{written}</math>"#
+        ))
+        .unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["doenet-w0203"], "{written}");
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("m").unwrap()),
+            shown,
+            "{written}"
+        );
+    }
+}
+
+/// A repeat beside other items of a typed list is as many entries as it
+/// makes (#3847).
+#[test]
+fn a_repeat_beside_items_of_a_typed_list() {
     let doc = cells_core::testing::test_utils::load_unpruned(
-        r#"<math name="m"><repeat for="2 3" valueName="v">$v</repeat></math>
-        <list name="l" type="number"><repeat for="1 2" valueName="v"><number>$v</number></repeat> 5</list>"#,
+        r#"<list name="l" type="number"><repeat for="1 2" valueName="v"><number>$v</number></repeat> 5</list>"#,
     )
     .unwrap();
-    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "2, 3");
     assert_eq!(doc.rendered_text(doc.resolve_path("l").unwrap()), "1, 2, 5");
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
 }
