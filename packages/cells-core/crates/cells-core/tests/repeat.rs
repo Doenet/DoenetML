@@ -687,3 +687,132 @@ fn a_repeat_over_a_collect_of_circles_or_polygons_has_one_item_each() {
         assert_eq!(shown(&doc, "p"), "2.35, 3.46", "{src}");
     }
 }
+
+/// A repeat over content (a paragraph, a group of several components)
+/// shows each item where `$v` is written, and `$v.P` is the `P` of the
+/// item of the iteration (REPEATS-2.1, ADR 0144).
+#[test]
+fn a_repeat_over_content_shows_each_item_and_names_in_it() {
+    let doc = load(
+        r#"<setup><p name="a">one</p><group name="g"><p>two</p><p>three</p></group></setup><repeat name="r" for="$a $g" valueName="v"><div>$v</div></repeat>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("r").unwrap()),
+        "onetwothree"
+    );
+    let doc = load(
+        r#"<setup><group name="g1"><math name="P">1</math><text>a</text></group><group name="g2"><math name="P">2</math><text>b</text></group></setup><p name="x"><repeat for="$g1 $g2" valueName="d">[$d.P]</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("x").unwrap()),
+        "[1], [2]"
+    );
+}
+
+/// An extend of an iteration holding one `$ref` is a copy of what the
+/// reference names, typed as it is, here a math a conditional's branches
+/// declare, following the case shown (#3811; NAMES' case).
+#[test]
+fn an_extend_of_an_iteration_holding_a_reference_is_what_it_names() {
+    let mut doc = load(
+        r#"<booleanInput name="bi"/>
+           <conditionalContent name="cc"><case condition="$bi"><math name="x">(1,2,3)</math></case><else><math name="x">(4,5)</math></else></conditionalContent>
+           <math name="m">(6,7)</math>
+           <repeat name="r" for="1" valueName="v">$cc.x</repeat>
+           <repeat name="s" for="1" valueName="v">$m</repeat>
+           <math name="e" extend="$r[1]"/><math name="f" extend="$s[1]"/>
+           <p name="p">$e $e[2] $f</p>"#,
+    )
+    .unwrap();
+    let shows = |doc: &Document| doc.resolve_path("p").map(|c| doc.rendered_text(c));
+    assert_eq!(shows(&doc).as_deref(), Some("(4, 5) 5 (6, 7)"));
+    let bi = doc.resolve_path("bi").unwrap();
+    let value = doc.prop_cells(bi, "value").unwrap()[0];
+    doc.request(&[Request {
+        cell: value,
+        value: 1.0,
+    }]);
+    assert_eq!(shows(&doc).as_deref(), Some("(1, 2, 3) 2 (6, 7)"));
+}
+
+/// An index past what an iteration holds, and an index after a group
+/// made from an iteration of several, are errors that say how many
+/// components it holds (DIAGNOSTICS-2.7, #3811).
+#[test]
+fn an_index_past_an_iteration_or_into_a_group_of_it_says_what_it_holds() {
+    let doc = load(
+        r#"<repeat name="r" for="a b" valueName="v"><text>$v</text><text>!</text></repeat>
+           <group name="g" extend="$r[1]"/>
+           <p name="p">[$r[1][3]] [$g[2]]</p>"#,
+    )
+    .unwrap();
+    let said = |at: &str| {
+        doc.diagnostics()
+            .iter()
+            .find(|d| d.code == "cells-not-indexable" && d.message.contains(at))
+            .unwrap_or_else(|| panic!("{at}: {:?}", doc.diagnostics()))
+            .message
+            .clone()
+    };
+    assert!(said("$r[1][3]").contains("2 components"));
+    assert!(said("$g[2]").contains("2 components"));
+}
+
+#[test]
+fn a_written_type_types_every_item_of_a_repeat_converting_as_a_list_does() {
+    // repeat.type, REPEATS-2.1, LISTS-2.8 (#3826): over a literal list
+    // with references and over a list of values, a `type` reads each
+    // item as its type, with no error; a boolean beside another type, and
+    // a math's entry as a text, are refused at the repeat, never read as
+    // another value.
+    let doc = load(
+        r#"<setup><text name="t">5</text><number name="n">3</number>
+        <list name="ml" type="math">1/4 3</list><list name="tl" type="text">a b</list>
+        <math name="m">(1/2, 3)</math></setup>
+        <p name="a"><repeat type="number" for="1 $t" valueName="v"><number>$v+1</number></repeat></p>
+        <p name="b"><repeat for="2 $n" type="text" valueName="v">[$v]</repeat></p>
+        <p name="c"><repeat for="$ml" type="number" valueName="v">$v</repeat></p>
+        <p name="d"><repeat for="$tl" type="math" valueName="v"><math>2$v</math></repeat></p>
+        <p name="e"><repeat for="$m" type="number" valueName="v">[$v]</repeat></p>"#,
+    )
+    .unwrap();
+    let text = |n| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(text("a"), "2, 6");
+    assert_eq!(text("b"), "[2], [3]");
+    assert_eq!(text("c"), "0.25, 3");
+    assert_eq!(text("d"), "2 a, 2 b");
+    assert_eq!(text("e"), "[0.5], [3]");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let refused =
+        load(r#"<setup><list name="nl" type="number">1 2</list></setup><p name="p"><repeat for="$nl" type="boolean" valueName="v">$v</repeat></p>"#)
+            .unwrap();
+    assert!(
+        refused
+            .diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported" && d.message.contains("type=\"boolean\""))
+    );
+    let refused = load(
+        r#"<setup><math name="m">(1/2, x)</math></setup><p name="p"><repeat for="$m" type="text" valueName="v">[$v]</repeat></p>"#,
+    )
+    .unwrap();
+    assert!(
+        refused
+            .diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported" && d.message.contains("entries of a math"))
+    );
+    assert_eq!(
+        refused.rendered_text(refused.resolve_path("p").unwrap()),
+        "[], []"
+    );
+}

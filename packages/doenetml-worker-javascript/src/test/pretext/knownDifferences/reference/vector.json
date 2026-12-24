@@ -9,13 +9,17 @@
         "first": "<p>"
     },
     "reference/vector.mdx#4955ff319b": {
-        "first": "<vector>"
+        "first": "<p>"
     },
     "reference/vector.mdx#6229994fe1": {
         "first": "<p>"
     },
     "reference/vector.mdx#98ba1e89ec": {
         "first": "<p>"
+    },
+    "reference/vector.mdx#a1435fd05c": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/vector.mdx:372): xml: text or order"
     },
     "reference/vector.mdx#c943088f22": {
         "first": "<p>"

@@ -27,12 +27,7 @@
 *.doenetML                         #4057  deferred
 
 # Every public property and attribute of the shared tags: a name no tag has,
-*@addControls                      #2866
 *@angleThreshold                   #2866
-*@controlOrder                     #2866
-*@controlsPosition                 #2866
-*@derivVariable                    #2866
-*@derivVariables                   #2866
 *@displayValues                    #2866
 *@dz                               #2866
 *@extrapolateBackward              #2866
@@ -55,14 +50,12 @@
 *@zThreshold                       #2866
 *.absoluteMeasurements             #2866
 *.allIterates                      #2866
-*.allowDilation                    #2866
 *.alwaysVisible                    #2866
 *.anchor                           #2866
 *.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
 *.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
 *.buffer                           #2866
 *.colorCorrectness                 #2866
-*.columns                          #2866
 *.conditionSatisfied               #2866
 *.controlPoints                    #2866
 *.controlVectors                   #2866
@@ -79,19 +72,16 @@
 *.fs                               #2866
 *.gapWidth                         #2866
 *.hasAuthorAnnotations             #2866
-*.includeGridlines                 #2866
 *.items                            #2866
 *.margins                          #2866
 *.maxNumber                        #2866
 *.numComponents                    #2866
-*.numDimensionsForConstraints      #2866
 *.numSubmittedResponses            #2866
 *.numValues                        #2866
 *.numVectors                       #2866
 *.outliers                         #2866
 *.pointNumber                      #2866
 *.prefigureXML                     #2866
-*.preserveSimilarity               #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
 *.styleDescription                 #2866
@@ -100,52 +90,32 @@
 *.vAligns                          #2866
 *.widths                           #2866
 *.xLabel                           #2866
-*.xs                               #2866
-*.xThreshold                       #2866
 *.yLabel                           #2866
-*.yThreshold                       #2866
 *.z                                #2866
 *.zOffset                          #2866
 *.zThreshold                       #2866
 
 # ...and each one some tags have.
-abs@createIntervals                #2866
-abs@createVectors                  #2866
 anyOrder@asList                    #2866
 anyOrder@rendered                  #2866
 argMax@assumptions                 #2866
 argMax.assumptions                 #2866
-argMax@createIntervals             #2866
-argMax@createVectors               #2866
-argMax@expand                      #2866
 argMax@format                      #2866
 argMax@functionSymbols             #2866
 argMax@parseScientificNotation     #2866
-argMax@simplify                    #2866
 argMax@splitSymbols                #2866
 argMax@unordered                   #2866
-argMax.x                           #2866
-argMax.y                           #2866
+argMax.x                           #2866  accepted: LISTS-1.3, a number has no coordinates
+argMax.y                           #2866  accepted: LISTS-1.3, a number has no coordinates
 argMin@assumptions                 #2866
 argMin.assumptions                 #2866
-argMin@createIntervals             #2866
-argMin@createVectors               #2866
-argMin@expand                      #2866
 argMin@format                      #2866
 argMin@functionSymbols             #2866
 argMin@parseScientificNotation     #2866
-argMin@simplify                    #2866
 argMin@splitSymbols                #2866
 argMin@unordered                   #2866
-argMin.x                           #2866
-argMin.y                           #2866
-attractTo.relativeToGraphScales    #2866
-attractTo.threshold                #2866
-attractToConstraint.threshold      #2866
-attractToGrid.dx                   #2866
-attractToGrid.dy                   #2866
-attractToGrid.xOffset              #2866
-attractToGrid.yOffset              #2866
+argMin.x                           #2866  accepted: LISTS-1.3, a number has no coordinates
+argMin.y                           #2866  accepted: LISTS-1.3, a number has no coordinates
 bestFitLine@parallelTo             #2866
 bestFitLine@perpendicularTo        #2866
 bestFitLine@variables              #2866
@@ -156,8 +126,6 @@ case.hide                          #2866  ADR 0017: a case's name names no compo
 case.hidden                        #2866  ADR 0017: a case's name names no component
 case.disabled                      #2866  ADR 0017: a case's name names no component
 case.isResponse                    #2866  ADR 0017: a case's name names no component
-ceil@createIntervals               #2866
-ceil@createVectors                 #2866
 chart.xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
@@ -176,22 +144,13 @@ clampFunction@throughSlopes        #2866
 clampFunction@variable             #2866
 clampFunction@variables            #2866
 clampFunction@yScale               #2866
-circle.parMax                      #2866  NaN in the current core, which the cells core writes only as no value
-circle.parMin                      #2866  NaN in the current core, which the cells core writes only as no value
 clampFunction.latex                #2866
 clampFunction.text                 #2866
 clampNumber@assumptions            #2866
 clampNumber.assumptions            #2866
-clampNumber@createIntervals        #2866
-clampNumber@createVectors          #2866
-clampNumber@expand                 #2866
 clampNumber@format                 #2866
-clampNumber@functionSymbols        #2866
-clampNumber@parseScientificNotation #2866
-clampNumber@simplify               #2866
-clampNumber@splitSymbols           #2866
-clampNumber.x                      #2866
-clampNumber.y                      #2866
+clampNumber.x                      #2866  accepted: LISTS-1.3, a number has no coordinates
+clampNumber.y                      #2866  accepted: LISTS-1.3, a number has no coordinates
 cobwebPolyline@allowDilation       #2866
 cobwebPolyline@allowReflection     #2866
 cobwebPolyline@allowRotation       #2866
@@ -204,9 +163,6 @@ cobwebPolyline@rotationCenter      #2866
 cobwebPolyline@rotationVertex      #2866
 cobwebPolyline@vertices            #2866
 cobwebPolyline@verticesDraggable   #2866
-cobwebPolyline.center              #2866
-cobwebPolyline.length              #2866
-cobwebPolyline.verticesDraggable   #2866
 codeEditor.height                  #2866
 codeEditor.width                   #2866
 collect@maxNumber                  #2866
@@ -230,17 +186,6 @@ controlVectors.padZeros            #2866
 controlVectors.unordered           #2866
 convertSetToList@assumptions       #2866
 convertSetToList.assumptions       #2866
-convertSetToList@createIntervals   #2866
-convertSetToList@createVectors     #2866
-convertSetToList@expand            #2866
-convertSetToList@format            #2866
-convertSetToList@functionSymbols   #2866
-convertSetToList@parseScientificNotation #2866
-convertSetToList@simplify          #2866
-convertSetToList@splitSymbols      #2866
-count@createIntervals              #2866
-count@createVectors                #2866
-derivative@applyStyleToLabel       #2866
 electronConfiguration@assumptions  #2866
 electronConfiguration.assumptions  #2866
 electronConfiguration@createIntervals #2866
@@ -251,15 +196,10 @@ electronConfiguration@unordered    #2866
 endpoint.latex                     #2866
 endpoint.value                     #2866
 equilibriumCurve@numDiscretizationPoints #2866
-equilibriumLine.latex              #2866
-equilibriumLine.text               #2866
-equilibriumLine.variables          #2866
 equilibriumPoint.latex             #2866
 equilibriumPoint.value             #2866
 evaluate@assumptions               #2866
 evaluate.assumptions               #2866
-evaluate@createIntervals           #2866
-evaluate@createVectors             #2866
 evaluate@format                    #2866
 evaluate@functionSymbols           #2866
 evaluate@parseScientificNotation   #2866
@@ -267,31 +207,17 @@ evaluate@splitSymbols              #2866
 evaluate@unordered                 #2866
 extractMath@assumptions            #2866
 extractMath.assumptions            #2866
-extractMath@createIntervals        #2866
-extractMath@createVectors          #2866
-extractMath@expand                 #2866
-extractMath@format                 #2866
-extractMath@functionSymbols        #2866
 extractMath@parseScientificNotation #2866
-extractMath@simplify               #2866
-extractMath@splitSymbols           #2866
-floor@createIntervals              #2866
-floor@createVectors                #2866
-function@applyStyleToLabel         #2866
 functionIterates@asList            #2866
 functionIterates@forceNumeric      #2866
 functionIterates@forceSymbolic     #2866
 functionIterates@function          #2866
 functionIterates@initialValue      #2866
-gcd@createIntervals                #2866
-gcd@createVectors                  #2866
 indexOf@asList                     #2866
 indexOf.numItems                   #4191
 ionicCompound@atomicNumber         #2866
 ionicCompound@charge               #2866
 ionicCompound@symbol               #2866
-lcm@createIntervals                #2866
-lcm@createVectors                  #2866
 legend@applyStyleToLabel           #2866
 list@functionSymbols               #2866
 list@parseScientificNotation       #2866
@@ -307,17 +233,6 @@ matrix@splitSymbols                #2866
 matrix@unordered                   #2866
 matrix.x                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
 matrix.y                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
-matrixInput.rows                   #2866
-max@createIntervals                #2866
-max@createVectors                  #2866
-mean@createIntervals               #2866
-mean@createVectors                 #2866
-median@createIntervals             #2866
-median@createVectors               #2866
-min@createIntervals                #2866
-min@createVectors                  #2866
-mod@createIntervals                #2866
-mod@createVectors                  #2866
 mrow@anchor                        #2866
 mrow@draggable                     #2866
 mrow@positionFromAnchor            #2866
@@ -350,30 +265,19 @@ pretzel@matchPartial               #2866
 pretzel@showCorrectness            #2866
 pretzel@disableAfterCorrect        #2866
 pretzel@displayDigitsForResponses  #2866
-product@createIntervals            #2866
-product@createVectors              #2866
 ref.text                           #2866
 regionHalfPlane@applyStyleToLabel  #2866
-regularPolygon.vertices            #2866
 repeat@indexName                   #2866
 repeat@type                        #2866
 repeat@valueName                   #2866
-round@createIntervals              #2866
-round@createVectors                #2866
 sampleMultivariateRandomNumber@variantDeterminesSeed #2866
 searchSorted@asList                #2866
 searchSorted.numItems              #4191
 series@x                           #2866
 series.x                           #2866
-setSmallToZero@createIntervals     #2866
-setSmallToZero@createVectors       #2866
 shortDescription.text              #2866
-sign@createIntervals               #2866
-sign@createVectors                 #2866
 slider@type                        #2866
 solveEquations.variables           #2866
-standardDeviation@createIntervals  #2866
-standardDeviation@createVectors    #2866
 stickyGroup.label                  #2866
 stickyGroup@applyStyleToLabel      #2866
 subsetOfReals@assumptions          #2866
@@ -382,14 +286,8 @@ subsetOfReals@createIntervals      #2866
 subsetOfReals@createVectors        #2866
 subsetOfReals@expand               #2866
 subsetOfReals@simplify             #2866
-sum@createIntervals                #2866
-sum@createVectors                  #2866
 tally.numItems                     #2866
-variance@createIntervals           #2866
-variance@createVectors             #2866
 vector.latex                       #2866
-video@aspectRatio                  #2866
-video.aspectRatio                  #2866
 wrapFunctionPeriodic@domain        #2866
 wrapFunctionPeriodic@expand        #2866
 wrapFunctionPeriodic@extrema       #2866
@@ -408,16 +306,9 @@ wrapFunctionPeriodic.latex         #2866
 wrapFunctionPeriodic.text          #2866
 wrapNumberPeriodic@assumptions     #2866
 wrapNumberPeriodic.assumptions     #2866
-wrapNumberPeriodic@createIntervals #2866
-wrapNumberPeriodic@createVectors   #2866
-wrapNumberPeriodic@expand          #2866
 wrapNumberPeriodic@format          #2866
-wrapNumberPeriodic@functionSymbols #2866
-wrapNumberPeriodic@parseScientificNotation #2866
-wrapNumberPeriodic@simplify        #2866
-wrapNumberPeriodic@splitSymbols    #2866
-wrapNumberPeriodic.x               #2866
-wrapNumberPeriodic.y               #2866
+wrapNumberPeriodic.x               #2866  accepted: LISTS-1.3, a number has no coordinates
+wrapNumberPeriodic.y               #2866  accepted: LISTS-1.3, a number has no coordinates
 xLabel@anchor                      #2866
 xLabel@draggable                   #2866
 xLabel@positionFromAnchor          #2866

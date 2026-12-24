@@ -540,8 +540,6 @@ impl ComponentType {
             | EquilibriumPoint
             | ConstrainTo
             | ConstrainToGrid
-            | AttractTo
-            | AttractToGrid
             | ConstrainToGraph
             | ConstrainToInterior
             | ConstrainToAngles
@@ -645,6 +643,7 @@ impl ComponentType {
             Video => &[
                 ("size", Is(Text)),
                 ("width", Is(Number)),
+                ("aspectRatio", Is(Number)),
                 ("youtube", Is(Text)),
                 ("source", Is(Text)),
                 // What its player reports (#3002).
@@ -1081,6 +1080,25 @@ impl ComponentType {
                 ("feedbacks", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
             ],
+            // As a choice input of texts, its values maths (#3731).
+            MathChoiceInput => &[
+                ("choiceOrder", ListOf(Integer)),
+                ("preliminaryIndex", Is(Integer)),
+                ("selectedIndex", Is(Integer)),
+                ("selectedChoice", Is(Integer)),
+                ("submittedChoice", Is(Integer)),
+                ("selectedValue", Is(Math)),
+                ("valueChanged", Is(Boolean)),
+                ("numSelectedIndices", Is(Integer)),
+                ("selectedIndices", ListOf(Integer)),
+                ("selectedValues", ListOf(Math)),
+                ("choiceTexts", ListOf(Text)),
+                ("choiceMaths", ListOf(Math)),
+                ("numChoices", Is(Integer)),
+                // Its submitted choice's feedbacks (#2993).
+                ("feedbacks", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
+            ],
             Choice => &[
                 ("math", Is(Math)),
                 ("selected", Is(Boolean)),
@@ -1172,6 +1190,9 @@ impl ComponentType {
                 ("numThroughPoints", Is(Integer)),
                 ("numericalCenter", Is(Point)),
                 ("throughPoints", ListOf(Point)),
+                // A curve's parameter range, none of a circle's.
+                ("parMin", Is(Number)),
+                ("parMax", Is(Number)),
             ],
             BestFitLine => &[
                 ("points", ListOf(Point)),
@@ -1194,6 +1215,8 @@ impl ComponentType {
                 ("equation", Is(Math)),
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
+                // A line's (`Line`).
+                ("variables", Is(Math)),
             ],
             LineSegment => &[
                 // A math, as the current core makes it (CORE-REQUESTS row
@@ -1304,6 +1327,7 @@ impl ComponentType {
                 ("numInputs", Is(Integer)),
                 ("numOutputs", Is(Integer)),
                 ("variablesExpr", Code),
+                ("evalExpr", Code),
             ],
             // How its function evaluates, as a `<function>`'s (#2866).
             ClampFunction | WrapFunctionPeriodic => &[
@@ -1610,7 +1634,23 @@ impl ComponentType {
                 ("currentAnimationDirection", Is(Text)),
             ],
             // regions-geometry group
-            AttractToConstraint | ConstraintUnion => &[],
+            // Where named in its point, its attributes read back (CORE-REQUESTS
+            // row 198).
+            AttractTo => &[
+                ("threshold", Is(Number)),
+                ("relativeToGraphScales", Is(Boolean)),
+            ],
+            AttractToGrid => &[
+                ("dx", Is(Number)),
+                ("dy", Is(Number)),
+                ("xOffset", Is(Number)),
+                ("yOffset", Is(Number)),
+                ("xThreshold", Is(Number)),
+                ("yThreshold", Is(Number)),
+                ("includeGridlines", Is(Boolean)),
+            ],
+            AttractToConstraint => &[("threshold", Is(Number))],
+            ConstraintUnion => &[],
             RegionBetweenCurves => &[
                 ("boundaryValue1", Is(Number)),
                 ("boundaryValue2", Is(Number)),

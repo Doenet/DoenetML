@@ -557,14 +557,14 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "$g2[4]" quoting ["$g2[4]","<repeat>"]'
-            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]": ''$r'' is'
-            - 'after the load: unexpected error cells-not-indexable at "$g2[2]": ''$g2'' is'
-            - 'after the load: unexpected error cells-not-indexable at "$g2[1]": ''$g2'' is'
-            - 'after the load: unexpected error cells-not-indexable at "$g3[3]": ''$g3'' is'
-            - 'after the load: unexpected error cells-not-indexable at "$gs[2]": ''$gs'' is'
-            - 'after the load: unexpected error cells-not-indexable at "$g2[4]": ''$g2'' is'
+            - 'after the load: no error at "$gs[4]"'
             - 'after the load: unexpected error cells-banned at "<group name=\"g2\" extend=\"$r[2]\" />"'
             - 'after the load: unexpected error cells-banned at "<group name=\"g3\" copy=\"$r[1]\" />"'
+            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
+            - 'after the load: unexpected error cells-not-indexable at "$g2[2]"'
+            - 'after the load: unexpected error cells-not-indexable at "$g2[1]"'
+            - 'after the load: unexpected error cells-not-indexable at "$g3[3]"'
+            - 'after the load: unexpected error cells-not-indexable at "$g2[4]"'
 ```
 
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were
@@ -949,12 +949,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0081 at "for=\"1 $t\""'
-    cells:
-        ref: "#3826"
-        reason: "the first iteration is a blank: ＿, 6"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error doenet-e0081 at \"for=\\\"1 $t\\\"\""
 ```
 
 ```yaml case
@@ -1082,13 +1076,6 @@ expect: { shows: "1, 3" }
 name: a paragraph and a group of paragraphs are content, one type
 doenetML: <setup><p name="a">one</p><group name="g"><p>two</p><p>three</p></group></setup><repeat for="$a $g" valueName="v"><div>$v</div></repeat>
 expect: { shows: "one two three" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for of several references is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$a $g\"'
 ```
 
 ```yaml case
@@ -1174,7 +1161,6 @@ expectedFailures:
         reason: "a group in for is iterated child by child ([a], [b], [c]), and a name after an item of several references is not read yet (cells-unsupported at $d.R)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "$d.R"'
 ```
 
 ```yaml case
@@ -1248,7 +1234,6 @@ expectedFailures:
         reason: "a group whose children are of two types in for is cells-unsupported, and a group holding a group is iterated child by child ([1], [2], [5])"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$h\" valueName=\"v\" indexName=\"i\">[$i: $v]</repeat>"'
 ```
 
 ```yaml case
@@ -1269,11 +1254,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$e.P" quoting ["$e.P"]'
             - 'after the load: unexpected error doenet-e0081 at "for=\"$l\""'
-    cells:
-        ref: "#3826"
-        reason: "type on a repeat is refused, and a name after the value is an unknown property"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
 ```
 
 ```yaml case
@@ -1299,9 +1279,7 @@ expectedFailures:
         reason: "a repeat over an empty list of texts stops the load"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"math\""'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$v\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$w\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$u\"/>"'
 ```

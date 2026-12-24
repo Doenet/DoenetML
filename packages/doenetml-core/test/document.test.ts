@@ -623,7 +623,7 @@ describe("property requests", () => {
             },
         ]);
         expect(read(mi)).toEqual({
-            value: "3",
+            value: 3,
             immediateValue: "1/2 + sqrt(4)",
         });
         // Typed and entered.
@@ -1492,6 +1492,25 @@ describe("verbs and credit", () => {
             (b) => b.type === "error" && b.data.position?.start.line,
         );
         expect(lines.sort()).toEqual([2, 3]);
+        doc.dispose();
+    });
+
+    it("gives an error box the code and args of its diagnostic, so a viewer can translate it (#1568)", () => {
+        const doc = core.createDocument();
+        doc.load({ source: `\n<abc></abc>` });
+        const boxes = Object.values(doc.getFlatDast().elements).filter(
+            (e) => e.type === "error",
+        );
+        expect(boxes).toHaveLength(1);
+        const [diagnostic] = doc
+            .getDiagnostics()
+            .filter((d) => d.type === "error");
+        expect(diagnostic.code).toBe("doenet-e0002");
+        expect(boxes[0]).toMatchObject({
+            message: diagnostic.message,
+            code: "doenet-e0002",
+            args: { componentType: "abc" },
+        });
         doc.dispose();
     });
 

@@ -543,6 +543,7 @@ pub(super) const fn definition(
             drawn_extend_is_bare: false,
             lends_owned: false,
             derived_items: false,
+            hide_condition: false,
             rebuilt_on_copy: false,
             gathered_whole: false,
             value_in_text: false,
@@ -983,6 +984,11 @@ impl ComponentDef {
         self.flags.derived_items = true;
         self
     }
+    /// Its planner reads a `hide` condition ([`super::Flags::hide_condition`]).
+    pub(super) const fn hide_condition(mut self) -> Self {
+        self.flags.hide_condition = true;
+        self
+    }
     /// Drawn in text as its value ([`super::Flags::value_in_text`]).
     pub(super) const fn value_in_text(mut self) -> Self {
         self.flags.value_in_text = true;
@@ -1212,6 +1218,7 @@ pub(crate) const fn sequence_only(
         quiet,
         written,
         sequence_lives: &[],
+        own_hides: false,
     }
 }
 
@@ -1615,7 +1622,8 @@ macro_rules! component {
                 $(, rendered: $lvrendered:literal)?
                 $(, live: $lvlive:ident)?
                 $(, sequences: [$($lvseq:ident),+ $(,)?])?
-                $(, sequence_live: [$($lvslseq:ident : $lvsllive:ident),+ $(,)?])? $(,)?)?
+                $(, sequence_live: [$($lvslseq:ident : $lvsllive:ident),+ $(,)?])?
+                $(, own_hides: $lvownhides:literal)? $(,)?)?
             $(points: [$([$px:ident, $py:ident]),+ $(,)?]
                 $(, interactive: $lpinteractive:literal)?
                 $(, rendered: $lprendered:literal)? $(,)?)?
@@ -1768,6 +1776,7 @@ macro_rules! component {
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
                     quiet: &[],
                     written: &[],
+                    own_hides: $crate::components::define::component!(@flag $($($lvownhides)?)?),
                     sequence_lives: &[
                         $($($((stringify!($lvslseq), stringify!($lvsllive)),)+)?)?
                         $($($((stringify!($qslseq), stringify!($qsllive)),)+)?)?
@@ -2123,6 +2132,9 @@ macro_rules! component {
     };
     (@settle ListByEntry($f:path)) => {
         $crate::components::Settle::ListByEntry($f)
+    };
+    (@settle MathChoices($f:path)) => {
+        $crate::components::Settle::MathChoices($f)
     };
     (@settle CollectsByAttr($attr:ident, $from:ident)) => {
         $crate::components::Settle::CollectsByAttr(stringify!($attr), stringify!($from))

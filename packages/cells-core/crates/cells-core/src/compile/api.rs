@@ -13,5 +13,7 @@ pub(crate) use super::ir::{
 };
 pub(crate) use super::read::ValueKind;
 pub(crate) use super::stages::plan::ListEntry;
-pub(crate) use super::stages::plan::{ColumnSetting, Inner, ItemCtx, PlanCtx, Planner, Reached};
+pub(crate) use super::stages::plan::{
+    ColumnSetting, Inner, ItemCtx, Numbers, PlanCtx, Planner, Reached,
+};
 pub(crate) use crate::components::ConstrainTarget;

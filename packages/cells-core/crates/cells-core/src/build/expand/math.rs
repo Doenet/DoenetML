@@ -363,7 +363,11 @@ impl<'c> Builder<'c> {
     fn math_ref(&mut self, plan: RefId, scope: ScopeId) -> Result<SlotId> {
         let slot = self.one_ref(plan, scope)?;
         if self.value_type(slot) == ValueType::Text {
-            return Ok(self.op_slot(OpSpec::Sym(SymKind::TextAsNumber), &[slot], scope));
+            return Ok(self.op_slot(
+                OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                &[slot],
+                scope,
+            ));
         }
         // A math cell (an entry of an untyped list, #3818) is the number
         // its expression evaluates to, not its handle.

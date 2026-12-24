@@ -12,7 +12,7 @@ import React from "react";
 // editor, or on a page with MathJax of its own, shares the page's MathJax
 // rather than loading a second. It provides `better-react-mathjax`'s
 // context, which the renderers' `MathJax` reads.
-import { MathJaxContext } from "@doenet/utils/mathjax";
+import { LazyMathJaxContext, mayTypesetMath } from "./lazy-mathjax";
 import { mathjaxConfig } from "@doenet/utils";
 import type {
     DiagnosticRecord,
@@ -447,11 +447,11 @@ export function DoenetMLWithStore({
                             keyboard's tray typesets its keys with the same
                             one, and MathJax is the page's, so the two must
                             agree. */}
-                        <MathJaxContext
+                        <LazyMathJaxContext
                             config={mathjaxConfig}
-                            version={4}
                             src={mathjaxUrl}
                             useExistingMathJax={useExistingMathjax}
+                            eager={mayTypesetMath(doenetML)}
                         >
                             <HostUrlsProvider value={hostUrls}>
                                 <IdPrefixContext.Provider value={prefixForIds}>
@@ -522,7 +522,7 @@ export function DoenetMLWithStore({
                                     </AnswerResponsesContext.Provider>
                                 </IdPrefixContext.Provider>
                             </HostUrlsProvider>
-                        </MathJaxContext>
+                        </LazyMathJaxContext>
                     </DocumentI18nProvider>
                 </Keyboard>
             </I18nProvider>

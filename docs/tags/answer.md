@@ -2867,14 +2867,6 @@ steps:
     - { do: submit, name: p, expect: {} }
     - { do: submit, name: n, expect: {} }
     - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] 0 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3712"
-        reason: "simplifyOnCompare isn't applied to an award's content compared with the response: only the response as written earns credit"
-        fails:
-            - "after step 24 (submit): shows"
-            - "after step 30 (submit): shows"
-            - "after step 36 (submit): shows"
 ```
 
 ```yaml case
@@ -4222,8 +4214,8 @@ expectedFailures:
             - "after step 9 (submit): $a.creditAchieved is"
             - "after step 11 (submit): shows"
     cells:
-        ref: "#3668"
-        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points"
+        ref: "#4783"
+        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points; the spec conflicts with LISTS-2.5"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-list-of-lists at "$r"'
@@ -4267,8 +4259,8 @@ steps:
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0 } ] } }
 expectedFailures:
     cells:
-        ref: "#3668"
-        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points"
+        ref: "#4783"
+        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points; the spec conflicts with LISTS-2.5"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-list-of-lists at "$r"'
@@ -5155,12 +5147,6 @@ doenetML: |
 expect: {}
 steps:
     - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "2 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a collect inside a when is refused, as one in an answer is"
-        fails:
-            - 'after step 1 (submit): p shows "1 1", expected "2 1"'
 ```
 
 ```yaml case
@@ -6040,7 +6026,7 @@ steps:
     - { do: typeMath, name: f, value: "5", expect: { showsOf: [{ name: p, shows: "1 false" }] } }
 expectedFailures:
     cells:
-        ref: "#3737, #3949"
+        ref: "#3737, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "justSubmitted turns false when the list grows; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
         fails:
             - "after step 3 (typeMath): p shows"

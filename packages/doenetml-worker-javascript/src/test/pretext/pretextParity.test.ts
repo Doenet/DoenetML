@@ -1,7 +1,10 @@
 /**
  * PreTeXt export through the core API (ADR 0120, migration step 10): each
  * docs example, exported from the current core's flat DAST and from the
- * core API's (`fromApiFlatDast`), gives the same PreTeXt. The renderers are
+ * core API's (`fromApiFlatDast`), gives the same PreTeXt. Each side runs
+ * the document as its export does: the current core on the source
+ * rewritten by `preprocessDastForPretext` (a graph then carries the core's
+ * own PreFigure XML), the API with the export's draw flags. The renderers are
  * ported to the API's flat DAST one difference at a time; the examples
  * that still differ are listed in `knownDifferences/`, one JSON file per
  * docs page, each with the
@@ -20,6 +23,8 @@ import path from "node:path";
 import { toXml } from "xast-util-to-xml";
 import { renderFlatDastToPretext } from "../../../../doenetml-to-pretext/src/utils/pretext/render-to-pretext";
 import { fromApiFlatDast } from "../../../../doenetml-to-pretext/src/utils/pretext/api-flat-dast";
+import { preprocessDastForPretext } from "../../../../doenetml-to-pretext/src/utils/pretext/preprocess-dast";
+import { lezerToDast, toXml as dastToXml } from "@doenet/parser";
 import { loadCore, type DoenetCore } from "../../../../doenetml-core/src";
 import { headlessFactory } from "../utils/headless-cores";
 import { loadPages, writePages } from "../docsExamples/knownFailures/load";
@@ -43,13 +48,30 @@ const FLAGS = {
     solutionDisplayMode: "displayed",
 } as const;
 
-/** How an example's two exports differ: the first element whose line
- * differs, or where one export throws. */
-type Difference = { first: string };
+/** The flags the export gives the core API besides (`apiFlags` of
+ * doenetml-to-pretext): every graph drawn with PreFigure and every step of
+ * a cascade shown, in place of the JS export's rewrite of the source. */
+const API_FLAGS = {
+    ...FLAGS,
+    graphRenderer: "prefigure",
+    revealCascades: true,
+} as const;
 
-const known: Record<string, Difference> = UPDATE
-    ? {}
-    : loadPages<Difference>(LIST);
+/** `source` as the JS core's export runs it: rewritten by
+ * `preprocessDastForPretext`, so each graph is drawn with PreFigure (its
+ * own `prefigureXML`) and each cascade shows every step. */
+function asTheJsExportRunsIt(source: string): string {
+    return dastToXml(preprocessDastForPretext(lezerToDast(source)));
+}
+
+/** How an example's two exports differ: the first element whose line
+ * differs, or where one export throws, and, where it has been sorted, why
+ * (`cause`; a PreFigure difference names the PreFigure oracle's case and
+ * cause, `../prefigure-oracle`). An update keeps each cause. */
+type Difference = { first: string; cause?: string };
+
+const listed: Record<string, Difference> = loadPages<Difference>(LIST);
+const known: Record<string, Difference> = UPDATE ? {} : listed;
 const found: Record<string, Difference> = {};
 
 /** `xml` with its generated ids (`doenet-id-<element id>`) numbered in
@@ -95,7 +117,11 @@ let core: DoenetCore;
 async function throughCurrent(source: string): Promise<string> {
     const js = await (
         await headlessFactory("js")
-    ).create({ doenetML: source, variantIndex: 1, flags: FLAGS });
+    ).create({
+        doenetML: asTheJsExportRunsIt(source),
+        variantIndex: 1,
+        flags: FLAGS,
+    });
     try {
         return pretext(await js.getFlatDast());
     } finally {
@@ -107,7 +133,7 @@ async function throughCurrent(source: string): Promise<string> {
 async function throughTheApi(source: string): Promise<string> {
     const doc = (await api()).createDocument();
     try {
-        doc.load({ source, variantIndex: 1, flags: FLAGS });
+        doc.load({ source, variantIndex: 1, flags: API_FLAGS });
         return pretext(fromApiFlatDast(doc.getFlatDast()));
     } catch (e) {
         return `throws: ${String(e).split("\n")[0]}`;
@@ -160,8 +186,10 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     }
                 }
                 if (current !== throughApi) {
+                    const cause = listed[key]?.cause;
                     found[key] = {
                         first: firstDifference(current, throughApi),
+                        ...(cause ? { cause } : {}),
                     };
                 }
                 if (UPDATE) return;

@@ -77,3 +77,61 @@ fn a_sampler_draws_afresh_when_its_count_changes() {
     fresh.restore_state(&saved).unwrap();
     assert_eq!(shown(&fresh), five);
 }
+
+#[test]
+fn a_sampler_excludes_the_entries_of_a_list_static_or_live() {
+    // #3011: `exclude="$l"` excludes each entry of the list, one of a
+    // static length and one whose length can change (a list input's).
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<mathInput list prefill="2, 3, 5" name="ex"/>
+        <list type="math" name="ml">$ex.list</list>
+        <list type="math" name="sl">2 3 5</list>
+        <p name="r"><samplePrimeNumbers to="7" exclude="$ml" numSamples="3"/></p>
+        <p name="s"><samplePrimeNumbers to="7" exclude="$sl" numSamples="3"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "r"), "7, 7, 7");
+    assert_eq!(common::text(&doc, "s"), "7, 7, 7");
+    common::type_into(&mut doc, "ex", "2, 3, 7");
+    assert_eq!(common::text(&doc, "r"), "5, 5, 5");
+}
+
+#[test]
+fn a_sampler_excluding_a_math_input_of_one_number_draws_and_has_its_mean() {
+    // #3011: an exclude of a math input holding one number is read as a
+    // math, not as a handle, and the missing entries past its end leave
+    // the sampler's mean.
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<mathInput name="e" prefill="2"/>
+        <p name="p"><sampleRandomNumbers name="b" type="discreteUniform" from="1" to="2" exclude="$e" numSamples="3"/></p>
+        <p name="q">$b.mean</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "1, 1, 1");
+    assert_eq!(common::text(&doc, "q"), "1");
+    common::type_into(&mut doc, "e", "1");
+    assert_eq!(common::text(&doc, "p"), "2, 2, 2");
+    assert_eq!(common::text(&doc, "q"), "2");
+}
+
+#[test]
+fn a_multivariate_sampler_reads_a_list_of_categories_by_reference_as_its_entries() {
+    // #2987: `numInCategories="$g[1].list"` is the math's entries, one
+    // category each, not one blank (and no core bug, #3011's exclude
+    // splice aside).
+    let doc = cells_core::testing::test_utils::load(
+        r#"<setup><list name="g"><math>(2,3,4)</math></list><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="$g[1].list" numDraws="5"/></setup>
+        <p name="a"><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="$g[1].list" numDraws="9"/></p>
+        <p name="b"><boolean>$s.numItems = 3 and $s[1] + $s[2] + $s[3] = 5</boolean></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(common::text(&doc, "a"), "2, 3, 4");
+    assert_eq!(common::text(&doc, "b"), "true");
+}

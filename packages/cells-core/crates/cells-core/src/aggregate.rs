@@ -204,6 +204,13 @@ pub(crate) trait AggregateTree {
     fn type_of(&self, c: Self::C) -> ComponentType;
     /// Every component an aggregate may sit on.
     fn all_components(&self) -> Vec<Self::C>;
+    /// Whether any component's type is one `pred` takes, without listing
+    /// them.
+    fn any_component(&self, pred: &dyn Fn(ComponentType) -> bool) -> bool {
+        self.all_components()
+            .into_iter()
+            .any(|c| pred(self.type_of(c)))
+    }
     /// The props of `c`'s own plan; None for a copy, which has none.
     fn plan_props(&self, c: Self::C) -> Option<&[Source]>;
     /// Whether `c` is an element's own component, not a copy.
@@ -219,6 +226,11 @@ pub(crate) trait AggregateTree {
     /// Whether `c` is a load-time choice (a `<select>`) whose picks the
     /// walk does not see one by one: the template graph's.
     fn picks_at_load(&self, c: Self::C) -> bool;
+    /// Whether `c` is the item of a repeat over content, which is no
+    /// component of the current core's: it takes no number.
+    fn is_iteration_item(&self, _c: Self::C) -> bool {
+        false
+    }
     /// The node of what decides how many things structure `c` makes: a
     /// repeat's count, a load-time choice's `numToSelect`; None where the
     /// walk does not look for loops through the numbers (a build's).
@@ -552,6 +564,11 @@ pub(crate) trait AggregateTree {
         out: &mut Vec<ScoredItem<Self::N>>,
     ) {
         for k in self.children_of(c) {
+            // A repeat's item, never drawn, is no component of the current
+            // core's: what `$v` shows of it is scored, not it (#4346).
+            if self.is_iteration_item(k) {
+                continue;
+            }
             let gate = self.step_gated(gate, k, root);
             let (weight, credit, progress) = match self.type_of(k).scored() {
                 Some(Scored::Skip) => continue,
@@ -651,6 +668,10 @@ pub(crate) trait AggregateTree {
         out: &mut Vec<(Option<Self::N>, Self::N)>,
     ) {
         for k in self.children_of(c) {
+            // A repeat's item, never drawn: not it (#4346).
+            if self.is_iteration_item(k) {
+                continue;
+            }
             let gate = self.step_gated(gate, k, root);
             let ty = self.type_of(k);
             let just = match ty.scored() {
@@ -764,6 +785,10 @@ pub(crate) trait AggregateTree {
         aggregating: &mut bool,
     ) {
         for k in self.children_of(c) {
+            // A repeat's item, never drawn: not it (#4346).
+            if self.is_iteration_item(k) {
+                continue;
+            }
             let gate = self.step_gated(gate, k, root);
             let (weight, credit) = match self.type_of(k).scored() {
                 Some(Scored::Skip) => continue,
@@ -960,6 +985,40 @@ pub(crate) trait AggregateTree {
         self.number_sections(root, None, &mut seq);
         let mut counters = [Counter::default(), Counter::default(), Counter::default()];
         self.number_equations(root, None, &mut counters);
+        self.unnumbered_off_the_tree(root);
+    }
+
+    /// An equation, figure or footnote the tree from `root` doesn't reach
+    /// (an `<md>`'s rows written as a value, in a `<number>` or a `<math>`):
+    /// no number, as one not numbered, where its view reads one.
+    fn unnumbered_off_the_tree(&mut self, root: Self::C) {
+        let counted = |ty: ComponentType| {
+            COUNTED
+                .iter()
+                .any(|&(over, _, _)| ty.aggregate_prop(AggOp::Count, over).is_some())
+        };
+        if !self.any_component(&counted) {
+            return;
+        }
+        let mut reached = std::collections::HashSet::new();
+        let mut stack = vec![root];
+        while let Some(c) = stack.pop() {
+            if reached.insert(c) {
+                stack.extend(self.children_of(c));
+            }
+        }
+        for c in self.all_components() {
+            if reached.contains(&c) || !self.is_own(c) {
+                continue;
+            }
+            let ty = self.type_of(c);
+            for (over, _, _) in COUNTED {
+                if let Some(number) = ty.aggregate_prop(AggOp::Count, over) {
+                    let s = self.port(c, number);
+                    self.fill(s, AggOp::Count, Fill::Const(f64::NAN));
+                }
+            }
+        }
     }
 
     /// The sequences `c` numbers its children in, from 1: the divisions',
@@ -1012,6 +1071,14 @@ pub(crate) trait AggregateTree {
     /// divisions are counted among.
     fn number_sections(&mut self, c: Self::C, gate: Option<Self::N>, seq: &mut Seq<Self::N>) {
         for k in self.children_of(c) {
+            // What `$v` shows of a repeat's item is numbered; the item,
+            // never drawn, takes no place among the sections: what it
+            // holds is numbered apart, as a sequence of its own (#4346).
+            if self.is_iteration_item(k) {
+                let mut apart = self.fresh_seq(k);
+                self.number_sections(k, gate, &mut apart);
+                continue;
+            }
             let ty = self.type_of(k);
             match ty.structure_kind() {
                 Some(StructureKind::Gate { .. }) => {

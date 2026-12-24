@@ -493,7 +493,11 @@ wait for MathJax: math typeset late is reported as `math1`, apart.
 **Reading it.** `python3 browser/tti/analyze.py [file] --table` gives the
 medians per document × network × visit; `--waterfall` each visit's
 requests in order, with their start, end, bytes and cache, on
-`--net=NAME` (`slow4g`).
+`--net=NAME` (`slow4g`). `browser/tti/gate.sh OUT` runs the gate matrix
+against a running `serve.mjs`, and `python3 browser/tti/cmp.py a.jsonl
+b.jsonl` puts two builds' medians side by side with ΔTTI and ΔFCP: serve
+the two on two ports and alternate their runs, as the gate drifts
+between runs.
 
 **Explaining it.** `trace.mjs` traces a cold visit per document (Chrome
 trace of every thread) and sums each thread's time by phase (parse,
@@ -502,6 +506,92 @@ the standalone embed's eager chunk (`browser/tti/embed.html`) over the
 documents and a keystroke each, and maps the bytes never run to source
 modules through its sourcemap; `multi.mjs` loads `n` viewers in iframes
 on one page (`multi.html`) and lists the requests that repeat.
+
+**Tried and dropped.** Measured on the embed (`PAGE=embed`) against the
+build of 2026-12-24, so that nobody retries them:
+
+- Starting the cells wasm and worker at t0 from a rewritten facade (a
+  module that fetches them before it imports the eager chunk): Fast 4G
+  cold TTI −0.8 to −1.1 s, but FCP +1.6 s, and on Slow 4G FCP +8.3 s
+  for TTI −0.3 s. The wasm takes the bandwidth the first paint needs.
+- The same facade, starting the wasm once the eager chunk's Resource
+  Timing entry arrives: TTI +0.5 s, FCP +0.6 s on Fast 4G (the facade's
+  top-level await starts the chunk only after the stylesheet).
+- Starting the wasm when the eager chunk begins to evaluate (no facade):
+  Fast 4G cold TTI −0.22 to +0.03 s, Slow 4G −0.38 s, but unthrottled
+  and warm +0.1 to +0.9 s, from CPU contention with the chunk's
+  evaluation.
+- Waiting for `initMathWasm` only before `retrieveDast` rather than
+  before the worker's `setSource`: neutral. Deferring the graph
+  renderers' chunk until after the wasm: +0.1 s.
+- Content-hashed file names for the cells worker and wasm
+  (`cells_wasm_bg-<hash>.wasm`): +2.5 s on Slow 4G cold. Past
+  `SHARE_WASM_TIMEOUT_MS` the worker fetches its own wasm by its fixed
+  name beside itself, a second URL and a second download; the standalone
+  uses a hashed directory instead, `doenetml-worker/<hash>/`, where the
+  two URLs are one.
+- MathJax served with the standalone (`mathjax@4.1.3` and its font
+  copied to `mathjax/<hash>/`, served `immutable`, with
+  `loader.paths.fonts` pointing there) in place of jsDelivr. Tried
+  three ways: no preload, the 2 fonts every typeset draws
+  (`mjx-ncm-n`, `zero`), and all 6 fonts preloaded. Over 4 rounds:
+  - Fast 4G cold: math1 0.1–0.2 s earlier, but TTI −0.09 to +0.08 s.
+  - Warm: −0.02 to +0.03 s.
+  - Slow 4G cold: TTI +0.09 to +0.39 s, and math1 up to +0.6 s with the
+    preloads. MathJax and its fonts then take the bandwidth and
+    connections of the bundle's origin, which the wasm needs.
+
+  `serve.mjs` is HTTP/1.1. A host on HTTP/2 hasn't been measured.
+
+### Against the JS viewer
+
+For the exit criterion "not slower than the JS viewer": the prototype's
+standalone build (cells) against `@doenet/standalone` (JS), on the same
+embed page, the same documents and server, visits interleaved round by
+round so drift lands on both alike. Rerun, after a fresh release build of
+both in the order of [Builds](#builds) (`npm run build:standalone -w
+@doenet/doenetml-prototype`, `npm run build -w @doenet/standalone`):
+
+```bash
+cd packages/benchmark
+DOCS=sample-headed-text,sample-triangle-medians,sample-quadratic-inputs,homework,lesson,textbook \
+  node browser/tti/versus.mjs
+```
+
+It serves each build on its own port (`CELLS_DIR`, `JS_DIR`), visits
+Fast 4G cold then warm for `ROUNDS` (5) rounds and Slow 4G cold
+(`SLOW_DOCS`) for `SLOW_ROUNDS` (3), and writes the table, medians with
+their range, to `.bench/tti/versus.md`, naming every document where cells
+is slower. `render` is the document's `arm` in the page for both, which
+is why `sample-headed-text` arms on its innermost sections: the JS
+viewer's `initializedCallback` can come before its first draw.
+
+At 8516ff62d (2026-12-24), seconds, median (min–max); ΔTTI is cells − JS:
+
+| document | network | FCP cells | FCP JS | math1 cells | math1 JS | TTI cells | TTI JS | ΔTTI | |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| sample-headed-text | fast4g cold | 2.06 (1.97–2.24) | 8.08 (7.46–8.28) | – | – | 5.01 (4.82–5.39) | 8.08 (7.46–8.27) | -3.07 |  |
+| sample-headed-text | fast4g warm | 0.82 (0.79–0.88) | 2.26 (1.92–2.56) | – | – | 1.16 (1.09–1.25) | 2.27 (1.92–2.57) | -1.10 |  |
+| sample-triangle-medians | fast4g cold | 2.06 (1.98–2.18) | 8.83 (8.09–9.00) | – | – | 5.68 (5.48–5.86) | 7.56 (6.84–7.72) | -1.87 |  |
+| sample-triangle-medians | fast4g warm | 0.85 (0.81–0.89) | 2.60 (2.22–2.85) | – | – | 1.38 (1.29–1.47) | 2.53 (2.16–2.74) | -1.16 |  |
+| sample-quadratic-inputs | fast4g cold | 2.11 (2.06–2.26) | 9.18 (8.49–9.46) | 3.27 (3.18–3.35) | 4.58 (4.31–4.71) | 5.93 (5.67–6.14) | 9.27 (8.59–9.56) | -3.34 |  |
+| sample-quadratic-inputs | fast4g warm | 0.85 (0.83–0.98) | 2.44 (2.22–2.65) | 1.05 (1.00–1.19) | 1.08 (0.98–1.19) | 1.80 (1.65–1.99) | 2.53 (2.31–2.73) | -0.74 |  |
+| homework | fast4g cold | 2.09 (2.03–2.13) | 10.01 (9.68–10.42) | 3.34 (3.22–3.39) | 4.57 (4.40–4.70) | 6.60 (6.55–6.69) | 10.27 (9.89–10.69) | -3.67 |  |
+| homework | fast4g warm | 0.90 (0.84–0.97) | 3.31 (2.82–3.53) | 1.08 (1.03–1.18) | 1.13 (1.02–1.31) | 2.54 (2.35–2.55) | 3.55 (3.04–3.80) | -1.02 |  |
+| lesson | fast4g cold | 2.11 (2.00–2.22) | 10.14 (9.72–10.36) | 3.34 (3.24–3.45) | 4.62 (4.45–4.76) | 6.68 (6.18–6.71) | 10.35 (9.92–10.60) | -3.66 |  |
+| lesson | fast4g warm | 0.91 (0.81–0.98) | 3.12 (2.71–3.40) | 1.12 (0.96–1.33) | 1.15 (0.98–1.19) | 2.62 (2.01–2.81) | 3.34 (2.90–3.61) | -0.72 |  |
+| textbook | fast4g cold | 9.98 (8.63–10.41) | 46.92 (44.63–53.61) | 3.28 (3.02–3.31) | 4.70 (4.32–4.80) | 12.58 (10.69–12.94) | 49.82 (47.29–56.57) | -37.24 |  |
+| textbook | fast4g warm | 6.00 (4.94–6.17) | 40.59 (38.81–45.53) | 1.37 (1.21–1.53) | 1.43 (1.30–1.44) | 8.60 (6.88–8.83) | 43.76 (41.57–48.55) | -35.16 |  |
+| sample-headed-text | slow4g cold | 7.20 (7.20–7.24) | 30.51 (30.50–30.52) | – | – | 20.42 (20.39–20.44) | 30.50 (30.50–30.51) | -10.08 |  |
+| homework | slow4g cold | 7.28 (7.24–7.29) | 33.60 (31.81–33.65) | 11.76 (11.69–11.76) | 16.59 (16.57–16.61) | 25.27 (25.22–25.35) | 33.85 (32.08–33.96) | -8.58 |  |
+
+Cells is faster in every row; neither build had a failed visit. The JS
+viewer draws nothing until its core has computed the document, so its
+FCP is its render; its cold load is a 1.4 MB stylesheet (fonts inlined)
+and a 1.1 MB main chunk, then the core in its worker. The cells viewer
+paints its frame at about 2 s and waits on its 2.5 MB wasm. Both fetch
+MathJax from jsDelivr; `math1` is earlier on cells because MathJax starts
+before the core answers.
 
 ## Budgets
 

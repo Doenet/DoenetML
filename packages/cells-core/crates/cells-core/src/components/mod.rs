@@ -171,10 +171,7 @@ pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
     if def.from != PropFrom::Display {
         return None;
     }
-    let input = matches!(
-        ty,
-        ComponentType::MathInput | ComponentType::MatrixInput | ComponentType::FractionInput
-    );
+    let input = has_own_display_defaults(ty);
     Some(match def.name {
         "displayDigits" if ty == ComponentType::Round => 14.0,
         "displayDigits" if input => 10.0,
@@ -184,6 +181,22 @@ pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
         "displaySmallAsZero" => 1e-14,
         _ => return None,
     })
+}
+
+/// Whether a type is a choice input: of texts (which an answer's
+/// `<choice>`s make, `Role::ImplicitChoiceInput`) or of maths (#3731).
+pub(crate) fn is_choice_input(ty: ComponentType) -> bool {
+    ty.plays(Role::ImplicitChoiceInput) || ty == ComponentType::MathChoiceInput
+}
+
+/// Whether a type's display settings have defaults of its own, not a
+/// math's (10 digits, no small number as zero): the math inputs. A reader
+/// holding one takes none of them, only those it writes (#3630).
+pub(crate) fn has_own_display_defaults(ty: ComponentType) -> bool {
+    matches!(
+        ty,
+        ComponentType::MathInput | ComponentType::MatrixInput | ComponentType::FractionInput
+    )
 }
 
 impl ComponentType {
@@ -225,6 +238,7 @@ component_types! {
     Evaluate => values::evaluate::DEFINITION,
     MathInput => inputs::math_input::DEFINITION,
     ChoiceInput => inputs::choice_input::DEFINITION,
+    MathChoiceInput => inputs::choice_input::math::DEFINITION,
     Choice => inputs::choice::DEFINITION,
     Circle => geometry::circle::DEFINITION,
     Line => geometry::line::DEFINITION,
@@ -876,6 +890,48 @@ impl ComponentType {
             && self.prop_defs().iter().any(|p| p.name == "numComponents"))
         .then_some(("numValues", "numComponents"));
         def.alternate_names.iter().copied().chain(num_values)
+    }
+
+    /// Whether `name` is one of the names made for each entry by rule, a
+    /// word and the entry's number (`$P.x2`, `$g.vertex2`, `$t.vertexX1_2`,
+    /// `$v.headX1`), deprecated for the index form (PROPERTIES-1.5, #3448):
+    /// not a prop of the type's own, nor a name it defines on purpose
+    /// (`coeffVar1`, a spelling of its `coeffvar1`). A segment's
+    /// `endpoint1` is one.
+    pub fn is_entry_name(self, name: &str) -> bool {
+        if self.prop_defs().iter().any(|p| p.name == name) {
+            return false;
+        }
+        // `vertexX1_2`: the entry, then its coordinate.
+        let head = match name.rsplit_once('_') {
+            Some((head, tail)) if !tail.is_empty() && tail.bytes().all(|b| b.is_ascii_digit()) => {
+                head
+            }
+            _ => name,
+        };
+        let word = head.trim_end_matches(|c: char| c.is_ascii_digit());
+        if word.is_empty() || word.len() == head.len() {
+            return false;
+        }
+        // A segment's `endpoint1`, `endpoint2`: a family numbered by entry.
+        if self.def().combined_props.iter().any(|(n, _)| *n == name) {
+            return true;
+        }
+        if let Some((_, to)) = self.alternate_names().find(|(from, _)| *from == name) {
+            return !to.bytes().any(|b| b.is_ascii_digit());
+        }
+        if word == "x" && head.len() == name.len() {
+            return true;
+        }
+        let Some(list) = self.list() else {
+            return false;
+        };
+        let item_x = format!("{}X", list.item);
+        word == list.item
+            || word == item_x
+            || self
+                .given_list()
+                .is_some_and(|(_, coords, alt)| coords.contains(&word) || alt == Some(word))
     }
 
     /// A prop made of several single-cell props: one of the type's combined
@@ -1612,6 +1668,9 @@ impl ComponentType {
             // A reference read as its value is shown wherever it is (`$mi`
             // of a hidden input, INHERITANCE-1.5): it takes no `hide`.
             _ if name == "hide" => None,
+            // A math's expression: a math choice input's `selectedValue`,
+            // its default (#3731).
+            (_, Some(r)) if name == "expr" && self == ComponentType::MathChoiceInput => Some(r),
             _ => Some(name),
         }
     }
@@ -1692,6 +1751,13 @@ impl ComponentType {
                 .any(|owner| owner.inner().iter().any(|i| i.ty == self))
     }
 
+    /// Whether it draws in a style's colors (INHERITANCE-1.5): a graphical
+    /// object, or a button. Its default style is 1, and style 0, the
+    /// page's text, which draws no graphics, is read on it as not written.
+    pub fn draws_in_style_colors(self) -> bool {
+        self.is_graphical() || self.is_button()
+    }
+
     /// Whether the type is a button: a reader presses it, and it acts.
     pub fn is_button(self) -> bool {
         matches!(
@@ -1753,7 +1819,7 @@ impl ComponentType {
         Some(match self {
             Document => VariantDecl::Document,
             RepeatForSequence => VariantDecl::Repeat,
-            ChoiceInput => VariantDecl::ChoiceInput,
+            ChoiceInput | MathChoiceInput => VariantDecl::ChoiceInput,
             Choice => VariantDecl::Choice,
             ConditionalContent => VariantDecl::Repeat,
             Select => VariantDecl::Select,
@@ -1916,6 +1982,18 @@ impl ComponentType {
             )
     }
 
+    /// Whether a bare reference to a component of the type is its value,
+    /// not the component again (REFERENCES-1.3): an input, an
+    /// `<answer>`, an `<award>` or a `<choice>`. Such a reference takes
+    /// no `hide` of the component's (INHERITANCE-2.4).
+    pub fn bare_reference_is_value(self) -> bool {
+        self.is_input()
+            || matches!(
+                self,
+                ComponentType::Answer | ComponentType::Award | ComponentType::Choice
+            )
+    }
+
     /// The inputs a component of the type owns ([`InnerInput`], ADR 0045).
     pub fn inner(self) -> &'static [InnerInput] {
         self.def().inner
@@ -2007,6 +2085,19 @@ impl ComponentType {
     pub fn only_in_owner(self) -> bool {
         let def = self.def();
         def.flags.owned && def.owner.is_some_and(|o| !o.def().children.built())
+    }
+
+    /// Whether an element of the type, only its owner's, is also built
+    /// where it is written with a name, never drawn, for references to
+    /// read its props (an attraction's `threshold`, CORE-REQUESTS row 198;
+    /// ADR 0080, amended): its owner still reads it as written.
+    pub fn named_in_owner(self) -> bool {
+        matches!(
+            self,
+            ComponentType::AttractTo
+                | ComponentType::AttractToGrid
+                | ComponentType::AttractToConstraint
+        )
     }
 
     /// Why an element of an owned type standing free is refused: what owns
@@ -2649,9 +2740,9 @@ mod tests {
         // number takes an exact entry (ADR 0141).
         // `condition_attr_nodes`: an attribute written as a condition, a
         // choice's credit `$animal=cat` read as 1 or 0 (#3759).
-        // `referent_display_text`: a `<text>` of a math, or of a number's
-        // math, shows it with the display settings written on it, its
-        // `text` (INHERITANCE-1.8).
+        // `referent_display_text`: a `<text>` of a math, a number or a
+        // number's math shows it as its display settings, written or not,
+        // round it, its `text` (INHERITANCE-1.8, #3582).
         // `attempts_may_be_written`: a container's unwritten
         // `maxNumAttempts` is stored only where a reference may write it
         // (#3678).
@@ -2670,7 +2761,32 @@ mod tests {
         // joined (#2988).
         // `child_attr_references`: an annotation's `ref` PreFigure reads
         // (CORE-REQUESTS row 187).
-        const PLAN_CTX_METHODS: usize = 176;
+        // `blank_valueless_leaf`: a reference that is a math to a component
+        // with no value a math reads is a warning and the blank (#4513).
+        // `sole_literal_trimmed`: an `<m>` of one literal LaTeX holds it as
+        // a given text, which a change to a label of it sets (#4375).
+        // `parent_in_graph`: whether a constraint named in its point
+        // (`named_in_owner`) has its point in a graph (CORE-REQUESTS row
+        // 198).
+        // `is_module_attr`: a module's list attribute is a capped list
+        // (ADR 0117, amended).
+        // `through_one_list`: a list input bound to a list whose only content
+        // is one list writes that list (#4106).
+        // `copied_list_pieces`: a copy of a list of its own pieces has a list
+        // of its own, of those pieces (#4106).
+        // `referent_num_inputs`: how many inputs a function an
+        // `<evaluate>` names takes, where its DoenetML fixes it, for the
+        // count's diagnostic (`doenet-w0249`, #4759).
+        // `attr_written_tuple`: whether an `<evaluate>`'s `input` is one
+        // tuple, one input, with references in it (#4759).
+        // `reading_one_value`: an operator on one value reads a list in it
+        // outside brackets as a blank with a warning (LISTS-1.7).
+        // `collect_value_items`: a `<text>` of a collect of texts or
+        // booleans joins its items, as a capped list's (#3847).
+        // `argument_not_a_value`, `names_nothing`: a reference given to a
+        // function that names what is no value it takes is a blank with a
+        // warning (#4581).
+        const PLAN_CTX_METHODS: usize = 188;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

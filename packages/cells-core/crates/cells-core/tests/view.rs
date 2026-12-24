@@ -299,6 +299,23 @@ fn a_division_sends_the_words_of_its_heading() {
 }
 
 #[test]
+fn a_division_that_takes_no_rename_to_is_drawn_without_it() {
+    // An error at the attribute, and the division made without it, its
+    // heading too (CORE-REQUESTS row 207); a `<problems>` takes it.
+    let doc = load(
+        r#"<section name="s" renameTo="L"><p>a</p></section><problem name="p" renameTo="L"><p>b</p></problem><section name="t" renameTo="L" includeAutoName includeAutoNumber><title>T</title></section><problems name="ps" renameTo="Tasks"><problem><p>c</p></problem></problems>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    assert_eq!(p("s")["xrefLabel"]["label"], "Section");
+    assert_eq!(p("s")["codeNumber"], "1");
+    assert_eq!(p("p")["xrefLabel"]["label"], "Problem");
+    assert_eq!(p("t")["titlePrefix"], "Section 2: ");
+    assert_eq!(p("ps")["xrefLabel"]["label"], "Tasks");
+}
+
+#[test]
 fn a_division_shown_as_a_list_item_says_so() {
     let doc = load(
         r#"<problems><problem name="a"><p>x</p></problem><problem name="b">Text</problem><problem name="c"><title>T</title><p>y</p></problem><problem name="d"><graph/></problem></problems><section name="s"><p>z</p></section>"#,
@@ -3181,6 +3198,41 @@ fn a_bare_selected_value_before_a_choice_is_the_blank() {
     assert_eq!(p["blank"], false);
 }
 
+/// A bare `$a` of an answer not yet submitted is sent as the blank,
+/// flagged as one, and once submitted the flag is sent false; a `$t` of
+/// an empty text input stays empty, with no flag (CORE-REQUESTS row 201).
+#[test]
+fn a_bare_reference_to_an_unsubmitted_answer_is_the_blank() {
+    let mut doc = load(
+        r#"<p><answer name="a" type="text"><award>x</award></answer></p><p name="p">$a</p><textInput name="t"/><p name="q">$t</p>"#,
+    )
+    .unwrap();
+    let text_in = |doc: &Document, name: &str| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let FlatDastElement::Element { children, .. } = element(&root, &view, doc, name) else {
+            panic!("{name} is drawn");
+        };
+        let id = children
+            .iter()
+            .find_map(|k| match k {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .unwrap();
+        props(&root.elements[&id]).clone()
+    };
+    let p = text_in(&doc, "p");
+    assert_eq!(p["value"], "＿");
+    assert_eq!(p["blank"], true);
+    let q = text_in(&doc, "q");
+    assert_eq!(q["value"], "");
+    assert!(!q.contains_key("blank"));
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    let p = text_in(&doc, "p");
+    assert_eq!(p["blank"], false);
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]
@@ -5095,18 +5147,48 @@ fn a_generated_entrys_hide_and_an_entrys_value_index() {
         text(r#"<list name="l"><math hide>1</math><math>2</math></list>|$l[1].hide|$l[2].hide"#),
         ("1, 2|true|false".into(), vec![])
     );
+    // A reference written before an element adds entries before it: an
+    // index is no place among the elements (#2982).
+    let (shown, _) = text(
+        r#"<list name="h">1 2 3</list><list name="l"><math>0</math> $h <math>9</math></list>|$l[1]|$l[2]|$l[3]|$l[4]|$l[5]"#,
+    );
+    assert!(shown.ends_with("|0|1|2|3|9"), "{shown}");
+    // One that may be a component written with its own `hide`, after a
+    // reference or by an index only the run knows, is refused: its entry
+    // isn't known at load, nor so whether it is hidden.
+    for doenet in [
+        r#"<list name="h">1 2 3</list><list name="l"><math>0</math> $h <math hide>9</math></list>|$l[5]"#,
+        r#"<numberInput name="n" value="2"/><list name="l"><math>0</math> <math hide>9</math></list>|$l[$n]"#,
+    ] {
+        let (_, codes) = text(doenet);
+        assert!(
+            codes.iter().any(|c| c == "cells-unsupported"),
+            "{doenet}: {codes:?}"
+        );
+    }
     let (shown, codes) =
         text(r#"<mathList name="ml"><math hide>2</math> 3</mathList>|$ml[1].hide"#);
     assert!(
         shown.ends_with("|true") && codes.is_empty(),
         "{shown} {codes:?}"
     );
-    // An entry of a sort of references keeps its source's hide, which
-    // this doesn't read: refused, not read as false.
-    let (_, codes) = text(
+    // An entry of a sort of references has its source's own hide
+    // (INHERITANCE-2.4, #4502); one of a collection's is refused, not read
+    // as false.
+    let (shown, codes) = text(
         r#"<math name="a" hide>1</math><math name="b">2</math><sort name="s">$a $b</sort>|$s[1].hide"#,
     );
-    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+    assert!(
+        shown.ends_with("|true") && codes.is_empty(),
+        "{shown} {codes:?}"
+    );
+    let (_, codes) = text(
+        r#"<section name="c"><math hide>1</math><math>2</math></section><sort name="s"><collect from="$c" componentType="math"/></sort>|$s[1].hide"#,
+    );
+    assert!(
+        codes.iter().any(|c| c == "cells-path-too-deep"),
+        "{codes:?}"
+    );
     // An entry of a sort or shuffle of bare literals is a math (a number
     // where each piece is one): its text, LaTeX, value and number
     // (#4378).
@@ -5279,8 +5361,10 @@ fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "false false");
+    // A child writes its hide: an entry's hide is the child the run puts
+    // there, its own, and its hidden whether it is hidden (#2982).
     let doc = load(
-        r#"<p><sort name="s"><math>3</math><math hide>1</math></sort></p><p name="p">$s[2].hide</p>"#,
+        r#"<p><sort name="s"><math>3</math><math hide>1</math></sort></p><p name="p">$s[1].hide $s[1].hidden $s[2].hide $s[2].hidden</p>"#,
     )
     .unwrap();
     let codes: Vec<_> = doc
@@ -5289,7 +5373,29 @@ fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
         .filter(|d| d.code != "doenet-a0003")
         .map(|d| d.code.to_string())
         .collect();
-    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+    assert!(codes.is_empty(), "{codes:?}");
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "true true false false");
+    // An entry of a list written in it has the entry's own hide (#4502);
+    // of a list of elements and text, whose entries it can't tell apart,
+    // refused, not read as false.
+    let doc = load(
+        r#"<p><sort name="s"><mathList><math hide>2</math></mathList><number>7</number></sort></p><p name="p">$s[1].hide</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "true");
+    let doc = load(
+        r#"<p><sort name="s"><mathList><math hide>2</math> 3</mathList><number>7</number></sort></p><p name="p">$s[1].hide</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-path-too-deep"),
+        "{:?}",
+        doc.diagnostics()
+    );
 }
 
 /// A value in a graph that a reference made, not written, says so: its
@@ -5669,4 +5775,152 @@ fn a_chart_sends_its_series_and_no_title_as_a_value() {
     );
     assert_ne!(series[0]["selectedStyle"], series[1]["selectedStyle"]);
     assert_eq!(series[0]["selectedStyle"], series[2]["selectedStyle"]);
+}
+
+#[test]
+fn a_list_reads_a_collect_of_texts_as_its_entries_and_points_refuse_a_collect() {
+    // #3847: a collect of texts or booleans named whole in a list is its
+    // items, of the type it gathers, written last (a capped list); before
+    // other items, refused. A collect read as points is refused, not one
+    // missing point. A paragraph's text nothing names warns of nothing.
+    let doc = load(
+        r#"<section name="s"><text>apple</text><text>fig</text><boolean>true</boolean><math displayDigits="5">3.14159</math></section><setup><collect componentType="text" from="$s" name="ct" /><collect componentType="boolean" from="$s" name="cb" /></setup><p name="a"><list name="ul">$ct</list>|$ul[2]|<list>kiwi $ct</list>|<list>false $cb</list>|<count>$ul</count></p><p name="b"><list>$ct kiwi</list></p><text>$ct</text>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    assert_eq!(
+        doc.rendered_text(a),
+        "apple, fig|fig|kiwi, apple, fig|false, true|2"
+    );
+    let unsupported: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(unsupported.len(), 1, "{unsupported:?}");
+    assert!(unsupported[0].contains("write it last"));
+    // An error at the reference, a blank entry: the paragraph is kept,
+    // its text read where a display setting is written beside a `<text>`
+    // of a reference.
+    let b = doc.resolve_path("b").unwrap();
+    assert_eq!(doc.rendered_text(b), "\u{ff3f}, kiwi");
+    let doc = load(
+        r#"<graph name="g"><shortDescription>g</shortDescription><point>(1,2)</point><point>(3,4)</point></graph><collect name="c" from="$g" componentType="point"/><graph><shortDescription>h</shortDescription><polygon name="poly" vertices="$c"/></graph><p name="p">$poly.numVertices</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported" && d.message.contains("collect read as points")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let doc = load(
+        r#"<section name="s"><number displayDigits="5">3.14159</number><number>4</number></section><p name="a"><collect componentType="number" from="$s" name="cn" /></p><text>$cn</text>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+#[test]
+fn an_item_naming_several_values_says_so_not_that_math_fails_to_parse() {
+    // #4273: a conditional, a select or a reference to one showing a list,
+    // as an item of a list, names several values where the list reads one:
+    // said so, where it was "cannot parse math '<conditionalContent>'".
+    for (src, shown) in [
+        (
+            r#"<mathInput name="n" prefill="1"/><list name="ww"><conditionalContent><case condition="$n=1"><list type="math">6 7</list></case></conditionalContent></list>"#,
+            "`<conditionalContent>`",
+        ),
+        (
+            r#"<mathInput name="n" prefill="1"/><conditionalContent name="c"><case condition="$n=1"><list type="math">6 7</list></case></conditionalContent><list name="ww">$c</list>"#,
+            "`$c`",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code.starts_with("cells-"))
+            .map(|d| (d.code, d.message.clone()))
+            .collect();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].0, "cells-unsupported");
+        assert!(
+            found[0].1.contains(shown) && found[0].1.contains("names several values"),
+            "{found:?}"
+        );
+    }
+}
+
+#[test]
+fn a_hidden_list_written_or_named_in_a_list_keeps_its_entries_hidden() {
+    // #4278: a hidden list's reference, and a hidden list written in a
+    // list, keep their entries' places but aren't drawn; an extend with
+    // hide false is; a copy of the list keeps them hidden.
+    let doc = load(
+        r#"<list name="h" type="boolean" hide>true true false</list>
+        <p name="b"><list name="l" type="boolean"><boolean>false</boolean> $h <boolean hide>true</boolean> <list extend="$h" hide="false"/></list></p>
+        <p name="c"><list extend="$l" maxNumber="6"/></p>
+        <mathList name="m"><mathList hide>1</mathList> 2</mathList>
+        <p name="d"><mathList copy="$m"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let count = |name: &str, tag: &str| {
+        let id = element_id(&root, &view, &doc, name);
+        let mut n = 0;
+        let mut stack = vec![id];
+        while let Some(id) = stack.pop() {
+            if let FlatDastElement::Element { name, children, .. } = &root.elements[&id] {
+                n += usize::from(name == tag);
+                stack.extend(children.iter().filter_map(|c| match c {
+                    FlatDastContent::Element(e) => Some(e.id),
+                    FlatDastContent::Text(_) => None,
+                }));
+            }
+        }
+        n
+    };
+    assert_eq!(count("b", "boolean"), 4);
+    assert_eq!(count("c", "boolean"), 2);
+    assert_eq!(count("m", "math"), 1);
+    assert_eq!(count("d", "math"), 1);
+}
+
+#[test]
+fn a_text_reads_a_collect_of_texts_and_a_paragraph_a_texts_words() {
+    // #3847: a `<text>` of a collect of texts or booleans is its items
+    // joined, as many as it gathers; a `<p>` holding a text's words has
+    // a text a reference can read.
+    let doc = load(
+        r#"<mathInput name="mi" prefill="2"/>
+        <section name="s"><repeatForSequence from="1" to="$mi" valueName="v"><text>a$v</text></repeatForSequence><boolean>true</boolean></section>
+        <collect name="ct" from="$s" componentType="text"/><collect name="cb" from="$s" componentType="boolean"/>
+        <p name="p"><text>$ct</text>|<text>$ct kiwi</text>|<text>$cb</text></p>
+        <text name="t">one two</text><p name="w">$t.words</p><text name="u">$w.text</text><p name="q">$u</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "a1, a2|a1, a2 kiwi|true"
+    );
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("q").unwrap()),
+        "one, two"
+    );
+    let found: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-") || d.code == "doenet-w0203")
+        .map(|d| d.code)
+        .collect();
+    assert!(found.is_empty(), "{found:?}");
 }

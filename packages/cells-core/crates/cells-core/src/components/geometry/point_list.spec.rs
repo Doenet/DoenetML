@@ -73,7 +73,7 @@ spec! {
 
     case "a copy has the referent's points, and a drag of its entry moves them" {
         doenet r#"<graph><list type="point" name="pl">(1,2) (3,4)</list></graph>
-                  <graph><list type="point" name="c" extend="$pl"/></graph>"#;
+                  <graph><list name="c" extend="$pl"/></graph>"#;
         expect { "c.points" = [1, 2, 3, 4], "c.numPoints" = 2 }
         request { "c[1].x" = 5, "c[1].y" = 6 }
         expect { "pl.point1" = (5, 6), "c.point1" = (5, 6) }
@@ -106,12 +106,15 @@ spec! {
         expect { "n.value" = 1 }
     }
 
-    case "a callAction on an entry calls the row's action; one past the end does nothing" {
+    // One past the points the DoenetML writes is an error at the reference
+    // (DIAGNOSTICS-2.7, #3075), and does nothing.
+    case "a callAction on an entry calls the row's action; one past the end is an error and does nothing" {
         doenet r#"<graph><list type="point" name="pl">(1,2) (3,4)</list></graph>
                   <number name="n">0</number><number name="np">$n + 1</number>
                   <updateValue name="u" target="$n" newValue="$np" triggerWhenObjectsClicked="$pl[2]"/>
                   <callAction name="ca" target="$pl[2]" actionName="pointClicked"><label>a</label></callAction>
                   <callAction name="cb" target="$pl[5]" actionName="pointClicked"><label>b</label></callAction>"#;
+        diagnostics["cells-bad-index"]
         act("cb", "trigger")
         expect { "n.value" = 0 }
         act("ca", "trigger")

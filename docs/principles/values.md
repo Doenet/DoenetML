@@ -1630,14 +1630,6 @@ expectedFailures:
             - "after step 2 (reload): q shows"
             - "after step 3 (typeMath): p shows"
             - "after step 3 (typeMath): q shows"
-    cells:
-        ref: "#4555"
-        reason: "math typed into an input bound to a number (1/2) is not written to it"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): b shows"
-            - "after step 2 (reload): p shows"
-            - "after step 2 (reload): b shows"
 ```
 
 ```yaml case
@@ -1778,7 +1770,7 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
     cells:
         ref: "#4555"
-        reason: "an aspectRatio cleared is NaN, not a blank"
+        reason: "an aspectRatio written, then cleared, is NaN, not a blank: an emptied entry is the blank only where the value starts as one"
         fails:
             - "after step 1 (typeMath): p shows"
             - "after step 1 (typeMath): q shows"
@@ -2353,11 +2345,6 @@ expectedFailures:
             - 'after the load: no warning at "<math>@</math>"'
             - 'after the load: no warning at "<number name=\"n\">x + ＿</number>"'
             - 'after the load: no warning at "<number name=\"v\" valueOnBlank=\"0\">x + ＿</number>"'
-    cells:
-        ref: "#4335"
-        reason: "a text that isn't a number is a blank"
-        fails:
-            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -4187,11 +4174,6 @@ expectedFailures:
         fails:
             - 'after the load: unexpected info doenet-i0053 at "<number>$t</number>"'
             - 'after the load: unexpected info doenet-i0053 at "<number><text>xy</text></number>"'
-    cells:
-        ref: "#4335"
-        reason: "a blank, not NaN: hello ＿ ＿"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4230,11 +4212,6 @@ expectedFailures:
         reason: "an info at the number that reads the text alone"
         fails:
             - 'after the load: unexpected info doenet-i0053 at "<number>$ti</number>"'
-    cells:
-        ref: "#4335"
-        reason: "a blank, not NaN"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### VALUES-2.9: `<isNumber>` and `isnumber()` read the expression as written

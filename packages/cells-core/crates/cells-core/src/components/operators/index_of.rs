@@ -59,6 +59,13 @@ component! {
         // How an `<argMin>`'s or an `<argMax>`'s value is typeset, as a
         // `<math>`'s (the renderer reads it): only theirs.
         renderMode: Choice(&["inline", "display"]),
+        // A `<math>`'s, which change no position: an `<argMin>`'s or an
+        // `<argMax>`'s, accepted and read back, as the current core's
+        // (#2866).
+        simplify: Text,
+        expand: On,
+        createVectors: On,
+        createIntervals: On,
     }
     children: List,
     planner: Plan(plan),
@@ -108,11 +115,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     // An `<indexOf>`'s or a `<searchSorted>`'s is no attribute of its
     // (the current core's are no maths): made without it, as one
     // nothing reads.
-    if takes_target && attrs.renderMode.is_some() {
-        ctx.error_not_boxing(&Error::UnsupportedAttribute {
-            tag: ty.tag().into(),
-            attr: "renderMode".into(),
-        });
+    if takes_target {
+        for (attr, written) in [
+            ("renderMode", attrs.renderMode.is_some()),
+            ("simplify", attrs.simplify.is_some()),
+            ("expand", attrs.expand),
+            ("createVectors", attrs.createVectors),
+            ("createIntervals", attrs.createIntervals),
+        ] {
+            if written {
+                ctx.error_not_boxing(&Error::UnsupportedAttribute {
+                    tag: ty.tag().into(),
+                    attr: attr.into(),
+                });
+            }
+        }
     }
     if !takes_target && attrs.target.is_some() {
         return refuse("target");
@@ -146,10 +163,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
     let as_boolean = !as_text && read == Pieces::Boolean;
     let as_math = !as_text && !as_boolean && ops.iter().any(|o| o.kind == ValueKind::Math);
-    if !counts.is_empty() && (!trailing || as_text || as_boolean || as_math || find == Find::Place)
-    {
+    // A `<searchSorted>` of one places its operand among the live items:
+    // the missing value past the count is before nothing, so it moves no
+    // position, sorted or not (ADR 0129).
+    if !counts.is_empty() && (!trailing || as_text || as_boolean || as_math) {
         return Err(Error::Unsupported(format!(
-            "<{}> of a collection whose count a value gives: only numbers, one collection written last, and not in <searchSorted>",
+            "<{}> of a collection whose count a value gives: only numbers, one collection written last",
             ty.tag()
         )));
     }
@@ -490,11 +509,11 @@ pub(crate) mod list {
         let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
         let as_boolean = !as_text && read == Pieces::Boolean;
         let as_math = !as_text && !as_boolean && ops.iter().any(|o| o.kind == ValueKind::Math);
-        if !piece_counts.is_empty()
-            && (!piece_trailing || as_text || as_boolean || as_math || place)
-        {
+        // A `<searchSorted>` of one places each target among its live
+        // items, as above.
+        if !piece_counts.is_empty() && (!piece_trailing || as_text || as_boolean || as_math) {
             return Err(Error::Unsupported(format!(
-                "<{tag}> of a collection whose count a value gives: only numbers, one collection written last, and not in <searchSorted>"
+                "<{tag}> of a collection whose count a value gives: only numbers, one collection written last"
             )));
         }
         if place && !unsorted {

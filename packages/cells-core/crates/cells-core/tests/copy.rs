@@ -1036,3 +1036,195 @@ fn a_bare_group_reference_across_a_repeat_shows_the_group() {
         );
     }
 }
+
+/// A name every case declares as a collection of one item type, read
+/// whole, is copied case by case (ADR 0143, decision 3, #3840): a repeat
+/// beside a select of several shows the shown case's items, and two
+/// repeats each case's iterations.
+#[test]
+fn a_collection_every_case_declares_is_shown_case_by_case() {
+    let mut doc = load(
+        r#"<booleanInput name="bi" prefill="true"/><conditionalContent name="cc"><case condition="$bi"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><p name="p">$cc.x</p><p name="q"><group copy="$cc.x"/></p>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    let text =
+        |doc: &cells_core::Document, p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(text(&doc, "p"), "1, 2");
+    assert_eq!(text(&doc, "q"), "1, 2");
+    set(&mut doc, "bi", "value", 0.0);
+    // A select's picks join with no separator in this text (the page
+    // shows them as a list).
+    assert_eq!(text(&doc, "p").replace(", ", ""), "33");
+}
+
+/// A prop of a name every case declares as a collection is the shown
+/// case's (`$cc.x.numItems`), and collections of item types that join at
+/// nothing are the every-branch error, naming the item types (ADR 0143,
+/// decision 2, #3840).
+#[test]
+fn a_collection_every_case_declares_is_compared_by_its_items() {
+    let mut doc = load(
+        r#"<booleanInput name="bi" prefill="true"/><conditionalContent name="cc"><case condition="$bi"><repeat name="x" for="1 2 3" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><number name="n">$cc.x.numItems</number>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(v(&doc, "n", "value"), 3.0);
+    set(&mut doc, "bi", "value", 0.0);
+    assert_eq!(v(&doc, "n", "value"), 2.0);
+    let doc = load(
+        r#"<conditionalContent name="cc"><case condition="true"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select></else></conditionalContent><p>$cc.x</p>"#,
+    )
+    .unwrap();
+    let d = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "doenet-e0094")
+        .expect("the every-branch error");
+    assert!(
+        d.message.contains("`<math>`") && d.message.contains("`<text>`"),
+        "{}",
+        d.message
+    );
+}
+
+/// Collections of item types that join at nothing, read by index, are the
+/// every-branch error at the reference, as read whole (ADR 0143,
+/// decision 2, #3840); their numItems is still read in the shown case.
+#[test]
+fn an_index_into_collections_whose_items_differ_is_the_every_branch_error() {
+    let doc = load(
+        r#"<conditionalContent name="cc"><case condition="false"><select name="x" numToSelect="2"><option><math>a</math></option><option><math>b</math></option></select></case><else><select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select></else></conditionalContent><p name="p">$cc.x[1]</p><number name="n">$cc.x.numItems</number>"#,
+    )
+    .unwrap();
+    let d = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "doenet-e0094")
+        .expect("the every-branch error");
+    assert!(d.message.starts_with("`$cc.x[1]`"), "{}", d.message);
+    assert_eq!(v(&doc, "n", "value"), 2.0);
+}
+
+/// A copy of a math in error, and a copy of that copy, is missing: it
+/// shows the blank, and the error is reported once, at its cause
+/// (DIAGNOSTICS-2.5, VALUES-1.2, #3668).
+#[test]
+fn a_copy_of_a_math_in_error_is_missing() {
+    let doc =
+        load(r#"<math name="m">1, 2</math><math copy="$m" name="c"/><math copy="$c" name="c2"/>"#)
+            .unwrap();
+    for name in ["c", "c2"] {
+        let c = doc.resolve_path(name).unwrap();
+        assert_eq!(
+            doc.component_type(c),
+            cells_core::components::ComponentType::Math,
+            "{name}"
+        );
+        assert_eq!(shows(&doc, name), "＿", "{name}");
+    }
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0098"]);
+}
+
+/// An index into a name every case declares as a collection of one item
+/// type is read in the shown case: an iteration of its repeat, a pick of
+/// its select (ADR 0143, decision 3, #3840).
+#[test]
+fn an_index_into_a_collection_every_case_declares_is_read_in_the_shown_case() {
+    let mut doc = load(
+        r#"<booleanInput name="bi" prefill="true"/><conditionalContent name="cc"><case condition="$bi"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><p name="p">$cc.x[2]</p>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    let text = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    assert_eq!(text(&doc), "2");
+    set(&mut doc, "bi", "value", 0.0);
+    assert_eq!(text(&doc), "3");
+}
+
+/// A name every case declares as a typed list of one type is read
+/// through its stand-in, not copied case by case: an extend of an
+/// iteration holding it loads (#3840, a panic cloning a case copy).
+#[test]
+fn an_extend_of_an_iteration_holding_a_typed_list_every_case_declares_loads() {
+    let doc = load(
+        r#"<boolean name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x" type="math">1 2 3</list></case><else><list name="x" type="math">4 5</list></else></conditionalContent><repeat name="r" for="1" valueName="v">$cc.x</repeat><group name="e" extend="$r[1]"/>"#,
+    );
+    assert!(doc.is_ok());
+}
+
+#[test]
+fn a_point_s_xs_is_a_list_of_as_many_coordinates_as_it_has() {
+    // #2989: `$P.xs` of a point of two is two entries, in a list's
+    // content, an extend and a copy of it, and to a count and a sum.
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<graph><point name="P">(1,2)</point></graph>
+        <p name="b"><list name="ex" extend="$P.xs"/></p>
+        <p name="c"><list name="cx" copy="$P.xs"/></p>
+        <p name="d"><count>$P.xs</count> <sum>$P.xs</sum></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "b"), "1, 2");
+    assert_eq!(common::text(&doc, "c"), "1, 2");
+    assert_eq!(common::text(&doc, "d"), "2 3");
+    common::move_point(&mut doc, "P", 5.0, 6.0);
+    assert_eq!(common::text(&doc, "b"), "5, 6");
+    // The copy holds the values it was made with (COPIES-1.5).
+    assert_eq!(common::text(&doc, "c"), "1, 2");
+}
+
+/// An index after a conditional each case of which shows a repeat or a
+/// select of several is read in the shown case, and a repeat made from
+/// what a choice shows is `doenet-e0071` (ADR 0143, #4584, #3840).
+#[test]
+fn an_index_after_a_conditional_of_collections_is_read_in_the_shown_case() {
+    let mut doc = load(
+        r#"<booleanInput name="bi" prefill="true"/><conditionalContent name="cc"><case condition="$bi"><repeat for="5 6" valueName="v"><math>$v</math></repeat></case><else><select numToSelect="2"><option><math>7</math></option><option><math>7</math></option></select></else></conditionalContent><p name="p">$cc[2]</p><repeat extend="$cc[1]"/>"#,
+    )
+    .unwrap();
+    let text = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    assert_eq!(text(&doc), "6");
+    set(&mut doc, "bi", "value", 0.0);
+    assert_eq!(text(&doc), "7");
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert_eq!(codes, ["doenet-e0071"]);
+}
+
+/// An index after a conditional is checked against every case's entries:
+/// a literal one case has is no error though another case's math has no
+/// entries, and reads the shown case's (#4584, DIAGNOSTICS-2.7).
+#[test]
+fn an_index_after_a_conditional_is_checked_against_every_case() {
+    let doc = load(
+        r#"<conditionalContent name="c1"><case condition="false"><math>1</math></case><else name="e2"><math>(5,6)</math></else></conditionalContent><conditionalContent name="cc2"><case condition="false"><math>3</math></case><else copy="$e2"/></conditionalContent><p name="q">$cc2[1]</p><conditionalContent name="cc3"><case condition="false"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent><p name="r">$cc3[3]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("q").unwrap()), "5");
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert_eq!(codes, ["cells-no-entry"], "{:?}", doc.diagnostics());
+}
+
+#[test]
+fn a_value_typed_into_an_entry_of_a_list_extending_xs_reaches_the_point() {
+    // #2989: an entry of a math list reading a point's coordinate is its
+    // number as math, which a write through the list lands on.
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<point name="P">(1, 2)</point><p name="a"><list name="l" extend="$P.xs"/></p>
+        <mathInput name="mi" bindValueTo="$l[2]"/>"#,
+    )
+    .unwrap();
+    common::type_into(&mut doc, "mi", "7");
+    assert_eq!(common::v(&doc, "P", "y"), 7.0);
+    assert_eq!(common::text(&doc, "a"), "1, 7");
+}

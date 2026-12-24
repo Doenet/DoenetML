@@ -23,6 +23,10 @@ import {
 
 const config = (window as any).doenetGlobalConfig;
 
+/** A handshake budget for one that must not time out: on a busy runner a
+ * good handshake can take longer than the 50 ms a hung one is given. */
+const SLOW_RUNNER_BUDGET_MS = 60_000;
+
 /** A worker that loads an empty document. */
 function fakeWorker(overrides: Record<string, unknown> = {}) {
     return {
@@ -111,6 +115,9 @@ describe("the worker's handshake", () => {
             docId: "doc",
         });
         expect(terminate).toHaveBeenCalledTimes(1);
+        // As wedged: a worker shared with other documents takes no more
+        // cores, so a retry doesn't land on it.
+        expect(terminate).toHaveBeenCalledWith(true);
         expect(store.instance.worker).toBeUndefined();
         expect(phases).toEqual(["stateLoad", "handshake"]);
         expect(worker.setSource).not.toHaveBeenCalled();
@@ -127,7 +134,13 @@ describe("the worker's handshake", () => {
         let store!: ReturnType<typeof createDoenetStore>;
         config.__doenetTestCoreInitHook = (phase: string, attempt: number) => {
             if (phase !== "handshake") return undefined;
-            if (attempt === 0) return new Promise(() => {});
+            if (attempt === 0) {
+                // This attempt's budget is already set, and it hangs past
+                // it. Each handshake reads its own budget, so the retry gets
+                // one a busy runner can't spend: only the hung one times out.
+                config.coreHandshakeWatchdogMs = SLOW_RUNNER_BUDGET_MS;
+                return new Promise(() => {});
+            }
             // The retry's worker, where a page would start a new one.
             store.instance.worker = fresh as any;
             return undefined;
@@ -155,6 +168,9 @@ describe("the worker's handshake", () => {
         let hangs = 1;
         config.__doenetTestCoreInitHook = (phase: string) => {
             if (phase !== "handshake" || hangs-- <= 0) return undefined;
+            // The hung load keeps its 50 ms budget; the second gets one a
+            // busy runner can't spend, so only the hung one can time out.
+            config.coreHandshakeWatchdogMs = SLOW_RUNNER_BUDGET_MS;
             entered();
             return new Promise(() => {});
         };
@@ -175,6 +191,33 @@ describe("the worker's handshake", () => {
         expect(worker.setSource).toHaveBeenCalledTimes(1);
         expect(worker.returnDast).toHaveBeenCalledTimes(1);
         expect(coreSelector(store.getState()).inErrorState).toBe(false);
+    });
+
+    it("on a page running more handshakes than cores, ends a hung one as busy, not wedged (#1711)", async () => {
+        config.coreBootMaxAttempts = 1;
+        config.coreHandshakeWatchdogMs = 50;
+        config.__doenetTestCoreInitHook = (phase: string) =>
+            phase === "handshake" ? new Promise(() => {}) : undefined;
+        const cores = vi
+            .spyOn(navigator, "hardwareConcurrency", "get")
+            .mockReturnValue(1);
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        try {
+            // Two documents' handshakes at once, on one core.
+            const first = storeWith(fakeWorker());
+            const second = storeWith(fakeWorker());
+            await Promise.all([load(first.store), load(second.store)]);
+            // Ended, but a shared worker under them goes on taking cores.
+            expect(first.terminate.mock.calls).toEqual([[false]]);
+            expect(second.terminate.mock.calls).toEqual([[false]]);
+            // One alone on the same core is taken for wedged.
+            const alone = storeWith(fakeWorker());
+            await load(alone.store);
+            expect(alone.terminate.mock.calls).toEqual([[true]]);
+        } finally {
+            cores.mockRestore();
+            warn.mockRestore();
+        }
     });
 
     it("fails at once, without retrying, a handshake that fails rather than hangs", async () => {

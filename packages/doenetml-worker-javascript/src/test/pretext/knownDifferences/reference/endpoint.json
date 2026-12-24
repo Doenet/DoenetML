@@ -1,0 +1,10 @@
+{
+    "reference/endpoint.mdx#160f71a404": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/endpoint.mdx:111): xml: <point> attributes; also the cells core writes the endpoint's coords as ＿ (JS (-2,4)), reported to the orchestrator"
+    },
+    "reference/endpoint.mdx#b074db9e1d": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/endpoint.mdx:45): xml: <point> attributes"
+    }
+}

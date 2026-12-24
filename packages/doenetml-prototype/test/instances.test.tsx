@@ -359,6 +359,60 @@ describe("documents sharing a worker (#1466)", () => {
         );
     });
 
+    it("a hung handshake on a shared worker ends it as wedged, and the retry starts on a fresh one", async () => {
+        config.useSharedCoreWorker = true;
+        config.coreBootMaxAttempts = 2;
+        config.coreHandshakeWatchdogMs = 50;
+        // The first core's first call hangs, as on a wedged worker. The
+        // retry gets a budget a busy runner can't spend.
+        const setSource = CellsCoreWorker.prototype.setSource;
+        const hang = vi
+            .spyOn(CellsCoreWorker.prototype, "setSource")
+            .mockImplementationOnce((() => {
+                config.coreHandshakeWatchdogMs = 60_000;
+                return new Promise(() => {});
+            }) as any)
+            .mockImplementation(function (this: CellsCoreWorker, ...args) {
+                return setSource.apply(this, args);
+            });
+        // Which host each core is made on.
+        const hosts: unknown[] = [];
+        const createCore = CellsCoreWorker.prototype.createCore;
+        const spy = vi
+            .spyOn(CellsCoreWorker.prototype, "createCore")
+            .mockImplementation(function (this: CellsCoreWorker, ...args) {
+                hosts.push(this);
+                return createCore.apply(this, args);
+            });
+        const hostOf = (core: unknown) =>
+            InProcessWorker.started.find((w) => (w as any).core === core);
+        let roots: ReturnType<typeof createRoot>[] = [];
+        try {
+            const shown = await showAll(["<p>after a hang</p>"]);
+            roots = shown.roots;
+            expect(shown.containers[0].textContent).toBe("after a hang");
+            // The hung core's host took no more cores and is ended; the
+            // retry's core is on another, still running.
+            expect(hosts.length).toBe(2);
+            expect(hosts[1] === hosts[0], "the retry's on the same host").toBe(
+                false,
+            );
+            expect(hostOf(hosts[0])?.terminated).toBe(true);
+            expect(hostOf(hosts[1])?.terminated).toBe(false);
+            expect(sharedCoreWorkerStats().liveCores).toBe(1);
+        } finally {
+            await act(async () => roots.forEach((r) => r.unmount()));
+            delete config.useSharedCoreWorker;
+            delete config.coreBootMaxAttempts;
+            delete config.coreHandshakeWatchdogMs;
+            spy.mockRestore();
+            hang.mockRestore();
+        }
+        await vi.waitFor(() =>
+            expect(sharedCoreWorkerStats().liveCores).toBe(0),
+        );
+    });
+
     it("takes the host's core port first, and hands it back at unmount", async () => {
         // The host's side: a worker of its own that hosts the cores.
         const host = Comlink.wrap<CellsCoreWorker>(

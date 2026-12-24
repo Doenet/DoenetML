@@ -64,8 +64,13 @@ macro_rules! over_value {
                 let at = Props::PORTS;
                 let mut wiring = ElemWiring::of(ctx.component_type());
                 let max = attrs.maxNumber?;
-                let (expr, count) =
-                    plan_over(ctx, &mut wiring, attrs.extend, &attrs.children, at.expr, max)?;
+                // A copy of a list of its own pieces: a list of its own, of
+                // those pieces (#4106), not the source's value.
+                let (extend, children) = match ctx.copied_list_pieces() {
+                    Some(pieces) => (None, pieces?),
+                    None => (attrs.extend, attrs.children.to_vec()),
+                };
+                let (expr, count) = plan_over(ctx, &mut wiring, extend, &children, at.expr, max)?;
                 wiring.set_planned(Planned {
                     expr,
                     numComponents: count,
@@ -214,7 +219,7 @@ fn point_item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned 
         let x = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![e, k]);
         Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![x])
     };
-    let (x, y) = (coord(1.0), coord(2.0));
+    let (x, y, z) = (coord(1.0), coord(2.0), coord(3.0));
     crate::components::prop::point::Planned {
         x,
         y,
@@ -222,9 +227,10 @@ fn point_item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned 
         // Unconstrained and draggable (ADR 0080, ADR 0070).
         constraintUsed: Wire::constant(0.0),
         draggable: Wire::constant(1.0),
-        // A point of two coordinates (#2989).
-        z: Wire::missing(),
-        numDimensions: Wire::constant(2.0),
+        // As many coordinates as the entry holds, each its own (#2989,
+        // ADR 0137 amended): a third the blank for a point of two.
+        z,
+        numDimensions: Wire::computed(OpSpec::Sym(SymKind::Count), vec![e]),
     }
 }
 

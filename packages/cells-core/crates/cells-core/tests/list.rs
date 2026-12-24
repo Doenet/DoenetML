@@ -122,6 +122,35 @@ fn a_whole_write_of_another_count_warns() {
     assert_eq!(v(&doc, "a", "value"), 1.0);
 }
 
+/// An `<updateValue>` whose target is an error at load (a property
+/// after a repeat names nothing) was said at load: a click adds no
+/// `doenet-w0223` (ADR 0013, #3854).
+#[test]
+fn a_click_of_an_update_value_whose_target_is_an_error_adds_nothing() {
+    let mut doc = load(
+        r#"<repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat>
+           <number name="n">1</number>
+           <updateValue name="uv" target="$r.value" newValue="7"/>
+           <updateValue name="un" target="$n.invalid" newValue="5"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.kind == cells_core::DiagnosticKind::Error)
+    );
+    for name in ["uv", "un"] {
+        let u = doc.resolve_path(name).unwrap();
+        let out = doc.trigger(u);
+        assert!(
+            !out.warnings.iter().any(|w| w.code == "doenet-w0223"),
+            "{name}: {:?}",
+            out.warnings
+        );
+    }
+    assert_eq!(v(&doc, "n", "value"), 1.0);
+}
+
 /// A `<mathInput list>` is a list of maths a `<list>` takes the items of
 /// (LISTS-1.7), and bound to a list writes it as a whole, or bound to one
 /// math sees a list of one (INTERACTION-1.7, ACTIONS-1.4). Typing a list
@@ -325,4 +354,28 @@ fn an_empty_list_property_loads_as_nothing() {
         let doc = load(&src).unwrap();
         assert_eq!(text(&doc, "p"), "", "{prop}");
     }
+}
+
+#[test]
+fn a_list_of_points_keeps_each_entry_s_own_dimension() {
+    // #2989, ADR 0137 amended: a list of points holds each entry's own
+    // dimension, written, set as a whole, from a list input or sorted;
+    // a point of two shows no third coordinate.
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<p name="a"><list type="point">(1,2,3) (4,5,6)</list></p>
+        <p name="b"><list type="point">(1,2) 2</list></p>
+        <p name="c"><sort><point>(1,2)</point><point>(3,4,5)</point><point>(0,1)</point></sort></p>
+        <p name="d"><list name="pl" type="point"/></p><mathInput list name="mi" bindValueTo="$pl"/>
+        <p name="e"><list name="ql" type="point">(1,2) (3,4)</list></p><updateValue name="uv" target="$ql" newValue="(1,2,3) (4,5,6)"/>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "a"), "(1, 2, 3), (4, 5, 6)");
+    assert_eq!(common::text(&doc, "b"), "(1, 2), 2");
+    assert_eq!(common::text(&doc, "c"), "(0, 1), (1, 2), (3, 4, 5)");
+    assert_eq!(common::text(&doc, "e"), "(1, 2), (3, 4)");
+    common::type_into(&mut doc, "mi", "(1,2), (3,4,5)");
+    assert_eq!(common::text(&doc, "d"), "(1, 2), (3, 4, 5)");
+    let uv = doc.resolve_path("uv").unwrap();
+    doc.act(uv, "updateValue", &[]);
+    assert_eq!(common::text(&doc, "e"), "(1, 2, 3), (4, 5, 6)");
 }

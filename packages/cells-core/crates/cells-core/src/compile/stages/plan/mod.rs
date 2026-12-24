@@ -30,8 +30,10 @@ use crate::components::HOLD_PROPS;
 // part of planning, which `api` re-exports to the components.
 pub(crate) use ctx::ColumnSetting;
 pub(crate) use ctx::Inner;
+pub(crate) use ctx::Numbers;
 pub(crate) use ctx::PlanCtx;
 pub(crate) use ctx::Reached;
+pub(crate) use ctx::reads_as_condition;
 pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
 pub(crate) use lists::ListEntry;
@@ -512,13 +514,64 @@ impl<'a> Planning<'a> {
             }
             return;
         }
-        let r = self
+        // A reference in an attribute past an end the DoenetML fixes
+        // (`bindValueTo="$l[5]"` of a list of three): an error where it is
+        // written, as among a list's children (DIAGNOSTICS-2.7, #3075).
+        if !row.cloned {
+            // By position, the record borrowed afresh each time: nothing
+            // allocated on a path every element takes.
+            for k in 0.. {
+                let Some(p) = self
+                    .parsed
+                    .record_ref(t, e)
+                    .and_then(|r| r.attr_references().nth(k))
+                else {
+                    break;
+                };
+                self.error_past_fixed_end(t, p);
+            }
+        }
+        let mut r = self
             .plan_elem_body(t, e)
             .and_then(|()| self.check_ports(t, e));
+        // A copy of a value in error, writing nothing of its own, is
+        // missing, not a box: it shows the blank, and the error is reported
+        // once, at its cause (DIAGNOSTICS-2.5, VALUES-1.2, #3668). It
+        // extends nothing. One that writes attributes or children of its
+        // own is boxed as its referent's reader (ADR 0027).
+        if matches!(r, Err(Error::BoxedReferent(_)))
+            && let Some(p) = self.rd.own_row(t, e).extend
+            && self.ar.refs[p.index()].prop.is_none()
+            && !planned_as.container()
+            && crate::components::PropType::Is(planned_as)
+                .value_kind()
+                .is_some()
+            && self.writes_nothing_of_its_own(t, e)
+        {
+            let q = self.ar.ref_mut(p);
+            q.steps = vec![Step::Nothing];
+            q.hops = 0;
+            self.tables[t.index()].plans[e.index()].extend = Some(p);
+            self.plan_bare_copy(t, e);
+            r = self.check_ports(t, e);
+        }
         // Boxed where it fails; what reads it reads the box.
         if let Err(error) = r {
             self.box_in_place(t, e, error);
         }
+    }
+
+    /// Whether element `e`, written in the source, writes no attribute
+    /// but its name and its `copy` or `extend`, and no content.
+    fn writes_nothing_of_its_own(&self, t: TemplateId, e: ElemId) -> bool {
+        let d = self.rd.dast;
+        let el = self.rd.own_row(t, e).node;
+        el != NodeId::NONE
+            && d.attrs(el).all(|a| {
+                let n = d.attr_name(a);
+                n == "name" || crate::dast::is_extend_attr(n)
+            })
+            && d.children(el).iter().all(|&n| self.rd.is_not_content(n))
     }
 
     /// The element clone `e` copies, when a module's attribute gives that
@@ -696,6 +749,7 @@ impl<'a> Planning<'a> {
         let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;
         self.tables[t.index()].plans[e.index()].hold = hold;
         crate::trace::tally("style").run(|| self.plan_style_number(t, e))?;
+        self.plan_style_overrides(t, e)?;
         Ok(())
     }
 
@@ -751,6 +805,25 @@ impl<'a> Planning<'a> {
         )))
     }
 
+    /// Whether reference `p` of template `t` names a list read whole, by
+    /// names alone: not a property (`$pg.vertices`), nor a repeat.
+    fn extends_a_list(&self, t: TemplateId, p: RefId) -> bool {
+        use crate::components::ChildrenKind;
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let ty = self.rd.referent_row(rt, x).component_type;
+        ty.def().children.kind == ChildrenKind::List && ty.list().is_some()
+    }
+
     /// An `extend` written in the source, of a type whose value is made
     /// from its content (math text, a value, a list's entries, notation),
     /// with text or references of its own: `doenet-e0057` (REFERENCES-1.9).
@@ -773,6 +846,23 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         let written_list = crate::components::ComponentType::from_tag(d.str(row.node))
             .is_some_and(|w| w.def().children.kind == ChildrenKind::List);
+        // A list's `type` decides how its entries are read, which an extend,
+        // the same list again, can't change: an error at it, even naming
+        // the source's type (LISTS-2.8, #3075).
+        if written_list
+            && let Some(a) = d.attr_peek(row.node, "type")
+            && self.extends_a_list(t, p)
+        {
+            let attribute = d.attr_name(a).to_string();
+            return Err(Error::AtAttr {
+                attr: attribute.clone(),
+                error: Box::new(Error::ExtendAttributeChangesContent {
+                    attribute,
+                    referent: format!("${}", self.ar.ref_display(d, p)),
+                    tag: d.str(row.node).to_string(),
+                }),
+            });
+        }
         let makes_value = !written_list
             && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
                 || ty.is_notation()
@@ -899,6 +989,18 @@ impl<'a> Planning<'a> {
                     "extend on a <{}>: reference its interface names instead",
                     component_type.tag()
                 )))
+            }
+            // One only its owner reads, built where it is named in its
+            // owner (`named_in_owner`): its planner reads its attributes
+            // back for references, as its owner reads them.
+            ElemShape::ByType(extend)
+                if component_type.named_in_owner()
+                    && let Planner::Plan(plan) = Self::planner(component_type)
+                    && self.rd.enclosing_row(t, e).is_some_and(|(_, _, row)| {
+                        Some(row.component_type) == component_type.def().owner
+                    }) =>
+            {
+                self.plan_with_extend(t, e, extend, plan)
             }
             ElemShape::ByType(_) if component_type.def().flags.owned => self.plan_owned(t, e),
             ElemShape::ByType(_) if let Some(m) = component_type.def().machinery => {
@@ -1284,8 +1386,8 @@ impl<'a> Planning<'a> {
             // A conditional following another, made for a copy of an
             // interface name (#3840): planned by type, its case that one's.
             if let Body::Choice(c) = row.body
-                && self.rd.choice(c).follows.is_some()
-                && self.rd.choice(c).reactive
+                && ((self.rd.choice(c).follows.is_some() && self.rd.choice(c).reactive)
+                    || self.rd.choice(c).by_iteration)
             {
                 return Ok(ElemShape::ByType(None));
             }

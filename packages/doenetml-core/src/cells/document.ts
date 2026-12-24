@@ -122,6 +122,13 @@ export type DocumentParsers = {
  * `render: false`, which builds none. A caller that needs the flat DAST
  * creates its document with `render: true`.
  */
+/** An error box with the code and args of the diagnostic it shows, as a
+ * parser's `DastError` has them (`_positionErrors`). */
+type CodedErrorBox = Extract<FlatDastElement, { type: "error" }> & {
+    code?: DiagnosticRecord["code"];
+    args?: DiagnosticRecord["args"];
+};
+
 export class NotRenderedError extends Error {
     readonly code = "notRendered";
     constructor() {
@@ -1029,13 +1036,23 @@ export class CellsDocument implements DoenetDocument {
                 pruned.push(name);
                 continue;
             }
-            const value = readProperty(
+            const read = readProperty(
                 bridge.core,
                 bridge.table,
                 c,
                 name,
                 property,
             );
+            // A math that is one number is that number to the core API, as
+            // the JS core sends it (a math input bound to `<math>1</math>`),
+            // its `value` and its `immediateValue` alike, so an edit equal to
+            // the value reads equal; what the bridge shows stays its text.
+            const value =
+                (name === "value" || name === "immediateValue") &&
+                property.type === "math" &&
+                typeof read === "string"
+                    ? mathAsNumber(read)
+                    : read;
             if (value !== undefined) values[name] = value;
         }
         if (pruned.length > 0) {
@@ -1586,8 +1603,10 @@ export class CellsDocument implements DoenetDocument {
 
     /** Give each error box among `elements` the `position` the document's
      * diagnostics give the diagnostic it shows (`getDiagnostics`), so a
-     * viewer can say where it was found though two share a message; the
-     * view's index of that diagnostic goes no further. */
+     * viewer can say where it was found though two share a message, and
+     * its `code` and `args`, as a parser's `DastError` has them, so a
+     * viewer can say it in the reader's language (#1568); the view's index
+     * of that diagnostic goes no further. */
     _positionErrors(
         bridge: CellsBridge,
         elements: Iterable<FlatDastElement | undefined>,
@@ -1600,8 +1619,15 @@ export class CellsDocument implements DoenetDocument {
             const d = i === undefined ? undefined : bridge.diagnostics[i];
             if (!d) continue;
             nodes ??= this._dast ? dastNodes(this._dast) : [];
-            const { position } = cellsDiagnosticRecord(d, nodes, this._source);
+            const { position, code, args } = cellsDiagnosticRecord(
+                d,
+                nodes,
+                this._source,
+            );
             if (position) e.data.position = position;
+            const coded: CodedErrorBox = e;
+            if (code) coded.code = code;
+            if (args) coded.args = args;
         }
     }
 
@@ -2493,4 +2519,14 @@ function pathOfRootName(rootName: string): string | undefined {
         return undefined;
     }
     return rootName.replace(/:(\d+)/g, "[$1]");
+}
+
+/** `text`, a math's text as the bridge reads it, as the number it is when
+ * it is just a number written plainly (`3`, `-1.5`), as the JS core sends a
+ * math that is one number; any other text as it is. */
+function mathAsNumber(text: string): unknown {
+    const n = Number(text);
+    return text.trim() !== "" && Number.isFinite(n) && String(n) === text
+        ? n
+        : text;
 }

@@ -60,6 +60,53 @@ pub(crate) fn simplify_post(simplify: crate::program::Simplify, expand: bool) ->
     Post::normalized(simplify, expand)
 }
 
+/// `expr`, an operator's result, with its `simplify`, `expand`,
+/// `createVectors` and `createIntervals` done to it after the operator,
+/// as the current core's (`<convertSetToList simplify>{x+x, 2x}` is
+/// `2 x, 2 x`); `expr` itself when it writes none of them.
+pub(super) fn done_after(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    expr: Wire,
+    simplify: Option<&str>,
+    expand: bool,
+    shapes: (bool, bool),
+) -> Wire {
+    let post = simplify_post(simplify_of(ctx, simplify), expand).with_shapes(shapes.0, shapes.1);
+    if post == Post::None {
+        return expr;
+    }
+    let held = wiring.hidden_wire(expr);
+    Wire::computed(
+        crate::program::OpSpec::Sym(crate::program::SymKind::Normalize { post }),
+        vec![held],
+    )
+}
+
+/// Whether an operator writes `createVectors` or `createIntervals` on.
+fn shapes_written(ctx: &PlanCtx<'_, '_>) -> (bool, bool) {
+    let flag = |name: &str| {
+        ctx.written_attr_text(name)
+            .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false"))
+    };
+    (flag("createVectors"), flag("createIntervals"))
+}
+
+/// An operator over a reference that may hold a number, which writes
+/// `createVectors` or `createIntervals`: they are refused, as not taken
+/// (a number its cell holds is no math to shape, #2866).
+pub(super) fn refuse_shapes(ctx: &mut PlanCtx<'_, '_>) {
+    let (vectors, intervals) = shapes_written(ctx);
+    for (attr, on) in [("createVectors", vectors), ("createIntervals", intervals)] {
+        if on {
+            ctx.error_not_boxing(&Error::UnsupportedAttribute {
+                tag: ctx.component_type().tag().into(),
+                attr: attr.into(),
+            });
+        }
+    }
+}
+
 /// An operator's expression as math text, with what is done to it.
 pub(crate) type Held = (ExprId, Post);
 
@@ -322,42 +369,56 @@ pub(crate) fn numbers_post(ctx: &PlanCtx<'_, '_>, kind: Kind, args: &[ExprId], p
     Post::NumberOverNumbers { simplify, expand }
 }
 
+/// What [`one_input`] gives: its operand, its `expr`, the expression and
+/// post it is made of, and whether the operand may hold a number and is
+/// one as written.
+type OneInput = (Wire, Wire, Option<Held>, (bool, bool));
+
 /// A one-input operator over math: its operand, the children read as a
 /// value (a literal is given, state a request may write), and its `expr`,
 /// the engine's `post` of them when they can be math; with no `post`, the
 /// operator is numeric. Blank children are no value; an element among
-/// them is refused.
+/// them is refused. Last, whether the operand may hold a number
+/// ([`PlanCtx::may_be_number`]), and whether it is one as written.
 fn one_input(
     ctx: &mut PlanCtx<'_, '_>,
     children: &ValueChildren,
     post: Option<Post>,
-) -> Result<(Wire, Wire, Option<Held>)> {
+) -> Result<OneInput> {
     if let Some(tag) = &children.element {
         return Err(Error::Unsupported(format!(
             "a <{tag}> inside a <{}>",
             ctx.component_type().tag()
         )));
     }
+    if matches!(children.value, ChildValue::Blank) {
+        return Ok((Wire::absent(), Wire::absent(), None, (false, false)));
+    }
     let read = reading(ctx, &children.nodes);
-    let source = match children.value {
-        ChildValue::Blank => return Ok((Wire::absent(), Wire::absent(), None)),
-        // Text read as a `<math>`'s own text is, with the element's
-        // `format`, `splitSymbols`, `functionSymbols`,
-        // `parseScientificNotation` and `referencesAreFunctionSymbols`
-        // (the current core's operators are maths). Text that does not
-        // parse so is read as it is unwritten, which says why.
-        ChildValue::Text { .. } | ChildValue::Math if children.element.is_none() => {
-            match read.map(|opts| ctx.math_read_with(&children.nodes, opts)) {
-                Some(Ok(id)) => Source::math(id),
-                _ => ctx.value_of(children)?,
+    // One value, as a `<math>`'s own text: a list outside brackets is the
+    // blank, with a warning (LISTS-1.7).
+    let source = ctx.reading_one_value(|ctx| -> Result<Source> {
+        Ok(match children.value {
+            // Text read as a `<math>`'s own text is, with the element's
+            // `format`, `splitSymbols`, `functionSymbols`,
+            // `parseScientificNotation` and `referencesAreFunctionSymbols`
+            // (the current core's operators are maths). Text that does not
+            // parse so is read as it is unwritten, which says why.
+            ChildValue::Text { .. } | ChildValue::Math if children.element.is_none() => {
+                match read.map(|opts| ctx.math_read_with(&children.nodes, opts)) {
+                    Some(Ok(id)) => Source::math(id),
+                    _ => ctx.value_of(children)?,
+                }
             }
-        }
-        _ => ctx.value_of(children)?,
-    };
+            _ => ctx.value_of(children)?,
+        })
+    })?;
+    let mut number = (false, false);
     let (expr, symbolic) = match post {
         Some(post) => {
             // Spelled as its operand, so read as the operand is.
             let id = ctx.operand_expr(&source).map(|operand| {
+                number = (ctx.may_be_number(operand), ctx.math_shape(operand).0);
                 let id = ctx.operator_expr(&[operand], |texts| texts[0].clone());
                 ctx.read_as_operand(id, operand);
                 id
@@ -366,7 +427,12 @@ fn one_input(
         }
         None => (Wire::absent(), None),
     };
-    Ok((Wire::scalar(source, GivenId::Children(0)), expr, symbolic))
+    Ok((
+        Wire::scalar(source, GivenId::Children(0)),
+        expr,
+        symbolic,
+        number,
+    ))
 }
 
 /// How far an operator over math simplifies its value, from its
@@ -395,7 +461,10 @@ pub(crate) fn simplify_of(
 /// attributes a `<math>` reads it by (`Outline::math_read`), and the
 /// references its `referencesAreFunctionSymbols` names; none when it
 /// writes none of them, read then as any value is.
-fn reading(ctx: &PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> Option<crate::sym::ParseOpts> {
+pub(super) fn reading(
+    ctx: &PlanCtx<'_, '_>,
+    nodes: &[crate::dast::NodeId],
+) -> Option<crate::sym::ParseOpts> {
     // Its `format` as written; the rest as written, else as an operator
     // it is written in says.
     let text = |name: &str| ctx.operator_attr_text(name);
@@ -434,7 +503,7 @@ pub(crate) fn plan_one_input(
     public: impl FnOnce(&mut ElemWiring, [Wire; 4]),
 ) -> Result<ElemWiring> {
     let [operand_at, expr_at] = at;
-    let (operand, expr, symbolic) = one_input(ctx, children, post)?;
+    let (operand, expr, symbolic, number) = one_input(ctx, children, post)?;
     let mut wiring = ElemWiring::of(ctx.component_type());
     let (expr, assumptions) = assuming(
         ctx,
@@ -444,6 +513,21 @@ pub(crate) fn plan_one_input(
         assume.expand,
         expr,
     )?;
+    // Its value's tuples made vectors, its pairs intervals, after the
+    // operator, as the current core's (#2866): where it is math, its
+    // operand no number (a number holds no tuple, so a literal one takes
+    // none), and refused over a reference that may hold one.
+    let expr = match (symbolic, number) {
+        (Some(_), (false, _)) => {
+            let shapes = shapes_written(ctx);
+            done_after(ctx, &mut wiring, expr, None, false, shapes)
+        }
+        (Some(_), (true, false)) => {
+            refuse_shapes(ctx);
+            expr
+        }
+        _ => expr,
+    };
     let value = value(&mut wiring, expr_at, numeric(operand_at));
     public(&mut wiring, [operand, expr, value, assumptions]);
     Ok(wiring)

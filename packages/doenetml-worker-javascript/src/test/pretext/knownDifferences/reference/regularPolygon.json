@@ -1,9 +1,25 @@
 {
+    "reference/regularPolygon.mdx#05186765c0": {
+        "first": "<image>",
+        "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
+    },
     "reference/regularPolygon.mdx#1654d616a5": {
-        "first": "<p>"
+        "first": "<image>"
     },
     "reference/regularPolygon.mdx#4127b675ae": {
-        "first": "<p>"
+        "first": "<image>"
+    },
+    "reference/regularPolygon.mdx#54e8d6a786": {
+        "first": "<image>",
+        "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
+    },
+    "reference/regularPolygon.mdx#9903d825ef": {
+        "first": "<image>",
+        "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
+    },
+    "reference/regularPolygon.mdx#af3d2aa3f7": {
+        "first": "<image>",
+        "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
     },
     "reference/regularPolygon.mdx#cd4d769b82": {
         "first": "<updateValue>"

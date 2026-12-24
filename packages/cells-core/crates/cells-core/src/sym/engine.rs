@@ -1332,6 +1332,16 @@ impl Engine {
         }
     }
 
+    /// Whether `v` is the handle of a list (`1, 2`): not a tuple, a
+    /// scalar, the blank or no handle.
+    pub fn is_list(&self, v: f64) -> bool {
+        !v.is_nan()
+            && v >= 0.0
+            && v.fract() == 0.0
+            && (v as usize) < self.exprs.len()
+            && Self::list_items(&self.exprs[v as usize]).is_some()
+    }
+
     /// The empty list: no entry, read as a list's (ACTIONS-1.4).
     pub fn empty_list(&mut self) -> Handle {
         self.push(Expr::Seq(me::expr::SeqKind::List, Vec::new()))
@@ -2202,6 +2212,16 @@ impl Engine {
             }
             return;
         }
+        // A piecewise function's cases (ADR 0104): each value as
+        // [`Self::evaluate`] gives it, the formula of the row whose
+        // condition holds (a curve given a `<piecewiseFunction>` samples
+        // it, CORE-REQUESTS row 197).
+        if super::piecewise::rows(&self.exprs[h.index()]).is_some() {
+            for (o, &x) in out.iter_mut().zip(xs) {
+                *o = self.evaluate(h, Some((var, x)));
+            }
+            return;
+        }
         let ys = me::evaluate_many(&self.exprs[h.index()], var, xs);
         out.copy_from_slice(&ys[..out.len()]);
         self.real_where_nan(h, var, xs, out);
@@ -2251,18 +2271,54 @@ impl Engine {
     pub fn compare(&mut self, a: Handle, b: Handle, opts: CompareOpts) -> f64 {
         // Each side simplified and expanded first, when `opts` asks
         // (`simplifyOnCompare`, ADR 0095), as `compare_pair` does.
-        let post = crate::program::Post::of_level(opts.simplify, opts.expand);
-        let (a, b) = if post == crate::program::Post::None {
-            (a, b)
-        } else {
-            (post.apply(self, a), post.apply(self, b))
-        };
+        let (a, b) = (self.before_compare(a, opts), self.before_compare(b, opts));
         super::compare::check_equality(
             &self.exprs[a.index()],
             &self.exprs[b.index()],
             opts,
             &self.eq,
         )
+    }
+
+    /// `h` as a comparison under `opts` reads it: simplified and expanded
+    /// first, when `opts` asks (`simplifyOnCompare`, `expandOnCompare`,
+    /// ADR 0095). As written (`symbolicEquality`), a simplification that
+    /// folds numbers first turns every number into its float, `π` and `1/3`
+    /// included (`max_digits: Infinity`), as the current core's
+    /// `checkEquality` normalizes, so a response written `6.28318` can be
+    /// matched within an allowed error to a `2π` (#3712).
+    fn before_compare(&mut self, h: Handle, opts: CompareOpts) -> Handle {
+        use crate::program::{Post, Simplify, SimplifyLevel as L};
+        let post = Post::of_level(opts.simplify, opts.expand);
+        if post == Post::None {
+            return h;
+        }
+        let h = match opts.simplify {
+            _ if !opts.syntactic => h,
+            Simplify::Level(L::Numbers) => {
+                let e = me::evaluate_numbers_with_digits(
+                    &self.exprs[h.index()],
+                    me::MaxDigits::Unlimited,
+                );
+                self.push(e)
+            }
+            Simplify::Level(L::NumbersPreserveOrder) => {
+                let e = me::evaluate_numbers_preserve_order_with_digits(
+                    &self.exprs[h.index()],
+                    me::MaxDigits::Unlimited,
+                );
+                self.push(e)
+            }
+            Simplify::Full => {
+                let e = me::evaluate_numbers_evaluate_functions_with_digits(
+                    &self.exprs[h.index()],
+                    me::MaxDigits::Unlimited,
+                );
+                self.push(e)
+            }
+            Simplify::Level(L::NormalizeOrder) | Simplify::None => h,
+        };
+        post.apply(self, h)
     }
 
     /// Whether `h` is the blank expression itself, not one holding a blank
@@ -2302,14 +2358,14 @@ impl Engine {
     pub fn compare_pair(&mut self, h: Handle, opts: CompareOpts) -> Handle {
         let v = match &self.exprs[h.index()] {
             Expr::Seq(me::expr::SeqKind::Tuple, xs) if xs.len() == 2 => {
-                let post = crate::program::Post::of_level(opts.simplify, opts.expand);
-                if post == crate::program::Post::None {
+                if crate::program::Post::of_level(opts.simplify, opts.expand)
+                    == crate::program::Post::None
+                {
                     super::compare::check_equality(&xs[0], &xs[1], opts, &self.eq)
                 } else {
-                    // Each side simplified and expanded first (ADR 0095).
                     let (a, b) = (xs[0].clone(), xs[1].clone());
                     let (a, b) = (self.push(a), self.push(b));
-                    let (a, b) = (post.apply(self, a), post.apply(self, b));
+                    let (a, b) = (self.before_compare(a, opts), self.before_compare(b, opts));
                     let (a, b) = (&self.exprs[a.index()], &self.exprs[b.index()]);
                     super::compare::check_equality(a, b, opts, &self.eq)
                 }

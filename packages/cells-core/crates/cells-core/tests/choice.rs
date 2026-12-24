@@ -351,3 +351,230 @@ fn a_property_after_a_choice_is_its_one_components() {
     let doc = load(src).unwrap();
     assert_eq!(text(&doc, "v"), "2|2|2");
 }
+
+/// A name that is an `<integer>` in one case and a `<number>` in another
+/// is one type (CHOICES-1.5), and a property after it is the property of
+/// the one shown, whichever case it is in: never another of its slots
+/// (#4599).
+#[test]
+fn a_property_of_a_name_an_integer_in_one_case_and_a_number_in_another_is_the_shown_ones() {
+    let cases = r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><integer name="x">1</integer></case><else><number name="x">2.5</number></else></conditionalContent>"#;
+    for body in [
+        r#"<number extend="$x.value"/>"#,
+        r#"<number extend="$cc.x.value"/>"#,
+        r#"[$x.value]"#,
+        r#"<math extend="$x.value"/>"#,
+    ] {
+        let mut doc = load(&format!(r#"{cases}<p name="p">{body}</p>"#)).unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        let shown = doc.rendered_text(p).replace(['[', ']'], "");
+        assert_eq!(shown, "2.5", "{body}");
+        let cell = doc.cell("b", "value").unwrap();
+        doc.request(&[cells_core::Request { cell, value: 1.0 }]);
+        let shown = doc.rendered_text(p).replace(['[', ']'], "");
+        assert_eq!(shown, "1", "{body}");
+    }
+}
+
+/// A literal index past the picks a select's written count makes names
+/// nothing in any state: an error at the reference, bare or on a tag,
+/// with a property after it or not (DIAGNOSTICS-2.7, #3075); one within
+/// is the pick.
+#[test]
+fn an_index_past_a_written_count_of_picks_is_an_error() {
+    // Both options alike, so a pick within shows the same at any seed.
+    let select = r#"<setup><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">1</math></option></select></setup>"#;
+    for (body, past) in [
+        ("$s[3]", true),
+        ("$s[3].x", true),
+        (r#"<math extend="$s[3]"/>"#, true),
+        (r#"<math extend="$s[3].x"/>"#, true),
+        ("$s[2]", false),
+        ("$s[2].x", false),
+    ] {
+        let doc = load(&format!(r#"{select}<p name="p">{body}</p>"#)).unwrap();
+        let never: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "cells-no-entry")
+            .map(|d| d.message.clone())
+            .collect();
+        assert_eq!(never.len(), usize::from(past), "{body}: {never:?}");
+        if past {
+            assert!(
+                never[0].starts_with("'$s[3]'") && never[0].contains("makes 2 picks"),
+                "{body}: {never:?}"
+            );
+        } else {
+            assert_eq!(
+                doc.rendered_text(doc.resolve_path("p").unwrap()),
+                "1",
+                "{body}"
+            );
+        }
+    }
+}
+
+/// A selection's `numToSelect` naming a number outside the case it is in
+/// reads that number: the name is looked up in the template around the
+/// case, not the case's own (a panic before).
+#[test]
+fn a_count_read_from_outside_a_case_is_that_number() {
+    let doc = load(
+        r#"<number name="n">2</number><conditionalContent name="cc"><case condition="true"><selectFromSequence name="x" numToSelect="$n" from="1" to="1" withReplacement/></case></conditionalContent><p name="p">$cc.x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1, 1");
+}
+
+/// A group made from a select, of one pick or several, shows the same
+/// picks: the select made again where the group stands, following its
+/// source (ADR 0140, #3893).
+#[test]
+fn a_group_made_from_a_select_shows_its_picks() {
+    for seed in 0..4 {
+        for src in [
+            r#"<p name="p1"><select name="s"><option><math>1</math></option><option><math>2</math></option></select></p><p name="p2"><group extend="$s"/></p>"#,
+            r#"<p name="p1"><select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option><option><math>3</math></option></select></p><p name="p2"><group extend="$s"/></p>"#,
+        ] {
+            let doc = load_seeded(src, seed);
+            assert_eq!(text(&doc, "p1"), text(&doc, "p2"), "seed {seed}: {src}");
+        }
+    }
+}
+
+/// A select of several named bare through a group made from a pick, or
+/// from a group, is shown again whole once the group's clones are made,
+/// as one named directly is (ADR 0140, #3894).
+#[test]
+fn a_select_of_several_named_through_a_group_made_by_extend_shows_its_picks() {
+    let doc = load(
+        r#"<group name="g"><select name="s" numToSelect="2" type="text">a e i o u</select></group><group extend="$g" name="g2"/><p name="p">|$g.s|$g2.s|</p><select name="o" numToSelect="2" withReplacement><option><select name="s" numToSelect="2" type="text">a e i o u</select></option></select><p name="q">|<group extend="$o[2]" name="h"/>|$o[2].s[1]$o[2].s[2]|$h.s|</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert!(codes.is_empty(), "{:?}", doc.diagnostics());
+    let p = text(&doc, "p");
+    let parts: Vec<&str> = p.split('|').collect();
+    assert_eq!(parts[1], parts[2], "{p}");
+    let q = text(&doc, "q");
+    let parts: Vec<&str> = q.split('|').collect();
+    assert_eq!(parts[2], parts[3], "{q}");
+}
+
+/// A repeat in a select's one option is the same in every pick: read
+/// through a pick it is that repeat, shown again, indexed, and a path
+/// goes on into its iterations (#3901).
+#[test]
+fn a_repeat_in_a_select_of_one_option_is_read_through_a_pick() {
+    let doc = load(
+        r#"<select name="o" numToSelect="2" withReplacement><option><repeat name="r" for="2 3" valueName="x"><number>$x^2</number></repeat></option></select><p name="a">$o[2].r</p><p name="b">$o[2].r[2]</p><select name="t" numToSelect="2" withReplacement><option><repeat name="r" for="2 3" valueName="x"><select numToSelect="2" name="s"><option><number name="p">$x^2</number></option><option><number name="p">$x^3</number></option></select></repeat></option></select><p name="c">$t[2].r[2].s[1].p $t[1].r[1].s[2].p</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert!(codes.is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "a"), "4, 9");
+    assert_eq!(text(&doc, "b"), "9");
+    let c = text(&doc, "c");
+    let (x, y) = c.split_once(' ').unwrap();
+    assert!(["9", "27"].contains(&x) && ["4", "8"].contains(&y), "{c}");
+}
+
+/// An index after an interface name that stands for a conditional, each
+/// case one math, reads the shown case's entry, also through a select of
+/// one pick each branch holds and whose options each hold the conditional
+/// (`$ok.s.cc[1]`), and follows the case (#3894).
+#[test]
+fn an_index_after_a_name_standing_for_a_conditional_reads_the_shown_case() {
+    let cc = r#"<conditionalContent name="cc"><case condition="$bb"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent>"#;
+    let src = format!(
+        r#"<booleanInput name="bb"/><conditionalContent name="ok"><case condition="$bb"><select name="s"><option>{cc}</option><option>{cc}</option></select></case><else><select name="s"><option>{cc}</option><option>{cc}</option></select></else></conditionalContent><conditionalContent name="ok2"><case condition="$bb">{cc}</case><else>{cc}</else></conditionalContent><p name="a">$ok.s.cc[1] <math extend="$ok.s.cc[2]"/> $ok2.cc[1]</p>"#
+    );
+    let mut doc = load(&src).unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert!(codes.is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "a"), "3 4 3");
+    set(&mut doc, "bb", "value", 1.0);
+    assert_eq!(text(&doc, "a"), "1 2 1");
+}
+
+/// An `<updateValue>` named in every case of a conditional is not one
+/// action a stand-in could be: what is chained to it (`triggerWith`) would
+/// never run, and its stand-in warned w0223 at no place. It is refused,
+/// an error at what reads it (actions.md, #3163).
+#[test]
+fn an_update_value_in_a_branch_interface_is_refused() {
+    let doc = load(
+        r#"<number name="n">0</number><number name="m">0</number><conditionalContent><case condition="$n=0"><updateValue name="a" target="$n" newValue="1"/></case><else><updateValue name="a" target="$n" newValue="0"/></else></conditionalContent><updateValue triggerWith="$a" target="$m" newValue="$m+1"/>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["cells-unsupported"], "{:?}", doc.diagnostics());
+}
+
+/// The codes of a document's diagnostics, its accessibility ones aside.
+fn codes_of(doc: &Document) -> Vec<&'static str> {
+    doc.diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect()
+}
+
+/// Lists of different lengths named alike in the branches are refused at
+/// a reference that reads them whole or by an entry, never the longest
+/// one's slots or count; their count is read (ADR 0143).
+#[test]
+fn lists_of_different_lengths_in_the_branches_are_refused_where_read() {
+    let doc = load(
+        r#"<booleanInput name="bb"/><conditionalContent name="cc"><case condition="$bb"><list type="math" name="x">1 2</list></case><else><list type="math" name="x">3 4 5</list></else></conditionalContent><p name="p">$cc.x</p><p name="q">$cc.x[3]</p><p name="n">$cc.x.numItems</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["cells-unsupported", "cells-unsupported"]);
+    assert_eq!(text(&doc, "n"), "3");
+}
+
+/// Of collections named in the branches, a property one branch's lacks
+/// is the every-branch error, and an entry of collections whose items
+/// differ is too (ADR 0143, decision 3).
+#[test]
+fn a_property_or_an_entry_the_branches_collections_disagree_on_is_an_error() {
+    let doc = load(
+        r#"<conditionalContent name="cc"><case condition="true"><sampleRandomNumbers name="x" numSamples="2" from="1" to="1"/></case><else><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></else></conditionalContent><p name="p">$cc.x.from</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["doenet-e0093"]);
+    let doc = load(
+        r#"<conditionalContent name="cc"><case condition="true"><list name="x" type="math">1 2</list></case><else><list name="x" type="text">a b</list></else></conditionalContent><math name="m" extend="$cc.x[1]"/>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["doenet-e0094"]);
+}
+
+/// A repeat made from the repeat in a select's one option is an error, as
+/// one made from any one branch is, while a bare reference through a pick
+/// shows it (#3901).
+#[test]
+fn a_repeat_made_from_a_select_of_one_options_repeat_is_an_error() {
+    let doc = load(
+        r#"<select name="s1"><option><repeat name="r1s" for="1 2" valueName="v"><text>a$v</text></repeat></option></select><p name="p"><repeat extend="$s1.r1s"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc).len(), 1, "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "");
+}

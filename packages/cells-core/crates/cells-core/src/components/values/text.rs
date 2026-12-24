@@ -176,6 +176,10 @@ pub(crate) fn text_of_children(
         // A reference to what has no value to alias (a `<group>`): what
         // it stands in as, a group of one's component or a conditional's
         // chosen one (ADR 0076 §5); else the blank, with a warning.
+        // A collect of texts or booleans: its items joined (#3847).
+        ChildValue::Reference(p) if let Some(source) = collect_text(ctx, wiring, p) => {
+            source.into()
+        }
         ChildValue::Reference(p)
             if ctx
                 .reference_type(p)
@@ -235,6 +239,7 @@ fn of_reference(
                 }
             }
         }
+        None if let Some(source) = capped_text(ctx, wiring, p) => source.into(),
         None if let Some(by) = ctx.ref_pieces(p) => pieces_joined(wiring, p, by).into(),
         None => match ctx.entry_kind(&one) {
             Some(kind) => shown(ctx, wiring, p, kind)
@@ -288,6 +293,9 @@ fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
 /// The text of reference `p` among other content: a static sequence's
 /// entries joined, a value its text ([`shown`]), a text itself.
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
+    if let Some(source) = collect_text(ctx, wiring, p) {
+        return source;
+    }
     if let Some(entries) = ctx.reference_entries(p) {
         let kind = entries.first().and_then(|e| ctx.entry_kind(e));
         if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
@@ -295,6 +303,9 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
         }
         let commas = !ctx.referent_without_commas(p);
         return super::joined_as(wiring, entries, kind == Some(ValueKind::Boolean), commas);
+    }
+    if let Some(source) = capped_text(ctx, wiring, p) {
+        return source;
     }
     // A point's coordinates read whole (`$v.xs`): each one's text,
     // joined with commas (#2989).
@@ -315,6 +326,87 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
         None => valueless(ctx, p),
     }
     .unwrap_or_else(|| Source::reference(p))
+}
+
+/// The text of reference `p` to a capped list whole (ADR 0129; a module's
+/// list attribute, ADR 0117 amended): its live entries joined, each past
+/// the live length hidden as its row is. None for anything else.
+fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
+    if ctx.ref_prop_name(p).is_some() {
+        return None;
+    }
+    ctx.reference_type(p).ok().flatten()?.live_len()?;
+    let (count, items) = ctx.capped_items(p, crate::components::operators::sort::MAX_LIVE_ITEMS)?;
+    let kind = items
+        .first()
+        .and_then(|&q| ctx.entry_kind(&ListEntry::Ref(q)));
+    if kind == Some(ValueKind::Point) {
+        return None;
+    }
+    Some(live_joined(ctx, wiring, p, count, items, &[]))
+}
+
+/// The text of reference `p` to a `<collect>` of texts or booleans whole:
+/// its items joined, as a capped list's (#3847). None for anything else.
+fn collect_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
+    let (count, items, hides) =
+        ctx.collect_value_items(p, crate::components::operators::sort::MAX_LIVE_ITEMS)?;
+    // A hidden item is left out, as the collect shows it (LISTS-1.5).
+    Some(live_joined(ctx, wiring, p, count, items, &hides))
+}
+
+/// The first `items.len()` items of what `p` names, `count` of them live,
+/// joined: each past the live length the blank, which the join leaves out.
+fn live_joined(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+    count: RefId,
+    items: Vec<RefId>,
+    hides: &[RefId],
+) -> Source {
+    let kind = items
+        .first()
+        .and_then(|&q| ctx.entry_kind(&ListEntry::Ref(q)));
+    let booleans = kind == Some(ValueKind::Boolean);
+    let empty = ctx.intern("");
+    let count = wiring.hidden(Source::reference(count));
+    let one = wiring.hidden(Source::constant(1.0));
+    let blank = wiring.hidden(Source::constant(empty.to_value()));
+    // Entry k shows while k is within the live length, the blank past it,
+    // which the join leaves out.
+    let parts: Vec<Port> = items
+        .into_iter()
+        .enumerate()
+        .map(|(i, q)| {
+            let value = wiring.hidden(Source::reference(q));
+            let text = wiring.hidden(super::join(vec![value], booleans));
+            let k = wiring.hidden(Source::constant((i + 1) as f64));
+            let mut past = wiring.hidden(Source::computed(OpSpec::Lt, vec![count, k]));
+            // Or hidden by its own hide, an unset one shown.
+            if let Some(&h) = hides.get(i) {
+                let h = wiring.hidden(Source::reference(h));
+                let zero = wiring.hidden(Source::constant(0.0));
+                let h = wiring.hidden(Source::computed(OpSpec::NanTo, vec![h, zero]));
+                past = wiring.hidden(Source::computed(OpSpec::Max, vec![past, h]));
+            }
+            let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, past]));
+            wiring.hidden(Source::vector(
+                VecOp::Choose { n: 2 },
+                vec![pick, text, blank],
+            ))
+        })
+        .collect();
+    let sep = match ctx.referent_without_commas(p) {
+        false => crate::program::texts::Sep::Commas,
+        true => crate::program::texts::Sep::Empty,
+    };
+    let join = SymKind::JoinWith {
+        n: crate::limits::byte(parts.len()),
+        kinds: 0,
+        sep,
+    };
+    Source::computed(OpSpec::Sym(join), parts)
 }
 
 /// A reference to a list of several cells a text can't be formed from
@@ -408,8 +500,13 @@ pub(crate) fn shown(
     kind: ValueKind,
 ) -> Option<Source> {
     match kind {
-        // A number as its source shows it, its digits rounded as its
-        // literal display settings ask (VALUES-2.1).
+        // A number as it shows, its `text`: its digits rounded as its
+        // display settings, written or not, ask (VALUES-2.1, #3582).
+        ValueKind::Number if let Some(q) = ctx.referent_display_text(p) => {
+            Some(Source::reference(q))
+        }
+        // Else as its source shows it, its digits rounded as its literal
+        // display settings ask (VALUES-2.1).
         ValueKind::Number if let Some((round, n)) = ctx.referent_rounding(p) => {
             let value = wiring.hidden(Source::reference(p));
             let rounded = wiring.hidden(Source::computed_k(round, value, n));
@@ -428,8 +525,8 @@ pub(crate) fn shown(
         // The expression, as a math list's entry reads one, not the number
         // a math is lowered to: a math with a free symbol holds no number
         // (`x + 1`, not `NaN`).
-        // A math with a display setting written is shown with it, its
-        // text (INHERITANCE-1.8).
+        // A math as it shows, its `text`, rounded as its display
+        // settings, written or not, ask (INHERITANCE-1.8, #3582).
         ValueKind::Math if let Some(q) = ctx.referent_display_text(p) => Some(Source::reference(q)),
         ValueKind::Math => {
             let id = ctx.entry_math(&ListEntry::Ref(p))?;

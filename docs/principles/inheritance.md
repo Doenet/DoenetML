@@ -2381,13 +2381,6 @@ expect:
     diagnostics:
         - { level: warning, marks: styleNumber="$n", code: doenet-i0048 }
         - { level: warning, marks: styleNumber="$n", code: doenet-i0048 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "styleNumber isn't a property: $P.styleNumber is an error; no warning at styleNumber=\"$n\""
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "styleNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -5201,12 +5194,6 @@ expectedFailures:
             - "after the load: w1 shows"
             - "after the load: w2 shows"
             - "after the load: w6 shows"
-    cells:
-        ref: "#4017"
-        reason: "an index after the name of a conditionalContent's case is refused"
-        fails:
-            - "after the load: e2 shows"
-            - 'after the load: unexpected error cells-banned at "<sort>$n2[1] $n2[2]</sort>"'
 ```
 
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits

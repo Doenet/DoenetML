@@ -53,6 +53,7 @@ impl Outlining<'_> {
     /// recorded, so a box it names boxes the list (ADR 0032).
     pub(super) fn settle_over_values(&mut self) {
         let mut settled = self.settle_written_lists();
+        settled.extend(self.settle_spatial_point_lists(&settled));
         for (t, e) in std::mem::take(&mut self.over_values) {
             if self.settle_over_value(t, e) {
                 settled.insert((t, e));
@@ -212,6 +213,57 @@ impl Outlining<'_> {
         }
     }
 
+    /// Each list of points of its own literal pieces with a piece of other
+    /// than two entries (`<list type="point">(1,2,3) (4,5,6)</list>`,
+    /// #2989, ADR 0137 amended): a list over a value of its own, so each
+    /// entry keeps its own dimension, which a list of points of two cells
+    /// each could not. Returns the lists made so.
+    fn settle_spatial_point_lists(
+        &mut self,
+        made: &HashSet<(TemplateId, ElemId)>,
+    ) -> HashSet<(TemplateId, ElemId)> {
+        let d = self.dast;
+        let mut lists = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            for (ei, _) in tpl.elems.iter().enumerate() {
+                let (t, x) = (TemplateId::from_index(ti), ElemId::from_index(ei));
+                if made.contains(&(t, x)) || self.tables[t.index()].is_box(x) {
+                    continue;
+                }
+                let el = &self.outlined(t).elems[x.index()];
+                let Some(over) = el.component_type.over_value() else {
+                    continue;
+                };
+                if !el.component_type.lists_points()
+                    || el.extend.is_some()
+                    || el.node == NodeId::NONE
+                    || !d
+                        .attrs(el.node)
+                        .all(|a| matches!(d.attr_name(a), "name" | "type" | "asList" | "maxNumber"))
+                {
+                    continue;
+                }
+                let kids = d.children(el.node);
+                if kids.is_empty() || !kids.iter().all(|&n| d.kind(n) == NodeKind::Text) {
+                    continue;
+                }
+                let text: String = kids.iter().map(|&n| d.str(n)).collect();
+                let spatial = crate::components::values::list::split_pieces(&text)
+                    .iter()
+                    .any(|piece| crate::compile::tuple_dims(piece) != Some(2));
+                if spatial {
+                    lists.push((t, x, over));
+                }
+            }
+        }
+        let mut out = HashSet::default();
+        for (t, x, over) in lists {
+            self.make_over_value(t, x, over);
+            out.insert((t, x));
+        }
+        out
+    }
+
     /// Each list of its own literal pieces that an element writes as a
     /// whole (ACTIONS-1.4): what a `target` names, or a `<mathInput list>`'s
     /// `bindValueTo`, with no prop or index. It is made a list over a
@@ -269,7 +321,11 @@ impl Outlining<'_> {
             // extend is settled over the same value.
             // A wrapper of one written is its component (LISTS-2.4).
             let mut x = x;
-            while let Some(k) = self.rd().one_held(t, x) {
+            while let Some(k) = self
+                .rd()
+                .one_held(t, x)
+                .or_else(|| self.one_list_held(t, x))
+            {
                 x = k;
             }
             let x = self.bare_list_extend_source(t, x).unwrap_or(x);
@@ -299,8 +355,19 @@ impl Outlining<'_> {
                     .all(|&n| d.kind(n) == NodeKind::Text)
                 && d.attrs(el.node)
                     .all(|a| matches!(d.attr_name(a), "name" | "type" | "asList" | "maxNumber"));
-            if !own || self.tables[t.index()].is_box(x) {
+            // A bare copy of such a list has one of its own, of the same
+            // pieces (#4106): its extend dropped, the list it copies kept.
+            let copied = if own {
+                None
+            } else {
+                self.copied_own_pieces(t, x)
+            };
+            if !(own || copied.is_some()) || self.tables[t.index()].is_box(x) {
                 continue;
+            }
+            if let Some(node) = copied {
+                self.outlined_mut(t).elems[x.index()].extend = None;
+                self.settled.copied_lists.insert((t, x), node);
             }
             self.make_over_value(t, x, over);
             made.insert((t, x));
@@ -314,6 +381,72 @@ impl Outlining<'_> {
     /// (`<list name="l3">$l</list>`: its content one reference to a list,
     /// and no attribute but `name` and `type`), when `x` is one; None
     /// otherwise.
+    /// The one list a value list `x` of template `t` holds and nothing
+    /// else, a name and a type aside (`<list><list>1 2</list></list>`): the
+    /// list it stands for where it is written whole (#4106).
+    fn one_list_held(&self, t: TemplateId, x: ElemId) -> Option<ElemId> {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[x.index()];
+        if el.node == NodeId::NONE
+            || el.extend.is_some()
+            || el.component_type.over_value().is_none()
+            || !d
+                .attrs(el.node)
+                .all(|a| matches!(d.attr_name(a), "name" | "type"))
+        {
+            return None;
+        }
+        let mut held = None;
+        for child in &el.children {
+            match child {
+                Child::Text(s) if d.strings.get(*s).trim().is_empty() => {}
+                Child::Elem(k) if held.is_none() => held = Some(*k),
+                _ => return None,
+            }
+        }
+        let k = held?;
+        let ty = self.outlined(t).elems[k.index()].component_type;
+        (ty.over_value().is_some() || crate::components::values::over_value::is_over_value(ty))
+            .then_some(k)
+    }
+
+    /// Whether `x` of template `t` is a bare `copy` of a list whose only
+    /// content is its own pieces of text, through lists that hold one list
+    /// (`<list copy="$w"/>`), which it then has as its own (#4106).
+    fn copied_own_pieces(&self, t: TemplateId, x: ElemId) -> Option<NodeId> {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[x.index()];
+        let ep = el.extend?;
+        if el.copy != crate::dast::CopyKind::Copy
+            || el.node == NodeId::NONE
+            || !d
+                .children(el.node)
+                .iter()
+                .all(|&n| self.rd().is_not_content(n))
+        {
+            return None;
+        }
+        let plan = &self.ar.refs[ep.index()];
+        let [Step::Elem(mut src)] = plan.steps[..] else {
+            return None;
+        };
+        if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        while let Some(k) = self.one_list_held(t, src) {
+            src = k;
+        }
+        let s = &self.outlined(t).elems[src.index()];
+        let own = s.extend.is_none()
+            && s.node != NodeId::NONE
+            && d.children(s.node)
+                .iter()
+                .all(|&n| d.kind(n) == NodeKind::Text)
+            && d.attrs(s.node)
+                .all(|a| matches!(d.attr_name(a), "name" | "type"));
+        own.then_some(s.node)
+    }
+
     fn bare_list_extend_source(&mut self, t: TemplateId, x: ElemId) -> Option<ElemId> {
         let d = self.dast;
         let mut at = x;
@@ -326,6 +459,9 @@ impl Outlining<'_> {
                     let n = d.attr_name(a);
                     matches!(n, "name" | "type") || crate::dast::is_extend_attr(n)
                 })
+                // A copy has a list of its own (#4106): only an extend passes
+                // the write to the list it extends.
+                || d.attrs(el.node).any(|a| d.attr_name(a).eq_ignore_ascii_case("copy"))
             {
                 break;
             }
