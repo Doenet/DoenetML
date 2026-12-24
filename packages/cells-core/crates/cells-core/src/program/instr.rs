@@ -823,7 +823,7 @@ pub enum SymKind {
     LineCoeffs,
     /// The best-fit line through the points the list input 0 holds, a
     /// tuple each: its coefficients `(m, -1, k)`, as
-    /// [`VecOp::BestFitLine`](crate::program::VecOp::BestFitLine) fits
+    /// [`VecOp::BestFitLine`] fits
     /// them, through any number of points; missing with none that is two
     /// numbers. A `<bestFitLine>` over a collect whose count changes
     /// (#3847). One-way.
