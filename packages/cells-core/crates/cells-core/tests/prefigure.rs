@@ -143,3 +143,49 @@ fn a_triangle_marker_prefigure_draws_as_a_diamond_is_a_warning_at_it() {
         "{got:?}"
     );
 }
+
+/// An annotation whose `ref` names several components, one outside the
+/// graph or one PreFigure doesn't draw, and one with no text: a warning at
+/// each, in the graph's last `<annotations>` alone.
+#[test]
+fn an_annotation_prefigure_cannot_follow_is_a_warning_at_it() {
+    let got = coded(
+        r#"<point name="out">(5,5)</point>
+<graph renderer="prefigure" decorative name="g">
+  <point name="P">(1,2)</point><point name="Q">(0,0)</point><parabola name="pb"/>
+  <annotations><annotation ref="$P" text="ignored, not the last"/></annotations>
+  <annotations>
+    <annotation ref="$g" text="the figure">
+      <annotation ref="$P $Q" text="two"/>
+      <annotation ref="$out" text="outside"/>
+      <annotation ref="$pb" text="a parabola"/>
+      <annotation ref="$P"/>
+      <annotation ref="$Q" text="fine"/>
+    </annotation>
+  </annotations>
+</graph>"#,
+    );
+    let codes: Vec<_> = got
+        .iter()
+        .filter(|(c, ..)| {
+            [
+                "doenet-w0096",
+                "doenet-w0097",
+                "doenet-w0098",
+                "doenet-w0099",
+            ]
+            .contains(&c.as_str())
+        })
+        .map(|(c, ..)| c.as_str())
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            "doenet-w0096",
+            "doenet-w0097",
+            "doenet-w0098",
+            "doenet-w0099"
+        ],
+        "{got:?}"
+    );
+}
