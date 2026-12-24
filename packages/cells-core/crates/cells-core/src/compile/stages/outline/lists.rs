@@ -421,8 +421,8 @@ impl Outlining<'_> {
                     BTreeMap::from([("piece", p.to_string())]),
                 );
             }
-            _ => return,
-        };
+            _ => {}
+        }
     }
 
     /// The diagnostic that the brackets in `<list>` `e` of template `t`,
