@@ -348,6 +348,15 @@ impl<'a> PlanCtx<'_, 'a> {
                     Some(source) => source,
                     None => return Ok(None),
                 },
+                // Math notation (`<m>`, `<me>`) is its text, its LaTeX
+                // read as math and written as text (`f(ξ) = sin(ξ)`), as
+                // a choice's text writes it (#3723).
+                Child::Elem(k)
+                    if self.p.rd.owned_row(t, e, k).component_type.is_notation()
+                        && let Some(p) = self.child_prop(k, "text") =>
+                {
+                    self.joined_ref(wiring, p)
+                }
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(t, e, k).component_type;
                     // One whose items show separated (a `<lorem>`): their
@@ -4022,13 +4031,20 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             Some(Child::Elem(k)) => {
                 let ty = self.p.rd.owned_row(t, e, k).component_type;
-                if !holds_math(ty) {
-                    return Ok(None);
-                }
+                // Math notation is its math, its LaTeX read as math, a
+                // blank where that doesn't parse (an `<me>`, #3723).
+                let prop = match (holds_math(ty), ty.is_notation()) {
+                    (true, _) => None,
+                    (false, true) => match RefProp::named(ty, "math") {
+                        Some(prop) => Some(prop),
+                        None => return Ok(None),
+                    },
+                    (false, false) => return Ok(None),
+                };
                 self.p.ar.push_ref(RefPlan::made(
                     0,
                     vec![Step::Elem(k)],
-                    None,
+                    prop,
                     RefDisplay::Spelled("(a child)".into()),
                 ))
             }

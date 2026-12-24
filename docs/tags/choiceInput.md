@@ -896,15 +896,6 @@ steps:
               - { name: p, shows: "2" }
           references:
               - { ref: $mi, value: y }
-expectedFailures:
-    cells:
-        ref: "#3693"
-        reason: "a choice holding an <m> has no text and no math, so no math names it, and choosing it writes nothing"
-        fails:
-            - "after the load: shows"
-            - "after step 5 (choose): ci shows"
-            - "after step 5 (choose): p shows"
-            - "after step 5 (choose): $mi is"
 ```
 
 ```yaml case
@@ -1411,12 +1402,6 @@ steps:
           {
               shows: "[The sequence is 1, 2, 3, 4, 5.] The sequence is 1, 2, 3, 4, 5.",
           }
-expectedFailures:
-    cells:
-        ref: "#3723"
-        reason: "a choice holding an <m> has no value, and its text is the LaTeX"
-        fails:
-            - "after step 1 (choose): shows"
 ```
 
 ```yaml case
