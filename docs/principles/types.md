@@ -1477,13 +1477,6 @@ doenetML: |
 expect: { shows: "a, b, c 9, 10, x (1, 2), (3, 4) a p p l e, b a n a n a apple, banana 10, 9, x 1, 2, 3 \\frac{1}{4}, \\frac{1}{3}" }
 steps:
     - { do: reload, expect: { shows: "a, b, c 9, 10, x (1, 2), (3, 4) a p p l e, b a n a n a apple, banana 10, 9, x 1, 2, 3 \\frac{1}{4}, \\frac{1}{3}" } }
-expectedFailures:
-    cells:
-        ref: "#4535"
-        reason: "fractions written as text in a sort are shown as decimals, 0.25, 0.333"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (reload): shows"
 ```
 
 ```yaml case
@@ -1539,17 +1532,6 @@ doenetML: |
 expect: { shows: "2, 1, 3 | 2, 1 | 2, 1, 3 | 1, 2, 3 2 2 1 2 2 2 3 2 1 2 2 4" }
 steps:
     - { do: reload, expect: { shows: "2, 1, 3 | 2, 1 | 2, 1, 3 | 1, 2, 3 2 2 1 2 2 2 3 2 1 2 2 4" } }
-expectedFailures:
-    cells:
-        ref: "#4535"
-        reason: "an argMin of 10 9 x gives 1, and a searchSorted takes a symbol after numbers as out of order, 0 with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0164 at "<searchSorted target=\"9.5\">9 10 x</'
-            - 'after the load: unexpected warning doenet-w0164 at "<searchSorted target=\"y\">9 10 x z</'
-            - "after step 1 (reload): shows"
-            - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"9.5\">9 10 x</'
-            - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"y\">9 10 x z</'
 ```
 
 ```yaml case
@@ -1678,14 +1660,10 @@ expectedFailures:
             - 'after step 1 (reload): no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
     cells:
         ref: "#4535, #4616, #4624, #1965"
-        reason: "a blank equals a blank in an indexOf and is not put after every other value; a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿; a blank target is placed, 2, with no warning at target"
+        reason: "a blank is not put after every other value; a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿, and none at target"
         fails:
-            - 'after the load: s1 shows'
             - 'after the load: no warning at "target=\"x²\""'
-            - 'after step 1 (reload): s1 shows'
             - 'after step 1 (reload): no warning at "target=\"x²\""'
-            - 'after the load: i1 shows'
-            - 'after the load: i2 shows'
             - 'after the load: o1 shows'
             - 'after the load: o2 shows'
             - 'after the load: o3 shows'
@@ -1705,9 +1683,6 @@ expectedFailures:
             - 'after the load: no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
             - 'after the load: no info at "<tally categories=\"x²\">＿ $e</tally>"'
             - 'after the load: unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
-            - 'after the load: unexpected warning doenet-w0142 at "<tally categories=\"＿ ＿\">＿</tally>"'
-            - 'after step 1 (reload): i1 shows'
-            - 'after step 1 (reload): i2 shows'
             - 'after step 1 (reload): o1 shows'
             - 'after step 1 (reload): o2 shows'
             - 'after step 1 (reload): o3 shows'
@@ -1727,7 +1702,6 @@ expectedFailures:
             - 'after step 1 (reload): no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
             - 'after step 1 (reload): no info at "<tally categories=\"x²\">＿ $e</tally>"'
             - 'after step 1 (reload): unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0142 at "<tally categories=\"＿ ＿\">＿</tally>"'
             - 'after the load: unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
             - 'after step 1 (reload): unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
             - 'after the load: unexpected warning cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'

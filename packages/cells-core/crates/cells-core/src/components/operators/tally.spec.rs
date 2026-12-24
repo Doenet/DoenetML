@@ -156,4 +156,18 @@ spec! {
         expect { "t.numbers" = [2, 0, 1] }
         diagnostics[]
     }
+
+    case "a category written as text among maths is the math it writes (#4180)" {
+        doenet r#"<tally name="a" categories="apple fig">apple fig apple</tally>
+                  <tally name="b" categories="x+1 2x">x+1 2x 2x</tally>"#;
+        expect { "a.numbers" = [2, 1], "b.numbers" = [1, 2] }
+        diagnostics[]
+    }
+
+    case "two categories that are one math are one category named twice" {
+        doenet r#"<tally name="t" categories="2x 2*x">2x 2*x</tally>
+                  <tally name="u" type="text" categories="2x 2*x">2x 2*x</tally>"#;
+        expect { "t.numbers" = [2, 2], "u.numbers" = [1, 1] }
+        diagnostics["doenet-w0142"]
+    }
 }
