@@ -6,6 +6,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::Result;
+use crate::program::SymKind;
 
 component! {
     /// `<equilibriumLine stable="false" through="(1,2) (3,4)"/>`: a line
@@ -48,6 +49,26 @@ component! {
         // false, or false on a container around it. Last, set by name
         // after the table's start is planned by position.
         draggable: by_planner { rendered, boolean },
+        // A line's (`line.rs`): how its equation's numbers show (ADR 0058),
+        // its equation as text and as LaTeX, derived (ADR 0127), and its
+        // equation's variables.
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
+        text: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
+            [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
+        latex: computed(
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false }),
+            [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
+        variables: by_planner,
     }
     list {
         names: [points, endpoints],
@@ -114,6 +135,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let mut wiring = super::line::plan_as(ctx, ComponentType::EquilibriumLine, vec![stable])?;
     wiring.set_prop(Props::PORTS.draggable, draggable);
+    super::line::plan_variables(ctx, &mut wiring, Props::PORTS.variables);
     Ok(wiring)
 }
 

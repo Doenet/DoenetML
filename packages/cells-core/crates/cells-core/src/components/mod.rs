@@ -2692,7 +2692,9 @@ mod tests {
         // (ADR 0117, amended).
         // `through_one_list`: a list input bound to a list whose only content
         // is one list writes that list (#4106).
-        const PLAN_CTX_METHODS: usize = 180;
+        // `copied_list_pieces`: a copy of a list of its own pieces has a list
+        // of its own, of those pieces (#4106).
+        const PLAN_CTX_METHODS: usize = 181;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

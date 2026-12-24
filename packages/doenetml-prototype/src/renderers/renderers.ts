@@ -2,6 +2,7 @@ import React from "react";
 import { Label } from "./doenet/label";
 import type { GraphRenderers } from "./graph-renderers";
 import { graphRenderers, loadGraphRenderers } from "./load-graph-renderers";
+import { lazyRenderer } from "./lazy-renderers";
 import {
     loadPrefigureRenderers,
     prefigureRenderers,
@@ -27,7 +28,6 @@ import {
     Ol,
     Li,
     Ul,
-    ChoiceInput,
     C,
     Feedback,
     Figure,
@@ -51,7 +51,6 @@ import {
     Cell,
     Row,
     Hint,
-    MathInput,
     NumberInput,
     Ref,
     SideBySide,
@@ -99,6 +98,11 @@ function fromGraphRenderers(name: keyof GraphRenderers): BasicComponent<any> {
     FromGraphRenderers.displayName = name;
     return FromGraphRenderers;
 }
+
+// In chunks of their own, loaded for a document that may draw them
+// (`lazy-renderers.ts`).
+const MathInput = lazyRenderer("MathInput");
+const ChoiceInput = lazyRenderer("ChoiceInput");
 
 const GraphRenderer = fromGraphRenderers("Graph");
 /** A graph, behind the boundary its renderers load at. */
