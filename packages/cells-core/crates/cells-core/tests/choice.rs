@@ -1597,3 +1597,22 @@ fn a_value_copied_from_a_case_holds_it() {
     assert_eq!(text(&doc, "s"), "3");
     assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
 }
+
+/// What is copied whole from a hidden conditional is hidden with it, as an
+/// extend is; what is copied from a name in it is shown (INHERITANCE-2.4).
+#[test]
+fn a_copy_of_a_hidden_conditional_is_hidden_with_it() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc" hide="$b"><case condition="true"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent>
+<p name="p"><math copy="$cc"/>|<math copy="$cc.x"/>|<math extend="$cc"/>|<math extend="$cc.x"/>|<group copy="$cc"/>|<conditionalContent copy="$cc"/>|<math copyWithState="$cc"/>|<math copy="$cc" hide="false"/></p>"#,
+    )
+    .unwrap();
+    for (on, shown) in [
+        (0.0, "1|1|1|1|1|1|1|1"),
+        (1.0, "|1||1||||1"),
+        (0.0, "1|1|1|1|1|1|1|1"),
+    ] {
+        set(&mut doc, "b", "value", on);
+        assert_eq!(text(&doc, "p"), shown);
+    }
+}
