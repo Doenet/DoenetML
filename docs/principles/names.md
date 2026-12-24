@@ -1572,16 +1572,6 @@ expectedFailures:
             - 'after step 6 (load): shows'
             - 'after step 6 (load): no error at "$cc[1]"'
             - 'after step 6 (load): unexpected warning doenet-w0100 at "$cc[1]": Cannot reference index `$cc[1]`'
-    cells:
-        ref: "#4547, #4584"
-        reason: "an index into one value is ignored, and an index after a one-pick select holding a group of several is cells-uncopyable-type"
-        fails:
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s[1]"'
-            - 'after step 2 (load): p shows'
-            - 'after step 2 (load): no error at "$s[1]"'
-            - 'after step 4 (load): no error at "$s[1]" quoting ["$s[1]","option 1","$g"]'
-            - 'after step 4 (load): unexpected error cells-uncopyable-type at "$s[1]": cannot copy a <group>'
 ```
 
 ```yaml case
@@ -2570,13 +2560,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "a repeat over a section is refused"
-        fails:
-            - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$a\" valueName=\"v\">'
 ```
 
 ```yaml case

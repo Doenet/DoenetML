@@ -3095,10 +3095,18 @@ impl<'a> SourceReader<'a> {
                 if let At::Elem(e) = at
                     && !after_iface
                     && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
-                    && self.choice(cid).reactive
-                    && !self.choice(cid).branches.is_empty()
+                    && let def = self.choice(cid)
+                    && !def.branches.is_empty()
+                    && (def.reactive
+                        // A select that picks one stands for its pick too
+                        // (CHOICES-1.8): its options must hold one each, of
+                        // types that join.
+                        || (def.num_to_select == Some(1)
+                            && def.follows.is_none()
+                            && !(def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                                && self.branches_type(&def.branches).is_some())))
                 {
-                    return Err(self.index_into_branches(cur_t, e, cid, display, m));
+                    return Err(self.index_into_branches(ar, cur_t, e, cid, display, m));
                 }
                 let At::Elem(e) = at else {
                     if matches!(at, At::SelectPick(_)) {
@@ -4972,6 +4980,7 @@ impl<'a> SourceReader<'a> {
     /// hold one component of one type (`doenet-e0095`).
     fn index_into_branches(
         &self,
+        ar: &Arenas,
         t: TemplateId,
         e: ElemId,
         cid: ChoiceId,
@@ -4985,19 +4994,66 @@ impl<'a> SourceReader<'a> {
         } else {
             format!("`{label}`")
         };
-        let count = |b: TemplateId| {
-            self.outlined(b)
-                .children
-                .iter()
-                .filter(|c| match c {
-                    Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-                    _ => true,
-                })
-                .count()
+        // Whether branch `b` holds other than one component, through
+        // groups of one; with the reference a group holding several was
+        // written from (`<group extend="$g2"/>`), if any.
+        let holds_several = |b: TemplateId| -> Option<Option<String>> {
+            let kids = |children: &[Child]| -> Vec<Child> {
+                children
+                    .iter()
+                    .filter(|c| match c {
+                        Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
+                        _ => true,
+                    })
+                    .cloned()
+                    .collect()
+            };
+            let mut children = kids(&self.outlined(b).children);
+            let mut source = None;
+            loop {
+                let [Child::Elem(x)] = children[..] else {
+                    return (children.len() != 1).then_some(source);
+                };
+                let el = &self.outlined(b).elems[x.index()];
+                if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
+                    return None;
+                }
+                // One made for a reference (`<option>$g2</option>`): that
+                // reference.
+                if el.node == NodeId::NONE
+                    && let Some(p) = el.extend
+                    && let n = ar.refs[p.index()].node
+                    && n != NodeId::NONE
+                    && self.dast.kind(n) == crate::dast::NodeKind::Macro
+                {
+                    source = Some(format!("${}", self.dast.macro_written(n)));
+                }
+                if el.node != NodeId::NONE
+                    && let Some(a) = ["extend", "copy"]
+                        .iter()
+                        .find_map(|k| self.dast.attr_peek(el.node, k))
+                {
+                    source = self
+                        .dast
+                        .attr_children(a)
+                        .iter()
+                        .find(|&&k| self.dast.kind(k) == crate::dast::NodeKind::Macro)
+                        .map(|&k| format!("${}", self.dast.macro_written(k)));
+                }
+                children = kids(&el.children);
+            }
         };
+        let (branch, shown) = if def.reactive {
+            ("case", "case shown")
+        } else {
+            ("option", "pick")
+        };
+        let held: Vec<Option<Option<String>>> =
+            def.branches.iter().map(|&b| holds_several(b)).collect();
         let several: Vec<usize> = (0..def.branches.len())
-            .filter(|&k| count(def.branches[k]) != 1)
+            .filter(|&k| held[k].is_some())
             .collect();
+        let source = held.iter().flatten().flatten().next().cloned();
         let detail = if several.is_empty() {
             let mut types = def.branches.iter().filter_map(|&b| {
                 self.one_elem(b)
@@ -5014,7 +5070,8 @@ impl<'a> SourceReader<'a> {
                 _ => "their types do not join. Hold one type in each.".into(),
             }
         } else {
-            let is_else = |k: usize| def.conditions.get(k).is_some_and(Option::is_none);
+            let is_else =
+                |k: usize| def.reactive && def.conditions.get(k).is_some_and(Option::is_none);
             let cases: Vec<String> = several
                 .iter()
                 .filter(|&&k| !is_else(k))
@@ -5023,8 +5080,8 @@ impl<'a> SourceReader<'a> {
             let with_else = several.iter().any(|&k| is_else(k));
             let cases = match cases.len() {
                 0 => String::new(),
-                1 => format!("case {}", cases[0]),
-                _ => format!("cases {}", cases.join(", ")),
+                1 => format!("{branch} {}", cases[0]),
+                _ => format!("{branch}s {}", cases.join(", ")),
             };
             let who = match (cases.is_empty(), with_else) {
                 (true, true) => "the `<else>` holds".to_string(),
@@ -5032,14 +5089,20 @@ impl<'a> SourceReader<'a> {
                 (false, false) if several.len() == 1 => format!("{cases} holds"),
                 _ => format!("{cases} hold"),
             };
-            format!(
-                "{who} several. To use a component inside, give it a name in each and refer to it by that name."
-            )
+            match &source {
+                Some(source) => format!(
+                    "{who} several. To use a component inside, write the group as `<group name=\"h\" extend=\"{source}\"/>` in each, and refer to the component by both names: a name inside `{source}` is the copy's own."
+                ),
+                None => format!(
+                    "{who} several. To use a component inside, give it a name in each and refer to it by that name."
+                ),
+            }
         };
+        let _ = display;
         Error::IndexIntoBranches {
-            written: format!("${display}"),
+            written: format!("${}", self.dast.macro_written(mark)),
             reason: format!(
-                "an index after {container} reaches into what the case shown holds, which must be one component of one type in every case, and {detail}"
+                "an index after {container} reaches into what the {shown} holds, which must be one component of one type in every {branch}, and {detail}"
             ),
             mark,
         }
