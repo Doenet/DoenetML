@@ -53,6 +53,7 @@ impl Outlining<'_> {
     /// recorded, so a box it names boxes the list (ADR 0032).
     pub(super) fn settle_over_values(&mut self) {
         let mut settled = self.settle_written_lists();
+        settled.extend(self.settle_spatial_point_lists(&settled));
         for (t, e) in std::mem::take(&mut self.over_values) {
             if self.settle_over_value(t, e) {
                 settled.insert((t, e));
@@ -210,6 +211,57 @@ impl Outlining<'_> {
                 }
             }
         }
+    }
+
+    /// Each list of points of its own literal pieces with a piece of other
+    /// than two entries (`<list type="point">(1,2,3) (4,5,6)</list>`,
+    /// #2989, ADR 0137 amended): a list over a value of its own, so each
+    /// entry keeps its own dimension, which a list of points of two cells
+    /// each could not. Returns the lists made so.
+    fn settle_spatial_point_lists(
+        &mut self,
+        made: &HashSet<(TemplateId, ElemId)>,
+    ) -> HashSet<(TemplateId, ElemId)> {
+        let d = self.dast;
+        let mut lists = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            for (ei, _) in tpl.elems.iter().enumerate() {
+                let (t, x) = (TemplateId::from_index(ti), ElemId::from_index(ei));
+                if made.contains(&(t, x)) || self.tables[t.index()].is_box(x) {
+                    continue;
+                }
+                let el = &self.outlined(t).elems[x.index()];
+                let Some(over) = el.component_type.over_value() else {
+                    continue;
+                };
+                if !el.component_type.lists_points()
+                    || el.extend.is_some()
+                    || el.node == NodeId::NONE
+                    || !d
+                        .attrs(el.node)
+                        .all(|a| matches!(d.attr_name(a), "name" | "type" | "asList" | "maxNumber"))
+                {
+                    continue;
+                }
+                let kids = d.children(el.node);
+                if kids.is_empty() || !kids.iter().all(|&n| d.kind(n) == NodeKind::Text) {
+                    continue;
+                }
+                let text: String = kids.iter().map(|&n| d.str(n)).collect();
+                let spatial = crate::components::values::list::split_pieces(&text)
+                    .iter()
+                    .any(|piece| crate::compile::tuple_dims(piece) != Some(2));
+                if spatial {
+                    lists.push((t, x, over));
+                }
+            }
+        }
+        let mut out = HashSet::default();
+        for (t, x, over) in lists {
+            self.make_over_value(t, x, over);
+            out.insert((t, x));
+        }
+        out
     }
 
     /// Each list of its own literal pieces that an element writes as a

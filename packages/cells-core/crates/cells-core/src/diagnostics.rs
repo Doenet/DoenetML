@@ -484,6 +484,7 @@ impl Error {
             // reference-name-type-changes-with-branch
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
             IndexIntoBranches { .. } => "doenet-e0095",
+            OnlyFromItsTag { .. } => "doenet-e0071",
             ChoiceNotConstant(c) if c.changeable.is_some() => "doenet-e0070",
             ChoiceNotConstant(_) => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",

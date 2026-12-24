@@ -176,11 +176,6 @@ expectedFailures:
             - 'after step 4 (typeText): unexpected info doenet-i0053 at "<number>$ti</number>"'
             - "after step 5 (typeText): shows"
             - 'after step 5 (typeText): unexpected info doenet-i0053 at "<number>$ti</number>"'
-    cells:
-        ref: "#4335"
-        reason: "a number reading xy is a blank, not NaN"
-        fails:
-            - "after step 3 (typeText): shows"
 ```
 
 ```yaml case
@@ -204,12 +199,11 @@ expectedFailures:
         fails:
             - 'after step 2 (typeText): unexpected info doenet-i0053 at "<number><text extend=\"$ti.value\" isLatex/></number>"'
     cells:
-        ref: "#4336, #4335"
-        reason: "isLatex is ignored on a <text>, so its LaTeX is a blank in a math and a number; and a number reading xy is a blank, not NaN"
+        ref: "#4336"
+        reason: "isLatex is ignored on a <text>, so its LaTeX is a blank in a math and a number"
         fails:
             - "after the load: shows"
             - "after step 1 (typeText): shows"
-            - "after step 2 (typeText): shows"
 ```
 
 ### textInput.bound: bound to a number, a math or a boolean, it shows the value as a text and writes what is entered back as that type

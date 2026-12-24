@@ -352,8 +352,26 @@ impl Outlining<'_> {
         let Some((rt, re)) = target else {
             // What it planned is no read: a path through a choice, for
             // one, binds nothing of its interface.
+            // Through what a choice shows: no repeat written in the source
+            // (`doenet-e0071`).
+            let through_choice = self.ar.refs[p.index()]
+                .steps
+                .iter()
+                .any(|s| matches!(s, Step::Iface(..)));
+            let node = self.ar.refs[p.index()].node;
+            let written = if node != NodeId::NONE && d.kind(node) == NodeKind::Macro {
+                format!("${}", d.macro_written(node))
+            } else {
+                format!("${}", self.ar.ref_display(d, p))
+            };
             self.ar.truncate_refs(planned);
             self.outlined_mut(t).elems[e.index()].extend = None;
+            if through_choice {
+                return Err(Error::OnlyFromItsTag {
+                    tag: "repeat".into(),
+                    written,
+                });
+            }
             return Err(not_a_repeat());
         };
         self.outlined_mut(t).elems[e.index()].extend = Some(p);

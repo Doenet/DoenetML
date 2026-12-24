@@ -146,10 +146,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
     let as_boolean = !as_text && read == Pieces::Boolean;
     let as_math = !as_text && !as_boolean && ops.iter().any(|o| o.kind == ValueKind::Math);
-    if !counts.is_empty() && (!trailing || as_text || as_boolean || as_math || find == Find::Place)
-    {
+    // A `<searchSorted>` of one places its operand among the live items:
+    // the missing value past the count is before nothing, so it moves no
+    // position, sorted or not (ADR 0129).
+    if !counts.is_empty() && (!trailing || as_text || as_boolean || as_math) {
         return Err(Error::Unsupported(format!(
-            "<{}> of a collection whose count a value gives: only numbers, one collection written last, and not in <searchSorted>",
+            "<{}> of a collection whose count a value gives: only numbers, one collection written last",
             ty.tag()
         )));
     }
@@ -490,11 +492,11 @@ pub(crate) mod list {
         let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
         let as_boolean = !as_text && read == Pieces::Boolean;
         let as_math = !as_text && !as_boolean && ops.iter().any(|o| o.kind == ValueKind::Math);
-        if !piece_counts.is_empty()
-            && (!piece_trailing || as_text || as_boolean || as_math || place)
-        {
+        // A `<searchSorted>` of one places each target among its live
+        // items, as above.
+        if !piece_counts.is_empty() && (!piece_trailing || as_text || as_boolean || as_math) {
             return Err(Error::Unsupported(format!(
-                "<{tag}> of a collection whose count a value gives: only numbers, one collection written last, and not in <searchSorted>"
+                "<{tag}> of a collection whose count a value gives: only numbers, one collection written last"
             )));
         }
         if place && !unsorted {

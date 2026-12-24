@@ -338,22 +338,28 @@ fn one_input(
             ctx.component_type().tag()
         )));
     }
+    if matches!(children.value, ChildValue::Blank) {
+        return Ok((Wire::absent(), Wire::absent(), None));
+    }
     let read = reading(ctx, &children.nodes);
-    let source = match children.value {
-        ChildValue::Blank => return Ok((Wire::absent(), Wire::absent(), None)),
-        // Text read as a `<math>`'s own text is, with the element's
-        // `format`, `splitSymbols`, `functionSymbols`,
-        // `parseScientificNotation` and `referencesAreFunctionSymbols`
-        // (the current core's operators are maths). Text that does not
-        // parse so is read as it is unwritten, which says why.
-        ChildValue::Text { .. } | ChildValue::Math if children.element.is_none() => {
-            match read.map(|opts| ctx.math_read_with(&children.nodes, opts)) {
-                Some(Ok(id)) => Source::math(id),
-                _ => ctx.value_of(children)?,
+    // One value, as a `<math>`'s own text: a list outside brackets is the
+    // blank, with a warning (LISTS-1.7).
+    let source = ctx.reading_one_value(|ctx| -> Result<Source> {
+        Ok(match children.value {
+            // Text read as a `<math>`'s own text is, with the element's
+            // `format`, `splitSymbols`, `functionSymbols`,
+            // `parseScientificNotation` and `referencesAreFunctionSymbols`
+            // (the current core's operators are maths). Text that does not
+            // parse so is read as it is unwritten, which says why.
+            ChildValue::Text { .. } | ChildValue::Math if children.element.is_none() => {
+                match read.map(|opts| ctx.math_read_with(&children.nodes, opts)) {
+                    Some(Ok(id)) => Source::math(id),
+                    _ => ctx.value_of(children)?,
+                }
             }
-        }
-        _ => ctx.value_of(children)?,
-    };
+            _ => ctx.value_of(children)?,
+        })
+    })?;
     let (expr, symbolic) = match post {
         Some(post) => {
             // Spelled as its operand, so read as the operand is.

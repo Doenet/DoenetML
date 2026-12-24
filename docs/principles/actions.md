@@ -1909,13 +1909,12 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
     cells:
-        ref: "#2989, #4120"
-        reason: "a point of three coordinates is an error, so the list is in error and is no warning at the reference; the action is no error at load"
+        ref: "#4120"
+        reason: "a list of points as a point's newValue is no warning at the reference nor an error at load"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$Qs"'
             - 'after the load: no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"Qs\" type=\"point\">(1,2,3) (4,5,6)</list>"'
 ```
 
 ```yaml case
@@ -2872,45 +2871,31 @@ expectedFailures:
         ref: "#4106"
         reason: "warnings at load, not errors, none quoting the target, so nothing is written, and a list of points as a target is an arity error"
         fails:
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"usw\\\" target=\\\"$lsw\\\" newValue=\\\"8 9\\\"/>\""
+            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"usw\\\" target=\\\"$lsw\\\" newValue=\\\"8 9\\\"/>\""
             - "after the load: btn shows"
             - 'after the load: no error at "<updateValue name=\"ub\"'
             - 'after the load: no error at "<updateValue name=\"us\"'
             - 'after the load: no error at "<updateValue name=\"ulit\"'
             - 'after the load: no error at "<updateValue name=\"upl\"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"ub\"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"us\"'
             - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"usw\"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"ulc\"'
             - 'after step 1 (typeMath): no error at "<updateValue name=\"ub\"'
             - 'after step 1 (typeMath): no error at "<updateValue name=\"us\"'
             - 'after step 1 (typeMath): no error at "<updateValue name=\"ulit\"'
             - 'after step 1 (typeMath): no error at "<updateValue name=\"upl\"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"ub\"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"us\"'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"usw\"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"ulc\"'
             - "after step 2 (click): v shows"
             - 'after step 2 (click): no error at "<updateValue name=\"ub\"'
             - 'after step 2 (click): no error at "<updateValue name=\"us\"'
             - 'after step 2 (click): no error at "<updateValue name=\"ulit\"'
             - 'after step 2 (click): no error at "<updateValue name=\"upl\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ub\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"us\"'
             - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"usw\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ulc\"'
             - "after step 3 (click): v shows"
             - 'after step 3 (click): no error at "<updateValue name=\"ub\"'
             - 'after step 3 (click): no error at "<updateValue name=\"us\"'
             - 'after step 3 (click): no error at "<updateValue name=\"ulit\"'
             - 'after step 3 (click): no error at "<updateValue name=\"upl\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ub\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"us\"'
             - 'after step 3 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"usw\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ulc\"'
 ```
 
 ```yaml case
@@ -3272,37 +3257,16 @@ expectedFailures:
             - 'after step 3 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
     cells:
         ref: "#2989, #4098"
-        reason: "an entry of three coordinates in a list of points or vectors is an error, so each list is an error box and no write is an error for its dimension, and a point read in a math newValue is cells-bad-math"
+        reason: "a list of vectors of mixed dimension is refused (a vector list's entry is a pair), and a write that would change an entry's dimension is no error at load"
         fails:
-            - 'after the load: v shows'
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
-            - 'after the load: unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
-            - 'after step 1 (click): v shows'
-            - 'after step 1 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
-            - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
-            - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
-            - 'after step 1 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
-            - 'after step 2 (click): v shows'
-            - 'after step 2 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
-            - 'after step 2 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
-            - 'after step 2 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
-            - 'after step 2 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
-            - 'after step 3 (click): v shows'
-            - 'after step 3 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
-            - 'after step 3 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
-            - 'after step 3 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
-            - 'after step 3 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
+            - "v shows"
+            - "b shows"
+            - 'no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
+            - 'no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
+            - 'no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
+            - 'unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
+            - 'unexpected info doenet-w0223 at "<updateValue name=\"u5\" target=\"$pl[2].coords\" newValue=\"(5,6,7)\"/>"'
 ```
 
 ```yaml case
