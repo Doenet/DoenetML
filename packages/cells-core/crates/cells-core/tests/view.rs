@@ -5242,3 +5242,35 @@ fn a_vectors_math_coordinate_shows_its_latex() {
         r"\left( 1, 7 \right)"
     );
 }
+
+/// A property after an index into a sort or a shuffle of components is
+/// its `k`-th entry's, the child the run puts there, not its `k`-th
+/// child's (#4502): a math's value, text and LaTeX of one of maths,
+/// numbers and lists of them; refused where it isn't read so (`hide`).
+#[test]
+fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
+    let doc = load(
+        r#"<p><sort name="s"><number>3</number><number>1</number><mathList>4 2</mathList></sort></p><p name="p">$s[1] $s[1].latex $s[2].text $s[3].value $s[4].number</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1 1 2 3 4");
+    // No child writes a hide: each entry it shows is shown.
+    let doc = load(
+        r#"<p><sort name="s"><mathList>3 1</mathList><number>7</number></sort></p><p name="p">$s[1].hide $s[3].hidden</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "false false");
+    let doc = load(
+        r#"<p><sort name="s"><math>3</math><math hide>1</math></sort></p><p name="p">$s[2].hide</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code != "doenet-a0003")
+        .map(|d| d.code.to_string())
+        .collect();
+    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+}
