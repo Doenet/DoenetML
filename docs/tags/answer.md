@@ -7214,12 +7214,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 0 false" } }
     - { do: typeMath, name: ans, value: x, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0.8 true" } }
-expectedFailures:
-    cells:
-        ref: "#3760"
-        reason: "disableAfterCorrect disables only at full credit, not on a correct submission whose credit the factor lowered"
-        fails:
-            - "after step 4 (submit): shows"
 ```
 
 ### answer.disable-wrong-choices: `disableWrongChoices` disables each choice submitted for less than full credit
@@ -7286,16 +7280,6 @@ expectedFailures:
         reason: "no warning at a credit that isn't a number"
         fails:
             - 'no warning at "credit=\"abc\"'
-    cells:
-        ref: "#3760"
-        reason: 'the answer with credit="abc" is refused (#3734); disableWrongChoices is cells-unsupported-attribute'
-        fails:
-            - "after the load: shows"
-            - 'no warning at "credit=\"abc\"'
-            - 'after the load: unexpected error cells-bad-number at "credit=\"abc\""'
-            - 'after step 1 (choose): unexpected error cells-bad-number at "credit=\"abc\""'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-bad-number at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it
