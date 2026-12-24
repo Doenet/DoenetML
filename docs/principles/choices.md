@@ -3175,17 +3175,6 @@ steps:
           diagnostics:
               - { level: warning, marks: "<mathList extend=\"$cc.x\"/>", code: doenet-w0267 }
               - { level: warning, marks: "<mathList>$cc.x</mathList>", code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "the branches' lists of numbers and of maths are compared as two tags: the every-branch error at each reference, and the lists are boxes"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x[1]"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x[1]"'
 ```
 
 ```yaml case
@@ -4514,30 +4503,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1, 2 [1, 2] [1, 2] [1, 2] [1] [2^{2}]" }
-expectedFailures:
-    cells:
-        ref: "#3840, #4603, #3894"
-        reason: "a list of numbers and one of maths named alike are compared by tag, so each reference to the name is e0094; of maths in both, a list made from $x or $cc.x, and $cc.x[1], show numbers in place of the entries; the index after $x is refused (cells-banned)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0094 at "$x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x[1]"'
-            - 'after the load: unexpected error cells-banned at "<math>$x[2]^2</math>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x[1]"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<math>$x[2]^2</math>"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$x"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc.x[1]"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<math>$x[2]^2</math>"'
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): unexpected error cells-banned at "<math>$x[2]^2</math>"'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): unexpected error cells-banned at "<math>$x[2]^2</math>"'
 ```
 
 ```yaml case
