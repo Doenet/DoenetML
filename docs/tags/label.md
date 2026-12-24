@@ -144,12 +144,6 @@ together takes no change, and an input bound to it is a warning (INTERACTION-2.2
 name: a label's value keeps its math, text writes it as text, and latex as LaTeX
 doenetML: <textInput><label name="l">Hello <em>B</em> <m>x^2</m></label></textInput><p name="v">$l.value</p><p name="t">$l.text</p><p name="x">$l.latex</p>
 expect: { showsOf: [{ name: v, shows: Hello B x^2 }, { name: t, shows: Hello B x² }, { name: x, shows: Hello B x^2 }] }
-expectedFailures:
-    cells:
-        ref: "#4375"
-        reason: "the value keeps the m's LaTeX in its delimiters"
-        fails:
-            - "after the load: v shows"
 ```
 
 ```yaml case
@@ -170,14 +164,6 @@ steps:
     - { do: typeText, name: v, value: y+1, expect: { showsOf: [{ name: p, shows: y + 1 }] } }
     - { do: typeText, name: t, value: z^2, expect: { showsOf: [{ name: p, shows: "z^{2}" }] } }
     - { do: typeText, name: x, value: "\\frac{a}{b}", expect: { showsOf: [{ name: p, shows: "\\frac{a}{b}" }] } }
-expectedFailures:
-    cells:
-        ref: "#4375, #4614"
-        reason: "a change to its value, text or latex doesn't reach the math"
-        fails:
-            - "after step 1 (typeText): p shows"
-            - "after step 2 (typeText): p shows"
-            - "after step 3 (typeText): p shows"
 ```
 
 ```yaml case
@@ -189,7 +175,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4375"
-        reason: "the value takes no change"
+        reason: "an m's LaTeX takes no change, so a label of one m takes none"
         fails:
             - "after step 1 (typeText): p shows"
 ```
@@ -230,12 +216,6 @@ expectedFailures:
 name: the value, text and latex of a label holding a text, a math and a number
 doenetML: <textInput><label name="l"><text>Hi</text> <math>x_2/y</math> <number>1</number></label></textInput><p name="v">$l.value</p><p name="t">$l.text</p><p name="x">$l.latex</p>
 expect: { showsOf: [{ name: v, shows: "Hi \\frac{x_{2}}{y} 1" }, { name: t, shows: Hi x₂/y 1 }, { name: x, shows: "Hi \\frac{x_{2}}{y} 1" }] }
-expectedFailures:
-    cells:
-        ref: "#4375"
-        reason: "the math in the value is plain text"
-        fails:
-            - "after the load: v shows"
 ```
 
 ```yaml case
@@ -264,20 +244,15 @@ steps:
 expectedFailures:
     cells:
         ref: "#4375"
-        reason: "the math takes no change"
+        reason: "the label of one m takes no change: an m's LaTeX takes none"
         fails:
-            - "after step 1 (typeText): p shows"
             - "after step 2 (typeText): p shows"
             - "after step 3 (click): p shows"
             - "after step 4 (click): p shows"
             - "after step 5 (typeText): p shows"
             - "after step 6 (typeText): p shows"
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$P.label\\\" newValue=\\\"\\\\frac{R}{3}\\\" type=\\\"text\\\"/>\""
-            - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$P.label\\\" newValue=\\\"\\\\frac{R}{3}\\\" type=\\\"text\\\"/>\""
             - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$Q.label\\\" newValue=\\\"\\\\frac{R}{4}\\\" type=\\\"text\\\"/>\""
-            - "after step 5 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$P.label\\\" newValue=\\\"\\\\frac{R}{3}\\\" type=\\\"text\\\"/>\""
             - "after step 5 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$Q.label\\\" newValue=\\\"\\\\frac{R}{4}\\\" type=\\\"text\\\"/>\""
-            - "after step 6 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$P.label\\\" newValue=\\\"\\\\frac{R}{3}\\\" type=\\\"text\\\"/>\""
             - "after step 6 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$Q.label\\\" newValue=\\\"\\\\frac{R}{4}\\\" type=\\\"text\\\"/>\""
 ```
 

@@ -557,15 +557,14 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "$g2[4]" quoting ["$g2[4]","<repeat>"]'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"g2\" extend=\"$r[2]\" />": cannot copy a <<group> from where its path cannot name one element>'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"g3\" copy=\"$r[1]\" />": cannot copy a <<group> from where its path cannot name one element>'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"gs\" extend=\"$s\" />": cannot copy a <<group> from where its path cannot name one element>'
-            - "after the load: unexpected error cells-not-indexable at \"$r[2][2]\": '$r' is"
-            - "after the load: unexpected error cells-not-indexable at \"$g2[2]\": '$g2' is"
-            - "after the load: unexpected error cells-not-indexable at \"$g2[1]\": '$g2' is"
-            - "after the load: unexpected error cells-not-indexable at \"$g3[3]\": '$g3' is"
-            - "after the load: unexpected error cells-not-indexable at \"$gs[2]\": '$gs' is"
-            - "after the load: unexpected error cells-not-indexable at \"$g2[4]\": '$g2' is"
+            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]": ''$r'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$g2[2]": ''$g2'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$g2[1]": ''$g2'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$g3[3]": ''$g3'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$gs[2]": ''$gs'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$g2[4]": ''$g2'' is'
+            - 'after the load: unexpected error cells-banned at "<group name=\"g2\" extend=\"$r[2]\" />"'
+            - 'after the load: unexpected error cells-banned at "<group name=\"g3\" copy=\"$r[1]\" />"'
 ```
 
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were
