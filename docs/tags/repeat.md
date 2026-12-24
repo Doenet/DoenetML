@@ -117,16 +117,6 @@ steps:
           expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" },
       }
     - { do: reload, expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare $s in for is cells-no-default-prop: an error box in place of the iterations"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 4 (reload): shows'
 ```
 
 ```yaml case
@@ -314,12 +304,6 @@ expect: { shows: "0.25, 3" }
 name: the entries of a math sequence typed number are numbers
 doenetML: <setup><sequence name="sm" type="math" from="1/4" to="2"/></setup><p><repeat for="$sm" type="number" valueName="v">$v</repeat></p>
 expect: { shows: "0.25, 1.25" }
-expectedFailures:
-    cells:
-        ref: "#3826"
-        reason: "a repeat over a sequence of maths iterates 0, 1 (each position less one), not the sequence's terms, with or without type"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

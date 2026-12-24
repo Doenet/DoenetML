@@ -33,7 +33,7 @@ import { useDescription } from "./_description";
 import { useElementHtmlId } from "./ref";
 import { ChoiceOptionContext } from "../../utils/choice-option-context";
 import { CANVAS_DARK_MODE_COLOR } from "@doenet/utils/style";
-import { useT, type Translator } from "../../i18n";
+import { useContentT, useT, type Translator } from "../../i18n";
 import {
     useInMathSlot,
     usePlacementDescription,
@@ -595,6 +595,8 @@ function InlineChoiceInput({
         .filter(Boolean)
         .join(" ");
     const t = useT();
+    // A verdict is the document's word, as `DoenetViewer`'s (`tContent`).
+    const tContent = useContentT();
     // Its name without a label of its own: a `<label for>` written apart
     // from it, else its short description (#2927), with the credit shown.
     // In an expression, one nothing else names is described by its place in
@@ -607,7 +609,11 @@ function InlineChoiceInput({
         shortDescription:
             shortDescription || (!label && !externalLabel ? placement : ""),
     });
-    const description = withValidationState(named.name, validationState, t);
+    const description = withValidationState(
+        named.name,
+        validationState,
+        tContent,
+    );
     // A selected choice now hidden has no option, so drops out.
     const value = selectedIndices
         .map((index) => options.find((option) => option.value === index))

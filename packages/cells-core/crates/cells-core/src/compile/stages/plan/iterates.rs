@@ -768,7 +768,7 @@ impl<'a> Planning<'a> {
 
     /// A reference to the cell of the index outlining made beside a
     /// repeat's item (`body`, its body's rows), read from the iteration.
-    fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
+    pub(super) fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
         let index = (1..body.len()).find(|&i| {
             let x = &body[i];
             x.node == NodeId::NONE
@@ -841,7 +841,7 @@ impl<'a> Planning<'a> {
                 plan.node = NodeId::NONE;
                 let q = self.ar.push_ref(plan);
                 let n_table = it.prop_defs().len();
-                let (entry, hidden) = self.typed_entry(t, e, ty, it, q, true)?;
+                let (entry, hidden) = self.typed_entry(t, e, it, q, EntriesOf::Handle)?;
                 Some(
                     (0..n_table)
                         .map(|i| {
@@ -1143,7 +1143,12 @@ impl<'a> Planning<'a> {
                 plan.node = NodeId::NONE;
                 let q = self.ar.push_ref(plan);
                 let n_table = it.prop_defs().len();
-                let (entry, hidden) = self.typed_entry(t, e, ty, it, q, false)?;
+                let (entry, hidden) = {
+                    let have = self
+                        .rd
+                        .own_entry_kind(ty, self.rd.referent_row(rt, re).node);
+                    self.typed_entry(t, e, it, q, EntriesOf::List(have))?
+                };
                 Some(
                     (0..n_table)
                         .map(|i| {
@@ -1186,11 +1191,11 @@ impl<'a> Planning<'a> {
         &mut self,
         t: TemplateId,
         e: ElemId,
-        ty: ComponentType,
         it: ComponentType,
         q: RefId,
-        in_handle: bool,
+        from: EntriesOf,
     ) -> Option<(Source, Vec<Source>)> {
+        let in_handle = from == EntriesOf::Handle;
         let n_table = it.prop_defs().len();
         use super::repeat_literal::item_type;
         use crate::components::EntryKind;
@@ -1209,10 +1214,9 @@ impl<'a> Planning<'a> {
         .find(|&k| item_type(k) == it);
         let entry = Source::reference(q);
         // A handle's entries (a math's value) are maths.
-        let have = if in_handle {
-            Some(EntryKind::Math)
-        } else {
-            ty.list_entry()
+        let have = match from {
+            EntriesOf::Handle => Some(EntryKind::Math),
+            EntriesOf::List(have) => have,
         };
         let (true, Some(want), Some(have)) = (written, want, have) else {
             return Some((entry, Vec::new()));
@@ -1474,4 +1478,13 @@ impl<'a> Planning<'a> {
         ));
         Some(Source::reference(self.ar.push_ref(counted)))
     }
+}
+
+/// Where the entries a repeat's item reads come from, for
+/// [`Planning::typed_entry`]: a math's value, whose entries inside the
+/// handle are maths, or a list, whose entries are of the kind it lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EntriesOf {
+    Handle,
+    List(Option<crate::components::EntryKind>),
 }
