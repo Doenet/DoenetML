@@ -38,6 +38,9 @@ impl Document {
         let mut reads = Vec::new();
         let mut d = Display::default();
         let chain = self.settings_chain(c, &mut reads);
+        // Of an input it holds as its content, the settings the input
+        // writes, not its type's own defaults (#3630).
+        let takes = self.components.holds_input.contains(&c);
         // A `<round>`'s 14 digits, its own or its value's source's in a
         // list (LISTS-1.5, #4658), where no setting says otherwise.
         if chain
@@ -47,7 +50,9 @@ impl Document {
             d.digits = 14.0;
         }
         for &at in &chain {
-            let digits = self.own_setting(at, SETTINGS[0], 1.0, &mut reads);
+            let digits = self
+                .own_setting(at, SETTINGS[0], 1.0, &mut reads)
+                .filter(|&v| !(takes && self.is_type_default(at, SETTINGS[0], v)));
             let decimals = self.own_setting(at, SETTINGS[1], 1.0, &mut reads);
             if digits.is_some() || decimals.is_some() {
                 d.digits = digits.unwrap_or(0.0);
@@ -75,9 +80,10 @@ impl Document {
             }
         }
         let through = |name: &str, if_true: f64, reads: &mut Vec<CellIdx>| {
-            chain
-                .iter()
-                .find_map(|&at| self.own_setting(at, name, if_true, reads))
+            chain.iter().find_map(|&at| {
+                self.own_setting(at, name, if_true, reads)
+                    .filter(|&v| !(takes && self.is_type_default(at, name, v)))
+            })
         };
         if let Some(v) = through(SETTINGS[2], d.small_as_zero, &mut reads) {
             d.small_as_zero = v;
@@ -379,6 +385,19 @@ impl Document {
             at = of;
         }
         false
+    }
+
+    /// Whether `v`, setting `name` of `k`, is what the type of `k` gives it
+    /// (10 digits on a math input), where no literal of `k` or what it is
+    /// made from writes it.
+    fn is_type_default(&self, k: CompIdx, name: &str, v: f64) -> bool {
+        let ty = self.component_type(k);
+        crate::components::has_own_display_defaults(ty)
+            && self.attr_through(k, name).is_none()
+            && ty
+                .prop_index(name)
+                .and_then(|pi| crate::components::display_default(ty, pi))
+                == Some(v)
     }
 
     /// Setting `name` as `k` writes it, or none. When `k`'s type has a

@@ -781,6 +781,7 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                holds_input: Default::default(),
                 hidden_with: Default::default(),
                 pieces: Default::default(),
                 operands: Default::default(),
@@ -2882,6 +2883,13 @@ impl<'c> Builder<'c> {
             };
             let owner = row.unwrap_or(owner);
             self.components.settings_from.insert(comp, owner);
+            if prop.is_none()
+                && crate::components::has_own_display_defaults(
+                    self.components.component_type[owner.index()],
+                )
+            {
+                self.components.holds_input.insert(comp);
+            }
             if let Some(rp) = prop {
                 self.note_response_copy(comp, owner, rp.sel);
                 self.note_entry(comp, owner, rp.sel, p);

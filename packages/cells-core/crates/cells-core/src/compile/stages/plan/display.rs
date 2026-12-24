@@ -587,15 +587,27 @@ impl Planning<'_> {
         if let (Some(ty), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)?
             && crate::components::has_own_display_defaults(ty)
         {
-            let node = self.rd.outlined_elem(rt, re)?.node;
-            let written = |n: &str| d.attr(node, n).is_some();
-            let written = match name {
-                "displayDigits" | "displayDecimals" => {
-                    written("displayDigits") || written("displayDecimals")
-                }
-                _ => written(name),
+            let el = self.rd.outlined_elem(rt, re)?;
+            // One made again in a copied container reads its source's.
+            let node = match el.node {
+                NodeId::NONE => el.source,
+                node => node,
             };
-            if !written && !written_extend(d, node) {
+            let written = |node: NodeId| {
+                let written = |n: &str| d.attr(node, n).is_some();
+                written_extend(d, node)
+                    || match name {
+                        "displayDigits" | "displayDecimals" => {
+                            written("displayDigits") || written("displayDecimals")
+                        }
+                        _ => written(name),
+                    }
+            };
+            // A repeat's item over a `<collect>` is written nowhere: it
+            // stands for each input gathered, whose settings the view
+            // reads (`settings_from`, `Document::display_settings`).
+            let given = node != NodeId::NONE && written(node);
+            if !given {
                 return Ok(None);
             }
         }
