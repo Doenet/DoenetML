@@ -420,15 +420,6 @@ doenetML: |
     </select>
     <p>|<group extend="$o[2]" name="g"/>|$o[2].s[1]|$o[2].s[2]|$g.s|</p>
 expect: { shows: "«a», «b», «c», «d» |«c», «d»|«c»|«d»|«c», «d»|" }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "an extend of a pick is cells-uncopyable-type, and an index after a name in a pick ($o[2].s[1]) is cells-banned"
-        fails:
-            - 'after the load (variant 1): shows'
-            - 'after the load (variant 2): shows'
-            - 'after the load (variant 1): unexpected error cells-banned at "$g.s"'
-            - 'after the load (variant 2): unexpected error cells-banned at "$g.s"'
 ```
 
 ```yaml case
@@ -476,15 +467,13 @@ doenetML: |
 expect: { shows: "«a», «p», «q», «r», «s» «p», «q», «r», «s» |«r»|" }
 expectedFailures:
     cells:
-        ref: "#3901"
-        reason: 'a <repeat> named in an option is refused ("a <repeat> in a branch interface"), so the select is an error box and every path through it a blank'
+        ref: "#3901, #3015"
+        reason: 'a bare reference to a repeat whose iterations draw ($o[2].r) is refused (cells-unsupported), as any is; the paths into its iterations work'
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
             - 'after the load (variant 1): unexpected error cells-unsupported at "$o[2].r"'
-            - 'after the load (variant 1): unexpected error cells-banned at "$o[2].r[2].s[1].p"'
             - 'after the load (variant 2): unexpected error cells-unsupported at "$o[2].r"'
-            - 'after the load (variant 2): unexpected error cells-banned at "$o[2].r[2].s[1].p"'
 ```
 
 ## Options
@@ -697,14 +686,6 @@ doenetML: |
     <p>a: <select name="a"><option>The $animal1 $verb1.</option><option>The $animal2 $verb2.</option></select></p>
     <p>a1: <group extend="$a" name="a1"/></p>
 expect: { shows: "a: The «x» «y». a1: The «x» «y»." }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "a <group> made from a <select> is cells-uncopyable-type"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'unexpected error cells-uncopyable-type at "<group extend=\"$a\" name=\"a1\"/>"'
 ```
 
 ### select.text-options: plain text in a select is its options, one value of `type` each

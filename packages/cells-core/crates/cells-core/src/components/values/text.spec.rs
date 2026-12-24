@@ -36,11 +36,12 @@ spec! {
         expect { "t.value" = "3" }
     }
 
+    // Its default digits too, as the current core's (#3582).
     case "a number reference is shown as its source's display settings round it (VALUES-2.1)" {
         doenet r#"<number name="n" displayDigits="5">5.123456</number><text name="t">$n</text>
                   <number name="d" displayDecimals="1">0.6666</number><text name="u">$d</text>
                   <number name="p">0.6666</number><text name="w">$p</text>"#;
-        expect { "t.value" = "5.1235", "u.value" = "0.7", "w.value" = "0.6666" }
+        expect { "t.value" = "5.1235", "u.value" = "0.7", "w.value" = "0.667" }
     }
 
     case "literal text is its value, no text the empty one" {
@@ -91,7 +92,7 @@ spec! {
         doenet r#"<math name="m">x+1</math><text name="t">$m</text>
                   <mathInput name="mi" prefill="y^2"><label>m</label></mathInput>
                   <text name="u">$mi</text>"#;
-        expect { "t.value" = "x + 1", "u.value" = "y^2" }
+        expect { "t.value" = "x + 1", "u.value" = "y²" }
         request { "mi.expr" = "2z" }
         expect { "u.value" = "2 z" }
     }
@@ -176,5 +177,20 @@ spec! {
     case "a label in a text is its content" {
         doenet r#"<p><text name="t"><label>LAB</label> more</text></p>"#;
         expect { "t.value" = "LAB more" }
+    }
+
+    // A text read as LaTeX (a `<text isLatex>`, a math's `latex`) is the
+    // math its LaTeX writes wherever a math or a number reads it: made
+    // from it, holding it, or written in it (VALUES-2.7, #4336).
+    case "a text with isLatex is read as LaTeX by a math and a number" {
+        doenet r#"<setup><text name="t" isLatex>\frac{1}{2}</text><math name="m">1/4</math></setup>
+                  <textInput name="ti" prefill="\frac{6}{2}"/>
+                  <number name="a" extend="$t"/><number name="b">$t</number><number name="c" extend="$m.latex"/>
+                  <math name="d" extend="$t"/><math name="e">1+<text isLatex>\frac{1}{2}</text></math>
+                  <number name="f"><text extend="$ti.value" isLatex/></number>
+                  <number name="g"><text extend="$ti.value"/></number>"#;
+        expect { "a.value" = 0.5, "b.value" = 0.5, "c.value" = 0.25, "d.expr" = "1/2", "e.expr" = "1 + 1/2", "f.value" = 3, "g.value" = crate::program::MISSING }
+        request { "ti.value" = "\\frac{1}{4}" }
+        expect { "f.value" = 0.25 }
     }
 }

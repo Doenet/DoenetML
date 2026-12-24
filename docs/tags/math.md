@@ -594,23 +594,6 @@ expect:
         - { ref: $mod1s.isNumber, value: true }
         - { ref: $mod2.isNumber, value: false }
         - { ref: $mod2s.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#4740, #4760"
-        reason: "min or max of numbers written side by side is a blank, and a min or max's isNumber is wrong"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: $min2.isNumber is'
-            - 'after the load: $min3s.isNumber is'
-            - 'after the load: $min4.isNumber is'
-            - 'after the load: $max2.isNumber is'
-            - 'after the load: $max3s.isNumber is'
-            - 'after the load: $max4.isNumber is'
-            - 'after the load: unexpected warning cells-bad-math at "<math name=\"min3\">min(<number>3</number><number>17</number><number>5-4</number>)</math>"'
-            - 'after the load: unexpected warning cells-bad-math at "<math name=\"min3s\" simplify>min(<number>3</number><number>17</number><number>5-4</number>)</math>"'
-            - 'after the load: unexpected warning cells-bad-math at "<math name=\"max3\">max(<number>3</number><number>17</number><number>5-4</number>)</math>"'
-            - 'after the load: unexpected warning cells-bad-math at "<math name=\"max3s\" simplify>max(<number>3</number><number>17</number><number>5-4</number>)</math>"'
-            - 'after the load: $mod1.isNumber is'
 ```
 
 ```yaml case
@@ -688,12 +671,6 @@ doenetML: |
     <p><math simplify>min($l)</math>|<math simplify>max($s)</math>|<math simplify>sum($l)</math>|<math simplify>mean($s)</math>|<math simplify>count($s)</math>|<math simplify>mod($two)</math>|<math simplify>sum(1, $l, 10)</math>|<math simplify>min($l, 0)</math>|<math>max($l)</math></p>
 expect:
     shows: '1|5|6|\frac{7}{2}|4|2|17|0|\operatorname{max}(3, 1, 2)'
-expectedFailures:
-    cells:
-        ref: "#4315, #3991"
-        reason: "a list beside other arguments is a tuple, a list given to min beside a number is an error, and max($l) shows a tuple"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -720,14 +697,12 @@ expectedFailures:
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$h"'
     cells:
-        ref: "#4534, #2957"
+        ref: "#4534"
         reason: "a group of several is read as its product or refused, cells-bad-math, with no warning at the reference"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$h"'
-            - 'after the load: unexpected warning cells-bad-math at "<math simplify>max($g)</math>"'
-            - 'after the load: unexpected warning cells-bad-math at "<math>min($h)</math>"'
 ```
 
 ```yaml case
@@ -1790,10 +1765,10 @@ expectedFailures:
             - 'after the load: no error at "$A[2]"'
     cells:
         ref: "#3496"
-        reason: "a blank, with no diagnostic"
+        reason: "the error marks the paragraph the reference is the only content of, not the reference"
         fails:
-            - "after the load: shows"
             - 'after the load: no error at "$A[2]"'
+            - 'after the load: unexpected error cells-no-entry at "<p>$A[2]</p>"'
 ```
 
 ### math.list: `list` is a tuple's entries as a list; `numListItems` is retired

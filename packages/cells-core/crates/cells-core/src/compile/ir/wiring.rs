@@ -517,6 +517,13 @@ impl ElemWiring {
         self.fill(slots, wires);
     }
 
+    /// A list's own-hide sequence (`ListProp::own_hides`), one wire per
+    /// entry: the `hide` of the component the entry shows, its own.
+    pub(crate) fn set_own_hides(&mut self, wires: Vec<Wire>) {
+        let slots = self.shape().own_hide_slots(self.n_public());
+        self.fill(slots, wires);
+    }
+
     /// A capped list's hide sequence, each entry 1 past the live length
     /// `live` and else `also` (the list's own `hide`), as an entry is
     /// hidden by its list (ADR 0041 decision 2).
@@ -632,6 +639,10 @@ impl ElemWiring {
     /// Two hidden ports holding a point's coordinates.
     pub(crate) fn hidden_point(&mut self, p: &GivenPoint) -> [Port; 2] {
         [self.hidden(p.coord(0)), self.hidden(p.coord(1))]
+    }
+    /// The port holding the given leaf `id` gave, if one does.
+    pub(crate) fn given_port(&self, id: GivenId) -> Option<Port> {
+        self.given.get(&id).copied()
     }
     /// A hidden port planned as `p`, holding its given leaf if any.
     pub(crate) fn hidden_wire(&mut self, p: Wire) -> Port {
@@ -851,6 +862,12 @@ impl ElemWiring {
                         Some(i) => Source::own(Port::table(i)),
                         None => Source::constant(0.0),
                     });
+                }
+            }
+            // An entry whose component hides by nothing of its own.
+            for slot in self.shape().own_hide_slots(self.n_public()) {
+                if self.props[slot].is_none() {
+                    self.props[slot] = Some(Source::constant(0.0));
                 }
             }
         }

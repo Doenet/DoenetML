@@ -117,16 +117,6 @@ steps:
           expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" },
       }
     - { do: reload, expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare $s in for is cells-no-default-prop: an error box in place of the iterations"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 4 (reload): shows'
 ```
 
 ```yaml case
@@ -308,26 +298,12 @@ expect: { shows: "false, true t r u e, f a l s e" }
 name: a math typed number is a number
 doenetML: <setup><list name="ml" type="math">1/4 3</list></setup><p><repeat for="$ml" type="number" valueName="v">$v</repeat></p>
 expect: { shows: "0.25, 3" }
-expectedFailures:
-    cells:
-        ref: "#3826"
-        reason: "type on a repeat is cells-unsupported-attribute: the maths are shown, with an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"number\""'
 ```
 
 ```yaml case
 name: the entries of a math sequence typed number are numbers
 doenetML: <setup><sequence name="sm" type="math" from="1/4" to="2"/></setup><p><repeat for="$sm" type="number" valueName="v">$v</repeat></p>
 expect: { shows: "0.25, 1.25" }
-expectedFailures:
-    cells:
-        ref: "#3826"
-        reason: "type on a repeat is cells-unsupported-attribute, and the iterations show 0, 1"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"number\""'
 ```
 
 ```yaml case
@@ -345,13 +321,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0081 at "for=\"2 $n\""'
             - 'after the load: unexpected error doenet-e0081 at "for=\"$n\""'
-    cells:
-        ref: "#3826"
-        reason: 'for="2 $n" shows [2], [number] (the tag''s name as text), and for="$n" is cells-unsupported'
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error doenet-e0081 at \"for=\\\"2 $n\\\"\""
-            - "after the load: unexpected error doenet-e0081 at \"for=\\\"$n\\\"\""
 ```
 
 ```yaml case

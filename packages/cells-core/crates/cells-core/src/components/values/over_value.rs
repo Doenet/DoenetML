@@ -45,6 +45,7 @@ macro_rules! over_value {
                 alternate_names {
                     numPoints: numComponents,
                     numItems: numComponents,
+                    numVectors: numComponents,
                 }
                 // Whether a renderer shows the entries separated by commas.
                 presentation { asList }
@@ -64,8 +65,13 @@ macro_rules! over_value {
                 let at = Props::PORTS;
                 let mut wiring = ElemWiring::of(ctx.component_type());
                 let max = attrs.maxNumber?;
-                let (expr, count) =
-                    plan_over(ctx, &mut wiring, attrs.extend, &attrs.children, at.expr, max)?;
+                // A copy of a list of its own pieces: a list of its own, of
+                // those pieces (#4106), not the source's value.
+                let (extend, children) = match ctx.copied_list_pieces() {
+                    Some(pieces) => (None, pieces?),
+                    None => (attrs.extend, attrs.children.to_vec()),
+                };
+                let (expr, count) = plan_over(ctx, &mut wiring, extend, &children, at.expr, max)?;
                 wiring.set_planned(Planned {
                     expr,
                     numComponents: count,
@@ -179,7 +185,10 @@ pub(crate) fn is_over_value(ty: crate::components::ComponentType) -> bool {
     use crate::components::ComponentType as C;
     matches!(
         ty,
-        C::OverValueMathList | C::OverValueNumberList | C::OverValuePointList
+        C::OverValueMathList
+            | C::OverValueNumberList
+            | C::OverValuePointList
+            | C::OverValueVectorList
     )
 }
 
@@ -195,6 +204,13 @@ fn math_item(ctx: &mut ItemCtx<'_>) -> math_value::Planned {
     math_value::Planned {
         value: Wire::computed(OpSpec::Sym(SymKind::ListItem), args),
     }
+}
+
+over_value! {
+    /// `<vectorList>` over a math value: one vector per entry, from the
+    /// origin, its displacement the entry, each of its own dimension
+    /// (#2989, ADR 0137 amended).
+    vector_list: "vectorList", item: Vector(vector_item), flags: [located]
 }
 
 /// A number list's entry: entry `k` of the value, evaluated.
@@ -214,7 +230,7 @@ fn point_item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned 
         let x = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![e, k]);
         Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![x])
     };
-    let (x, y) = (coord(1.0), coord(2.0));
+    let (x, y, z) = (coord(1.0), coord(2.0), coord(3.0));
     crate::components::prop::point::Planned {
         x,
         y,
@@ -222,9 +238,51 @@ fn point_item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned 
         // Unconstrained and draggable (ADR 0080, ADR 0070).
         constraintUsed: Wire::constant(0.0),
         draggable: Wire::constant(1.0),
-        // A point of two coordinates (#2989).
-        z: Wire::missing(),
-        numDimensions: Wire::constant(2.0),
+        // As many coordinates as the entry holds, each its own (#2989,
+        // ADR 0137 amended): a third the blank for a point of two.
+        z,
+        numDimensions: Wire::computed(OpSpec::Sym(SymKind::Count), vec![e]),
+    }
+}
+
+/// A vector list's entry: entry `k` of the value, drawn from the origin,
+/// its coordinates the entry's, as many as it holds.
+fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Planned {
+    let e = entry(ctx, vector_list::VALUE);
+    let mut coord = |j: f64| {
+        let k = ctx.constant(j);
+        let x = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![e, k]);
+        ctx.computed(OpSpec::Sym(SymKind::Evaluate), vec![x])
+    };
+    let (x, y, z) = (coord(1.0), coord(2.0), coord(3.0));
+    let dims = ctx.computed(OpSpec::Sym(SymKind::Count), vec![e]);
+    // The tail's third coordinate: 0 for a vector of three, else the blank.
+    let three = ctx.constant(3.0);
+    let spatial = ctx.computed(OpSpec::Eq, vec![dims, three]);
+    let zero = ctx.constant(0.0);
+    let blank = ctx.constant(crate::program::MISSING);
+    let tail_z = ctx.computed(
+        OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+        vec![spatial, blank, zero],
+    );
+    crate::components::geometry::vector::Planned {
+        tailX: Wire::constant(0.0),
+        tailY: Wire::constant(0.0),
+        headX: Wire::own(x),
+        headY: Wire::own(y),
+        x: Wire::own(x),
+        y: Wire::own(y),
+        // No magnitude computed for an entry of such a list yet.
+        magnitude: Wire::missing(),
+        // As an entry made from text, not draggable.
+        draggable: Wire::constant(0.0),
+        headDraggable: Wire::constant(0.0),
+        tailDraggable: Wire::constant(0.0),
+        tailZ: Wire::own(tail_z),
+        headZ: Wire::own(z),
+        z: Wire::own(z),
+        numDimensions: Wire::own(dims),
+        displayWithAngleBrackets: Wire::constant(0.0),
     }
 }
 

@@ -7,12 +7,13 @@ import {
     withValidationState,
 } from "./_input-credit";
 import { useElementHtmlId } from "./ref";
-import { useT } from "../../i18n";
+import { useContentT, useT } from "../../i18n";
 import { suffixedId } from "../utils";
 // `DoenetViewer`'s own stylesheets for the fraction and its boxes, so the
 // two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/fractionInput.css";
 import "../../../../doenetml/src/Viewer/renderers/mathInput.css";
+import { asText } from "./_view-values";
 
 type FractionInputData = { props: InputLabelProps };
 
@@ -29,13 +30,15 @@ export const FractionInput: BasicComponentWithPassthroughChildren<
     const { label, labelPosition, creditAchieved } = node.data.props;
     const checkWork = useDelegatedCheckWork(htmlId);
     const t = useT();
+    // A verdict is the document's word, as `DoenetViewer`'s (`tContent`).
+    const tContent = useContentT();
     // As `DoenetViewer`'s: none when it has none, and the credit its
     // answer shows appended (the view sends no credit where its answer
     // colors none).
     const shortDescription = withValidationState(
         node.data.props.shortDescription,
         useInputValidationState(creditAchieved),
-        t,
+        tContent,
     );
     // Its own label, then a `<label for>` written apart from it.
     const externalLabelHtmlId = useElementHtmlId(
@@ -43,7 +46,7 @@ export const FractionInput: BasicComponentWithPassthroughChildren<
     );
     const boxes = React.Children.toArray(children);
     const labelId = suffixedId(htmlId, "-label");
-    const hasLabel = !!label?.trim();
+    const hasLabel = !!asText(label)?.trim();
     const end = labelPosition === "end";
     const labelledBy = [hasLabel ? labelId : null, externalLabelHtmlId]
         .filter(Boolean)

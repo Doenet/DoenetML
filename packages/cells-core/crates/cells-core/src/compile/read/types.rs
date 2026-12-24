@@ -29,6 +29,24 @@ pub(in crate::compile) enum Typed {
 }
 
 impl SourceReader<'_> {
+    /// The kind of entry element `node`, of type `ty`, lists: what its
+    /// `type` names where the type's entries follow it (ADR 0074: a
+    /// `<sequence type="math">` lists maths), else the type's own.
+    pub(in crate::compile) fn own_entry_kind(
+        &self,
+        ty: ComponentType,
+        node: NodeId,
+    ) -> Option<EntryKind> {
+        if !ty.entries_by_type() {
+            return ty.list_entry();
+        }
+        let written = (node != NodeId::NONE)
+            .then(|| self.dast.attr_peek(node, "type"))
+            .flatten()
+            .and_then(|a| self.attr_text(a));
+        ty.entry_by_type(written.as_deref())
+    }
+
     /// The type of element `e` of template `t` (ADR 0076 §5): its
     /// declared type, or for a composite the type of what is written in
     /// it. `None` where that is no one type.
@@ -546,8 +564,10 @@ mod tests {
                 Typed::Is(Is(C::Integer)),
                 // A number beside a math is a math (§5).
                 Typed::Is(Is(C::Math)),
-                // A point beside a vector is no type.
-                Typed::Unknown,
+                // A point beside a vector is no one type: an index after
+                // a select of one reaching into its pick is an error
+                // (doenet-e0095, CHOICES-1.8), naming nothing.
+                Typed::Missing,
             ]
         );
     }

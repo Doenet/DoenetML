@@ -568,12 +568,6 @@ expectedFailures:
         fails:
             - "after step 2 (typeMath): shows"
             - "after step 2 (typeMath): $b is"
-    cells:
-        ref: "#3602"
-        reason: "the core API adapter drops an Enter whose edit equals the value, so the core never sees the entry that ends the following (doenetml-worker cells/headless.ts, mathInput.updateValue; the prototype team's, #4042 comment 8002726692); the core ends it"
-        fails:
-            - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $b is"
 ```
 
 ```yaml case
@@ -1568,12 +1562,6 @@ doenetML: <list name="pl" type="point"/><mathInput list name="mi" bindValueTo="$
 expect: { shows: "[]" }
 steps:
     - { do: typeMath, name: mi, value: "(1,2), (3,4,5)", expect: { shows: "(1, 2), (3, 4, 5) [(1, 2), (3, 4, 5)]" } }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "the list keeps two coordinates of the point typed with three: (3, 4)"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1663,22 +1651,6 @@ steps:
     - { do: reload, expect: { shows: "[8] 8 [8] 3, 4, 5 3, 4, 5 [3, 4, 5] 6 6 [6] 9, 8, 7 9, 8, 7 9, 8, 7 [9, 8, 7] [5, 6] 4, 5, 6 [4, 5, 6] 3" } }
     - { do: typeMath, name: ilml, value: "1", expect: { shows: "[8] 8 [8] 1 1 [1] 6 6 [6] 9, 8, 7 9, 8, 7 9, 8, 7 [9, 8, 7] [5, 6] 4, 5, 6 [4, 5, 6] 1" } }
     - { do: typeMath, name: iwmi, value: "1, 2, 3, 4", expect: { shows: "[1, 2, 3, 4] 1, 2, 3, 4 [1, 2, 3, 4] 1 1 [1] 6 6 [6] 9, 8, 7 9, 8, 7 9, 8, 7 [9, 8, 7] [5, 6] 4, 5, 6 [4, 5, 6] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3610, #4106"
-        reason: "a list input bound to a list holding a list input or an extend is blank or one tuple, and a write through a wrapper list is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (reload): shows"
-            - "after step 9 (typeMath): shows"
-            - "after step 10 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1749,11 +1721,10 @@ expectedFailures:
             - 'no warning at "<mathInput list name=\"ils\">$ls</mathInput>"'
             - 'no warning at "<mathInput list name=\"ilc\">$lc</mathInput>"'
     cells:
-        ref: "#3178, #3847"
-        reason: "no warning; a list input bound to a list of a collect is refused (cells-arity-mismatch), an error box"
+        ref: "#3847"
+        reason: "a list input bound to a list of a collect is refused (cells-arity-mismatch), an error box, so it has no warning"
         fails:
             - "after the load: shows"
-            - 'no warning at "<mathInput list name=\"ils\">$ls</mathInput>"'
             - 'no warning at "<mathInput list name=\"ilc\">$lc</mathInput>"'
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
@@ -1785,21 +1756,6 @@ steps:
     - { do: typeMath, name: iwf, value: "4, 5, 6", expect: { shows: "5, 6, 7[5, 6, 7] 88[8] 3, 4, 5[3, 4, 5] 9[9] [5, 6]4, 5, 6[4, 5, 6] 4, 3, 2[4, 3, 2], 1, 2[1, 2] 5, 6, 7|8|3, 4, 5|9|4, 5, 6|4, 3, 2|1, 2" } }
     - { do: reload, expect: { shows: "5, 6, 7[5, 6, 7] 88[8] 3, 4, 5[3, 4, 5] 9[9] [5, 6]4, 5, 6[4, 5, 6] 4, 3, 2[4, 3, 2], 1, 2[1, 2] 5, 6, 7|8|3, 4, 5|9|4, 5, 6|4, 3, 2|1, 2" } }
     - { do: typeMath, name: iw, value: "1", expect: { shows: "1[1] 88[8] 3, 4, 5[3, 4, 5] 9[9] [5, 6]4, 5, 6[4, 5, 6] 4, 3, 2[4, 3, 2], 1, 2[1, 2] 1|8|3, 4, 5|9|4, 5, 6|4, 3, 2|1, 2" } }
-expectedFailures:
-    cells:
-        ref: "#4106"
-        reason: "a write through a list that holds one list is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (reload): shows"
-            - "after step 9 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1831,13 +1787,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#4273"
-        reason: "a conditional among a list's items is an error: one written in the list is read as math (cells-bad-math), an error box no input can type into"
+        reason: "a conditional among a list's items is an error: one written in the list, showing a list, names several values where an item is one (cells-unsupported), an error box no input can type into"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'unexpected error doenet-w0104 at "$m2"'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"ww\"><conditionalContent><case condition=\"$n=1\"><list name=\"m2\" type=\"math\">6 7</list></case></conditionalContent></list>"'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"ww\"><conditionalContent><case condition=\"$n=1\"><list name=\"m2\" type=\"math\">6 7</list>'
+            - 'after the load: unexpected error doenet-w0104 at "$m2"'
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
 ```
 
 ```yaml case
@@ -1889,14 +1845,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#4273, #4531"
-        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional read as math, cells-bad-math)"
+        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional showing a list names several values where an item is one, cells-unsupported)"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-no-default-prop at "<list name=\"g1\" type=\"math\"><group/></list>"'
-            - 'unexpected error cells-no-default-prop at "<list name=\"g2\" type=\"math\"><group/><group/></list>"'
-            - 'unexpected error cells-no-default-prop at "<list name=\"se\" type=\"math\"><select/></list>"'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"cc\" type=\"math\"><conditionalContent><case condition=\"$b\"><list type=\"math\">1 2</list></case></conditionalContent></list>"'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g1\" type=\"math\"><group/></list>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g2\" type=\"math\"><group/><group/></list>"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"cc\" type=\"math\"><conditionalContent><case condition=\"$b\"><list type=\"math\">1 2</list>'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"se\" type=\"math\"><select/></list>"'
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
 ```
 
 ```yaml case
@@ -1916,13 +1872,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3893, #3894, #4681"
-        reason: "an evaluation inside a math given a select is refused, and a select made with copy written in a list is read as math (cells-bad-math)"
+        reason: "an evaluation inside a math given a select is refused, and a select made with copy written in a list names several values where an item is one (cells-unsupported)"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<math>$$f($s)</math>"'
-            - 'unexpected error cells-unsupported at "<math>$$f($c)</math>"'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"w\"><select copy=\"$s\"/></list>"'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<math>$$f($s)</math>"'
+            - 'after the load: unexpected error cells-unsupported at "<math>$$f($c)</math>"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"w\"><select copy=\"$s\"/></list>"'
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
 ```
 
 ```yaml case
@@ -2127,12 +2083,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "(1,2,3), (4,5,6)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "each entry keeps its dimension, cut to two coordinates: (1, 2), (4, 5)"
-        fails:
-            - "after step 1 (click): shows"
 ```
 
 ```yaml case
@@ -3529,7 +3479,6 @@ expectedFailures:
         ref: "#4706"
         reason: "an empty list beside one value in brackets keeps the brackets, and neither input takes an entry"
         fails:
-            - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
 ```
@@ -3555,7 +3504,6 @@ expectedFailures:
         ref: "#4706"
         reason: "an empty list beside one value in brackets keeps the brackets, and no input takes an entry"
         fails:
-            - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"

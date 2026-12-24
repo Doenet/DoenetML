@@ -92,7 +92,7 @@ steps:
               - { ref: $g.xMax, value: 6 }
 expectedFailures:
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
             - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
@@ -156,7 +156,7 @@ expectedFailures:
             - "after step 1 (typeMath): $g.xMin is"
             - 'after step 1 (typeMath): no info at "xMin=\"$n\""'
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
             - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
@@ -1096,12 +1096,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3000"
-        reason: "the typed edit never reaches the core: the core takes it (a typed and entered edit writes $g.yLabel), but the bridge refuses the input's action, so $g.xLabel and $g.yLabel stay as they are"
+        reason: "the typed edit never reaches the core: the core takes it (a typed and entered edit writes $g.xLabel), but the bridge refuses the input's action, so $g.xLabel stays as it is"
         fails:
             - "after step 1 (typeText): renders g: xLabel"
             - "after step 1 (typeText): $g.xLabel is"
-            - "after step 2 (typeText): renders g: yLabel"
-            - "after step 2 (typeText): $g.yLabel is"
             - "after step 3 (reload): renders g: xLabel"
 ```
 
@@ -1394,11 +1392,14 @@ steps:
               g2: { grid: medium }
 expectedFailures:
     cells:
-        ref: "#3949"
-        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the grid can't be used"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the grid can't be used: at the spacings read from inputs and at the setting read from a text input"
         fails:
+            - 'after the load: unexpected info cells-setting-default at "grid=\"$a $b\""'
             - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "grid=\"$a $b\""'
             - 'after step 1 (typeMath): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$a $b\""'
             - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```
 
@@ -1481,7 +1482,7 @@ expectedFailures:
             - 'after step 1 (typeText): no info at "grid=\"$t\""'
             - 'after step 1 (typeText): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$t\"/>"'
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the grid can't be used"
         fails:
             - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
@@ -1538,15 +1539,11 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$a $b\"/>"'
             - 'after step 3 (typeMath): unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"2$a 3$n\"/>"'
     cells:
-        ref: "#3072"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at compile, so it stays once the spacings are usable"
         fails:
-            - 'after the load: no info at "grid=\"$a $b\""'
-            - 'after the load: no info at "grid=\"2$a 3$n\""'
-            - 'after step 1 (typeMath): no info at "grid=\"$a $b\""'
-            - 'after step 1 (typeMath): no info at "grid=\"2$a 3$n\""'
-            - 'after step 3 (typeMath): no info at "grid=\"$a $b\""'
-            - 'after step 3 (typeMath): no info at "grid=\"2$a 3$n\""'
+            - 'after step 2 (typeMath): unexpected info cells-setting-default at "grid=\"$a $b\""'
+            - 'after step 2 (typeMath): unexpected info cells-setting-default at "grid=\"2$a 3$n\""'
 ```
 
 ```yaml case
@@ -1591,8 +1588,8 @@ expectedFailures:
             - 'after the load: no info at "grid=\"$t\""'
             - 'after the load: unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"$t\"/>"'
     cells:
-        ref: "#3072"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at compile, so it stays once the text is a setting"
         fails:
             - 'after step 1 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```
@@ -2042,7 +2039,7 @@ steps:
     - { do: typeMath, name: n, value: "30", expect: { renders: { g: { xMin: -10, xMax: 30, yMin: -10, yMax: 10, aspectRatio: 2 } } } }
 expectedFailures:
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
             - 'after the load: unexpected info cells-bound-default at "xMax=\"$n\""'

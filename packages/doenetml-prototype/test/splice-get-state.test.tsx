@@ -166,6 +166,32 @@ describe("SPLICE.getState", () => {
         expect(worker.initialize).toHaveBeenCalledTimes(2);
     });
 
+    it("boots on the worker it has when a host answers before the first boot is through", async () => {
+        // Ported from overlappingInitialization's case: the first boot's
+        // initialize is still running when the answer comes.
+        let release!: () => void;
+        const { worker, requests, store } = await mount(
+            { flags: { allowLoadState: true } },
+            (w) => {
+                w.initialize.mockImplementationOnce(
+                    () => new Promise<void>((r) => (release = r)),
+                );
+            },
+        );
+        await vi.waitFor(() => expect(requests).toHaveLength(1));
+        expect(worker.returnDast).not.toHaveBeenCalled();
+        await answer({ message_id: requests[0].message_id, state: saved });
+        await vi.waitFor(() =>
+            expect(worker.initialize).toHaveBeenCalledTimes(2),
+        );
+        await act(async () => release());
+        await vi.waitFor(() => expect(worker.returnDast).toHaveBeenCalled());
+        // One worker throughout, and the document is the restored one.
+        expect(store.instance.worker).toBe(worker);
+        expect(worker.initialize.mock.calls[1][0].initialState).toEqual(saved);
+        expect(worker.returnDast).toHaveBeenCalledTimes(1);
+    });
+
     it("isn't asked without allowLoadState, with an initialState, or with allowLocalState", async () => {
         for (const props of [
             {},
@@ -442,5 +468,226 @@ describe("a failed restore", () => {
                 for (const c of cleanups.splice(0)) await c();
             }
         });
+    });
+});
+
+/**
+ * Which answers to `SPLICE.getState` count, and what a late or stray one
+ * may do, ported from `DoenetViewer`'s getStateError,
+ * getStateFirstAnswerWins and lateStateError component specs
+ * (`packages/doenetml/test/cypress/component`): a wrong call either loses
+ * the reader's saved work or holds back what they do.
+ */
+describe("the answers a getState request heeds", () => {
+    const notice = (container: HTMLElement) =>
+        container.querySelector("[role='status']")?.textContent ?? "";
+    const reports = (posted: any[]) =>
+        posted.filter((m) => m.subject === "SPLICE.reportScoreAndState");
+    const report = (worker: ReturnType<typeof fakeWorker>, state: string) =>
+        (worker.setStateReporter.mock.calls.at(-1)![0] as (r: unknown) => void)(
+            { score: 0, state: { coreState: state } },
+        );
+
+    async function asked(props: Record<string, unknown> = {}) {
+        const mounted = await mount({
+            flags: { allowLoadState: true },
+            ...props,
+        });
+        await vi.waitFor(() => expect(mounted.requests).toHaveLength(1));
+        return { ...mounted, id: mounted.requests[0].message_id };
+    }
+
+    it("surfaces an error whose message_id is an explicit null", async () => {
+        const { container } = await asked();
+        await answer({
+            message_id: null,
+            error: { code: 500, message: "explicit null" },
+        });
+        expect(notice(container)).toContain("explicit null");
+    });
+
+    it("ignores an error that quotes a different request", async () => {
+        const { worker, posted, container } = await asked();
+        await answer({
+            message_id: "another request",
+            error: { code: 500, message: "not mine" },
+        });
+        expect(notice(container)).not.toContain("not mine");
+        report(worker, "work");
+        expect(reports(posted)).toHaveLength(1);
+    });
+
+    it("ignores state that carries no message_id, and goes on listening", async () => {
+        const { worker, id } = await asked();
+        await answer({ state: saved });
+        expect(worker.initialize).toHaveBeenCalledTimes(1);
+        await answer({ message_id: id, state: saved });
+        await vi.waitFor(() =>
+            expect(worker.initialize).toHaveBeenCalledTimes(2),
+        );
+    });
+
+    it("treats a reply carrying both state and an error as state", async () => {
+        const { worker, posted, container, id } = await asked();
+        await answer({
+            message_id: id,
+            state: saved,
+            error: { code: 500, message: "and an error" },
+        });
+        await vi.waitFor(() =>
+            expect(worker.initialize).toHaveBeenCalledTimes(2),
+        );
+        expect(notice(container)).not.toContain("and an error");
+        report(worker, "work");
+        expect(reports(posted)).toHaveLength(1);
+    });
+
+    it("ignores an error owed to a document that has been rebuilt", async () => {
+        const { worker, requests, posted, container, root, store, id } =
+            await asked();
+        await act(async () => {
+            root.render(
+                <DoenetMLWithStore
+                    store={store}
+                    doenetML="<p>b</p>"
+                    activityId="act"
+                    docId="doc"
+                    flags={{ allowLoadState: true }}
+                />,
+            );
+        });
+        await vi.waitFor(() => expect(requests).toHaveLength(2));
+        expect(requests[1].message_id).not.toBe(id);
+        await answer({
+            message_id: id,
+            error: { code: 500, message: "owed to the old one" },
+        });
+        expect(notice(container)).not.toContain("owed to the old one");
+        await vi.waitFor(() =>
+            expect(worker.setStateReporter.mock.calls.length).toBeGreaterThan(
+                1,
+            ),
+        );
+        report(worker, "work");
+        expect(reports(posted)).toHaveLength(1);
+    });
+
+    it("surfaces an error carrying a message but no code, and holds", async () => {
+        const { worker, posted, container, id } = await asked();
+        await answer({ message_id: id, error: { message: "no code here" } });
+        expect(notice(container)).toContain("no code here");
+        report(worker, "work");
+        expect(reports(posted)).toHaveLength(0);
+    });
+
+    it("ignores each code of a page that does not speak SPLICE", async () => {
+        vi.spyOn(console, "log").mockImplementation(() => {});
+        try {
+            for (const code of [
+                "unsupported_subject",
+                "unauthorized",
+                "wrong_origin",
+                "bad_request",
+            ]) {
+                const { worker, posted, container, id } = await asked();
+                await answer({
+                    message_id: id,
+                    error: { code, message: `a ${code} page` },
+                });
+                expect(notice(container), code).toBe("");
+                report(worker, "work");
+                expect(reports(posted), code).toHaveLength(1);
+                for (const c of cleanups.splice(0)) await c();
+            }
+        } finally {
+            vi.restoreAllMocks();
+        }
+    });
+
+    it("holds every viewer with a request open on an unaddressed error", async () => {
+        const first = await asked({ activityId: "A" });
+        const second = await asked({ activityId: "B" });
+        await answer({
+            message_id: null,
+            error: { code: 500, message: "storage unavailable" },
+        });
+        // The second mount's spy is the one that sees every post now.
+        const posted = second.posted;
+        for (const { worker, container } of [first, second]) {
+            expect(notice(container)).toContain("storage unavailable");
+            expect(
+                [...container.querySelectorAll("button")].filter(
+                    (b) => b.textContent === "Replace saved work with this",
+                ),
+            ).toHaveLength(1);
+            report(worker, "work");
+        }
+        expect(reports(posted)).toEqual([]);
+        // Saving is held, not broken: the reader's choice sends each.
+        for (const { container } of [first, second]) {
+            await act(async () =>
+                [...container.querySelectorAll("button")]
+                    .find(
+                        (b) => b.textContent === "Replace saved work with this",
+                    )!
+                    .click(),
+            );
+        }
+        expect(
+            reports(posted)
+                .map((m) => m.activity_id)
+                .sort(),
+        ).toEqual(["A", "B"]);
+    });
+
+    it("leaves the request open after an error, so a second answerer's error is heard", async () => {
+        const { container, id } = await asked();
+        await answer({
+            message_id: id,
+            error: { code: 500, message: "first" },
+        });
+        expect(notice(container)).toContain("first");
+        await answer({
+            message_id: id,
+            error: { code: 503, message: "second" },
+        });
+        expect(notice(container)).toContain("second");
+        expect(notice(container)).not.toContain("first");
+    });
+
+    it("ignores a later answerer's error once state has been adopted", async () => {
+        const { worker, posted, container, id } = await asked();
+        await answer({ message_id: id, state: saved });
+        await vi.waitFor(() =>
+            expect(worker.initialize).toHaveBeenCalledTimes(2),
+        );
+        await answer({
+            message_id: id,
+            error: { code: 500, message: "too late" },
+        });
+        expect(notice(container)).not.toContain("too late");
+        report(worker, "work");
+        expect(reports(posted)).toHaveLength(1);
+    });
+
+    it("leaves a working document and the reader's work alone on a late error, and tells the host nothing went wrong", async () => {
+        const setIsInErrorState = vi.fn();
+        const { worker, posted, container, id } = await asked({
+            setIsInErrorState,
+        });
+        // The reader has worked, and it was saved.
+        report(worker, "work before");
+        expect(reports(posted)).toHaveLength(1);
+
+        await answer({
+            message_id: id,
+            error: { code: 500, message: "late host error" },
+        });
+        // A notice, not an alert; the document not rebuilt.
+        expect(notice(container)).toContain("late host error");
+        expect(container.querySelector("[role='alert']")).toBeNull();
+        expect(worker.initialize).toHaveBeenCalledTimes(1);
+        expect(container.querySelector(".doenet-viewer")).not.toBeNull();
+        expect(setIsInErrorState).not.toHaveBeenCalledWith(true);
     });
 });

@@ -1330,7 +1330,7 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 7 1 7 2 7 3 7 4 7 5 7 3 7" } }
 expectedFailures:
     cells:
-        ref: "#3794, #3949"
+        ref: "#3794, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "$r[3], an iteration of a paragraph read by index outside a math, is refused: an error box; the info stays once the index is valid"
         fails:
             - "shows"
@@ -1699,74 +1699,37 @@ expectedFailures:
         fails:
             - "after the load: btn shows"
             - 'after the load: no error at "<updateValue name=\"uw4\"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
             - 'after step 1 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - 'after step 2 (click): no info at "<updateValue name=\"u2\"'
             - 'after step 2 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - 'after step 3 (click): no info at "<updateValue name=\"u2\"'
             - 'after step 3 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after step 3 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - 'after step 4 (click): no info at "<updateValue name=\"u2\"'
             - 'after step 4 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after step 4 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - "after step 5 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 5 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
             - "after step 5 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 5 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 5 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 5 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 6 (setBoolean): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 6 (setBoolean): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
             - "after step 6 (setBoolean): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 6 (setBoolean): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 6 (setBoolean): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 6 (setBoolean): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 7 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 7 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
             - "after step 7 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 7 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 7 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 7 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - 'after step 8 (click): v shows "5, 6 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2", expected "5, 6 | 5 6 |'
-            - "after step 8 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 8 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
             - "after step 8 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 8 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 8 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 8 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - 'after step 9 (click): v shows "5, 6 | 1 2 | 5, 6 | 1, 2 | 1, 2 | 1, 2 | 1 2", expected "5, 6 | 5 6 |'
-            - "after step 9 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 9 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
             - "after step 9 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 9 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 9 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 9 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - 'after step 10 (click): v shows "5, 6 | 1 2 | 5, 6 | 5, 6 | 1, 2 | 1, 2 | 1 2", expected "5, 6 | 5 6 '
-            - "after step 10 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 10 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
             - "after step 10 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 10 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 10 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 10 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
             - 'after step 11 (click): pts shows "( 3, 4 ), ( 1, 2 ) | ( 3, 4 ), ( 1, 2 )", expected "(5, 6), (7, 8)'
-            - "after step 11 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 11 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
             - "after step 11 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 11 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
             - "after step 11 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
-            - "after step 11 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
 ```
 
 ```yaml case
@@ -2190,11 +2153,10 @@ expect:
         - { level: error, marks: 'for="$tl"', code: doenet-e0081 }
 expectedFailures:
     cells:
-        ref: "#3826, #3840"
-        reason: "type on a repeat is refused, so for is not checked; the repeat and the list are compared by tag (e0094)"
+        ref: "#4787, #3840"
+        reason: "a written type on a repeat converts each item (repeat.type, REPEATS-2.1), so for over texts typed math is not e0081: the spec conflict of #4787; the repeat and the list are compared by tag (e0094)"
         fails:
             - 'after the load: no error at "for=\"$tl\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"math\""'
             - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
 ```
 
@@ -2215,11 +2177,9 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106 at "grid=\"$P\""'
     cells:
         ref: "#3072"
-        reason: "a grid from a reference to a point refuses the whole graph (cells-unsupported at the tag), and neither attribute is reported"
+        reason: "the reference in error boxes the graph (CHOICES-1.5) before its settings are read, so the grid isn't reported"
         fails:
-            - 'after the load: no error at "$cc.x"'
             - 'after the load: no error at "grid=\"$P\""'
-            - 'after the load: unexpected error cells-unsupported at "<graph grid=\"$P\" xMin=\"$cc.x\"/>"'
 ```
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
@@ -2937,19 +2897,6 @@ expectedFailures:
             - 'no error at "$r[1].k.nope"'
             - "unexpected warning doenet-w0044"
             - "unexpected warning doenet-w0043"
-    cells:
-        ref: "#3854"
-        reason: "a click of an updateValue whose target is an error adds a warning (w0223)"
-        fails:
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$l.points[1].bad\" newValue=\"5\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$l.points[1].bad\" newValue=\"5\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv3\" target=\"$r[1].k.nope\" newValue=\"5\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$l.points[1].bad\" newValue=\"5\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv3\" target=\"$r[1].k.nope\" newValue=\"5\"/>"'
 ```
 
 ```yaml case
@@ -3054,13 +3001,6 @@ expectedFailures:
             - 'after the load: no error at "$l[5]"'
             - 'after step 1 (typeMath): no error at "$l[5]"'
             - 'after step 2 (typeMath): no error at "$l[5]"'
-    cells:
-        ref: "#3075, #3462"
-        reason: "a written index past a fixed end is silent, and the changed entry is lost on a reload"
-        fails:
-            - 'after the load: no error at "$l[5]"'
-            - 'after step 1 (typeMath): no error at "$l[5]"'
-            - 'after step 2 (typeMath): no error at "$l[5]"'
 ```
 
 ```yaml case
@@ -3127,11 +3067,11 @@ expectedFailures:
         ref: "#3853, #4586"
         reason: "an index after a group holding a reference to a group holding the repeat is cells-not-indexable, and one past a repeat whose iterations hold several is cells-ambiguous-iteration"
         fails:
+            - 'after the load: no error at "$s[$i].x"'
             - 'after step 1 (load): no error at "$g[3]" quoting ["$g[3]","<repeat>","2 iterations"]'
             - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeat>","2 iterations"]'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$g[3]": ''$g'' is'
-            - 'after step 1 (load): unexpected error cells-ambiguous-iteration at "$r[3]": ''$r'' names an iteration with 2 component children, so it needs a child name'
-            - 'after the load: no error at "$s[$i].x'
+            - 'after step 1 (load): unexpected error cells-ambiguous-iteration at "$g[3]"'
+            - 'after step 1 (load): unexpected error cells-ambiguous-iteration at "$r[3]"'
 ```
 
 ```yaml case
@@ -3598,17 +3538,13 @@ expectedFailures:
             - "after step 3 (typeMath): renders P: style.markerStyle"
             - 'after step 3 (typeMath): no info at "markerStyle=\"$k\""'
     cells:
-        ref: "#3010"
-        reason: "a style value from a reference is ignored, with no diagnostic: the style's own is drawn throughout"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at compile: there from the load, at each attribute read from an input"
         fails:
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders P: style.markerStyle"
-            - "after step 1 (typeMath): renders P: style.markerStyle"
-            - 'after step 1 (typeMath): no info at "markerSize=\"$s\""'
-            - 'after step 2 (typeText): no info at "markerSize=\"$s\""'
-            - 'after step 2 (typeText): no info at "markerStyle=\"$k\""'
-            - "after step 3 (typeMath): renders P: style.markerSize"
-            - 'after step 3 (typeMath): no info at "markerStyle=\"$k\""'
+            - 'after the load: unexpected info cells-setting-default at "markerSize=\"$s\""'
+            - 'after the load: unexpected info cells-setting-default at "markerStyle=\"$k\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "markerStyle=\"$k\""'
+            - 'after step 3 (typeMath): unexpected info cells-setting-default at "markerSize=\"$s\""'
 ```
 
 ```yaml case

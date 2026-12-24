@@ -8,7 +8,8 @@
 
 use super::define::*;
 use crate::compile::api::{
-    ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PlanCtx, RefId, Source, ValueKind, Wire,
+    ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PieceFrag, PlanCtx, RefId, Source,
+    ValueKind, Wire,
 };
 use crate::components::EntryKind;
 use crate::program::{Post, SymKind};
@@ -244,7 +245,13 @@ pub(crate) fn plan_list_as(
 ) -> crate::error::Result<(ElemWiring, usize)> {
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
-    let entries = ctx.list_entries(pieces.clone(), max)?;
+    // A list whose whole content is a point's coordinates as a list
+    // (`<list>$P.xs</list>`, #2989) is that one value, which a write to
+    // the list passes to the point whole.
+    let entries = match pieces[..] {
+        [ListPiece::Reference(p)] if ctx.ref_list_parts(p) => vec![ListEntry::Ref(p)],
+        _ => ctx.list_entries(pieces.clone(), max)?,
+    };
     // A repeat whose iterations are each a bare reference (`$ns[$j]`): its
     // iterations are not read as entries yet, so it would be one entry of
     // the whole repeat, a wrong value. Refused (row 175).
@@ -282,7 +289,23 @@ pub(crate) fn plan_list_as(
     } else {
         (entries, Vec::new())
     };
-    let n = entries.len();
+    // A capped list of no collection, a module's list attribute (ADR 0117,
+    // amended): its written entries, then the missing value up to the cap
+    // a collection's has, so every copy of the module holds as many cells
+    // whatever it writes; its live length counts the written ones.
+    let written = entries.len();
+    let padded = component_type.live_len().is_some() && counts.is_empty() && ctx.is_module_attr();
+    if padded && written > crate::components::operators::sort::MAX_LIVE_ITEMS {
+        return Err(crate::error::Error::Unsupported(format!(
+            "a module's list attribute of more than {} entries",
+            crate::components::operators::sort::MAX_LIVE_ITEMS
+        )));
+    }
+    let n = if padded {
+        crate::components::operators::sort::MAX_LIVE_ITEMS
+    } else {
+        written
+    };
     // Its rows count a capped list read whole as its cap only where it is
     // listed so.
     ctx.element_rows(&pieces, n, wide);
@@ -358,12 +381,18 @@ pub(crate) fn plan_list_as(
             },
             (entry, None) => entry_wire(ctx, &mut wiring, kind, intervals, entry),
         })
+        .chain(std::iter::repeat_with(Wire::missing))
+        .take(n)
         .collect();
     wiring.set_entries(entries);
     if component_type.live_len().is_some() {
         // Entries past each collection's count are the missing value; its
         // rows hide past the live length, which counts them all.
-        let others = n - counts.len() * crate::components::operators::sort::MAX_LIVE_ITEMS;
+        let others = if padded {
+            written
+        } else {
+            n - counts.len() * crate::components::operators::sort::MAX_LIVE_ITEMS
+        };
         let live = crate::components::operators::sort::live_count(&mut wiring, others, &counts);
         wiring.set_live(live);
     }
@@ -380,6 +409,19 @@ fn entry_wire(
     intervals: bool,
     entry: ListEntry,
 ) -> Wire {
+    // A point's or a vector's coordinate, by its prop (`$P.xs`'s entry).
+    let coordinate = match entry {
+        ListEntry::Ref(p) if ctx.ref_prop_name(p).is_some() => ctx
+            .ref_of_elem(p)
+            .and_then(|whole| ctx.reference_type(whole).ok().flatten())
+            .is_some_and(|ty| {
+                matches!(
+                    ty.text_kind(),
+                    Some(crate::components::TextKind::Coords(..))
+                )
+            }),
+        _ => false,
+    };
     {
         match entry {
             // A math the build lowers, one number written: its number as
@@ -389,12 +431,32 @@ fn entry_wire(
             ListEntry::Ref(p)
                 if kind == EntryKind::Math
                     && ctx.ref_written_tag(p) == Some("math")
-                    && ctx.ref_content_one_number(p, true) =>
+                    && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Literal) =>
             {
                 Source::op(
                     OpSpec::Sym(SymKind::NumberAsMath {
                         writes: true,
                         symbolic: true,
+                    }),
+                    vec![crate::compile::ir::Arg::Ref(
+                        p,
+                        crate::compile::ir::Sel::Whole,
+                    )],
+                )
+                .into()
+            }
+            // A number (a point's coordinate, `$P.xs`'s entry, #2989): its
+            // number as math, which a write of a number through the list
+            // lands on; a symbol it takes none of (a number is no math).
+            ListEntry::Ref(p)
+                if kind == EntryKind::Math
+                    && ctx.entry_kind(&entry) == Some(crate::compile::api::ValueKind::Number)
+                    && coordinate =>
+            {
+                Source::op(
+                    OpSpec::Sym(SymKind::NumberAsMath {
+                        writes: true,
+                        symbolic: false,
                     }),
                     vec![crate::compile::ir::Arg::Ref(
                         p,
@@ -473,7 +535,7 @@ fn entry_wire(
 /// number it writes (`SymKind::TextAsNumber`). `None` for an entry of the
 /// list's type, for a text in a math list, whose entry reads it as the
 /// expression it writes, and for one the records don't type.
-fn fit_entry(
+pub(crate) fn fit_entry(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     kind: EntryKind,
@@ -506,7 +568,7 @@ fn fit_entry(
         // (REFERENCES-2.2; ADR 0064 §3).
         (EntryKind::Number, ValueKind::Text) => {
             let held = wiring.hidden(Source::reference(p));
-            let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber);
+            let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber { nan: false });
             Some(Source::computed(op, vec![held]))
         }
         // A text in a math list is the expression it writes, which the
@@ -730,6 +792,19 @@ pub(crate) mod evaluate {
             expand: On,
             // How its value is typeset, as a `<math>`'s.
             renderMode: Choice(&["inline", "display"]),
+            // A math's, which the current core's `<evaluate>` does not
+            // apply (its value is the function's, a vector or not as it
+            // is): accepted and read back (#2866).
+            createVectors: On,
+            createIntervals: On,
+            // Read where it is compared (ADR 0041, decision 7), as a
+            // `<math>`'s: its entries match in any order.
+            unordered: Flag(false),
+            // How the text of its `input` is read, as a `<math>`'s (ADR
+            // 0083, 0104), as the current core's.
+            splitSymbols: Bool(true),
+            functionSymbols: Text,
+            parseScientificNotation: Bool(false),
         }
         planner: Plan(plan),
     }
@@ -742,10 +817,97 @@ pub(crate) mod evaluate {
     /// The inputs `input` writes (ADR 0081), as a list's entries are
     /// read (`2 3`, `$a $b`, `$l`), text split at its commas too (`$$f(2,
     /// 3)` is written `input="2, 3"`), each a math cell.
-    fn inputs(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<Vec<Wire>> {
+    fn inputs(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<(Vec<Wire>, Count)> {
         let mut out = Vec::new();
-        for entry in ctx.list_entries(pieces, f64::INFINITY)? {
+        let mut count = Count {
+            fixed: true,
+            by_value: false,
+            tuple: false,
+            blank: false,
+        };
+        // Its text read as a `<math>`'s, by its `splitSymbols`,
+        // `functionSymbols` and `parseScientificNotation`, as the current
+        // core's; its `format` not (#2866).
+        let read = crate::components::operators::over_math::reading(ctx, &[])
+            .map(|mut opts| {
+                opts.latex = false;
+                opts
+            })
+            .filter(|opts| !opts.is_default());
+        // A list whose items are no values a function takes, given whole:
+        // a blank, with a warning at it (#4581).
+        let mut pieces = pieces;
+        // One standing alone among a math's arguments (`$$f($cl, 3)`,
+        // `$$g(($cl))`): it names nothing, the blank where it stands.
+        for piece in &pieces {
+            if let ListPiece::Math(frags) = piece {
+                for (k, frag) in frags.iter().enumerate() {
+                    let PieceFrag::Ref(p) = frag else { continue };
+                    let before = match k.checked_sub(1).map(|j| &frags[j]) {
+                        None => true,
+                        Some(PieceFrag::Text(t)) => {
+                            matches!(t.trim_end().chars().last(), None | Some('(' | ','))
+                        }
+                        Some(PieceFrag::Ref(_)) => false,
+                    };
+                    let after = match frags.get(k + 1) {
+                        None => true,
+                        Some(PieceFrag::Text(t)) => {
+                            matches!(t.trim_start().chars().next(), None | Some(')' | ','))
+                        }
+                        Some(PieceFrag::Ref(_)) => false,
+                    };
+                    if before && after && ctx.argument_not_a_value(*p).is_some() {
+                        ctx.names_nothing(*p);
+                        count.blank = true;
+                    }
+                }
+            }
+        }
+        let mut blanks = Vec::new();
+        for (k, piece) in pieces.iter().enumerate() {
+            if let ListPiece::Reference(p) = piece
+                && let Some(blank) = ctx.argument_not_a_value(*p)
+            {
+                blanks.push((k, blank));
+            }
+        }
+        if !blanks.is_empty() {
+            count.blank = true;
+            let at: Vec<usize> = blanks.iter().map(|b| b.0).collect();
+            let kept: Vec<ListPiece> = pieces
+                .drain(..)
+                .enumerate()
+                .filter(|(k, _)| !at.contains(k))
+                .map(|(_, piece)| piece)
+                .collect();
+            // In order: each piece kept planned alone, each blank in its place.
+            let mut blanks = blanks.into_iter().peekable();
+            let mut k = 0;
+            for piece in kept {
+                while let Some((_, blank)) = blanks.next_if(|b| b.0 == k) {
+                    out.push(blank.into());
+                    k += 1;
+                }
+                let (more, _) = inputs(ctx, vec![piece])?;
+                out.extend(more);
+                k += 1;
+            }
+            out.extend(blanks.map(|(_, blank)| blank.into()));
+            return Ok((out, count));
+        }
+        let entries = ctx.list_entries(pieces, f64::INFINITY)?;
+        count.tuple = entries.len() == 1 && ctx.attr_written_tuple("input");
+        for entry in entries {
+            // A point's coordinates read whole (`$v.xs`): each one an
+            // input, as many as it has (#2989).
+            let parts = match &entry {
+                ListEntry::Ref(p) => ctx.list_part_refs(*p),
+                _ => None,
+            };
+            let coordinates = parts.is_some();
             let entries = match &entry {
+                _ if let Some(parts) = parts => parts.into_iter().map(ListEntry::Ref).collect(),
                 ListEntry::Text(k, text) => split_top_commas(text)
                     .into_iter()
                     .map(|t| ListEntry::Text(*k, t))
@@ -753,12 +915,109 @@ pub(crate) mod evaluate {
                 _ => vec![entry],
             };
             for entry in entries {
-                if let Some(id) = ctx.entry_math(&entry) {
+                // What is no value a function takes: a blank, with a
+                // warning at it (#4581).
+                if let ListEntry::Ref(p) = &entry
+                    && !coordinates
+                    && let Some(blank) = ctx.argument_not_a_value(*p)
+                {
+                    count.blank = true;
+                    out.push(blank.into());
+                    continue;
+                }
+                match &entry {
+                    // A coordinate of those: one input each, which the
+                    // current core says nothing of.
+                    ListEntry::Ref(_) if coordinates => count.fixed = false,
+                    // What a reader enters in an input (`$t` of a math
+                    // input): one input, its value deciding whether that
+                    // is the count.
+                    ListEntry::Ref(p)
+                        if ctx.ref_prop_name(*p).is_none()
+                            && ctx
+                                .reference_type(*p)
+                                .ok()
+                                .flatten()
+                                .is_some_and(|ty| ty.is_input()) =>
+                    {
+                        count.by_value = true
+                    }
+                    // A math written with references is one input as a
+                    // tuple.
+                    ListEntry::Math(_) if count.tuple => count.by_value = true,
+                    // Any other reference (a point, a list, a collect) or a
+                    // math written with references (`$$f($a, $b)`) may give
+                    // any count.
+                    ListEntry::Ref(_) | ListEntry::Math(_) => count.fixed = false,
+                    ListEntry::Text(..) => {}
+                }
+                let id = match (&entry, &read) {
+                    (ListEntry::Text(_, text), Some(opts)) => {
+                        Some(ctx.text_math_as(text, opts.clone()))
+                    }
+                    _ => ctx.entry_math(&entry),
+                };
+                if let Some(id) = id {
                     out.push(Source::sym_expr(id, Post::None).into());
                 }
             }
         }
-        Ok(out)
+        Ok((out, count))
+    }
+
+    /// How the count of an `<evaluate>`'s inputs is decided: `fixed` where
+    /// no list among them may give any count, `by_value` where a value
+    /// (a reference) decides one, and `tuple` where it is one written
+    /// tuple.
+    struct Count {
+        fixed: bool,
+        by_value: bool,
+        tuple: bool,
+        /// One is no value a function takes, a blank already warned of
+        /// (#4581): the evaluation is the blank, and no count is said.
+        blank: bool,
+    }
+
+    /// `doenet-w0249` (LISTS-1.7, #4759): an `<evaluate>` given `given`
+    /// inputs where its function takes `takes`, a blank: a warning where
+    /// the DoenetML decides both counts, an info where a value decides one
+    /// (DIAGNOSTICS-2.2), at compile.
+    fn argument_count(ctx: &mut PlanCtx<'_, '_>, given: usize, takes: usize, count: &Count) {
+        let plural =
+            |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        let advice = if count.tuple {
+            "A tuple is one input. To give its entries, write them separately in `input`, or give a list of them.".to_string()
+        } else if takes == 0 {
+            "Give `input` no values.".to_string()
+        } else {
+            format!(
+                "Give `input` {}{}.",
+                plural(takes, "value", "values"),
+                if takes > 1 {
+                    format!(", or a list of {takes} items")
+                } else {
+                    String::new()
+                }
+            )
+        };
+        let message = format!(
+            "This `<evaluate>` gives the function {}, and it takes {takes}, so it is a blank. {advice}",
+            plural(given, "input", "inputs")
+        );
+        let args = [
+            ("form", "tag".to_string()),
+            ("given", given.to_string()),
+            ("count", takes.to_string()),
+            (
+                "kind",
+                if count.tuple { "tuple" } else { "other" }.to_string(),
+            ),
+        ];
+        if count.by_value {
+            ctx.info_at_attribute(None, "doenet-w0249", &message);
+        } else {
+            ctx.warn_decided("doenet-w0249", &message, &args);
+        }
     }
 
     /// The inputs as math cells, and the evaluation two ways (ADR 0081):
@@ -771,7 +1030,7 @@ pub(crate) mod evaluate {
         let attrs = Attrs::of(ctx.record());
         let at = Props::PORTS;
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let mut given = inputs(ctx, attrs.input)?;
+        let (mut given, count) = inputs(ctx, attrs.input)?;
         let k = given.len();
         let input = if k == 1 {
             given.remove(0)
@@ -792,6 +1051,16 @@ pub(crate) mod evaluate {
         };
         if k == 1 {
             rest = vec![at.input];
+        }
+        // Given more or fewer inputs than its function takes, both fixed:
+        // a blank, said at compile.
+        if count.fixed
+            && !count.blank
+            && k > 0
+            && let Some(takes) = ctx.referent_num_inputs(p)
+            && takes != k
+        {
+            argument_count(ctx, k, takes, &count);
         }
         if k > u8::MAX as usize - 8 {
             return Err(crate::error::Error::Unsupported(
@@ -879,6 +1148,13 @@ pub(crate) mod evaluate {
             }
             _ => {
                 let expr_port = reference(ctx, &mut wiring, "expr")?;
+                // A piecewise function evaluates numerically its pieces
+                // (`evalExpr`), which its formula can't write when one is
+                // interpolated.
+                let eval_expr = match ty.filter(|&ty| has_prop(ty, "evalExpr")) {
+                    Some(_) => reference(ctx, &mut wiring, "evalExpr")?,
+                    None => expr_port,
+                };
                 // Its own variable and domain where it has them (a
                 // piecewise function's: its first piece's variable), else
                 // `x` on the whole line.
@@ -897,7 +1173,7 @@ pub(crate) mod evaluate {
                     "expr",
                     Of {
                         expr: expr_port,
-                        eval_expr: expr_port,
+                        eval_expr,
                         variable: x,
                         variables: x,
                         domain,
@@ -1134,6 +1410,18 @@ pub(crate) mod clamp_number {
             // How its value is typeset, as a `<math>`'s.
             renderMode: Choice(&["inline", "display"]),
             unordered: Flag(false),
+            // How its text is read, as a `<math>`'s (ADR 0104):
+            // `parseScientificNotation` reads `1E3` as one number. The
+            // others change no number (a symbol in it is NaN however it
+            // is read): accepted and read back, as the current core's
+            // (#2866). `format` is not taken yet.
+            parseScientificNotation: Bool(false),
+            splitSymbols: Bool(true),
+            functionSymbols: Text,
+            simplify: Text,
+            expand: On,
+            createVectors: On,
+            createIntervals: On,
         }
         children: Value,
         planner: Props,

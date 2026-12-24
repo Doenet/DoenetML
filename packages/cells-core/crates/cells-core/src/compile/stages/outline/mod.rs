@@ -75,6 +75,13 @@ struct Outlining<'a> {
     /// copy of a reactive choice, #3767): its own written condition and
     /// children join its referent's.
     choice_own: Option<NodeId>,
+    /// The choice an extend being rebuilt names, where its path names
+    /// none by itself (a case copy's, ADR 0143 decision 3).
+    choice_extend_target: Option<(TemplateId, ElemId)>,
+    /// The bare `$ref` children `choice_ref` could not plan before the
+    /// container copies they read through were made (`$g.s`, `g` a group
+    /// made from a pick): tried again once they are (#3894).
+    awaiting_choice_refs: Vec<(TemplateId, RefChildId)>,
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
@@ -240,6 +247,8 @@ impl<'a> Outlining<'a> {
             choice_extends: Vec::new(),
             no_branch_names: false,
             choice_own: None,
+            choice_extend_target: None,
+            awaiting_choice_refs: Vec::new(),
             repeat_items: Vec::new(),
             items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
@@ -323,6 +332,8 @@ impl<'a> Outlining<'a> {
             crate::trace::count("copies", self.container_copies.len());
             self.expand_container_copies();
         }
+        // A bare `$g.s` read through a container copy, now made.
+        self.rebuild_awaiting_choice_refs();
         // A repeat's item is typed before the extends are planned: an
         // extend of one (`<math extend="$x">`) plans against the type its
         // sequence gives it, not the untyped item (#3413).
@@ -1241,6 +1252,9 @@ impl<'a> Outlining<'a> {
             // every element child, which it reads as it shows in text; an
             // element where a value is read is built, and read as a
             // reference to it (ADR 0113).
+            // One only its owner reads, built where it is named in its
+            // owner (`named_in_owner`): its children are its owner's.
+            _ if component_type.named_in_owner() && self.in_its_owner(t, e) => {}
             _ if !component_type.def().children.built() => {
                 let joins = component_type.def().flags.joins_elements;
                 let presentational: Vec<NodeId> = d
@@ -1258,6 +1272,7 @@ impl<'a> Outlining<'a> {
                                 .rd()
                                 .case_member_nodes(&component_type.def().children, n)
                                 .is_some()
+                            || self.named_owned(component_type, n)
                     })
                     .collect();
                 // The elements a member of one of its groups reads as a
@@ -1269,6 +1284,21 @@ impl<'a> Outlining<'a> {
                     let mut kids =
                         self.add_children(t, Some(e), child_scope, &presentational, false);
                     let mut values = self.value_kids(t, component_type, el, &kids);
+                    // A named member it reads (`named_in_owner`): never
+                    // drawn.
+                    values.extend(
+                        kids.iter()
+                            .filter(|k| match **k {
+                                Child::Elem(x) => {
+                                    let ty = self.outlined(t).elems[x.index()].component_type;
+                                    ty.named_in_owner()
+                                        && ty.only_in_owner()
+                                        && ty.def().owner == Some(component_type)
+                                }
+                                _ => false,
+                            })
+                            .cloned(),
+                    );
                     // A choice of members (ADR 0135): never drawn.
                     values.extend(
                         kids.iter()
@@ -1318,37 +1348,57 @@ impl<'a> Outlining<'a> {
                 self.member_value_elements(owner, c, out);
                 continue;
             }
-            let Some(member) = groups
-                .iter()
-                .flat_map(|g| g.types.iter())
-                .find(|k| k.def().tags.contains(&tag))
-                .copied()
-            else {
+            // A choice of members (ADR 0135): its cases' members read
+            // theirs too, built as the owner's own, since a case's
+            // template builds no member (`<attractTo><point>(3,3)</point>`
+            // in a case).
+            if let Some((_, cases)) = self.rd().case_member_nodes(&owner.def().children, c) {
+                for m in cases.into_iter().flatten() {
+                    self.member_values_of(owner, m, out);
+                }
                 continue;
-            };
-            let reads_content = matches!(
-                member.def().children.kind,
-                crate::components::ChildrenKind::List | crate::components::ChildrenKind::Value
-            );
-            let member_groups = member.def().children.groups;
-            for &g in d.children(c) {
-                let in_group = d.kind(g) == NodeKind::Element
-                    && member_groups.iter().any(|mg| {
-                        mg.name == d.str(g)
-                            || mg.types.iter().any(|k| k.def().tags.contains(&d.str(g)))
-                    });
-                if in_group {
-                    continue;
-                }
-                // What it is constrained to, or an angle: any element of
-                // its content.
-                if reads_content && d.kind(g) == NodeKind::Element && !self.rd().is_not_content(g) {
-                    out.push(g);
-                }
             }
-            if !member_groups.is_empty() {
-                self.member_value_elements(member, c, out);
+            self.member_values_of(owner, c, out);
+        }
+    }
+
+    /// The element children member `c` of one of `owner`'s groups reads
+    /// as its content, and those of its own members, as
+    /// [`Self::member_value_elements`] gathers them; nothing when `c` is
+    /// no member.
+    fn member_values_of(&self, owner: ComponentType, c: NodeId, out: &mut Vec<NodeId>) {
+        let d = self.dast;
+        let groups = owner.def().children.groups;
+        let tag = d.str(c);
+        let Some(member) = groups
+            .iter()
+            .flat_map(|g| g.types.iter())
+            .find(|k| k.def().tags.contains(&tag))
+            .copied()
+        else {
+            return;
+        };
+        let reads_content = matches!(
+            member.def().children.kind,
+            crate::components::ChildrenKind::List | crate::components::ChildrenKind::Value
+        );
+        let member_groups = member.def().children.groups;
+        for &g in d.children(c) {
+            let in_group = d.kind(g) == NodeKind::Element
+                && member_groups.iter().any(|mg| {
+                    mg.name == d.str(g) || mg.types.iter().any(|k| k.def().tags.contains(&d.str(g)))
+                });
+            if in_group {
+                continue;
             }
+            // What it is constrained to, or an angle: any element of
+            // its content.
+            if reads_content && d.kind(g) == NodeKind::Element && !self.rd().is_not_content(g) {
+                out.push(g);
+            }
+        }
+        if !member_groups.is_empty() {
+            self.member_value_elements(member, c, out);
         }
     }
 
@@ -1479,6 +1529,14 @@ impl<'a> Outlining<'a> {
             }
             Some(Settle::ListByEntry(settle)) => {
                 self.lists.push((t, e, settle));
+                return Ok(());
+            }
+            Some(Settle::MathChoices(settled)) => {
+                if let Some(ty) = settled(d, el) {
+                    let elem = &mut self.outlined_mut(t).elems[e.index()];
+                    elem.component_type = ty;
+                    elem.planned_as = ty;
+                }
                 return Ok(());
             }
             None => return Ok(()),
@@ -1646,9 +1704,9 @@ impl<'a> Outlining<'a> {
                     // are written (#3694).
                     if matches!(tag, "shuffle" | "sort")
                         && owner.is_some_and(|o| {
-                            self.outlined(t).elems[o.index()]
-                                .component_type
-                                .plays(Role::ImplicitChoiceInput)
+                            crate::components::is_choice_input(
+                                self.outlined(t).elems[o.index()].component_type,
+                            )
                         })
                     {
                         let names: Vec<String> =
@@ -1719,6 +1777,28 @@ impl<'a> Outlining<'a> {
             None => ComponentType::from_tag(tag),
         };
         ty.is_some_and(|ty| ty.only_in_owner() && ty.def().owner != parent)
+    }
+
+    /// Whether element `e`, of an owned type, is written directly in an
+    /// element of the type that owns it.
+    fn in_its_owner(&self, t: TemplateId, e: ElemId) -> bool {
+        let elems = &self.outlined(t).elems;
+        let el = &elems[e.index()];
+        el.name_scope != ROOT_SCOPE
+            && el.component_type.def().owner
+                == elems.get(el.name_scope.index()).map(|p| p.component_type)
+    }
+
+    /// Whether child `n` of an element of type `owner` is one only its
+    /// owner reads, of a type built where it is named
+    /// ([`ComponentType::named_in_owner`]), written with a name.
+    fn named_owned(&self, owner: ComponentType, n: NodeId) -> bool {
+        let d = self.dast;
+        d.kind(n) == NodeKind::Element
+            && owner.child_type(d.str(n)).is_some_and(|ty| {
+                ty.named_in_owner() && ty.only_in_owner() && ty.def().owner == Some(owner)
+            })
+            && d.attr_peek(n, "name").is_some()
     }
 
     /// Whether a child of tag `tag` of `parent`, of a type only its owner

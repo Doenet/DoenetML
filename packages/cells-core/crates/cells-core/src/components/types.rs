@@ -425,6 +425,8 @@ impl ComponentType {
             // A choice input is the text of its choice (ADR 0077, amended):
             // the current core's `selectedValues`.
             ChoiceInput => input("selectedValue", Text),
+            // One whose choices each hold a math is that math (#3731).
+            MathChoiceInput => input("selectedValue", Math),
             MathInput | FractionInput | MatrixInput => input("value", Math),
             // An angle is its measure (REFERENCES-2.2).
             Angle => input("radians", Math),
@@ -517,6 +519,7 @@ impl ComponentType {
             OverValueTextList => Presents(TextList),
             OverValueBooleanList => Presents(BooleanList),
             OverValuePointList => Presents(PointList),
+            OverValueVectorList => Presents(VectorList),
             PolylineOverIterations => Presents(Polyline),
             PolygonOverIterations => Presents(Polygon),
             PointListOverIterations => Presents(PointList),
@@ -761,6 +764,41 @@ pub fn join(types: &[ComponentType]) -> Option<ComponentType> {
         .find(|&s| rest.iter().all(|&t| is_a(t, s)))
 }
 
+/// The type lists of these types join at by their items, where it is no
+/// type of them all (ADR 0143, decision 1): lists of numbers beside lists
+/// of maths are a list of maths, as a number beside a math is a math. None
+/// unless every one is a list of numbers or of maths, one of maths.
+pub fn join_lists(types: &[ComponentType]) -> Option<ComponentType> {
+    use ComponentType as C;
+    let items: Vec<ComponentType> = types
+        .iter()
+        .map(|&t| t.numeric_list_item())
+        .collect::<Option<_>>()?;
+    items.contains(&C::Math).then_some(C::MathList)
+}
+
+impl ComponentType {
+    /// The item type of a list of numbers or of maths (a math, a number,
+    /// an integer); none for any other type.
+    /// The item type of a typed list (`TypeDecl::ListOf`).
+    pub fn list_item_type(self) -> Option<ComponentType> {
+        match self.type_decl() {
+            TypeDecl::ListOf(i) => Some(i),
+            _ => None,
+        }
+    }
+
+    /// The item type of a list of numbers or of maths (a math, a number,
+    /// an integer); none for any other type.
+    pub fn numeric_list_item(self) -> Option<ComponentType> {
+        use ComponentType as C;
+        match self.type_decl() {
+            TypeDecl::ListOf(i) if i == C::Math || is_a(i, C::Number) => Some(i),
+            _ => None,
+        }
+    }
+}
+
 impl Conversion {
     /// Whether the build can make the conversion after a stand-in: a math
     /// as a number, which is the value either way, and a text as a number,
@@ -847,6 +885,12 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     // A referent boxed by an error of its own is the box's to report.
     if from == to || from.plays(super::Role::Refused) {
         return ExtendAs::Copy;
+    }
+    // A choice input of maths and one of texts are one tag, which
+    // outlining settles by its choices (#3731): one made from the other,
+    // with choices of its own, isn't made yet (#4426).
+    if super::is_choice_input(from) && super::is_choice_input(to) {
+        return ExtendAs::NotBuilt;
     }
     let (Some(have), Some(want)) = (AuthorType::of(from), AuthorType::of(to)) else {
         return ExtendAs::Copy;

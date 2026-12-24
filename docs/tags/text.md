@@ -162,14 +162,6 @@ expect:
         - { ref: $b, value: b 0.7 }
         - { ref: $c, value: c x²/3 x₂ 0.12 }
         - { ref: $r, value: r x²/3 0.333 }
-expectedFailures:
-    cells:
-        ref: "#3582"
-        reason: "written at full precision where no display setting is written, and in plain notation: a 0.3333333333, c x^2/3 x_2"
-        fails:
-            - "after the load: $a is"
-            - "after the load: $c is"
-            - "after the load: $r is"
 ```
 
 ## Properties

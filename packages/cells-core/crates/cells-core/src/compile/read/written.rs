@@ -18,23 +18,46 @@ impl SourceReader<'_> {
     /// or no text of its own, a reference in its text, a bracketed value,
     /// any other type.
     pub(in crate::compile) fn written_entries(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        self.written_entries_at(t, e, &[])
+    }
+
+    /// [`Self::written_entries`] of the entry `path` names, entry inside
+    /// entry from 1 (`$tt[1]` of `((1,2),(3,4))` is written with 2): none
+    /// where an entry on the way is past those written.
+    pub(in crate::compile) fn written_entries_at(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        path: &[usize],
+    ) -> Option<usize> {
         let el = self.elem(t, e);
+        if el.node != NodeId::NONE && el.component_type.tag() == "matrix" {
+            return self.written_matrix_entries(t, e, path);
+        }
         if el.node == NodeId::NONE
             || el.extend.is_some()
             || !matches!(el.planned_as.def().settle, Some(Settle::FromMathText(_)))
         {
             return None;
         }
+        if let Some(n) = self.written_latex_matrix_entries(el.node, path) {
+            return Some(n);
+        }
         let mt = self.math_text(self.dast.children(el.node)).ok()?;
         if !mt.macros.is_empty() {
             return None;
         }
-        let toks = mt.tokens();
+        let mut toks = mt.tokens().to_vec();
         // No text of its own is no entries written, not none.
         if toks.is_empty() {
             return None;
         }
-        if let Some(entries) = expr::tuple_entries(toks) {
+        for &k in path {
+            toks = expr::tuple_entries(&toks)?
+                .into_iter()
+                .nth(k.checked_sub(1)?)?;
+        }
+        if let Some(entries) = expr::tuple_entries(&toks) {
             return Some(entries.len());
         }
         let bracketed = toks
@@ -43,9 +66,98 @@ impl SourceReader<'_> {
         (!bracketed).then_some(0)
     }
 
-    /// An error when `index` is a written literal that names none of the
-    /// `n` entries element `e` is written with, or holds in cells of its
-    /// own (DIAGNOSTICS-2.7). An index that is not a literal is never one.
+    /// A math written `format="latex"` as one matrix of literal entries
+    /// (`\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}`): its rows, the
+    /// entries of row `path[0]`, and none inside an entry that is a number
+    /// (#4547). `None` for anything else.
+    fn written_latex_matrix_entries(&self, node: NodeId, path: &[usize]) -> Option<usize> {
+        let d = self.dast;
+        let format: String = d
+            .attr_children(d.attr_peek(node, "format")?)
+            .iter()
+            .map(|&c| d.str(c))
+            .collect();
+        if !format.trim().eq_ignore_ascii_case("latex") {
+            return None;
+        }
+        let kids = d.children(node);
+        if kids.iter().any(|&k| d.kind(k) != NodeKind::Text) {
+            return None;
+        }
+        let text: String = kids.iter().map(|&k| d.str(k)).collect();
+        let body = text.trim();
+        let kind = [
+            "bmatrix", "pmatrix", "matrix", "vmatrix", "Bmatrix", "Vmatrix",
+        ]
+        .into_iter()
+        .find(|k| body.starts_with(&format!("\\begin{{{k}}}")))?;
+        let inner = body
+            .strip_prefix(&format!("\\begin{{{kind}}}"))?
+            .strip_suffix(&format!("\\end{{{kind}}}"))?;
+        if inner.contains("\\begin") {
+            return None;
+        }
+        let rows: Vec<Vec<&str>> = inner
+            .split("\\\\")
+            .filter(|r| !r.trim().is_empty())
+            .map(|r| r.split('&').map(str::trim).collect())
+            .collect();
+        match path {
+            [] => Some(rows.len()),
+            [r] => rows.get(r.checked_sub(1)?).map(Vec::len),
+            [r, c] => {
+                let entry = rows.get(r.checked_sub(1)?)?.get(c.checked_sub(1)?)?;
+                entry.parse::<f64>().is_ok().then_some(0)
+            }
+            _ => None,
+        }
+    }
+
+    /// A `<matrix>` written as `<row>`s of literal text alone, its rows as
+    /// long as the longest: its rows, or the entries of row `path[0]`
+    /// (`$M[1]`). `None` for one sized by `numRows` or `numColumns`, with
+    /// an `extend`, columns, or a reference in a row.
+    fn written_matrix_entries(&self, t: TemplateId, e: ElemId, path: &[usize]) -> Option<usize> {
+        let el = self.elem(t, e);
+        let d = self.dast;
+        if el.extend.is_some()
+            || ["numRows", "numColumns", "copy"]
+                .iter()
+                .any(|a| d.attr_peek(el.node, a).is_some())
+        {
+            return None;
+        }
+        let mut rows = Vec::new();
+        for &c in d.children(el.node) {
+            match d.kind(c) {
+                NodeKind::Text if d.str(c).trim().is_empty() => {}
+                NodeKind::Element if d.str(c).eq_ignore_ascii_case("row") => {
+                    let kids = d.children(c);
+                    if kids.iter().any(|&k| d.kind(k) != NodeKind::Text) {
+                        return None;
+                    }
+                    let text: String = kids.iter().map(|&k| d.str(k)).collect();
+                    rows.push(
+                        crate::components::values::list::split_pieces(&text)
+                            .iter()
+                            .filter(|p| !p.trim().is_empty())
+                            .count(),
+                    );
+                }
+                _ => return None,
+            }
+        }
+        if rows.is_empty() {
+            return None;
+        }
+        match path {
+            [] => Some(rows.len()),
+            [r] if (1..=rows.len()).contains(r) => rows.iter().max().copied(),
+            _ => None,
+        }
+    }
+
+    /// [`Self::entry_written_at`] of the element's own entries.
     pub(in crate::compile) fn entry_written(
         &self,
         index: &IndexPlan,
@@ -53,6 +165,21 @@ impl SourceReader<'_> {
         t: TemplateId,
         e: ElemId,
         display: impl std::fmt::Display,
+    ) -> Result<()> {
+        self.entry_written_at(index, n, t, e, display, &[])
+    }
+
+    /// An error when `index` is a written literal that names none of the
+    /// `n` entries element `e` is written with, or holds in cells of its
+    /// own, inside its entry `path` (DIAGNOSTICS-2.7). An index that is not a literal is never one.
+    pub(in crate::compile) fn entry_written_at(
+        &self,
+        index: &IndexPlan,
+        n: usize,
+        t: TemplateId,
+        e: ElemId,
+        display: impl std::fmt::Display,
+        path: &[usize],
     ) -> Result<()> {
         let Some(entry) = index.constant_value() else {
             return Ok(());
@@ -65,10 +192,12 @@ impl SourceReader<'_> {
             1 => "has 1 entry".to_string(),
             n => format!("has {n} entries"),
         };
+        // Inside entry `path` (`$tt[1]`), named so.
+        let inside: String = path.iter().map(|k| format!("[{k}]")).collect();
         Err(Error::NoEntry {
-            display: display.to_string(),
+            display: format!("{display}{inside}"),
             entry,
-            referent: format!("${}", self.elem_label(t, e)),
+            referent: format!("${}{inside}", self.elem_label(t, e)),
             has,
         })
     }

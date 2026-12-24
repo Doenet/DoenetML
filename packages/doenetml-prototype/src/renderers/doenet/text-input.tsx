@@ -5,7 +5,7 @@ import {
     useInputValidationState,
     withValidationState,
 } from "./_input-credit";
-import { useT } from "../../i18n";
+import { useContentT, useT } from "../../i18n";
 import { useDescription } from "./_description";
 import {
     controlAriaProps,
@@ -23,6 +23,7 @@ import {
 } from "./_math-slots";
 import { useCoreAction } from "./_core-action";
 import { sizeToCss, type Size } from "./_size";
+import { asText } from "./_view-values";
 
 type TextInputData = {
     props: {
@@ -61,7 +62,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     // the expression it is a gap in ("x = blank + 3"), as a mathInput.
     const shortDescription = useShortDescriptionOrPlacement(ownLabelProps);
     const labelProps =
-        shortDescription && !ownLabelProps.shortDescription?.trim()
+        shortDescription && !asText(ownLabelProps.shortDescription)?.trim()
             ? { ...ownLabelProps, shortDescription }
             : ownLabelProps;
     // On a graph, as JSXGraph draws it: one line, and a relative width,
@@ -79,6 +80,8 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     const stretch = expanded && widthProp?.isAbsolute !== true;
     const state = useInputValidationState(labelProps.creditAchieved);
     const t = useT();
+    // A verdict is the document's word, as `DoenetViewer`'s (`tContent`).
+    const tContent = useContentT();
     const { descriptionId, description } = useDescription(
         node.data.props,
         htmlId,
@@ -223,7 +226,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
                               shortDescription: withValidationState(
                                   labelProps.shortDescription,
                                   state,
-                                  t,
+                                  tContent,
                               ),
                           }
                         : labelProps,

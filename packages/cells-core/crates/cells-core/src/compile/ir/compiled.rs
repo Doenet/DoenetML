@@ -43,6 +43,9 @@ pub(crate) struct Plans {
     /// see [`crate::compile::ir::planned::Planned::echoes`].
     pub(crate) echoes: HashMap<(crate::dast::NodeId, u8), crate::compile::ir::Port>,
     pub(crate) echo_defaults: HashMap<u8, f64>,
+    /// The style overrides elements write as a reference, by DAST node and
+    /// key: see [`crate::compile::ir::planned::Planned::style_overrides`].
+    pub(crate) style_overrides: HashMap<(crate::dast::NodeId, u8), crate::compile::ir::Port>,
     pub(crate) refs: Vec<RefPlan>,
     /// Expression templates: cell leaves hold plan ids.
     pub(crate) arena: Arena<RefId>,
@@ -133,6 +136,20 @@ impl<'a> CompiledRef<'a> {
         self.plans.ref_display(self.dast, p)
     }
 
+    /// How plan `p` is shown where its indices matter, as written
+    /// (`r[1]`): an extend that names one component of an iteration.
+    pub(crate) fn ref_written(self, p: RefId) -> String {
+        let plan = &self.plans.refs[p.index()];
+        match plan.display {
+            crate::compile::ir::refs::RefDisplay::Written
+                if self.dast.kind(plan.node) == crate::dast::NodeKind::Macro =>
+            {
+                self.dast.macro_written(plan.node)
+            }
+            _ => self.ref_display(p),
+        }
+    }
+
     /// How `plan` is shown in an error.
     pub(crate) fn display_of(self, plan: &RefPlan) -> String {
         display_of(self.dast, plan)
@@ -140,6 +157,17 @@ impl<'a> CompiledRef<'a> {
 }
 
 impl Plans {
+    /// Whether element `e` of template `t` is the item of a repeat over
+    /// content (ADR 0144): built in each iteration, hidden, no component
+    /// of the current core's, so it takes no number (#4346). The template
+    /// graph and the build ask the same.
+    pub(crate) fn is_iteration_item(&self, t: TemplateId, e: ElemId) -> bool {
+        matches!(
+            self.templates[t.index()].row(e).body,
+            crate::compile::ir::Body::Choice(cid) if self.choices[cid.index()].by_iteration
+        )
+    }
+
     /// Whether element `e` of template `t` is a copy of a type with a list
     /// whose referent is an item a collect gathers (a repeat's item over a
     /// `<collect>` of circles) by a position known as it is built (not a
@@ -185,7 +213,7 @@ impl Plans {
             collect.plan(ce).props.get(at),
             Some(Source::Leaf(Leaf::Const(v))) if *v == 0.0
         );
-        if row.component_type.is_graphical() && zero {
+        if row.component_type.draws_in_style_colors() && zero {
             return None;
         }
         Some((pi, at))

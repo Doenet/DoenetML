@@ -2,6 +2,8 @@ import React from "react";
 import { Label } from "./doenet/label";
 import type { GraphRenderers } from "./graph-renderers";
 import { graphRenderers, loadGraphRenderers } from "./load-graph-renderers";
+import { lazyRenderer, registerLazyTags } from "./lazy-renderers";
+import { setMayTypesetTags } from "../lazy-mathjax";
 import {
     loadPrefigureRenderers,
     prefigureRenderers,
@@ -27,7 +29,6 @@ import {
     Ol,
     Li,
     Ul,
-    ChoiceInput,
     C,
     Feedback,
     Figure,
@@ -51,7 +52,6 @@ import {
     Cell,
     Row,
     Hint,
-    MathInput,
     NumberInput,
     Ref,
     SideBySide,
@@ -60,23 +60,17 @@ import {
     Stack,
     FractionInput,
     MatrixInput,
-    SummaryStatistics,
     Image,
-    Video,
     Embed,
     Spreadsheet,
     TabularOrSpreadsheet,
     Insert,
     Delete,
-    Matching,
     // inputs viewer group
-    SubsetOfRealsInput,
-    CodeEditor,
     // pretzel viewer group
     Pretzel,
     PretzelResponse,
     // parsons viewer group
-    Parsons,
     // structure viewer group
     Paginator,
     PaginatorControls,
@@ -99,6 +93,24 @@ function fromGraphRenderers(name: keyof GraphRenderers): BasicComponent<any> {
     FromGraphRenderers.displayName = name;
     return FromGraphRenderers;
 }
+
+// In chunks of their own, loaded for a document that may draw them
+// (`lazy-renderers.ts`), as are the map's other `lazyRenderer` entries.
+// MathQuill: an `<answer>` with no input of its own makes one, and a
+// `<matrixInput>` draws one in each cell.
+const MathInput = lazyRenderer(
+    "MathInput",
+    () => import("./doenet/math-input"),
+    {
+        alsoFor: ["answer", "matrixInput"],
+    },
+);
+// react-select: an `<answer>` with choices makes one.
+const ChoiceInput = lazyRenderer(
+    "ChoiceInput",
+    () => import("./doenet/choice-input"),
+    { alsoFor: ["answer"] },
+);
 
 const GraphRenderer = fromGraphRenderers("Graph");
 /** A graph, behind the boundary its renderers load at. */
@@ -356,8 +368,12 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     matchesPattern: { component: Boolean },
     // Drawn by the current core's flat DAST (`flatDastFromJS`): the cells
     // core has no matching or card sort yet (#3349).
-    matching: { component: Matching },
-    cardSort: { component: Matching },
+    matching: {
+        component: lazyRenderer("Matching", () => import("./doenet/matching")),
+    },
+    cardSort: {
+        component: lazyRenderer("Matching", () => import("./doenet/matching")),
+    },
     // Its items, each a block of its content (the current core's
     // `containerBlock`).
     premise: passThroughWithRenamedTag("div"),
@@ -444,7 +460,12 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     subsubsection: Section,
     subsetOfReals: { component: M },
     sum: { component: M },
-    summaryStatistics: { component: SummaryStatistics },
+    summaryStatistics: {
+        component: lazyRenderer(
+            "SummaryStatistics",
+            () => import("./doenet/summary-statistics"),
+        ),
+    },
     tag: { component: Tag, passthroughChildren: true },
     tagc: { component: TagC, passthroughChildren: true },
     text: { component: Text },
@@ -458,7 +479,10 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     updateValue: { component: Button },
     variance: { component: M },
     vector: { component: M },
-    video: { component: Video, passthroughChildren: true },
+    video: {
+        component: lazyRenderer("Video", () => import("./doenet/video")),
+        passthroughChildren: true,
+    },
     // A GeoGebra material; the cells core has no `<embed>` yet (#2920).
     embed: { component: Embed },
     // A Handsontable grid; the cells core sends a spreadsheet as a
@@ -474,13 +498,25 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     lorem: { component: Lorem, passthroughChildren: true },
 
     // inputs viewer group
-    subsetOfRealsInput: { component: SubsetOfRealsInput },
-    codeEditor: { component: CodeEditor },
+    subsetOfRealsInput: {
+        component: lazyRenderer(
+            "SubsetOfRealsInput",
+            () => import("./doenet/subset-of-reals-input"),
+        ),
+    },
+    codeEditor: {
+        component: lazyRenderer(
+            "CodeEditor",
+            () => import("./doenet/code-editor"),
+        ),
+    },
     // pretzel viewer group
     pretzel: { component: Pretzel },
     _pretzelResponse: { component: PretzelResponse },
     // parsons viewer group
-    parsons: { component: Parsons },
+    parsons: {
+        component: lazyRenderer("Parsons", () => import("./doenet/parsons")),
+    },
     // A block is drawn by its problem, in the column it sits in: a span of
     // its content, as the current viewer's `containerInline`.
     block: passThroughWithRenamedTag("span"),
@@ -506,6 +542,41 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     book: { component: _Fragment, passthroughChildren: true },
     xref: { component: Xref, passthroughChildren: true },
 };
+
+registerLazyTags(TEXT_MODE_COMPONENTS);
+
+/** The renderers that typeset with MathJax. */
+const TYPESETTING = new Set<unknown>([
+    M,
+    MathRow,
+    PointInText,
+    Angle,
+    Embed,
+    MathInput,
+    ChoiceInput,
+]);
+
+/**
+ * The tags of a source that may typeset: those drawn by a renderer that
+ * typesets, a graph (its labels and values), an answer (the inputs the
+ * core makes for it), and those below; `test/may-typeset.test.tsx` checks
+ * that no renderer that typesets is left out. A source with none of them loads no MathJax up front
+ * (`LazyMathJaxContext`); one that typesets all the same loads it when it
+ * first does.
+ */
+export const MAY_TYPESET_TAGS: readonly string[] = [
+    ...Object.entries(TEXT_MODE_COMPONENTS)
+        .filter(([, renderer]) => TYPESETTING.has(renderer.component))
+        .map(([tag]) => tag),
+    "graph",
+    "answer",
+    // A math input in each cell.
+    "matrixInput",
+    // Its results, the DoenetML entered in it, drawn.
+    "codeEditor",
+];
+
+setMayTypesetTags(MAY_TYPESET_TAGS);
 
 /**
  * The elements a core sends for a value, which a graph would draw as a label

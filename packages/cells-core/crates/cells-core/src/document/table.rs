@@ -52,6 +52,12 @@ pub struct ComponentTable {
     /// in what the copy does not write, as the current core's prop copies
     /// shadow their owner's (ADR 0107).
     pub settings_from: crate::fx::HashMap<CompIdx, CompIdx>,
+    /// Each made row of a list that a component written or named in the
+    /// list gives (`$h`, a list written in it), with that component and
+    /// the row's place among its entries (0-based): the row is hidden
+    /// while the component is, or while the component's own row at that
+    /// place is (#4278).
+    pub hidden_with: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
     /// Each copy of an answer's response (`$a.submittedResponse`,
     /// `<math extend="$a.currentResponses.mi"/>`), with the answer, or the
     /// `response` it records, whose `displayDigitsForResponses` it shows
@@ -67,6 +73,9 @@ pub struct ComponentTable {
     /// reads a `draggable` or a `positionFromAnchor` written as a
     /// reference.
     pub echo_cells: crate::fx::HashMap<(CompIdx, u8), CellIdx>,
+    /// The cells of the style overrides a component writes as a reference,
+    /// by the key's position in `style::OVERRIDES` (#3010).
+    pub style_cells: crate::fx::HashMap<(CompIdx, u8), CellIdx>,
 }
 
 impl ComponentTable {
@@ -229,6 +238,7 @@ impl ComponentTable {
                 + self.referent.capacity())
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
+            + self.hidden_with.capacity() * 12
             + self.response_digits.capacity() * 8
             + self.ref_node.capacity() * 8
     }
@@ -804,8 +814,10 @@ impl Document {
                 }
             }
             // The exact number a reader typed, beside its number (ADR 0141).
-            Some(TextKind::Math(_, pi))
-                if let Some(&h) = cells.get(pi).and_then(|cell| self.exact.get(cell)) =>
+            // Where the math shows no formula of its own (`2 * 25`, #3471).
+            Some(TextKind::Math(expr, pi))
+                if self.shown_expr(c, expr).is_none()
+                    && let Some(&h) = cells.get(pi).and_then(|cell| self.exact.get(cell)) =>
             {
                 let (display, _) = self.display_settings(c);
                 out.push_str(

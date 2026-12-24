@@ -61,7 +61,7 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        addControls: echo_choice(&["displacement", "headandtail=headAndTail", "headonly=headOnly", "tailonly=tailOnly", "none", "true", "false"]),
+        addControls: echo_choice(&["displacement", "headandtail=headAndTail", "headonly=headOnly", "tailonly=tailOnly", "none", "true=displacement", "false=none"]),
         // Whether it shows as ⟨1, 2⟩, a 0/1 cell that may be bound
         // (#3428).
         displayWithAngleBrackets: by_planner { rendered, boolean },
@@ -90,7 +90,7 @@ component! {
     // A point constrained to it is moved onto the segment from its tail
     // to its head (ADR 0080).
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel, showCoordsWhenDragging, addControls, controlOrder }
     constrain_target { ports: [tailX, tailY, headX, headY], shape: Segment }
     // One end dragged alone holds the other where it is, as the current
     // core's `moveVector` does, so the displacement follows (#3369); a
@@ -207,6 +207,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             suggestion,
         );
         not_coords = true;
+        (Some(vec![Wire::missing()]), Named::Content)
+    } else if let Some(nodes) = &attrs.children
+        && super::point::warn_valueless_content(ctx, ComponentType::Vector, nodes)?
+    {
         (Some(vec![Wire::missing()]), Named::Content)
     } else if let Some(nodes) = &attrs.children {
         let coords = ctx.coords(nodes)?;

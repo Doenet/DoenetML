@@ -33,7 +33,7 @@ import { useDescription } from "./_description";
 import { useElementHtmlId } from "./ref";
 import { ChoiceOptionContext } from "../../utils/choice-option-context";
 import { CANVAS_DARK_MODE_COLOR } from "@doenet/utils/style";
-import { useT, type Translator } from "../../i18n";
+import { useContentT, useT, type Translator } from "../../i18n";
 import {
     useInMathSlot,
     usePlacementDescription,
@@ -41,6 +41,7 @@ import {
 } from "./_math-slots";
 import { useCoreAction } from "./_core-action";
 import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
+import { asArray, asText } from "./_view-values";
 
 type ChoiceInputData = {
     props: {
@@ -159,25 +160,25 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
 
     // choiceOrder[i] is a 1-based index into node.children (original order).
     // Build the visible, ordered list of choices.
+    const choiceOrder = asArray<number>(props.choiceOrder);
+    const choicesHidden = asArray<boolean>(props.choicesHidden);
+    const choicesDisabled = asArray<boolean>(props.choicesDisabled);
+    const selectedIndices = asArray<number>(props.selectedIndices);
     const orderedChoices: OrderedChoice[] = [];
-    for (
-        let displayIdx = 0;
-        displayIdx < props.choiceOrder.length;
-        displayIdx++
-    ) {
-        if (props.choicesHidden[displayIdx]) {
+    for (let displayIdx = 0; displayIdx < choiceOrder.length; displayIdx++) {
+        if (choicesHidden[displayIdx]) {
             continue;
         }
-        const child = node.children[props.choiceOrder[displayIdx] - 1];
+        const child = node.children[choiceOrder[displayIdx] - 1];
         if (!child || typeof child === "string") {
             continue;
         }
         orderedChoices.push({
             id: child.id,
             displayIdx,
-            isDisabled: !!props.disabled || !!props.choicesDisabled[displayIdx],
+            isDisabled: !!props.disabled || !!choicesDisabled[displayIdx],
             // selectedIndices contains 1-based display positions
-            isSelected: props.selectedIndices.includes(displayIdx + 1),
+            isSelected: selectedIndices.includes(displayIdx + 1),
         });
     }
 
@@ -190,7 +191,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
         let newSelectedIndices: number[];
 
         if (props.selectMultiple) {
-            const current = [...props.selectedIndices];
+            const current = [...selectedIndices];
             if (checked) {
                 if (!current.includes(oneBasedIdx)) {
                     current.push(oneBasedIdx);
@@ -237,7 +238,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                     content: <Element id={choice.id} ancestors={ancestors} />,
                     isDisabled: choice.isDisabled,
                 }))}
-                selectedIndices={props.selectedIndices}
+                selectedIndices={selectedIndices}
                 selectMultiple={props.selectMultiple}
                 placeHolder={props.placeHolder ?? ""}
                 disabled={!!props.disabled}
@@ -284,7 +285,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
             aria-label={labelledBy ? undefined : named.name}
             aria-description={
                 labelledBy
-                    ? props.shortDescription?.trim() || undefined
+                    ? asText(props.shortDescription)?.trim() || undefined
                     : named.description
             }
             aria-details={descriptionId}
@@ -594,6 +595,8 @@ function InlineChoiceInput({
         .filter(Boolean)
         .join(" ");
     const t = useT();
+    // A verdict is the document's word, as `DoenetViewer`'s (`tContent`).
+    const tContent = useContentT();
     // Its name without a label of its own: a `<label for>` written apart
     // from it, else its short description (#2927), with the credit shown.
     // In an expression, one nothing else names is described by its place in
@@ -606,7 +609,11 @@ function InlineChoiceInput({
         shortDescription:
             shortDescription || (!label && !externalLabel ? placement : ""),
     });
-    const description = withValidationState(named.name, validationState, t);
+    const description = withValidationState(
+        named.name,
+        validationState,
+        tContent,
+    );
     // A selected choice now hidden has no option, so drops out.
     const value = selectedIndices
         .map((index) => options.find((option) => option.value === index))

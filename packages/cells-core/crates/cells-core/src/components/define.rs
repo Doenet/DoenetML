@@ -540,9 +540,11 @@ pub(super) const fn definition(
             collapsible: false,
             no_num_values: false,
             takes_no_whole_write: false,
+            value_is_list: false,
             drawn_extend_is_bare: false,
             lends_owned: false,
             derived_items: false,
+            hide_condition: false,
             rebuilt_on_copy: false,
             gathered_whole: false,
             value_in_text: false,
@@ -923,6 +925,11 @@ impl ComponentDef {
         self.flags.no_num_values = true;
         self
     }
+    /// Its value is a list of its own ([`super::Flags::value_is_list`]).
+    pub(super) const fn value_is_list(mut self) -> Self {
+        self.flags.value_is_list = true;
+        self
+    }
     /// It takes no write as a whole ([`super::Flags::takes_no_whole_write`]).
     pub(super) const fn takes_no_whole_write(mut self) -> Self {
         self.flags.takes_no_whole_write = true;
@@ -981,6 +988,11 @@ impl ComponentDef {
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
     pub(super) const fn derived_items(mut self) -> Self {
         self.flags.derived_items = true;
+        self
+    }
+    /// Its planner reads a `hide` condition ([`super::Flags::hide_condition`]).
+    pub(super) const fn hide_condition(mut self) -> Self {
+        self.flags.hide_condition = true;
         self
     }
     /// Drawn in text as its value ([`super::Flags::value_in_text`]).
@@ -1212,6 +1224,7 @@ pub(crate) const fn sequence_only(
         quiet,
         written,
         sequence_lives: &[],
+        own_hides: false,
     }
 }
 
@@ -1615,7 +1628,8 @@ macro_rules! component {
                 $(, rendered: $lvrendered:literal)?
                 $(, live: $lvlive:ident)?
                 $(, sequences: [$($lvseq:ident),+ $(,)?])?
-                $(, sequence_live: [$($lvslseq:ident : $lvsllive:ident),+ $(,)?])? $(,)?)?
+                $(, sequence_live: [$($lvslseq:ident : $lvsllive:ident),+ $(,)?])?
+                $(, own_hides: $lvownhides:literal)? $(,)?)?
             $(points: [$([$px:ident, $py:ident]),+ $(,)?]
                 $(, interactive: $lpinteractive:literal)?
                 $(, rendered: $lprendered:literal)? $(,)?)?
@@ -1768,6 +1782,7 @@ macro_rules! component {
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
                     quiet: &[],
                     written: &[],
+                    own_hides: $crate::components::define::component!(@flag $($($lvownhides)?)?),
                     sequence_lives: &[
                         $($($((stringify!($lvslseq), stringify!($lvsllive)),)+)?)?
                         $($($((stringify!($qslseq), stringify!($qsllive)),)+)?)?
@@ -2123,6 +2138,9 @@ macro_rules! component {
     };
     (@settle ListByEntry($f:path)) => {
         $crate::components::Settle::ListByEntry($f)
+    };
+    (@settle MathChoices($f:path)) => {
+        $crate::components::Settle::MathChoices($f)
     };
     (@settle CollectsByAttr($attr:ident, $from:ident)) => {
         $crate::components::Settle::CollectsByAttr(stringify!($attr), stringify!($from))

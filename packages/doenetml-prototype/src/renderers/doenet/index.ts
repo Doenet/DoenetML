@@ -9,7 +9,6 @@ export * from "./block-quote";
 export * from "./boolean";
 export * from "./boolean-input";
 export * from "./cell";
-export * from "./choice-input";
 export * from "./division";
 export * from "./document";
 export * from "./edit-markup";
@@ -20,10 +19,7 @@ export * from "./footnote";
 export * from "./fraction-input";
 export * from "./hint";
 export * from "./li";
-export * from "./matching";
-export * from "./math-input";
 export * from "./media";
-export * from "./video";
 export * from "./embed";
 export * from "./spreadsheet";
 export * from "./matrix-input";
@@ -41,7 +37,6 @@ export * from "./side-by-side";
 export * from "./slider";
 export * from "./solution";
 export * from "./stack";
-export * from "./summary-statistics";
 export * from "./table";
 export * from "./tabular";
 export * from "./tag";
@@ -55,13 +50,8 @@ export * from "./xref";
 // markup-text group
 export * from "./lorem";
 // inputs viewer group
-export * from "./subset-of-reals-input";
-export * from "./code-editor";
 // pretzel viewer group
-export * from "./matching";
 export * from "./pretzel";
-// parsons viewer group
-export * from "./parsons";
 // structure viewer group
 export * from "./paginator";
 export * from "./animate-from-sequence";

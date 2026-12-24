@@ -155,6 +155,7 @@ spec! {
         expect { "f.numMaxima" = 4, "f.numMinima" = 4 }
     }
 
+    // A tuple is one input, which it is at (LISTS-1.7, #4759).
     case "an evaluation is symbolic: its input substituted, then simplified (ADR 0081)" {
         doenet r#"<function name="f">x^2</function>
                   <evaluate name="a" function="$f" input="y"/>
@@ -162,7 +163,7 @@ spec! {
                   <evaluate name="c" function="$f" input="(1, 2)"/>"#;
         expect {
             "f.symbolic" = 1, "f.numInputs" = 1, "f.numOutputs" = 1,
-            "a.expr" = "y^2", "b.expr" = "9", "c.expr" = "＿",
+            "a.expr" = "y^2", "b.expr" = "9", "c.expr" = "(1, 2)^2",
         }
     }
 
@@ -216,7 +217,9 @@ spec! {
         expect { "f.symbolic" = 0, "a.value" = 4, "b.value" = f64::NAN }
     }
 
-    case "a function of two variables: inputs a list, a vector or one by one (ADR 0081)" {
+    // A tuple is one input, so a function of two variables given one, or
+    // given one number, is a blank, with a warning (LISTS-1.7, #4759).
+    case "a function of two variables: inputs a list or one by one (ADR 0081)" {
         doenet r#"<function name="f" variables="x y">x^2/y^3</function>
                   <evaluate name="a" function="$f" input="2 3"/>
                   <evaluate name="b" function="$f" input="(2, 3)"/>
@@ -228,9 +231,10 @@ spec! {
                   <evaluate name="i" function="$f" input="2 3" forceNumeric/>"#;
         expect {
             "f.numInputs" = 2, "f.variablesExpr" = "(x, y)",
-            "a.expr" = "4/27", "b.expr" = "4/27", "c.expr" = "4/z^3", "d.expr" = "＿",
+            "a.expr" = "4/27", "b.expr" = "＿", "c.expr" = "4/z^3", "d.expr" = "＿",
             "e.expr" = "5", "h.expr" = "NaN", "i.expr" = "0.14814814814814814",
         }
+        diagnostics ["doenet-w0249", "doenet-w0249"]
     }
 
     case "a function returning a tuple returns a vector" {
@@ -282,6 +286,38 @@ spec! {
         doenet r#"<function name="g" variables="s t">s t</function><derivative name="e">$g</derivative>
                   <text name="o">$e.numDerivatives [$e.derivVariables] $e.derivVariables[1]</text>"#;
         expect { "o.value" = "1 [s] s" }
+    }
+
+    // What it differentiates by, as the current core's: its formula by
+    // its first variable (`variables`), else by each of `derivVariables`
+    // in turn, in them when no variables are written; a function by its
+    // own variable, or by `derivVariables`, keeping its variables.
+    case "its variables and derivVariables" {
+        doenet r#"<derivative name="a" variables="t">x cos(t)</derivative>
+                  <function name="f" variables="x z">sec(z) + 3x^2</function>
+                  <derivative name="b2" derivVariables="z">$f</derivative>
+                  <derivative name="c" variables="x t" derivVariables="x x t">x^2 cos(t)</derivative>
+                  <derivative name="d" derivVariables="x x">x^2 cos(t)</derivative>
+                  <derivative name="e" derivVariables="t x">x^2 cos(t)</derivative>
+                  <function name="g" variable="s">s^3</function>
+                  <derivative name="h" derivVariables="s s">$g</derivative>
+                  <derivative name="l" derivVariable="t">x^2 cos(t)</derivative>
+                  <text name="o">[$a.formula][$b2.formula][$c.formula][$d.formula][$e.formula][$h.formula][$l.formula]</text>
+                  <text name="o2">[$a.numInputs $a.variables][$c.numInputs $c.variables $c.numDerivatives $c.derivVariables][$d.numInputs $d.variables $d.numDerivatives][$e.numInputs $e.variables][$h.numDerivatives $h.derivVariables $h.variables][$l.variables $l.derivVariables]</text>
+                  <text name="o3">[$$a(2)][$$e(1,2)][$$h(2)]</text>"#;
+        expect {
+            "o.value" = "[-x sin(t)][sec(z) tan(z)][-2 sin(t)][2 cos(t)][-2 x sin(t)][6 s][-x² sin(t)]",
+            "o2.value" = "[1 t][2 x, t 3 x, x, t][1 x 2][2 t, x][2 s, s s][t t]",
+            "o3.value" = "[-x sin(2)][-4 sin(1)][12]"
+        }
+        diagnostics []
+    }
+
+    // Written on a `<function>`, they are no attribute of its.
+    case "a function's derivVariables is refused" {
+        doenet r#"<function name="f" derivVariables="x">x^2</function>"#;
+        expect { "f.formula" = "x^2" }
+        diagnostics ["cells-unsupported-attribute"]
     }
 
     // Whether it writes `expand`, its extend's too; a derivative's never.

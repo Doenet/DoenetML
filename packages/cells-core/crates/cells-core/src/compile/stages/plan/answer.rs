@@ -933,6 +933,7 @@ impl<'a> Planning<'a> {
         let ports = answer::Props::PORTS;
         let num_responses =
             self.count_with_iterations(t, e, self.response_count(t, e), None, wiring);
+        let num_responses = self.count_collected(t, e, num_responses, wiring);
         let scope = self.rd.own_row(t, e).name_scope;
         let max = match d.attr(el, "maxNumAttempts") {
             Some(a) => Some(self.rd.plan_value(
@@ -1679,6 +1680,20 @@ impl<'a> Planning<'a> {
             })
     }
 
+    /// A `<list>` of texts in an award of a math answer (written in a group
+    /// or a select there) can never earn credit: `doenet-w0205` at the
+    /// list, as at one written alone (#3668).
+    fn warn_text_list(&mut self, list: NodeId) {
+        let message = "This `<list>` is compared with the answer's `<mathInput>`, which gives a `math`, so it can never earn credit. Write it as a `math`, or use an input of its type.";
+        let args = std::collections::BTreeMap::from([
+            ("isReference", "false".to_string()),
+            ("contentType", "list".to_string()),
+            ("input", "mathInput".to_string()),
+            ("inputType", "math".to_string()),
+        ]);
+        self.ar.warn_with(list, "doenet-w0205", message, args);
+    }
+
     fn warn_award_type_mix(
         &mut self,
         t: TemplateId,
@@ -1967,6 +1982,38 @@ impl<'a> Planning<'a> {
             None => Source::constant(n as f64),
             Some(acc) => Source::computed_k(OpSpec::Add, acc, n as f64),
         }
+    }
+
+    /// `num`, the responses answer `e` records, with each `<collect
+    /// isResponse>` in its whens counted as a response per component it
+    /// collects, not one (#3668): its count, less the one its response is.
+    fn count_collected(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        num: Source,
+        wiring: &mut ElemWiring,
+    ) -> Source {
+        let mut num = num;
+        for x in self.rd.collect_responses_of(t, e).to_vec() {
+            let ty = self.rd.owned_row(t, e, x).component_type;
+            let Some(sel) = ty.resolve_prop("count") else {
+                continue;
+            };
+            let p = self.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(x)],
+                Some(RefProp::of(ty, sel)),
+                RefDisplay::Spelled("(a collect whose components are responses)".into()),
+            ));
+            let before = wiring.hidden(num);
+            let more = wiring.hidden(Source::op(
+                OpSpec::Add,
+                vec![Arg::Ref(p, Sel::Whole), Arg::Const(-1.0)],
+            ));
+            num = Source::computed(OpSpec::Add, vec![before, more]);
+        }
+        num
     }
 
     /// Content compared with none of an answer's `n` inputs, at the award
@@ -3150,6 +3197,24 @@ impl<'a> Planning<'a> {
             None if several && !never => {
                 self.plan_condition_content(t, form.e, &form.nodes, compare, &mut wiring)?
             }
+            // A collection of texts or booleans compared with a math input
+            // can never earn credit: compared with nothing (#3668).
+            None if matches!(
+                self.rd.answer_inputs_kind(t, answer_e, answer_el),
+                Some(
+                    crate::compile::read::ValueKind::Math | crate::compile::read::ValueKind::Number
+                )
+            ) && let Some(lists) =
+                self.written_non_math_collection(t, form.e, &form.nodes) =>
+            {
+                for list in lists {
+                    self.warn_text_list(list);
+                }
+                wiring.hidden(Source::constant(0.0))
+            }
+            // A `<collect>` with no `componentType`, an error at it, is
+            // compared with nothing (#3668).
+            None if self.lone_untyped_collect(&form.nodes) => wiring.hidden(Source::constant(0.0)),
             None => {
                 // Read as the award says, else its answer (ADR 0098).
                 let mut els = form.attr_els();
@@ -3438,7 +3503,7 @@ impl<'a> Planning<'a> {
                 NodeKind::Element
                     if self.rd.elem_children(t, k).into_iter().any(|x| {
                         self.rd.owned_row(t, answer_e, x).node == n
-                            && (self.rd.reactive_choice_of_ones(t, x).is_some()
+                            && (self.rd.cases_of_ones(t, x).is_some()
                                 || self.tables[t.index()].is_box(x))
                     }) => {}
                 // A component written in it: a response of its value,
@@ -3602,7 +3667,37 @@ impl<'a> Planning<'a> {
             return Ok(());
         }
         let at = response::Props::PORTS;
-        let props = match self.rd.ref_value_kind(&self.ar, t, p) {
+        // What a `<collect isResponse>` collects, read whole: the list of
+        // their values (#3668).
+        let kind = self.rd.ref_value_kind(&self.ar, t, p).or_else(|| {
+            let r = &self.ar.refs[p.index()];
+            let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+            (r.prop.is_none() && self.rd.own_row(rt, re).component_type.gathers())
+                .then_some(ValueKind::List)
+        });
+        // The element a whole reference to an input names, through a
+        // case's interface the one in the case the name finds, and its
+        // type: a list input's response is a list of none where none is
+        // (one in a case not shown, ANSWERS-1.2, #3681), not the blank.
+        let named_input = {
+            let r = &self.ar.refs[p.index()];
+            match self.rd.ref_target(&self.ar, t, p) {
+                Ok((Some(ty), Some(last))) if r.prop.is_none() && r.entries.is_empty() => {
+                    let at = match r.steps.last() {
+                        Some(Step::Iface(cid, id)) => self.rd.iface_path_target(*cid, id),
+                        _ => Some(last),
+                    };
+                    at.and_then(|(rt, re)| self.rd.outlined_elem(rt, re).ok())
+                        .map(|el| (ty, el.node))
+                        .filter(|&(_, node)| node != NodeId::NONE)
+                }
+                _ => None,
+            }
+        };
+        let list_input = |attr: &str, ok: fn(ComponentType) -> bool| {
+            named_input.is_some_and(|(ty, node)| ok(ty) && self.rd.attr_on(node, attr))
+        };
+        let props = match kind {
             Some(ValueKind::Number | ValueKind::Boolean) => response::Props {
                 response: Source::reference(p),
                 // Nothing submitted yet: the missing value, shown blank.
@@ -3615,8 +3710,20 @@ impl<'a> Planning<'a> {
             Some(ValueKind::Math | ValueKind::Point | ValueKind::List) => {
                 let id = self.ar.arena.push(Expr::Cell(p));
                 self.ar.sym_text.insert(id, SymText::Leaf(p));
+                let list_input = list_input(
+                    "list",
+                    crate::components::inputs::math_input::list_attr_makes_a_list,
+                );
+                let response = if list_input {
+                    Source::op(
+                        OpSpec::Sym(SymKind::EmptyIfMissing { text: false }),
+                        vec![Arg::Ref(p, crate::compile::ir::Sel::Whole)],
+                    )
+                } else {
+                    Source::sym_expr(id, Post::None)
+                };
                 response::Props {
-                    response: Source::sym_expr(id, Post::None),
+                    response,
                     submitted: Source::Leaf(Leaf::given_math(None)),
                     value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.submitted]),
                     creditAchieved: Source::absent(),
@@ -3625,7 +3732,27 @@ impl<'a> Planning<'a> {
             // A text (a `<label>`'s, a `<text>`'s), its submitted copy a
             // text (ANSWERS-2.1).
             Some(ValueKind::Text) => response::Props {
-                response: Source::reference(p),
+                // A choice input selecting several: the empty text where
+                // it is not shown (#3681).
+                response: if list_input("selectMultiple", crate::components::is_choice_input) {
+                    Source::op(
+                        OpSpec::Sym(SymKind::EmptyIfMissing { text: true }),
+                        vec![Arg::Ref(p, crate::compile::ir::Sel::Whole)],
+                    )
+                } else if named_input.is_some_and(|(ty, _)| crate::components::is_choice_input(ty))
+                {
+                    // One selecting one: the blank while none is chosen
+                    // (#3706).
+                    Source::op(
+                        OpSpec::Sym(SymKind::TextOnBlank),
+                        vec![
+                            Arg::Ref(p, crate::compile::ir::Sel::Whole),
+                            Arg::Const(crate::program::MISSING),
+                        ],
+                    )
+                } else {
+                    Source::reference(p)
+                },
                 // Nothing submitted yet: the missing value, shown blank.
                 submitted: Source::Leaf(Leaf::missing_text()),
                 value: Source::own(at.submitted),
@@ -3836,6 +3963,12 @@ impl<'a> Planning<'a> {
                     if self.rd.names_a_list(&self.ar, t, p) {
                         return true;
                     }
+                    // A point's or a vector's coordinates as a list
+                    // (`$P.xs`, #2989, #3668).
+                    let r = &self.ar.refs[p.index()];
+                    if r.entries.is_empty() && r.prop.is_some_and(|rp| rp.sel.is_list_parts()) {
+                        return true;
+                    }
                     // A select's pick, every option holding one list of
                     // maths (#3668).
                     if let [
@@ -3909,6 +4042,160 @@ impl<'a> Planning<'a> {
             }
         }
         crate::components::one_value::comma_outside_brackets(&text)
+    }
+
+    /// Whether `nodes`, an award's content, is a collection whose items are
+    /// texts or booleans, by what is written: a collect of `<text>`s, a
+    /// sequence of letters, a select, repeat or group of texts or
+    /// booleans, or a reference to one (#3668). Compared with a math input
+    /// it can never earn credit. As a collection it is no warning (a
+    /// `<text>` alone is, ANSWERS-1.3), but a `<list>` of texts written in
+    /// it, in a group or a select written there, is, at the list: returned
+    /// with it, to warn.
+    fn written_non_math_collection(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> Option<Vec<NodeId>> {
+        let d = self.rd.dast;
+        let content: Vec<NodeId> = nodes
+            .iter()
+            .copied()
+            .filter(|&n| !self.rd.is_blank(n))
+            .collect();
+        let [n] = content[..] else {
+            return None;
+        };
+        // A text or boolean alone is warned (`doenet-w0205`), not this.
+        if d.kind(n) == crate::dast::NodeKind::Element && matches!(d.str(n), "text" | "boolean") {
+            return None;
+        }
+        if !matches!(
+            self.written_item_kind(t, scope, n, 0),
+            Some(crate::compile::read::ValueKind::Text | crate::compile::read::ValueKind::Boolean)
+        ) {
+            return None;
+        }
+        let mut lists = Vec::new();
+        let mut stack = vec![n];
+        while let Some(k) = stack.pop() {
+            if d.kind(k) != crate::dast::NodeKind::Element {
+                continue;
+            }
+            match d.str(k) {
+                "list" => lists.push(k),
+                "group" | "select" | "option" => stack.extend(d.children(k).iter().copied()),
+                _ => {}
+            }
+        }
+        lists.sort();
+        Some(lists)
+    }
+
+    /// Whether `nodes` are one `<collect>` with no `componentType`, which is
+    /// an error at it (`cells-bad-collect`).
+    fn lone_untyped_collect(&self, nodes: &[NodeId]) -> bool {
+        let d = self.rd.dast;
+        let mut content = nodes.iter().copied().filter(|&n| !self.rd.is_blank(n));
+        matches!(
+            (content.next(), content.next()),
+            (Some(n), None) if d.kind(n) == crate::dast::NodeKind::Element
+                && d.str(n) == "collect"
+                && d.attr_peek(n, "componentType").is_none()
+        )
+    }
+
+    /// The element reference `m` (in `scope` of template `t`) names whole:
+    /// an element, or the select whose pick it is (`$s` of a select of
+    /// one, read as its pick, whose options tell its kind).
+    fn named_whole(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m).ok()?;
+        let r = &self.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        match &r.steps[..] {
+            [crate::compile::ir::Step::Elem(e), rest @ ..]
+                if rest.iter().all(|s| {
+                    matches!(
+                        s,
+                        crate::compile::ir::Step::Item(crate::components::Collection::Picks, _)
+                    )
+                }) =>
+            {
+                Some((self.rd.template_up(t, r.hops), *e))
+            }
+            _ => None,
+        }
+    }
+
+    /// The one kind of value every item node `n` (in `scope` of template
+    /// `t`) gives is of, by what is written, a reference by what it names:
+    /// none when they differ or what is written can't tell.
+    fn written_item_kind(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+        depth: u32,
+    ) -> Option<crate::compile::read::ValueKind> {
+        use crate::compile::read::ValueKind as K;
+        let d = self.rd.dast;
+        if depth > 8 {
+            return None;
+        }
+        let (t, scope, n) = match d.kind(n) {
+            crate::dast::NodeKind::Element => (t, scope, n),
+            // What it names, read from there.
+            crate::dast::NodeKind::Macro => {
+                let (rt, re) = self.named_whole(t, scope, n)?;
+                (rt, re, self.rd.own_row(rt, re).written())
+            }
+            _ => return None,
+        };
+        if n == NodeId::NONE || d.kind(n) != crate::dast::NodeKind::Element {
+            return None;
+        }
+        let named = |attr: &str| {
+            d.attr_peek(n, attr)
+                .and_then(|a| self.rd.attr_text(a))
+                .map(|s| s.trim().to_ascii_lowercase())
+        };
+        let kind_named = |s: &str| match s {
+            "text" | "letters" => Some(K::Text),
+            "boolean" => Some(K::Boolean),
+            "math" | "number" | "integer" => Some(K::Math),
+            _ => None,
+        };
+        match d.str(n) {
+            "text" => Some(K::Text),
+            "boolean" => Some(K::Boolean),
+            "math" | "number" | "integer" => Some(K::Math),
+            "list" => named("type").map_or(Some(K::Math), |s| kind_named(&s)),
+            "collect" => named("componentType").and_then(|s| kind_named(&s)),
+            "sequence" => named("type").map_or(Some(K::Math), |s| kind_named(&s)),
+            "select" | "group" | "repeat" | "option" => {
+                let mut kind = None;
+                for k in d.children(n).to_vec() {
+                    if self.rd.is_blank(k) {
+                        continue;
+                    }
+                    let kk = self.written_item_kind(t, scope, k, depth + 1)?;
+                    if kind.is_some_and(|x| x != kk) {
+                        return None;
+                    }
+                    kind = Some(kk);
+                }
+                kind
+            }
+            _ => None,
+        }
     }
 
     /// Whether element `n`, written as an answer's or an award's content,

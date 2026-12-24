@@ -143,6 +143,10 @@ const MATH_SHAPED: &[ComponentType] = &[
     ComponentType::Variance,
 ];
 
+/// What has a matrix's rows and columns (`rows`, `columns`) of its own
+/// expression: a `<matrix>` and a matrix input.
+const MATRIX_LINED: &[ComponentType] = &[ComponentType::Matrix, ComponentType::MatrixInput];
+
 /// What a reference reads as a vector (`vector`): what holds one math
 /// whose shape a reference reads, a math's kin that hold one too (a
 /// point's coordinates, an equation's right-hand side), and a matrix,
@@ -497,6 +501,7 @@ const SHORT_DESCRIBED_INPUTS: &[ComponentType] = &[
     ComponentType::TextInput,
     ComponentType::BooleanInput,
     ComponentType::ChoiceInput,
+    ComponentType::MathChoiceInput,
     ComponentType::MatrixInput,
     ComponentType::FractionInput,
     ComponentType::Parsons,
@@ -1118,8 +1123,8 @@ pub(crate) const DERIVED: &[Derived] = &[
             "none",
             "xonly=xOnly",
             "yonly=yOnly",
-            "true",
-            "false",
+            "true=both",
+            "false=none",
         ],
     ),
     echo(&[ComponentType::Point], "controlOrder", "0"),
@@ -1310,9 +1315,11 @@ pub(crate) const DERIVED: &[Derived] = &[
         &["expr"],
     ),
     // A matrix's rows and columns (CORE-REQUESTS row 73): `$A.rows[1]`
-    // a matrix of one row, `$A.columns[2][2]` an entry ([`matrix_line`]).
+    // a matrix of one row, `$A.columns[2][2]` an entry ([`matrix_line`]);
+    // a matrix input's, of the matrix it holds, as the current core's
+    // (#2866).
     Derived {
-        of: &[ComponentType::Matrix],
+        of: MATRIX_LINED,
         name: "rows",
         spec: OpSpec::Sym(SymKind::MatrixLines { cols: false }),
         args: &["expr"],
@@ -1320,7 +1327,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         up: None,
     },
     Derived {
-        of: &[ComponentType::Matrix],
+        of: MATRIX_LINED,
         name: "columns",
         spec: OpSpec::Sym(SymKind::MatrixLines { cols: true }),
         args: &["expr"],
@@ -1404,14 +1411,19 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo_words(&[ComponentType::MathInput], "additionalFunctionNames", ""),
     echo_words(&[ComponentType::MathInput], "removedFunctionNames", ""),
     echo_words(&[ComponentType::MathInput], "resetFunctionNames", ""),
-    // A derivative's one derivative, by its function's first variable
-    // (`derivVariables` written is refused).
-    echo(&[ComponentType::Derivative], "numDerivatives", "1"),
+    // A derivative's variables of differentiation, in order (its
+    // `derivVariables`, else its first variable), and how many.
+    shape_row(
+        &[ComponentType::Derivative],
+        "numDerivatives",
+        SymKind::Count,
+        &["derivVariablesExpr"],
+    ),
     shape_row(
         &[ComponentType::Derivative],
         "derivVariables",
         SymKind::EntriesList,
-        &["variable"],
+        &["derivVariablesExpr"],
     ),
     // How a function's formula is simplified and whether expanded (as
     // `curve::post_code` reads them): `full` unless written otherwise.

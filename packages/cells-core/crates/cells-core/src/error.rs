@@ -198,6 +198,8 @@ pub enum Error {
     ResponseTypesInCases {
         /// The types its cases hold, as named for an author.
         kinds: String,
+        /// The conditional, as written, the error is marked at.
+        mark: crate::dast::NodeId,
     },
     /// A bare `$name` is read as a value, but its type has no default prop.
     #[error("'{0}' has no default prop, so a bare reference to it cannot supply a value")]
@@ -398,6 +400,19 @@ pub enum Error {
         "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
     )]
     NotIndexable(String),
+    /// An index past what an iteration holds, by place among its
+    /// components (`$r[1][3]` of an iteration of two): no entry, an
+    /// error that says how many it holds (DIAGNOSTICS-2.7, #3811).
+    #[error("'${0}' is past what the iteration holds: {1}, so the index names nothing")]
+    PastIteration(String, String),
+    /// An index after a group of several, written or made from an
+    /// iteration (`$g[3]` of `<group extend="$r[1]"/>`): a group of
+    /// several has no entries, so it names nothing, an error that says
+    /// what it holds (DIAGNOSTICS-2.7, #3811).
+    #[error(
+        "'${0}' indexes a group that holds {1}: a group of several has no entries, so the index names nothing; name the component you mean"
+    )]
+    IndexIntoGroup(String, String),
     /// An index on a component whose entries are reached through a prop
     /// (`$s[1]` of a spreadsheet, whose cells are `$s.cells`): it names
     /// nothing, a warning (NAMES-1.3, `doenet-w0182`).
@@ -747,6 +762,19 @@ pub enum Error {
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
     },
+    /// A reference that reads an answer's responses, whose types what is
+    /// written doesn't decide: of more than one type, in places known only
+    /// as the document runs (`doenet-e0091`, TYPES-2.3): an error at the
+    /// reference.
+    #[error(
+        "`{written}` reads an `<answer>`'s responses, but which response is of which type isn't decided by what is written: they are of more than one type, and how many there are, or in what order, is known only once the document runs. Read the input or component that gives the response instead, or give the responses one type."
+    )]
+    ResponseTypesUndecided {
+        /// The reference, as written (`$ans`).
+        written: String,
+        /// The reference, as written, the error is marked at.
+        mark: crate::dast::NodeId,
+    },
     /// A reference names, through a `<select>` or `<conditionalContent>`,
     /// a name whose type differs between branches (`doenet-e0094`,
     /// CHOICES-1.5): an error at the reference.
@@ -759,6 +787,30 @@ pub enum Error {
         /// The interface name.
         name: String,
         /// Which branches give it which types, and why that is an error.
+        reason: String,
+        /// The reference, as written, the error is marked at.
+        mark: crate::dast::NodeId,
+    },
+    /// A tag that makes its content itself (a `<repeat>`) made from what
+    /// a choice shows, which is no one such tag written in the source
+    /// (`doenet-e0071`, #3840, #4584).
+    #[error(
+        "A `<{tag}>` makes its content itself, so it can be made only from another `<{tag}>`, and `{written}` isn't one. To show it as it is, write `{written}`."
+    )]
+    OnlyFromItsTag {
+        /// The tag made (`repeat`).
+        tag: String,
+        /// The reference, as written (`$cc[1]`).
+        written: String,
+    },
+    /// An index after a `<conditionalContent>` whose cases do not each
+    /// hold one component of one type (`doenet-e0095`, CHOICES-1.8): an
+    /// error at the reference, decided at load whatever is shown.
+    #[error("`{written}` can't be used: {reason}")]
+    IndexIntoBranches {
+        /// The reference, as written (`$cc[2]`).
+        written: String,
+        /// Which cases hold what, and what to do.
         reason: String,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,

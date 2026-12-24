@@ -655,6 +655,15 @@ impl SourceReader<'_> {
                 {
                     values.push(self.outlined(t).elems[k.index()].written())
                 }
+                // A `<collect>` with no `componentType` is content: its
+                // own error is reported at it (#3668).
+                _ if when.is_none()
+                    && boolean.is_none()
+                    && self.outlined(t).elems[k.index()].written() != NodeId::NONE
+                    && self.dast.str(self.outlined(t).elems[k.index()].written()) == "collect" =>
+                {
+                    values.push(self.outlined(t).elems[k.index()].written())
+                }
                 other => {
                     return Err(Error::Unsupported(format!(
                         "a <{}> inside an <award>",
@@ -668,7 +677,19 @@ impl SourceReader<'_> {
         // lone math or text beside text or references (`$x+<math>y</math>`,
         // #3666).
         let beside_text = !self.content_nodes(el).is_empty() && when.is_none();
-        if !values.is_empty() || (beside_text && (math_child.is_some() || boolean.is_some())) {
+        // A `<math>` made by `copy` or `extend`, holding nothing of its own,
+        // is its value, read as a reference to it (#3668).
+        let copied_math = math_child.is_some_and(|m| {
+            self.content_nodes(m).is_empty()
+                && self
+                    .dast
+                    .attrs(m)
+                    .any(|a| crate::dast::is_extend_attr(self.dast.attr_name(a)))
+        });
+        if !values.is_empty()
+            || copied_math
+            || (beside_text && (math_child.is_some() || boolean.is_some()))
+        {
             values.extend(math_child.take());
             // A boolean beside text is part of the condition its content
             // is (`not <boolean>false</boolean>`, #3666).

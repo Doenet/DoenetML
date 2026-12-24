@@ -1,6 +1,6 @@
 import React from "react";
 import type { DastError } from "@doenet/parser";
-import { useT } from "../i18n";
+import { useFormatDiagnostic, useT } from "../i18n";
 import "./error.css";
 
 /** `DoenetViewer`'s error box (`_error.tsx`'s `ErrorMessageBox`). */
@@ -29,11 +29,18 @@ export function DastErrorComponent({
     htmlId?: string;
 }) {
     const t = useT();
+    // In the chrome's language, as the host's diagnostics are (#1568): by
+    // the code of the diagnostic it shows, else the English it came with.
+    const format = useFormatDiagnostic();
+    const message =
+        errorNode.code && errorNode.message
+            ? format(errorNode)
+            : errorNode.message;
     if (errorNode.error_type === "warning") {
         return (
             <>
                 <span className="dast-error dast-warning" role="status">
-                    {errorNode.message}
+                    {message}
                 </span>
                 {children}
             </>
@@ -65,7 +72,7 @@ export function DastErrorComponent({
                 by a data attribute, which changes nothing it draws. */}
             <div data-doenet-error="" style={ERROR_STYLE}>
                 <b>{t("error-heading", undefined, "Error")}</b>
-                {`: ${errorNode.message}`}
+                {`: ${message}`}
                 {found != null ? (
                     <>
                         <br />

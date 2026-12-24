@@ -226,3 +226,48 @@ fn a_component_reports_the_document_it_came_from() {
         "{docs:?}"
     );
 }
+
+/// A `<module copy="doenet:m" name="c" function="$f"/>` whose module
+/// declares the attribute, as the parser's external expansion writes it
+/// (`expandExternalReferencesSync`, positions left out): the module's
+/// children marked as the loaded document's, its name there kept as
+/// `source-1:name`, and `source:sequence` (CORE-REQUESTS row 214).
+const MODULE_COPY: &str = r#"{"type":"root","children":[{"type":"element","name":"document","attributes":{},"children":[{"type":"element","name":"function","attributes":{"name":{"type":"attribute","name":"name","children":[{"type":"text","value":"f"}]}},"children":[{"type":"text","value":"x(4-x)"}]},{"type":"element","name":"module","attributes":{"source-1:name":{"type":"attribute","name":"source-1:name","children":[{"type":"text","value":"t","source_doc":1}],"source_doc":1},"name":{"type":"attribute","name":"name","children":[{"type":"text","value":"c"}]},"function":{"type":"attribute","name":"function","children":[{"type":"macro","path":[{"type":"pathPart","name":"f","index":[]}]}]},"source:sequence":{"type":"attribute","name":"source:sequence","children":[{"type":"text","value":"0"},{"type":"text","value":"1"}]}},"children":[{"type":"element","name":"moduleAttributes","attributes":{},"children":[{"type":"element","name":"function","attributes":{"name":{"type":"attribute","name":"name","children":[{"type":"text","value":"function","source_doc":1}],"source_doc":1}},"children":[{"type":"text","value":"x","source_doc":1}],"source_doc":1}],"source_doc":1},{"type":"element","name":"number","attributes":{"name":{"type":"attribute","name":"name","children":[{"type":"text","value":"q","source_doc":1}],"source_doc":1}},"children":[{"type":"function","path":[{"type":"pathPart","name":"function","index":[],"source_doc":1}],"input":[[{"type":"text","value":"1","source_doc":1}]],"source_doc":1}],"source_doc":1}]}]}],"sources":["<function name=\"f\">x(4-x)</function><module copy=\"doenet:m\" name=\"c\" function=\"$f\"/>","<module name=\"t\"><moduleAttributes><function name=\"function\">x</function></moduleAttributes><number name=\"q\">$$function(1)</number></module>"]}"#;
+
+#[test]
+fn an_external_module_reads_the_attributes_its_copy_gives_it() {
+    // ADR 0117 across a document's edge (NAMES-1.6): the copy's `$f` is
+    // read where it is written, the module's `$$function(1)` among the
+    // loaded document's names, and the parser's bookkeeping attributes
+    // are no attributes of the module.
+    let dast = cells_core::dast::Dast::from_json(MODULE_COPY).unwrap();
+    let doc = load(dast).unwrap();
+    assert!(!unresolved(&doc), "{:?}", doc.diagnostics());
+    assert_eq!(prop_value(&doc, "c.q.value"), 3.0);
+}
+
+#[test]
+fn an_external_module_attribute_is_read_in_the_document_that_writes_it() {
+    // The builder's form of the same: `function="$f"` on the module, its
+    // `<moduleAttributes>` the loaded document's.
+    let module = el("module")
+        .name("c")
+        .attr("function", mac("f"))
+        .attr("source-1:name", "t")
+        .child(
+            el("moduleAttributes")
+                .child(el("function").name("function").text("x"))
+                .source_doc(1),
+        )
+        .child(
+            el("evaluate")
+                .name("q")
+                .attr("function", mac("function"))
+                .attr("input", "1")
+                .source_doc(1),
+        );
+    let dast = document([el("function").name("f").text("x(4-x)"), module]);
+    let doc = load(dast).unwrap();
+    assert!(!unresolved(&doc), "{:?}", doc.diagnostics());
+    assert_eq!(prop_value(&doc, "c.q.value"), 3.0);
+}

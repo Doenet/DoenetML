@@ -640,14 +640,12 @@ expect: { showsOf: [{ name: p, shows: '1|2|2|20' }, { name: k, shows: '2|2|1' },
 expectedFailures:
     cells:
         ref: "#4544, #4546, #3445, #2989"
-        reason: "an index after an entry of a list of points is a blank, a list of vectors or of points of one coordinate is unsupported, and an index into a repeat's item is not indexable"
+        reason: "an index after an entry of a list of points is a blank, a list of vectors of one coordinate is unsupported, and an index into a repeat's item is not indexable"
         fails:
             - 'after the load: p shows'
             - 'after the load: k shows'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\"'
             - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1) (2)</list>"'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\" type=\"point\">(1) (2)</list>"'
 ```
 
 ```yaml case
@@ -866,23 +864,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$M[1][2][3]"'
             - 'after the load: unexpected warning doenet-w0100 at "$M.matrix[1][2][3]"'
             - 'after the load: unexpected warning doenet-w0100 at "$mm[1][2][1]"'
-    cells:
-        ref: "#4547"
-        reason: "an index too many is ignored or silent"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: p3 shows'
-            - 'after the load: no error at "$ms.value[1]"'
-            - 'after the load: no error at "$n.value[1]"'
-            - 'after the load: no error at "$P.x[1]"'
-            - 'after the load: no error at "$P.y[1]"'
-            - 'after the load: no error at "$M[1][2][3]"'
-            - 'after the load: no error at "$mm[1][2][1]"'
-            - 'after the load: no error at "$c[2][1]'
-            - 'after the load: no error at "$mt[1][1]'
-            - 'after the load: no error at "$tt[1][2][1]'
-            - 'after the load: no error at "$M.matrix[1][2][3]'
 ```
 
 ```yaml case
@@ -918,12 +899,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$l.points[1][2][1]"'
             - 'after the load: unexpected warning doenet-w0100 at "$f.maxima[1][2][1]"'
             - 'after the load: unexpected warning doenet-w0100 at "$s.cells[1][1][1]"'
-    cells:
-        ref: "#4547"
-        reason: "an index into one coordinate of a maximum is ignored"
-        fails:
-            - "after the load: p1 shows"
-            - 'after the load: no error at "$f.maxima[1][2][1]"'
 ```
 
 ```yaml case
@@ -1027,17 +1002,11 @@ expectedFailures:
             - 'after the load: no error at "$pl[2].xs[3]"'
             - 'after the load: no error at "$pl[3].coords[1]"'
     cells:
-        ref: "#3075, #3496"
-        reason: "an index past the end of a matrix, a property or a list entry is a silent blank"
+        ref: "#3496"
+        reason: "an index past the end of a point's coordinates, a property or a list of points is an error at the reference, but shows a blank, not its error box"
         fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: no error at "$M[3]"'
-            - 'after the load: no error at "$M[1][3]"'
-            - 'after the load: no error at "$tl[2][3]"'
-            - 'after the load: no error at "$pl[3].coords[1]"'
-            - 'after the load: no error at "$pl[2].xs[3]"'
-            - 'after the load: no error at "$tt[1][3]'
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
 ```
 
 ```yaml case
@@ -1109,14 +1078,6 @@ expectedFailures:
             - 'after the load: no error at "$i.subsetValue[1]"'
             - 'after the load: unexpected warning doenet-w0100 at "$s[1]"'
             - 'after the load: unexpected info doenet-w0100 at "$i.subsetValue[1]"'
-    cells:
-        ref: "#4547"
-        reason: "an index into a set gives the set, with no diagnostic"
-        fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
-            - 'after the load: no error at "$s[1]"'
-            - 'after the load: no error at "$i.subsetValue[1]"'
 ```
 
 ```yaml case
@@ -1211,38 +1172,18 @@ expectedFailures:
             - 'after step 8 (typeMath): unexpected warning doenet-w0100 at "$l.points[1][2][1]"'
             - 'after step 8 (typeMath): unexpected warning doenet-w0100 at "$tl[2][1]"'
     cells:
-        ref: "#4545, #4547, #3816, #3462"
-        reason: "an index into one number is ignored, so an entry changes it, and a second index into nested tuples is refused"
+        ref: "#4545, #3816, #3462"
+        reason: "an index that names nothing in bindValueTo is an error at the input, not at the reference, and the input is a box an entry can't reach; one into an entry of a list of numbers or texts is no error"
         fails:
+            - 'after the load: no error at "$tt[1][3]"'
             - 'after the load: no error at "$P.x[1]"'
             - 'after the load: no error at "$nl[2][1]"'
             - 'after the load: no error at "$tl[2][1]"'
             - 'after the load: no error at "$ml[1][3]"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
-            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
-            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
-            - 'after step 5 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
-            - 'after step 5 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
-            - 'after step 6 (typeText): unexpected error cells-path-too-deep at "$P[1][1]"'
-            - 'after step 6 (typeText): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
-            - 'after step 7 (typeMath): p shows'
-            - 'after step 7 (typeMath): no error at "$P.x[1]"'
-            - 'after step 7 (typeMath): no error at "$nl[2][1]"'
-            - 'after step 7 (typeMath): no error at "$tl[2][1]"'
-            - 'after step 7 (typeMath): no error at "$ml[1][3]"'
-            - 'after step 8 (typeMath): p shows'
-            - 'after step 8 (typeMath): no error at "$P.x[1]"'
-            - 'after step 8 (typeMath): no error at "$nl[2][1]"'
-            - 'after step 8 (typeMath): no error at "$tl[2][1]"'
-            - 'after step 8 (typeMath): no error at "$ml[1][3]"'
-            - 'after the load: no error at "$tt[1][3]'
-            - 'after step 7 (typeMath): no error at "$tt[1][3]'
-            - 'after step 8 (typeMath): no error at "$tt[1][3]'
+            - 'after the load: unexpected error cells-no-entry at "<mathInput name=\"w1\"'
+            - 'after the load: unexpected error cells-no-entry at "<mathInput name=\"w3\"'
+            - 'after the load: unexpected error cells-no-entry at "<mathInput name=\"w7\"'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -1310,17 +1251,6 @@ expectedFailures:
             - 'after step 1 (choose): unexpected warning doenet-w0100 at "$ct.selectedValue[1]"'
             - 'after step 2 (reload): no error at "$ct.selectedValue[1]"'
             - 'after step 2 (reload): unexpected warning doenet-w0100 at "$ct.selectedValue[1]"'
-    cells:
-        ref: "#3731, #4547"
-        reason: "the value of a choice input of maths is a text, and an index into a text gives it, with no error"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: no error at "$ct.selectedValue[1]"'
-            - "after step 1 (choose): p shows"
-            - 'after step 1 (choose): no error at "$ct.selectedValue[1]"'
-            - "after step 2 (reload): p shows"
-            - 'after step 2 (reload): no error at "$ct.selectedValue[1]"'
 ```
 
 ```yaml case
@@ -1578,16 +1508,6 @@ expectedFailures:
             - 'after step 6 (load): shows'
             - 'after step 6 (load): no error at "$cc[1]"'
             - 'after step 6 (load): unexpected warning doenet-w0100 at "$cc[1]": Cannot reference index `$cc[1]`'
-    cells:
-        ref: "#4547, #4584"
-        reason: "an index into one value is ignored, and an index after a one-pick select holding a group of several is cells-uncopyable-type"
-        fails:
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s[1]"'
-            - 'after step 2 (load): p shows'
-            - 'after step 2 (load): no error at "$s[1]"'
-            - 'after step 4 (load): no error at "$s[1]" quoting ["$s[1]","option 1","$g"]'
-            - 'after step 4 (load): unexpected error cells-uncopyable-type at "$s[1]": cannot copy a <group>'
 ```
 
 ```yaml case
@@ -1733,23 +1653,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(4, 5) 5" }
-expectedFailures:
-    cells:
-        ref: "#3811"
-        reason: "a math made from an iteration is e0063 (made from the document)"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
-            - 'after step 3 (setBoolean): p shows'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
-            - 'after step 4 (setBoolean): p shows'
-            - 'after step 4 (setBoolean): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
-            - 'after step 5 (reload): p shows'
-            - 'after step 5 (reload): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
 ```
 
 ## Names in copies and other documents
@@ -2442,12 +2345,6 @@ expect:
         viaM: { label: "\\(\\left( 2, 3 \\right)\\)" }
         viaMath: { label: "\\(\\left( 2, 3 \\right)\\)" }
         ref: { label: "\\(\\left( 2, 3 \\right)\\)" }
-expectedFailures:
-    cells:
-        ref: "#3320, #3372"
-        reason: "a label with the point in an <m> is empty, and a label written from coords shows (2, 3) as text, not as math"
-        fails:
-            - "after the load: renders viaM: label"
 ```
 
 ```yaml case
@@ -2576,13 +2473,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "a repeat over a section is refused"
-        fails:
-            - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$a\" valueName=\"v\">'
 ```
 
 ```yaml case

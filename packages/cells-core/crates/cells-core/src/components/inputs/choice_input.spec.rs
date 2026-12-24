@@ -10,6 +10,46 @@ const M: f64 = crate::program::MISSING;
 spec! {
     choice_input;
 
+    // With `selectMultiple`, an entry of `selectedValues` or
+    // `selectedIndices` written replaces the choice it held, past the
+    // places chosen adds one, and one naming no choice is refused; the
+    // places chosen run in the order shown (#3695).
+    case "with selectMultiple, an entry written replaces the choice it held" {
+        doenet r#"<choiceInput name="ci" selectMultiple><choice>yes</choice><choice>no</choice><choice>maybe</choice></choiceInput>
+                  <textInput name="a">$ci.selectedValues[1]</textInput>
+                  <textInput name="b">$ci.selectedValues[2]</textInput>
+                  <mathInput name="d">$ci.selectedIndices[2]</mathInput>"#;
+        request { "a.value" = "maybe" }
+        expect { "ci.selectedIndices" = [3.0, M, M], "a.value" = "maybe" }
+        request { "b.value" = "no" }
+        expect { "ci.selectedIndices" = [2.0, 3.0, M], "a.value" = "no", "b.value" = "maybe" }
+        request { "b.value" = "bad" }
+        dropped(1)
+        expect { "ci.selectedIndices" = [2.0, 3.0, M] }
+        request { "b.value" = "no" }
+        expect { "ci.selectedIndices" = [2.0, M, M] }
+        request { "d.value" = 1 }
+        expect { "ci.selectedIndices" = [1.0, 2.0, M], "d.value" = 2 }
+        request { "d.value" = 4 }
+        dropped(1)
+        expect { "ci.selectedIndices" = [1.0, 2.0, M] }
+    }
+
+    // A text written to its value chooses the choice whose text it is,
+    // letter case and the spaces around it ignored; one naming none is
+    // refused (#3695).
+    case "a text written to its value chooses the choice it names" {
+        doenet r#"<choiceInput name="ci"><choice>yes</choice><choice>no</choice><choice>maybe</choice></choiceInput>
+                  <textInput name="a">$ci</textInput><textInput name="b">$ci.selectedValue</textInput>"#;
+        request { "a.value" = "maybe" }
+        expect { "ci.selectedIndex" = 3, "ci.selectedValue" = "maybe", "a.value" = "maybe" }
+        request { "a.value" = "nothing" }
+        dropped(1)
+        expect { "ci.selectedIndex" = 3, "a.value" = "maybe" }
+        request { "b.value" = " NO" }
+        expect { "ci.selectedIndex" = 2, "b.value" = "no" }
+    }
+
     case "none chosen at first; a request naming a choice lands" {
         doenet r#"<choiceInput name="ci"><label>c</label><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>"#;
         expect {
@@ -130,8 +170,9 @@ spec! {
                  "ci.selectedValue" = "monkey", "a.selected" = 0 }
         act("ci", "updateSelectedIndices", [])
         expect { "ci.numSelectedIndices" = 0, "ci.selectedIndex" = M, "ci.selectedValue" = "" }
+        // A place written to its first entry chooses it there (#3695).
         request { "ci.selectedIndex" = 2 }
-        dropped(1)
+        expect { "ci.selectedIndices" = [2.0, M, M], "b.selected" = 1, "b.selectedRank" = 1 }
     }
 
     case "selectMultiple shuffled: the places chosen are as shown" {
@@ -225,5 +266,29 @@ spec! {
                   <boolean name="blank">isBlank($ci.choiceMaths[3])</boolean>
                   <list type="math" name="l">$ci.choiceMaths</list>"#;
         expect { "b.value" = 1, "blank.value" = 1, "l.numItems" = 3 }
+    }
+
+    // A choice input whose every choice holds one math is a math: its
+    // value the chosen choice's math, and a math written to it chooses
+    // the choice it equals, one equal to none refused (#3731). Space
+    // around a choice's math makes it a text, so the input a text one.
+    case "a choice input of math choices is the math chosen, written by equality" {
+        doenet r#"<choiceInput name="ci"><label>c</label><choice><math>x</math></choice><choice><number>2</number></choice><choice><m>z+z</m></choice></choiceInput>
+                  <mathInput name="m"><label>m</label>$ci</mathInput>
+                  <mathInput name="n"><label>n</label>$ci.selectedValue</mathInput>
+                  <point name="P" extend="$ci.selectedValue"/>
+                  <choiceInput name="w"><label>w</label><choice> <math>x</math> </choice><choice><math>y</math></choice></choiceInput>
+                  <text name="t">$w</text>"#;
+        request { "m.expr" = "2z" }
+        expect { "ci.selectedIndex" = 3, "n.expr" = "z + z", "m.expr" = "z + z" }
+        request { "n.expr" = "x" }
+        expect { "ci.selectedIndex" = 1, "m.expr" = "x" }
+        request { "n.expr" = "a" }
+        dropped(1)
+        expect { "ci.selectedIndex" = 1, "m.expr" = "x" }
+        request { "m.expr" = "1+1" }
+        expect { "ci.selectedIndex" = 2, "n.expr" = "2" }
+        request { "w.selectedIndex" = 2 }
+        expect { "t.value" = "y" }
     }
 }
