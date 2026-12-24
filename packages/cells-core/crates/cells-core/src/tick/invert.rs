@@ -131,6 +131,8 @@ pub fn invert_requests(
         next_rank: 0,
         pending_rank: HashMap::default(),
         write_rank: Vec::new(),
+        asked_cells: HashSet::default(),
+        asking: false,
     };
     // Point groups rank before scalar requests: a drag's points are what
     // was asked, and scalar requests beside them are what a snap added
@@ -142,7 +144,7 @@ pub fn invert_requests(
     } else {
         for &r in requests {
             engine.asked();
-            engine.push(r.cell, r.value, r);
+            engine.push_asked(r.cell, r.value, r);
         }
     }
     engine.next_rank = 0;
@@ -250,6 +252,11 @@ struct RequestEngine<'a> {
     pending_rank: HashMap<CellIdx, u32>,
     /// The rank of each write in `inversion.writes`, by position.
     write_rank: Vec<u32>,
+    /// The produced cells a request names itself (a dragged point's
+    /// coordinates), not through an inverse.
+    asked_cells: HashSet<CellIdx>,
+    /// Whether what is being pushed is a request's own cell.
+    asking: bool,
 }
 
 impl RequestEngine<'_> {
@@ -294,6 +301,18 @@ impl RequestEngine<'_> {
             }
             return;
         };
+        // A cell the request names itself keeps what it asks against a
+        // write an inverse derives for it from another cell asked (a
+        // point's y reading its own x under a constraint, #3444): the
+        // drag's x wins, as the current core's. Writes derived for one
+        // cell otherwise follow one another, the last kept.
+        if self.asking {
+            self.asked_cells.insert(cell);
+        } else if self.asked_cells.contains(&cell) && self.pending.contains_key(&cell) {
+            let rank = self.pending_rank.entry(cell).or_insert(self.rank);
+            *rank = (*rank).min(self.rank);
+            return;
+        }
         self.pending.insert(cell, value);
         self.origin.insert(cell, origin);
         let rank = self.pending_rank.entry(cell).or_insert(self.rank);
@@ -301,6 +320,13 @@ impl RequestEngine<'_> {
         if self.queued.insert(p) {
             self.heap.push(p);
         }
+    }
+
+    /// A request's own cell pushed: see [`Self::push`].
+    fn push_asked(&mut self, cell: CellIdx, value: f64, origin: Request) {
+        self.asking = true;
+        self.push(cell, value, origin);
+        self.asking = false;
     }
 
     /// A lone request, with nothing else pending: invert straight down
@@ -402,14 +428,14 @@ impl RequestEngine<'_> {
                     return;
                 }
                 for p in pts {
-                    if top {
-                        self.asked();
+                    for k in 0..2 {
+                        if top {
+                            self.asked();
+                            self.push_asked(p.cells[k], p.values[k], origin);
+                        } else {
+                            self.push(p.cells[k], p.values[k], origin);
+                        }
                     }
-                    self.push(p.cells[0], p.values[0], origin);
-                    if top {
-                        self.asked();
-                    }
-                    self.push(p.cells[1], p.values[1], origin);
                 }
                 return;
             }
@@ -447,14 +473,14 @@ impl RequestEngine<'_> {
         // A point's coordinates asked at the top rank as requests of their
         // own, its x before its y; from an inverse, at the inverse's rank.
         for p in pts {
-            if top {
-                self.asked();
+            for k in 0..2 {
+                if top {
+                    self.asked();
+                    self.push_asked(p.cells[k], p.values[k], origin);
+                } else {
+                    self.push(p.cells[k], p.values[k], origin);
+                }
             }
-            self.push(p.cells[0], p.values[0], origin);
-            if top {
-                self.asked();
-            }
-            self.push(p.cells[1], p.values[1], origin);
         }
     }
 

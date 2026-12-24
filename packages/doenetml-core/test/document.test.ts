@@ -1495,6 +1495,25 @@ describe("verbs and credit", () => {
         doc.dispose();
     });
 
+    it("gives an error box the code and args of its diagnostic, so a viewer can translate it (#1568)", () => {
+        const doc = core.createDocument();
+        doc.load({ source: `\n<abc></abc>` });
+        const boxes = Object.values(doc.getFlatDast().elements).filter(
+            (e) => e.type === "error",
+        );
+        expect(boxes).toHaveLength(1);
+        const [diagnostic] = doc
+            .getDiagnostics()
+            .filter((d) => d.type === "error");
+        expect(diagnostic.code).toBe("doenet-e0002");
+        expect(boxes[0]).toMatchObject({
+            message: diagnostic.message,
+            code: "doenet-e0002",
+            args: { componentType: "abc" },
+        });
+        doc.dispose();
+    });
+
     it("gives each answer its path and position, and refuses a name several components bear", () => {
         const doc = core.createDocument();
         doc.load({
