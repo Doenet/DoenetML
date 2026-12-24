@@ -449,6 +449,7 @@ impl Error {
             InputFromValue { .. } => "doenet-e0062",
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
+            ResponsesByIndex { .. } => "cells-banned",
             BadValue { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",

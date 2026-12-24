@@ -143,10 +143,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     // Each piece's coordinates as given, one to three of them (#2989).
-    let point = |p: Option<PointAttr>, a: Attr| -> Result<Option<Vec<Wire>>> {
+    let point = |ctx: &mut PlanCtx<'_, '_>,
+                 p: Option<PointAttr>,
+                 a: Attr|
+     -> Result<Option<Vec<Wire>>> {
         Ok(match p {
             Some(PointAttr::OtherDims(coords, _)) => {
                 Some(super::point::given_coords(coords, |j| {
+                    GivenId::Attr(a, j as u32)
+                }))
+            }
+            Some(PointAttr::Point(GivenPoint::Ref(p))) if let Some(three) = spatial(ctx, p)? => {
+                Some(super::point::given_coords(three, |j| {
                     GivenId::Attr(a, j as u32)
                 }))
             }
@@ -154,6 +162,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             None => None,
         })
     };
+    // The pieces that are one reference to a point or a vector, by which of
+    // them (#2989).
+    let lone = |p: &Option<PointAttr>| match p {
+        Some(PointAttr::Point(GivenPoint::Ref(p))) => Some(*p),
+        _ => None,
+    };
+    let whole = [&attrs.displacement, &attrs.tail, &attrs.head].map(lone);
+    let displaced = attrs.tail.is_none() && attrs.head.is_none();
     // The displacement: `displacement`, else `xs`, else the content, which
     // a copy then shares; `x`, `y` and `z` override each coordinate, as
     // a point's do (VALUES-2.6, #3432); and how the message of a mismatch
@@ -174,9 +190,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // `doenet-i0053` explains the count it gives, so no `doenet-w0008`
     // (DIAGNOSTICS-2.4).
     let mut not_coords = false;
+    let mut wiring = ElemWiring::of(ComponentType::Vector);
+    // Coordinates with a list among them whose count follows a value
+    // (`($s, 7)`), or a math of them: refused, as a vector's tail and head
+    // take no such count (#4315).
+    if let Some(nodes) = &attrs.children
+        && !has_displacement
+        && !has_xs
+    {
+        let lone = match ctx.math_tokens(nodes).ok() {
+            Some((toks, _)) => match toks[..] {
+                [Token::Cell(p)] => Some(p),
+                _ => None,
+            },
+            None => None,
+        };
+        if lone.is_some_and(|p| ctx.names_a_listed_tuple(p))
+            || ctx.live_coords(nodes, &mut wiring)?.is_some()
+        {
+            return Err(Error::Unsupported(
+                "a list among a vector's coordinates whose count follows a value".into(),
+            ));
+        }
+    }
+    // The one reference its content is.
+    let mut content = None;
     let (base, base_named) = if let Some(d) = attrs.displacement {
         (
-            point(Some(d), attr::displacement)?,
+            point(ctx, Some(d), attr::displacement)?,
             Named::Attr("displacement"),
         )
     } else if has_xs {
@@ -213,7 +254,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     {
         (Some(vec![Wire::missing()]), Named::Content)
     } else if let Some(nodes) = &attrs.children {
-        let coords = ctx.coords(nodes)?;
+        content = lone_cell(ctx, nodes);
+        let coords = match content {
+            Some(p) if let Some(three) = spatial(ctx, p)? => three,
+            _ => ctx.coords(nodes)?,
+        };
         (
             Some(super::point::given_coords(coords, |j| {
                 GivenId::Children(j as u32)
@@ -331,7 +376,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 not_coords = true;
                 return Ok(None);
             }
-            point(p, a)
+            point(ctx, p, a)
         };
     let tail = piece("tail", attrs.tail, attr::tail)?;
     let head = piece("head", attrs.head, attr::head)?;
@@ -360,7 +405,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (None, Some(t), Some(h)) if t != h => Some((Named::Attr("tail"), t, "head", h)),
         _ => None,
     };
-    let mut wiring = ElemWiring::of(ComponentType::Vector);
     // Content that is one reference to a math whose tuple is known only as
     // the document runs, while it is wholly blank: the vector is the blank,
     // unless `x`, `y` and `z` give every coordinate (VALUES-1.2, #3444).
@@ -453,6 +497,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             draggable_flags,
             blank,
         );
+    }
+    // Planned with two coordinates: a piece that is a reference to one of
+    // another count, or of as many as a value gives, is told apart once
+    // that one is planned (#2989).
+    let [given, tail_ref, head_ref] = whole;
+    let alone = displaced && last_given == 0;
+    // A head beside a tail and a displacement isn't used, and content whose
+    // `x` and `y` are both given gives neither: what either lacks, such as
+    // a blank point's count, is nothing to the vector (VALUES-2.6).
+    let head_ref = head_ref.filter(|_| tail.is_none() || displacement.is_none());
+    let given = given
+        .or(content)
+        .filter(|_| !coordinate_given[..2].iter().all(|&g| g));
+    for (p, displacement) in [(given, true), (tail_ref, false), (head_ref, false)] {
+        if let Some(p) = p.filter(|&p| ctx.ref_kind(p) == Some(ValueKind::Point)) {
+            ctx.follow_dims(
+                p,
+                if displacement && alone {
+                    Follow::Displacement
+                } else {
+                    Follow::Piece
+                },
+            );
+        }
     }
     let two = |p: Option<Vec<Wire>>| {
         p.map(|p| match <[Wire; 2]>::try_from(p) {
@@ -726,6 +794,26 @@ fn num_dimensions(wiring: &mut ElemWiring, n: usize, blank: Option<[Port; 2]>) -
     }
 }
 
+/// The one reference content `nodes` is, if it is one.
+fn lone_cell(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> Option<RefId> {
+    match ctx.math_tokens(nodes).ok()?.0[..] {
+        [Token::Cell(p)] => Some(p),
+        _ => None,
+    }
+}
+
+/// The coordinates of the point or the vector reference `p` names whole,
+/// where it has three, fixed at the load (#2989).
+fn spatial(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<Vec<Source>>> {
+    if ctx.ref_kind(p) != Some(ValueKind::Point)
+        || ctx.referent_dims(p, ComponentType::Vector) != Some(3)
+    {
+        return Ok(None);
+    }
+    let three = ["x", "y", "z"].map(|name| Ok(Source::reference(ctx.with_prop(p, name)?)));
+    three.into_iter().collect::<Result<_>>().map(Some)
+}
+
 /// Whether the content, one reference to a math whose tuple is known only
 /// as the document runs (a list's entry), is wholly blank, a 0/1 port, and
 /// its count, at least `last_given`. None for any other content.
@@ -738,12 +826,8 @@ fn lone_blank(
     let Some(nodes) = nodes else {
         return Ok(None);
     };
-    let p = match ctx.math_tokens(nodes).ok() {
-        Some((toks, _)) => match toks[..] {
-            [Token::Cell(p)] => p,
-            _ => return Ok(None),
-        },
-        None => return Ok(None),
+    let Some(p) = lone_cell(ctx, nodes) else {
+        return Ok(None);
     };
     if ctx.ref_kind(p) != Some(ValueKind::Math)
         || ctx.reference_type(p)?.is_some()

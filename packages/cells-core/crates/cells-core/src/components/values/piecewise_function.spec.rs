@@ -160,4 +160,12 @@ spec! {
                   <text name="p">$c.yScale $$c(2)</text>"#;
         expect { "p.value" = "3 4" }
     }
+
+    // Its simplify and expand, read back, change no value of it, as in
+    // the current core.
+    case "simplify and expand change no value of it" {
+        doenet r#"<piecewiseFunction name="c" simplify="none" expand><function>x(x+1)</function></piecewiseFunction>
+                  <text name="p">$c.simplify $c.expand $$c(2)</text>"#;
+        expect { "p.value" = "none true 6" }
+    }
 }

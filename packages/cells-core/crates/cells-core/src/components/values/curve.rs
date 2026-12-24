@@ -430,17 +430,6 @@ pub(crate) struct FunctionParts {
     pub(crate) plain: bool,
 }
 
-impl FunctionParts {
-    /// In `x`, on the whole line: a function with no domain.
-    pub(crate) fn plain() -> Self {
-        FunctionParts {
-            variable: Wire::absent(),
-            domain: whole_line(),
-            plain: true,
-        }
-    }
-}
-
 /// The whole line as a domain's four wires: open at both infinite ends, as
 /// the current core stores a function's default domain.
 pub(crate) fn whole_line() -> [Wire; 4] {

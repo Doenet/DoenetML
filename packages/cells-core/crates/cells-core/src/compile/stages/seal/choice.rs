@@ -141,9 +141,11 @@ impl Seal<'_> {
                                 let mut comps = self.templates[b.index()]
                                     .children
                                     .iter()
-                                    .filter(|c| !matches!(c, Child::Text(_)));
+                                    .filter(|c| !matches!(c, Child::Text(_)) && !self.aside(b, c));
                                 match (comps.next(), comps.next()) {
-                                    (Some(&Child::Elem(x)), None) => Some(x),
+                                    // A group of one is its component
+                                    // (LISTS-2.4).
+                                    (Some(&Child::Elem(x)), None) => Some(self.group_one(b, x)),
                                     _ => None,
                                 }
                             })
@@ -408,6 +410,36 @@ impl Seal<'_> {
         }
     }
 
+    /// Element `x` of template `t`, or where it is a plain group of one
+    /// component (a clone included), that component, through any number
+    /// of them.
+    fn group_one(&self, t: TemplateId, mut x: ElemId) -> ElemId {
+        for _ in 0..16 {
+            let row = self.view(t).row(x);
+            if !(row.component_type.plays(Role::Group) && matches!(row.body, Body::Plain)) {
+                break;
+            }
+            let mut comps = self.templates[t.index()].elems[x.index()]
+                .children
+                .iter()
+                .filter(|c| match c {
+                    Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                    c => !self.aside(t, c),
+                });
+            match (comps.next(), comps.next()) {
+                (Some(&Child::Elem(y)), None) => x = y,
+                _ => break,
+            }
+        }
+        x
+    }
+
+    /// Whether child `c` in template `t` is a setup, which is no component
+    /// of a wrapper (LISTS-2.4).
+    fn aside(&self, t: TemplateId, c: &Child) -> bool {
+        matches!(c, Child::Elem(x) if self.view(t).row(*x).component_type.is_aside())
+    }
+
     /// The element a plain `<group>` `x` of template `t` names by its one
     /// `$ref` child and nothing else ([`Self::macro_elem`]).
     fn lone_macro_elem(&self, t: TemplateId, x: ElemId) -> Option<(TemplateId, ElemId)> {
@@ -530,7 +562,7 @@ impl Seal<'_> {
             let mut comps = self.templates[b.index()]
                 .children
                 .iter()
-                .filter(|c| !matches!(c, Child::Text(_)));
+                .filter(|c| !matches!(c, Child::Text(_)) && !self.aside(b, c));
             match (comps.next(), comps.next()) {
                 (Some(&Child::Elem(y)), None) => Some(self.stand_type(b, y)),
                 _ => None,

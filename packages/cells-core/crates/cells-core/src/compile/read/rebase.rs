@@ -95,6 +95,21 @@ impl<'a> SourceReader<'a> {
                     .map(|id| self.rebase_expr(ar, path, down, id))
                     .collect(),
             ),
+            ParsedMath::Bracketed(shape, parts) => ParsedMath::Bracketed(
+                shape,
+                parts
+                    .into_iter()
+                    .map(|part| match part {
+                        BracketPart::Value(id) => {
+                            BracketPart::Value(self.rebase_expr(ar, path, down, id))
+                        }
+                        BracketPart::List(p, id) => BracketPart::List(
+                            self.rebase_ref(ar, path, down, p),
+                            self.rebase_expr(ar, path, down, id),
+                        ),
+                    })
+                    .collect(),
+            ),
         }
     }
 

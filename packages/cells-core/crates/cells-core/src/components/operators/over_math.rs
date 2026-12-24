@@ -296,7 +296,14 @@ fn js_number(text: &str) -> Option<f64> {
 /// One entry of an operator's operands as math; text that is no math is
 /// refused.
 pub(crate) fn entry_expr(ctx: &mut PlanCtx<'_, '_>, entry: &ListEntry) -> Result<ExprId> {
-    ctx.entry_math(entry).ok_or_else(|| match entry {
+    // A boolean is no math: a blank in its place, as in a list of maths
+    // (LISTS-2.5, #4234). The numbers' operands warn of it.
+    let blank = ListEntry::Text(0, String::new());
+    let read = match ctx.entry_kind(entry) {
+        Some(ValueKind::Boolean) => &blank,
+        _ => entry,
+    };
+    ctx.entry_math(read).ok_or_else(|| match entry {
         ListEntry::Text(_, text) => Error::BadMath {
             text: text.clone(),
             reason: format!(

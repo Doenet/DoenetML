@@ -229,7 +229,7 @@ impl<'a> PlanCtx<'_, 'a> {
             let id = self
                 .p
                 .ar
-                .intern_literal(d, &format!("\\({}\\)", latex.trim()));
+                .intern_literal(d, &crate::program::text_ops::delimited_latex(&latex));
             return Ok(Some(Source::Leaf(Leaf::GivenText(Some(id)))));
         }
         let show = |ctx: &mut Self, w: &mut ElemWiring, p: RefId| {
@@ -1199,6 +1199,22 @@ impl<'a> PlanCtx<'_, 'a> {
         runs
     }
 
+    /// The error of an element whose written content is an input and
+    /// nothing else (REFERENCES-1.11), marked at that input.
+    pub(crate) fn input_as_content(&self) -> Option<Error> {
+        let (d, node) = (self.p.rd.dast, self.node());
+        if node == NodeId::NONE {
+            return None;
+        }
+        let content: Vec<NodeId> = d
+            .children(node)
+            .iter()
+            .copied()
+            .filter(|&n| !self.p.rd.is_not_content(n) && !self.p.rd.is_blank(n))
+            .collect();
+        self.p.rd.only_an_input(&content)
+    }
+
     /// An error about the element that boxes nothing: it is made all the
     /// same (DIAGNOSTICS-2.5, DIAGNOSTICS-2.8).
     pub(crate) fn error_not_boxing(&mut self, error: &Error) {
@@ -1392,6 +1408,12 @@ impl<'a> PlanCtx<'_, 'a> {
             self.p.ar.truncate_refs(n_refs);
             return Ok(None);
         };
+        // `⟨$l, 7⟩` is a vector's coordinates, as `($l, 7)` (#4768).
+        let mut toks = toks;
+        if let [Token::Open('⟨'), .., Token::Close('⟩')] = toks[..] {
+            *toks.first_mut().expect("an opening bracket") = Token::LParen;
+            *toks.last_mut().expect("a closing bracket") = Token::RParen;
+        }
         let Some(entries) = expr::tuple_entries(&toks) else {
             self.p.ar.truncate_refs(n_refs);
             return Ok(None);
@@ -1450,6 +1472,96 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p
             .rd
             .coords_from_tokens(&mut self.p.ar, self.t, &out, src)
+    }
+
+    /// Whether the coordinates `nodes` write are a tuple an entry of which
+    /// is a list whose count follows a value (`($s, 7)` with `$s` a
+    /// `<sequence length="$n"/>`): as many as the list has in the tick.
+    fn has_live_list(&mut self, scope: ElemId, nodes: &[NodeId]) -> bool {
+        let d = self.p.rd.dast;
+        if !nodes
+            .iter()
+            .any(|&n| matches!(d.kind(n), NodeKind::Macro | NodeKind::Element))
+        {
+            return false;
+        }
+        let n_refs = self.p.ar.refs.len();
+        let Ok((mut toks, _)) = self.p.rd.math_tokens(&mut self.p.ar, self.t, scope, nodes) else {
+            self.p.ar.truncate_refs(n_refs);
+            return false;
+        };
+        if let [Token::Open('⟨'), .., Token::Close('⟩')] = toks[..] {
+            *toks.first_mut().expect("an opening bracket") = Token::LParen;
+            *toks.last_mut().expect("a closing bracket") = Token::RParen;
+        }
+        let live = expr::tuple_entries(&toks).is_some_and(|entries| {
+            entries.iter().any(|entry| {
+                let [Token::Cell(p)] = entry[..] else {
+                    return false;
+                };
+                let rd = &self.p.rd;
+                rd.names_a_collect(&self.p.ar, self.t, p)
+                    || rd.names_iterations(&self.p.ar, self.t, p, false)
+            })
+        });
+        self.p.ar.truncate_refs(n_refs);
+        live
+    }
+
+    /// Whether reference `p` names a `<math>` written as a tuple with a
+    /// list among its entries (`($l, 7)`), whose count the list gives.
+    pub(crate) fn names_a_listed_tuple(&self, p: RefId) -> bool {
+        let plan = &self.p.ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && self
+                .p
+                .rd
+                .static_target(&self.p.ar, self.t, p)
+                .is_some_and(|(rt, re)| self.p.rd.holds_a_listed_tuple(rt, re))
+    }
+
+    /// The coordinates `nodes` write when how many they are follows a
+    /// value ([`Self::has_live_list`]): the entries of the math they are,
+    /// spliced in the tick as a `<math>` of them is (LISTS-2.9, #4315),
+    /// each that reads past them the blank; and that math's port. They are
+    /// computed: a drag writes none.
+    pub(crate) fn live_coords(
+        &mut self,
+        nodes: &[NodeId],
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<([Source; crate::limits::MAX_POINT_DIMS], Port)>> {
+        let scope = self.scope_for(nodes);
+        if !self.has_live_list(scope, nodes) {
+            return Ok(None);
+        }
+        let mt = self.p.rd.own_math_text(nodes, Default::default())?;
+        let id = self
+            .p
+            .rd
+            .parse_math_text(&mut self.p.ar, self.t, scope, &mt)?;
+        let expr = wiring.hidden(Source::Flow(Flow::MathHandle(
+            id,
+            crate::program::Post::None,
+        )));
+        // Past the most a point has, each is the blank, rather than the
+        // first of them.
+        let count = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Count), vec![expr]));
+        let fits = wiring.hidden(Source::computed_k(
+            OpSpec::Le,
+            count,
+            crate::limits::MAX_POINT_DIMS as f64,
+        ));
+        let coords = std::array::from_fn(|j| {
+            let k = wiring.hidden(Source::computed_k(OpSpec::Mul, fits, j as f64 + 1.0));
+            let entry = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Entry), vec![expr, k]));
+            let number = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::Evaluate),
+                vec![entry],
+            ));
+            Source::computed(OpSpec::Sym(SymKind::Coordinate), vec![entry, number])
+        });
+        Ok(Some((coords, expr)))
     }
 
     /// Children or an attribute read as a value, not blank: a reference,
@@ -2628,6 +2740,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.list_entries(self.t, self.e, pieces, max)
     }
 
+    /// The math the point or vector reference `p` names is, where that is
+    /// all it is (`Planning::point_math`).
+    pub(crate) fn point_math(&mut self, p: RefId) -> Option<RefId> {
+        self.p.point_math(self.t, p)
+    }
+
     /// The points a point list's children contribute: a pair per piece of
     /// text, the point each reference or element child names, a point
     /// list's points spliced (ADR 0041), at most `max` of them.
@@ -2686,9 +2804,10 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// How this list reads the text of its items: its literal
-    /// `splitSymbols` and `functionSymbols` (#2986), read.
+    /// `splitSymbols`, `functionSymbols` and `parseScientificNotation`
+    /// (#2986), or for a matrix's row or column, its matrix's.
     pub(crate) fn list_read_opts(&self) -> Option<crate::sym::ParseOpts> {
-        self.p.rd.list_read_opts(self.node())
+        self.p.read_opts_of(self.t, self.e)
     }
 
     /// An entry of a list read as math: a piece of text as written
@@ -3112,12 +3231,99 @@ impl<'a> PlanCtx<'_, 'a> {
         crate::compile::tuple_dims(pieces.get(k as usize - 1)?)
     }
 
+    /// The text written for `entry` of a list of values: a piece of text; the
+    /// content of a `<number>`, a `<math>` or a `<text>`, text alone; or its
+    /// piece of a referenced list so written (`$l` of `<list>3 1</list>`).
+    /// None where the DoenetML doesn't write it so.
+    pub(crate) fn entry_written(&mut self, entry: &ListEntry) -> Option<String> {
+        let p = match entry {
+            ListEntry::Text(_, text) => return Some(text.trim().to_string()),
+            ListEntry::Math(_) => return None,
+            ListEntry::Ref(p) => *p,
+        };
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        let k = match &plan.entries[..] {
+            [] => None,
+            [one] => Some(usize::try_from(one.index.constant_value()?).ok()?),
+            _ => return None,
+        };
+        let whole_list = |rp: &RefProp| matches!(rp.sel, PropSel::At(PropAt::List));
+        if plan.then.is_some()
+            || plan.prop.is_some_and(|rp| !whole_list(&rp))
+            || plan.prop.is_some() != k.is_some()
+        {
+            return None;
+        }
+        plan.prop = None;
+        plan.entries.clear();
+        let q = self.p.ar.push_ref(plan);
+        let node = self.ref_written_row(q)?.node;
+        let (text, _) = self.ref_written_content(q)?;
+        let d = self.p.rd.dast;
+        // What gives it another value than its text, or reads that otherwise.
+        let otherwise = [
+            "extend",
+            "copy",
+            "format",
+            "splitSymbols",
+            "functionSymbols",
+            "parseScientificNotation",
+            "maxNumber",
+        ];
+        if otherwise.iter().any(|a| d.attr_peek(node, a).is_some()) {
+            return None;
+        }
+        match (d.str(node), k) {
+            ("number" | "integer" | "math" | "text", None) => Some(text.trim().to_string()),
+            ("list" | "numberList" | "mathList" | "textList", Some(k)) => {
+                crate::components::values::list::split_pieces(&text)
+                    .into_iter()
+                    .nth(k.checked_sub(1)?)
+            }
+            _ => None,
+        }
+    }
+
     /// The tag written for the element reference `p` names by a path of
     /// names alone (a `<subsection>` of the section type): None for any
     /// other reference, or an element written nowhere.
     pub(crate) fn ref_written_tag(&self, p: RefId) -> Option<&str> {
         let node = self.ref_written_row(p)?.node;
         (node != NodeId::NONE).then(|| self.p.rd.dast.str(node))
+    }
+
+    /// Why bare reference `p`, an action's target, names no one component:
+    /// the wrapper of several it names (a `<group>` of several, a
+    /// `<repeat>`, a `<repeatForSequence>`), as written, and what to write
+    /// instead (ACTIONS-1.6). None when it names anything else.
+    pub(crate) fn names_several(&self, p: RefId) -> Option<String> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rd, d) = (&self.p.rd, self.p.rd.dast);
+        let shown = self.ref_shown(p);
+        let one = if matches!(
+            self.ref_written_tag(p),
+            Some("repeat" | "repeatForSequence")
+        ) {
+            format!("`{shown}[1]`")
+        } else {
+            let (gt, ge) = rd.group_of_several(&self.p.ar, self.t, p)?;
+            let name = rd.elem_children(gt, ge).iter().find_map(|&k| {
+                let node = rd.referent_row(gt, k).node;
+                (node != NodeId::NONE)
+                    .then(|| rd.attr_text(d.attr_peek(node, "name")?))
+                    .flatten()
+            });
+            match name {
+                Some(name) => format!("`{shown}.{}`", name.trim()),
+                None => "the name of one of them".to_string(),
+            }
+        };
+        Some(format!(
+            "its target `{shown}` holds several components, and an action changes one. Write the one to change, as {one}."
+        ))
     }
 
     /// The literal text the element reference `p` names by a path of names
@@ -3400,27 +3606,19 @@ impl<'a> PlanCtx<'_, 'a> {
         Some((count, items))
     }
 
-    /// The collect of points `p` names whole by a path of names alone, as a
-    /// capped list's points (#3847): a reference to how many it gathers and
-    /// one to each of its first `cap` (`$c[k]`), the missing value past its
-    /// end. None for anything else.
-    pub(crate) fn live_points(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+    /// Whether `p` names whole, by a path of names alone, a collect of
+    /// points (#3847), whose value is the list of them.
+    pub(crate) fn names_points_collect(&self, p: RefId) -> bool {
         let r = &self.p.ar.refs[p.index()];
-        let &Step::Elem(x) = r.steps.last()? else {
-            return None;
+        let Some(&Step::Elem(x)) = r.steps.last() else {
+            return false;
         };
         let rt = self.p.rd.template_up(self.t, r.hops);
-        let Body::Collect { component_type } = self.p.rd.referent_row(rt, x).body else {
-            return None;
-        };
-        if component_type != crate::components::Role::ListPoint.ty() {
-            return None;
-        }
-        let count = self.items_count(p)?;
-        let items = (1..=cap)
-            .map(|k| self.item_ref(p, k))
-            .collect::<Option<_>>()?;
-        Some((count, items))
+        matches!(
+            self.p.rd.referent_row(rt, x).body,
+            Body::Collect { component_type }
+                if component_type == crate::components::Role::ListPoint.ty()
+        )
     }
 
     /// The `<collect>` of texts or booleans `p` names whole by a path of
@@ -3790,24 +3988,44 @@ impl<'a> PlanCtx<'_, 'a> {
         let rd = &self.p.rd;
         let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
         let row = rd.referent_row(rt, re);
-        if row.component_type != ty {
+        // A vector's coordinates are a point's, and a point's a vector's.
+        let coords = |ty: ComponentType| {
+            matches!(
+                ty.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            )
+        };
+        if row.component_type != ty && !(coords(row.component_type) && coords(ty)) {
             return None;
         }
-        let planned = ty.prop_index("numDimensions").and_then(|k| {
-            match self.p.tables[rt.index()]
-                .plans
-                .get(re.index())?
-                .props
-                .get(k)?
-            {
-                Source::Leaf(Leaf::Const(v)) => Some(*v as usize),
-                _ => None,
-            }
-        });
+        let planned = row
+            .component_type
+            .prop_index("numDimensions")
+            .and_then(|k| {
+                match self.p.tables[rt.index()]
+                    .plans
+                    .get(re.index())?
+                    .props
+                    .get(k)?
+                {
+                    Source::Leaf(Leaf::Const(v)) => Some(*v as usize),
+                    _ => None,
+                }
+            });
         if planned.is_some() {
             return planned;
         }
         rd.written_dims(rt, re)
+    }
+
+    /// The element, a point or a vector, reads coordinates from what
+    /// reference `p` names whole. Where that is a point or a vector of
+    /// three, or of as many as a value gives, `how` says what the element
+    /// makes of it, told once every element is planned
+    /// (`Planning::followed_dimensions`), so in any order (#2989).
+    pub(crate) fn follow_dims(&mut self, p: RefId, how: super::Follow) {
+        let at = (self.t, self.e);
+        self.p.follow_dims.push(super::FollowDims { at, p, how });
     }
 
     /// The element of the element's own template that reference `p`

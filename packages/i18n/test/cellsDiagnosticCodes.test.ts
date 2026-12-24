@@ -100,6 +100,7 @@ const AWAITING_ARGS = [
     "cells-setting-default",
     "cells-slider-empty-range",
     "cells-spreadsheet-cell-displaced",
+    "cells-target-no-place",
     "cells-too-large",
     "cells-type-cycle",
     "cells-type-several",
