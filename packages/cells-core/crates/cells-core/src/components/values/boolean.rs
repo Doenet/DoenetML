@@ -152,15 +152,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 mod spec;
 
 /// Whether a component of type `ty`, read whole in math, has no value
-/// there: one with no default prop that [`valueless`] says has none, but
-/// not one that shows as math (a `<line>`, its equation, REFERENCES-2.2).
+/// there: one with no default prop that [`valueless`] says has none, and
+/// nothing it stands in as: a `<line>` is its equation there
+/// (REFERENCES-2.2), an atom or an ion its symbol (#4654).
 pub(crate) fn valueless_in_math(ty: ComponentType) -> bool {
     ty.def().default_prop.is_none()
         && valueless(ty.tag())
-        && !matches!(
-            ty.typing().and_then(|t| t.stands_in),
-            Some(crate::components::types::StandsIn::Shows { ty, .. }) if ty == ComponentType::Math
-        )
+        && ty.typing().and_then(|t| t.stands_in).is_none()
 }
 
 /// Whether `tag` names an object or notation with no value of its own (a
