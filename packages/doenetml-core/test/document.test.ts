@@ -623,7 +623,7 @@ describe("property requests", () => {
             },
         ]);
         expect(read(mi)).toEqual({
-            value: "3",
+            value: 3,
             immediateValue: "1/2 + sqrt(4)",
         });
         // Typed and entered.
