@@ -80,7 +80,10 @@ mod table {
         let numbered = super::number_flag(attrs.number);
         let at = Props::PORTS;
         let shown = super::shown_number(&mut wiring, &numbered, at.tableNumber, at.numbered);
-        let name = super::counted_name(ctx, &mut wiring, "Table", at.tableShown);
+        let word = ctx
+            .host_word("table-name")
+            .unwrap_or_else(|| "Table".into());
+        let name = super::counted_name(ctx, &mut wiring, &word, at.tableShown);
         let enumeration = super::enumeration(&mut wiring, &numbered, at.tableNumber, at.numbered);
         wiring.set_planned(Planned {
             numbered: numbered.into(),
@@ -162,7 +165,8 @@ pub(crate) fn shown_number(
     )
 }
 
-/// A figure's or a table's name (#3001): `word` ("Figure", "Table"), then
+/// A figure's or a table's name (#3001): `word` ("Figure", "Table", or
+/// the host's word in the document's language, CORE-REQUESTS 217), then
 /// its number, from port `number`, when it has one.
 pub(crate) fn counted_name(
     ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
@@ -480,6 +484,11 @@ pub(crate) fn literal_layout(component_type: ComponentType, attr: &str) -> bool 
     if component_type == C::Row && attr.eq_ignore_ascii_case("header") {
         return false;
     }
+    // A side-by-side's widths, margins and alignments follow a reference:
+    // its planner reads them as the document runs (ATTRIBUTES-1.3, #3010).
+    if component_type == C::SideBySide {
+        return false;
+    }
     matches!(
         component_type,
         C::SideBySide | C::SbsGroup | C::Tabular | C::Row | C::Col | C::Cell
@@ -623,7 +632,7 @@ mod tests {
     #[test]
     fn a_reference_in_a_layout_attribute_is_refused() {
         for src in [
-            r#"<text name="w">40%</text><sideBySide name="s" widths="$w"><p>a</p></sideBySide>"#,
+            r#"<text name="w">40%</text><sbsGroup name="s" widths="$w"><sideBySide><p>a</p></sideBySide></sbsGroup>"#,
             r#"<text name="a">end</text><tabular><row><cell name="s" hAlign="$a">B</cell></row></tabular>"#,
             r#"<text name="w">40%</text><tabular><column name="s" width="$w"/><row><cell>B</cell></row></tabular>"#,
         ] {

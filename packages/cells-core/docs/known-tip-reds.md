@@ -22,19 +22,26 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| `principles/saving.md` "content made as the reader types leaves the edit of the input typed into" and "an extend made or shown again leaves the edit…": **a reload gives another state**. A math input's `immediateBase`, saved as a reference to `expr`, comes back as `-1` (exit criterion 4) | c1d4513a4 (the bridge reads a math that is one number as that number; #4042 comment 8027024385). Reverting only `bridge/properties.ts` clears both | orchestrator / stream 6 | routed; not re-recorded | 2026-12-24 10:40, 311301d35 |
-| `principles/diagnostics.md` "a list holding an item in error is a list of its entries…": does not load (`BoxedReferent("l5")`) | dec8f0434 (#3825), bisected natively | stream 3 | routed fix-first | 2026-12-24 10:40, 311301d35 |
-| cargo `tests/template_graph.rs` `the_check_over_the_template_graph_finds_what_it_found` (collected-point-inside-numeric-math): the expected message is out of date | 8071ddbd5 (#4273), bisected | stream 11 | routed | 2026-12-24 10:40, 311301d35 |
-| #3840 branch-interface refusals ("a <select>/<repeat>/<group> in a branch interface"): `choices.md` ×6, `lists.md` "a repeat over an empty list of maths…", `references.md` ×2; `tags/select.md` "a path through a pick…" (050494135, bisected) | 3b966e1c7, 050494135; 036871419 fixed the panic, not these | 16b | routed | 2026-12-24 10:40, 311301d35 |
-| cells-no-entry "$s makes 1 pick" at an index past a select's picks: `choices.md` ×3, `interaction.md`, `lists.md` ×2, `diagnostics.md`, `names.md` | 447bf29b4 (#3075), bisected | stream 10 | routed | 2026-12-24 10:40, 311301d35 |
-| `choices.md` "on a repeat, an index past what a select of several picks…": doenet-e0071 at `<repeat extend="$s[3].r"/>` and cells-no-entry | fe9cfaa29, bisected | orchestrator (fe9cfaa29's session) | routed | 2026-12-24 10:40, 311301d35 |
-| `lists.md` "an attribute made from an entry's list takes its items": cells-internal at `<sampleMultivariateRandomNumber numInCategories="$g[1].list">` (a core bug) | 079c4cc99 (#3011), bisected | stream 7 | routed fix-first | 2026-12-24 10:40, 311301d35 |
-| `lists.md` "brackets written with left and right…" and "a property of several values, a sequence of one…": doenet-w0203 on a list inside brackets | b2cfdfb4e (#4315), bisected | stream 2 | routed | 2026-12-24 10:40, 311301d35 |
-| `tags/graph.md` "a grid from references follows them": a cells-setting-default info at load | 8089dffa9, bisected | stream 12 | routed | 2026-12-24 10:40, 311301d35 |
-| `repeats.md` "an empty group in for is no item…": doenet-e0093 "the `<else>` of `d` has several components named `P`" | 218490493 (#3825), bisected | stream 3 | routed | 2026-12-24 10:40, 311301d35 |
-| `tags/number.md` "a blank in a math written in a number that an input writes to…": shows "＿|＿[]" | 892a86624 (ADR 0139 amended), bisected by stream 3 | stream 4 | routed | 2026-12-24 10:40, 311301d35 |
-| `principles/actions.md` "what is chained to an action runs though the action hid its own case": w0223 with no node | 64be4adfb (stream 9, retired) | unowned: orchestrator to reassign | routed | 2026-12-24 10:40, 311301d35 |
-| `lists.md` "a collect of values…" (now "no warning at $cm"), `names.md` "names in a copy of a list…": the "<p>'s text is not known" warning | — | stream 11 (#3847) | owned | 2026-12-24 10:40, 311301d35 |
+| `principles/interaction.md` INTERACTION-1.1/1.8 "an entry equal to the value a math input already has ends the following of its prefill": **fails**. b keeps following a's prefill after an equal entry | 6daa03187 (bridge). Reverting only `document.ts` and `bridge/properties.ts` makes it pass. Stream 4's follow-up (#4042 comment 8032697545) fixes it but brings back saving.md ×2 | stream 4 (the corrected diff) / stream 6 | routed | 2026-12-24 13:20, 88b0c9f8b |
+| PreTeXt `reference/subsetOfRealsInput.mdx#956fc3c8b9`, `#47f5d3f93d`: `<m>S = $S</m>` of an empty subset exports `S = 0`, not `S = \varnothing` | b967550e5 (#3731), bisected natively | stream 17 | routed fix-first | 2026-12-24 15:20, 55c972576 |
+| `tags/feedback.md` "a choice's own feedbacks is a list…" and "the answer's feedbacks follow the award awarded": cells-no-entry at `$c1.feedbacks[1]`… ("one value, with no entries"); after submit, "first: ⟦cells-no-entry⟧" | ed42cc937 (#4547), bisected natively | stream 13 | routed fix-first | 2026-12-24 15:20, 55c972576 |
+| `principles/names.md` "an index after an entry of a list indexes the entry's value…": doenet-w0104 at `$vl[2].value[1]` ("unknown reference '$vl.value'") | 92c7afd85 (#2989), bisected natively | stream 7 | routed fix-first | 2026-12-24 15:20, 55c972576 |
+| `principles/actions.md` "a target that is a group of several, a repeat or a repeatForSequence…": btn shows "⟦cells-action-never-acts⟧", expected "⟦⟧ ⟦⟧ ⟦⟧" | cd8772f7f (#1568, an error box gets its code). Reverting only `document.ts` clears the drift | cd8772f7f's session (archived): orchestrator to assign | routed | 2026-12-24 15:20, 55c972576 |
+| `tags/vector.md` "vectors and a point written from each other's parts and from their own are no cycle": P is not drawn | not bisected (the same natively at both ends: bridge or view side) | — | open | 2026-12-24 15:20, 55c972576 |
+| `references.md` "a group made from a collection, by extend, copy or copyWithState…": after step 1 shows `1, 2\|1` in two slots that should be error boxes | 50f7f70a7 (#3893) | stream 3 (fix in progress) | routed | 2026-12-24 13:20, 88b0c9f8b |
+| `inheritance.md` "a reference to a named reference is hidden as that reference is…" and `repeats.md` "an extend or a copy of an iteration holding one repeat…" | 50f7f70a7 (#3893), bisected | stream 3 (fix in progress) | routed | 2026-12-24 13:20, 88b0c9f8b |
+| `choices.md` "an index after a one-pick select or a conditional reaches into…", `lists.md` "an index after a pick, a case or an iteration holding one component…": doenet-e0095 | not bisected (needs steps) | stream 10 | routed by the orchestrator | 2026-12-24 13:20, 88b0c9f8b |
+| `lists.md` "an entry of a list whose value is a list is one coordinate of a point…": `( NaN, 9 )`, at load too | 4001277d8 (#4315), bisected natively by stream 7 | stream 2 | routed by stream 7 | 2026-12-24 15:20, 55c972576 |
+| `diagnostics.md` "an index past the picks…": cells-no-entry "$s makes 2 picks" at `$s[3]` | 447bf29b4 | stream 10 | routed | 2026-12-24 13:20, 88b0c9f8b |
+| docs `reference/polygon.mdx#819587e7bd` expectation: cells-unsupported "a collect read as points" | e944f2afe | stream 11 | routed | 2026-12-24 13:20, 88b0c9f8b |
+
+## Pass 21 (55c972576)
+
+Confirmed fixed since pass 20: DIAGNOSTICS-2.7 and positions.rs (f803d82c3); the Unchecked repeat (83fb15cb0); the branch-interface refusals and e0071 (83fb15cb0, f56df583c); choices ×4 (intended, f56df583c); diagnostics `$l5` and repeats e0093 (7f3b1d71c); answer.rs ×2 (ee21d904f); the text isLatex spec (473803415); styleDefinition ×2 and graph grid (intended or fixed, stream 12); actions "what is chained" (589d9ea97); lists collect; names "input bound to an index that names nothing". Cleared 6 stale markers. Docs 5017/5017. Bisects were native, between 88b0c9f8b and 55c972576.
+
+## Pass 20 (88b0c9f8b)
+
+Confirmed fixed since pass 19: saving.md ×2 (d676c7607), template_graph (863aed328), lists_triage select of one (39537c1bc), the sampleMultivariate core bug (dfb89e93f), number.md (30c1f8d41), the one-pick cases of "$s makes 1 pick" (e74aa92f4), w0203 in brackets (intended, #4768), lists.md property after an index (intended, re-recorded by stream 1). Cleared 13 stale markers, 13 PreTeXt records, 1 docs known failure and 10 docs expectation records. Cargo 2040/1 (positions.rs, 635df9771). Bisects were native, between 311301d35 and 88b0c9f8b.
 
 ## Pass 19 (311301d35)
 

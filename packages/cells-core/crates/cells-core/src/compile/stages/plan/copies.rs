@@ -224,6 +224,12 @@ impl<'a> Planning<'a> {
             }
             Some(ExtendValue::Point(wire)) => wire(Source::coord(p, 0), Source::coord(p, 1)),
             Some(ExtendValue::Expr(wire)) => {
+                // A text read as LaTeX (a `.latex` property, a `<text
+                // isLatex>`) is the math its LaTeX writes (VALUES-2.7,
+                // #4336), as one in a math is.
+                if self.rd.reads_latex(&self.ar, t, p, false) {
+                    self.ar.latex_texts.insert(p);
+                }
                 let id = self.ar.arena.push(Expr::Cell(p));
                 self.ar.sym_text.insert(id, SymText::Leaf(p));
                 // Its own `simplify` and `expand`, as written.
@@ -442,6 +448,24 @@ impl<'a> Planning<'a> {
                     && ty.type_decl() != crate::components::TypeDecl::ByElement
             })
             && !of_prop;
+        // A referent typed from what is written in it that holds no
+        // components (a `<selectFromSequence>`, a `<sort>`): its props are
+        // its own table's, read by name; one it lacks is the missing value.
+        let by_name = match self.rd.ref_target_type(&self.ar, t, extend) {
+            Ok(Some(ty))
+                if plain_path
+                    && !of_prop
+                    && ty != component_type
+                    && ty.type_decl() == crate::components::TypeDecl::ByElement
+                    && ty.structure_kind().is_none()
+                    && !ty.container()
+                    && !ty.plays(crate::components::Role::Group)
+                    && !ty.prop_defs().is_empty() =>
+            {
+                Some(ty)
+            }
+            _ => None,
+        };
         // A flag its referent took from where it sits, written on neither
         // it nor a source it extends, is not the copy's, which sits
         // elsewhere: not set (#2995).
@@ -478,15 +502,70 @@ impl<'a> Planning<'a> {
                 // prop aliases by position; each is the missing value
                 // (#4579).
                 _ if other_type => Source::constant(f64::NAN),
+                _ if let Some(ty) = by_name => match ty.prop_index(d.name) {
+                    Some(j) => Source::port_of(extend, j),
+                    None => Source::constant(f64::NAN),
+                },
                 _ => Source::port_of(extend, i),
             })
             .collect();
         mark_aggregates(component_type, &mut props);
+        // A copy of what a whole select picks is hidden with the select
+        // too (INHERITANCE-2.4, #3897).
+        if let Some(pi) = component_type.prop_index("hide")
+            && let Some(hide) = self.choice_hide(t, extend)
+        {
+            let n = props.len();
+            let own = std::mem::replace(&mut props[pi], Source::absent());
+            props.push(own);
+            props.push(Source::reference(hide));
+            props.push(Source::computed(OpSpec::Truthy, vec![Port::table(n)]));
+            props.push(Source::computed(OpSpec::Truthy, vec![Port::table(n + 1)]));
+            props[pi] = Source::computed(OpSpec::Max, vec![Port::table(n + 2), Port::table(n + 3)]);
+        }
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.props = props;
         if component_type.given_coords().is_some() {
             plan.list = ListLen::AsReferent;
         }
+    }
+
+    /// The `hide` of the select reference `p`, planned from template `t`,
+    /// names whole, when it reads through the select's picks: what hides
+    /// the select hides what it picks, read by reference.
+    fn choice_hide(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let plan = &self.ar.refs[p.index()];
+        let [
+            Step::Elem(x),
+            Step::Item(crate::components::Collection::Picks, _),
+            ..,
+        ] = plan.steps[..]
+        else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let row = self.rd.referent_row(rt, x);
+        if !matches!(row.body, Body::Choice(_)) {
+            return None;
+        }
+        // One that writes no `hide` is never hidden by its own.
+        let d = self.rd.dast;
+        let written = |n: NodeId| n != NodeId::NONE && d.attr_peek(n, "hide").is_some();
+        if !written(row.node) && !written(row.source) {
+            return None;
+        }
+        let ty = row.component_type;
+        let sel = ty.resolve_prop("hide")?;
+        let hops = plan.hops;
+        Some(self.ar.push_ref(RefPlan {
+            then: None,
+            hops,
+            steps: vec![Step::Elem(x)],
+            prop: Some(RefProp::of(ty, sel)),
+            entries: Vec::new(),
+            display: RefDisplay::Spelled("(the select's hide)".into()),
+            node: NodeId::NONE,
+        }))
     }
 
     /// The prop whose rise presses element `e` of template `t`, an extend

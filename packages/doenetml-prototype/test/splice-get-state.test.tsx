@@ -54,6 +54,11 @@ function fakeWorker() {
 async function mount(
     props: Record<string, unknown>,
     setUp?: (worker: ReturnType<typeof fakeWorker>) => void,
+    hooks: {
+        /** Called with each post as it is made, as a host that answers at
+         * once would see it. */
+        onPost?: (data: any) => void;
+    } = {},
 ) {
     const store = createDoenetStore();
     const worker = fakeWorker();
@@ -69,6 +74,7 @@ async function mount(
         .mockImplementation((data: any) => {
             if (data?.subject === "SPLICE.getState") requests.push(data);
             else posted.push(data);
+            hooks.onPost?.(data);
         });
     const container = document.createElement("div");
     const root = createRoot(container);
@@ -164,6 +170,32 @@ describe("SPLICE.getState", () => {
             state: { ...saved, state: "later" },
         });
         expect(worker.initialize).toHaveBeenCalledTimes(2);
+    });
+
+    it("boots on the worker it has when a host answers before the first boot is through", async () => {
+        // Ported from overlappingInitialization's case: the first boot's
+        // initialize is still running when the answer comes.
+        let release!: () => void;
+        const { worker, requests, store } = await mount(
+            { flags: { allowLoadState: true } },
+            (w) => {
+                w.initialize.mockImplementationOnce(
+                    () => new Promise<void>((r) => (release = r)),
+                );
+            },
+        );
+        await vi.waitFor(() => expect(requests).toHaveLength(1));
+        expect(worker.returnDast).not.toHaveBeenCalled();
+        await answer({ message_id: requests[0].message_id, state: saved });
+        await vi.waitFor(() =>
+            expect(worker.initialize).toHaveBeenCalledTimes(2),
+        );
+        await act(async () => release());
+        await vi.waitFor(() => expect(worker.returnDast).toHaveBeenCalled());
+        // One worker throughout, and the document is the restored one.
+        expect(store.instance.worker).toBe(worker);
+        expect(worker.initialize.mock.calls[1][0].initialState).toEqual(saved);
+        expect(worker.returnDast).toHaveBeenCalledTimes(1);
     });
 
     it("isn't asked without allowLoadState, with an initialState, or with allowLocalState", async () => {
@@ -470,6 +502,80 @@ describe("the answers a getState request heeds", () => {
         await vi.waitFor(() => expect(mounted.requests).toHaveLength(1));
         return { ...mounted, id: mounted.requests[0].message_id };
     }
+
+    it("never puts the notice on the page in the same commit as its region", async () => {
+        // A live region a screen reader first meets with text already in
+        // it is unreliably announced. A host that answers before the first
+        // render, as an in-page store answering from memory does, would put
+        // region and text on the page together but for the region's own
+        // commit (`state-load-notice.tsx`). What a spec can see is the DOM:
+        // no `role="status"` node is ever inserted already carrying text.
+        // Read as each node is inserted: a MutationObserver reads it only
+        // once its records are delivered, after every commit `act` runs.
+        const inserted: string[] = [];
+        const check = (node: unknown) => {
+            if (!(node instanceof HTMLElement)) return;
+            const regions = [
+                ...(node.getAttribute("role") === "status" ? [node] : []),
+                ...Array.from(node.querySelectorAll("[role='status']")),
+            ];
+            for (const region of regions) {
+                const text = region.textContent?.trim();
+                if (text) inserted.push(text);
+            }
+        };
+        const { appendChild, insertBefore } = Node.prototype;
+        const append = vi
+            .spyOn(Node.prototype, "appendChild")
+            .mockImplementation(function <T extends Node>(this: Node, node: T) {
+                check(node);
+                return appendChild.call(this, node) as T;
+            });
+        const insert = vi
+            .spyOn(Node.prototype, "insertBefore")
+            .mockImplementation(function <T extends Node>(
+                this: Node,
+                node: T,
+                child: Node | null,
+            ) {
+                check(node);
+                return insertBefore.call(this, node, child) as T;
+            });
+        cleanups.push(async () => {
+            append.mockRestore();
+            insert.mockRestore();
+        });
+        // Answered as the request is posted, so the error is in hand well
+        // before the document is drawn.
+        const { container } = await mount(
+            { flags: { allowLoadState: true } },
+            undefined,
+            {
+                onPost: (data) => {
+                    if (data?.subject !== "SPLICE.getState") return;
+                    window.dispatchEvent(
+                        new MessageEvent("message", {
+                            data: {
+                                subject: "SPLICE.getState.response",
+                                message_id: data.message_id,
+                                error: {
+                                    code: 500,
+                                    message: "storage unavailable",
+                                },
+                            },
+                            origin: window.location.origin,
+                        }),
+                    );
+                },
+            },
+        );
+        // The notice does arrive; the check below is worth something only
+        // if it did.
+        await vi.waitFor(() =>
+            expect(notice(container)).toContain("storage unavailable"),
+        );
+        expect(inserted, JSON.stringify(inserted)).toEqual([]);
+    });
 
     it("surfaces an error whose message_id is an explicit null", async () => {
         const { container } = await asked();

@@ -14,7 +14,7 @@ component! {
     /// (`1, 2, 3`); anything else as it is. It compares in any order
     /// (`unordered`), as the current core's.
     tags: ["convertSetToList"],
-    flags: [copyable],
+    flags: [copyable, value_is_list],
     value: Math(expr),
     props {
         expr: by_planner { rendered, expr_of: expr },

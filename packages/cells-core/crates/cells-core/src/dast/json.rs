@@ -251,7 +251,9 @@ impl Item for Node {
                         b.set_source_doc(id, source_doc.unwrap_or(0));
                         id
                     }
-                    NodeKind::Other if function => function_macro(b, path, input),
+                    NodeKind::Other if function => {
+                        function_macro(b, path, input, source_doc.unwrap_or(0))
+                    }
                     NodeKind::Other => b.leaf(NodeKind::Other, StrId::new(0)),
                 };
                 if error {
@@ -283,8 +285,12 @@ fn function_macro(
     b: &mut DastWriter,
     path: Vec<(StrId, Vec<Vec<NodeId>>)>,
     args: Vec<Vec<NodeId>>,
+    doc: u32,
 ) -> NodeId {
     let m = b.macro_(path);
+    // In content another document gave, its reference resolves among that
+    // document's names (NAMES-1.6), as a `$x`'s does.
+    b.set_source_doc(m, doc);
     let mut input = Vec::new();
     for (k, arg) in args.iter().enumerate() {
         if k > 0 {
@@ -298,7 +304,9 @@ fn function_macro(
     if !args.is_empty() {
         attrs.push((b.intern("input"), input));
     }
-    b.element(tag, attrs, &[])
+    let e = b.element(tag, attrs, &[]);
+    b.set_source_doc(e, doc);
+    e
 }
 
 /// A function macro's arguments: `null`, or an array of arrays of nodes.

@@ -137,4 +137,14 @@ spec! {
             "dmax.value" = -99.80013711468735, "wmax.value" = -4.0346886824380654e-7,
         }
     }
+
+    // Its yScale, which the current core's reads only where a function is
+    // made through points, is read back (#2866).
+    case "a yScale is read back" {
+        doenet r#"<function name="f">x^2</function>
+                  <clampFunction name="c" yScale="3" upperValue="5">$f</clampFunction>
+                  <wrapFunctionPeriodic name="w" yScale="2" upperValue="5">$f</wrapFunctionPeriodic>
+                  <text name="p">$c.yScale $w.yScale $$c(2) $$w(3)</text>"#;
+        expect { "p.value" = "3 2 4 4" }
+    }
 }

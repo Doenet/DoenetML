@@ -1218,6 +1218,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
             out[0] = engine.matrix_size_list(r, c).to_value();
         }
+        SymKind::EmptyIfMissing { text: false } => {
+            out[0] = match handle(v(0)) {
+                Some(_) => v(0),
+                None => engine.empty_list().to_value(),
+            };
+        }
         SymKind::ListAsTuple => {
             out[0] = match handle(v(0)) {
                 Some(h) => crate::sym::math_ops::list_as_tuple(engine, h).to_value(),
@@ -1291,6 +1297,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TallyDistinct { .. }
         | SymKind::TextFind { .. }
         | SymKind::TextEquals { .. }
+        | SymKind::EmptyIfMissing { text: true }
         | SymKind::TextListEquals { .. }
         | SymKind::TextChoice { .. }
         | SymKind::TextPlace { .. }
@@ -1298,6 +1305,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextItemsNamed { .. }
         | SymKind::SheetEvaluated
         | SymKind::SizeText { .. }
+        | SymKind::PanelLayout { .. }
+        | SymKind::ParseLength
         | SymKind::TextOnBlank
         | SymKind::TextNumber
         | SymKind::TextAsNumber { .. }
@@ -1792,6 +1801,46 @@ fn run_text(
                 .find(|&i| text_of(v(2 + 2 * i)) == written)
                 .map_or(v(1), |i| v(3 + 2 * i));
         }
+        SymKind::ParseLength => {
+            let x = v(0);
+            let length = (!is_missing(x) && !x.is_nan())
+                .then(|| texts.as_deref().and_then(|t| t.get(x)))
+                .flatten()
+                .and_then(crate::components::Length::parse);
+            let (size, absolute) = length.map_or((f64::NAN, f64::NAN), |l| {
+                (l.size, if l.absolute { 1.0 } else { 0.0 })
+            });
+            out[0] = size;
+            out[1] = absolute;
+        }
+        SymKind::PanelLayout { n } => {
+            let n = n as usize;
+            let t = texts.as_deref();
+            let text = |k: usize| {
+                let x = v(k);
+                if is_missing(x) || x.is_nan() {
+                    None
+                } else {
+                    t.and_then(|t| t.get(x))
+                }
+            };
+            let (widths, margins, gap, valigns) =
+                crate::components::containers::table_layout::panel_layout(
+                    n,
+                    [text(0), text(1), text(2), text(3), text(4)],
+                    [text(5), text(6), text(7), text(8), text(9)],
+                );
+            out[..n].copy_from_slice(&widths);
+            out[n] = margins[0];
+            out[n + 1] = margins[1];
+            out[n + 2] = gap;
+            for (o, a) in out[n + 3..2 * n + 3].iter_mut().zip(valigns) {
+                *o = crate::components::containers::table_layout::VALIGNS
+                    .iter()
+                    .position(|&v| v == a)
+                    .map_or(2.0, |p| p as f64 + 1.0);
+            }
+        }
         SymKind::SizeText { percent } => {
             let missing = is_missing(v(0)) || v(0).is_nan();
             let normal = (!missing)
@@ -2064,6 +2113,12 @@ fn run_text(
                 });
             out[0] = match (text, texts) {
                 (Some(text), Some(t)) => t.intern(&text),
+                _ => v(0),
+            };
+        }
+        SymKind::EmptyIfMissing { text: true } => {
+            out[0] = match texts.as_deref_mut() {
+                Some(t) if is_missing(v(0)) => t.intern(""),
                 _ => v(0),
             };
         }

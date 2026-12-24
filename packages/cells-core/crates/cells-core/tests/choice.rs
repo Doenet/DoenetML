@@ -435,12 +435,30 @@ fn a_group_made_from_a_select_shows_its_picks() {
     for seed in 0..4 {
         for src in [
             r#"<p name="p1"><select name="s"><option><math>1</math></option><option><math>2</math></option></select></p><p name="p2"><group extend="$s"/></p>"#,
-            r#"<p name="p1"><select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option><option><math>3</math></option></select></p><p name="p2"><group extend="$s"/></p>"#,
+            r#"<p name="p1"><select name="s"><option><text>a</text></option><option><text>b</text></option></select></p><group name="g" extend="$s"/><p name="p2">$g</p>"#,
         ] {
             let doc = load_seeded(src, seed);
             assert_eq!(text(&doc, "p1"), text(&doc, "p2"), "seed {seed}: {src}");
         }
     }
+    // Its options holding a list of a type (`<list type="math">`), as the
+    // select's are.
+    let doc = load(
+        r#"<select name="s"><option><list type="math">1 2 3</list></option></select><group name="gs" extend="$s"/><p name="p">$gs</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    // A select of several is a collection: no group (REFERENCES-2.2).
+    let doc = load(
+        r#"<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><group extend="$s"/>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .collect();
+    assert_eq!(codes, ["doenet-e0065"], "{:?}", doc.diagnostics());
 }
 
 /// A select of several named bare through a group made from a pick, or
@@ -577,4 +595,94 @@ fn a_repeat_made_from_a_select_of_one_options_repeat_is_an_error() {
     .unwrap();
     assert_eq!(codes_of(&doc).len(), 1, "{:?}", doc.diagnostics());
     assert_eq!(text(&doc, "p"), "");
+}
+
+/// A group holding one reference to a collection, or to a group holding
+/// one, is that collection in a branch interface: compared by its items
+/// beside a list, and read whole through the shown case (ADR 0143,
+/// decision 2, #3840).
+#[test]
+fn a_group_of_a_reference_to_a_list_is_compared_by_its_items() {
+    let doc = load(
+        r#"<list name="ml" type="math">1 2</list><conditionalContent name="cc"><case condition="true"><group name="x">$ml</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p>"#,
+    )
+    .unwrap();
+    assert!(codes_of(&doc).is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "1, 2");
+    let doc = load(
+        r#"<list name="ml" type="math">1 2</list><group name="g">$ml</group><group name="g2">$g</group><conditionalContent name="cc"><case condition="true"><group name="x">$g2</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p>"#,
+    )
+    .unwrap();
+    assert!(codes_of(&doc).is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "1, 2");
+    // One of texts beside a list of maths is still the type error.
+    let doc = load(
+        r#"<list name="tl" type="text">a b</list><conditionalContent name="cc"><case condition="true"><group name="x">$tl</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["doenet-e0094"]);
+}
+
+/// A `<selectFromSequence>` of several picks is a collection of the type
+/// its `type` lists, compared by its items with a repeat of one name: its
+/// count is read in every case, and a property only it has is an error in
+/// the case without it (ADR 0143, decision 2, #3840).
+#[test]
+fn a_select_from_sequence_of_several_picks_is_a_collection_in_a_branch_interface() {
+    let src = |p: &str| {
+        format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2 3" valueName="v"><number>$v</number></repeat></case><else><selectFromSequence name="x" from="3" to="4" numToSelect="2"/></else></conditionalContent><p name="p">{p}</p>"#
+        )
+    };
+    let mut doc = load(&src("$cc.x.numItems")).unwrap();
+    assert!(codes_of(&doc).is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "2");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "3");
+    let doc = load(&src("$cc.x.displayDigits")).unwrap();
+    assert_eq!(codes_of(&doc), ["doenet-e0093"]);
+}
+
+/// A boolean in a selection's parameter is a type mix, warned at it, and
+/// the parameter it leaves unanalysable is the error at the attribute:
+/// both, as the current core gives (VALUES-1.4, #3075).
+#[test]
+fn a_boolean_in_a_parameter_is_warned_beside_its_error() {
+    let doc = load(
+        r#"<setup><boolean name="b">true</boolean></setup><p name="p"><selectFromSequence from="0" to="$b + 2"/></p>"#,
+    )
+    .unwrap();
+    let marked: Vec<_> = codes_of(&doc)
+        .into_iter()
+        .zip(doc.diagnostics().iter().map(|d| d.attribute.clone()))
+        .collect();
+    assert_eq!(
+        marked,
+        [
+            ("doenet-w0203", None),
+            ("doenet-e0074", Some("to".to_string()))
+        ],
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// A copy of a select that writes a count of its own picks as many, and
+/// one that writes none picks as many as its referent: a copy picking one
+/// of a select of several is a math (REFERENCES-2.2, #3893).
+#[test]
+fn a_copy_of_a_select_picks_as_many_as_it_writes_or_its_referent() {
+    let doc = load(
+        r#"<select name="s" numToSelect="2"><option><math>1</math></option><option><math>1</math></option><option><math>1</math></option></select><select name="t" copy="$s" numToSelect="1"/><math name="m" extend="$t"/><p name="p">$t</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "m"), "1");
+    assert_eq!(text(&doc, "p"), "1");
+    let doc = load(
+        r#"<select name="s"><option><math>1</math></option><option><math>1</math></option></select><select name="t" copy="$s" numToSelect="2"/><select name="u" copy="$t"/><p name="p">$u</p>"#,
+    )
+    .unwrap();
+    // Two picks, joined with no separator in this text.
+    assert_eq!(text(&doc, "p"), "11");
 }

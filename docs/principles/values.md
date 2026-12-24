@@ -2697,8 +2697,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "<bogusB/>"'
             - 'after the load: no error at "<bogusC/>"'
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"e\"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\"'
             - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"b\"'
 ```
 

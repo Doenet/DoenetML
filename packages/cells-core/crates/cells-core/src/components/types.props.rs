@@ -726,6 +726,7 @@ impl ComponentType {
                 ("circular", Is(Boolean)),
             ],
             DisplayDoenetML => &[("value", Is(Text))],
+            ComponentSize => &[("value", Is(Number)), ("isAbsolute", Is(Boolean))],
             Lorem => &[
                 ("minSentencesPerParagraph", Is(Number)),
                 ("maxSentencesPerParagraph", Is(Number)),
@@ -972,7 +973,7 @@ impl ComponentType {
                 ("value", Is(Math)),
             ],
             MathValue => &[("value", Is(Math))],
-            OverValueMathList | OverValueNumberList | OverValuePointList => &[("value", Is(Math))],
+            OverValueMathList | OverValueNumberList | OverValuePointList | OverValueVectorList => &[("value", Is(Math))],
             OverValueTextList => &[("written", Is(Text))],
             OverValueBooleanList => &[("written", Is(Text)), ("trueWord", Is(Text))],
 

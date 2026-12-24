@@ -42,6 +42,8 @@ pub(crate) mod structural_sequence;
 pub(crate) mod typed_sequence;
 pub mod when;
 // markup-text group
+/// `<componentSize>`: a size written as text (CORE-REQUESTS row 212).
+pub(crate) mod component_size;
 /// `<displayDoenetML>`: DoenetML shown as text (ADR 0119).
 pub(crate) mod display_doenetml;
 // structure-pages group
@@ -797,6 +799,14 @@ pub(crate) mod evaluate {
             // is): accepted and read back (#2866).
             createVectors: On,
             createIntervals: On,
+            // Read where it is compared (ADR 0041, decision 7), as a
+            // `<math>`'s: its entries match in any order.
+            unordered: Flag(false),
+            // How the text of its `input` is read, as a `<math>`'s (ADR
+            // 0083, 0104), as the current core's.
+            splitSymbols: Bool(true),
+            functionSymbols: Text,
+            parseScientificNotation: Bool(false),
         }
         planner: Plan(plan),
     }
@@ -817,6 +827,15 @@ pub(crate) mod evaluate {
             tuple: false,
             blank: false,
         };
+        // Its text read as a `<math>`'s, by its `splitSymbols`,
+        // `functionSymbols` and `parseScientificNotation`, as the current
+        // core's; its `format` not (#2866).
+        let read = crate::components::operators::over_math::reading(ctx, &[])
+            .map(|mut opts| {
+                opts.latex = false;
+                opts
+            })
+            .filter(|opts| !opts.is_default());
         // A list whose items are no values a function takes, given whole:
         // a blank, with a warning at it (#4581).
         let mut pieces = pieces;
@@ -934,7 +953,13 @@ pub(crate) mod evaluate {
                     ListEntry::Ref(_) | ListEntry::Math(_) => count.fixed = false,
                     ListEntry::Text(..) => {}
                 }
-                if let Some(id) = ctx.entry_math(&entry) {
+                let id = match (&entry, &read) {
+                    (ListEntry::Text(_, text), Some(opts)) => {
+                        Some(ctx.text_math_as(text, opts.clone()))
+                    }
+                    _ => ctx.entry_math(&entry),
+                };
+                if let Some(id) = id {
                     out.push(Source::sym_expr(id, Post::None).into());
                 }
             }
@@ -1400,8 +1425,43 @@ pub(crate) mod clamp_number {
             createVectors: On,
             createIntervals: On,
         }
+        refuses: impossible,
         children: Value,
         planner: Props,
+    }
+
+    /// The error of a `<clampNumber>` whose bounds, as the DoenetML shows
+    /// them, are the wrong way round (clampNumber.impossible): each
+    /// written as a number, or not written, its default (0 and 1). Bounds
+    /// read from elsewhere, or an extend's, are its props' to decide.
+    pub(super) fn impossible(
+        d: &crate::dast::Dast,
+        node: crate::dast::NodeId,
+    ) -> Option<crate::error::Error> {
+        if ["extend", "copy"]
+            .iter()
+            .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return None;
+        }
+        let bound = |name: &str, default: f64| match d.attr_peek(node, name) {
+            None => Some(default),
+            Some(a) => {
+                let mut text = String::new();
+                for &n in d.attr_children(a) {
+                    if d.kind(n) != crate::dast::NodeKind::Text {
+                        return None;
+                    }
+                    text.push_str(d.str(n));
+                }
+                text.trim().parse::<f64>().ok().filter(|v| v.is_finite())
+            }
+        };
+        let (lower, upper) = (bound("lowerValue", 0.0)?, bound("upperValue", 1.0)?);
+        (lower > upper).then(|| crate::error::Error::ClampEmptyRange {
+            lower: crate::program::texts::js_number_text(lower),
+            upper: crate::program::texts::js_number_text(upper),
+        })
     }
 }
 

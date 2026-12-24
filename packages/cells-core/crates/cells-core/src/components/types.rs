@@ -519,6 +519,7 @@ impl ComponentType {
             OverValueTextList => Presents(TextList),
             OverValueBooleanList => Presents(BooleanList),
             OverValuePointList => Presents(PointList),
+            OverValueVectorList => Presents(VectorList),
             PolylineOverIterations => Presents(Polyline),
             PolygonOverIterations => Presents(Polygon),
             PointListOverIterations => Presents(PointList),
@@ -651,6 +652,7 @@ impl ComponentType {
             | Lorem => TypeDecl::Named(Typing::of(Content)),
             // markup-text group: a value of text (ADR 0119).
             DisplayDoenetML => value(&[Text]),
+            ComponentSize => value(&[Number]),
 
             // parsons group
             // A Parsons problem is read through its props, an object (D46);

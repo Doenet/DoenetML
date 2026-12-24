@@ -180,3 +180,43 @@ fn disabled_on_a_repeat_or_conditional_content_reaches_what_it_makes() {
     doc.request(&[r]);
     assert_eq!(text(&doc, "out"), "true true true true");
 }
+
+/// A reference to a hidden select, bare or by an extend, is hidden with
+/// it, and follows a `hide` that follows a value (INHERITANCE-2.4, #3897).
+#[test]
+fn a_reference_to_a_select_is_hidden_with_it() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<booleanInput name="h1"/><booleanInput name="h2" prefill="true"/>
+        <p><select name="c" hide="$h1"><option><text>a</text></option><option><text>b</text></option></select>, <select name="d" hide="$h2"><option><text>c</text></option><option><text>d</text></option></select></p>
+        <p name="r">$c, $d|<text extend="$c"/>|<text extend="$d"/></p>"#,
+    )
+    .unwrap();
+    let r = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("r").unwrap());
+    assert_eq!(r(&doc), "a, |a|");
+    common::set(&mut doc, "h1", "value", 1.0);
+    assert_eq!(r(&doc), ", ||");
+    common::set(&mut doc, "h2", "value", 0.0);
+    assert_eq!(r(&doc), ", c||c");
+    common::set(&mut doc, "h1", "value", 0.0);
+    assert_eq!(r(&doc), "a, c|a|c");
+}
+
+/// A reference into a select in `<setup>`, by an index or bare, loads:
+/// a select's `hide` that is a value from the start is read as that value,
+/// not by its slot, which has no cell there (#3897, a load crash).
+#[test]
+fn a_reference_into_a_select_in_setup_loads() {
+    for (src, want) in [
+        (
+            r#"<setup><select name="s" numToSelect="2"><option><text>a</text></option><option><text>b</text></option><option><text>c</text></option></select></setup><p name="p">$s[2]</p>"#,
+            "b",
+        ),
+        (
+            r#"<setup><select name="s"><option><text>a</text></option><option><text>b</text></option></select></setup><p name="p">$s[1] $s</p>"#,
+            "b b",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert_eq!(text(&doc, "p"), want, "{src}");
+    }
+}

@@ -252,6 +252,15 @@ impl<'a> Planning<'a> {
             {
                 self.error_past_fixed_end(t, p);
             }
+            // `$l[k]` that may be a component written with its own `hide`
+            // (#2982): that component, or an error where it can't be told.
+            let planned = match planned {
+                Ok(p) if written_here => match self.entry_component(t, p) {
+                    Some(named) => named,
+                    None => Ok(p),
+                },
+                other => other,
+            };
             let plan = match planned {
                 Ok(p) => RefChildPlan::Ref(p),
                 // A reference that cannot be planned is boxed where it
@@ -1008,6 +1017,15 @@ impl<'a> Planning<'a> {
             }
             ElemShape::ByType(extend) => match Self::planner(component_type) {
                 Planner::Props => {
+                    // Written attributes that can't work together refuse
+                    // the element, boxed (DIAGNOSTICS-1.2).
+                    let node = self.rd.own_row(t, e).node;
+                    if let Some(refuses) = component_type.def().refuses
+                        && node != NodeId::NONE
+                        && let Some(error) = refuses(self.rd.dast, node)
+                    {
+                        return Err(error);
+                    }
                     self.plan_attrs(t, e, extend)?;
                     // A repeat's `valueName` and `indexName` make hidden
                     // elements in its body, which its table cannot say.

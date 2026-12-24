@@ -1220,12 +1220,6 @@ expect:
     diagnostics:
         - { level: warning, marks: '$b' }
         - { level: error, marks: 'to="$b + 2"' }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the error marks the whole tag, not the attribute, and there is no warning at the boolean"
-        fails:
-            - 'after the load: no warning at "$b"'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
@@ -3815,15 +3809,6 @@ expect:
     shows: "[false] «a», «b»2 ⟦e0093⟧"
     diagnostics:
         - { level: error, marks: $cc.x.displayDigits, quotes: ["$cc.x.displayDigits", "<repeat>"], code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <repeat> and a <selectFromSequence> of one name are e0094, so $cc.x.numItems is an error box, and $cc.x.displayDigits is cells-unknown-prop, whose message doesn't quote the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.x.displayDigits"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x.numItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc.x.displayDigits"'
 ```
 
 ```yaml case
@@ -5270,12 +5255,6 @@ expectedFailures:
             - 'after step 1 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
             - 'after step 2 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
             - 'after step 2 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
-    cells:
-        ref: "#3847"
-        reason: "a repeat whose for is a collect is refused (cells-unsupported)"
-        fails:
-            - "after step 1 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
-            - "after step 2 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\" type=\\\"math\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
 ```
 
 ```yaml case
@@ -5338,9 +5317,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3840, #3894, #3015, #4672"
-        reason: "names in branches are compared by tag (e0094 for a group, a sort or a repeat beside a list), an index after the name is refused, a reference to a whole conditional is refused, and a sort or shuffle of a list property is refused"
+        reason: "names in branches are compared by tag where the item type is not known when outlining (e0094 for a group of a sort, of a one-option select, or of a math, and for a sort or a shuffle beside a list), an index after the name is refused, and an index after a repeat name is banned"
         fails:
-            - 'after the load: shows'
             - 'after step 1 (load): shows'
             - 'after step 2 (load): shows'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
@@ -5355,10 +5333,7 @@ expectedFailures:
             - 'after step 8 (load): shows'
             - 'after step 9 (load): shows'
             - 'after step 9 (load): unexpected error cells-banned at "$cc.x[1].y": not allowed: ''$cc.x.y'': an index after an interface name'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 1 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 2 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 3 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 7 (load): unexpected error doenet-e0094 at "$cc.x"'
@@ -6558,12 +6533,6 @@ expectedFailures:
             - 'after the load: no error at "$s.numItems"'
             - 'after the load: unexpected warning doenet-w0100 at "$s[1]"'
             - 'after the load: unexpected warning doenet-w0104 at "$s.numItems"'
-    cells:
-        ref: "#4547"
-        reason: "$s[1] of the number is the number itself, with no diagnostic"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s[1]"'
 ```
 
 ```yaml case
@@ -6702,13 +6671,6 @@ expectedFailures:
             - 'after step 1 (load): no error at "$a3[1]"'
             - 'after step 1 (load): unexpected warning doenet-w0100 at "$a2[1]"'
             - 'after step 1 (load): unexpected warning doenet-w0100 at "$a3[1]"'
-    cells:
-        ref: "#4547"
-        reason: "an index after the number is the number itself, with no diagnostic"
-        fails:
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$a2[1]"'
-            - 'after step 1 (load): no error at "$a3[1]"'
 ```
 
 ```yaml case
@@ -6792,7 +6754,6 @@ expectedFailures:
             - 'after the load: no error at "$h.x"'
             - 'after the load: unexpected error cells-unsupported at "$s"'
             - 'after the load: unexpected error cells-unknown-prop at "$h.x"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s2\"/>"'
 ```
 
 ```yaml case
@@ -6808,7 +6769,6 @@ expectedFailures:
         reason: "a copy of a <select> is refused (cells-banned), so its numItems and index are refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$s3.numItems"'
 ```
 
 ```yaml case
@@ -6836,14 +6796,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0095 at "<point name=\"P\" extend=\"$s2[1]\"/>"'
             - 'after step 1 (reload): no error at "$s2[1]"'
             - 'after step 1 (reload): unexpected error doenet-e0095 at "<point name=\"P\" extend=\"$s2[1]\"/>"'
-    cells:
-        ref: "#3893"
-        reason: "a copy of a <select> is refused (cells-banned), an error of its own beside the two at $s2[1]"
-        fails:
-            - 'after the load: no error at "$s2[1]'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" extend=\"$s2[1]\"/>"'
-            - 'after step 1 (reload): no error at "$s2[1]'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<point name=\"P\" extend=\"$s2[1]\"/>"'
 ```
 
 ```yaml case
@@ -6937,29 +6889,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s4[1]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s5[1]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s6[1]"'
-    cells:
-        ref: "#4547"
-        reason: "an index into one number or text gives it, with no diagnostic"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: no error at "$s1[1]"'
-            - 'after the load: no error at "$s2[1]"'
-            - 'after the load: no error at "$s3[1]"'
-            - 'after the load: no error at "$s4[1]"'
-            - 'after the load: no error at "$s5[1]"'
-            - 'after the load: no error at "$s6[1]"'
-            - 'after step 1 (typeMath): no error at "$s1[1]"'
-            - 'after step 1 (typeMath): no error at "$s2[1]"'
-            - 'after step 1 (typeMath): no error at "$s3[1]"'
-            - 'after step 1 (typeMath): no error at "$s4[1]"'
-            - 'after step 1 (typeMath): no error at "$s5[1]"'
-            - 'after step 1 (typeMath): no error at "$s6[1]"'
-            - 'after step 2 (typeMath): no error at "$s1[1]"'
-            - 'after step 2 (typeMath): no error at "$s2[1]"'
-            - 'after step 2 (typeMath): no error at "$s3[1]"'
-            - 'after step 2 (typeMath): no error at "$s4[1]"'
-            - 'after step 2 (typeMath): no error at "$s5[1]"'
-            - 'after step 2 (typeMath): no error at "$s6[1]"'
 ```
 
 ```yaml case
@@ -6984,15 +6913,6 @@ steps:
           shows: "1 1, 1 1 1 1 ⟦⟧"
           diagnostics:
               - { level: error, marks: '<math name="m" extend="$t"/>', code: doenet-e0064 }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "a copy of a select is refused (cells-banned), and a math made from it cells-boxed-referent"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (load): shows'
-            - 'after the load: unexpected error cells-banned at "<math name=\"m\" extend=\"$t\"/>"'
-            - 'after step 1 (load): no error at "<math name=\"m\" extend=\"$t\"/>'
 ```
 
 ```yaml case
@@ -7140,28 +7060,30 @@ expectedFailures:
             - 'after step 8 (load): no error at "$g[5]"'
     cells:
         ref: "#4584, #4728"
-        reason: "an index after a one-pick select gives the whole list, a blank, or an error (cells-uncopyable-type), a setup in an option counts as a component (cells-unsupported), and one after a conditional is cells-not-indexable"
+        reason: "an index after a one-pick select gives the whole list, a blank, or an error (cells-uncopyable-type, or e0095 where the options hold lists or a setup), and one after a conditional is e0095"
         fails:
-            - 'after the load: p shows'
+            - "after the load: p shows"
             - 'after the load: unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeatForSequence>'
             - 'after the load: unexpected error cells-uncopyable-type at "$s[3]": cannot copy a <repeatForSequence>'
-            - 'after step 1 (load): p shows'
-            - 'after step 2 (load): p shows'
-            - 'after step 3 (load): p shows'
+            - "after step 1 (load): p shows"
+            - "after step 2 (load): p shows"
+            - "after step 3 (load): p shows"
             - 'after step 3 (load): unexpected error cells-uncopyable-type at "$s[1]": cannot copy a <repeat>'
             - 'after step 3 (load): unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeat>'
-            - 'after step 4 (load): p shows'
-            - 'after step 4 (load): no error at "$s[4]"'
             - 'after step 5 (load): no error at "$s[3]" quoting ["$s[3]","<repeat>","2 iterations"]'
             - 'after step 5 (load): unexpected error cells-uncopyable-type at "$s[3]": cannot copy a <repeat>'
-            - 'after step 6 (load): p shows'
-            - "after step 6 (load): unexpected error cells-unsupported at \"$s[1]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - "after step 6 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 7 (load): p shows'
-            - "after step 7 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 8 (load): p shows'
-            - "after step 8 (load): unexpected error cells-not-indexable at \"$g[2]\": '$g' is"
-            - 'after step 9 (load): p shows'
+            - "after step 6 (load): p shows"
+            - "after step 7 (load): p shows"
+            - "after step 8 (load): p shows"
+            - "after step 9 (load): p shows"
+            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[2]"'
+            - 'after step 6 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 6 (load): unexpected error doenet-e0095 at "$s[2]"'
+            - 'after step 7 (load): unexpected error doenet-e0095 at "$s[2]"'
+            - 'after step 8 (load): unexpected error doenet-e0095 at "$g[2]"'
+            - 'after step 9 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 9 (load): unexpected error doenet-e0095 at "$s[2]"'
 ```
 
 ---

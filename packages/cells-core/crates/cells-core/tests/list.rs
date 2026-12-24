@@ -379,3 +379,45 @@ fn a_list_of_points_keeps_each_entry_s_own_dimension() {
     doc.act(uv, "updateValue", &[]);
     assert_eq!(common::text(&doc, "e"), "(1, 2, 3), (4, 5, 6)");
 }
+
+#[test]
+fn a_list_of_vectors_keeps_each_entry_s_own_dimension() {
+    // #2989, ADR 0137 amended: a list of vectors written with an entry of
+    // other than two coordinates is a list over a value of its own pieces.
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<p name="v"><list type="vector">(1,2) (3,4,5)</list> | <list name="vl" type="vector">(1,2) 2</list> | <list type="vector">(1,2) (3,4)</list></p>
+        <updateValue name="u" target="$vl" newValue="(1,2)"/>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        common::text(&doc, "v"),
+        "(1, 2), (3, 4, 5) | (1, 2), 2 | (1, 2), (3, 4)"
+    );
+    let u = doc.resolve_path("u").unwrap();
+    doc.act(u, "updateValue", &[]);
+    assert_eq!(
+        common::text(&doc, "v"),
+        "(1, 2), (3, 4, 5) | (1, 2) | (1, 2), (3, 4)"
+    );
+}
+
+#[test]
+fn a_write_that_would_change_an_entry_s_dimension_is_an_error_at_load() {
+    // ACTIONS-1.3, #2989: an entry of a list written as its own pieces has
+    // the dimension its piece writes; a newValue of another is an error at
+    // load, one of the same is none.
+    let doc = cells_core::testing::test_utils::load(
+        r#"<list name="vl" type="vector">(1,2) (3,4,5)</list><list name="pl" type="point">(1,2) (3,4,5)</list>
+        <updateValue name="u1" target="$vl[1].displacement" newValue="(5,6,7)"/>
+        <updateValue name="u2" target="$vl[2].displacement" newValue="(5,6)"/>
+        <updateValue name="u3" target="$pl[1].coords" newValue="(5,6,7)"/>
+        <updateValue name="u4" target="$vl[1].displacement" newValue="(5,6)"/>"#,
+    )
+    .unwrap();
+    let never: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-action-never-acts")
+        .collect();
+    assert_eq!(never.len(), 3, "{:?}", doc.diagnostics());
+}

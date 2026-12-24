@@ -117,16 +117,6 @@ steps:
           expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" },
       }
     - { do: reload, expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare $s in for is cells-no-default-prop: an error box in place of the iterations"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 4 (reload): shows'
 ```
 
 ```yaml case
@@ -164,14 +154,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "an item that holds several components read whole ($d) is cells-unsupported: an error box"
+        reason: "the item read through an iteration of the repeat ($r[2].d) is not the iteration it stands for, but a blank (NaN)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "$d"'
             - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$d"'
             - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$d"'
 ```
 
 ```yaml case
@@ -314,12 +301,6 @@ expect: { shows: "0.25, 3" }
 name: the entries of a math sequence typed number are numbers
 doenetML: <setup><sequence name="sm" type="math" from="1/4" to="2"/></setup><p><repeat for="$sm" type="number" valueName="v">$v</repeat></p>
 expect: { shows: "0.25, 1.25" }
-expectedFailures:
-    cells:
-        ref: "#3826"
-        reason: "a repeat over a sequence of maths iterates 0, 1 (each position less one), not the sequence's terms, with or without type"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -359,16 +340,13 @@ expect:
           }
 expectedFailures:
     cells:
-        ref: "#3825"
-        reason: "a collect without componentType is an error (cells-bad-collect), and a for that is a collect is cells-unsupported"
+        ref: "#3872, #3826"
+        reason: "a collect without componentType is an error with its box (cells-bad-collect), as DIAGNOSTICS has it, where the case expects the JavaScript core's warning (w0252, #3872); and over a for in error the written type doesn't type the item, so there is no w0203 at $v (#3826)"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<collect name=\"c\" from=\"$g\"/>"'
             - 'after the load: no warning at "$v"'
-            - 'after the load: no error at "<sort>$v <text>hi</text></sort>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect name=\"c\" from=\"$g\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\" type=\"boolean\"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\" type=\"math\"'
 ```
 
 ### repeat.for-error: a `for` in error makes no iterations

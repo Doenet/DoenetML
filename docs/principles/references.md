@@ -3004,7 +3004,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: unexpected error cells-unsupported at "<list name=\"le\" extend=\"$cc.r\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect name=\"rc\" extend=\"$c\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$rse.numItems"'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
@@ -3506,11 +3505,6 @@ expectedFailures:
         reason: "the flat document shows the missing <number> as NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<number extend=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -4082,13 +4076,6 @@ expectedFailures:
         reason: "the flat document shows a missing number as NaN"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#3075"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<number extend=\"$a\"/>"'
-            - 'after the load: no info at "<number extend=\"$b\"/>"'
-            - 'after the load: no info at "<number extend=\"$c\"/>"'
 ```
 
 ```yaml case
@@ -4098,13 +4085,6 @@ doenetML: |
     <setup><text name="t" isLatex>\frac{1}{2}</text><math name="m">1/4</math></setup>
     <p name="p"><number extend="$t"/></p><p name="q"><number extend="$m.latex"/></p>
 expect: { showsOf: [{ name: p, shows: "0.5" }, { name: q, shows: "0.25" }] }
-expectedFailures:
-    cells:
-        ref: "#4336"
-        reason: "a number made from a text ignores its isLatex, and is a blank"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -4293,26 +4273,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#4594, #3893, #3894, #4730"
-        reason: "a group in error in a case not shown is drawn as an error box; a group made from a select of several is refused (cells-banned) and one from a name in a pick (cells-unsupported), messages that do not quote the group; the error for `$outer[1].r` quotes `$outer.r`; no unique-variants info at a select whose numToSelect is a reference"
+        reason: "a group in error in a case not shown is drawn as an error box; a group made from a name in a pick is cells-uncopyable-type, a message that does not quote the group; the error for `$outer[1].r` quotes `$outer.r`; no unique-variants info at a select whose numToSelect is a reference"
         fails:
             - 'after the load: q shows'
-            - 'after the load: no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
-            - 'after the load: no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
             - 'after the load: no error at "<group extend=\"$s[1].r\"/>" quoting ["$s[1].r","<group>"]'
-            - 'after the load: unexpected error cells-banned at "<group copy=\"$r3\"/>"'
-            - 'after the load: unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
             - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s[1].r\"/>"'
-            - 'after step 1 (setBoolean): no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
-            - 'after step 1 (setBoolean): no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
             - 'after step 1 (setBoolean): no error at "<group extend=\"$s[1].r\"/>" quoting ["$s[1].r","<group>"]'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<group copy=\"$r3\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$s[1].r\"/>"'
-            - 'after step 2 (reload): no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
-            - 'after step 2 (reload): no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
             - 'after step 2 (reload): no error at "<group extend=\"$s[1].r\"/>" quoting ["$s[1].r","<group>"]'
-            - 'after step 2 (reload): unexpected error cells-banned at "<group copy=\"$r3\"/>"'
-            - 'after step 2 (reload): unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
             - 'after step 2 (reload): unexpected error cells-uncopyable-type at "<group extend=\"$s[1].r\"/>"'
 ```
 

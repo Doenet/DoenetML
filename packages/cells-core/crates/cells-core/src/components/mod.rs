@@ -32,6 +32,7 @@ pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
+pub(crate) use shape::entry_item_type;
 pub use shape::{ListShape, Live};
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
@@ -448,6 +449,8 @@ component_types! {
     OverValueBooleanList => values::over_text::boolean_list::DEFINITION,
     /// A `<pointList>` over a math value (ADR 0063).
     OverValuePointList => values::over_value::point_list::DEFINITION,
+    /// A `<vectorList>` over a math value (ADR 0063, ADR 0137 amended).
+    OverValueVectorList => values::over_value::vector_list::DEFINITION,
     /// `<summaryStatistics>`: statistics of the finite values of its
     /// operands.
     SummaryStatistics => operators::summary_statistics::DEFINITION,
@@ -547,6 +550,8 @@ component_types! {
     Lorem => structure::lorem::LOREM,
     /// `<displayDoenetML>`: DoenetML shown as text (ADR 0119).
     DisplayDoenetML => values::display_doenetml::DEFINITION,
+    /// `<componentSize>`: a size written as text (CORE-REQUESTS row 212).
+    ComponentSize => values::component_size::DEFINITION,
     // parsons group
     /// `<parsons>`: blocks a student arranges into a solution column.
     Parsons => inputs::parsons::DEFINITION,
@@ -1751,6 +1756,15 @@ impl ComponentType {
                 .any(|owner| owner.inner().iter().any(|i| i.ty == self))
     }
 
+    /// Whether its value is a set of real numbers, which has no entries:
+    /// an index into it names nothing (NAMES-1.3, #4547).
+    pub fn holds_a_set(self) -> bool {
+        matches!(
+            self,
+            ComponentType::SubsetOfReals | ComponentType::SubsetOfRealsInput
+        )
+    }
+
     /// Whether it draws in a style's colors (INHERITANCE-1.5): a graphical
     /// object, or a button. Its default style is 1, and style 0, the
     /// page's text, which draws no graphics, is read on it as not written.
@@ -2786,7 +2800,10 @@ mod tests {
         // `argument_not_a_value`, `names_nothing`: a reference given to a
         // function that names what is no value it takes is a blank with a
         // warning (#4581).
-        const PLAN_CTX_METHODS: usize = 188;
+        // `text_math_as`: an `<evaluate>`'s input text read with its
+        // `splitSymbols`, `functionSymbols` and `parseScientificNotation`
+        // (#2866).
+        const PLAN_CTX_METHODS: usize = 189;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -5153,19 +5153,20 @@ fn a_generated_entrys_hide_and_an_entrys_value_index() {
         r#"<list name="h">1 2 3</list><list name="l"><math>0</math> $h <math>9</math></list>|$l[1]|$l[2]|$l[3]|$l[4]|$l[5]"#,
     );
     assert!(shown.ends_with("|0|1|2|3|9"), "{shown}");
-    // One that may be a component written with its own `hide`, after a
-    // reference or by an index only the run knows, is refused: its entry
-    // isn't known at load, nor so whether it is hidden.
-    for doenet in [
-        r#"<list name="h">1 2 3</list><list name="l"><math>0</math> $h <math hide>9</math></list>|$l[5]"#,
+    // An index counted to a component written with its own `hide` names
+    // it, hidden while it is, after a reference whose entries are fixed
+    // too (#2982); one only the run knows is refused.
+    let (shown, codes) = text(
+        r#"<list name="h" hide>1 2 3</list><list name="l"><math>0</math> $h <math hide>9</math></list>|$l[2]|$l[4]|$l[5]|"#,
+    );
+    assert!(
+        shown.ends_with("|1|3||") && codes.is_empty(),
+        "{shown} {codes:?}"
+    );
+    let (_, codes) = text(
         r#"<numberInput name="n" value="2"/><list name="l"><math>0</math> <math hide>9</math></list>|$l[$n]"#,
-    ] {
-        let (_, codes) = text(doenet);
-        assert!(
-            codes.iter().any(|c| c == "cells-unsupported"),
-            "{doenet}: {codes:?}"
-        );
-    }
+    );
+    assert!(codes.iter().any(|c| c == "cells-unsupported"), "{codes:?}");
     let (shown, codes) =
         text(r#"<mathList name="ml"><math hide>2</math> 3</mathList>|$ml[1].hide"#);
     assert!(
@@ -5923,4 +5924,83 @@ fn a_text_reads_a_collect_of_texts_and_a_paragraph_a_texts_words() {
         .map(|d| d.code)
         .collect();
     assert!(found.is_empty(), "{found:?}");
+}
+
+/// A reference to an iteration that holds several components (`$s[2]`)
+/// shows them, as a group extending it does (#4586), and so does a
+/// repeat's item that stands for one (`$d` over a repeat, #3825). One past
+/// the iterations the DoenetML fixes is still an error, not a blank.
+#[test]
+fn a_reference_to_an_iteration_of_several_shows_its_components() {
+    let shown = |src: &str| {
+        let doc = load(src).unwrap();
+        let codes: Vec<&str> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code.starts_with("cells-"))
+            .map(|d| d.code)
+            .collect();
+        (doc.rendered_text(doc.resolve_path("p").unwrap()), codes)
+    };
+    let (text, codes) = shown(
+        r#"<setup><repeat name="s" for="1 2" valueName="k"><math>$k</math><text>z</text></repeat></setup><p name="p">[$s[2]] [$s[1]]</p>"#,
+    );
+    assert_eq!((text.as_str(), codes.len()), ("[2z] [1z]", 0), "{codes:?}");
+    let (text, codes) = shown(
+        r#"<setup><repeat name="s" for="1 2" valueName="k"><math name="P">$k</math><text>z</text></repeat></setup><p name="p"><repeat for="$s" valueName="d">[$d / $d.P]</repeat></p>"#,
+    );
+    assert_eq!(
+        (text.as_str(), codes.len()),
+        ("[1z / 1], [2z / 2]", 0),
+        "{codes:?}"
+    );
+    let (_, codes) = shown(
+        r#"<setup><repeat name="s" for="1 2" valueName="k"><math>$k</math><text>z</text></repeat></setup><p name="p">[$s[3]]</p>"#,
+    );
+    assert!(!codes.is_empty(), "past the end is loud");
+}
+
+#[test]
+fn a_text_entry_the_doenetml_fixes_holding_a_comma_is_an_info_at_its_list() {
+    // #4653: one `doenet-i0065` at the outermost list for each entry it
+    // fixes that holds a comma; none in a setup, in a list written
+    // `asList="false"`, or for text a list of maths converts.
+    let doc = load(
+        r#"<p><list type="text">f(a, b) g hello</list></p>
+        <p><list type="text"><text>red, green</text> blue <text>red, green</text></list></p>
+        <p><sort><text>b, c</text><text>a</text></sort></p>
+        <p><list><list type="text"><text>e, f</text></list> g</list></p>
+        <setup><list name="l" type="text"><text>a, b</text></list></setup>
+        <p><list asList="false"><text>q, r</text></list></p>
+        <p><list type="math"><text>1, 2</text></list></p>"#,
+    )
+    .unwrap();
+    let mut found: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0065")
+        .map(|d| d.message.split('`').nth(1).unwrap_or("").to_string())
+        .collect();
+    found.sort();
+    assert_eq!(found, ["b, c", "e, f", "f(a, b)", "red, green"]);
+}
+
+/// A repeat whose `for` names a component in error (a collect with no
+/// componentType) makes no iterations: the error is the collect's alone,
+/// reported once at its cause (DIAGNOSTICS-2.5), not refused again at the
+/// repeat (#3825).
+#[test]
+fn a_repeat_over_a_component_in_error_makes_no_iterations() {
+    let doc = load(
+        r#"<group name="g"><boolean>true</boolean></group><collect name="c" from="$g"/><p name="p">[<repeat for="$c" type="boolean" valueName="v"><number>$v+1</number></repeat>]</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(codes, ["cells-bad-collect"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "[]");
 }

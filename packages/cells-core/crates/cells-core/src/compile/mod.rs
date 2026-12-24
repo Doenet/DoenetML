@@ -531,13 +531,28 @@ fn plan_and_check<T>(
                 errors.extend(warnings);
                 return Ok((plans, checked));
             }
-            Err(f) => restart(
-                &mut boxed,
-                &mut cycle_boxed,
-                &mut naming_nothing,
-                errors,
-                vec![f],
-            )?,
+            Err(f) => {
+                // A warning at a reference written in the attribute the
+                // error marks says why it fails (a boolean in a selection's
+                // `to`, VALUES-1.4): kept, as the element boxed next plans
+                // that attribute no more.
+                if let Error::AtAttr { attr, .. } = &f.error
+                    && let Some(n) = f.node
+                    && let Some(a) = dast.attr(n, attr)
+                {
+                    let inside = dast.attr_children(a);
+                    errors.extend(warnings.into_iter().filter(|d| {
+                        d.kind == Kind::Warning && d.node.is_some_and(|w| inside.contains(&w))
+                    }));
+                }
+                restart(
+                    &mut boxed,
+                    &mut cycle_boxed,
+                    &mut naming_nothing,
+                    errors,
+                    vec![f],
+                )?
+            }
         }
     }
 }
@@ -844,7 +859,7 @@ pub(crate) fn unread_derived(def: &crate::components::PropDef) -> bool {
 }
 
 /// A read name that reads every value's `text` written by
-/// [`SymKind::MathText`](crate::program::SymKind::MathText) (a math's, a
+/// [`SymKind::MathText`] (a math's, a
 /// number's), not a container's planned one nor notation's: what a
 /// `<text>` of a value shows (#3582).
 const SHOWN_TEXT: &str = "text:shown";
@@ -1072,15 +1087,23 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
                 "center" | "centerX1" | "centerX2" => &["cx", "cy"],
                 // A spreadsheet's evaluated cell reads its grid's texts,
                 // joined by row and by place (#2970).
-                p if p.len() > 9 && p[..9].eq_ignore_ascii_case("evaluated") => &[
-                    "evaluated",
-                    "evaluatedNumber",
-                    "packedTexts",
-                    "sheetTexts",
-                    "sheetRow",
-                ],
+                p if p.len() > 9
+                    && p.get(..9)
+                        .is_some_and(|h| h.eq_ignore_ascii_case("evaluated")) =>
+                {
+                    &[
+                        "evaluated",
+                        "evaluatedNumber",
+                        "packedTexts",
+                        "sheetTexts",
+                        "sheetRow",
+                    ]
+                }
                 // A spreadsheet's cell read as a point (#2970).
-                p if p.len() > 8 && p[..8].eq_ignore_ascii_case("pointsIn") => {
+                p if p.len() > 8
+                    && p.get(..8)
+                        .is_some_and(|h| h.eq_ignore_ascii_case("pointsIn")) =>
+                {
                     &["pointX", "pointY"]
                 }
                 _ => &[],

@@ -146,12 +146,10 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0065 at "<line name=\"r\" extend=\"$a.currentResponses.l\"/>"'
     cells:
         ref: "#4166"
-        reason: "a bare reference to a line in a when has no default prop, so the answer is an error box and its field names nothing"
+        reason: "the answer records no response for a line it compares (a response holds a value), so currentResponses.l names nothing"
         fails:
             - "after the load: shows"
             - "after the load: renders r: it is not drawn"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>$l = $m</when>'
-            - 'after the load: unexpected error cells-no-default-prop at "<when>$l = $m</when>"'
             - 'after the load: unexpected error doenet-e0101 at "<line name=\"r\" extend=\"$a.currentResponses.l\"/>"'
 ```
 

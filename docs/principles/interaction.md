@@ -456,18 +456,6 @@ steps:
           shows: "[later] [mine] mine"
           references:
               - { ref: $b, value: mine }
-expectedFailures:
-    cells:
-        ref: "#3649"
-        reason: "a text input's prefill can't be a reference: an error, and no input"
-        fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error doenet-e0090 at "prefill=\"$a\""'
-            - "after step 1 (typeText): shows"
-            - "after step 1 (typeText): $b is"
-            - "after step 1 (typeText): $b.valueChanged is"
-            - "after step 2 (typeText): Error"
 ```
 
 ```yaml case
@@ -520,17 +508,6 @@ steps:
           shows: "[true] [false] false"
           references:
               - { ref: $b, value: false }
-expectedFailures:
-    cells:
-        ref: "#3649"
-        reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a, after a reload too"
-        fails:
-            - "after step 2 (setBoolean): shows"
-            - "after step 4 (setBoolean): shows"
-            - "after step 4 (setBoolean): $b is"
-            - "after step 5 (reload): shows"
-            - "after step 7 (setBoolean): shows"
-            - "after step 7 (setBoolean): $b is"
 ```
 
 ```yaml case
@@ -607,12 +584,10 @@ expectedFailures:
             - "after step 2 (typeText): $b is"
     cells:
         ref: "#3649"
-        reason: "a text input's prefill can't be a reference: errors, and no inputs"
+        reason: "the case runner's cells adapter doesn't send an entry equal to the value (doenetml-worker/src/cells/headless.ts, a harness diff sent to the orchestrator), so b follows a to y"
         fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error doenet-e0090 at "prefill=\"$a\""'
-            - "after step 1 (typeText): Error"
+            - "after step 2 (typeText): shows"
+            - "after step 2 (typeText): $b is"
 ```
 
 ```yaml case
@@ -657,21 +632,6 @@ steps:
               - { ref: $b, value: 3 }
               - { ref: $t, value: bye }
               - { ref: $d, value: false }
-expectedFailures:
-    cells:
-        ref: "#3649"
-        reason: "a text input's prefill can't be a reference; a math input's can't name another input (#3602): errors, and no inputs"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error doenet-e0090 at "prefill=\"$s\""'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeText): shows"
-            - "after step 3 (setBoolean): shows"
-            - "after step 4 (reload): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeText): shows"
-            - "after step 7 (setBoolean): shows"
-            - "after step 7 (setBoolean): $t is"
 ```
 
 ```yaml case
@@ -3479,7 +3439,6 @@ expectedFailures:
         ref: "#4706"
         reason: "an empty list beside one value in brackets keeps the brackets, and neither input takes an entry"
         fails:
-            - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
 ```
@@ -3505,7 +3464,6 @@ expectedFailures:
         ref: "#4706"
         reason: "an empty list beside one value in brackets keeps the brackets, and no input takes an entry"
         fails:
-            - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"

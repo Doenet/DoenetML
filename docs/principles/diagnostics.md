@@ -2105,9 +2105,6 @@ expectedFailures:
             - 'after step 1 (load): p shows'
             - 'after step 1 (load): unexpected error cells-unsupported at "$cc.x": unsupported: a <collect> in a branch interface (''x'')'
             - 'after step 2 (load): p shows'
-            - 'after step 4 (load): unexpected error cells-unsupported at "<repeat name=\"x\" for=\"$q\" valueName=\"v\" type=\"math\">$v</repeat>": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>'' allIteratesWithInitial or iterates'
-            - 'after step 7 (load): unexpected error cells-unsupported at "<repeat name=\"x\" for=\"$q\" valueName=\"v\">$v</repeat>": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>'' allIteratesWithInitial or iterates'
-            - 'after step 10 (load): unexpected error cells-unsupported at "<repeat name=\"x\" for=\"$q\" valueName=\"v\">$v</repeat>": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>'' allIteratesWithInitial or iterates'
             - 'after step 11 (load): p shows'
             - 'after step 11 (load): unexpected error cells-not-indexable at "$q[1]": ''$q'' is'
             - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
@@ -2153,8 +2150,8 @@ expect:
         - { level: error, marks: 'for="$tl"', code: doenet-e0081 }
 expectedFailures:
     cells:
-        ref: "#3826, #3840"
-        reason: "a written type on a repeat converts each item, so for over texts typed math is not e0081 (repeat.type); the repeat and the list are compared by tag (e0094)"
+        ref: "#4787, #3840"
+        reason: "a written type on a repeat converts each item (repeat.type, REPEATS-2.1), so for over texts typed math is not e0081: the spec conflict of #4787; the repeat and the list are compared by tag (e0094)"
         fails:
             - 'after the load: no error at "for=\"$tl\""'
             - 'after the load: unexpected error doenet-e0094 at "$cc.x"'

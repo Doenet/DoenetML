@@ -264,4 +264,13 @@ spec! {
             "ln.slope" = 2,
         }
     }
+
+    // `true` and `false` are 1 and 0 only where booleans are counted
+    // (`convertBoolean`, VALUES-1.4); else a number reads them as a math
+    // does, NaN (VALUES-2.8), as the current core's.
+    case "a true or false written in it is a number only with convertBoolean" {
+        doenet r#"<number name="a">true</number><number name="b">FALSE</number><integer name="i">true</integer>
+                  <number name="c" convertBoolean>true</number><number name="d" convertBoolean>False</number>"#;
+        expect { "a.value" = f64::NAN, "b.value" = f64::NAN, "i.value" = f64::NAN, "c.value" = 1, "d.value" = 0 }
+    }
 }
