@@ -488,6 +488,8 @@ impl<'a> Planning<'a> {
             self.plan_considered(t, e, &considered, &responses)?;
             let mut compare = self.compare_attrs(&[el])?;
             compare.unordered |= self.content_unordered(t, scope, &text_nodes);
+            let sets = self.content_is_set(&text_nodes);
+            self.warn_exact_unneeded(&compare, sets);
             let eq = compare.content_equals();
             let one_input = made_input || inputs.len() == 1;
             let props = self.answer_props(
@@ -2632,11 +2634,12 @@ impl<'a> Planning<'a> {
         } else {
             content
         };
-        // One holding an input and nothing to check earns nothing (#2928).
+        // One holding an input and nothing to check earns nothing (#2928);
+        // so does a hand-graded one with nothing to check (ADR 0098, #3716).
         let credit = if awards.is_empty()
             && boolean_child.is_none()
             && content.is_empty()
-            && !inputs.is_empty()
+            && (!inputs.is_empty() || self.rd.hand_graded(el)?)
         {
             Source::constant(0.0)
         } else if awards.is_empty() {
@@ -2901,6 +2904,24 @@ impl<'a> Planning<'a> {
                     // response only where outlining made one (a choice
                     // input's too, #3879).
                     let Some((key, input_type)) = self.rd.for_answer_input(&self.ar, t, p) else {
+                        // An input read through its `immediateValue` is one
+                        // the award reads, for its own credit (#4453).
+                        let r = &self.ar.refs[p.index()];
+                        if r.prop.is_some_and(|q| q.is("immediateValue"))
+                            && let Some((rt, x)) = self.rd.static_target(&self.ar, t, p)
+                            && rt == t
+                            && self
+                                .rd
+                                .referent_row(rt, x)
+                                .component_type
+                                .response()
+                                .is_some()
+                        {
+                            let key = (r.hops, x);
+                            if !reads.contains(&key) {
+                                reads.push(key);
+                            }
+                        }
                         continue;
                     };
                     if !reads.contains(&key) {
@@ -2985,6 +3006,8 @@ impl<'a> Planning<'a> {
                 let correct = wiring.hidden(Source::sym_expr(id, Post::None));
                 let mut compare = compare;
                 compare.unordered |= self.content_unordered(t, form.e, &form.nodes);
+                let sets = self.content_is_set(&form.nodes);
+                self.warn_exact_unneeded(&compare, sets);
                 wiring.hidden(Source::op(
                     OpSpec::Sym(compare.content_equals()),
                     vec![

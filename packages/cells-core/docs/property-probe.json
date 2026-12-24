@@ -1390,7 +1390,6 @@
         "parabola": {
             "attributes": 30,
             "missing": {
-                "computed": ["throughPoints"],
                 "meta": ["draggable"]
             },
             "properties": 37,

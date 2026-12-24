@@ -104,22 +104,35 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
     let population = attrs.population.literal().map(|v| v != 0.0);
     let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
     let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
+    // One reference to a capped list (ADR 0129): reduced inside its value
+    // of its live entries, as a fold's is, not read as one cell.
+    let capped = match pieces[..] {
+        [ListEntry::Ref(p)] => ctx
+            .reference_type(p)
+            .ok()
+            .flatten()
+            .is_some_and(|ty| ty.live_len().is_some()),
+        _ => false,
+    };
     let symbolic = match population {
         Some(population) if !pieces.is_empty() && kind != Kind::Numeric => {
             let args = over_math::operand_exprs(ctx, &pieces)?;
             let post = over_math::simplify_post(simplify, attrs.expand);
-            Some(if over_math::one_value(ctx, &pieces, false).is_some() {
-                // One math value: its entries, reduced inside it (ADR 0063).
-                let id = ctx.operator_expr(&args, |texts| texts[0].clone());
-                (id, over_math::reduce_post(reduction, population, post))
-            } else {
-                let twice = [args.as_slice(), args.as_slice()].concat();
-                let id = ctx.operator_expr(&twice, |texts| spelled(reduction, population, texts));
-                if let Some(opts) = over_math::operand_reading(ctx) {
-                    ctx.read_as(id, opts);
-                }
-                (id, over_math::numbers_post(ctx, kind, &args, post))
-            })
+            Some(
+                if capped || over_math::one_value(ctx, &pieces, false).is_some() {
+                    // One math value: its entries, reduced inside it (ADR 0063).
+                    let id = ctx.operator_expr(&args, |texts| texts[0].clone());
+                    (id, over_math::reduce_post(reduction, population, post))
+                } else {
+                    let twice = [args.as_slice(), args.as_slice()].concat();
+                    let id =
+                        ctx.operator_expr(&twice, |texts| spelled(reduction, population, texts));
+                    if let Some(opts) = over_math::operand_reading(ctx) {
+                        ctx.read_as(id, opts);
+                    }
+                    (id, over_math::numbers_post(ctx, kind, &args, post))
+                },
+            )
         }
         _ => None,
     };
@@ -136,22 +149,31 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
         expr,
     )?;
     let none_written = pieces.is_empty();
-    let args = operands_up_to(
-        ctx,
-        &mut wiring,
-        pieces,
-        PieceKind::Math,
-        false,
-        MAX_REDUCED,
-    )?;
-    let numeric = if args.is_empty() {
-        // No items written (#4235): the blank, with a warning.
-        if none_written {
-            super::no_items_written(ctx);
-        }
-        Wire::missing()
+    // Its value is the reduction inside the live value alone.
+    let args = if capped && symbolic.is_some() {
+        None
     } else {
-        reduce(ctx, &mut wiring, reduction, Some(at.population), args)?.into()
+        Some(operands_up_to(
+            ctx,
+            &mut wiring,
+            pieces,
+            PieceKind::Math,
+            false,
+            MAX_REDUCED,
+        )?)
+    };
+    let numeric = if let Some(args) = args {
+        if args.is_empty() {
+            // No items written (#4235): the blank, with a warning.
+            if none_written {
+                super::no_items_written(ctx);
+            }
+            Wire::missing()
+        } else {
+            reduce(ctx, &mut wiring, reduction, Some(at.population), args)?.into()
+        }
+    } else {
+        Wire::absent()
     };
     let value = over_math::value(&mut wiring, at.expr, numeric);
     wiring.set_planned(Planned {
