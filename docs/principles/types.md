@@ -603,12 +603,6 @@ expect:
         - level: error
           marks: <conditionalContent><case condition="$b"><math>x</math></case><else><text>y</text></else></conditionalContent>
           code: doenet-e0082
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "the error is at the conditional, but the answer is still drawn beside a box that names no code, where the current core draws the box alone"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1045,14 +1039,6 @@ expect:
     shows: "[false] [answer] ⟦e0091⟧"
     diagnostics:
         - { level: error, marks: $ans, code: doenet-e0091 }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a conditionalContent is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$ans'
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
 ```
 
 ```yaml case
