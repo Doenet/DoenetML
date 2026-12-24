@@ -909,6 +909,25 @@ fn d75_an_index_past_a_fixed_end_at_any_depth_is_an_error() {
     }
 }
 
+/// DIAGNOSTICS-2.7 (#3075): a reference in an attribute past an end the
+/// DoenetML fixes (`bindValueTo="$l[5]"` of a list of three) is an error
+/// where it is written, as among a list's children; one within is none.
+#[test]
+fn d75_a_binding_past_a_fixed_end_is_an_error_at_it() {
+    let doc = load(
+        r#"<list name="l" type="number">1 2 3</list><mathInput name="mp" bindValueTo="$l[5]"/><mathInput name="mi" bindValueTo="$l[2]"/>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-") || d.code.starts_with("doenet-e"))
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("'$l[5]'"), "{errors:?}");
+}
+
 /// ADR 0076 §5: a group the DoenetML guarantees holds one component stands
 /// in as it, so a tag over an extend of it is judged by that component.
 #[test]

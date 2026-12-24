@@ -111,12 +111,15 @@ impl<'a> Planning<'a> {
                     let bind = def.bind.unwrap();
                     let site = &sites[si];
                     let source = match self.rd.single_macro(a) {
-                        Some(m) => Source::reference(self.rd.plan_ref(
-                            &mut self.ar,
-                            site.t,
-                            site.scope,
-                            m,
-                        )?),
+                        Some(m) => {
+                            let p = self.rd.plan_ref(&mut self.ar, site.t, site.scope, m)?;
+                            // Past an end the DoenetML fixes
+                            // (`bindValueTo="$l[5]"` of a list of three): an
+                            // error where it is written (DIAGNOSTICS-2.7,
+                            // #3075).
+                            self.error_past_fixed_end(site.t, p);
+                            Source::reference(p)
+                        }
                         // An expression is a math recomputed from its
                         // references, which takes a write as a `<math>`
                         // does (ATTRIBUTES-1.3, INTERACTION-1.3, ADR 0113).
