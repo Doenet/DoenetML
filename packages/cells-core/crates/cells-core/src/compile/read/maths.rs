@@ -382,12 +382,13 @@ impl SourceReader<'_> {
                 ar.mix_ref(p, &boolean_as_number(&display))
             } else if one_value
                 && !ar.booleans_in_math
-                && matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
+                // A reference, or a list written there (`2<sequence/>`,
+                // #4315).
+                && (self.dast.kind(m) == NodeKind::Macro
+                    || (self.dast.kind(m) == NodeKind::Element && self.names_a_list(ar, t, p)))
                 && (products || self.names_a_list_value(ar, t, p))
                 && !placeholder_an_entry(toks, k)
             {
-                // A list written here (`2<sequence to="4"/>`) as one named
-                // (LISTS-1.7): the warning at the tag.
                 let display = self.dast.macro_display(m);
                 ar.mix_ref(p, &list_in_math(&display))
             } else {

@@ -189,18 +189,6 @@ fn count(record: &Record) -> Option<usize> {
 /// Its entries: constants the planner counts from its literal parameters,
 /// numbers, or strings or expressions shown, which no request passes;
 /// numbers given, which a request writes, with `fixed="false"`.
-/// Whether `ty` is a sequence, static or structural: a list of the values
-/// it steps through, read as one wherever a list is (LISTS-1.7, LISTS-2.9).
-pub(crate) fn is_a_sequence(ty: ComponentType) -> bool {
-    matches!(
-        ty,
-        ComponentType::Sequence
-            | ComponentType::StructuralSequence
-            | ComponentType::StructuralLetterSequence
-            | ComponentType::StructuralMathSequence
-    )
-}
-
 /// Whether `ty` is a static sequence, every parameter written as a
 /// literal, so its count is known from what is written.
 pub(crate) fn is_static_sequence(ty: ComponentType) -> bool {

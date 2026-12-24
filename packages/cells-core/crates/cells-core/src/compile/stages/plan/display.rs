@@ -402,7 +402,17 @@ impl Planning<'_> {
         if self.rd.select_picks(&mut self.ar, t, scope, m).is_some() {
             return Ok(None);
         }
+        let n = self.ar.refs.len();
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        // An index into what every case of a conditional declares is each
+        // case's, copied case by case when outlining (ADR 0143): no entry
+        // of one owner.
+        if !self.ar.refs[p.index()].entries.is_empty()
+            && matches!(self.ar.refs[p.index()].steps.last(), Some(Step::Iface(..)))
+        {
+            self.ar.truncate_refs(n);
+            return Ok(None);
+        }
         if !d.macro_has_index(m) {
             // A bare reference to what holds its values in a list and
             // shows them by settings it writes but has no prop of (a

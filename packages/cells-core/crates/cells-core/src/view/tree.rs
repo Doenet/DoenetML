@@ -592,10 +592,11 @@ impl View {
         flat(doc, children.clone(), &mut items);
         let cells = list_cells(doc, k);
         // A capped list's hide sequence comes after its named sequences
-        // (ADR 0086): the order is before it.
-        let hides = crate::components::ListShape::new(doc.component_type(k), None)
-            .hide_slots(doc.comp_cells(k).len())
-            .len();
+        // (ADR 0086), and its own-hide sequence after that (#2982): the
+        // order is before them.
+        let shape = crate::components::ListShape::new(doc.component_type(k), None);
+        let n_cells = doc.comp_cells(k).len();
+        let hides = shape.hide_slots(n_cells).len() + shape.own_hide_slots(n_cells).len();
         let cells = &cells[..cells.len().saturating_sub(hides)];
         let n = items.len();
         // As JavaScript's `slice(cells.length - n)`.

@@ -101,9 +101,15 @@ impl<'a> SourceReader<'a> {
         matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(_))
             || crate::components::values::over_value::is_over_value(ty)
             || crate::components::values::list::is_list(ty)
-            // A sequence named whole: an index into a list holding one
-            // names one of its entries, not it.
-            || (crate::components::values::sequence::is_a_sequence(ty)
+            // A type whose value is its list of entries (a `<sequence>`'s
+            // `numbers`, #4315); not a sampler or a selection, whose draws
+            // a count may make one (ADR 0041 decision 2). Named whole: an
+            // index into a list holding one names one of its entries.
+            || (ty.lists_entries()
+                && crate::components::structure::one_draw_count_attr(ty).is_none()
+                && ty
+                    .default_prop()
+                    .is_some_and(|d| ty.list().is_some_and(|l| l.names.contains(&d)))
                 && !plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
                 && !(self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
                     && self.dast.macro_has_index(plan.node)))
