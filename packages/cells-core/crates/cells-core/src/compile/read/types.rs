@@ -82,7 +82,10 @@ impl SourceReader<'_> {
         {
             return None;
         }
-        let mut comps = el.children.iter().filter(|c| !matches!(c, Child::Text(_)));
+        let mut comps = el
+            .children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
         match (comps.next(), comps.next()) {
             (Some(Child::Elem(c)), None) => Some(self.stands_in_element(t, *c).unwrap_or(*c)),
             _ => None,
@@ -93,10 +96,19 @@ impl SourceReader<'_> {
     /// among them, holds one element, the elements' types joining: one
     /// that stands in as the component of the case chosen (§5).
     pub(in crate::compile) fn one_component_cases(&self, cid: ChoiceId) -> bool {
+        self.choice(cid)
+            .conditions
+            .last()
+            .is_some_and(|c| c.is_none())
+            && self.one_component_each_case(cid)
+    }
+
+    /// The same, whether or not the last case is an else: with none, what
+    /// a tag made from it is made of is missing while no case is shown.
+    pub(in crate::compile) fn one_component_each_case(&self, cid: ChoiceId) -> bool {
         let def = self.choice(cid);
         def.reactive
             && !def.branches.is_empty()
-            && def.conditions.last().is_some_and(|c| c.is_none())
             && def.branches.iter().all(|&b| self.one_elem(b).is_some())
             && self.branches_type(&def.branches).is_some()
     }

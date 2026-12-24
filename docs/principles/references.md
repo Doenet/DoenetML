@@ -233,14 +233,10 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#4457"
-        reason: "a <math> from a <conditionalContent> is refused"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at a tag made from a conditionalContent with no else is decided at load and stays; the case expects it to go once a case is shown"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<math extend=\"$cc\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -1020,6 +1016,7 @@ expectedFailures:
             - 'after the load: no error at "<slider/>"'
             - 'after the load: unexpected error doenet-e0076 at "<list><conditionalContent><case condition=\"true\"><textInput/></case></conditionalContent> <text>a</text></list>"'
             - 'after the load: unexpected error doenet-e0076 at "<list><list><slider/></list> <text>a</text></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list><group><mathInput/></group> 3</list>"'
 ```
 
 ### REFERENCES-1.4: a reference is linked in both directions
@@ -2133,23 +2130,19 @@ expectedFailures:
             - 'after step 3 (typeMath): v shows'
     cells:
         ref: "#3212, #4597, #4747, #4748"
-        reason: "disabled on a list or a point is refused, an accepted divergence (#3212); a list made from a point is refused (e0065), and one extending a list through an index an input decides (cells-unsupported)"
+        reason: "disabled on a list or a point is refused, an accepted divergence (#3212); a list made from a point doesn't take the point's attributes, and one extending a list through an index an input decides (cells-unsupported)"
         fails:
             - 'after the load: p3 shows'
             - 'after the load: v shows'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
             - 'after step 1 (setBoolean): p3 shows'
             - 'after step 1 (setBoolean): v shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
             - 'after step 2 (typeMath): p3 shows'
             - 'after step 2 (typeMath): v shows'
-            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
             - 'after step 3 (typeMath): p3 shows'
             - 'after step 3 (typeMath): v shows'
-            - 'after step 3 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 3 (typeMath): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
             - 'after the load: unexpected error cells-unsupported-attribute at "disabled"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "disabled"'
@@ -3238,15 +3231,6 @@ doenetML: |
 expect: { shows: "[x] x, 1 x, 2 x, 2 x, 3 x, 1 x, 2 x, 2 x, 3 x | 2 x | 2 x | x, 1 x, 2 x, 2 x, 3" }
 steps:
     - { do: typeMath, name: mi, value: "y", expect: { shows: "[y] y, 1 y, 2 y, 2 y, 3 y, 1 y, 2 y, 2 y, 3 y | 2 y | 2 y | y, 1 y, 2 y, 2 y, 3" } }
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "the repeat in the list is refused (cells-unsupported), so the list and its extend show nothing"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">$mi</math></group>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">$mi</math></group>'
 ```
 
 ## Making another tag
@@ -4487,13 +4471,11 @@ steps:
           showsOf: [{ name: q, shows: "12|1, 2|1|1|3|4|5|6|aa" }]
 expectedFailures:
     cells:
-        ref: "#3811, #3853, #3893, #3894, #4176, #4732"
-        reason: "a group made from an iteration, a group holding a repeat, a pick or a whole select is refused (cells-uncopyable-type), a shuffle of groups of several is refused, and a group made from a conditional is an error (e0065)"
+        ref: "#4176, #4732"
+        reason: "a group made from an item of a shuffle of groups is refused (cells-path-too-deep), an error box"
         fails:
             - 'after the load: q shows'
-            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$cc\"/>"'
             - 'after step 1 (setBoolean): q shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$cc\"/>"'
             - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sh[1]\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sh[1]\"/>"'
 ```

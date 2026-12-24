@@ -37,7 +37,10 @@ impl<'c> Builder<'c> {
                 .iter()
                 .filter_map(|&(k, x)| match x {
                     EntryOf::Elem(x) => Some((k, self.scope_comps[inst.scope.index()][x.index()])),
-                    EntryOf::StyleOf(_) | EntryOf::HiddenWith(_) | EntryOf::Piece(_) => None,
+                    EntryOf::StyleOf(_)
+                    | EntryOf::HiddenWith(_)
+                    | EntryOf::Piece(_)
+                    | EntryOf::Operand(_) => None,
                 })
                 .collect();
             self.rows_of(comp, &rows);
@@ -56,6 +59,7 @@ impl<'c> Builder<'c> {
                         self.row_hidden_with(comp, k as usize, j, p, inst.scope);
                     }
                     EntryOf::Piece(p) => self.list_piece(comp, k as usize, p, inst.scope),
+                    EntryOf::Operand(p) => self.operand(comp, k as usize, p, inst.scope),
                     EntryOf::Elem(_) => {}
                 }
             }
@@ -76,6 +80,30 @@ impl<'c> Builder<'c> {
             pieces.resize(k + 1, None);
         }
         pieces[k] = Some(of);
+    }
+
+    /// Operand `k` (0-based) of list `comp` is what reference `p` names, a
+    /// component or an entry of a list (`EntryOf::Operand`).
+    fn operand(&mut self, comp: CompIdx, k: usize, p: RefId, scope: ScopeId) {
+        let of = match self.resolve(p, scope) {
+            Ok((named, None)) => match self.single_component(named, p) {
+                Ok(of) => (of, None),
+                Err(_) => return,
+            },
+            Ok((Resolved::Comp(list), Some(rp))) => match self.entry_named(rp.sel, p) {
+                Some(j) => (list, Some(j)),
+                // A prop shows by its owner's settings (ADR 0107), but a
+                // whole number by none (#4562).
+                None if !rp.of.prop_is_integer(&rp.name()) => (list, None),
+                None => return,
+            },
+            _ => return,
+        };
+        let operands = self.components.operands.entry(comp).or_default();
+        if operands.len() <= k {
+            operands.resize(k + 1, None);
+        }
+        operands[k] = Some(of);
     }
 
     /// Row `k` (0-based) of list `comp`, made, is hidden while the

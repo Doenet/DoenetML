@@ -411,7 +411,7 @@ impl<'c> Stamp<'c> {
             for m in members.iter_mut().flatten() {
                 while self.component_type(*m).stands_for_its_one()
                     && !self.writes_hide(*m)
-                    && let [one] = self.children(*m)[..]
+                    && let [one] = self.shown_children(*m)[..]
                 {
                     *m = one;
                 }
@@ -1003,6 +1003,10 @@ impl<'c> Stamp<'c> {
         if let Some(expr) = self.math_target(node) {
             return self.entry_of_math(expr, cell, entry, label, t);
         }
+        // A number, a text or a boolean an author indexes has no entries.
+        if entry.width == EntryIndex::INSIDE {
+            return (vec![None], label);
+        }
         match cell {
             Some((index, index_label)) => (
                 vec![Some(self.choose_over(
@@ -1039,7 +1043,7 @@ impl<'c> Stamp<'c> {
                 (self.constant(k as f64), Label::new())
             }
         };
-        let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, index]);
+        let s = self.op(t, OpSpec::Sym(entry.projection()), vec![expr, index]);
         self.label(s, expr, &label);
         self.label(s, index, &index_label);
         (vec![Some(s)], Label::new())
@@ -1096,14 +1100,14 @@ impl<'c> Stamp<'c> {
         // its component (ACTIONS-1.6, LISTS-2.4).
         let mut c = c;
         while prop.is_none() && self.component_type(c).stands_for_its_one() {
-            match self.children(c)[..] {
+            match self.shown_children(c)[..] {
                 [one] => c = one,
                 _ => break,
             }
         }
         // A group of one collection read as a value is that collection
         // (`<list><repeat>…</repeat></list>`, #3822).
-        let c = match self.children(c)[..] {
+        let c = match self.shown_children(c)[..] {
             [one]
                 if prop.is_none()
                     && self.component_type(c).value_sel().is_none()
