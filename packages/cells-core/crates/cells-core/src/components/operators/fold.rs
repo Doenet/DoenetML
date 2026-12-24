@@ -218,7 +218,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     let over_math = match one_value {
         // A capped list is reduced inside its live value whatever the
         // fold's spelling: a median's too, which has no text of its own.
-        Some(_) if capped.is_some() => true,
+        Some(_) if capped.is_some() && matches!(fold, Fold::Reduce(..)) => true,
         Some(_) => !matches!(spelled, Spelled::Never),
         None => spelled.of(&vec![String::new(); pieces.len()]).is_some(),
     };

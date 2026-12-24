@@ -285,7 +285,11 @@ fn quote_references(dast: &Dast, list: &mut [Diagnostic]) {
         if !matches!(d.kind, Kind::Error | Kind::Warning) {
             continue;
         }
-        let Some(node) = d.node.filter(|&n| dast.kind(n) == NodeKind::Macro) else {
+        // A diagnostic of no node in particular (NONE) quotes nothing.
+        let Some(node) = d
+            .node
+            .filter(|&n| n != NodeId::NONE && dast.kind(n) == NodeKind::Macro)
+        else {
             continue;
         };
         let written = format!("${}", dast.macro_written(node));
