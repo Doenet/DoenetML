@@ -2767,6 +2767,17 @@ impl<'a> SourceReader<'a> {
                                 && i + 2 == parts.len()
                             {
                                 let whole_list = d.strings.get(names[i + 1]).trim() == "xs";
+                                // `$P.xs.numItems`: how many coordinates
+                                // the point has, its `numDimensions`
+                                // (#3852).
+                                if d.strings.get(names[i + 1]).trim() == "numItems"
+                                    && d.part_indices(parts[i + 1]).next().is_none()
+                                    && let Some(rp) =
+                                        RefProp::named(component_type, "numDimensions")
+                                {
+                                    prop = Some(rp);
+                                    break;
+                                }
                                 let pick = self.point_part(
                                     ar,
                                     t,
