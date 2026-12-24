@@ -217,4 +217,22 @@ spec! {
         diagnostics ["cells-unsupported-attribute"]
         expect { "a.value" = 2, "b.value" = 3, "i.value" = 2, "t.value" = "full true false" }
     }
+
+    // An `<argMin>`'s and an `<argMax>`'s operands' text read as their
+    // reading settings say.
+    case "the reading settings of an argMin and an argMax read their operands" {
+        doenet r#"<argMin name="a">2E-3 1</argMin><argMin name="b" parseScientificNotation>2E-3 1</argMin>
+                  <argMax name="c" format="latex">1 \frac{9}{2}</argMax>
+                  <argMin name="d" splitSymbols="false" unordered>xy 3 1</argMin>"#;
+        expect { "a.value" = 2.0, "b.value" = 1.0, "c.value" = 2.0, "d.value" = 3.0 }
+        diagnostics []
+    }
+
+    case "one of numbers or of texts takes no setting that reads maths" {
+        doenet r#"<argMin name="a" type="number" splitSymbols="false">3 1</argMin>
+                  <argMax name="b" type="text" parseScientificNotation>c b</argMax>
+                  <indexOf name="i" target="1" format="text">3 1</indexOf>"#;
+        expect { "a.value" = 2.0, "b.value" = 1.0, "i.value" = 2.0 }
+        diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute", "cells-unsupported-attribute"]
+    }
 }

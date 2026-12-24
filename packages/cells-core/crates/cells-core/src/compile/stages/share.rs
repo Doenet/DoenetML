@@ -403,7 +403,9 @@ impl Share<'_> {
                     .as_ref()
                     .map_or(String::new(), |o| format!("\u{3}{o:?}"));
                 let mut plans = plans.iter();
-                for &n in nodes.iter() {
+                // As it is read ([`SymText::spell`]): a group written in it
+                // is its content, a setup nothing.
+                for &n in spliced(self.dast, nodes).iter() {
                     match self.dast.kind(n) {
                         NodeKind::Text => text.push_str(self.dast.str(n)),
                         NodeKind::Macro | NodeKind::Element => {

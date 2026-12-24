@@ -410,6 +410,15 @@ impl<'a> SourceReader<'a> {
                     }
                     if row.component_type == ty {
                         n += 1;
+                    } else if ty != crate::components::Role::ListPoint.ty()
+                        && !ty.container()
+                        && (row.component_type.lists_entries()
+                            || crate::components::types::is_a(row.component_type, ty))
+                    {
+                        // A list's entries (#3849), and a tag built on the
+                        // collect's (#3846), are items it doesn't gather
+                        // yet.
+                        return None;
                     } else if row.component_type.collected_through() {
                         n += self.count_under(ar, t, x, ty)?;
                     }

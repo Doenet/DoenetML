@@ -1720,3 +1720,23 @@ fn a_cycle_through_an_index_is_marked_at_the_references() {
         assert_eq!(codes, vec!["doenet-e0005"; n], "{src}");
     }
 }
+
+/// DIAGNOSTICS-2.7: a literal index past what a collect gathers is an
+/// error where its source says how many; not where a repeat decides it, or
+/// where it holds items the collect doesn't gather yet (#3849, #3846).
+#[test]
+fn a_literal_index_past_a_collect_is_an_error() {
+    for (from, codes) in [
+        ("<math>1</math><math>2</math>", vec!["cells-no-entry"]),
+        (
+            r#"<math>1</math><repeat for="1 2"><math>2</math></repeat>"#,
+            vec![],
+        ),
+        ("<math>1</math><cumulativeSum>1 2</cumulativeSum>", vec![]),
+    ] {
+        let src = format!(
+            r#"<group name="g">{from}</group><collect name="c" from="$g" componentType="math"/><p name="p">$c[4]</p>"#
+        );
+        assert_eq!(errors_and_shown(&src), (codes, "＿".to_string()), "{from}");
+    }
+}
