@@ -2,7 +2,6 @@
 //! the port makers and [`PlanCtx`], and no DAST type. A planner imports from
 //! here and nothing else of the compile.
 
-pub(crate) use super::ir::RefId;
 pub(crate) use super::ir::expr::{ExprId, Token, tuple_entries};
 pub(crate) use super::ir::record::{
     ChildValue, LinkAttr, ListPiece, Member, PieceFrag, PointAttr, Record, ValueChildren,
@@ -11,6 +10,7 @@ pub(crate) use super::ir::{
     Absent, Arg, Attr, DefaultPoint, DrawOn, ElemWiring, Flow, GivenId, GivenPoint, Leaf, MathText,
     NO_VALUE, Param, ParsedMath, Port, ScopeConst, Source, Wire,
 };
+pub(crate) use super::ir::{RefId, RefProp};
 pub(crate) use super::read::ValueKind;
 pub(crate) use super::stages::plan::ListEntry;
 pub(crate) use super::stages::plan::{

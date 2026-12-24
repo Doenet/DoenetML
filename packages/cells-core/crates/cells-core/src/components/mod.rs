@@ -2855,7 +2855,9 @@ mod tests {
         // number, so an entry solves it for its number (#3601).
         // `follow_dims`: a point or a vector whose coordinates are one
         // reference to a point takes its dimension (#2989).
-        const PLAN_CTX_METHODS: usize = 193;
+        // `point_math`: a list of points of any dimension reads the math a
+        // point of it is, so a write reaches that math once (#2989).
+        const PLAN_CTX_METHODS: usize = 194;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -559,3 +559,67 @@ fn what_reads_a_point_whose_dimension_a_value_gives_reads_every_coordinate() {
         assert_eq!(text(&doc, "p"), shown, "{target}");
     }
 }
+
+#[test]
+fn a_list_of_points_keeps_every_coordinate_of_a_point_named_in_it() {
+    // #2989: a reference to a point of three coordinates, fixed or by a
+    // value, is an entry of three, as a piece of text is.
+    let setup = r#"<list name="pl" type="point">(1,2) (3,4,5)</list><mathInput name="mi" prefill="(1,2,3)"/>
+        <point name="B">$mi</point><point name="F">(6,7,8)</point><vector name="G">(6,7,8)</vector><point name="Q">(1,2)</point>"#;
+    for (read, shown) in [
+        ("<list type='point'>$F (1,2)</list>", "(6, 7, 8), (1, 2)"),
+        ("<list>$F $B</list>", "(6, 7, 8), (1, 2, 3)"),
+        ("<list type='vector'>$G (1,2)</list>", "(6, 7, 8), (1, 2)"),
+        ("<list type='point'>$B</list>", "(1, 2, 3)"),
+        (
+            "<list type='point' name='l'>$pl[2] (1,2) $F</list>|$l[1].z|$l[3].xs|$l.numItems",
+            "(3, 4, 5), (1, 2), (6, 7, 8)|5|6, 7, 8|3",
+        ),
+        // Read before what it names is, through an extend, and by a list
+        // of the same kind.
+        (
+            "<list type='point'>$b[1] (1,2)</list>|<list name='b' type='point'>$C (3,4)</list>|<point name='C' extend='$F'/>",
+            "(6, 7, 8), (1, 2)|(6, 7, 8), (3, 4)|(6, 7, 8)",
+        ),
+        ("<list type='point'>$Q (3,4)</list>", "(1, 2), (3, 4)"),
+        (
+            "<list type='point' maxNumber='1'>$F (1,2)</list>",
+            "(6, 7, 8)",
+        ),
+    ] {
+        let doc = load(&format!(r#"{setup}<p name="p">{read}</p>"#)).unwrap();
+        assert_eq!(text(&doc, "p"), shown, "{read}");
+        // The input's missing label aside.
+        let others = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code != "doenet-a0003");
+        assert_eq!(others.count(), 0, "{read}: {:?}", doc.diagnostics());
+    }
+
+    // A write of an entry, or of the whole, reaches what each is.
+    for (list, target, value, shown) in [
+        ("$F (1,2)", "l[1]", "(7,7,7)", "(7, 7, 7), (1, 2)|(7, 7, 7)"),
+        ("$F (1,2)", "l[2].x", "9", "(6, 7, 8), (9, 2)|(6, 7, 8)"),
+        (
+            "$F (1,2)",
+            "l",
+            "(9,9,9),(8,8)",
+            "(9, 9, 9), (8, 8)|(9, 9, 9)",
+        ),
+        // Of another count: refused, its entries from elsewhere.
+        ("$F (1,2)", "l", "(9,9,9)", "(6, 7, 8), (1, 2)|(6, 7, 8)"),
+        ("$B (1,2)", "l[1].x", "9", "(9, 2, 3), (1, 2)|(9, 2, 3)"),
+        ("$pl[2] (1,2)", "l[1].z", "9", "(3, 4, 9), (1, 2)|(3, 4, 9)"),
+    ] {
+        let source = list.split(' ').next().unwrap();
+        let mut doc = load(&format!(
+            r#"{setup}<p name="p"><list name="l" type="point">{list}</list>|{source}</p>
+            <updateValue name="u" target="${target}" newValue="{value}"/>"#
+        ))
+        .unwrap();
+        let c = doc.resolve_path("u").unwrap();
+        doc.act(c, "updateValue", &[]);
+        assert_eq!(text(&doc, "p"), shown, "{list}: {target}");
+    }
+}

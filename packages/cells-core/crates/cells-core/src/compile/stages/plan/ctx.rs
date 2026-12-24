@@ -2626,6 +2626,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.list_entries(self.t, self.e, pieces, max)
     }
 
+    /// The math the point or vector reference `p` names is, where that is
+    /// all it is (`Planning::point_math`).
+    pub(crate) fn point_math(&mut self, p: RefId) -> Option<RefId> {
+        self.p.point_math(self.t, p)
+    }
+
     /// The points a point list's children contribute: a pair per piece of
     /// text, the point each reference or element child names, a point
     /// list's points spliced (ADR 0041), at most `max` of them.
