@@ -1171,8 +1171,7 @@ impl RequestEngine<'_> {
                     }
                 }
                 // A math's text or LaTeX (#2987): the text written, read as
-                // math as a `<math>`'s text or LaTeX is, to its expression;
-                // dropped when it reads as no math.
+                // math as a `<math>`'s text or LaTeX is, to its expression.
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
@@ -1191,6 +1190,8 @@ impl RequestEngine<'_> {
                         .and_then(|t| t.get(d))
                         .map(str::to_string);
                     match text {
+                        // Text that reads as no math is refused, and the
+                        // math stays (#3613); the empty text is the blank.
                         Some(text) => {
                             let engine = &mut *self.sym.engine;
                             let h = if latex {
@@ -1200,11 +1201,52 @@ impl RequestEngine<'_> {
                                     &crate::sym::display::unicode_to_super_subscripts(&text),
                                 )
                             };
-                            produced.write(input, h.to_value());
-                            true
+                            if !latex && !text.trim().is_empty() && engine.is_blank(h) {
+                                false
+                            } else {
+                                produced.write(input, h.to_value());
+                                true
+                            }
                         }
                         None => false,
                     }
+                }
+                // A number's text (a text input bound to a `<number>`,
+                // #3613): the text written, read as a number's content is
+                // (`2/4` is 0.5), to its value; refused where it is no
+                // number (`x`, the empty text, LaTeX).
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::MathText {
+                            number: true,
+                            latex: false,
+                            ..
+                        }
+                    ) =>
+                {
+                    let input = self.program.operands_at(start, 2)[1];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let text = self
+                        .sym
+                        .texts
+                        .as_ref()
+                        .and_then(|t| t.get(d))
+                        .map(str::to_string);
+                    let v = text.map_or(f64::NAN, |text| {
+                        let engine = &mut *self.sym.engine;
+                        let h = engine
+                            .math_of_text(&crate::sym::display::unicode_to_super_subscripts(&text));
+                        if engine.is_blank(h) {
+                            f64::NAN
+                        } else {
+                            engine.evaluate(h, None)
+                        }
+                    });
+                    if v.is_finite() && v != self.cells[input.index()] {
+                        produced.write(input, v);
+                    }
+                    v.is_finite()
                 }
                 // A bound fraction input's box: the value it is bound to
                 // with that part replaced (the blank's parts are blank),

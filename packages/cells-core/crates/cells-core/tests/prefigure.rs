@@ -111,3 +111,35 @@ fn a_curve_label_or_a_region_prefigure_cannot_draw_is_a_warning_at_it() {
         "{got:?}"
     );
 }
+
+/// A point PreFigure draws with a triangle marker, its own or its style's,
+/// is drawn as a diamond: a warning at it; none for a hidden one, or where
+/// the style number is given by reference.
+#[test]
+fn a_triangle_marker_prefigure_draws_as_a_diamond_is_a_warning_at_it() {
+    let got = coded(
+        r#"<setup><styleDefinition styleNumber="2" markerStyle="triangleDown"/></setup>
+<number name="sn">2</number>
+<graph renderer="prefigure" decorative>
+  <point name="A" markerStyle="triangleUp">(1,2)</point>
+  <point styleNumber="2">(0,0)</point>
+  <point hide markerStyle="triangle">(1,1)</point>
+  <point styleNumber="$sn">(2,2)</point>
+  <point>(3,3)</point>
+</graph>
+<graph decorative><point markerStyle="triangle">(1,1)</point></graph>"#,
+    );
+    let markers: Vec<_> = got
+        .iter()
+        .filter(|(c, ..)| c == "doenet-w0093")
+        .map(|(_, _, m)| m.as_str())
+        .collect();
+    assert_eq!(
+        markers,
+        [
+            "<point> (A): marker style 'triangleUp' mapped to PreFigure style 'diamond'.",
+            "<point>: marker style 'triangledown' mapped to PreFigure style 'diamond'.",
+        ],
+        "{got:?}"
+    );
+}

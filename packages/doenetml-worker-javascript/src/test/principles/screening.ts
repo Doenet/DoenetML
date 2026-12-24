@@ -265,8 +265,10 @@ export function sourceText(node: ts.Node, sf: ts.SourceFile): string {
 }
 
 /** A test's name: a string's text, a template's source between its
- * backticks, or a variable's name as written (`name` for `it(name, …)`).
- * Undefined when it is none of these. */
+ * backticks, a variable's name as written (`name` for `it(name, …)`), or a
+ * conditional whose two branches are each a name, as written
+ * (`` gap ? `${title} [gap: ${gap}]` : title ``). Undefined when it is none
+ * of these. */
 function nameOf(
     node: ts.Node | undefined,
     sf: ts.SourceFile,
@@ -274,6 +276,12 @@ function nameOf(
     if (node === undefined) return undefined;
     // a name written with a type (`what as string`) is the name inside it
     if (ts.isExpression(node)) node = bare(node);
+    if (ts.isConditionalExpression(node)) {
+        return nameOf(node.whenTrue, sf) !== undefined &&
+            nameOf(node.whenFalse, sf) !== undefined
+            ? sourceText(node, sf)
+            : undefined;
+    }
     if (ts.isTemplateExpression(node)) {
         return sourceText(node, sf).slice(1, -1);
     }
@@ -501,8 +509,8 @@ function isEachCallee(callee: ts.Expression): boolean {
 }
 
 /** The tests of a test file's source, in order, and those whose name is
- * neither a string, a template nor a variable (`names[0]`, say), which a
- * record can't list. */
+ * neither a string, a template, a variable nor a conditional of them
+ * (`names[0]`, say), which a record can't list. */
 export function testsInSource(
     source: string,
     fileName: string,
@@ -637,7 +645,7 @@ export function checkScreeningRecord(
         const { tests, unnamed } = testsInSource(source, section.file);
         for (const line of unnamed) {
             problems.push(
-                `${base}:${line}: a test whose name isn't a string, a template or a variable, which a record can't list`,
+                `${base}:${line}: a test whose name isn't a string, a template, a variable or a conditional of them, which a record can't list`,
             );
         }
         const byLine = new Map(tests.map((t) => [t.line, t]));

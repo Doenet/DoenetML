@@ -2105,6 +2105,124 @@ steps:
     - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2|1.2346|1.2|1.2" }] } }
 ```
 
+```yaml case
+principle: [INHERITANCE-1.6, INHERITANCE-2.4]
+name: an extend of a list takes the attributes written on the list that it doesn't write, through a path decided as the document runs too, and an extend of a point as a list takes the point's; fixed="false" on it can't unfix the list
+doenetML: |
+    <booleanInput name="h" prefill="true"/><mathInput name="i" prefill="1"/>
+    <setup>
+        <list name="ml" type="math" displayDigits="5" hide fixed>1.23456789 2</list>
+        <list name="md" type="math" disabled styleNumber="2">1 2</list>
+        <point name="P" hide disabled styleNumber="3">(1,2)</point>
+        <repeat for="1" name="r"><list name="ml" type="math" hide="$h" fixed displayDigits="2">1.2345 2</list></repeat>
+        <repeatForSequence length="2" name="r2" indexName="k"><list name="ml" type="math" hide="$k=1" fixed="$k=1" displayDigits="$k+1">1.2345 2</list></repeatForSequence>
+    </setup>
+    <p name="p1"><list extend="$ml" name="e1"/>|<list extend="$ml" name="e2" hide="false" displayDigits="2" fixed="false"/>|<list copy="$ml" name="e3" hide="false"><math>7.123456</math></list></p>
+    <p name="p2"><list extend="$md" name="e"/>|<list extend="$P" name="eP"/></p>
+    <p name="p3"><list extend="$r[1].ml" name="f"/>|<list copy="$f" name="cf"/>|<list extend="$r2[$i].ml" name="f2"/></p>
+    <p name="v">$e1.hidden $e1.fixed|$e2.hidden $e2.fixed|$e3.fixed|$e.disabled $e.styleNumber|$eP.hidden $eP.disabled $eP.styleNumber|$f.hidden $f.fixed|$cf.hidden $cf.fixed|$f2.hidden $f2.fixed</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "|1.2, 2|1.2346, 2, 7.1235" }
+        - { name: p3, shows: "||" }
+        - { name: v, shows: "true true|false true|true|true 2|true true 3|true true|true true|true true" }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect:
+          showsOf:
+              - { name: p3, shows: "1.2, 2|1.2, 2|" }
+              - { name: v, shows: "true true|false true|true|true 2|true true 3|false true|false true|true true" }
+    - do: typeMath
+      name: i
+      value: "2"
+      expect:
+          showsOf:
+              - { name: p3, shows: "1.2, 2|1.2, 2|1.23, 2" }
+              - { name: v, shows: "true true|false true|true|true 2|true true 3|false true|false true|false false" }
+    - do: typeMath
+      name: i
+      value: "1"
+      expect:
+          showsOf:
+              - { name: p3, shows: "1.2, 2|1.2, 2|" }
+              - { name: v, shows: "true true|false true|true|true 2|true true 3|false true|false true|true true" }
+expectedFailures:
+    js:
+        ref: "#3204"
+        reason: "fixed=\"false\" on the extend of a fixed list reports false"
+        fails:
+            - 'after the load: v shows'
+            - 'after step 1 (setBoolean): v shows'
+            - 'after step 2 (typeMath): v shows'
+            - 'after step 3 (typeMath): v shows'
+    cells:
+        ref: "#2982, #4597, #4747, #4748"
+        reason: "disabled and styleNumber on a list or a point are unsupported, and a list has no hidden, disabled or styleNumber property; a list made from a point is refused (e0065), and one extending a list through an index an input decides (cells-unsupported)"
+        fails:
+            - 'after the load: p3 shows'
+            - 'after the load: v shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"md\" type=\"math\" disabled styleNumber=\"2\">1 2</list>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<point name=\"P\" hide disabled styleNumber=\"3\">(1,2)</point>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e1.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e2.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.disabled"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$eP.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$eP.disabled"'
+            - 'after the load: unexpected error cells-unknown-prop at "$eP.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$f.hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cf.hidden"'
+            - 'after step 1 (setBoolean): p3 shows'
+            - 'after step 1 (setBoolean): v shows'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<list name=\"md\" type=\"math\" disabled styleNumber=\"2\">1 2</list>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<point name=\"P\" hide disabled styleNumber=\"3\">(1,2)</point>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$e1.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$e2.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$e.disabled"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$e.styleNumber"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$eP.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$eP.disabled"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$eP.styleNumber"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$f.hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$cf.hidden"'
+            - 'after step 2 (typeMath): p3 shows'
+            - 'after step 2 (typeMath): v shows'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<list name=\"md\" type=\"math\" disabled styleNumber=\"2\">1 2</list>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<point name=\"P\" hide disabled styleNumber=\"3\">(1,2)</point>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e1.hidden"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e2.hidden"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e.disabled"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e.styleNumber"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$eP.hidden"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$eP.disabled"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$eP.styleNumber"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$f.hidden"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cf.hidden"'
+            - 'after step 3 (typeMath): p3 shows'
+            - 'after step 3 (typeMath): v shows'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<list name=\"md\" type=\"math\" disabled styleNumber=\"2\">1 2</list>"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<point name=\"P\" hide disabled styleNumber=\"3\">(1,2)</point>"'
+            - 'after step 3 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e1.hidden"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e2.hidden"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e.disabled"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e.styleNumber"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$eP.hidden"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$eP.disabled"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$eP.styleNumber"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$f.hidden"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cf.hidden"'
+```
+
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has another spelling (`displayDigits`/`displayDecimals`,
@@ -2832,6 +2950,140 @@ expectedFailures:
             - 'after the load: unexpected error cells-banned at "<matrixInput name=\"m2\"'
 ```
 
+```yaml case
+name: a repeat made from a reference that always names one written repeat is no error, through a section, a group, an extend, an iteration, a copy of a section and beside branches that don't hold it, and an extend of a conditional or a select as its own tag shows what it does
+principle: CHOICES-1.5
+doenetML: |
+    <mathInput name="k" prefill="2"/><booleanInput name="b"/>
+    <setup>
+        <repeat name="r" for="1 2 3" valueName="v"><text>a$v</text></repeat>
+        <section name="sec"><repeat name="rsec" for="1 2 3" valueName="v"><text>a$v</text></repeat><conditionalContent><case condition="true"><math>1</math></case></conditionalContent></section>
+        <group name="g"><repeat name="rg" for="1 2 3" valueName="v"><text>a$v</text></repeat></group>
+        <repeat name="r3" extend="$r"/>
+        <repeat name="outer" for="1 2" valueName="w"><repeat name="inner" for="$w 7" valueName="v"><text>i$v</text></repeat></repeat>
+        <repeat name="o2" for="1 2"><group name="go"><repeat name="r" for="1 2 3" valueName="v"><text>a$v</text></repeat></group></repeat>
+        <repeat name="o3" for="1 2"><repeat name="r" for="1 2 3" valueName="v"><text>a$v</text></repeat><conditionalContent><case condition="true"><math>1</math></case></conditionalContent></repeat>
+        <section name="s1"><select><option><math>1</math></option></select><repeat name="rs1" for="1 2 3" valueName="v"><text>a$v</text></repeat></section><section name="s2" copy="$s1"/>
+        <conditionalContent name="cc"><case condition="$b"><repeat name="rr" for="1 2 3" valueName="v"><text>a$v</text></repeat></case><else><repeat name="rr" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent>
+        <conditionalContent name="cm"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent><conditionalContent name="cm2" extend="$cm"/>
+        <select name="se"><option><math>3</math></option></select><select name="se2" extend="$se"/>
+        <option name="ow"><text>z</text></option>
+        <repeat name="o4" for="1 2"><select><option copy="$ow"><text>y</text></option></select><repeat name="r" for="1 2 3" valueName="v"><text>a$v</text></repeat></repeat>
+        <section name="s3"><select><option copy="$ow"><text>y</text></option></select><repeat name="rs3" for="1 2 3" valueName="v"><text>a$v</text></repeat></section><section name="s4" copy="$s3"/>
+    </setup>
+    <p name="q"><repeat extend="$r"/>|<repeat extend="$sec.rsec"/>|<repeat extend="$g.rg"/>|<repeat extend="$r3"/>|<repeat extend="$outer[$k].inner"/>|<repeat extend="$o2[1].go.r"/>|<repeat extend="$o3[1].r"/>|<repeat extend="$s2.rs1"/>|<repeat extend="$o4[1].r"/>|<repeat extend="$s4.rs3"/>|$cm2|$se2</p>
+    <p name="q2">$cc.rr|$cc[2]|<text extend="$cc.rr[2]"/>|<sort><shuffle>$cc.rr</shuffle></sort></p>
+expect:
+    showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i2, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|2|3" }, { name: q2, shows: "b4, b5|b5|b5|b4, b5" }]
+steps:
+    - { do: typeMath, name: k, value: "1", expect: { showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i1, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|2|3" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i1, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|1|3" }, { name: q2, shows: "a1, a2, a3|a2|a2|a1, a2, a3" }] } }
+expectedFailures:
+    cells:
+        ref: "#3881, #3893, #4584, #4742, #4745"
+        reason: "an extend of a conditional or a select, a copy of a section holding a select, and a repeat made through an index, an iteration or a name in a group in one are refused; a name every branch declares is unsupported, and an index after the conditional is not indexable"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: q2 shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "<section name=\"s2\" copy=\"$s1\"/>"'
+            - 'after the load: unexpected error cells-banned at "<conditionalContent name=\"cm2\" extend=\"$cm\"/>"'
+            - 'after the load: unexpected error cells-banned at "<select name=\"se2\" extend=\"$se\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<section name=\"s4\" copy=\"$s3\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$o2[1].go.r\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$o3[1].r\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$o4[1].r\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "$cc.rr"'
+            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
+            - 'after the load: unexpected error cells-banned at "<text extend=\"$cc.rr[2]\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<sort><shuffle>$cc.rr</shuffle></sort>"'
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<section name=\"s2\" copy=\"$s1\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent name=\"cm2\" extend=\"$cm\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<select name=\"se2\" extend=\"$se\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<section name=\"s4\" copy=\"$s3\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$o2[1].go.r\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$o3[1].r\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$o4[1].r\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$cc.rr"'
+            - 'after step 1 (typeMath): unexpected error cells-not-indexable at "$cc[2]"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<text extend=\"$cc.rr[2]\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<sort><shuffle>$cc.rr</shuffle></sort>"'
+            - 'after step 2 (setBoolean): q shows'
+            - 'after step 2 (setBoolean): q2 shows'
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<section name=\"s2\" copy=\"$s1\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-banned at "<conditionalContent name=\"cm2\" extend=\"$cm\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-banned at "<select name=\"se2\" extend=\"$se\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<section name=\"s4\" copy=\"$s3\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$o2[1].go.r\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$o3[1].r\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$o4[1].r\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$cc.rr"'
+            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
+            - 'after step 2 (setBoolean): unexpected error cells-banned at "<text extend=\"$cc.rr[2]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<sort><shuffle>$cc.rr</shuffle></sort>"'
+```
+
+```yaml case
+name: an attribute deciding a substitute's content, or children, written inside its extend are an error, and so are children inside an extend of a function, a math input or a boolean input; a label inside one is its own
+doenetML: |
+    <setup><substitute name="s" type="math" match="x" replacement="y">x+1</substitute><function name="f">x^2</function></setup>
+    <mathInput name="mi" prefill="q"><label>a</label></mathInput><booleanInput name="bi"><label>b</label></booleanInput>
+    <p name="p"><substitute extend="$s" replacement="z"/>|<substitute extend="$s">x+2</substitute>|<function extend="$f">x^3</function>|<mathInput extend="$mi">x</mathInput>|<booleanInput extend="$bi">true</booleanInput>|<mathInput name="mil" extend="$mi"><label>c</label></mathInput> $mil.label|after</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦e0056⟧|⟦e0057⟧|⟦e0057⟧|⟦e0057⟧|⟦e0057⟧|[q] c|after" }]
+    diagnostics:
+        - { level: error, marks: <substitute extend="$s" replacement="z"/>, code: doenet-e0056 }
+        - { level: error, marks: <substitute extend="$s">x+2</substitute>, code: doenet-e0057 }
+        - { level: error, marks: <function extend="$f">x^3</function>, code: doenet-e0057 }
+        - { level: error, marks: <mathInput extend="$mi">x</mathInput>, code: doenet-e0057 }
+        - { level: error, marks: <booleanInput extend="$bi">true</booleanInput>, code: doenet-e0057 }
+expectedFailures:
+    cells:
+        ref: "#4754"
+        reason: "the extend of the substitute with a replacement, and of the math input with content, are no error; the boolean input's is unsupported"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<substitute extend=\"$s\" replacement=\"z\"/>"'
+            - 'after the load: no error at "<mathInput extend=\"$mi\">x</mathInput>"'
+```
+
+```yaml case
+principle: REFERENCES-2.2
+name: a tag of each kind of collection, and a list, made by extend from one, is the same collection, with no diagnostic
+doenetML: |
+    <setup><list name="l">3 1 2</list><list name="lo"><point>(3,4)</point><point>(1,2)</point></list><list name="tl" type="text">c a b</list><list name="bl" type="boolean">true false</list><list name="il" type="interval">[3, 4] (1, 2)</list>
+    <sequence name="sq" from="3" step="-1" length="3"/><sequence name="sq0" from="3" step="-1" length="0"/>
+    <group name="g" hide><math>3</math><math>1</math></group><group name="g0" hide></group><collect name="c" componentType="math" from="$g"/><collect name="c0" componentType="math" from="$g0"/>
+    <sort name="so">3 1 2</sort><sort name="so0"></sort><shuffle name="sh">3 1 2</shuffle><shuffle name="sh0"/>
+    <repeat name="rp" for="3 1" valueName="v"><math name="m">$v</math></repeat>
+    <select name="se" numToSelect="2"><option><math name="m">3</math></option><option><math name="m">1</math></option><option><math name="m">2</math></option></select>
+    <point name="P" xs="3 1 2"/><polygon name="poly" vertices="(3,4) (1,2)"/>
+    <conditionalContent name="cc"><case condition="true"><repeat name="r" for="3 1" valueName="v"><math>$v</math></repeat></case></conditionalContent><list name="le" extend="$cc.r"/>
+    <list name="rl" extend="$l"/><list name="rlo" extend="$lo"/><sequence name="rsq" extend="$sq"/><collect name="rc" extend="$c"/><sort name="rso" extend="$so"/><shuffle name="rsh" extend="$sh"/><repeat name="rrp" extend="$rp"/><select name="rse" extend="$se"/><list name="rP" extend="$P.xs"/><list name="rpoly" extend="$poly.vertices"/><list name="rle" extend="$le"/></setup>
+    <p name="q">$rl.numItems $rlo.numItems $tl.numItems $bl.numItems $il.numItems $rsq.numItems $sq0.numItems $rc.numItems $c0.numItems $rso.numItems $so0.numItems $rsh.numItems $sh0.numItems $rrp.numItems $rse.numItems $rP.numItems $rpoly.numItems $rle.numItems</p>
+expect: { showsOf: [{ name: q, shows: "3 2 3 2 2 3 0 2 0 3 0 3 0 2 2 3 2 2" }] }
+expectedFailures:
+    cells:
+        ref: "#4755"
+        reason: "an extend of a collect, a select, and a list made from a repeat in a case are refused; a list made from a polygon's vertices counts NaN"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"le\" extend=\"$cc.r\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect name=\"rc\" extend=\"$c\"/>"'
+            - 'after the load: unexpected error cells-banned at "<select name=\"rse\" extend=\"$se\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<list name=\"rle\" extend=\"$le\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$rse.numItems"'
+```
+
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
 
 **Rule.** With `<p name="e" extend="$p"/>`, `$e.t` reaches e's own counterpart of p's `t`, linked to
@@ -3155,7 +3407,15 @@ Any other pair is an error at load at the tag, whose message gives the clearer f
 - **a `<group>` from anything but a composite:** from a collection (a list, a repeat, a
   `<collect>`, a selection of several), which keeps its kind (LISTS-1.3): "write `<group>$r</group>`,
   or `<repeat extend="$r"/>`"; from one component that isn't a composite (a value, an input, an
-  object, a container): "write `<group>$m</group>`, or `<math extend="$m"/>`";
+  object, a container, a `<module>` among them, or a `<substitute>`, which makes one component):
+  "write `<group>$m</group>`, or `<math extend="$m"/>`" (for a module, `<module extend="$mod"/>`).
+  A chooser that makes its own values: `<selectFromSequence>`, `<selectPrimeNumbers>`,
+  `<selectRandomNumbers>`, and the samplers (`<samplePrimeNumbers>`, `<sampleRandomNumbers>`; not
+  `<sampleMultivariateRandomNumber>`, whose one sample is several numbers, so it is a collection).
+  One that picks one is a value, and so is one of its picks when it picks several (`$sfs[2]`),
+  where a `<select>` shows what its options hold. A `<group>` made from such a chooser that picks
+  one, or from one of its picks, is an error; from a one-pick `<select>`, or a pick of a `<select>`,
+  it isn't;
 - **a `<label>` from a value:** "write `<label>$m</label>`";
 - **a tag that makes its own content from anything but the very same tag** (`<repeat extend="$n"/>`,
   a property, an entry, a branch that can name different written tags): REFERENCES-1.9;
@@ -3192,6 +3452,9 @@ The tag made is linked both ways where the conversion can run backward (REFERENC
 | `<point name="P">(1,2)</point><angle extend="$P"/>` | shows `(1, 2)`, then an error box; an error at the `<angle>` |
 | `<math name="m">x</math><label extend="$m"/>` | shows `x`, then an error box; an error at the `<label>` |
 | `<math name="m">x</math><group extend="$m"/>` | shows `x`, then an error box; an error at the `<group>` |
+| `<module name="mod"><math>1</math></module><group extend="$mod"/>` | shows `1`, then an error box; an error at the `<group>` |
+| `<selectFromSequence name="sfs" from="3" to="3"/><group extend="$sfs"/>` | shows `3`, then an error box; an error at the `<group>` |
+| `<selectPrimeNumbers name="spn" from="3" to="5" numToSelect="2"/><group extend="$spn[2]"/>` | shows the two picks, then an error box; an error at the `<group>` |
 | `<list name="l">1 2</list><group extend="$l"/>` | shows `1, 2`, then an error box; an error at the `<group>` |
 | `<p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><group extend="$r"/>` | shows `1, 2`, then an error box; an error at the `<group>` |
 | `<number name="n">3</number><repeat extend="$n"/>` | shows `3`, then an error box; an error at the `<repeat>` (today `e0071`) |
@@ -4073,6 +4336,1342 @@ expect:
 
 ---
 
+```yaml case
+name: a group made from a collection, by extend, copy or copyWithState, is an error at load, through a name, an index and a case not shown, the same after a reload
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+        <number name="n">1</number>
+        <repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat>
+        <repeatForSequence name="r2" length="2" valueName="v"><math>$v</math></repeatForSequence>
+        <select name="r3" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select>
+        <select name="r4" numToSelect="$n"><option><math>1</math></option><option><math>2</math></option></select>
+        <selectFromSequence name="r5" to="5" numToSelect="2"/>
+        <list name="r6">1 2</list>
+        <list name="r7" type="point">(1,2) (3,4)</list>
+        <sequence name="r8" to="3"/>
+        <p name="pp"><math>1</math></p><collect name="r9" from="$pp" componentType="math"/>
+        <sort name="r10"><math>2</math><math>1</math></sort>
+        <shuffle name="r11"><math>2</math><math>1</math></shuffle>
+        <repeat name="r12" extend="$r1"/>
+        <section name="sec"><repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat></section>
+        <repeat name="outer" for="1 2" valueName="i"><repeat name="r" for="1 2" valueName="j"><math>$j</math></repeat></repeat>
+        <select name="s" numToSelect="2"><option><repeat name="r" for="1 2" valueName="j"><math>$j</math></repeat></option><option><repeat name="r" for="1 2" valueName="j"><math>$j</math></repeat></option></select>
+    </setup>
+    <p name="q"><group extend="$r1"/>|<group copy="$r1"/>|<group copyWithState="$r1"/>|<group extend="$r2"/>|<group copy="$r3"/>|<group copyWithState="$r4"/>|<group extend="$r5"/>|<group extend="$r6"/>|<group copy="$r6"/>|<group copyWithState="$r6"/>|<group copy="$r7"/>|<group copyWithState="$r8"/>|<group extend="$r9"/>|<group copy="$r10"/>|<group copyWithState="$r11"/>|<group extend="$r12"/>|<group extend="$sec.r"/>|<group extend="$outer[1].r"/>|<group extend="$s[1].r"/>|<conditionalContent><case condition="$b"><group copy="$r2"/></case></conditionalContent>|after</p>
+expect:
+    showsOf: &s1 [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+    diagnostics: &d1
+        - { level: info, marks: '<select name="r4" numToSelect="$n"><option><math>1</math></option><option><math>2</math></option></select>' }
+        - { level: error, marks: <group extend="$r1"/>, quotes: [$r1, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group copy="$r1"/>, quotes: [$r1, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group copyWithState="$r1"/>, quotes: [$r1, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group extend="$r2"/>, quotes: [$r2, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group copy="$r3"/>, quotes: [$r3, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group copyWithState="$r4"/>, quotes: [$r4, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group extend="$r5"/>, quotes: [$r5, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group extend="$r6"/>, quotes: [$r6, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group copy="$r6"/>, quotes: [$r6, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group copyWithState="$r6"/>, quotes: [$r6, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group copy="$r7"/>, quotes: [$r7, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group copyWithState="$r8"/>, quotes: [$r8, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group extend="$r9"/>, quotes: [$r9, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group copy="$r10"/>, quotes: [$r10, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group copyWithState="$r11"/>, quotes: [$r11, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group extend="$r12"/>, quotes: [$r12, <group>], code: doenet-e0065 }
+        - { level: error, marks: <group extend="$sec.r"/>, quotes: [$sec.r, <group>], code: doenet-e0065 }
+        - { level: error, marks: '<group extend="$outer[1].r"/>', quotes: ['$outer[1].r', <group>], code: doenet-e0065 }
+        - { level: error, marks: '<group extend="$s[1].r"/>', quotes: ['$s[1].r', <group>], code: doenet-e0065 }
+        - { level: error, marks: <group copy="$r2"/>, quotes: [$r2, <group>], code: doenet-e0065 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
+          diagnostics: *d1
+    - do: reload
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
+          diagnostics: *d1
+expectedFailures:
+    cells:
+        ref: "#4594, #3893, #3894, #4730"
+        reason: "a group in error in a case not shown is drawn as an error box; a group made from a select of several is refused (cells-banned) and one from a name in a pick (cells-unsupported), messages that do not quote the group; the error for `$outer[1].r` quotes `$outer.r`; no unique-variants info at a select whose numToSelect is a reference"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no info at "<select name=\"r4\" numToSelect=\"$n\"><option><math>1</math></option><option><math>2</math></option></select>"'
+            - 'after the load: no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
+            - 'after the load: no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
+            - 'after the load: no error at "<group extend=\"$outer[1].r\"/>" quoting ["$outer[1].r","<group>"]'
+            - 'after the load: no error at "<group extend=\"$s[1].r\"/>" quoting ["$s[1].r","<group>"]'
+            - 'after the load: unexpected error cells-banned at "<group copy=\"$r3\"/>"'
+            - 'after the load: unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$outer[1].r\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<group extend=\"$s[1].r\"/>"'
+            - 'after step 1 (setBoolean): no info at "<select name=\"r4\" numToSelect=\"$n\"><option><math>1</math></option><option><math>2</math></option></select>"'
+            - 'after step 1 (setBoolean): no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
+            - 'after step 1 (setBoolean): no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
+            - 'after step 1 (setBoolean): no error at "<group extend=\"$outer[1].r\"/>" quoting ["$outer[1].r","<group>"]'
+            - 'after step 1 (setBoolean): no error at "<group extend=\"$s[1].r\"/>" quoting ["$s[1].r","<group>"]'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<group copy=\"$r3\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$outer[1].r\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<group extend=\"$s[1].r\"/>"'
+            - 'after step 2 (reload): no info at "<select name=\"r4\" numToSelect=\"$n\"><option><math>1</math></option><option><math>2</math></option></select>"'
+            - 'after step 2 (reload): no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
+            - 'after step 2 (reload): no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
+            - 'after step 2 (reload): no error at "<group extend=\"$outer[1].r\"/>" quoting ["$outer[1].r","<group>"]'
+            - 'after step 2 (reload): no error at "<group extend=\"$s[1].r\"/>" quoting ["$s[1].r","<group>"]'
+            - 'after step 2 (reload): unexpected error cells-banned at "<group copy=\"$r3\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
+            - 'after step 2 (reload): unexpected error doenet-e0065 at "<group extend=\"$outer[1].r\"/>"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<group extend=\"$s[1].r\"/>"'
+```
+
+```yaml case
+name: a group made from one component that isn't a composite is an error at load, by extend, copy or copyWithState, through a name, with children inside, and in a case not shown, the same after a reload
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+        <math name="m1">x+1</math><number name="m2">3</number><text name="m3">hi</text><boolean name="m4">true</boolean>
+        <point name="m5">(1,2)</point><mathInput name="m6" prefill="y"/>
+        <choiceInput name="m7"><choice>a</choice><choice>b</choice></choiceInput><answer name="m8">x</answer>
+        <p name="m9">hello <math>z</math></p><section name="m10"><title>T</title><p>in it</p></section>
+        <math name="x">5</math><math name="m11" copy="$x"/>
+        <section name="sec"><math name="m">q</math></section><group name="h"><math name="m">1</math></group>
+        <repeat name="r" for="1 2" valueName="v"><math name="m">$v</math></repeat>
+        <select name="s"><option><math name="m">1</math></option><option><math name="m">1</math></option></select>
+        <repeat name="r2" for="a b" type="text" valueName="v"><text>$v</text></repeat>
+        <point name="A">(1,2)</point><point name="B">(3,4)</point><repeat name="r3" for="$A $B" valueName="v"><p>$v</p></repeat>
+        <repeatForSequence name="r4" length="2" valueName="v"><math>$v</math></repeatForSequence>
+    </setup>
+    <p name="q"><group extend="$m1"/>|<group copy="$m2"/>|<group copyWithState="$m3"/>|<group extend="$m4"/>|<group copy="$m5"/>|<group copyWithState="$m6"/>|<group extend="$m7"/>|<group extend="$m8"/>|<group copy="$m9"/>|<group copyWithState="$m10"/>|<group extend="$m11"/>|<group extend="$m1"><text>more</text></group>|<group extend="$sec.m"/>|<group extend="$h.m"/>|<group extend="$r[1].m"/>|<group extend="$s.m"/>|<group extend="$r[1].v"/>|<group extend="$r2[1].v"/>|<group extend="$r3[1].v"/>|<group extend="$r4[1].v"/>|<conditionalContent><case condition="$b"><group extend="$m1"/></case></conditionalContent>|after</p>
+    <repeat name="r5" for="1 2" valueName="v"><p><group extend="$v"/></p></repeat>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+    diagnostics: &d2
+        - { level: error, marks: '<group extend="$m1"/>', quotes: ['$m1', '<group>'] }
+        - { level: error, marks: '<group copy="$m2"/>', quotes: ['$m2', '<group>'] }
+        - { level: error, marks: '<group copyWithState="$m3"/>', quotes: ['$m3', '<group>'] }
+        - { level: error, marks: '<group extend="$m4"/>', quotes: ['$m4', '<group>'] }
+        - { level: error, marks: '<group copy="$m5"/>', quotes: ['$m5', '<group>'] }
+        - { level: error, marks: '<group copyWithState="$m6"/>', quotes: ['$m6', '<group>'] }
+        - { level: error, marks: '<group extend="$m7"/>', quotes: ['$m7', '<group>'] }
+        - { level: error, marks: '<group extend="$m8"/>', quotes: ['$m8', '<group>'] }
+        - { level: error, marks: '<group copy="$m9"/>', quotes: ['$m9', '<group>'] }
+        - { level: error, marks: '<group copyWithState="$m10"/>', quotes: ['$m10', '<group>'] }
+        - { level: error, marks: '<group extend="$m11"/>', quotes: ['$m11', '<group>'] }
+        - { level: error, marks: '<group extend="$m1"><text>more</text></group>', quotes: ['$m1', '<group>'] }
+        - { level: error, marks: '<group extend="$sec.m"/>', quotes: ['$sec.m', '<group>'] }
+        - { level: error, marks: '<group extend="$h.m"/>', quotes: ['$h.m', '<group>'] }
+        - { level: error, marks: '<group extend="$r[1].m"/>', quotes: ['$r[1].m', '<group>'] }
+        - { level: error, marks: '<group extend="$s.m"/>', quotes: ['$s.m', '<group>'] }
+        - { level: error, marks: '<group extend="$r[1].v"/>', quotes: ['$r[1].v', '<group>'] }
+        - { level: error, marks: '<group extend="$r2[1].v"/>', quotes: ['$r2[1].v', '<group>'] }
+        - { level: error, marks: '<group extend="$r3[1].v"/>', quotes: ['$r3[1].v', '<group>'] }
+        - { level: error, marks: '<group extend="$r4[1].v"/>', quotes: ['$r4[1].v', '<group>'] }
+        - { level: error, marks: '<group extend="$m1"/>', quotes: ['$m1', '<group>'] }
+        - { level: error, marks: '<group extend="$v"/>', quotes: ['$v', '<group>'] }
+steps:
+    - do: reload
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+          diagnostics: *d2
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
+          diagnostics: *d2
+    - do: reload
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
+          diagnostics: *d2
+    - do: load
+      doenetML: <math name="m">x+1</math><repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat><p name="p"><group>$m</group> <math extend="$m"/> <group>$r[2].v</group> <math extend="$r[2].v"/></p>
+      expect: { showsOf: [{ name: p, shows: "x + 1 x + 1 2 2" }] }
+expectedFailures:
+    cells:
+        ref: "#4594, #3894, #4730"
+        reason: "a group in error in a case not shown is drawn as an error box; a name in a pick is refused (cells-uncopyable-type); the errors for a name after an index quote it without the index (`$r.m` for `$r[1].m`)"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "<group extend=\"$r[1].m\"/>" quoting ["$r[1].m","<group>"]'
+            - 'after the load: no error at "<group extend=\"$s.m\"/>" quoting ["$s.m","<group>"]'
+            - 'after the load: no error at "<group extend=\"$r[1].v\"/>" quoting ["$r[1].v","<group>"]'
+            - 'after the load: no error at "<group extend=\"$r2[1].v\"/>" quoting ["$r2[1].v","<group>"]'
+            - 'after the load: no error at "<group extend=\"$r3[1].v\"/>" quoting ["$r3[1].v","<group>"]'
+            - 'after the load: no error at "<group extend=\"$r4[1].v\"/>" quoting ["$r4[1].v","<group>"]'
+            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$r[1].m\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s.m\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$r2[1].v\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$r3[1].v\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$r4[1].v\"/>"'
+            - 'after step 1 (reload): q shows'
+            - 'after step 1 (reload): no error at "<group extend=\"$r[1].m\"/>" quoting ["$r[1].m","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$s.m\"/>" quoting ["$s.m","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$r[1].v\"/>" quoting ["$r[1].v","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$r2[1].v\"/>" quoting ["$r2[1].v","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$r3[1].v\"/>" quoting ["$r3[1].v","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$r4[1].v\"/>" quoting ["$r4[1].v","<group>"]'
+            - 'after step 1 (reload): unexpected error doenet-e0065 at "<group extend=\"$r[1].m\"/>"'
+            - 'after step 1 (reload): unexpected error cells-uncopyable-type at "<group extend=\"$s.m\"/>"'
+            - 'after step 1 (reload): unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+            - 'after step 1 (reload): unexpected error doenet-e0065 at "<group extend=\"$r2[1].v\"/>"'
+            - 'after step 1 (reload): unexpected error doenet-e0065 at "<group extend=\"$r3[1].v\"/>"'
+            - 'after step 1 (reload): unexpected error doenet-e0065 at "<group extend=\"$r4[1].v\"/>"'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$r[1].m\"/>" quoting ["$r[1].m","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$s.m\"/>" quoting ["$s.m","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$r[1].v\"/>" quoting ["$r[1].v","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$r2[1].v\"/>" quoting ["$r2[1].v","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$r3[1].v\"/>" quoting ["$r3[1].v","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$r4[1].v\"/>" quoting ["$r4[1].v","<group>"]'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$r[1].m\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$s.m\"/>"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$r2[1].v\"/>"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$r3[1].v\"/>"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$r4[1].v\"/>"'
+            - 'after step 3 (reload): no error at "<group extend=\"$r[1].m\"/>" quoting ["$r[1].m","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$s.m\"/>" quoting ["$s.m","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$r[1].v\"/>" quoting ["$r[1].v","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$r2[1].v\"/>" quoting ["$r2[1].v","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$r3[1].v\"/>" quoting ["$r3[1].v","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$r4[1].v\"/>" quoting ["$r4[1].v","<group>"]'
+            - 'after step 3 (reload): unexpected error doenet-e0065 at "<group extend=\"$r[1].m\"/>"'
+            - 'after step 3 (reload): unexpected error cells-uncopyable-type at "<group extend=\"$s.m\"/>"'
+            - 'after step 3 (reload): unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+            - 'after step 3 (reload): unexpected error doenet-e0065 at "<group extend=\"$r2[1].v\"/>"'
+            - 'after step 3 (reload): unexpected error doenet-e0065 at "<group extend=\"$r3[1].v\"/>"'
+            - 'after step 3 (reload): unexpected error doenet-e0065 at "<group extend=\"$r4[1].v\"/>"'
+```
+
+```yaml case
+name: a group made from a module or a substitute is an error at load, by extend, copy or copyWithState, the same after a reload; a group holding one, and a group made from a repeat's value that is a group, are not
+doenetML: |
+    <setup>
+        <module name="mod"><math>1</math></module>
+        <substitute name="sub" match="x" replacement="y"><math>x+1</math></substitute>
+        <group name="h"><math>1</math><math>2</math></group>
+        <repeat name="r" for="$h" valueName="v"><p>$v</p></repeat>
+    </setup>
+    <p name="q"><group extend="$mod"/>|<group copy="$mod"/>|<group copyWithState="$mod"/>|<group extend="$sub"/>|<group copy="$sub"/>|after</p>
+    <p name="ok"><module extend="$mod"/>|<group>$mod</group>|<group>$sub</group>|<group extend="$r[1].v"/></p>
+expect:
+    showsOf: &m1 [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }, { name: ok, shows: "1|1|y + 1|12" }]
+    diagnostics: &m1d
+        - { level: error, marks: '<group extend="$mod"/>', quotes: ['$mod', '<group>', '<module>'] }
+        - { level: error, marks: '<group copy="$mod"/>', quotes: ['$mod', '<group>', '<module>'] }
+        - { level: error, marks: '<group copyWithState="$mod"/>', quotes: ['$mod', '<group>', '<module>'] }
+        - { level: error, marks: '<group extend="$sub"/>', quotes: ['$sub', '<group>'] }
+        - { level: error, marks: '<group copy="$sub"/>', quotes: ['$sub', '<group>'] }
+steps:
+    - { do: reload, expect: { showsOf: *m1, diagnostics: *m1d } }
+expectedFailures:
+    js:
+        ref: "#4762"
+        reason: "a group made from a module or a substitute is no error: it shows what they show"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "<group extend=\"$mod\"/>" quoting ["$mod","<group>","<module>"]'
+            - 'after the load: no error at "<group copy=\"$mod\"/>" quoting ["$mod","<group>","<module>"]'
+            - 'after the load: no error at "<group copyWithState=\"$mod\"/>" quoting ["$mod","<group>","<module>"]'
+            - 'after the load: no error at "<group extend=\"$sub\"/>" quoting ["$sub","<group>"]'
+            - 'after the load: no error at "<group copy=\"$sub\"/>" quoting ["$sub","<group>"]'
+            - "after step 1 (reload): q shows"
+            - 'after step 1 (reload): no error at "<group extend=\"$mod\"/>" quoting ["$mod","<group>","<module>"]'
+            - 'after step 1 (reload): no error at "<group copy=\"$mod\"/>" quoting ["$mod","<group>","<module>"]'
+            - 'after step 1 (reload): no error at "<group copyWithState=\"$mod\"/>" quoting ["$mod","<group>","<module>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$sub\"/>" quoting ["$sub","<group>"]'
+            - 'after step 1 (reload): no error at "<group copy=\"$sub\"/>" quoting ["$sub","<group>"]'
+    cells:
+        ref: "#4732"
+        reason: "a group made from a repeat's value that is a group is an error (e0065)"
+        fails:
+            - "after the load: ok shows"
+            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+            - "after step 1 (reload): ok shows"
+            - 'after step 1 (reload): unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+```
+
+```yaml case
+name: a group made from a chooser that makes its values and picks one, or from one pick of one that picks several, is an error at load, in a case not shown too, the same after a reload; a group holding one is not
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+        <selectFromSequence name="sfs" from="3" to="3"/>
+        <selectFromSequence name="sl" type="letters" from="c" to="c" numToSelect="1"/>
+        <selectRandomNumbers name="srn"/>
+        <sampleRandomNumbers name="san"/>
+        <selectFromSequence name="t" copy="$sfs"/>
+        <selectFromSequence name="sfs2" from="4" to="5" numToSelect="2"/>
+        <selectPrimeNumbers name="spn" from="3" to="3"/>
+        <selectPrimeNumbers name="spn2" from="3" to="5" numToSelect="2"/>
+        <samplePrimeNumbers name="sap2" from="5" to="5" numSamples="2"/>
+    </setup>
+    <p name="q"><group extend="$sfs"/>|<group copy="$sl"/>|<group extend="$srn"/>|<group copyWithState="$san"/>|<group extend="$t"/>|<group extend="$sfs2[2]"/>|<group extend="$spn"/>|<group extend="$spn2[2]"/>|<group extend="$sap2[2]"/>|<conditionalContent><case condition="$b"><group extend="$sfs"/></case></conditionalContent>|after</p>
+    <p name="ok"><group>$sfs</group>|<group>$sl</group></p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }, { name: ok, shows: "3|c" }]
+    diagnostics: &c1
+        - { level: error, marks: '<group extend="$sfs"/>', quotes: ['$sfs', '<group>'] }
+        - { level: error, marks: '<group copy="$sl"/>', quotes: ['$sl', '<group>'] }
+        - { level: error, marks: '<group extend="$srn"/>', quotes: ['$srn', '<group>'] }
+        - { level: error, marks: '<group copyWithState="$san"/>', quotes: ['$san', '<group>'] }
+        - { level: error, marks: '<group extend="$t"/>', quotes: ['$t', '<group>'] }
+        - { level: error, marks: '<group extend="$sfs2[2]"/>', quotes: ['$sfs2[2]', '<group>'] }
+        - { level: error, marks: '<group extend="$spn"/>', quotes: ['$spn', '<group>'] }
+        - { level: error, marks: '<group extend="$spn2[2]"/>', quotes: ['$spn2[2]', '<group>'] }
+        - { level: error, marks: '<group extend="$sap2[2]"/>', quotes: ['$sap2[2]', '<group>'] }
+        - { level: error, marks: '<group extend="$sfs"/>', quotes: ['$sfs', '<group>'] }
+steps:
+    - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }], diagnostics: *c1 } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c1 } }
+expectedFailures:
+    js:
+        ref: "#4763"
+        reason: "a group made from one pick of a chooser that picks several (a <selectFromSequence>, a <selectPrimeNumbers>, a <samplePrimeNumbers>) is no error: it shows the pick"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
+            - "after step 1 (reload): q shows"
+            - 'after step 1 (reload): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
+            - "after step 2 (setBoolean): q shows"
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
+    cells:
+        ref: "#3894, #4594"
+        reason: "an extend of a pick is refused (cells-path-too-deep); a group in error in a case not shown is drawn as an error box"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sfs2[2]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$spn2[2]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sap2[2]\"/>"'
+            - "after step 1 (reload): q shows"
+            - 'after step 1 (reload): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$sfs2[2]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$spn2[2]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$sap2[2]\"/>"'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$spn2[2]\"/>" quoting ["$spn2[2]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$sap2[2]\"/>" quoting ["$sap2[2]","<group>"]'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sfs2[2]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$spn2[2]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sap2[2]\"/>"'
+```
+
+```yaml case
+name: a group made from a property, a coordinate, a vertex, or an entry of a list, a sequence, a collect, a sort or a shuffle is an error at load, in a case not shown too, the same after a reload
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+        <math name="m">x+1</math><textInput name="ti" prefill="a"/><list name="ml">a b</list><list name="pl" type="point">(1,2) (3,4)</list><number name="n">2</number>
+        <sequence name="seq" length="3"/><section name="sec"><list name="ml2">a b</list><math name="m2">q</math></section>
+        <repeat name="r" for="1 2" valueName="v"><math name="mr">$v</math></repeat>
+        <group name="h"><math>3</math><math>1</math></group><collect name="c" componentType="math" from="$h"/>
+        <sort name="s">3 1 2</sort><shuffle name="sh">3 3 3</shuffle><sort name="sp" sortByProp="x"><point>(3,4)</point><point>(1,2)</point></sort>
+        <shuffle name="shp"><p>a</p><p>a</p></shuffle>
+        <point name="P">(1,2)</point><polygon name="poly" vertices="(0,0) (1,0) (0,1)"/>
+    </setup>
+    <p name="q"><group extend="$m.value"/>|<group extend="$P.x"/>|<group extend="$P.xs[1]"/>|<group extend="$poly.vertices[1]"/>|<group extend="$ti.value"/>|<group copy="$ml[1]"/>|<group extend="$pl[1]"/>|<group copyWithState="$ml[$n]"/>|<group extend="$seq[1]"/>|<group extend="$sec.ml2[1]"/>|<group extend="$sec.m2.value"/>|<group extend="$r[1].mr.value"/>|<group extend="$c[2]"/>|<group extend="$s[2]"/>|<group extend="$sh[2]"/>|<group extend="$sp[1]"/>|<group extend="$shp[1]"/>|<group extend="$P.xs"/>|<group copy="$poly.vertices"/>|<conditionalContent><case condition="$b"><group extend="$m.value"/></case></conditionalContent>|after</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+    diagnostics: &d3
+        - { level: error, marks: '<group extend="$m.value"/>', quotes: ['$m.value', '<group>'] }
+        - { level: error, marks: '<group extend="$P.x"/>', quotes: ['$P.x', '<group>'] }
+        - { level: error, marks: '<group extend="$P.xs[1]"/>', quotes: ['$P.xs[1]', '<group>'] }
+        - { level: error, marks: '<group extend="$poly.vertices[1]"/>', quotes: ['$poly.vertices[1]', '<group>'] }
+        - { level: error, marks: '<group extend="$ti.value"/>', quotes: ['$ti.value', '<group>'] }
+        - { level: error, marks: '<group copy="$ml[1]"/>', quotes: ['$ml[1]', '<group>'] }
+        - { level: error, marks: '<group extend="$pl[1]"/>', quotes: ['$pl[1]', '<group>'] }
+        - { level: error, marks: '<group copyWithState="$ml[$n]"/>', quotes: ['$ml[$n]', '<group>'] }
+        - { level: error, marks: '<group extend="$seq[1]"/>', quotes: ['$seq[1]', '<group>'] }
+        - { level: error, marks: '<group extend="$sec.ml2[1]"/>', quotes: ['$sec.ml2[1]', '<group>'] }
+        - { level: error, marks: '<group extend="$sec.m2.value"/>', quotes: ['$sec.m2.value', '<group>'] }
+        - { level: error, marks: '<group extend="$r[1].mr.value"/>', quotes: ['$r[1].mr.value', '<group>'] }
+        - { level: error, marks: '<group extend="$c[2]"/>', quotes: ['$c[2]', '<group>'] }
+        - { level: error, marks: '<group extend="$s[2]"/>', quotes: ['$s[2]', '<group>'] }
+        - { level: error, marks: '<group extend="$sh[2]"/>', quotes: ['$sh[2]', '<group>'] }
+        - { level: error, marks: '<group extend="$sp[1]"/>', quotes: ['$sp[1]', '<group>'] }
+        - { level: error, marks: '<group extend="$shp[1]"/>', quotes: ['$shp[1]', '<group>'] }
+        - { level: error, marks: '<group extend="$P.xs"/>', quotes: ['$P.xs', '<group>'] }
+        - { level: error, marks: '<group copy="$poly.vertices"/>', quotes: ['$poly.vertices', '<group>'] }
+        - { level: error, marks: '<group extend="$m.value"/>', quotes: ['$m.value', '<group>'] }
+steps:
+    - do: reload
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+          diagnostics: *d3
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
+          diagnostics: *d3
+    - do: reload
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
+          diagnostics: *d3
+    - do: load
+      doenetML: |
+          <setup><point name="P">(1,2)</point><polygon name="poly" vertices="(0,0) (1,0) (0,1)"/><math name="m">x+1</math><list name="ml">a b</list></setup>
+          <p name="p1"><group>$m.value</group> <math extend="$m.value"/></p>
+          <p name="p2"><group>$ml[1]</group> <math copyWithState="$ml[1]"/></p>
+          <p name="p3"><group>$P.xs</group> <list extend="$P.xs"/></p>
+          <p name="p4"><list copy="$poly.vertices"/></p>
+      expect:
+          showsOf: [{ name: p1, shows: "x + 1 x + 1" }, { name: p2, shows: "a a" }, { name: p3, shows: "1, 2 1, 2" }, { name: p4, shows: "( 0, 0 ), ( 1, 0 ), ( 0, 1 )" }]
+expectedFailures:
+    cells:
+        ref: "#4594, #4444, #4730, #4731"
+        reason: "a group in error in a case not shown is drawn as an error box; a group made from a property or an entry is refused (cells-path-too-deep, cells-uncopyable-type, cells-unsupported) by messages that quote neither the reference nor the group; a math copied with state from a list entry, and a list copied from a polygon vertices, are refused"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "<group extend=\"$m.value\"/>" quoting ["$m.value","<group>"]'
+            - 'after the load: no error at "<group extend=\"$P.x\"/>" quoting ["$P.x","<group>"]'
+            - 'after the load: no error at "<group extend=\"$P.xs[1]\"/>" quoting ["$P.xs[1]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$poly.vertices[1]\"/>" quoting ["$poly.vertices[1]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$ti.value\"/>" quoting ["$ti.value","<group>"]'
+            - 'after the load: no error at "<group copy=\"$ml[1]\"/>" quoting ["$ml[1]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$pl[1]\"/>" quoting ["$pl[1]","<group>"]'
+            - 'after the load: no error at "<group copyWithState=\"$ml[$n]\"/>" quoting ["$ml[$n]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$seq[1]\"/>" quoting ["$seq[1]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$sec.ml2[1]\"/>" quoting ["$sec.ml2[1]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$sec.m2.value\"/>" quoting ["$sec.m2.value","<group>"]'
+            - 'after the load: no error at "<group extend=\"$r[1].mr.value\"/>" quoting ["$r[1].mr.value","<group>"]'
+            - 'after the load: no error at "<group extend=\"$c[2]\"/>" quoting ["$c[2]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$s[2]\"/>" quoting ["$s[2]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$sh[2]\"/>" quoting ["$sh[2]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$sp[1]\"/>" quoting ["$sp[1]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$shp[1]\"/>" quoting ["$shp[1]","<group>"]'
+            - 'after the load: no error at "<group extend=\"$P.xs\"/>" quoting ["$P.xs","<group>"]'
+            - 'after the load: no error at "<group extend=\"$m.value\"/>" quoting ["$m.value","<group>"]'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$m.value\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$P.x\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$P.xs[1]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$poly.vertices[1]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$ti.value\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<group copy=\"$ml[1]\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$pl[1]\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<group copyWithState=\"$ml[$n]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$seq[1]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sec.ml2[1]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sec.m2.value\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$r[1].mr.value\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$c[2]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$s[2]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sh[2]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sp[1]\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$shp[1]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$P.xs\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$m.value\"/>"'
+            - 'after step 1 (reload): q shows'
+            - 'after step 1 (reload): no error at "<group extend=\"$m.value\"/>" quoting ["$m.value","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$P.x\"/>" quoting ["$P.x","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$P.xs[1]\"/>" quoting ["$P.xs[1]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$poly.vertices[1]\"/>" quoting ["$poly.vertices[1]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$ti.value\"/>" quoting ["$ti.value","<group>"]'
+            - 'after step 1 (reload): no error at "<group copy=\"$ml[1]\"/>" quoting ["$ml[1]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$pl[1]\"/>" quoting ["$pl[1]","<group>"]'
+            - 'after step 1 (reload): no error at "<group copyWithState=\"$ml[$n]\"/>" quoting ["$ml[$n]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$seq[1]\"/>" quoting ["$seq[1]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$sec.ml2[1]\"/>" quoting ["$sec.ml2[1]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$sec.m2.value\"/>" quoting ["$sec.m2.value","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$r[1].mr.value\"/>" quoting ["$r[1].mr.value","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$c[2]\"/>" quoting ["$c[2]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$s[2]\"/>" quoting ["$s[2]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$sh[2]\"/>" quoting ["$sh[2]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$sp[1]\"/>" quoting ["$sp[1]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$shp[1]\"/>" quoting ["$shp[1]","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$P.xs\"/>" quoting ["$P.xs","<group>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$m.value\"/>" quoting ["$m.value","<group>"]'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$m.value\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$P.x\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$P.xs[1]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$poly.vertices[1]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$ti.value\"/>"'
+            - 'after step 1 (reload): unexpected error cells-unsupported at "<group copy=\"$ml[1]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-uncopyable-type at "<group extend=\"$pl[1]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-unsupported at "<group copyWithState=\"$ml[$n]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$seq[1]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$sec.ml2[1]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$sec.m2.value\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$r[1].mr.value\"/>"'
+            - 'after step 1 (reload): unexpected error cells-uncopyable-type at "<group extend=\"$c[2]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$s[2]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$sh[2]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$sp[1]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-uncopyable-type at "<group extend=\"$shp[1]\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$P.xs\"/>"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$m.value\"/>"'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$m.value\"/>" quoting ["$m.value","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$P.x\"/>" quoting ["$P.x","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$P.xs[1]\"/>" quoting ["$P.xs[1]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$poly.vertices[1]\"/>" quoting ["$poly.vertices[1]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$ti.value\"/>" quoting ["$ti.value","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group copy=\"$ml[1]\"/>" quoting ["$ml[1]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$pl[1]\"/>" quoting ["$pl[1]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group copyWithState=\"$ml[$n]\"/>" quoting ["$ml[$n]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$seq[1]\"/>" quoting ["$seq[1]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$sec.ml2[1]\"/>" quoting ["$sec.ml2[1]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$sec.m2.value\"/>" quoting ["$sec.m2.value","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$r[1].mr.value\"/>" quoting ["$r[1].mr.value","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$c[2]\"/>" quoting ["$c[2]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$s[2]\"/>" quoting ["$s[2]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$sh[2]\"/>" quoting ["$sh[2]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$sp[1]\"/>" quoting ["$sp[1]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$shp[1]\"/>" quoting ["$shp[1]","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$P.xs\"/>" quoting ["$P.xs","<group>"]'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$m.value\"/>" quoting ["$m.value","<group>"]'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$m.value\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$P.x\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$P.xs[1]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$poly.vertices[1]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$ti.value\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<group copy=\"$ml[1]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$pl[1]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<group copyWithState=\"$ml[$n]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$seq[1]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sec.ml2[1]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sec.m2.value\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$r[1].mr.value\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$c[2]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$s[2]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sh[2]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sp[1]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$shp[1]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$P.xs\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$m.value\"/>"'
+            - 'after step 3 (reload): no error at "<group extend=\"$m.value\"/>" quoting ["$m.value","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$P.x\"/>" quoting ["$P.x","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$P.xs[1]\"/>" quoting ["$P.xs[1]","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$poly.vertices[1]\"/>" quoting ["$poly.vertices[1]","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$ti.value\"/>" quoting ["$ti.value","<group>"]'
+            - 'after step 3 (reload): no error at "<group copy=\"$ml[1]\"/>" quoting ["$ml[1]","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$pl[1]\"/>" quoting ["$pl[1]","<group>"]'
+            - 'after step 3 (reload): no error at "<group copyWithState=\"$ml[$n]\"/>" quoting ["$ml[$n]","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$seq[1]\"/>" quoting ["$seq[1]","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$sec.ml2[1]\"/>" quoting ["$sec.ml2[1]","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$sec.m2.value\"/>" quoting ["$sec.m2.value","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$r[1].mr.value\"/>" quoting ["$r[1].mr.value","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$c[2]\"/>" quoting ["$c[2]","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$s[2]\"/>" quoting ["$s[2]","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$sh[2]\"/>" quoting ["$sh[2]","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$sp[1]\"/>" quoting ["$sp[1]","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$shp[1]\"/>" quoting ["$shp[1]","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$P.xs\"/>" quoting ["$P.xs","<group>"]'
+            - 'after step 3 (reload): no error at "<group extend=\"$m.value\"/>" quoting ["$m.value","<group>"]'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$m.value\"/>"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$P.x\"/>"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$P.xs[1]\"/>"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$poly.vertices[1]\"/>"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$ti.value\"/>"'
+            - 'after step 3 (reload): unexpected error cells-unsupported at "<group copy=\"$ml[1]\"/>"'
+            - 'after step 3 (reload): unexpected error cells-uncopyable-type at "<group extend=\"$pl[1]\"/>"'
+            - 'after step 3 (reload): unexpected error cells-unsupported at "<group copyWithState=\"$ml[$n]\"/>"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$seq[1]\"/>"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$sec.ml2[1]\"/>"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$sec.m2.value\"/>"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$r[1].mr.value\"/>"'
+            - 'after step 3 (reload): unexpected error cells-uncopyable-type at "<group extend=\"$c[2]\"/>"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$s[2]\"/>"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$sh[2]\"/>"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$sp[1]\"/>"'
+            - 'after step 3 (reload): unexpected error cells-uncopyable-type at "<group extend=\"$shp[1]\"/>"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$P.xs\"/>"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "<group extend=\"$m.value\"/>"'
+            - 'after step 4 (load): p2 shows'
+            - 'after step 4 (load): p3 shows'
+            - 'after step 4 (load): p4 shows'
+            - 'after step 4 (load): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\"/>"'
+            - 'after step 4 (load): unexpected error cells-unsupported at "<list copy=\"$poly.vertices\"/>"'
+```
+
+```yaml case
+name: a group made from a group, an iteration, a name in one, a pick, a one-pick select, a conditional or an item of a shuffle is no error
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+        <group name="h"><math>1</math><math>2</math></group>
+        <repeat name="r" for="1 2" valueName="v"><group name="h"><math>$v</math></group></repeat>
+        <group name="hr">$r</group>
+        <select name="s2" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select>
+        <select name="s1"><option><math>4</math></option><option><math>4</math></option></select>
+        <select name="s1b" numToSelect="1"><option><math>5</math></option><option><math>5</math></option></select>
+        <conditionalContent name="cc"><case condition="$b"><math>6</math></case><else><math>7</math></else></conditionalContent>
+        <shuffle name="sh"><group><text>a</text><text>a</text></group><group><text>a</text><text>a</text></group></shuffle>
+    </setup>
+    <p name="q"><group extend="$h"/>|<group extend="$hr"/>|<group extend="$r[1]"/>|<group extend="$r[1].h"/>|<group extend="$s2[1]"/>|<group extend="$s1"/>|<group copy="$s1b"/>|<group extend="$cc"/>|<group extend="$sh[1]"/></p>
+expect:
+    showsOf: [{ name: q, shows: "12|1, 2|1|1|3|4|5|7|aa" }]
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: q, shows: "12|1, 2|1|1|3|4|5|6|aa" }]
+expectedFailures:
+    cells:
+        ref: "#3811, #3853, #3893, #3894, #4176, #4732"
+        reason: "a group made from an iteration, a group holding a repeat, a pick or a whole select is refused (cells-uncopyable-type), a shuffle of groups of several is refused, and a group made from a conditional is an error (e0065)"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\"><group><text>a</text><text>a</text></group><group><text>a</text><text>a</text></group></shuffle>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$hr\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[1]\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s2[1]\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s1\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group copy=\"$s1b\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$cc\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<group extend=\"$sh[1]\"/>"'
+            - 'after step 1 (setBoolean): q shows'
+            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<shuffle name=\"sh\"><group><text>a</text><text>a</text></group><group><text>a</text><text>a</text></group></shuffle>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$hr\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$r[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$s2[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$s1\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group copy=\"$s1b\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$cc\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<group extend=\"$sh[1]\"/>"'
+```
+
+```yaml case
+name: a math made from an iteration, a group, a case or an option holding a list is an error at load, whatever the case shown, through a reload; an index into it is an entry, and a list made from iterations holding a list is their entries
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+        <list name="x">1 2 3</list>
+        <repeat name="r" for="1" valueName="v">$x</repeat>
+        <repeat name="r2" for="1" valueName="v"><list>1 2</list></repeat>
+        <conditionalContent name="cc"><case condition="$b"><list name="y">1 2 3</list></case><else><list name="y">4 5</list></else></conditionalContent>
+        <repeat name="r3" for="1" valueName="v">$cc.y</repeat>
+        <group name="h">$x</group>
+        <conditionalContent name="cc3"><case condition="true"><list>1 2</list></case></conditionalContent>
+        <group name="g"><list>1 2 3</list><math>4</math></group>
+        <repeat name="r6" for="1" valueName="v"><list>1 2</list><math>3</math></repeat>
+        <group name="g1"><list>1</list><math>2</math></group>
+        <conditionalContent name="cc2"><case condition="$b">$x</case><else><math>5</math></else></conditionalContent>
+        <select name="s"><option>$x</option><option><math>5</math></option></select>
+        <repeat name="rr" for="1 2" valueName="v">$x</repeat>
+    </setup>
+    <p name="q"><math extend="$r[1]"/>|<math extend="$r2[1]"/>|<math extend="$r3[1]"/>|<math extend="$h"/>|<math extend="$h[1]"/>|<math extend="$r2[1][2]"/>|<math extend="$cc3"/>|<math extend="$cc3[1]"/>|<math extend="$g"/>|<math extend="$r6[1]"/>|<math extend="$g1"/>|<math extend="$cc2"/>|<math extend="$s"/>|<math extend="$s[1]"/>|<list name="e" extend="$rr"/>|$e.numItems|<conditionalContent><case condition="$b"><repeat name="r4" for="1" valueName="v">$x</repeat><math extend="$r4[1]"/></case></conditionalContent>|after</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|1|2|⟦⟧|1|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|＿⟦⟧|1, 2, 3, 1, 2, 3|6||after" }]
+    diagnostics: &d7
+        - { level: error, marks: '<math extend="$r[1]"/>', quotes: ['$r[1]', <math>] }
+        - { level: error, marks: '<math extend="$r2[1]"/>', quotes: ['$r2[1]', <math>] }
+        - { level: error, marks: '<math extend="$r3[1]"/>', quotes: ['$r3[1]', <math>] }
+        - { level: error, marks: <math extend="$h"/>, quotes: [$h, <math>] }
+        - { level: error, marks: <math extend="$cc3"/>, quotes: [$cc3, <math>] }
+        - { level: error, marks: <math extend="$g"/>, quotes: [$g, <math>] }
+        - { level: error, marks: '<math extend="$r6[1]"/>', quotes: ['$r6[1]', <math>] }
+        - { level: error, marks: <math extend="$g1"/>, quotes: [$g1, <math>] }
+        - { level: error, marks: <math extend="$cc2"/>, quotes: [$cc2, <math>] }
+        - { level: error, marks: <math extend="$s"/>, quotes: [$s, <math>] }
+        - { level: error, marks: '$s[1]', quotes: ['$s[1]', <math>] }
+        - { level: error, marks: '<math extend="$r4[1]"/>', quotes: ['$r4[1]', <math>] }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|1|2|⟦⟧|1|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|＿⟦⟧|1, 2, 3, 1, 2, 3|6|1, 2, 3⟦⟧|after" }]
+          diagnostics: *d7
+    - do: reload
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|1|2|⟦⟧|1|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|＿⟦⟧|1, 2, 3, 1, 2, 3|6|1, 2, 3⟦⟧|after" }]
+          diagnostics: *d7
+expectedFailures:
+    js:
+        ref: "#3886"
+        reason: "the error of `$s[1]` on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "$s[1]" quoting ["$s[1]","<math>"]'
+            - 'after the load: unexpected error doenet-e0095 at "<math extend=\"$s[1]\"/>"'
+            - 'after step 1 (setBoolean): q shows'
+            - 'after step 1 (setBoolean): no error at "$s[1]" quoting ["$s[1]","<math>"]'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0095 at "<math extend=\"$s[1]\"/>"'
+            - 'after step 2 (reload): q shows'
+            - 'after step 2 (reload): no error at "$s[1]" quoting ["$s[1]","<math>"]'
+            - 'after step 2 (reload): unexpected error doenet-e0095 at "<math extend=\"$s[1]\"/>"'
+    cells:
+        ref: "#3853, #4584, #4713, #3893, #4730, #4733"
+        reason: "an index into a group holding a list, into a list in an iteration and into a list a case holds is refused (cells-not-indexable); a math from a select is refused; an iteration holding a list and a math is cells-ambiguous-iteration; a list made from iterations holding a list is an error; the errors for an index quote it without the index"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "<math extend=\"$r[1]\"/>" quoting ["$r[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$s\"/>" quoting ["$s","<math>"]'
+            - 'after the load: no error at "$s[1]" quoting ["$s[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$r[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$r3[1]\"/>"'
+            - 'after the load: unexpected error cells-not-indexable at "$h[1]"'
+            - 'after the load: unexpected error cells-not-indexable at "$r2[1][2]"'
+            - 'after the load: unexpected error cells-not-indexable at "$cc3[1]"'
+            - 'after the load: unexpected error cells-ambiguous-iteration at "<math extend=\"$r6[1]\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math extend=\"$s\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math extend=\"$s[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
+            - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$r4[1]\"/>"'
+            - 'after step 1 (setBoolean): q shows'
+            - 'after step 1 (setBoolean): no error at "<math extend=\"$r[1]\"/>" quoting ["$r[1]","<math>"]'
+            - 'after step 1 (setBoolean): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'after step 1 (setBoolean): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after step 1 (setBoolean): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'after step 1 (setBoolean): no error at "<math extend=\"$s\"/>" quoting ["$s","<math>"]'
+            - 'after step 1 (setBoolean): no error at "$s[1]" quoting ["$s[1]","<math>"]'
+            - 'after step 1 (setBoolean): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0063 at "<math extend=\"$r[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0063 at "<math extend=\"$r3[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$h[1]"'
+            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$r2[1][2]"'
+            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc3[1]"'
+            - 'after step 1 (setBoolean): unexpected error cells-ambiguous-iteration at "<math extend=\"$r6[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math extend=\"$s\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math extend=\"$s[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0063 at "<math extend=\"$r4[1]\"/>"'
+            - 'after step 2 (reload): q shows'
+            - 'after step 2 (reload): no error at "<math extend=\"$r[1]\"/>" quoting ["$r[1]","<math>"]'
+            - 'after step 2 (reload): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'after step 2 (reload): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after step 2 (reload): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'after step 2 (reload): no error at "<math extend=\"$s\"/>" quoting ["$s","<math>"]'
+            - 'after step 2 (reload): no error at "$s[1]" quoting ["$s[1]","<math>"]'
+            - 'after step 2 (reload): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'after step 2 (reload): unexpected error doenet-e0063 at "<math extend=\"$r[1]\"/>"'
+            - 'after step 2 (reload): unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
+            - 'after step 2 (reload): unexpected error doenet-e0063 at "<math extend=\"$r3[1]\"/>"'
+            - 'after step 2 (reload): unexpected error cells-not-indexable at "$h[1]"'
+            - 'after step 2 (reload): unexpected error cells-not-indexable at "$r2[1][2]"'
+            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc3[1]"'
+            - 'after step 2 (reload): unexpected error cells-ambiguous-iteration at "<math extend=\"$r6[1]\"/>"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<math extend=\"$s\"/>"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<math extend=\"$s[1]\"/>"'
+            - 'after step 2 (reload): unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
+            - 'after step 2 (reload): unexpected error doenet-e0063 at "<math extend=\"$r4[1]\"/>"'
+```
+
+```yaml case
+principle: LISTS-1.3
+name: a math made from an iteration, a case or a group holding a list is an error at load, whatever the list holds, one entry, none or a count an input decides, in a case not shown too, through a change and a reload
+doenetML: |
+    <mathInput name="n" prefill="3"/><booleanInput name="b"/>
+    <setup>
+        <list name="x">7</list><list name="ml3" maxNumber="1">1 2 3</list><list name="ml2">1 2</list><math name="a">1</math>
+        <repeat name="r1" for="1">$x</repeat>
+        <repeat name="r2" for="1"><list>$x</list></repeat>
+        <repeat name="r3" for="1"><list extend="$x"/></repeat>
+        <repeat name="r4" for="1"><list><sequence length="$n"/></list></repeat>
+        <repeat name="r5" for="1"><list>$ml3</list></repeat>
+        <repeat name="r6" for="1"><list maxNumber="1">$ml2</list></repeat>
+        <repeat name="r7" for="1"><list>$a 2</list></repeat>
+        <conditionalContent name="cc"><case condition="true"><list><sequence length="$n"/></list></case></conditionalContent>
+        <group name="g"><list><sequence length="$n"/></list></group>
+    </setup>
+    <p name="q"><math extend="$r1[1]"/>|<math extend="$r2[1]"/>|<math extend="$r3[1]"/>|<math extend="$r4[1]"/>|<math extend="$r5[1]"/>|<math extend="$r6[1]"/>|<math extend="$r7[1]"/>|<math extend="$cc"/>|<math extend="$g"/>|<conditionalContent><case condition="$b"><repeat name="r8" for="1"><list>$ml2</list></repeat><math extend="$r8[1]"/></case></conditionalContent>|after</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+    diagnostics: &c1
+        - { level: error, marks: '<math extend="$r1[1]"/>', quotes: ['$r1[1]', <math>] }
+        - { level: error, marks: '<math extend="$r2[1]"/>', quotes: ['$r2[1]', <math>] }
+        - { level: error, marks: '<math extend="$r3[1]"/>', quotes: ['$r3[1]', <math>] }
+        - { level: error, marks: '<math extend="$r4[1]"/>', quotes: ['$r4[1]', <math>] }
+        - { level: error, marks: '<math extend="$r5[1]"/>', quotes: ['$r5[1]', <math>] }
+        - { level: error, marks: '<math extend="$r6[1]"/>', quotes: ['$r6[1]', <math>] }
+        - { level: error, marks: '<math extend="$r7[1]"/>', quotes: ['$r7[1]', <math>] }
+        - { level: error, marks: <math extend="$cc"/>, quotes: [$cc, <math>] }
+        - { level: error, marks: <math extend="$g"/>, quotes: [$g, <math>] }
+        - { level: error, marks: '<math extend="$r8[1]"/>', quotes: ['$r8[1]', <math>] }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }], diagnostics: *c1 } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }], diagnostics: *c1 } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|1, 2⟦⟧|after" }], diagnostics: *c1 } }
+    - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|1, 2⟦⟧|after" }], diagnostics: *c1 } }
+expectedFailures:
+    js:
+        ref: "#4522, #4741"
+        reason: "a math made from an iteration, a case or a group holding a list of one entry is that entry, with no error; one whose count an input decides is a warning (e0064) and a blank while it holds other than one, and the entry while it holds one"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$cc\"/>" quoting ["$cc","<math>"]'
+            - 'after the load: no error at "<math extend=\"$g\"/>" quoting ["$g","<math>"]'
+            - 'after the load: unexpected warning doenet-e0064 at "<math extend=\"$r4[1]\"/>"'
+            - 'after the load: unexpected warning doenet-e0064 at "<math extend=\"$r7[1]\"/>"'
+            - 'after the load: unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
+            - 'after the load: unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$cc\"/>" quoting ["$cc","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$g\"/>" quoting ["$g","<math>"]'
+            - 'after step 1 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$r4[1]\"/>"'
+            - 'after step 1 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$r7[1]\"/>"'
+            - 'after step 1 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
+            - 'after step 1 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
+            - 'after step 2 (typeMath): q shows'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$cc\"/>" quoting ["$cc","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$g\"/>" quoting ["$g","<math>"]'
+            - 'after step 2 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$r4[1]\"/>"'
+            - 'after step 2 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$r7[1]\"/>"'
+            - 'after step 2 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
+            - 'after step 2 (typeMath): unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
+            - 'after step 3 (setBoolean): q shows'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$cc\"/>" quoting ["$cc","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$g\"/>" quoting ["$g","<math>"]'
+            - 'after step 3 (setBoolean): unexpected warning doenet-e0064 at "<math extend=\"$r4[1]\"/>"'
+            - 'after step 3 (setBoolean): unexpected warning doenet-e0064 at "<math extend=\"$r7[1]\"/>"'
+            - 'after step 3 (setBoolean): unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
+            - 'after step 3 (setBoolean): unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
+            - 'after step 4 (reload): q shows'
+            - 'after step 4 (reload): no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$cc\"/>" quoting ["$cc","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$g\"/>" quoting ["$g","<math>"]'
+            - 'after step 4 (reload): unexpected warning doenet-e0064 at "<math extend=\"$r4[1]\"/>"'
+            - 'after step 4 (reload): unexpected warning doenet-e0064 at "<math extend=\"$r7[1]\"/>"'
+            - 'after step 4 (reload): unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
+            - 'after step 4 (reload): unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
+    cells:
+        ref: "#4594, #4730"
+        reason: "a math in error in a case not shown is drawn as an error box; the errors (e0063, e0065) quote the reference without its index"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
+            - 'after the load: no error at "<math extend=\"$r8[1]\"/>" quoting ["$r8[1]","<math>"]'
+            - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$r1[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r3[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r4[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r5[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r6[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r7[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r8[1]\"/>"'
+            - 'after step 1 (typeMath): q shows'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
+            - 'after step 1 (typeMath): no error at "<math extend=\"$r8[1]\"/>" quoting ["$r8[1]","<math>"]'
+            - 'after step 1 (typeMath): unexpected error doenet-e0063 at "<math extend=\"$r1[1]\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r3[1]\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r4[1]\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r5[1]\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r6[1]\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r7[1]\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r8[1]\"/>"'
+            - 'after step 2 (typeMath): q shows'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
+            - 'after step 2 (typeMath): no error at "<math extend=\"$r8[1]\"/>" quoting ["$r8[1]","<math>"]'
+            - 'after step 2 (typeMath): unexpected error doenet-e0063 at "<math extend=\"$r1[1]\"/>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r3[1]\"/>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r4[1]\"/>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r5[1]\"/>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r6[1]\"/>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r7[1]\"/>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<math extend=\"$r8[1]\"/>"'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
+            - 'after step 3 (setBoolean): no error at "<math extend=\"$r8[1]\"/>" quoting ["$r8[1]","<math>"]'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0063 at "<math extend=\"$r1[1]\"/>"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$r3[1]\"/>"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$r4[1]\"/>"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$r5[1]\"/>"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$r6[1]\"/>"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$r7[1]\"/>"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$r8[1]\"/>"'
+            - 'after step 4 (reload): no error at "<math extend=\"$r1[1]\"/>" quoting ["$r1[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$r2[1]\"/>" quoting ["$r2[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$r5[1]\"/>" quoting ["$r5[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$r7[1]\"/>" quoting ["$r7[1]","<math>"]'
+            - 'after step 4 (reload): no error at "<math extend=\"$r8[1]\"/>" quoting ["$r8[1]","<math>"]'
+            - 'after step 4 (reload): unexpected error doenet-e0063 at "<math extend=\"$r1[1]\"/>"'
+            - 'after step 4 (reload): unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
+            - 'after step 4 (reload): unexpected error doenet-e0065 at "<math extend=\"$r3[1]\"/>"'
+            - 'after step 4 (reload): unexpected error doenet-e0065 at "<math extend=\"$r4[1]\"/>"'
+            - 'after step 4 (reload): unexpected error doenet-e0065 at "<math extend=\"$r5[1]\"/>"'
+            - 'after step 4 (reload): unexpected error doenet-e0065 at "<math extend=\"$r6[1]\"/>"'
+            - 'after step 4 (reload): unexpected error doenet-e0065 at "<math extend=\"$r7[1]\"/>"'
+            - 'after step 4 (reload): unexpected error doenet-e0065 at "<math extend=\"$r8[1]\"/>"'
+```
+
+```yaml case
+name: a group made from a name after an index into a repeat in a case or a section is an error at load, in a case not shown too, the same after a reload; a group named there is no error
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+        <conditionalContent><case condition="true"><repeat name="r" for="1 2"><math name="m">x</math></repeat></case></conditionalContent>
+        <conditionalContent name="cc"><case condition="true"><repeat name="rr" for="1 2"><list name="m">x y</list></repeat></case></conditionalContent>
+        <section name="sec"><repeat name="r3" for="1 2"><math name="m">x</math></repeat></section>
+        <conditionalContent><case condition="$b"><repeat name="r4" for="1 2"><math name="m">x</math></repeat></case></conditionalContent>
+        <conditionalContent><case condition="true"><repeat name="r5" for="1 2"><group name="m"><math>x</math></group></repeat></case></conditionalContent>
+    </setup>
+    <p name="q"><group extend="$r[1].m"/>|<group copy="$cc.rr[1].m"/>|<group extend="$sec.r3[1].m"/>|<group extend="$r4[1].m"/>|<group extend="$r5[1].m"/>|after</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|x|after" }]
+    diagnostics: &c2
+        - { level: error, marks: '<group extend="$r[1].m"/>', quotes: ['$r[1].m', <group>] }
+        - { level: error, marks: '<group copy="$cc.rr[1].m"/>', quotes: ['$cc.rr[1].m', <group>] }
+        - { level: error, marks: '<group extend="$sec.r3[1].m"/>', quotes: ['$sec.r3[1].m', <group>] }
+        - { level: error, marks: '<group extend="$r4[1].m"/>', quotes: ['$r4[1].m', <group>] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|x|after" }], diagnostics: *c2 } }
+    - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|x|after" }], diagnostics: *c2 } }
+expectedFailures:
+    cells:
+        ref: "#4596, #4730"
+        reason: "a group made from a name after an index in a case is refused (cells-banned), a message that quotes neither the reference nor the group, and so is one made from a group named there; the error for `$sec.r3[1].m` quotes it without the index"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "<group extend=\"$r[1].m\"/>" quoting ["$r[1].m","<group>"]'
+            - 'after the load: no error at "<group copy=\"$cc.rr[1].m\"/>" quoting ["$cc.rr[1].m","<group>"]'
+            - 'after the load: no error at "<group extend=\"$sec.r3[1].m\"/>" quoting ["$sec.r3[1].m","<group>"]'
+            - 'after the load: no error at "<group extend=\"$r4[1].m\"/>" quoting ["$r4[1].m","<group>"]'
+            - 'after the load: unexpected error cells-banned at "<group extend=\"$r[1].m\"/>"'
+            - 'after the load: unexpected error cells-banned at "<group copy=\"$cc.rr[1].m\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$sec.r3[1].m\"/>"'
+            - 'after the load: unexpected error cells-banned at "<group extend=\"$r4[1].m\"/>"'
+            - 'after the load: unexpected error cells-banned at "<group extend=\"$r5[1].m\"/>"'
+            - 'after step 1 (setBoolean): q shows'
+            - 'after step 1 (setBoolean): no error at "<group extend=\"$r[1].m\"/>" quoting ["$r[1].m","<group>"]'
+            - 'after step 1 (setBoolean): no error at "<group copy=\"$cc.rr[1].m\"/>" quoting ["$cc.rr[1].m","<group>"]'
+            - 'after step 1 (setBoolean): no error at "<group extend=\"$sec.r3[1].m\"/>" quoting ["$sec.r3[1].m","<group>"]'
+            - 'after step 1 (setBoolean): no error at "<group extend=\"$r4[1].m\"/>" quoting ["$r4[1].m","<group>"]'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<group extend=\"$r[1].m\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<group copy=\"$cc.rr[1].m\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$sec.r3[1].m\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<group extend=\"$r4[1].m\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<group extend=\"$r5[1].m\"/>"'
+            - 'after step 2 (reload): q shows'
+            - 'after step 2 (reload): no error at "<group extend=\"$r[1].m\"/>" quoting ["$r[1].m","<group>"]'
+            - 'after step 2 (reload): no error at "<group copy=\"$cc.rr[1].m\"/>" quoting ["$cc.rr[1].m","<group>"]'
+            - 'after step 2 (reload): no error at "<group extend=\"$sec.r3[1].m\"/>" quoting ["$sec.r3[1].m","<group>"]'
+            - 'after step 2 (reload): no error at "<group extend=\"$r4[1].m\"/>" quoting ["$r4[1].m","<group>"]'
+            - 'after step 2 (reload): unexpected error cells-banned at "<group extend=\"$r[1].m\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<group copy=\"$cc.rr[1].m\"/>"'
+            - 'after step 2 (reload): unexpected error doenet-e0065 at "<group extend=\"$sec.r3[1].m\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<group extend=\"$r4[1].m\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<group extend=\"$r5[1].m\"/>"'
+```
+
+```yaml case
+name: a math made from a group holding a conditional beside another component, or from a conditional whose case holds two, is an error at load; from a conditional of one or none it is missing while none is shown
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+        <group name="g1"><conditionalContent><case condition="false"><math>1</math></case></conditionalContent><math>2</math></group>
+        <group name="g2"><conditionalContent><case condition="false"><math>1</math></case><else/></conditionalContent><math>2</math><math>3</math></group>
+        <group name="g3"><conditionalContent><case condition="false"><math>1</math></case><else><math>4</math></else></conditionalContent><math>2</math></group>
+        <conditionalContent name="cc"><case condition="false"><math>1</math><math>2</math></case></conditionalContent>
+        <conditionalContent name="cc2"><case condition="$b"><math>1</math></case><else/></conditionalContent>
+    </setup>
+    <p name="q"><math extend="$g1"/>|<math extend="$g2"/>|<math extend="$g3"/>|<math extend="$cc"/>|<math extend="$cc2"/>|after</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|＿|after" }]
+    diagnostics:
+        - { level: error, marks: <math extend="$g1"/>, quotes: [$g1, <math>] }
+        - { level: error, marks: <math extend="$g2"/>, quotes: [$g2, <math>] }
+        - { level: error, marks: <math extend="$g3"/>, quotes: [$g3, <math>] }
+        - { level: error, marks: <math extend="$cc"/>, quotes: [$cc, <math>] }
+        - { level: info, marks: <math extend="$cc2"/> }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|1|after" }]
+          diagnostics:
+              - { level: error, marks: <math extend="$g1"/>, quotes: [$g1, <math>] }
+              - { level: error, marks: <math extend="$g2"/>, quotes: [$g2, <math>] }
+              - { level: error, marks: <math extend="$g3"/>, quotes: [$g3, <math>] }
+              - { level: error, marks: <math extend="$cc"/>, quotes: [$cc, <math>] }
+expectedFailures:
+    cells:
+        ref: "#4457"
+        reason: "a math made from a conditional whose else is empty is an error (e0065), not missing with an info while no case is shown"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no info at "<math extend=\"$cc2\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$cc2\"/>"'
+            - 'after step 1 (setBoolean): q shows'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$cc2\"/>"'
+```
+
+```yaml case
+name: a repeat made from a reference that can name different written repeats, or from a property, a wrapper or one branch, is an error at load, by extend, copy or copyWithState, in a case not shown too, the same after a change and a reload
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+        <conditionalContent name="cc"><case condition="$b"><repeat name="r" for="1 2 3" valueName="v"><text>a$v</text></repeat></case><else><repeat name="r" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent>
+        <conditionalContent name="cc2" extend="$cc"/>
+        <select name="s"><option><repeat name="rs" for="1 2 3" valueName="v"><text>a$v</text></repeat></option><option><repeat name="rs" for="4 5" valueName="v"><text>b$v</text></repeat></option></select>
+        <select name="s2" numToSelect="2"><option><repeat name="rt" for="1 2 3" valueName="v"><text>a$v</text></repeat></option><option><repeat name="rt" for="4 5" valueName="v"><text>b$v</text></repeat></option></select>
+        <repeat name="outer" for="1 2"><conditionalContent name="cc"><case condition="$b"><repeat name="ro" for="1 2 3" valueName="v"><text>a$v</text></repeat></case><else><repeat name="ro" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent></repeat>
+        <section name="sec"><select name="ss"><option><repeat name="rq" for="1 2 3" valueName="v"><text>a$v</text></repeat></option><option><repeat name="rq" for="4 5" valueName="v"><text>b$v</text></repeat></option></select></section><section name="sec2" copy="$sec"/>
+        <section name="sec3"><select name="ss2" numToSelect="2"><option><repeat name="rv" for="1 2 3" valueName="v"><text>a$v</text></repeat></option><option><repeat name="rv" for="4 5" valueName="v"><text>b$v</text></repeat></option></select></section><section name="sec4" copy="$sec3"/>
+        <conditionalContent><case condition="true"><repeat name="ru" for="1 2 3" valueName="v"><text>a$v</text></repeat></case><else><repeat name="ru" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent>
+        <repeat name="o2" for="1 2"><repeat name="inner" for="1 2"><conditionalContent><case condition="$b"><repeat name="ri" for="1 2 3" valueName="v"><text>a$v</text></repeat></case><else><repeat name="ri" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent></repeat></repeat>
+        <conditionalContent name="c1"><case condition="true"><repeat name="r1" for="1 2" valueName="v"><text>a$v</text></repeat></case></conditionalContent>
+        <select name="s1"><option><repeat name="r1s" for="1 2" valueName="v"><text>a$v</text></repeat></option></select>
+        <option name="o"><repeat name="rc" for="1 2" valueName="v"><text>a$v</text></repeat></option>
+        <select name="sc"><option copy="$o"><text>y</text></option><option><repeat name="rc" for="4 5" valueName="v"><text>b$v</text></repeat></option></select>
+        <conditionalContent><case name="k1" condition="false"><repeat name="rk" for="1 2" valueName="v"><text>a$v</text></repeat></case></conditionalContent>
+        <conditionalContent name="ck"><case copy="$k1" condition="true"/><else><repeat name="rk" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent>
+        <group name="h"><repeat for="1 2" valueName="v"><text>a$v</text></repeat></group>
+        <repeat name="o5" for="1"><repeat for="1 2">x</repeat></repeat>
+    </setup>
+    <p name="q"><repeat extend="$cc"/>|<repeat copy="$cc.r"/>|<repeat copyWithState="$cc2.r"/>|<repeat extend="$s.rs"/>|<repeat copy="$s2[2].rt"/>|<repeat extend="$outer[1].cc.ro"/>|<repeat extend="$outer[1].cc"/>|<repeat copyWithState="$sec2.ss.rq"/>|<repeat extend="$ru"/>|<repeat extend="$o2[1].inner[1].ri"/>|<repeat extend="$c1.r1"/>|<repeat extend="$s1.r1s"/>|<repeat extend="$sc.rc"/>|<repeat extend="$ck.rk"/>|<repeat extend="$h"/>|<repeat extend="$o5[1]"/>|<repeat extend="$cc.hidden"/>|<repeat extend="$s2[2].hidden"/>|<repeat extend="$cc.r.hidden"/>|<repeat extend="$sec4.ss2[2].rv"/>|<conditionalContent><case condition="$b"><repeat extend="$cc.r"/></case></conditionalContent>|after</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }]
+    diagnostics: &c4
+        - { level: error, marks: <repeat extend="$cc"/>, quotes: [$cc, <repeat>] }
+        - { level: error, marks: <repeat copy="$cc.r"/>, quotes: [$cc.r, <repeat>] }
+        - { level: error, marks: <repeat copyWithState="$cc2.r"/>, quotes: [$cc2.r, <repeat>] }
+        - { level: error, marks: <repeat extend="$s.rs"/>, quotes: [$s.rs, <repeat>] }
+        - { level: error, marks: '<repeat copy="$s2[2].rt"/>', quotes: ['$s2[2].rt', <repeat>] }
+        - { level: error, marks: '<repeat extend="$outer[1].cc.ro"/>', quotes: ['$outer[1].cc.ro', <repeat>] }
+        - { level: error, marks: '<repeat extend="$outer[1].cc"/>', quotes: ['$outer[1].cc', <repeat>] }
+        - { level: error, marks: <repeat copyWithState="$sec2.ss.rq"/>, quotes: [$sec2.ss.rq, <repeat>] }
+        - { level: error, marks: <repeat extend="$ru"/>, quotes: [$ru, <repeat>] }
+        - { level: error, marks: '<repeat extend="$o2[1].inner[1].ri"/>', quotes: ['$o2[1].inner[1].ri', <repeat>] }
+        - { level: error, marks: <repeat extend="$c1.r1"/>, quotes: [$c1.r1, <repeat>] }
+        - { level: error, marks: <repeat extend="$s1.r1s"/>, quotes: [$s1.r1s, <repeat>] }
+        - { level: error, marks: <repeat extend="$sc.rc"/>, quotes: [$sc.rc, <repeat>] }
+        - { level: error, marks: <repeat extend="$ck.rk"/>, quotes: [$ck.rk, <repeat>] }
+        - { level: error, marks: <repeat extend="$h"/>, quotes: [$h, <repeat>] }
+        - { level: error, marks: '<repeat extend="$o5[1]"/>', quotes: ['$o5[1]', <repeat>] }
+        - { level: error, marks: <repeat extend="$cc.hidden"/>, quotes: [$cc.hidden, <repeat>] }
+        - { level: error, marks: '<repeat extend="$s2[2].hidden"/>', quotes: ['$s2[2].hidden', <repeat>] }
+        - { level: error, marks: <repeat extend="$cc.r.hidden"/>, quotes: [$cc.r.hidden, <repeat>] }
+        - { level: error, marks: '<repeat extend="$sec4.ss2[2].rv"/>', quotes: ['$sec4.ss2[2].rv', <repeat>] }
+        - { level: error, marks: <repeat extend="$cc.r"/>, quotes: [$cc.r, <repeat>] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c4 } }
+    - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c4 } }
+expectedFailures:
+    cells:
+        ref: "#3881, #4730, #4742, #4745"
+        reason: "an extend of a conditional, a copy of a section holding a select and a case made by copy are refused; each repeat is refused (cells-banned) by a message that quotes neither the reference nor the repeat"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "<repeat extend=\"$cc\"/>" quoting ["$cc","<repeat>"]'
+            - 'after the load: no error at "<repeat copy=\"$cc.r\"/>" quoting ["$cc.r","<repeat>"]'
+            - 'after the load: no error at "<repeat copyWithState=\"$cc2.r\"/>" quoting ["$cc2.r","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$s.rs\"/>" quoting ["$s.rs","<repeat>"]'
+            - 'after the load: no error at "<repeat copy=\"$s2[2].rt\"/>" quoting ["$s2[2].rt","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$outer[1].cc.ro\"/>" quoting ["$outer[1].cc.ro","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<repeat>"]'
+            - 'after the load: no error at "<repeat copyWithState=\"$sec2.ss.rq\"/>" quoting ["$sec2.ss.rq","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$ru\"/>" quoting ["$ru","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$o2[1].inner[1].ri\"/>" quoting ["$o2[1].inner[1].ri","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$c1.r1\"/>" quoting ["$c1.r1","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$s1.r1s\"/>" quoting ["$s1.r1s","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$sc.rc\"/>" quoting ["$sc.rc","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$ck.rk\"/>" quoting ["$ck.rk","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$h\"/>" quoting ["$h","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$o5[1]\"/>" quoting ["$o5[1]","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$cc.hidden\"/>" quoting ["$cc.hidden","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$s2[2].hidden\"/>" quoting ["$s2[2].hidden","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$cc.r.hidden\"/>" quoting ["$cc.r.hidden","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$sec4.ss2[2].rv\"/>" quoting ["$sec4.ss2[2].rv","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$cc.r\"/>" quoting ["$cc.r","<repeat>"]'
+            - 'after the load: unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<section name=\"sec4\" copy=\"$sec3\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<case copy=\"$k1\" condition=\"true\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cc\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$cc.r\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$cc2.r\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s.rs\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$s2[2].rt\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$outer[1].cc.ro\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$outer[1].cc\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$sec2.ss.rq\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$ru\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$o2[1].inner[1].ri\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$c1.r1\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s1.r1s\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$sc.rc\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$ck.rk\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$h\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$o5[1]\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cc.hidden\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s2[2].hidden\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cc.r.hidden\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$sec4.ss2[2].rv\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cc.r\"/>"'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$cc\"/>" quoting ["$cc","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat copy=\"$cc.r\"/>" quoting ["$cc.r","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat copyWithState=\"$cc2.r\"/>" quoting ["$cc2.r","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$s.rs\"/>" quoting ["$s.rs","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat copy=\"$s2[2].rt\"/>" quoting ["$s2[2].rt","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$outer[1].cc.ro\"/>" quoting ["$outer[1].cc.ro","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat copyWithState=\"$sec2.ss.rq\"/>" quoting ["$sec2.ss.rq","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$ru\"/>" quoting ["$ru","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$o2[1].inner[1].ri\"/>" quoting ["$o2[1].inner[1].ri","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$c1.r1\"/>" quoting ["$c1.r1","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$s1.r1s\"/>" quoting ["$s1.r1s","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$sc.rc\"/>" quoting ["$sc.rc","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$ck.rk\"/>" quoting ["$ck.rk","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$h\"/>" quoting ["$h","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$o5[1]\"/>" quoting ["$o5[1]","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$cc.hidden\"/>" quoting ["$cc.hidden","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$s2[2].hidden\"/>" quoting ["$s2[2].hidden","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$cc.r.hidden\"/>" quoting ["$cc.r.hidden","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$sec4.ss2[2].rv\"/>" quoting ["$sec4.ss2[2].rv","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$cc.r\"/>" quoting ["$cc.r","<repeat>"]'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<section name=\"sec4\" copy=\"$sec3\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<case copy=\"$k1\" condition=\"true\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$cc\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$cc.r\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$cc2.r\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s.rs\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$s2[2].rt\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$outer[1].cc.ro\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$outer[1].cc\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$sec2.ss.rq\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$ru\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$o2[1].inner[1].ri\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$c1.r1\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s1.r1s\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$sc.rc\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$ck.rk\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$h\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$o5[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$cc.hidden\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s2[2].hidden\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$cc.r.hidden\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$sec4.ss2[2].rv\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$cc.r\"/>"'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$cc\"/>" quoting ["$cc","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat copy=\"$cc.r\"/>" quoting ["$cc.r","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat copyWithState=\"$cc2.r\"/>" quoting ["$cc2.r","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$s.rs\"/>" quoting ["$s.rs","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat copy=\"$s2[2].rt\"/>" quoting ["$s2[2].rt","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$outer[1].cc.ro\"/>" quoting ["$outer[1].cc.ro","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat copyWithState=\"$sec2.ss.rq\"/>" quoting ["$sec2.ss.rq","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$ru\"/>" quoting ["$ru","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$o2[1].inner[1].ri\"/>" quoting ["$o2[1].inner[1].ri","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$c1.r1\"/>" quoting ["$c1.r1","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$s1.r1s\"/>" quoting ["$s1.r1s","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$sc.rc\"/>" quoting ["$sc.rc","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$ck.rk\"/>" quoting ["$ck.rk","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$h\"/>" quoting ["$h","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$o5[1]\"/>" quoting ["$o5[1]","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$cc.hidden\"/>" quoting ["$cc.hidden","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$s2[2].hidden\"/>" quoting ["$s2[2].hidden","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$cc.r.hidden\"/>" quoting ["$cc.r.hidden","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$sec4.ss2[2].rv\"/>" quoting ["$sec4.ss2[2].rv","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$cc.r\"/>" quoting ["$cc.r","<repeat>"]'
+            - 'after step 2 (reload): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\"/>"'
+            - 'after step 2 (reload): unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
+            - 'after step 2 (reload): unexpected error cells-uncopyable-type at "<section name=\"sec4\" copy=\"$sec3\"/>"'
+            - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<case copy=\"$k1\" condition=\"true\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$cc\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat copy=\"$cc.r\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$cc2.r\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$s.rs\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat copy=\"$s2[2].rt\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$outer[1].cc.ro\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$outer[1].cc\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$sec2.ss.rq\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$ru\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$o2[1].inner[1].ri\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$c1.r1\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$s1.r1s\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$sc.rc\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$ck.rk\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$h\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$o5[1]\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$cc.hidden\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$s2[2].hidden\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$cc.r.hidden\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$sec4.ss2[2].rv\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$cc.r\"/>"'
+```
+
+```yaml case
+name: a collect, sort, shuffle, conditional, sequence or chooser made from what a branch shows is an error at load, through a case, an iteration and a copy of a section, the same after a change and a reload
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+        <p name="q1"><text>x</text></p><p name="q2"><text>y</text></p>
+        <conditionalContent name="ca"><case condition="$b"><collect name="c" componentType="text" from="$q1"/></case><else><collect name="c" componentType="text" from="$q2"/></else></conditionalContent>
+        <conditionalContent name="cb"><case condition="$b"><sort name="c">3 1 2</sort></case><else><sort name="c">9 8</sort></else></conditionalContent>
+        <conditionalContent name="cd"><case condition="$b"><shuffle name="c">3 1 2</shuffle></case><else><shuffle name="c">9 8</shuffle></else></conditionalContent>
+        <conditionalContent name="ce"><case condition="$b"><conditionalContent name="c"><case condition="true"><math>1</math></case></conditionalContent></case><else><conditionalContent name="c"><case condition="true"><math>2</math></case></conditionalContent></else></conditionalContent>
+        <conditionalContent name="cf"><case condition="$b"><sequence name="c" to="3"/></case><else><sequence name="c" to="5"/></else></conditionalContent>
+        <conditionalContent name="cg"><case condition="$b"><selectFromSequence name="c" to="3"/></case><else><selectFromSequence name="c" to="5"/></else></conditionalContent>
+        <repeat name="outer" for="1 2"><conditionalContent name="cc"><case condition="$b"><sequence to="3"/></case><else><sequence to="4"/></else></conditionalContent></repeat>
+        <section name="sec"><select name="s"><option><sequence to="3"/></option><option><sequence to="5"/></option></select></section><section name="sec2" copy="$sec"/>
+        <repeat name="o3" for="1 2"><select name="s"><option><selectFromSequence to="3"/></option></select></repeat>
+    </setup>
+    <p name="q"><collect extend="$ca.c"/>|<sort extend="$cb.c"/>|<shuffle extend="$cd.c"/>|<conditionalContent extend="$ce.c"/>|<sequence extend="$cf.c"/>|<selectFromSequence extend="$cg.c"/>|<sequence extend="$cf"/>|<sequence extend="$outer[1].cc"/>|<sequence extend="$sec2.s"/>|<selectFromSequence extend="$o3[1].s"/>|after</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }]
+    diagnostics: &c5
+        - { level: error, marks: <collect extend="$ca.c"/>, quotes: [$ca.c, <collect>] }
+        - { level: error, marks: <sort extend="$cb.c"/>, quotes: [$cb.c, <sort>] }
+        - { level: error, marks: <shuffle extend="$cd.c"/>, quotes: [$cd.c, <shuffle>] }
+        - { level: error, marks: <conditionalContent extend="$ce.c"/>, quotes: [$ce.c, <conditionalContent>] }
+        - { level: error, marks: <sequence extend="$cf.c"/>, quotes: [$cf.c, <sequence>] }
+        - { level: error, marks: <selectFromSequence extend="$cg.c"/>, quotes: [$cg.c, <selectFromSequence>] }
+        - { level: error, marks: <sequence extend="$cf"/>, quotes: [$cf, <sequence>] }
+        - { level: error, marks: '<sequence extend="$outer[1].cc"/>', quotes: ['$outer[1].cc', <sequence>] }
+        - { level: error, marks: <sequence extend="$sec2.s"/>, quotes: [$sec2.s, <sequence>] }
+        - { level: error, marks: '<selectFromSequence extend="$o3[1].s"/>', quotes: ['$o3[1].s', <selectFromSequence>] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c5 } }
+    - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c5 } }
+expectedFailures:
+    cells:
+        ref: "#3881, #4742, #4743"
+        reason: "a sort, a shuffle, a sequence or a chooser made from what a branch shows is no error and shows another list; a collect made so is cells-bad-collect, a conditional made so is refused, and a copy of a section holding a select is refused"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "<collect extend=\"$ca.c\"/>" quoting ["$ca.c","<collect>"]'
+            - 'after the load: no error at "<sort extend=\"$cb.c\"/>" quoting ["$cb.c","<sort>"]'
+            - 'after the load: no error at "<shuffle extend=\"$cd.c\"/>" quoting ["$cd.c","<shuffle>"]'
+            - 'after the load: no error at "<conditionalContent extend=\"$ce.c\"/>" quoting ["$ce.c","<conditionalContent>"]'
+            - 'after the load: no error at "<sequence extend=\"$cf.c\"/>" quoting ["$cf.c","<sequence>"]'
+            - 'after the load: no error at "<selectFromSequence extend=\"$cg.c\"/>" quoting ["$cg.c","<selectFromSequence>"]'
+            - 'after the load: no error at "<sequence extend=\"$cf\"/>" quoting ["$cf","<sequence>"]'
+            - 'after the load: no error at "<sequence extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<sequence>"]'
+            - 'after the load: no error at "<sequence extend=\"$sec2.s\"/>" quoting ["$sec2.s","<sequence>"]'
+            - 'after the load: no error at "<selectFromSequence extend=\"$o3[1].s\"/>" quoting ["$o3[1].s","<selectFromSequence>"]'
+            - 'after the load: unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$ca.c\"/>"'
+            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$ce.c\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$sec2.s"'
+            - 'after step 1 (setBoolean): q shows'
+            - 'after step 1 (setBoolean): no error at "<collect extend=\"$ca.c\"/>" quoting ["$ca.c","<collect>"]'
+            - 'after step 1 (setBoolean): no error at "<sort extend=\"$cb.c\"/>" quoting ["$cb.c","<sort>"]'
+            - 'after step 1 (setBoolean): no error at "<shuffle extend=\"$cd.c\"/>" quoting ["$cd.c","<shuffle>"]'
+            - 'after step 1 (setBoolean): no error at "<conditionalContent extend=\"$ce.c\"/>" quoting ["$ce.c","<conditionalContent>"]'
+            - 'after step 1 (setBoolean): no error at "<sequence extend=\"$cf.c\"/>" quoting ["$cf.c","<sequence>"]'
+            - 'after step 1 (setBoolean): no error at "<selectFromSequence extend=\"$cg.c\"/>" quoting ["$cg.c","<selectFromSequence>"]'
+            - 'after step 1 (setBoolean): no error at "<sequence extend=\"$cf\"/>" quoting ["$cf","<sequence>"]'
+            - 'after step 1 (setBoolean): no error at "<sequence extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<sequence>"]'
+            - 'after step 1 (setBoolean): no error at "<sequence extend=\"$sec2.s\"/>" quoting ["$sec2.s","<sequence>"]'
+            - 'after step 1 (setBoolean): no error at "<selectFromSequence extend=\"$o3[1].s\"/>" quoting ["$o3[1].s","<selectFromSequence>"]'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-bad-collect at "<collect extend=\"$ca.c\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent extend=\"$ce.c\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$sec2.s"'
+            - 'after step 2 (reload): q shows'
+            - 'after step 2 (reload): no error at "<collect extend=\"$ca.c\"/>" quoting ["$ca.c","<collect>"]'
+            - 'after step 2 (reload): no error at "<sort extend=\"$cb.c\"/>" quoting ["$cb.c","<sort>"]'
+            - 'after step 2 (reload): no error at "<shuffle extend=\"$cd.c\"/>" quoting ["$cd.c","<shuffle>"]'
+            - 'after step 2 (reload): no error at "<conditionalContent extend=\"$ce.c\"/>" quoting ["$ce.c","<conditionalContent>"]'
+            - 'after step 2 (reload): no error at "<sequence extend=\"$cf.c\"/>" quoting ["$cf.c","<sequence>"]'
+            - 'after step 2 (reload): no error at "<selectFromSequence extend=\"$cg.c\"/>" quoting ["$cg.c","<selectFromSequence>"]'
+            - 'after step 2 (reload): no error at "<sequence extend=\"$cf\"/>" quoting ["$cf","<sequence>"]'
+            - 'after step 2 (reload): no error at "<sequence extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<sequence>"]'
+            - 'after step 2 (reload): no error at "<sequence extend=\"$sec2.s\"/>" quoting ["$sec2.s","<sequence>"]'
+            - 'after step 2 (reload): no error at "<selectFromSequence extend=\"$o3[1].s\"/>" quoting ["$o3[1].s","<selectFromSequence>"]'
+            - 'after step 2 (reload): unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
+            - 'after step 2 (reload): unexpected error cells-bad-collect at "<collect extend=\"$ca.c\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<conditionalContent extend=\"$ce.c\"/>"'
+            - 'after step 2 (reload): unexpected error cells-unknown-prop at "$sec2.s"'
+```
+
+```yaml case
+principle: REFERENCES-1.9
+name: a repeat made from a name a case shows, that also writes for or sits in that case, gets one error at load
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="r" for="1 2 3" valueName="v"><text>a$v</text></repeat></case><else><repeat name="r" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent>
+    <p name="p"><repeat name="r2" extend="$cc.r" for="7 8"/>|after</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|after" }]
+    diagnostics:
+        - { level: error, marks: '<repeat name="r2" extend="$cc.r" for="7 8"/>' }
+steps:
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="r" extend="$cc.r"/></case><else><repeat name="r" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent><p>after</p>
+      expect:
+          diagnostics:
+              - { level: error, marks: '<repeat name="r" extend="$cc.r"/>' }
+```
+
 ## References inside an extend
 
 ### REFERENCES-1.8: a reference inside an extend means what it means in the source, or its counterpart in the extend
@@ -4356,8 +5955,8 @@ expect: { shows: "x + x|2 x" }
   child groups take one child.
 - **The typed list tags** (`<mathList>`, `<numberList>`, …), being phased out, name their type in
   the tag, so they are not `<list type="…">` under `extend`, where `type` is an error. A typed
-  list extending a list of another kind is not checked at load on the JavaScript core today
-  (`<mathList extend="$tl"/>` shows the texts, with no diagnostic). Their deprecation rewrite to
+  list extending a list of another kind takes its source's type, as list.typed-tags states
+  (`<mathList extend="$tl"/>` shows the texts, with only the deprecation warning). Their deprecation rewrite to
   `<list>` drops the type for a tag with `extend` (`<mathList extend="$ml">` becomes `<list
   extend="$ml">`). `type` on a `<list>`'s extend is `e0056`, decided at load in
   `listTypesAtLoad.ts`.

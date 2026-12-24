@@ -47,6 +47,11 @@ export interface OracleOutcome {
     xmlSame?: boolean;
     /** The XML the same once handles are renamed by order of appearance. */
     xmlSameButHandles?: boolean;
+    /**
+     * The XML the same but for handle numbering and the known JS
+     * differences where cells is right (`JS_EXTRA_SHAPES`).
+     */
+    xmlMatched?: boolean;
     warningsSame?: boolean;
     /** What differs, one cause per entry, for sorting. */
     causes?: string[];
@@ -79,6 +84,24 @@ export function normalizeXml(xml: string): string {
  * cores number handles by component index, which the cells core does not
  * share for what it leaves out of its view (a hidden point).
  */
+/** The cause of a case whose only difference is `withoutRepeatedShapes`'s. */
+export const JS_EXTRA_SHAPES = "JS extra shapes (known JS difference)";
+
+/**
+ * The XML without each self-closing shape that repeats an earlier one but
+ * for its handle: what the JS core draws again for a constraint's target.
+ */
+export function withoutRepeatedShapes(xml: string): string {
+    const seen = new Set<string>();
+    return xml.replace(/<[a-z-]+\b[^<>]*\/>/g, (shape) => {
+        const key = shape.replace(/\bat="[^"]*"/, "");
+        if (!/\bat="/.test(shape)) return shape;
+        if (seen.has(key)) return "";
+        seen.add(key);
+        return shape;
+    });
+}
+
 export function canonicalHandles(xml: string): string {
     const handles: string[] = [];
     for (const m of xml.matchAll(/\bat="([^"]+)"/g)) {
@@ -189,6 +212,25 @@ export function compareCase(
             (x, i) => canonicalHandles(x) === canonicalHandles(cellsXmls[i]),
         );
     if (handlesOnly) causes.push("xml: handle numbering only");
+    // A known JS difference where cells is right (README): the JS core
+    // draws the targets inside a constraint (`<attractTo>$line1</attractTo>`)
+    // again, so its drawing holds a shape twice.
+    const jsExtraShapes =
+        !xmlSame &&
+        !handlesOnly &&
+        jsXmls.length === cellsXmls.length &&
+        jsXmls.every(
+            (x, i) =>
+                canonicalHandles(withoutRepeatedShapes(x)) ===
+                canonicalHandles(cellsXmls[i]),
+        );
+    if (jsExtraShapes) {
+        // Not a difference: its element causes are this one.
+        for (let i = causes.length - 1; i >= 0; i--) {
+            if (causes[i].startsWith("xml: ")) causes.splice(i, 1);
+        }
+        causes.push(JS_EXTRA_SHAPES);
+    }
     const jsWarnings = js.warnings.map(warningKey).sort();
     const cellsWarnings = cells.warnings.map(warningKey).sort();
     const warningsSame =
@@ -213,6 +255,7 @@ export function compareCase(
         status: xmlSame && warningsSame ? "identical" : "different",
         xmlSame,
         xmlSameButHandles: xmlSame || handlesOnly,
+        xmlMatched: xmlSame || handlesOnly || jsExtraShapes,
         warningsSame,
         causes: [...new Set(causes)],
         js: { xmls: js.xmls, warnings: jsWarnings },
@@ -242,6 +285,7 @@ function counts(of: OracleOutcome[]) {
         identical: of.filter((o) => o.status === "identical").length,
         xmlIdentical: of.filter((o) => o.xmlSame).length,
         xmlIdenticalButHandles: of.filter((o) => o.xmlSameButHandles).length,
+        xmlMatched: of.filter((o) => o.xmlMatched).length,
         warningsIdentical: of.filter((o) => o.warningsSame).length,
         of: of.length,
     };
