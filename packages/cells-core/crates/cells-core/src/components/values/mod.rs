@@ -535,7 +535,7 @@ fn entry_wire(
 /// number it writes (`SymKind::TextAsNumber`). `None` for an entry of the
 /// list's type, for a text in a math list, whose entry reads it as the
 /// expression it writes, and for one the records don't type.
-fn fit_entry(
+pub(crate) fn fit_entry(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     kind: EntryKind,
@@ -792,6 +792,11 @@ pub(crate) mod evaluate {
             expand: On,
             // How its value is typeset, as a `<math>`'s.
             renderMode: Choice(&["inline", "display"]),
+            // A math's, which the current core's `<evaluate>` does not
+            // apply (its value is the function's, a vector or not as it
+            // is): accepted and read back (#2866).
+            createVectors: On,
+            createIntervals: On,
         }
         planner: Plan(plan),
     }

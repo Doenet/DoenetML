@@ -873,15 +873,15 @@ The prototype has **no** reader-facing retry (#1712). `grep -i retry` in `S/` fi
 
 ## DoenetViewer.errorLocale.cy.tsx (5)
 
-The prototype's box translates its heading and "Found on line" (`S/renderers/error.tsx:31-70`). The message is the worker's text, with no code→catalog formatting in the box.
+The prototype's box translates its heading and "Found on line", and, since the cells bridge gives it its diagnostic's code and args, its message too (`S/renderers/error.tsx`).
 
 | case | verdict | evidence |
 |---|---|---|
-| renders a coded error in Spanish, location line and all | port (gap?) | No Spanish error-box test. Unsure whether the cells worker sends a localized message: the box itself only prints `errorNode.message` (`error.tsx:67-68`). |
+| renders a coded error in Spanish, location line and all | covered | `P/error-locale.test.tsx` (ported). The cells bridge gives the box its diagnostic's `code` and `args`, and the box says it in the chrome's language (`S/renderers/error.tsx`, `useFormatDiagnostic`). |
 | renders the same error in English when no locale is set | covered | `P/error-renderer.test.tsx:29` ("Error: bad … Found on line 2."). The message text differs by core. |
-| says so when the error spans more than one line | port | The English form is covered (`P/error-renderer.test.tsx:52`, "Found on lines 2–4"). The Spanish form is untested. |
-| renders the box a `<select>` replaces itself with in Spanish too | port | No equivalent. |
-| falls back to the English on the record when the catalog has no answer | port | Holds trivially today, because the box never formats by code. Untested. |
+| says so when the error spans more than one line | covered | `P/error-locale.test.tsx` (ported). |
+| renders the box a `<select>` replaces itself with in Spanish too | covered | `P/error-locale.test.tsx` (ported). |
+| falls back to the English on the record when the catalog has no answer | covered | `P/error-locale.test.tsx` (ported). The core's own `cells-` codes (80) have no catalog key, so their boxes are always the English on the record. |
 
 ## DoenetViewer.failedRestoreHold.cy.tsx (8)
 
@@ -893,7 +893,7 @@ The prototype's box translates its heading and "Found on line" (`S/renderers/err
 | holds saves for state in an older format answered to `SPLICE.getState` | covered | `E/docViewerFailedRestoreHold.cy.js:198`. |
 | does not hold on an LTI platform code, even one carrying a message | covered | `P/splice-get-state.test.tsx:335` (`{code:"unauthorized", message}`). |
 | ends the hold on a rebuild that is not answered with an error | covered | `P/splice-get-state.test.tsx:363`. |
-| holds every viewer with a request open on an unaddressed error | port | `P/splice-get-state.test.tsx:324` holds *one* viewer on an unaddressed error. The multi-viewer broadcast (`S/splice-get-state.ts:131-135`) is untested. |
+| holds every viewer with a request open on an unaddressed error | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported): two viewers, one unaddressed error, both held until the reader replaces the saved work. |
 | offers no hold when the viewer saves no state | covered | `P/splice-get-state.test.tsx:353`. |
 
 ## DoenetViewer.fetchedCatalog.cy.tsx (3)
@@ -925,32 +925,32 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 |---|---|---|
 | surfaces an error that quotes the request's `message_id` | covered | `P/splice-get-state.test.tsx:257` (quoted error → notice text). |
 | surfaces an error that carries no `message_id` | covered | `P/splice-get-state.test.tsx:324`. |
-| surfaces an error whose `message_id` is an explicit null | port | `S/splice-get-state.ts:134` uses `== null`, but tests only omit the field. |
-| ignores an error that quotes a different request | port | `P/splice-get-state.test.tsx:122` sends another id with *state*, not with an error. |
-| ignores state that carries no `message_id` | port | No equivalent (`splice-get-state.ts:130-135`). |
-| treats a reply carrying both state and an error as state | port | `splice-get-state.ts:137-150` checks state first, but this is untested. |
-| ignores an error owed to a document that has been rebuilt | port | `P/splice-get-state.test.tsx:363` shows that a rebuild ends the notice, but sends no late old-id error. |
-| surfaces an error carrying a message but no `code` | port | `splice-get-state.ts:164-171`, untested. Every test error has `code: 500`. |
-| ignores a "${code}" answer from a page that does not speak SPLICE (×4 codes) | port (partial) | Only `unauthorized` is tested (`P/splice-get-state.test.tsx:335`). `unsupported_subject`, `wrong_origin` and `bad_request` are not (`splice-get-state.ts:44-49`). |
+| surfaces an error whose `message_id` is an explicit null | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
+| ignores an error that quotes a different request | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
+| ignores state that carries no `message_id` | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
+| treats a reply carrying both state and an error as state | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
+| ignores an error owed to a document that has been rebuilt | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
+| surfaces an error carrying a message but no `code` | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
+| ignores a "${code}" answer from a page that does not speak SPLICE (×4 codes) | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
 | ignores a platform code even when it carries a message | covered | `P/splice-get-state.test.tsx:335`. |
 | ignores an error the viewer cannot put on screen | covered | `P/splice-get-state.test.tsx:335` (`{code:500}`, no text). |
-| leaves the request open, so a second answerer is still heard | covered | `P/splice-get-state.test.tsx:308` (after an error, a later state answer still restores). Two successive *error* notices are not tested. |
+| leaves the request open, so a second answerer is still heard | covered | `P/splice-get-state.test.tsx:308`, and two successive error notices in "the answers a getState request heeds". |
 
 ## DoenetViewer.getStateFirstAnswerWins.cy.tsx (3)
 
 | case | verdict | evidence |
 |---|---|---|
 | keeps the first answer's state when a later answer carries older work | covered | `P/splice-get-state.test.tsx:122`, end ("One request, one answer": a later state is ignored). |
-| ignores a later answerer's error once state has been adopted | port | `stop()` removes the listener (`splice-get-state.ts:145`), but this is untested. |
+| ignores a later answerer's error once state has been adopted | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
 | clears an earlier answerer's error once a later answer restores the document | covered | `P/splice-get-state.test.tsx:308`. |
 
 ## DoenetViewer.lateStateError.cy.tsx (7)
 
 | case | verdict | evidence |
 |---|---|---|
-| leaves a working document — and the reader's work in it — alone | port | The notice is context-only, and `PageViewer`'s key changes only on restored state (`S/DoenetML.tsx:472-476`). No test sends an error *after* the reader has worked. `E/docViewerFailedRestoreHold.cy.js:118` answers at delay 0, before any work. |
-| reports the loss as a notice rather than as an alert | covered (partial) | `P/splice-get-state.test.tsx:257`: one `[role=status]` inside `.doenet-viewer` with the notice text. It does not assert the absence of `role=alert`. |
-| tells the host nothing went wrong with the document | port | No test checks that `setIsInErrorState` is not called on a state error. |
+| leaves a working document — and the reader's work in it — alone | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
+| reports the loss as a notice rather than as an alert | covered | `P/splice-get-state.test.tsx:257`, and no `role=alert` in "the answers a getState request heeds". |
+| tells the host nothing went wrong with the document | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
 | shows both failures when the host answers before the ladder gives up | decision | The prototype's failure pane drops the host's words (the notice lives inside the document renderer, `document.tsx:69`, and the pane is `page-viewer.tsx:149-168`), and it has no "Try again". This goes with the #1712 decision. |
 | never puts the notice on the page in the same commit as its region | port | Implemented (`S/viewer/state-load-notice.tsx:62-66`) but untested. |
 | survives an error whose message is not text | covered (partial) | `P/splice-get-state.test.tsx:335` exercises the same branch (non-string `message` → ignored, `splice-get-state.ts:154-155, 172-176`) with `{code:500}`. No object or number message is sent. |
