@@ -3264,14 +3264,6 @@ expectedFailures:
             - 'after the load (variant 2): unexpected warning doenet-w0188 at "$a1[2]"'
             - 'after the load (variant 2): unexpected warning doenet-w0188 at "$a1[3]"'
             - 'after the load (variant 2): unexpected warning doenet-w0188 at "$a1[4]"'
-    cells:
-        ref: "#3893"
-        reason: "a <group> made from a <select> is cells-uncopyable-type"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<group extend=\"$a\" name=\"a1\"/>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<group extend=\"$a\" name=\"a1\"/>"'
 ```
 
 ```yaml case
