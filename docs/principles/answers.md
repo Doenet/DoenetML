@@ -3127,8 +3127,8 @@ steps:
     - { do: typeMath, name: a10, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">x</answer>' }, { level: info, marks: '<answer name="a2">(1,2)</answer>' }, { level: info, marks: '<answer name="a3">f(1,2)</answer>' }, { level: info, marks: '<answer name="a4">$l[2]</answer>' }, { level: info, marks: '<answer name="a5">$m</answer>' }, { level: info, marks: '<answer name="a6"><select type="math">1 2</select></answer>' }, { level: info, marks: '<answer name="a7">[1,2)</answer>' }, { level: info, marks: '<answer name="a8">{1,2}</answer>' }, { level: info, marks: '<answer name="a9"><vector>(1,2)</vector></answer>' }, { level: info, marks: '<answer name="a10">$mixed</answer>' }] } }
 expectedFailures:
     cells:
-        ref: "#3668"
-        reason: "a list entered in a plain input gets no info, or the answer is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
+        ref: "#3668, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a list entered in a plain input gets no info, a diagnostic decided by what is entered (ADR 0013); a select of maths in an answer, or a mixed list, is not read as its content (#3668)"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-bad-math at "<answer name=\"a10\">$mixed</answer>'
@@ -3167,8 +3167,8 @@ steps:
     - { do: typeMath, name: a3, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">((1,2),(3,4))</answer>' }, { level: info, marks: '<answer name="a2"><award><math format="latex">\{1,2\}</math></award></answer>' }, { level: info, marks: '<answer name="a3"><award><math format="latex">\left(1,2\right)</math></award></answer>' }] } }
 expectedFailures:
     cells:
-        ref: "#3668, #4484"
-        reason: "a list entered in a plain input gets no info (#3668), and a LaTeX math in an award is cells-bad-math (#4484)"
+        ref: "#4484, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a list entered in a plain input gets no info, a diagnostic decided by what is entered (ADR 0013), and a LaTeX math in an award is cells-bad-math (#4484)"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">'
@@ -3497,8 +3497,8 @@ steps:
     - { do: typeMath, name: b, value: "1, 2", expect: { diagnostics: [{ level: error, marks: '<math name="m">1, 2</math>' }, { level: info, marks: '<answer name="a">$m</answer>' }, { level: info, marks: '<answer name="b">$c</answer>' }] } }
 expectedFailures:
     cells:
-        ref: "#3780"
-        reason: "a list entered in a plain input gets no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a list entered in a plain input gets no info: a diagnostic decided by what is entered"
         fails:
             - 'no info at "<answer name=\"a\">$m</answer>"'
             - 'after step 6 (typeMath): no info at "<answer name=\"b\">$c</answer>"'
