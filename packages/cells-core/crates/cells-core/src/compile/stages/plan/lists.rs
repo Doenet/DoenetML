@@ -682,6 +682,76 @@ impl<'a> Planning<'a> {
             )
     }
 
+    /// How many items the repeat reference `q` of template `t` names whole
+    /// makes, where the DoenetML fixes it: a count written (`length="40"`),
+    /// pieces written in `for`, or a `for` that names a list of as many
+    /// entries as its record tells. A list that reads the repeat holds
+    /// exactly those, none of them past its end. None for any other, and
+    /// for more than an operator reads.
+    pub(super) fn written_items(
+        &self,
+        t: TemplateId,
+        q: RefId,
+        visiting: &mut Vec<(TemplateId, ElemId)>,
+        points: bool,
+    ) -> Option<usize> {
+        if !self.counted_collection(t, q) {
+            return None;
+        }
+        let plan = &self.ar.refs[q.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let (rt, x) = self
+            .rd
+            .linked_member(&self.ar, self.rd.template_up(t, plan.hops), x);
+        let row = self.rd.own_row(rt, x);
+        if row.cloned
+            || row.extend.is_some()
+            || !matches!(row.body, Body::Repeat { .. })
+            || !matches!(
+                row.component_type.structure_kind(),
+                Some(crate::components::StructureKind::Repeat { .. })
+            )
+        {
+            return None;
+        }
+        let n = match self.rd.written_iterations(rt, x) {
+            Some(n) => usize::try_from(n).ok(),
+            None => self.entries_of_for(rt, x, visiting, points),
+        };
+        n.filter(|&n| n < crate::limits::MAX_WIDE_VEC_IN)
+    }
+
+    /// How many entries the one value list that repeat `x` of template
+    /// `t` names in its `for` has, when its record tells.
+    fn entries_of_for(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+        visiting: &mut Vec<(TemplateId, ElemId)>,
+        points: bool,
+    ) -> Option<usize> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, x);
+        if !tag_of(d, row).is_some_and(|tag| tag == "repeat") {
+            return None;
+        }
+        let [m] = super::repeat_literal::refs_of_for(d, row.attr_node(d, "for"))?[..] else {
+            return None;
+        };
+        // Planned apart: the repeat's own plan reads it, and reports it.
+        let mut ar = Arenas::default();
+        let p = self.rd.plan_ref(&mut ar, t, row.name_scope, m).ok()?;
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, l) = self.rd.static_target(&ar, t, p)?;
+        self.rd.referent_row(rt, l).component_type.list_entry()?;
+        self.list_len(rt, l, visiting, points)
+    }
+
     /// Whether piece reference `q` of template `t` lists live entries: a
     /// repeat or a collect whose count is a cell, or (`lists`) a capped
     /// list with no count of its own (a selection of a known count has
@@ -694,9 +764,10 @@ impl<'a> Planning<'a> {
         points: bool,
         lists: bool,
     ) -> bool {
-        self.counted_collection(t, q)
+        self.counted_collection(t, q) && self.written_items(t, q, visiting, points).is_none()
             || lists
                 && self.live_collection(t, q)
+                && !self.counted_collection(t, q)
                 && matches!(self.splice_within(t, q, visiting, points), Splice::Value)
     }
 
@@ -774,6 +845,14 @@ impl<'a> Planning<'a> {
             }
         }
         visiting.push((t, x));
+        // The items of a repeat whose count the DoenetML fixes, one entry
+        // each in a list that lists them.
+        let lists_items = el.component_type.live_len().is_some();
+        let one = |q: RefId, visiting: &mut Vec<_>| {
+            (lists_items.then(|| self.written_items(t, q, visiting, points)))
+                .flatten()
+                .unwrap_or(1)
+        };
         // A sequence counted from an attribute's entries (ADR 0078).
         if let Some(counted) = el.component_type.def().counted_entries {
             let mut n = 0;
@@ -788,7 +867,8 @@ impl<'a> Planning<'a> {
                                 visiting.pop();
                                 return None;
                             }
-                            Splice::Value | Splice::Nothing => 1,
+                            Splice::Value => one(*q, visiting),
+                            Splice::Nothing => 1,
                             Splice::Entries(k) => k,
                         }
                     }
@@ -827,7 +907,8 @@ impl<'a> Planning<'a> {
                                         }
                                     }
                                 }
-                                Splice::Value | Splice::Nothing => 1,
+                                Splice::Value => one(*q, visiting),
+                                Splice::Nothing => 1,
                                 Splice::Entries(k) => k,
                             }
                         }
@@ -1354,6 +1435,7 @@ impl<'a> Planning<'a> {
             && pieces.iter().any(|piece| {
                 matches!(piece, ListPiece::Reference(q) | ListPiece::Element(q)
                 if self.live_piece(t, *q, &mut Vec::new(), points, wide)
+                    || self.written_items(t, *q, &mut Vec::new(), points).is_some()
                     || matches!(
                         self.splice_within(t, *q, &mut Vec::new(), points),
                         Splice::Entries(_)
@@ -1385,6 +1467,13 @@ impl<'a> Planning<'a> {
                     // What follows it has no place of its own: it moves
                     // up to the collection's count.
                     break;
+                }
+                // A repeat whose count the DoenetML fixes: its items.
+                ListPiece::Reference(q) | ListPiece::Element(q)
+                    if capped
+                        && let Some(m) = self.written_items(t, *q, &mut Vec::new(), points) =>
+                {
+                    m
                 }
                 ListPiece::Reference(q) | ListPiece::Element(q) => {
                     match self.splice_within(t, *q, &mut Vec::new(), row.entry_ports().len() == 2) {

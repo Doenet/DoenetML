@@ -127,17 +127,23 @@ pub(crate) const KIND_MATH: u128 = 2;
 pub(crate) fn kinds_of(types: impl Iterator<Item = ValueType>) -> u128 {
     types.enumerate().fold(0, |mask, (i, ty)| {
         let k = match ty {
-            ValueType::Number => KIND_NUMBER,
+            // No bits, so any count of numbers is told.
+            ValueType::Number => return mask,
             ValueType::Text => KIND_TEXT,
             ValueType::Math => KIND_MATH,
         };
+        debug_assert!(i < 64, "a mask of the kinds of 64 inputs");
         mask | (k << (2 * i))
     })
 }
 
 /// The kind of input `i` in mask `kinds`.
 pub(crate) fn kind_at(kinds: u128, i: usize) -> u128 {
-    (kinds >> (2 * i)) & 3
+    if i < 64 {
+        (kinds >> (2 * i)) & 3
+    } else {
+        KIND_NUMBER
+    }
 }
 
 /// A number as JavaScript's `String` writes it (`3`, `0.5`, `Infinity`):

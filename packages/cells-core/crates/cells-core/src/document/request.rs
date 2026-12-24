@@ -159,6 +159,8 @@ impl Document {
         checked: bool,
     ) -> TickOutcome {
         let mut tick = TickOutcome::default();
+        // What reads more of a collection than it takes before the writes.
+        let past = self.past_cap();
         // A request on a cell that is not an input's is refused (ADR 0018),
         // as is a reader's on a disabled input's (ADR 0122),
         // and one whose inverse would write a value reaching its cell along
@@ -349,7 +351,7 @@ impl Document {
                     ),
             }
             if !self.structure_settled() {
-                match self.rebuild() {
+                match self.rebuild_for_request(past) {
                     Ok(passes) => {
                         tick.rebuilt = true;
                         tick.rebuild_passes = passes;

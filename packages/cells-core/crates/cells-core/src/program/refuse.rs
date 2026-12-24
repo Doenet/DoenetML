@@ -490,7 +490,7 @@ impl<G: Graph> Walker<'_, G> {
             self.graph
                 .inputs(node)
                 .enumerate()
-                .filter(|&(k, _)| k < 64 && mask & (1 << k) != 0)
+                .filter(|&(k, _)| crate::program::writes_input(mask, k))
                 .map(|(_, c)| c),
         );
     }

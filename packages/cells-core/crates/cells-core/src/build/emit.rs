@@ -736,6 +736,19 @@ impl Emit<'_> {
             }
             self.x.components.style_cells = style_cells;
         }
+        // What each element that reads the first items of a collection
+        // counts them by.
+        let mut capped = Vec::new();
+        for inst in &self.x.instances {
+            let plan = self.x.compiled.plans.templates[inst.template.index()].plan(inst.elem);
+            for port in &plan.capped {
+                let slot = self.x.slots().slot(inst.comp, port.index());
+                let cell = slot_to_cell[slot.index()];
+                if Some(cell) != dead_cell {
+                    capped.push((cell, inst.comp));
+                }
+            }
+        }
         // The next session: this build's scopes and what is still parked;
         // the value store is shared, since the build only read it.
         let session = Session {
@@ -764,6 +777,7 @@ impl Emit<'_> {
             sites: self.x.sites,
             copy_seeds,
             late_seeds,
+            capped,
             #[cfg(feature = "slot-records")]
             walked_essential_slots,
             #[cfg(feature = "slot-records")]

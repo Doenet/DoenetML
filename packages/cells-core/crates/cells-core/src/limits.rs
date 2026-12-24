@@ -112,7 +112,7 @@ pub(crate) const MAX_MATH_DEPTH: usize = 512;
 /// two bytes; the bound keeps an element's slots few. An element planned
 /// with more is refused with `cells-too-large`, naming what to split, at
 /// whichever stage planned it (`refuse_past_max_ports`).
-pub(crate) const MAX_PORTS: usize = 1024;
+pub(crate) const MAX_PORTS: usize = 2048;
 
 /// The most distinct references in one math template (its leaves).
 pub(crate) const MAX_REFERENCES: usize = u8::MAX as usize;
