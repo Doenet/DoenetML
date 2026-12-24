@@ -599,17 +599,18 @@ expectedFailures:
         ref: "#4740, #4760"
         reason: "min or max of numbers written side by side is a blank, and a min or max's isNumber is wrong"
         fails:
-            - "after the load: shows"
-            - "after the load: $min2.isNumber is"
-            - "after the load: $min3s.isNumber is"
-            - "after the load: $min4.isNumber is"
-            - "after the load: $max2.isNumber is"
-            - "after the load: $max3s.isNumber is"
-            - "after the load: $max4.isNumber is"
+            - 'after the load: shows'
+            - 'after the load: $min2.isNumber is'
+            - 'after the load: $min3s.isNumber is'
+            - 'after the load: $min4.isNumber is'
+            - 'after the load: $max2.isNumber is'
+            - 'after the load: $max3s.isNumber is'
+            - 'after the load: $max4.isNumber is'
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"min3\">min(<number>3</number><number>17</number><number>5-4</number>)</math>"'
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"min3s\" simplify>min(<number>3</number><number>17</number><number>5-4</number>)</math>"'
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"max3\">max(<number>3</number><number>17</number><number>5-4</number>)</math>"'
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"max3s\" simplify>max(<number>3</number><number>17</number><number>5-4</number>)</math>"'
+            - 'after the load: $mod1.isNumber is'
 ```
 
 ```yaml case
@@ -641,16 +642,6 @@ doenetML: |
     <p><math simplify>min(x,1)</math>|<math simplify>max($a,$x)</math>|<math simplify>round(x)</math>|<math simplify>floor(x)</math>|<math simplify>ceil(x)</math>|<math simplify>mod(x,3)</math>|<math simplify>abs(x)</math>|<math simplify>sum(x,y,x)</math>|<math simplify>mean(x,y)</math></p>
 expect:
     shows: '\operatorname{min}(x, 1)|\operatorname{max}(3, x)|\operatorname{round}(x)|\lfloor x \rfloor|\lceil x \rceil|\operatorname{mod}(x, 3)||x||\operatorname{sum}(x, y, x)|\operatorname{mean}(x, y)'
-expectedFailures:
-    cells:
-        ref: "#3991"
-        reason: "min, max, round and floor of a math with no numerical value are errors"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>min(x,1)</math>"'
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>max($a,$x)</math>"'
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>round(x)</math>"'
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>floor(x)</math>"'
 ```
 
 ```yaml case
@@ -679,13 +670,6 @@ principle: VALUES-1.5
 name: a math written as an argument is its value, separated by commas or side by side
 doenetML: <p><math>sum(<math>3</math>,<math>17</math>,<math>5-4</math>)</math>|<math simplify>sum(<math>3</math>,<math>17</math>,<math>5-4</math>)</math>|<math simplify>sum(<math>3</math><math>17</math>)</math>|<math simplify>max(<math>3</math>,<math>17</math>)</math>|<math simplify>mod(<math>17</math>,<math>3</math>)</math>|<math simplify>min(<math>3</math>,<math>17</math>,<math>5-4</math>)</math></p>
 expect: { shows: '\operatorname{sum}( 3, 17, 5 - 4 )|21|51|17|2|1' }
-expectedFailures:
-    cells:
-        ref: "#3991"
-        reason: "a min of maths written inside, one not a number at load, is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>min(<math>3</math>,<math>17</math>,<math>5-4</math>)</math>"'
 ```
 
 ```yaml case
@@ -694,15 +678,6 @@ doenetML: |
     <setup><math name="f1" format="latex">\lfloor 55.3252326 \rfloor</math><math name="c1">ceil(log(31.1))</math></setup>
     <p><math simplify>floor($f1/$c1)</math>|<math format="latex" simplify>\lfloor $f1/$c1 \rfloor</math>|<math simplify>ceil($c1/$f1)</math>|<math format="latex" simplify>\lceil $c1/$f1 \rceil</math></p>
 expect: { shows: "13|13|1|1" }
-expectedFailures:
-    cells:
-        ref: "#3991, #3473"
-        reason: "a floor of a math not known to be a number at load, and a LaTeX math holding a reference, are errors"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>floor($f1/$c1)</math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\" simplify>\\lfloor $f1/$c1 \\rfloor</math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\" simplify>\\lceil $c1/$f1 \\rceil</math>"'
 ```
 
 ```yaml case
@@ -719,7 +694,6 @@ expectedFailures:
         reason: "a list beside other arguments is a tuple, a list given to min beside a number is an error, and max($l) shows a tuple"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>min($l, 0)</math>"'
 ```
 
 ```yaml case

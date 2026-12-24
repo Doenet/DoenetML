@@ -33,6 +33,10 @@
             "origin": "cypress/accessibility/darkModeRendererAccessibility.cy.js:109",
             "known": []
         },
+        "lock-105c8196df": {
+            "origin": "principles/lists.md:4518",
+            "known": []
+        },
         "lock-10a1145285": {
             "origin": "cypress/accessibility/darkModeVisibilityRegressions.cy.js:38",
             "known": []
@@ -189,7 +193,11 @@
                     "issue": 3998
                 },
                 {
-                    "diff": "dom:p",
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:number",
                     "issue": 3960
                 },
                 {
@@ -397,10 +405,6 @@
                 {
                     "diff": "dom:chart",
                     "issue": 2922
-                },
-                {
-                    "diff": "dom:number",
-                    "issue": 3960
                 },
                 {
                     "diff": "pixels",
