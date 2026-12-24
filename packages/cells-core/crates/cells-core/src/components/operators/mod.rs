@@ -154,7 +154,9 @@ pub(crate) fn operands_up_to(
                 }
                 // A math cell is read as the number it holds.
                 ListEntry::Ref(p) if !matches!(kind, PieceKind::Boolean) => {
-                    ctx.entry_number(wiring, p).into()
+                    // A text is the number it writes (LISTS-2.5), not
+                    // its handle.
+                    ctx.as_number(wiring, Source::reference(p)).into()
                 }
                 ListEntry::Ref(p) => Source::reference(p).into(),
                 ListEntry::Math(id) if matches!(kind, PieceKind::Math) => Source::math(id).into(),
