@@ -368,9 +368,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let expr = if sequence {
             use crate::components::values::list::{Joined, joined_op};
             let parts = entries.into_iter().map(Joined::Entry).collect();
-            joined_op(ctx, &mut wiring, parts)?
+            joined_op(ctx, &mut wiring, parts, false)?
         } else {
-            crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?
+            crate::components::values::list::entries_joined_op(ctx, &mut wiring, &entries)?
         };
         planned(
             &mut wiring,

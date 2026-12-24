@@ -1663,22 +1663,6 @@ steps:
     - { do: reload, expect: { shows: "[8] 8 [8] 3, 4, 5 3, 4, 5 [3, 4, 5] 6 6 [6] 9, 8, 7 9, 8, 7 9, 8, 7 [9, 8, 7] [5, 6] 4, 5, 6 [4, 5, 6] 3" } }
     - { do: typeMath, name: ilml, value: "1", expect: { shows: "[8] 8 [8] 1 1 [1] 6 6 [6] 9, 8, 7 9, 8, 7 9, 8, 7 [9, 8, 7] [5, 6] 4, 5, 6 [4, 5, 6] 1" } }
     - { do: typeMath, name: iwmi, value: "1, 2, 3, 4", expect: { shows: "[1, 2, 3, 4] 1, 2, 3, 4 [1, 2, 3, 4] 1 1 [1] 6 6 [6] 9, 8, 7 9, 8, 7 9, 8, 7 [9, 8, 7] [5, 6] 4, 5, 6 [4, 5, 6] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3610, #4106"
-        reason: "a list input bound to a list holding a list input or an extend is blank or one tuple, and a write through a wrapper list is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (reload): shows"
-            - "after step 9 (typeMath): shows"
-            - "after step 10 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1790,7 +1774,6 @@ expectedFailures:
         ref: "#4106"
         reason: "a write through a list that holds one list is refused"
         fails:
-            - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"

@@ -945,6 +945,85 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // A list joining lists (`<list>1 $mi</list>`, #4106): a value
+                // of as many entries as it holds writes each entry, and each
+                // list the items where it stands, so each list keeps its
+                // count; another count writes nothing.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::ListJoin { writes: true, .. }
+                    ) =>
+                {
+                    let SymKind::ListJoin {
+                        n, lists, kinds, ..
+                    } = self.program.syms[s.index()].kind
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let inputs = self.program.operands_at(start, n as usize);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let engine = &mut *self.sym.engine;
+                    // Where each input's items stand, and how many it holds.
+                    let widths: Vec<usize> = inputs
+                        .iter()
+                        .enumerate()
+                        .map(|(k, input)| {
+                            let have = self.cells[input.index()];
+                            // A blank, or anything that is no list, is one
+                            // entry, as the join reads it.
+                            if k < 64 && lists >> k & 1 == 1 && engine.is_list(have) {
+                                engine.list_count(Handle::from_value(have))
+                            } else {
+                                1
+                            }
+                        })
+                        .collect();
+                    let total: usize = widths.iter().sum();
+                    let want: Option<Vec<Handle>> = (!d.is_nan())
+                        .then(|| {
+                            let d = Handle::from_value(d);
+                            (1..=total)
+                                .map(|k| engine.entry(d, k as f64))
+                                .collect::<Option<Vec<_>>>()
+                                .filter(|_| engine.entry(d, total as f64 + 1.0).is_none())
+                        })
+                        .flatten();
+                    match want {
+                        None => false,
+                        Some(want) => {
+                            let mut at = 0;
+                            for (k, (&input, &w)) in inputs.iter().zip(&widths).enumerate() {
+                                let items = &want[at..at + w];
+                                at += w;
+                                let have = self.cells[input.index()];
+                                if k < 64 && lists >> k & 1 == 1 && engine.is_list(have) {
+                                    let h = engine.list(items);
+                                    let same = !have.is_nan()
+                                        && engine.equals_syntax(Handle::from_value(have), h);
+                                    if !same {
+                                        produced.write(input, h.to_value());
+                                    }
+                                } else if crate::program::texts::kind_at(kinds, k)
+                                    == crate::program::texts::KIND_MATH
+                                {
+                                    let w = items[0];
+                                    let same = !have.is_nan()
+                                        && engine.equals_syntax(Handle::from_value(have), w);
+                                    if !same {
+                                        produced.write(input, w.to_value());
+                                    }
+                                } else {
+                                    let v = engine.evaluate(items[0], None);
+                                    if v.is_finite() && v != have {
+                                        produced.write(input, v);
+                                    }
+                                }
+                            }
+                            true
+                        }
+                    }
+                }
                 // A capped list read whole, of one-cell entries (a select's
                 // values, #3892): a desired value of as many entries as are
                 // live writes each that changes, one live entry the whole

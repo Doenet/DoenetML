@@ -1394,6 +1394,20 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .collect();
             out[0] = match kind {
                 SymKind::ListOf { .. } => engine.list(&hs),
+                // A list input's binding keeps a blank as one entry, as a
+                // list of its entries does (#4106).
+                SymKind::ListJoin {
+                    lists,
+                    writes: true,
+                    ..
+                } => {
+                    let blanks = hs
+                        .iter()
+                        .enumerate()
+                        .filter(|&(k, &h)| k < 64 && engine.is_blank(h))
+                        .fold(0u64, |m, (k, _)| m | 1 << k);
+                    engine.joined_list(&hs, lists & !blanks)
+                }
                 SymKind::ListJoin { lists, .. } => engine.joined_list(&hs, lists),
                 _ => engine.tuple(&hs),
             }

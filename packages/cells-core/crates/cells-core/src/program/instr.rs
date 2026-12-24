@@ -674,7 +674,9 @@ pub enum SymKind {
     /// them, a list among them its items (ADR 0041 decision 5's
     /// `mergeMathLists`): a list target's new value of text and
     /// references, `$l 4`, as many entries as they hold (ACTIONS-1.4).
-    /// One-way.
+    /// Run backward, a value of as many entries as it holds writes each
+    /// entry, and each list the items where it stands; another count
+    /// writes nothing (#4106).
     ListJoin {
         /// How many inputs.
         n: u8,
@@ -684,6 +686,9 @@ pub enum SymKind {
         lists: u64,
         /// What each input holds, filled in when it is bound.
         kinds: u128,
+        /// Whether it runs backward: a list input's binding does; a list
+        /// target's new value and a sequence's join do not.
+        writes: bool,
     },
     // A line's equation read in the tick (ADR 0083).
     /// The coefficients `(a, b, c)` of `a v1 + b v2 + c = 0` that the
@@ -1442,6 +1447,9 @@ impl SymKind {
             SymKind::TextItemsNamed { .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
+            // A list joining lists writes each entry and each list its
+            // items, at the count it holds (#4106).
+            SymKind::ListJoin { writes: true, .. } => u64::MAX,
             // A capped list read whole writes its live entries, never its
             // live length (#3892).
             SymKind::LiveList { width: 1, .. } => !1,
@@ -2135,6 +2143,7 @@ mod arity {
                 n: 2,
                 lists: 0b01,
                 kinds: 0,
+                writes: false,
             }),
             OpSpec::Sym(SymKind::MatrixSize {
                 cols: true,
