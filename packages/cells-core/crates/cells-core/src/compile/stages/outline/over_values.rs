@@ -812,6 +812,144 @@ impl Outlining<'_> {
         true
     }
 
+    /// Each `$ref` child drawn in a graph that names a property holding
+    /// points as one math (`$f.maxima`, `$c.xCriticalPoints[1]`) or a
+    /// math's `vector` (CORE-REQUESTS row 221): the points, or the vector,
+    /// drawn there as `<list extend="$f.maxima"/>` draws them, where the
+    /// value alone would be drawn as a label. A linked copy of what holds
+    /// the reference holds that `$ref` child too, so each of its holders
+    /// that is drawn in a graph gets an element of its own.
+    pub(super) fn make_drawn_refs(&mut self) {
+        for (t, id) in std::mem::take(&mut self.work.macros) {
+            let holds = |kids: &[Child]| {
+                kids.iter()
+                    .any(|c| matches!(c, Child::Macro(k) if *k == id))
+            };
+            let Some((p, over)) = self.drawn_ref(t, id) else {
+                self.work.macros.push((t, id));
+                continue;
+            };
+            let mut left = false;
+            let at_top = holds(&self.outlined(t).children).then_some(None);
+            let holders: Vec<Option<ElemId>> = ElemId::below(self.outlined(t).elems.len())
+                .filter(|&e| holds(&self.outlined(t).elems[e.index()].children))
+                .map(Some)
+                .chain(at_top)
+                .collect();
+            for holder in holders {
+                if self.drawn_in_graph(t, holder) {
+                    let e = self.make_drawn(t, holder, p, over);
+                    let kids = match holder {
+                        Some(h) => &mut self.outlined_mut(t).elems[h.index()].children,
+                        None => &mut self.outlined_mut(t).children,
+                    };
+                    for c in kids {
+                        if matches!(c, Child::Macro(k) if *k == id) {
+                            *c = Child::Elem(e);
+                        }
+                    }
+                } else {
+                    left = true;
+                }
+            }
+            if left {
+                self.work.macros.push((t, id));
+            }
+        }
+    }
+
+    /// What `$ref` child `id` of template `t` names and is drawn as, when
+    /// a graph draws it so somewhere and it is no reference site.
+    fn drawn_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<(RefId, ComponentType)> {
+        let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
+        // A property is named after a dot: nothing is planned for the rest.
+        if self.dast.macro_path(m).len() < 2
+            || self.boxes.prior.contains(&m)
+            || self
+                .outlined(t)
+                .sites
+                .iter()
+                .any(|s| matches!(s.child, Child::Macro(k) if k == id))
+        {
+            return None;
+        }
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let n = self.ar.refs.len();
+        let found = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .and_then(|p| Some((p, self.drawn_as(p)?)));
+        if found.is_none() {
+            self.ar.truncate_refs(n);
+        }
+        found
+    }
+
+    /// The list of type `over` reading reference `p`, made among the
+    /// children of `holder`.
+    fn make_drawn(
+        &mut self,
+        t: TemplateId,
+        holder: Option<ElemId>,
+        p: RefId,
+        over: ComponentType,
+    ) -> ElemId {
+        let scope = holder.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let node = self.ar.refs[p.index()].node;
+        let e = self
+            .push_elem(t, node, over, StrId::NONE, scope)
+            .expect("an element with no name is no duplicate");
+        self.make_over_value(t, e, over);
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.extend = Some(p);
+        el.copy = CopyKind::Extend;
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        self.work.to_plan.push((t, e));
+        e
+    }
+
+    /// Whether the children of `owner` (the template's own when None) are
+    /// drawn in a graph: a graph's, or those of a group, a repeat or a
+    /// choice that is.
+    fn drawn_in_graph(&self, mut t: TemplateId, mut owner: Option<ElemId>) -> bool {
+        loop {
+            let Some(e) = owner else {
+                let Some((pt, pe)) = self.outlined(t).parent else {
+                    return false;
+                };
+                (t, owner) = (pt, Some(pe));
+                continue;
+            };
+            let el = &self.outlined(t).elems[e.index()];
+            if el.component_type.graph_bounds().is_some() {
+                return true;
+            }
+            if !el.component_type.plays(Role::Group)
+                && !matches!(el.body, Body::Repeat { .. } | Body::Choice(_))
+            {
+                return false;
+            }
+            owner = Some(el.name_scope).filter(|&s| s != ROOT_SCOPE && s != e);
+        }
+    }
+
+    /// What reference `p`, planned from template `t`, is drawn as in a
+    /// graph: a list of points, for a property holding points or one of
+    /// them; a list of one vector, for a math's `vector`. None for
+    /// anything else, a coordinate of a point among them.
+    fn drawn_as(&self, p: RefId) -> Option<ComponentType> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.then.is_some() {
+            return None;
+        }
+        let rp = plan.prop?;
+        let (over, entries) = crate::components::values::over_value::drawn_as(rp.of, &rp.name())?;
+        if plan.entries.len() > entries || !plan.entries.iter().all(EntryIndex::in_handle) {
+            return None;
+        }
+        Some(over)
+    }
+
     /// Whether reference `p` names one entry of a list of points by an
     /// index that is no literal (`$l.points[$n]`, `$pg.vertices[$k]`): an
     /// entry step of a point's width, the path's last, through elements
