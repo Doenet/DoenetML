@@ -551,48 +551,61 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.selected)))
                 .collect()
         };
-        // Each place chosen as its rank then its place in one number
-        // (`rank * base + j`), else past every one (`j / 0`), sorted: the
-        // places chosen first, in the order chosen. The ranks are 1 to
-        // the number chosen (the action writes them so), so the `k`-th
-        // key's place is it less `k * base`. A request on `selectedIndex`
-        // stops at the sort, as no request writes a choice's rank.
-        let keys: Vec<Port> = shown
-            .iter()
-            .zip(&chosen)
-            .enumerate()
-            .map(|(j, (&r, &c))| {
-                // Bound to a text, the choices it names are chosen in the
-                // order shown (choiceInput.bind): each keyed by its place.
-                let key = if bound_multiple {
-                    wiring.hidden(Source::constant((j + 1) as f64))
-                } else {
-                    let scaled = wiring.hidden(Source::computed_k(OpSpec::Mul, r, base));
-                    wiring.hidden(Source::computed_k(OpSpec::Add, scaled, (j + 1) as f64))
-                };
-                wiring.hidden(Source::computed(OpSpec::Div, vec![key, c]))
-            })
-            .collect();
-        let sorted = wiring.hidden_vector(
-            VecOp::Sort {
-                n: byte(n),
-                decreasing: false,
-            },
-            keys,
-        );
-        let indices: Vec<Port> = sorted
-            .iter()
-            .enumerate()
-            .map(|(k, &key)| {
-                let lead = if bound_multiple {
-                    0.0
-                } else {
-                    (k + 1) as f64 * base
-                };
-                let place = wiring.hidden(Source::computed_k(OpSpec::Sub, key, lead));
-                wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, place, n as f64))
-            })
-            .collect();
+        // Its choices in written order, not bound: the places chosen
+        // from the ranks alone, so a place written to an entry chooses it
+        // there (#3695).
+        let indices: Vec<Port> = if !permuted && !bound_multiple {
+            wiring
+                .hidden_vector(VecOp::ChosenPlaces { n: byte(n) }, shown)
+                .into_iter()
+                .map(|place| {
+                    wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, place, n as f64))
+                })
+                .collect()
+        } else {
+            // Each place chosen as its rank then its place in one number
+            // (`rank * base + j`), else past every one (`j / 0`), sorted: the
+            // places chosen first, in the order chosen. The ranks are 1 to
+            // the number chosen (the action writes them so), so the `k`-th
+            // key's place is it less `k * base`. A request on `selectedIndex`
+            // stops at the sort, as no request writes a choice's rank.
+            let keys: Vec<Port> = shown
+                .iter()
+                .zip(&chosen)
+                .enumerate()
+                .map(|(j, (&r, &c))| {
+                    // Bound to a text, the choices it names are chosen in the
+                    // order shown (choiceInput.bind): each keyed by its place.
+                    let key = if bound_multiple {
+                        wiring.hidden(Source::constant((j + 1) as f64))
+                    } else {
+                        let scaled = wiring.hidden(Source::computed_k(OpSpec::Mul, r, base));
+                        wiring.hidden(Source::computed_k(OpSpec::Add, scaled, (j + 1) as f64))
+                    };
+                    wiring.hidden(Source::computed(OpSpec::Div, vec![key, c]))
+                })
+                .collect();
+            let sorted = wiring.hidden_vector(
+                VecOp::Sort {
+                    n: byte(n),
+                    decreasing: false,
+                },
+                keys,
+            );
+            sorted
+                .iter()
+                .enumerate()
+                .map(|(k, &key)| {
+                    let lead = if bound_multiple {
+                        0.0
+                    } else {
+                        (k + 1) as f64 * base
+                    };
+                    let place = wiring.hidden(Source::computed_k(OpSpec::Sub, key, lead));
+                    wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, place, n as f64))
+                })
+                .collect()
+        };
         let count = Source::vector(
             VecOp::Reduce {
                 op: crate::program::Reduction::Sum,
@@ -648,15 +661,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Source::computed_k(OpSpec::NanTo, choice, 0.0)
         }
         _ => Source::constant(0.0),
-    };
-    // Its text, the empty text for none (the first branch).
-    let selected_value = if texts.is_empty() {
-        Source::absent()
-    } else {
-        let mut args = vec![wiring.hidden(Source::computed_k(OpSpec::Add, at.selectedChoice, 1.0))];
-        args.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))));
-        args.extend(texts.iter().copied());
-        Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n + 1) }), args)
     };
     // The chosen and the submitted choice's text as its answer's
     // response, blank for none (the first branch), as the current core's
@@ -733,11 +737,35 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         (Source::absent(), Source::absent())
     };
+    // Where its places can be written (#3695): one place chosen, or of
+    // several, its choices in written order and not bound; its texts
+    // then the texts at its places, so a text written to one chooses the
+    // choice it names there.
+    let places_written = (!multiple || (own_choices && !permuted && attrs.bindValueTo.is_none()))
+        && !texts.is_empty()
+        && n <= usize::from(u8::MAX);
+    // An entry past those chosen is the missing value, a blank (#3691).
+    let missing = (places_written && multiple)
+        .then(|| wiring.hidden(Source::constant(crate::program::MISSING)));
+    let text_at = |wiring: &mut ElemWiring, place: Port, texts: &[Port]| {
+        let mut args = vec![
+            place,
+            missing.expect("built where entries are text at places"),
+        ];
+        args.extend(texts.iter().copied());
+        wiring.hidden(Source::computed(
+            OpSpec::Sym(crate::program::SymKind::PlaceText { n: byte(n) }),
+            args,
+        ))
+    };
     // The first is the choice chosen first's.
     let values: Vec<Wire> = indices
         .iter()
         .enumerate()
         .map(|(i, &k)| {
+            if places_written && multiple {
+                return Wire::own(text_at(&mut wiring, k, &texts));
+            }
             let choice = if i == 0 {
                 first_choice
             } else {
@@ -848,6 +876,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .collect()
     } else {
         texts.clone()
+    };
+    // Its text is the text shown at its first place, so a text written to
+    // it chooses the choice it names there, letter case and the spaces
+    // around it ignored, and one naming none is refused (#3695).
+    let selected_value = if places_written && !shown_ports.is_empty() {
+        // The empty text for none.
+        let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
+        let mut args = vec![at.selectedIndex, none];
+        args.extend(shown_ports.iter().copied());
+        Source::computed(
+            OpSpec::Sym(crate::program::SymKind::PlaceText { n: byte(n) }),
+            args,
+        )
+    } else if texts.is_empty() {
+        Source::absent()
+    } else {
+        // The text of the choice chosen, the empty text for none (the
+        // first branch).
+        let mut args = vec![wiring.hidden(Source::computed_k(OpSpec::Add, at.selectedChoice, 1.0))];
+        args.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))));
+        args.extend(texts.iter().copied());
+        Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n + 1) }), args)
     };
     let shown_texts: Vec<Wire> = if shown_ports.is_empty() {
         (0..n).map(|_| Wire::absent()).collect()

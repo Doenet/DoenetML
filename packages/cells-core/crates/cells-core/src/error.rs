@@ -763,6 +763,18 @@ pub enum Error {
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
     },
+    /// An index after a `<conditionalContent>` whose cases do not each
+    /// hold one component of one type (`doenet-e0095`, CHOICES-1.8): an
+    /// error at the reference, decided at load whatever is shown.
+    #[error("`{written}` can't be used: {reason}")]
+    IndexIntoBranches {
+        /// The reference, as written (`$cc[2]`).
+        written: String,
+        /// Which cases hold what, and what to do.
+        reason: String,
+        /// The reference, as written, the error is marked at.
+        mark: crate::dast::NodeId,
+    },
     /// A reference uses an interface name of a `<select>` or
     /// `<conditionalContent>` that not every branch has, with one type.
     #[error("'{name}' is not in the branch interface of '{choice}': {reason}")]

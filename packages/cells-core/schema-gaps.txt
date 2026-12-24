@@ -27,10 +27,7 @@
 *.doenetML                         #4057  deferred
 
 # Every public property and attribute of the shared tags: a name no tag has,
-*@addControls                      #2866
 *@angleThreshold                   #2866
-*@controlOrder                     #2866
-*@controlsPosition                 #2866
 *@displayValues                    #2866
 *@dz                               #2866
 *@extrapolateBackward              #2866
@@ -80,7 +77,6 @@
 *.margins                          #2866
 *.maxNumber                        #2866
 *.numComponents                    #2866
-*.numDimensionsForConstraints      #2866
 *.numSubmittedResponses            #2866
 *.numValues                        #2866
 *.numVectors                       #2866
@@ -95,7 +91,6 @@
 *.vAligns                          #2866
 *.widths                           #2866
 *.xLabel                           #2866
-*.xs                               #2866
 *.yLabel                           #2866
 *.z                                #2866
 *.zOffset                          #2866
@@ -162,8 +157,6 @@ clampFunction@throughSlopes        #2866
 clampFunction@variable             #2866
 clampFunction@variables            #2866
 clampFunction@yScale               #2866
-circle.parMax                      #2866  NaN in the current core, which the cells core writes only as no value
-circle.parMin                      #2866  NaN in the current core, which the cells core writes only as no value
 clampFunction.latex                #2866
 clampFunction.text                 #2866
 clampNumber@assumptions            #2866
@@ -234,9 +227,6 @@ electronConfiguration@unordered    #2866
 endpoint.latex                     #2866
 endpoint.value                     #2866
 equilibriumCurve@numDiscretizationPoints #2866
-equilibriumLine.latex              #2866
-equilibriumLine.text               #2866
-equilibriumLine.variables          #2866
 equilibriumPoint.latex             #2866
 equilibriumPoint.value             #2866
 evaluate@assumptions               #2866
@@ -371,8 +361,6 @@ tally.numItems                     #2866
 variance@createIntervals           #2866
 variance@createVectors             #2866
 vector.latex                       #2866
-video@aspectRatio                  #2866
-video.aspectRatio                  #2866
 wrapFunctionPeriodic@domain        #2866
 wrapFunctionPeriodic@expand        #2866
 wrapFunctionPeriodic@extrema       #2866

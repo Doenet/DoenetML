@@ -1768,20 +1768,6 @@ steps:
     - { do: typeMath, name: iwf, value: "4, 5, 6", expect: { shows: "5, 6, 7[5, 6, 7] 88[8] 3, 4, 5[3, 4, 5] 9[9] [5, 6]4, 5, 6[4, 5, 6] 4, 3, 2[4, 3, 2], 1, 2[1, 2] 5, 6, 7|8|3, 4, 5|9|4, 5, 6|4, 3, 2|1, 2" } }
     - { do: reload, expect: { shows: "5, 6, 7[5, 6, 7] 88[8] 3, 4, 5[3, 4, 5] 9[9] [5, 6]4, 5, 6[4, 5, 6] 4, 3, 2[4, 3, 2], 1, 2[1, 2] 5, 6, 7|8|3, 4, 5|9|4, 5, 6|4, 3, 2|1, 2" } }
     - { do: typeMath, name: iw, value: "1", expect: { shows: "1[1] 88[8] 3, 4, 5[3, 4, 5] 9[9] [5, 6]4, 5, 6[4, 5, 6] 4, 3, 2[4, 3, 2], 1, 2[1, 2] 1|8|3, 4, 5|9|4, 5, 6|4, 3, 2|1, 2" } }
-expectedFailures:
-    cells:
-        ref: "#4106"
-        reason: "a copy of a list holding one list shares its list: it follows the original, and an entry to the copy writes the original"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (reload): shows"
-            - "after step 9 (typeMath): shows"
 ```
 
 ```yaml case

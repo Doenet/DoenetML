@@ -2685,6 +2685,8 @@ mod tests {
         // (CORE-REQUESTS row 187).
         // `blank_valueless_leaf`: a reference that is a math to a component
         // with no value a math reads is a warning and the blank (#4513).
+        // `sole_literal_trimmed`: an `<m>` of one literal LaTeX holds it as
+        // a given text, which a change to a label of it sets (#4375).
         // `parent_in_graph`: whether a constraint named in its point
         // (`named_in_owner`) has its point in a graph (CORE-REQUESTS row
         // 198).
@@ -2692,7 +2694,9 @@ mod tests {
         // (ADR 0117, amended).
         // `through_one_list`: a list input bound to a list whose only content
         // is one list writes that list (#4106).
-        const PLAN_CTX_METHODS: usize = 180;
+        // `copied_list_pieces`: a copy of a list of its own pieces has a list
+        // of its own, of those pieces (#4106).
+        const PLAN_CTX_METHODS: usize = 182;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
