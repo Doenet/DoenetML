@@ -696,13 +696,11 @@ doenetML: |
 expect: { shows: "13|13|1|1" }
 expectedFailures:
     cells:
-        ref: "#3991, #3473"
-        reason: "a floor of a math not known to be a number at load, and a LaTeX math holding a reference, are errors"
+        ref: "#3991"
+        reason: "a floor of a math not known to be a number at load is an error"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-bad-math at "<math simplify>floor($f1/$c1)</math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\" simplify>\\lfloor $f1/$c1 \\rfloor</math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\" simplify>\\lceil $c1/$f1 \\rceil</math>"'
 ```
 
 ```yaml case

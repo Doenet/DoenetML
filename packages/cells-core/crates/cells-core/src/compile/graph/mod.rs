@@ -622,6 +622,8 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         point_lists: Vec::new(),
         elem_children: FxMap::default(),
         collected: FxMap::default(),
+        collects_done: false,
+        waiting: Vec::new(),
         copy_origin: FxMap::default(),
         step_gates: FxMap::default(),
         consts: crate::fx::HashMap::default(),
@@ -693,6 +695,11 @@ pub(super) struct Stamp<'c> {
     /// What each expanded collect gathered (its copies) and whether its
     /// count follows the counts of repeats.
     pub(super) collected: FxMap<(TemplateId, ElemId), (Vec<Comp>, bool)>,
+    /// Whether every collect has gathered.
+    pub(super) collects_done: bool,
+    /// The copies of a type with a list that wait for the collects: of an
+    /// item a collect gathers, or of such a copy (`copies_gathered`).
+    pub(super) waiting: Vec<(TemplateId, ElemId)>,
     /// What each copy a collect made is a copy of.
     pub(super) copy_origin: FxMap<Comp, Comp>,
     /// Each step of a type with a step gate (ADR 0062): the component
@@ -1348,13 +1355,28 @@ impl<'c> Stamp<'c> {
         }
         self.expand_rows();
         let pending = std::mem::take(&mut self.pending);
+        // A `$ref` child naming a copy that waits for the collects waits
+        // with it.
+        let mut waiting_refs = Vec::new();
         for &(t, id, _) in pending.iter().filter(|p| !p.2) {
-            self.place(t, id);
+            if !self.waiting.is_empty() && self.waits_for_collects(t, id) {
+                waiting_refs.push((t, id));
+            } else {
+                self.place(t, id);
+            }
         }
         for i in 0..self.collects.len() {
             let (t, e) = self.collects[i];
             self.context = self.c.plans.templates[t.index()].row(e).node;
             self.expand_collect(t, e);
+        }
+        self.collects_done = true;
+        for (t, e) in std::mem::take(&mut self.waiting) {
+            self.context = self.c.plans.templates[t.index()].row(e).node;
+            self.place_list_copy(t, e, &mut Vec::new());
+        }
+        for (t, id) in waiting_refs {
+            self.place(t, id);
         }
         for i in 0..self.point_lists.len() {
             let (t, e) = self.point_lists[i];

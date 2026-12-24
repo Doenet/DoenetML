@@ -11,7 +11,7 @@ use crate::program::ValueType;
 use super::elements::{Contract, Props, atom_prop_name};
 use super::graph::{insert_text_style, math_number};
 use super::read::{BLANK, Reader, children_of_type, prop_cell};
-use super::values::{embedded_input, format_number_decimals, group_digits, number_latex};
+use super::values::{embedded_input, format_number_decimals, number_latex};
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
     entries
@@ -442,7 +442,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         (
             "intComma",
             with(|r, c| {
-                let mut out = props([("text", group_digits(&r.num_text(c, "value")).into())]);
+                let mut out = props([("text", r.text(c, "value").into())]);
                 insert_text_style(r, c, &mut out);
                 out
             }),
