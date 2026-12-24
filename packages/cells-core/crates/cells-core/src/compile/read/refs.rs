@@ -3199,6 +3199,30 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(x);
                     after_iface = true;
                 }
+                // `$cc[2]` of a conditional each case of which shows a
+                // repeat or a select of several, of items that join: the
+                // index is each case's, copied case by case (ADR 0143,
+                // #4584).
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
+                    && self.choice(cid).reactive
+                    && i + 1 == parts.len()
+                    && d.part_indices(part).count() == 1
+                    && self.iface_indexable(cid, &[])
+                {
+                    steps.push(Step::Iface(cid, Box::new([])));
+                    let index = self.plan_index(ar, t, scope, expr, display)?;
+                    return Ok(ar.push_ref(RefPlan {
+                        then: None,
+                        hops,
+                        steps,
+                        prop: None,
+                        entries: vec![EntryIndex { index, width: 1 }],
+                        display: RefDisplay::Written,
+                        node: m,
+                    }));
+                }
                 // `$cc[2]` of a conditional whose cases don't each hold one
                 // component of one type: an error at the reference, decided
                 // at load whatever is shown (CHOICES-1.8, `doenet-e0095`).
@@ -4888,7 +4912,8 @@ impl<'a> SourceReader<'a> {
         if plan.prop.is_some() || !(plan.entries.is_empty() || indexed) {
             return None;
         }
-        if path.is_empty() || !self.choice(*cid).reactive {
+        // The conditional itself (`$cc[2]`) only by an index (#4584).
+        if (path.is_empty() && !indexed) || !self.choice(*cid).reactive {
             return None;
         }
         // Every case's stands as one type that is no value (a paragraph,
@@ -5100,9 +5125,6 @@ impl<'a> SourceReader<'a> {
         cid: ChoiceId,
         id: &[NameId],
     ) -> Option<ComponentType> {
-        if id.is_empty() {
-            return None;
-        }
         let types: Vec<ComponentType> = self
             .choice(cid)
             .branches
