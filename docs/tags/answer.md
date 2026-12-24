@@ -1970,12 +1970,6 @@ expectedFailures:
             - 'no warning at "expandOnCompare'
             - 'unexpected warning doenet-w0071 at "<answer name=\"a\" simplifyOnCompare=\"true\">'
             - 'unexpected warning doenet-w0071 at "<answer name=\"b\" expandOnCompare=\"true\">x^2+2x+1</'
-    cells:
-        ref: "#3753"
-        reason: "no warning at simplifyOnCompare; expandOnCompare on an answer is refused without symbolicEquality and not applied with it"
-        fails:
-            - 'no warning at "simplifyOnCompare'
-            - 'no warning at "expandOnCompare'
 ```
 
 ```yaml case
@@ -2059,12 +2053,6 @@ expectedFailures:
         fails:
             - 'no warning at "unorderedCompare"'
             - 'no warning at "matchByExactPositions=\"true\""'
-    cells:
-        ref: "#3751"
-        reason: "no warning at an unorderedCompare beside matchByExactPositions, nor at a matchByExactPositions that changes nothing"
-        fails:
-            - 'no warning at "unorderedCompare"'
-            - 'no warning at "matchByExactPositions=\"true\""'
 ```
 
 ```yaml case
@@ -2104,16 +2092,6 @@ steps:
               - { level: warning, marks: matchByExactPositions="true" }
 expectedFailures:
     js:
-        ref: "#3757"
-        reason: "a set is compared in order under matchByExactPositions, with no warning"
-        fails:
-            - 'after the load: no warning at "matchByExactPositions=\"true\"'
-            - 'after step 1 (submit): no warning at "matchByExactPositions=\"true\"'
-            - 'after step 2 (submit): no warning at "matchByExactPositions=\"true\"'
-            - "after step 3 (submit): $a.creditAchieved is"
-            - "after step 3 (submit): $b.creditAchieved is"
-            - 'after step 3 (submit): no warning at "matchByExactPositions=\"true\"'
-    cells:
         ref: "#3757"
         reason: "a set is compared in order under matchByExactPositions, with no warning"
         fails:
@@ -4383,19 +4361,6 @@ steps:
               - { level: warning, marks: unorderedCompare }
 expectedFailures:
     js:
-        ref: "#3751"
-        reason: "no warning at unorderedCompare"
-        fails:
-            - 'after the load: no warning at "unorderedCompare'
-            - 'after step 1 (typeMath): no warning at "unorderedCompare'
-            - 'after step 2 (submit): no warning at "unorderedCompare'
-            - 'after step 3 (submit): no warning at "unorderedCompare'
-            - 'after step 4 (submit): no warning at "unorderedCompare'
-            - 'after step 5 (typeMath): no warning at "unorderedCompare'
-            - 'after step 6 (submit): no warning at "unorderedCompare'
-            - 'after step 7 (submit): no warning at "unorderedCompare'
-            - 'after step 8 (submit): no warning at "unorderedCompare'
-    cells:
         ref: "#3751"
         reason: "no warning at unorderedCompare"
         fails:

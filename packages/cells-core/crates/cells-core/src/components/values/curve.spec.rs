@@ -276,6 +276,14 @@ spec! {
         expect { "o.value" = "1 [s] s" }
     }
 
+    // Whether it writes `expand`, its extend's too; a derivative's never.
+    case "its expandSpecified" {
+        doenet r#"<function name="f" expand>(x+1)^2</function><function name="g">x</function>
+                  <function name="h" extend="$f"/><derivative name="d" expand="false">$g</derivative>
+                  <text name="o">$f.expandSpecified $g.expandSpecified $h.expandSpecified $d.expandSpecified</text>"#;
+        expect { "o.value" = "true false true false" }
+    }
+
     // A comma separates its variables as a space does (#4687).
     case "its variables separated by commas" {
         doenet r#"<function name="f" variables="x, y">x - y</function>

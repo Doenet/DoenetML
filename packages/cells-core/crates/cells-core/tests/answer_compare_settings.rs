@@ -67,16 +67,82 @@ fn a_math_answer_takes_each_setting_on_itself_its_award_and_its_when() {
             ),
         ] {
             let doc = load(&src).unwrap();
-            // Accessibility notes on a bare answer aside (`doenet-a…`).
+            // Refused nowhere: a warning that a setting changes nothing
+            // here aside (`warns_where_a_setting_changes_nothing`).
             let codes: Vec<_> = doc
                 .diagnostics()
                 .iter()
                 .filter(|d| {
-                    d.kind == cells_core::DiagnosticKind::Error || d.code.starts_with("cells-")
+                    d.kind == cells_core::DiagnosticKind::Error
+                        || d.code.starts_with("cells-unsupported")
                 })
                 .map(|d| d.code.to_string())
                 .collect();
             assert!(codes.is_empty(), "{src}: {codes:?}");
         }
     }
+}
+
+fn warnings(src: &str) -> Vec<String> {
+    load(src)
+        .unwrap()
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0071" || d.code == "cells-attribute-ignored")
+        .map(|d| d.code.to_string())
+        .collect()
+}
+
+/// `simplifyOnCompare` and `expandOnCompare` without `symbolicEquality`,
+/// an `unorderedCompare` beside `matchByExactPositions`, and a
+/// `matchByExactPositions` with nothing unordered to compare and no
+/// `matchPartial`, or against a set, change nothing: a warning at each
+/// (`answer.compare-settings`, DIAGNOSTICS-2.8).
+#[test]
+fn warns_where_a_setting_changes_nothing() {
+    for (src, want) in [
+        (
+            r#"<answer simplifyOnCompare expandOnCompare>x</answer>"#,
+            &["doenet-w0071", "doenet-w0071"][..],
+        ),
+        (
+            r#"<answer symbolicEquality simplifyOnCompare expandOnCompare>x</answer>"#,
+            &[],
+        ),
+        (
+            r#"<mathInput name="r"/><answer><award matchByExactPositions><when>$r = (1,2)</when></award></answer>"#,
+            &["cells-attribute-ignored"],
+        ),
+        (
+            r#"<setup><math name="u" unordered>(1,2)</math></setup><mathInput name="r"/><answer><award matchByExactPositions><when>$r = $u</when></award></answer>"#,
+            &[],
+        ),
+        (
+            r#"<mathInput name="r"/><answer><award matchPartial matchByExactPositions unorderedCompare><when>$r = (1,2)</when></award></answer>"#,
+            &["cells-attribute-ignored"],
+        ),
+        (
+            r#"<answer><mathInput/><award matchPartial matchByExactPositions>{1,2}</award></answer>"#,
+            &["cells-attribute-ignored"],
+        ),
+        (
+            r#"<answer><mathInput/><award matchPartial matchByExactPositions>(1,2)</award></answer>"#,
+            &[],
+        ),
+    ] {
+        assert_eq!(warnings(src), want, "{src}");
+    }
+}
+
+/// A set's elements have no positions: under `matchByExactPositions` a set
+/// still compares as a set (ANSWERS-1.6).
+#[test]
+fn a_set_compares_as_a_set_under_match_by_exact_positions() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput prefill="{3,1,2}"/><award matchByExactPositions>{1,2,3}</award></answer>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.value("a", "creditAchieved"), Some(1.0));
 }
