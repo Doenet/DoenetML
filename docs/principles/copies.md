@@ -279,14 +279,6 @@ steps:
       expect: { shows: "[true] [1] [7]" }
     - do: reload
       expect: { shows: "[true] [1] [7]" }
-expectedFailures:
-    cells:
-        ref: "#3841"
-        reason: "a <group> can't be made from a <conditionalContent>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group copy=\"$cc\" name=\"c\" />"'
-            - 'after step 1 (typeMath): Error: "c.a" does not resolve'
 ```
 
 ```yaml case
@@ -644,14 +636,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] m: [1] m: [7]" }
-expectedFailures:
-    cells:
-        ref: "#3841"
-        reason: "a <group> can't be made from a <conditionalContent>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group copyWithState=\"$cc\" name=\"c\" />"'
-            - 'after step 1 (typeMath): Error: "c.a" does not resolve'
 ```
 
 ```yaml case
@@ -678,14 +662,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [1] [5]" }
-expectedFailures:
-    cells:
-        ref: "#3841"
-        reason: "a <group> can't be made from a <conditionalContent>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group copyWithState=\"$cc\" name=\"c\" />"'
-            - 'after step 1 (typeMath): Error: "c.a" does not resolve'
 ```
 
 ```yaml case

@@ -2995,29 +2995,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$c3.w\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<mathList extend=\"$cc.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<textList extend=\"$cc.x\"/>"'
-    cells:
-        ref: "#4625, #4597"
-        reason: "the every-branch error doesn't quote the reference, and a list made from the name is e0065 at the tag with a warning at the reference"
-        fails:
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$s.y" quoting ["$s.y"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$s.y" quoting ["$s.y"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected warning doenet-w0213 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$cc.x\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$s.y\"/>"'
-            - 'after the load: unexpected warning doenet-w0213 at "$s.y"'
-            - 'after the load: unexpected error doenet-e0065 at "<mathList extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<textList extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
@@ -4347,13 +4324,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$x"'
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$x\"/>"'
-    cells:
-        ref: "#4597"
-        reason: "a <list> made from a math is e0065 at the list, with a warning w0213 at $x, not e0094 at $x"
-        fails:
-            - 'after the load: no error at "$x"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$x\"/>"'
-            - 'after the load: unexpected warning doenet-w0213 at "$x"'
 ```
 
 ```yaml case
@@ -6823,13 +6793,6 @@ steps:
           <conditionalContent name="s"><case condition="true"><setup><number name="n">3</number></setup><math>x+$n</math></case></conditionalContent><math name="m" extend="$s"/>
       expect:
           shows: "x + 3 x + 3"
-expectedFailures:
-    cells:
-        ref: "#3893, #4457"
-        reason: "a tag made from a whole select is cells-unsupported, and one made from a conditional is e0065"
-        fails:
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): unexpected error doenet-e0065 at "<math name=\"m\" extend=\"$s\"/>": cannot extend a <conditionalContent> (extend="$s") as a <math>: a <conditionalContent> is not a <math>, and this core cannot make one of it yet'
 ```
 
 ```yaml case

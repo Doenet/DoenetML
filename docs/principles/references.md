@@ -233,14 +233,10 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#4457"
-        reason: "a <math> from a <conditionalContent> is refused"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at a tag made from a conditionalContent with no else is decided at load and stays; the case expects it to go once a case is shown"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<math extend=\"$cc\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -3238,15 +3234,6 @@ doenetML: |
 expect: { shows: "[x] x, 1 x, 2 x, 2 x, 3 x, 1 x, 2 x, 2 x, 3 x | 2 x | 2 x | x, 1 x, 2 x, 2 x, 3" }
 steps:
     - { do: typeMath, name: mi, value: "y", expect: { shows: "[y] y, 1 y, 2 y, 2 y, 3 y, 1 y, 2 y, 2 y, 3 y | 2 y | 2 y | y, 1 y, 2 y, 2 y, 3" } }
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "the repeat in the list is refused (cells-unsupported), so the list and its extend show nothing"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">$mi</math></group>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">$mi</math></group>'
 ```
 
 ## Making another tag

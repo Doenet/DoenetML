@@ -5423,15 +5423,6 @@ expectedFailures:
             - 'after the load: no error at "<list name=\"l\">3 $l[1] $r[1].inner[1].a</list>"'
             - 'after the load: unexpected warning doenet-w0213 at "<list name=\"w\" extend=\"$r[1].inner[1].a\"/>"'
             - 'after the load: unexpected warning doenet-w0213 at "$r[1].inner[1].a"'
-    cells:
-        ref: "#4579"
-        reason: "the core stops: memory access out of bounds"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: no error at "<list name=\"l\">3 $l[1] $r[1].inner[1].a</list>'
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"w\" extend=\"$r[1].inner[1].a\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "$l[1]"'
 ```
 
 ```yaml case
