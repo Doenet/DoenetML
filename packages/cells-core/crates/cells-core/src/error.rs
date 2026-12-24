@@ -763,6 +763,18 @@ pub enum Error {
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
     },
+    /// A tag that makes its content itself (a `<repeat>`) made from what
+    /// a choice shows, which is no one such tag written in the source
+    /// (`doenet-e0071`, #3840, #4584).
+    #[error(
+        "A `<{tag}>` makes its content itself, so it can be made only from another `<{tag}>`, and `{written}` isn't one. To show it as it is, write `{written}`."
+    )]
+    OnlyFromItsTag {
+        /// The tag made (`repeat`).
+        tag: String,
+        /// The reference, as written (`$cc[1]`).
+        written: String,
+    },
     /// An index after a `<conditionalContent>` whose cases do not each
     /// hold one component of one type (`doenet-e0095`, CHOICES-1.8): an
     /// error at the reference, decided at load whatever is shown.
