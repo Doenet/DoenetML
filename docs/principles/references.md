@@ -3004,7 +3004,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: unexpected error cells-unsupported at "<list name=\"le\" extend=\"$cc.r\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect name=\"rc\" extend=\"$c\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$rse.numItems"'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names

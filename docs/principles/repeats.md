@@ -1126,7 +1126,6 @@ expectedFailures:
         reason: "a group of composites is taken as an item of several components, and a name after an item of several references is not read yet"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "$d.P"'
             - 'after the load: unexpected error doenet-e0094 at "$d.P"'
 ```
 

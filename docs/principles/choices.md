@@ -3809,15 +3809,6 @@ expect:
     shows: "[false] «a», «b»2 ⟦e0093⟧"
     diagnostics:
         - { level: error, marks: $cc.x.displayDigits, quotes: ["$cc.x.displayDigits", "<repeat>"], code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <repeat> and a <selectFromSequence> of one name are e0094, so $cc.x.numItems is an error box, and $cc.x.displayDigits is cells-unknown-prop, whose message doesn't quote the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.x.displayDigits"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x.numItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc.x.displayDigits"'
 ```
 
 ```yaml case
@@ -5326,9 +5317,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3840, #3894, #3015, #4672"
-        reason: "names in branches are compared by tag (e0094 for a group, a sort or a repeat beside a list), an index after the name is refused, a reference to a whole conditional is refused, and a sort or shuffle of a list property is refused"
+        reason: "names in branches are compared by tag where the item type is not known when outlining (e0094 for a group of a sort, of a one-option select, or of a math, and for a sort or a shuffle beside a list), an index after the name is refused, and an index after a repeat name is banned"
         fails:
-            - 'after the load: shows'
             - 'after step 1 (load): shows'
             - 'after step 2 (load): shows'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
@@ -5343,10 +5333,7 @@ expectedFailures:
             - 'after step 8 (load): shows'
             - 'after step 9 (load): shows'
             - 'after step 9 (load): unexpected error cells-banned at "$cc.x[1].y": not allowed: ''$cc.x.y'': an index after an interface name'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 1 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 2 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 3 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 7 (load): unexpected error doenet-e0094 at "$cc.x"'
@@ -6782,7 +6769,6 @@ expectedFailures:
         reason: "a copy of a <select> is refused (cells-banned), so its numItems and index are refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$s3.numItems"'
 ```
 
 ```yaml case
@@ -7074,28 +7060,30 @@ expectedFailures:
             - 'after step 8 (load): no error at "$g[5]"'
     cells:
         ref: "#4584, #4728"
-        reason: "an index after a one-pick select gives the whole list, a blank, or an error (cells-uncopyable-type), a setup in an option counts as a component (cells-unsupported), and one after a conditional is cells-not-indexable"
+        reason: "an index after a one-pick select gives the whole list, a blank, or an error (cells-uncopyable-type, or e0095 where the options hold lists or a setup), and one after a conditional is e0095"
         fails:
-            - 'after the load: p shows'
+            - "after the load: p shows"
             - 'after the load: unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeatForSequence>'
             - 'after the load: unexpected error cells-uncopyable-type at "$s[3]": cannot copy a <repeatForSequence>'
-            - 'after step 1 (load): p shows'
-            - 'after step 2 (load): p shows'
-            - 'after step 3 (load): p shows'
+            - "after step 1 (load): p shows"
+            - "after step 2 (load): p shows"
+            - "after step 3 (load): p shows"
             - 'after step 3 (load): unexpected error cells-uncopyable-type at "$s[1]": cannot copy a <repeat>'
             - 'after step 3 (load): unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeat>'
-            - 'after step 4 (load): p shows'
-            - 'after step 4 (load): no error at "$s[4]"'
             - 'after step 5 (load): no error at "$s[3]" quoting ["$s[3]","<repeat>","2 iterations"]'
             - 'after step 5 (load): unexpected error cells-uncopyable-type at "$s[3]": cannot copy a <repeat>'
-            - 'after step 6 (load): p shows'
-            - "after step 6 (load): unexpected error cells-unsupported at \"$s[1]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - "after step 6 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 7 (load): p shows'
-            - "after step 7 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 8 (load): p shows'
-            - "after step 8 (load): unexpected error cells-not-indexable at \"$g[2]\": '$g' is"
-            - 'after step 9 (load): p shows'
+            - "after step 6 (load): p shows"
+            - "after step 7 (load): p shows"
+            - "after step 8 (load): p shows"
+            - "after step 9 (load): p shows"
+            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[2]"'
+            - 'after step 6 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 6 (load): unexpected error doenet-e0095 at "$s[2]"'
+            - 'after step 7 (load): unexpected error doenet-e0095 at "$s[2]"'
+            - 'after step 8 (load): unexpected error doenet-e0095 at "$g[2]"'
+            - 'after step 9 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 9 (load): unexpected error doenet-e0095 at "$s[2]"'
 ```
 
 ---

@@ -794,29 +794,12 @@ expectedFailures:
         ref: "#4166, #3178"
         reason: "a bare reference to a line in a math is refused, and there is no warning at a binding that can never write"
         fails:
-            - "after the load: hl shows"
             - 'after the load: no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after the load: no warning at "<mathInput name=\"il\">$hl</mathInput>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - "after step 3 (typeMath): hl shows"
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
             - "after step 4 (typeMath): hk shows"
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
 ```
 
 ```yaml case
@@ -4936,13 +4919,6 @@ doenetML: |
     <p><select name="s1"><option><text>a</text></option><option><text>b</text></option></select>, <select name="s2" hide><option><text>c</text></option><option><text>d</text></option></select></p>
     <p>$s1, $s2</p>
 expect: { shows: "«a», «a»," }
-expectedFailures:
-    cells:
-        ref: "#3897"
-        reason: "$s2 shows the hidden select's pick"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -4966,17 +4942,6 @@ steps:
     - { do: setBoolean, name: h1, value: true, expect: { shows: "[true] [true] , ," } }
     - { do: setBoolean, name: h2, value: false, expect: { shows: "[true] [false] , «d» , «d»" } }
     - { do: setBoolean, name: h1, value: false, expect: { shows: "[false] [false] «c», «d» «c», «d»" } }
-expectedFailures:
-    cells:
-        ref: "#3897"
-        reason: "$c and $d show their selects' picks whatever the selects' hide"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after step 1 (setBoolean) (variant 1): shows"
-            - "after step 2 (setBoolean) (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after step 1 (setBoolean) (variant 2): shows"
-            - "after step 2 (setBoolean) (variant 2): shows"
 ```
 
 ```yaml case
@@ -4999,12 +4964,6 @@ doenetML: |
     <p>[$m] [$t] [$grp] [$sel] [$rep] [$cc] [$sfs] [$seq]</p>
     <p>[<group extend="$grp"/>] [<group copy="$grp"/>] [<text extend="$sel"/>] [<text copy="$sel"/>]</p>
 expect: { shows: "a [] [] [] [] [] [] [] [] [] [] [] []" }
-expectedFailures:
-    cells:
-        ref: "#3897, #3015"
-        reason: "$sel and the texts made from it show the hidden pick; $cc is refused (cells-banned), an error box"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

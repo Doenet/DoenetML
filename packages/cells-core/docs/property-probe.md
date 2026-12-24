@@ -13,9 +13,9 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 | … meta                                              |     3 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   338 | 4863 |    7% |
+| attributes refused                                  |   334 | 4863 |    7% |
 | property references failing otherwise               |    21 |      |       |
-| attributes failing at the probe's value             |    57 |      |       |
+| attributes failing at the probe's value             |    58 |      |       |
 
 Properties counted on the tags that take a name. 7 tags refuse `name`, so none of their 72 properties can be referenced: `bezierControls`, `constrainTo`, `constrainToGraph`, `constrainToGrid`, `constrainToInterior`, `constraintUnion`, `controlVectors`. Their attributes are probed unnamed.
 
@@ -69,7 +69,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `choice`                         |          1/15 |    0 |     0 |    1 |        0 |          0/10 |
 | `choiceInput`                    |          0/29 |    0 |     0 |    0 |        0 |          0/17 |
 | `circle`                         |          0/43 |    0 |     0 |    0 |        0 |          6/38 |
-| `clampFunction`                  |          5/54 |    0 |     2 |    0 |        3 |         16/35 |
+| `clampFunction`                  |          5/54 |    0 |     2 |    0 |        3 |         15/35 |
 | `clampNumber`                    |          4/52 |    0 |     0 |    1 |        3 |          3/30 |
 | `cobwebPolyline`                 |          0/46 |    0 |     0 |    0 |        0 |         14/40 |
 | `codeEditor`                     |          2/20 |    0 |     0 |    2 |        0 |          0/18 |
@@ -121,7 +121,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `footnote`                       |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
 | `fractionInput`                  |          0/31 |    0 |     0 |    0 |        0 |          0/23 |
 | `function`                       |          0/52 |    0 |     0 |    0 |        0 |          2/33 |
-| `functionIterates`               |          1/18 |    0 |     0 |    0 |        1 |          4/14 |
+| `functionIterates`               |          1/18 |    0 |     0 |    0 |        1 |          3/14 |
 | `gcd`                            |          0/52 |    0 |     0 |    0 |        0 |          1/30 |
 | `givenAnswer`                    |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `graph`                          |          3/49 |    0 |     0 |    0 |        3 |          1/41 |
@@ -199,7 +199,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `part`                           |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `pegboard`                       |          0/12 |    0 |     0 |    0 |        0 |          1/11 |
 | `periodicSet`                    |          1/58 |    0 |     0 |    1 |        0 |         11/34 |
-| `piecewiseFunction`              |          3/51 |    0 |     2 |    0 |        1 |          6/27 |
+| `piecewiseFunction`              |          3/51 |    0 |     2 |    0 |        1 |          5/27 |
 | `pile`                           |           0/3 |    0 |     0 |    0 |        0 |           0/8 |
 | `pluralize`                      |          0/27 |    0 |     0 |    0 |        0 |          1/13 |
 | `point`                          |          0/38 |    0 |     0 |    0 |        0 |          1/29 |
@@ -291,7 +291,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `vectorField`                    |          0/17 |    0 |     0 |    0 |        0 |          1/17 |
 | `video`                          |          0/20 |    0 |     0 |    0 |        0 |          1/13 |
 | `when`                           |          0/24 |    0 |     0 |    0 |        0 |          2/19 |
-| `wrapFunctionPeriodic`           |          5/54 |    0 |     2 |    0 |        3 |         16/35 |
+| `wrapFunctionPeriodic`           |          5/54 |    0 |     2 |    0 |        3 |         15/35 |
 | `wrapNumberPeriodic`             |          4/52 |    0 |     0 |    1 |        3 |          3/30 |
 | `xLabel`                         |          2/19 |    1 |     0 |    0 |        1 |          3/13 |
 | `xor`                            |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
