@@ -507,7 +507,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Source::Flow(Flow::Alias(arg))
                 if matches!(*arg, Arg::Ref(p, _)
                     if ctx.ref_written_tag(p) == Some("math")
-                        && ctx.ref_content_one_number(p, true)) =>
+                        && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Literal)) =>
             {
                 Source::op(
                     OpSpec::Sym(SymKind::NumberAsMath {
@@ -533,7 +533,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                                 && ctx.ref_written_text(p, "simplify").is_some_and(|t| !t.eq_ignore_ascii_case("false") && !t.eq_ignore_ascii_case("none"))
                                 // One number, not a tuple of them or a math of
                                 // symbols.
-                                && ctx.ref_content_one_number(p, false)) =>
+                                && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Exact)) =>
+                {
+                    Source::op(
+                        OpSpec::Sym(SymKind::NumberAsMath {
+                            writes: true,
+                            symbolic: false,
+                        }),
+                        vec![*arg],
+                    )
+                    .into()
+                }
+                // A math the build lowers to a chain of numbers (`2$n`, `$n/2`,
+                // a number or such a math each reference names): its number
+                // as math, whose request runs back through the chain's
+                // scalar inverses, solving it for its one changeable number
+                // (`2$n` set to 50 gives `n` 25), as the current core does.
+                // Its expression, made only while its value is missing,
+                // writes nothing through.
+                Some(_)
+                    if matches!(*arg, Arg::Ref(p, _)
+                        if ctx.ref_written_tag(p) == Some("math")
+                            && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Lowered)) =>
                 {
                     Source::op(
                         OpSpec::Sym(SymKind::NumberAsMath {
