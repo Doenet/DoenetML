@@ -395,12 +395,6 @@ name: an index into a list entry, through a repeat's value, keeps the entry's di
 principle: [LISTS-1.4, PROPERTIES-1.1]
 doenetML: <setup><list name="lv"><math displayDecimals="1">(1.23456, 2.34567)</math><math>(1.23456, 2.34567)</math></list></setup><p><repeat for="$lv" valueName="x"><math>$x[2]</math></repeat></p>
 expect: { shows: "2.3, 2.35" }
-expectedFailures:
-    cells:
-        ref: "#3810"
-        reason: "$x[2] loses the entry's displayDecimals: 2.35, 2.35"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

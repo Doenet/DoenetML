@@ -60,10 +60,11 @@ pub fn is_missing(x: f64) -> bool {
 }
 
 /// Whether a point of coordinates `x` and `y` is one math that is no
-/// point, held in `x` ([`WHOLE`]).
+/// point, held in `x` ([`WHOLE`]), or no point at all: one an index names
+/// nothing for (`$pg.vertices[$k]`), the blank.
 #[inline(always)]
 pub fn is_whole(x: f64, y: f64) -> bool {
-    y.to_bits() == WHOLE.to_bits() && symbolic_handle(x).is_some()
+    y.to_bits() == WHOLE.to_bits() && (symbolic_handle(x).is_some() || is_missing(x))
 }
 
 /// The tag of a symbolic number's bits: a NaN whose low 32 bits are the
@@ -810,6 +811,7 @@ impl Op {
         for (k, x) in out.iter_mut().enumerate() {
             *x = match v.passes(k) {
                 Some(i) => cells[operands[i].index()],
+                None if v.picks() => *x,
                 None => unsymbolic(*x),
             };
         }

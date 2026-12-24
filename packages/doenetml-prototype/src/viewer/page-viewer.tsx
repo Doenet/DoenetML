@@ -18,6 +18,7 @@ import { localizeDiagnostics } from "../state/instance";
 import { selfSelector as coreSelector } from "../state/redux-slices/core/slice";
 import { coreActions } from "../state/redux-slices/core";
 import { ContentCatalogsContext, localeResourceKey } from "../i18n";
+import { StateLoadNotice } from "./state-load-notice";
 
 export function PageViewer({
     source,
@@ -141,7 +142,8 @@ export function PageViewer({
     }, [source, flagsKey, attemptKey]);
 
     // A document the core could not load: its message, in place of the
-    // document, as `DoenetViewer`'s failure pane, rather than a blank page.
+    // document, as `DoenetViewer`'s failure pane, rather than a blank page;
+    // and beneath it the host's words when it couldn't give the saved work.
     const loadError = useAppSelector(coreSelector).loadError;
     if (!render) {
         return null;
@@ -164,6 +166,11 @@ export function PageViewer({
                 }}
             >
                 {loadError}
+                {/* The host's words about the saved work, when it couldn't
+                    give it, beneath the give-up message whatever the order
+                    they came in (#1741, defect 2): the notice the document
+                    draws, here where there is no document. */}
+                <StateLoadNotice />
             </div>
         );
     }
