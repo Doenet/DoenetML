@@ -4248,6 +4248,13 @@ impl<'a> SourceReader<'a> {
         (kinds.len() > 1).then(|| kinds.join(", "))
     }
 
+    /// The node of the list whose pieces element `e` of template `t`
+    /// copies, when outlining settled it as a list of its own of them
+    /// (#4106).
+    pub(in crate::compile) fn copied_list(&self, t: TemplateId, e: ElemId) -> Option<NodeId> {
+        self.settled.copied_lists.get(&(t, e)).copied()
+    }
+
     /// The reference adder `e` of template `t` has to the count of the
     /// children it adds, when its target is static (ADR 0138).
     pub(in crate::compile) fn added_count_ref(&self, t: TemplateId, e: ElemId) -> Option<RefId> {

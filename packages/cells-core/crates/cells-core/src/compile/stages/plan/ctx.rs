@@ -3217,6 +3217,15 @@ impl<'a> PlanCtx<'_, 'a> {
             .then(|| format!("${}", self.p.ar.ref_display(self.p.rd.dast, p)))
     }
 
+    /// The pieces a bare `copy` of a list of its own pieces has as its own
+    /// (`<list copy="$w"/>`, #4106), which outlining settled: the copied
+    /// list's, read as a list's children are. None for any other element.
+    pub(crate) fn copied_list_pieces(&mut self) -> Option<Result<Vec<ListPiece>>> {
+        let node = self.p.rd.copied_list(self.t, self.e)?;
+        let nodes = self.p.rd.dast.children(node).to_vec();
+        Some(self.list_pieces(&nodes))
+    }
+
     /// A prop of the element whose prop the element extends
     /// (`<vector extend="$v.displacement"/>` reads `$v`'s `name`): a
     /// setting the value it extends drops (#3428). None when it extends
