@@ -31,6 +31,77 @@ import { readCaseFiles } from "../principles/specCases";
  * `@doenet/i18n`'s `cellsDiagnosticCodes.test.ts`; as each gains an entry
  * it is checked here.
  */
+
+/** A diagnostic as the headless cells core gives it. */
+type Reported = {
+    code?: string;
+    message?: string;
+    args?: DiagnosticArgs;
+};
+
+describe("the cells core's coded diagnostics", () => {
+    it("send every placeholder their catalog entry reads", async () => {
+        const made = await headlessFactory("cells");
+        // Per code: whether it was seen, and the first place it leaves a
+        // placeholder empty.
+        const seen = new Set<string>();
+        const gaps = new Map<string, string>();
+        for (const { file, cases } of readCaseFiles()) {
+            for (const c of cases) {
+                let core;
+                try {
+                    core = await made.create({
+                        doenetML: c.doenetML,
+                        variantIndex: c.variants?.[0],
+                        flags: c.flags,
+                    });
+                } catch {
+                    continue;
+                }
+                try {
+                    for (const d of (await core.getDiagnostics()) as Reported[]) {
+                        const code = d.code;
+                        if (!code || !isDiagnosticCode(code)) continue;
+                        seen.add(code);
+                        if (CORE_MESSAGE_ONLY_CODES.has(code)) continue;
+                        const empty = missingDiagnosticArgs(code, d.args);
+                        if (empty.length > 0 && !gaps.has(code)) {
+                            gaps.set(
+                                code,
+                                `${file}: ${c.name}: no ${empty.join(", ")}`,
+                            );
+                        }
+                    }
+                } finally {
+                    await core.terminate();
+                }
+            }
+        }
+        const unlisted = [...gaps]
+            .filter(([code]) => !(code in KNOWN_GAPS))
+            .map(([code, where]) => `${code} at ${where}`);
+        const settled = Object.keys(KNOWN_GAPS).filter(
+            (code) => seen.has(code) && !gaps.has(code),
+        );
+        const unseen = Object.keys(KNOWN_GAPS).filter(
+            (code) => !seen.has(code),
+        );
+        expect(unlisted, "codes that leave a placeholder empty").toEqual([]);
+        expect(
+            settled,
+            "listed codes that now send every placeholder: take them off",
+        ).toEqual([]);
+        expect(unseen, "listed codes no case reaches").toEqual([]);
+        expect(
+            [...CORE_MESSAGE_ONLY_CODES].filter((code) => !seen.has(code)),
+            "message-only codes no case reaches",
+        ).toEqual([]);
+    }, 1_800_000);
+});
+
+/** The codes that leave a placeholder of their entry empty, each with
+ * the placeholders and where a case reaches it (below the test, so that
+ * its line, which the screening record names, stays put). */
 const KNOWN_GAPS: Record<string, string> = {
     "doenet-w0193":
         "sends no child, container, count, reference, suggestion (principles/actions.md)",
@@ -111,70 +182,3 @@ const KNOWN_GAPS: Record<string, string> = {
         "sends no componentType, mode, value, values, written (tags/slider.md)",
     "doenet-w0249": "sends no count, form, given, kind (tags/evaluate.md)",
 };
-
-/** A diagnostic as the headless cells core gives it. */
-type Reported = {
-    code?: string;
-    message?: string;
-    args?: DiagnosticArgs;
-};
-
-describe("the cells core's coded diagnostics", () => {
-    it("send every placeholder their catalog entry reads", async () => {
-        const made = await headlessFactory("cells");
-        // Per code: whether it was seen, and the first place it leaves a
-        // placeholder empty.
-        const seen = new Set<string>();
-        const gaps = new Map<string, string>();
-        for (const { file, cases } of readCaseFiles()) {
-            for (const c of cases) {
-                let core;
-                try {
-                    core = await made.create({
-                        doenetML: c.doenetML,
-                        variantIndex: c.variants?.[0],
-                        flags: c.flags,
-                    });
-                } catch {
-                    continue;
-                }
-                try {
-                    for (const d of (await core.getDiagnostics()) as Reported[]) {
-                        const code = d.code;
-                        if (!code || !isDiagnosticCode(code)) continue;
-                        seen.add(code);
-                        if (CORE_MESSAGE_ONLY_CODES.has(code)) continue;
-                        const empty = missingDiagnosticArgs(code, d.args);
-                        if (empty.length > 0 && !gaps.has(code)) {
-                            gaps.set(
-                                code,
-                                `${file}: ${c.name}: no ${empty.join(", ")}`,
-                            );
-                        }
-                    }
-                } finally {
-                    await core.terminate();
-                }
-            }
-        }
-        const unlisted = [...gaps]
-            .filter(([code]) => !(code in KNOWN_GAPS))
-            .map(([code, where]) => `${code} at ${where}`);
-        const settled = Object.keys(KNOWN_GAPS).filter(
-            (code) => seen.has(code) && !gaps.has(code),
-        );
-        const unseen = Object.keys(KNOWN_GAPS).filter(
-            (code) => !seen.has(code),
-        );
-        expect(unlisted, "codes that leave a placeholder empty").toEqual([]);
-        expect(
-            settled,
-            "listed codes that now send every placeholder: take them off",
-        ).toEqual([]);
-        expect(unseen, "listed codes no case reaches").toEqual([]);
-        expect(
-            [...CORE_MESSAGE_ONLY_CODES].filter((code) => !seen.has(code)),
-            "message-only codes no case reaches",
-        ).toEqual([]);
-    }, 1_800_000);
-});
