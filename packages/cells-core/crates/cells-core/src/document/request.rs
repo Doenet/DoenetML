@@ -197,7 +197,20 @@ impl Document {
                         .zip(p.values)
                         .any(|(&c, v)| !self.can_hold(c, v))
             };
-            if g.iter().any(refused) {
+            // Points moved together, one of them no number now: it can't
+            // move, so the whole object stays where it is (INTERACTION-1.4).
+            let blank = |p: &&PointRequest| {
+                (p.cells.iter())
+                    .any(|c| self.built.cells.get(c.index()).is_some_and(|v| v.is_nan()))
+            };
+            if g.len() > 1
+                && let Some(p) = g.iter().find(blank)
+            {
+                tick.dropped.push(Request {
+                    cell: p.cells[0],
+                    value: p.values[0],
+                });
+            } else if g.iter().any(refused) {
                 tick.dropped.extend(g.iter().map(|p| Request {
                     cell: p.cells[0],
                     value: p.values[0],

@@ -387,7 +387,7 @@ impl Planning<'_> {
                 Some(p) => Arg::Ref(p, Sel::Port(k as u16)),
                 None => continue,
             };
-            if super::attrs::is_seeded_leaf(source) {
+            if super::attrs::is_seeded_leaf(source, &self.ar.coord_exprs) {
                 *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
             } else if matches!(source, Source::Leaf(Leaf::Scope(ScopeConst::Draw))) {
                 *source = Source::alias(arg);

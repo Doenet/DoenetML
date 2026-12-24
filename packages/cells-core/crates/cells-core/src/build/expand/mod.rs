@@ -2954,11 +2954,11 @@ impl<'c> Builder<'c> {
                                 if !h.is_nan()
                                     && self.engine.is_blank(crate::sym::Handle::new(h as u32)) =>
                             {
-                                BuiltSource::Const(crate::program::MISSING)
+                                BuiltSource::Given(crate::program::MISSING)
                             }
                             Some(Ok(BuiltSource::Const(h))) if !h.is_nan() => {
                                 let h = self.engine.simplify(crate::sym::Handle::new(h as u32));
-                                BuiltSource::Const(crate::program::symbolic(h.get()))
+                                BuiltSource::Given(crate::program::symbolic(h.get()))
                             }
                             _ => BuiltSource::Const(f64::NAN),
                         }

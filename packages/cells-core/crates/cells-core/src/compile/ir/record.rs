@@ -1850,9 +1850,28 @@ impl Reader<'_> {
                 let mut v = blank_on_bad_math(ar, r)?;
                 // A coordinate keeps the exact number it is written as
                 // (`x="1/2"`, ADR 0141).
-                if matches!(decl.name, "x" | "y" | "z") && v.literal().is_some() {
-                    let toks = self.math_text(d.attr_children(a))?.toks;
-                    v = self.exact_literal(ar, v, &toks);
+                // One written as a symbol (`x="2a"`) is its math.
+                if matches!(decl.name, "x" | "y" | "z") {
+                    let toks = || Result::Ok(self.math_text(d.attr_children(a))?.toks);
+                    match v {
+                        Source::Flow(Flow::Math(id)) if ar.arena.no_cells(id) => {
+                            v = self.plan_coord(ar, t, id, &toks()?);
+                        }
+                        // A math named: the math where it gives no number,
+                        // as in the content (`($m, 2)`).
+                        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                            if ar.refs[p.index()].entries.is_empty()
+                                && self.ref_value_kind(ar, t, p) == Some(ValueKind::Math)
+                                && !self.names_a_list_value(ar, t, p) =>
+                        {
+                            let id = ar.arena.push(Expr::Cell(p));
+                            v = self.plan_coord(ar, t, id, &[]);
+                        }
+                        ref given if given.literal().is_some() => {
+                            v = self.exact_literal(ar, v, &toks()?);
+                        }
+                        _ => {}
+                    }
                 }
                 // One an evaluation gives (`y="$$f(2)"`) is computed, not
                 // given: a drag doesn't write it (CORE-REQUESTS row 50).

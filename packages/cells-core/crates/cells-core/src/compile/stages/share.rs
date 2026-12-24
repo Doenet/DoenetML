@@ -468,6 +468,8 @@ impl Share<'_> {
             Flow::MathHandle(x, _) | Flow::MathValue(x) if self.c.arena.no_cells(*x) => {
                 return None;
             }
+            // Nor is a coordinate written as a symbol (`(2x, 2)`).
+            Flow::Math(x) if self.c.coord_exprs.contains(x) => return None,
             // Lowered from its expression alone.
             Flow::Math(x) if own_math => {
                 (What::Math(self.c.expr_class[x.index()].get()), None, vec![])

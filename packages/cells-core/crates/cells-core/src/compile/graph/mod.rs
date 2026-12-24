@@ -1570,13 +1570,17 @@ impl<'c> Stamp<'c> {
                     Def::op(GraphOp::Spec(**spec), inputs)
                 }
                 Flow::VecOut(head, k) => Def::VecOut(self.g.port(t, e, head.index()), *k),
-                Flow::Math(id) => {
-                    let id = self.instantiate(*id, t);
+                Flow::Math(expr) => {
+                    let id = self.instantiate(*expr, t);
                     if let Expr::Num(v) = *self.x.get(id) {
                         // Its own cell: lowering gives a shared constant.
                         Def::Const(Known::of(v))
                     } else if self.x.is_numeric(id) {
                         Def::Alias(self.lower(id, t))
+                    } else if self.c.plans.coord_exprs.contains(expr) {
+                        // A coordinate written as a symbol, `(2x, 2)`: the
+                        // author's value, state as a number written is.
+                        Def::Given(Known::NONE)
                     } else {
                         Def::Const(Known::of(f64::NAN))
                     }
