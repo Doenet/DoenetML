@@ -6,11 +6,11 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 16,
-            "computed": 153,
-            "meta": 5,
+            "computed": 131,
+            "meta": 4,
             "style": 9
         },
-        "missing_properties": 183,
+        "missing_properties": 160,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
@@ -208,8 +208,7 @@
         "bestFitLine": {
             "attributes": 22,
             "missing": {
-                "computed": ["variables", "equation", "latex", "text", "data"],
-                "meta": ["draggable"]
+                "computed": ["latex", "text", "data"]
             },
             "properties": 37,
             "refused": [
@@ -411,21 +410,7 @@
         "clampFunction": {
             "attributes": 35,
             "missing": {
-                "computed": [
-                    "expandSpecified",
-                    "domain",
-                    "simplify",
-                    "expand",
-                    "variables",
-                    "latex",
-                    "text",
-                    "minimumLocations",
-                    "minimumValues",
-                    "maximumLocations",
-                    "maximumValues",
-                    "extremumLocations",
-                    "extremumValues"
-                ],
+                "computed": ["expandSpecified", "expand", "latex", "text"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,
@@ -752,12 +737,7 @@
         "endpoint": {
             "attributes": 30,
             "missing": {
-                "computed": [
-                    "numDimensions",
-                    "xs",
-                    "numDimensionsForConstraints",
-                    "z"
-                ]
+                "computed": ["xs", "numDimensionsForConstraints", "z"]
             },
             "properties": 40,
             "refused": ["disabled", "z", "addControls", "controlOrder"]
@@ -808,12 +788,7 @@
         "equilibriumPoint": {
             "attributes": 30,
             "missing": {
-                "computed": [
-                    "numDimensions",
-                    "xs",
-                    "numDimensionsForConstraints",
-                    "z"
-                ]
+                "computed": ["xs", "numDimensionsForConstraints", "z"]
             },
             "properties": 40,
             "refused": ["disabled", "z", "addControls", "controlOrder"]
@@ -2202,21 +2177,7 @@
         "wrapFunctionPeriodic": {
             "attributes": 35,
             "missing": {
-                "computed": [
-                    "expandSpecified",
-                    "domain",
-                    "simplify",
-                    "expand",
-                    "variables",
-                    "latex",
-                    "text",
-                    "minimumLocations",
-                    "minimumValues",
-                    "maximumLocations",
-                    "maximumValues",
-                    "extremumLocations",
-                    "extremumValues"
-                ],
+                "computed": ["expandSpecified", "expand", "latex", "text"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,

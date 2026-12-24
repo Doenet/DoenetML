@@ -130,6 +130,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if ctx.literal_not_a_number("aspectRatio") {
         a.aspectRatio = None;
     }
+    prefigure_warnings(ctx);
     let mut wiring = ElemWiring::of(ComponentType::Graph);
     let l = layout_following(ctx, &mut wiring, a.size, a.width, attr::size, MEDIUM)?;
     // A setting given, else shown: nothing writes one not given.
@@ -457,3 +458,156 @@ fn axis_label(ctx: &PlanCtx<'_, '_>, tag: &str) -> Wire {
 #[cfg(all(test, feature = "testing"))]
 #[path = "graph.spec.rs"]
 mod spec;
+
+/// The graphical types PreFigure doesn't draw: the current core's
+/// `_graphical` types its converter has none for (`jsTypes.ts`,
+/// `utils/src/prefigure/graph.ts`).
+const PREFIGURE_UNDRAWN: &[&str] = &[
+    "bestFitLine",
+    "cobwebPolyline",
+    "discreteSimulationResultPolyline",
+    "equilibriumCurve",
+    "equilibriumLine",
+    "legend",
+    "parabola",
+    "pegboard",
+    "regionBetweenCurveXAxis",
+    "regionHalfPlane",
+    "regularPolygon",
+    "stickyGroup",
+];
+
+/// What PreFigure would warn of in a graph written `renderer="prefigure"`,
+/// decided at compile from what is written (CORE-REQUESTS row 187, ADR
+/// 0013): an axis label placed where PreFigure can't (`doenet-w0060`,
+/// `doenet-w0061`), a width or ratio that is no positive number
+/// (`doenet-w0063`, `doenet-w0064`), each at its attribute; each
+/// descendant it doesn't draw (`doenet-w0084`), a curve's label it omits
+/// (`doenet-w0086`), and a region it can't draw, flipped (`doenet-w0088`)
+/// or between functions given by points (`doenet-w0089`), at it. A
+/// labelPosition PreFigure can't place (`doenet-w0090`) is none a
+/// segment or point takes; a curve's function of a type it can't draw
+/// (`doenet-w0087`) is decided by its value. A graph in a graph
+/// is drawn as its enclosing one's part, so warns of nothing; a renderer
+/// given by reference is the run's, so neither.
+fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
+    let written = |ctx: &PlanCtx<'_, '_>, name: &str| {
+        ctx.written_attr_text(name)
+            .map(|t| t.trim().to_ascii_lowercase())
+    };
+    if written(ctx, "renderer").as_deref() != Some("prefigure")
+        || ctx.within(|ty| ty.tag() == "graph")
+    {
+        return;
+    }
+    if written(ctx, "xLabelPosition").as_deref() == Some("left") {
+        ctx.warn_at_attribute(
+            "xLabelPosition",
+            "doenet-w0060",
+            "`<graph>`: xLabelPosition=\"left\" is not supported in prefigure renderer; using right-position behavior.",
+            &[],
+        );
+    }
+    if written(ctx, "yLabelPosition").as_deref() == Some("bottom") {
+        ctx.warn_at_attribute(
+            "yLabelPosition",
+            "doenet-w0061",
+            "`<graph>`: yLabelPosition=\"bottom\" is not supported in prefigure renderer; using top-position behavior.",
+            &[],
+        );
+    }
+    // A leading number, as a size is read (`300px`, `50%`).
+    let leading = |t: &str| -> Option<f64> {
+        let end = t
+            .char_indices()
+            .find(|&(i, c)| !(c.is_ascii_digit() || c == '.' || (i == 0 && (c == '-' || c == '+'))))
+            .map_or(t.len(), |(i, _)| i);
+        t[..end].parse::<f64>().ok().filter(|v| v.is_finite())
+    };
+    if let Some(w) = written(ctx, "width")
+        && !w.is_empty()
+        && leading(&w).is_none_or(|v| v <= 0.0)
+    {
+        ctx.warn_at_attribute(
+            "width",
+            "doenet-w0063",
+            "`<graph>`: invalid width for prefigure conversion; using default diagram width 425.",
+            &[],
+        );
+    }
+    if let Some(r) = written(ctx, "aspectRatio")
+        && let Ok(v) = r.parse::<f64>()
+        && v <= 0.0
+    {
+        ctx.warn_at_attribute(
+            "aspectRatio",
+            "doenet-w0064",
+            "`<graph>`: invalid aspectRatio for prefigure conversion; using default aspect ratio 1.",
+            &[],
+        );
+    }
+    // Every descendant is looked through, so the one at place `i` holds
+    // those whose `within` is `i + 1`.
+    let reached = ctx.children_through(|_| true);
+    let held = |i: usize| reached.iter().filter(move |r| r.within == Some(i + 1));
+    let flag = |ctx: &PlanCtx<'_, '_>, child: &Inner, name: &str| {
+        ctx.child_written_attr_text(child, name)
+            .is_some_and(|t| matches!(t.trim().to_ascii_lowercase().as_str(), "" | "true"))
+    };
+    for (i, r) in reached.iter().enumerate() {
+        let tag = r.ty.tag();
+        if PREFIGURE_UNDRAWN.contains(&tag) {
+            ctx.warn_at_child(&r.inner, "doenet-w0084", |subject| {
+                format!("{subject}: unsupported in graph prefigure renderer; descendant skipped.")
+            });
+            continue;
+        }
+        // One hidden isn't drawn, so is warned of nothing.
+        if flag(ctx, &r.inner, "hide") {
+            continue;
+        }
+        match tag {
+            // A curve's label, written or its name, isn't drawn.
+            "curve"
+                if ctx
+                    .child_written_attr_text(&r.inner, "label")
+                    .is_some_and(|t| !t.trim().is_empty())
+                    || held(i).any(|c| c.ty.tag() == "label")
+                    || (flag(ctx, &r.inner, "labelIsName")
+                        && ctx.child_written_attr_text(&r.inner, "name").is_some()) =>
+            {
+                ctx.warn_at_child(&r.inner, "doenet-w0086", |subject| {
+                    format!(
+                        "{subject}: labels are not supported on converted curve elements; label omitted."
+                    )
+                });
+            }
+            // A region drawn with its functions flipped, or between
+            // functions given by points, isn't drawn.
+            "regionBetweenCurves" if flag(ctx, &r.inner, "flipFunctions") => {
+                ctx.warn_at_child(&r.inner, "doenet-w0088", |subject| {
+                    format!(
+                        "{subject}: unsupported flipFunctions attribute on regionBetweenCurves; descendant skipped."
+                    )
+                });
+            }
+            "regionBetweenCurves"
+                if held(i)
+                    .filter(|c| c.ty.tag() == "function")
+                    .take(2)
+                    .any(|c| {
+                        ["through", "minima", "maxima", "extrema"]
+                            .iter()
+                            .any(|a| ctx.child_written_attr_text(&c.inner, a).is_some())
+                    }) =>
+            {
+                ctx.warn_at_child(&r.inner, "doenet-w0089", |subject| {
+                    format!(
+                        "{subject}: only formula-typed child functions are supported on regionBetweenCurves; descendant skipped."
+                    )
+                });
+            }
+            _ => {}
+        }
+    }
+}

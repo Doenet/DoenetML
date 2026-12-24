@@ -173,9 +173,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#4352"
-        reason: "the x is passed over: 2, with no warning"
+        reason: "no warning that an x between numbers, as components or in a list referenced, is out of order"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<searchSorted target=\"4\"><math>1</math><math>x</math><math>9</math></searchSorted>"'
             - 'after the load: no warning at "<searchSorted target=\"4\">$ml</searchSorted>"'
 ```
