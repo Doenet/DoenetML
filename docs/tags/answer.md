@@ -978,13 +978,6 @@ expectedFailures:
             - 'no warning at "<answer name=\"a\">x^</answer>'
             - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
             - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
-    cells:
-        ref: "#3700"
-        reason: "the answers are refused: cells-bad-math"
-        fails:
-            - 'no warning at "<answer name=\"a\">x^</answer>'
-            - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
-            - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
 ```
 
 ```yaml case
