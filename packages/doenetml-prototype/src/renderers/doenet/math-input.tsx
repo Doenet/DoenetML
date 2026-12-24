@@ -12,7 +12,7 @@ import {
     useInputValidationState,
     withValidationState,
 } from "./_input-credit";
-import { useT } from "../../i18n";
+import { useContentT, useT } from "../../i18n";
 import {
     InputLabelProps,
     LabeledInput,
@@ -403,6 +403,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
 
     const state = useInputValidationState(labelProps.creditAchieved);
     const t = useT();
+    // A verdict is the document's word, as `DoenetViewer`'s (`tContent`).
+    const tContent = useContentT();
     // A `<label for>` written apart from it, as the element it is drawn
     // as: MathQuill's textarea names it after its own label, as
     // `DoenetViewer`'s (#2927).
@@ -434,7 +436,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         node.data.props.includeValidationStateInShortDescription === false
             ? undefined
             : state,
-        t,
+        tContent,
     );
     const shortDescriptionId =
         !asText(labelProps.label)?.trim() &&
