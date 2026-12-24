@@ -8994,12 +8994,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4315"
-        reason: "a point of four coordinates is blank; no info while the sequence is empty, which it becomes after the load (decided 2026-12-21; ADR 0013)"
+        reason: "a point of four coordinates is blank, with an info at the sequence from the load; none of the infos while the sequence or the list is empty, which the sequence becomes after the load (decided 2026-12-21; ADR 0013)"
         fails:
             - "after the load: shows"
-            - 'no info at "$l"'
             - 'no info at "$e"'
-            - 'no info at "<sequence length=\"$n\"/>"'
             - "after step 4 (typeMath): shows"
 ```
 
@@ -9069,11 +9067,10 @@ doenetML: |
 expect: { shows: "7|\\{ x \\}|\\{ 2 \\}|( 7, 1 )" }
 expectedFailures:
     cells:
-        ref: "#4315, #4681"
-        reason: "a number of brackets holding a list is an error; an evaluation in a math is refused"
+        ref: "#4681"
+        reason: "an evaluation in a math is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<number>($l, 7)</number>"'
             - 'unexpected error cells-unsupported at "<math>$$f(2)</math>"'
 ```
 

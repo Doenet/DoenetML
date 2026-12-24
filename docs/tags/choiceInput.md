@@ -153,13 +153,6 @@ steps:
       expect:
           showsOf:
               - { name: ci, shows: "[]" }
-expectedFailures:
-    cells:
-        ref: "#3691"
-        reason: "$ci, selectedValues and selectedIndices show only the first choice chosen"
-        fails:
-            - "after step 2 (choose): shows"
-            - "after step 3 (reload): shows"
 ```
 
 ```yaml case
@@ -183,8 +176,8 @@ steps:
       expect: { showsOf: [{ name: p, shows: "«x», «y»|true false false true|false" }, { name: q, shows: "true true" }] }
 expectedFailures:
     cells:
-        ref: "#3691, #4279, #3984"
-        reason: "only the first choice chosen is shown; a text list in a math is refused (#4279), and an indexOf whose target is a list is an arity error (#3984)"
+        ref: "#4279, #3984"
+        reason: "a text list in a math is refused (#4279), and an indexOf whose target is a list is an arity error (#3984)"
         fails:
             - "after the load (variant 1): p shows"
             - 'unexpected error cells-unsupported at "<boolean>$ci.selectedValues = $ci.choiceTexts</boolean>'

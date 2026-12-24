@@ -102,6 +102,15 @@ pub(crate) enum Numbers {
     Lowered,
 }
 
+/// A capped list a reference names whole ([`PlanCtx::names_capped`]).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct NamesCapped {
+    /// Whether it is a named sequence, not the component's own list.
+    pub sequence: bool,
+    /// How many entries it has, live or not, where the records tell.
+    pub entries: Option<usize>,
+}
+
 impl<'a> PlanCtx<'_, 'a> {
     fn elem(&self) -> &Elem {
         self.p.rd.own_row(self.t, self.e)
@@ -1639,7 +1648,8 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Refuses coordinates of which more than a point has are there
     /// whatever its live lists hold (`(1, 2, 3, 4, $s)`): each entry that
-    /// is no list, and the entries of a list the DoenetML fixes.
+    /// is no list, and the entries of a list the DoenetML fixes. An info
+    /// where a reader's entry decides whether there are.
     fn refuse_too_many(&mut self, scope: ElemId, nodes: &[NodeId]) -> Result<()> {
         let n_refs = self.p.ar.refs.len();
         let (toks, _) = self
@@ -1647,6 +1657,7 @@ impl<'a> PlanCtx<'_, 'a> {
             .rd
             .math_tokens(&mut self.p.ar, self.t, scope, nodes)?;
         let mut least = 0;
+        let mut live = Vec::new();
         for part in expr::bracket_parts(&toks).map_or(vec![], |(_, parts)| parts) {
             least += match part[..] {
                 [Token::Cell(p)] => {
@@ -1654,6 +1665,9 @@ impl<'a> PlanCtx<'_, 'a> {
                     if rd.names_a_collect(&self.p.ar, self.t, p)
                         || rd.names_iterations(&self.p.ar, self.t, p, false)
                     {
+                        let node = self.p.ar.refs[p.index()].node;
+                        let count = rd.count_from_input(&self.p.ar, self.t, p);
+                        live.extend(count.map(|count| (node, count)));
                         0
                     } else if rd.names_a_list(&self.p.ar, self.t, p) {
                         self.fixed_entries(p)?.map_or(0, |refs| refs.len())
@@ -1663,6 +1677,23 @@ impl<'a> PlanCtx<'_, 'a> {
                 }
                 _ => 1,
             };
+        }
+        // A list whose count a reader gives may give more than the point
+        // has, as the document runs: an info from the start (ADR 0013).
+        for (node, count) in live {
+            let display = self.p.rd.dast.macro_display(node);
+            let shown = match display.starts_with('<') {
+                true => display,
+                false => format!("${display}"),
+            };
+            let most = crate::limits::MAX_POINT_DIMS;
+            self.p.ar.report(Diagnostic::info(
+                "cells-unsupported",
+                Some(node),
+                format!(
+                    "how many items `{shown}` has is read from `${count}`, which a reader enters: while there are more than {most} coordinates, which this core does not support, each shows a blank"
+                ),
+            ));
         }
         self.p.ar.truncate_refs(n_refs);
         match least > crate::limits::MAX_POINT_DIMS {
@@ -3787,6 +3818,26 @@ impl<'a> PlanCtx<'_, 'a> {
         self.ref_prop(p, ty.prop_defs()[pi].name)
     }
 
+    /// The capped list `p` names whole, one [`Self::capped_items`] reads: a
+    /// list of a live length (ADR 0129), or a named sequence of one
+    /// (`$ci.selectedValues`, a bare `$ci` that selects several, #3691).
+    pub(crate) fn names_capped(&mut self, p: RefId) -> Option<NamesCapped> {
+        if let Some(seq) = self.p.rd.live_sequence(&self.p.ar, self.t, p) {
+            return Some(NamesCapped {
+                sequence: true,
+                entries: seq.entries,
+            });
+        }
+        if self.ref_prop_name(p).is_some() {
+            return None;
+        }
+        self.reference_type(p).ok().flatten()?.live_len()?;
+        Some(NamesCapped {
+            sequence: false,
+            entries: None,
+        })
+    }
+
     /// The capped list `p` names whole by a path of names alone (a
     /// selection of a computed count, a list operator over a collection
     /// whose count is a cell; ADR 0129, amended): a reference to its live
@@ -3799,6 +3850,20 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         if let Some(found) = self.iterates_items(p, cap) {
             return Some(found);
+        }
+        if let Some(seq) = self.p.rd.live_sequence(&self.p.ar, self.t, p) {
+            // More than are read is refused where it is one value.
+            if cap > 0 && seq.entries.is_some_and(|n| n > cap) {
+                return None;
+            }
+            let mut whole = self.p.ar.refs[p.index()].clone();
+            let mut count = whole.clone();
+            (whole.prop, count.prop) = (Some(seq.prop), Some(seq.live));
+            let (whole, count) = (self.p.ar.push_ref(whole), self.p.ar.push_ref(count));
+            let items = (1..=cap)
+                .map(|k| self.p.entry_ref(self.t, whole, k))
+                .collect();
+            return Some((count, items));
         }
         let ty = self.ref_elem_type(p)?;
         let live = ty.live_len()?;
