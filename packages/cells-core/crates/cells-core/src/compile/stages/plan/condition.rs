@@ -184,7 +184,8 @@ impl<'a> Planning<'a> {
     }
 
     /// What each reference among `toks` reads, where the templates tell.
-    pub(super) fn ref_kinds(&self, t: TemplateId, toks: &[Token]) -> Vec<RefKind> {
+    pub(super) fn ref_kinds(&mut self, t: TemplateId, toks: &[Token]) -> Vec<RefKind> {
+        self.read_shown_equations(t, toks);
         toks.iter()
             .filter_map(|tok| match tok {
                 Token::Cell(p) => Some(*p),
@@ -200,6 +201,32 @@ impl<'a> Planning<'a> {
                 })
             })
             .collect()
+    }
+
+    /// Each bare reference in condition `toks` to a component with no value
+    /// that shows its equation (a `<line>`) reads that equation, as a math
+    /// does (REFERENCES-2.2, #4166): `$l = $m` compares two lines.
+    fn read_shown_equations(&mut self, t: TemplateId, toks: &[Token]) {
+        for tok in toks {
+            let Token::Cell(p) = *tok else {
+                continue;
+            };
+            let plan = &self.ar.refs[p.index()];
+            if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+                continue;
+            }
+            let Ok(Some(ty)) = self.rd.ref_target_type(&self.ar, t, p) else {
+                continue;
+            };
+            if ty.def().default_prop.is_none()
+                && let Some(crate::components::types::StandsIn::Shows {
+                    prop: "equation", ..
+                }) = ty.typing().and_then(|t| t.stands_in)
+                && let Some(prop) = RefProp::named(ty, "equation")
+            {
+                self.ar.ref_mut(p).prop = Some(prop);
+            }
+        }
     }
 
     /// A condition over a text value: `$t = rain`, `rain != $t`, `$t = $ti`,

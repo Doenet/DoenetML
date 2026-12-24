@@ -3251,15 +3251,12 @@ expectedFailures:
             - 'after step 3 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
     cells:
         ref: "#2989, #4098"
-        reason: "a write that would change an entry's dimension is no error at load, and a point read in a math newValue is cells-bad-math"
+        reason: "a point entry of a list over a value of its own pieces takes no write (w0223), and a point read in a math newValue is cells-bad-math"
         fails:
-            - "v shows"
-            - "b shows"
-            - 'no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
-            - 'no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
-            - 'no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
-            - 'unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
+            - "after step 2 (click): v shows"
+            - "after step 3 (click): v shows"
             - 'unexpected info doenet-w0223 at "<updateValue name=\"u5\" target=\"$pl[2].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
 ```
 
 ```yaml case

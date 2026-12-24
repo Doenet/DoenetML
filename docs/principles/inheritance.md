@@ -5123,15 +5123,6 @@ steps:
       name: h
       value: false
       expect: { shows: "[false] [] [], [] [] [] [[] []]" }
-expectedFailures:
-    cells:
-        ref: "#4586"
-        reason: "a bare reference to an iteration of several is refused (cells-ambiguous-iteration)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-ambiguous-iteration at "$r[1]"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-ambiguous-iteration at "$r[1]"'
 ```
 
 ```yaml case
