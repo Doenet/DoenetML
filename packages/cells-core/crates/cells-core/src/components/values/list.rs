@@ -280,8 +280,9 @@ pub(super) fn entry_ports(
 pub(crate) struct Settled {
     /// The typed list it is.
     pub ty: ComponentType,
-    /// A `type` written in another letter case (`Text`), applied.
-    pub case_warning: Option<String>,
+    /// A `type` written in another letter case (`Text`), applied: the
+    /// type it names, and the `type` as written.
+    pub case_warning: Option<(String, String)>,
     /// A `type` naming no type of list (`doenet-e0099`), ignored.
     pub unknown_type: Option<String>,
 }
@@ -300,7 +301,7 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
         match TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w)) {
             Some((t, ty)) => {
                 if *t != w {
-                    out.case_warning = Some((*t).to_string());
+                    out.case_warning = Some(((*t).to_string(), w.to_string()));
                 }
                 out.ty = ty.ok_or_else(|| Error::Unsupported(format!("a <list type=\"{t}\">")))?;
                 return Ok(out);
@@ -309,7 +310,7 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
             // each its own item, shown one after another.
             None if w.eq_ignore_ascii_case("content") => {
                 if w != "content" {
-                    out.case_warning = Some("content".into());
+                    out.case_warning = Some(("content".into(), w.to_string()));
                 }
                 out.ty = ComponentType::ItemList;
                 return Ok(out);
