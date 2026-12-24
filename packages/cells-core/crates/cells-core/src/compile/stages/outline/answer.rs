@@ -54,6 +54,10 @@ impl Outlining<'_> {
             .collect();
         for (t, ne) in clones {
             let Some(&((ft, a), root)) = self.work.clones.of.get(&(t, ne)) else {
+                // A row of a repeat rebuilt for an extend, linked to its
+                // counterpart through the iteration (#3015): the input
+                // its original made, linked the same way.
+                self.link_rebuilt_answer_input(t, ne);
                 continue;
             };
             let Some(map) = self.work.clones.maps.get(&(t, root)) else {
@@ -1355,6 +1359,60 @@ impl Outlining<'_> {
     /// Add the input DoenetML sugars into an answer that names none (the
     /// type playing `role`: a `<mathInput>`, or a text answer's
     /// `<textInput>`): an unbound input, first among the answer's children.
+    /// For answer `ne` of template `t`, a row of a repeat rebuilt for an
+    /// extend, linked to its counterpart (`Clones::linked`): a clone of
+    /// each input its counterpart made (an implicit input), reached by the
+    /// same path as the answer, ending at the input. It is the same input
+    /// again, so the clone shows and types into the input it shares
+    /// (#3015, CORE-REQUESTS row 75).
+    fn link_rebuilt_answer_input(&mut self, t: TemplateId, ne: ElemId) {
+        let Some(&(ft, a)) = self.work.clones.linked.get(&(t, ne)) else {
+            return;
+        };
+        let Some(link) = self.outlined(t).elems[ne.index()].extend else {
+            return;
+        };
+        let made: Vec<ElemId> = self.outlined(ft).elems[a.index()]
+            .children
+            .iter()
+            .filter_map(|c| match *c {
+                Child::Elem(c)
+                    if self.outlined(ft).elems[c.index()].node == NodeId::NONE
+                        && self.outlined(ft).elems[c.index()]
+                            .component_type
+                            .response()
+                            .is_some() =>
+                {
+                    Some(c)
+                }
+                _ => None,
+            })
+            .collect();
+        for c in made {
+            let ty = self.outlined(ft).elems[c.index()].component_type;
+            let Ok(nc) = self.push_elem(t, NodeId::NONE, ty, StrId::NONE, ne) else {
+                continue;
+            };
+            let mut plan = self.ar.refs[link.index()].clone();
+            let Some(last) = plan.steps.last_mut() else {
+                continue;
+            };
+            *last = Step::Elem(c);
+            let ep = self.ar.push_ref(plan);
+            {
+                let el = &mut self.outlined_mut(t).elems[nc.index()];
+                el.extend = Some(ep);
+                el.cloned = true;
+                el.copy = crate::dast::CopyKind::Extend;
+            }
+            crate::compile::read::record_read(&mut self.work.reads, t, nc, ep);
+            self.work.to_plan.push((t, nc));
+            self.outlined_mut(t).elems[ne.index()]
+                .children
+                .insert(0, Child::Elem(nc));
+        }
+    }
+
     fn add_implicit_input(&mut self, t: TemplateId, e: ElemId, role: Role) {
         let mi = self
             .push_elem(t, NodeId::NONE, role.ty(), StrId::NONE, e)
