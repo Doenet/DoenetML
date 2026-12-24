@@ -1862,3 +1862,53 @@ fn unnamed_components_booleans_as_numbers_and_empty_equations_are_told() {
         assert_eq!(found, codes, "{src}");
     }
 }
+
+/// A sequence's literal parameter that is no value of its is an error at
+/// it, a blank one a warning, and the sequence is made as if it weren't
+/// written (`sequence.invalid`, DIAGNOSTICS-2.8, #3798).
+#[test]
+fn a_sequences_invalid_parameters_are_told_and_not_read() {
+    const EMPTY: &str = "doenet-e0072";
+    const VALUE: &str = "cells-bad-attribute-value";
+    const NUMBER: &str = "cells-bad-number";
+    for (src, codes, shown) in [
+        (r#"<sequence name="s" length="-0.4"/>"#, vec![], ""),
+        (
+            r#"<sequence name="s" length="-1"/>"#,
+            vec![VALUE],
+            "1, 2, 3, 4, 5, 6, 7, 8, 9, 10",
+        ),
+        (r#"<sequence name="s" to="2+1"/>"#, vec![], "1, 2, 3"),
+        (
+            r#"<sequence name="s" to="y" length="2"/>"#,
+            vec![NUMBER],
+            "1, 2",
+        ),
+        (
+            r#"<sequence name="s" type="letters" from="1" length="3"/>"#,
+            vec![VALUE],
+            "a, b, c",
+        ),
+        (
+            r#"<sequence name="s" type="math" from="x" step="y" length="3"/>"#,
+            vec![],
+            "x, x + y, x + 2 y",
+        ),
+        (
+            r#"<number name="n"/><sequence name="s" from="$n" to=" " length="3"/>"#,
+            vec![EMPTY, EMPTY],
+            "1, 2, 3",
+        ),
+        // Not blank: it holds a value.
+        (
+            r#"<number name="n">4</number><sequence name="s" to="$n"/>"#,
+            vec![],
+            "1, 2, 3, 4",
+        ),
+    ] {
+        let doc = load(&format!(r#"{src}<p name="t">$s</p>"#)).unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, codes, "{src}");
+        assert_eq!(text(&doc, "t"), shown, "{src}");
+    }
+}

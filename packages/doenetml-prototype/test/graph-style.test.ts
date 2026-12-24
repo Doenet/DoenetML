@@ -235,6 +235,44 @@ describe("a style drawn on a board", () => {
         expect(ring.getAttribute("fillColor")).toBe("#1f5dff");
     });
 
+    test("shows a point's and a shape's handles' coordinates while dragged unless showCoordsWhenDragging is false", () => {
+        const info = (o: JSG.GeometryElement) => o.getAttribute("showInfobox");
+        // As look.vertex() makes a shape's handle: no coordinates.
+        const handle = () =>
+            board.create("point", [1, 1], { showInfobox: false } as any);
+        const point = board.create("point", [0, 0]);
+        const vertex = handle();
+        const part = handle();
+        applyStyle(
+            { marker: point, drag: [point], handles: [vertex], parts: [part] },
+            {},
+            false,
+        );
+        expect([info(point), info(vertex), info(part)]).toEqual([
+            true,
+            true,
+            true,
+        ]);
+        // Written false: none.
+        applyStyle(
+            { marker: point, drag: [point], handles: [vertex], parts: [part] },
+            { showCoordsWhenDragging: false },
+            false,
+        );
+        expect([info(point), info(vertex), info(part)]).toEqual([
+            false,
+            false,
+            false,
+        ]);
+        // Held in place, or drawn at the edge for being off the board: none.
+        const held = board.create("point", [0, 0]);
+        applyStyle({ marker: held, drag: [held] }, { fixed: true }, false);
+        expect(info(held)).toBe(false);
+        const off = board.create("point", [0, 0]);
+        applyStyle({ marker: off, offSides: [1, 0] }, {}, false);
+        expect(info(off)).toBe(false);
+    });
+
     test("places a point off the board at its edge, and keeps a drag inside", () => {
         board.setBoundingBox([-10, 10, 10, -10]);
         expect(placeOnBoard(3, 4, board)).toEqual({

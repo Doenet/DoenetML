@@ -55,6 +55,18 @@ enum GroupItem {
     Several { collection: bool },
 }
 
+/// What a reference that names a choice stands for among a list's items
+/// (LISTS-2.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ChoiceItem {
+    /// Not a choice each branch of which holds one value list.
+    Other,
+    /// A list of this many entries, whichever branch shows.
+    Entries(usize),
+    /// Lists of different lengths, or of one not told.
+    Uneven,
+}
+
 /// Planning, lists: how many entries a reference contributes, from the
 /// records of what it names, never their plans (ADR 0029).
 impl<'a> Planning<'a> {
@@ -441,11 +453,102 @@ impl<'a> Planning<'a> {
         if let Some((made, _)) = self.rd.record_responses(&self.ar, t, p) {
             return Splice::Entries(made.len());
         }
+        // A choice showing a list stands for that list (LISTS-2.4).
+        if let ChoiceItem::Entries(n) = self.choice_entries(t, p, visiting, points) {
+            return Splice::Entries(n);
+        }
         // A reference that names nothing is one missing entry.
         match self.fixed_target(t, p) {
             Some(at) => self.splice_at(p, at, visiting, points),
             None => Splice::Value,
         }
+    }
+
+    /// The list reference `p` of template `t` stands for, where it names
+    /// whole a select of one or a conditional with an else, each branch of
+    /// which holds one value list.
+    fn choice_entries(
+        &self,
+        t: TemplateId,
+        p: RefId,
+        visiting: &mut Vec<(TemplateId, ElemId)>,
+        points: bool,
+    ) -> ChoiceItem {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return ChoiceItem::Other;
+        }
+        let cid = match plan.steps[..] {
+            [.., Step::Iface(cid, ref path)] if path.is_empty() => cid,
+            [.., Step::Elem(_)] | [.., Step::Elem(_), Step::Item(Collection::Picks, _)] => {
+                let Some((rt, x)) = self.choice_named(t, p) else {
+                    return ChoiceItem::Other;
+                };
+                let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
+                    return ChoiceItem::Other;
+                };
+                cid
+            }
+            _ => return ChoiceItem::Other,
+        };
+        let def = self.rd.choice(cid);
+        let one = match def.reactive {
+            true => self.rd.one_component_cases(cid),
+            false => def.num_to_select == Some(1),
+        };
+        if !one || def.branches.is_empty() {
+            return ChoiceItem::Other;
+        }
+        let mut lens = Vec::with_capacity(def.branches.len());
+        for &b in &def.branches {
+            let Some(x) = self.rd.one_elem(b) else {
+                return ChoiceItem::Other;
+            };
+            if !is_value_list(self.rd.referent_row(b, x).component_type, points) {
+                return ChoiceItem::Other;
+            }
+            lens.push(self.list_len(b, x, visiting, points));
+        }
+        match lens[0] {
+            Some(n) if lens.iter().all(|&k| k == Some(n)) => ChoiceItem::Entries(n),
+            _ => ChoiceItem::Uneven,
+        }
+    }
+
+    /// The choice element reference `p` of template `t` names by a path of
+    /// elements alone, itself or its pick.
+    fn choice_named(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
+        let plan = &self.ar.refs[p.index()];
+        let mut last = None;
+        for s in &plan.steps {
+            match s {
+                Step::Elem(x) => last = Some(*x),
+                Step::Item(Collection::Picks, _) => {}
+                _ => return None,
+            }
+        }
+        let (rt, x) = (self.rd.template_up(t, plan.hops), last?);
+        // A list made from a choice (`<list extend="$s"/>`) is a list, not
+        // the choice its referent is.
+        let ty = self.rd.own_row(rt, x).component_type;
+        ty.structure_kind().is_some().then_some((rt, x))
+    }
+
+    /// Reference `p`, one [`Self::choice_entries`] counts, as the list its
+    /// choice shows.
+    fn shown_list(&mut self, t: TemplateId, p: RefId) -> RefId {
+        let mut plan = self.ar.refs[p.index()].clone();
+        if let Some(&Step::Elem(_)) = plan.steps.last()
+            && let Some((rt, x)) = self.choice_named(t, p)
+            && let Body::Choice(cid) = self.rd.referent_row(rt, x).body
+        {
+            plan.steps.push(match self.rd.choice(cid).reactive {
+                true => Step::Iface(cid, Box::new([])),
+                false => Step::Item(Collection::Picks, IndexPlan::constant(1)),
+            });
+            return self.ar.push_ref(plan);
+        }
+        p
     }
 
     /// Whether reference `p` of template `t` is past the end of what every
@@ -1081,8 +1184,17 @@ impl<'a> Planning<'a> {
                             let plan = &self.ar.refs[p.index()];
                             let mut whole = plan.clone();
                             whole.steps.pop();
-                            let shown = format!("`${}`", display_of(self.rd.dast, &whole));
-                            self.ar.error_at(whole.node, &Error::SelectOfLists(shown));
+                            if whole.node != NodeId::NONE {
+                                let shown = format!("`${}`", display_of(self.rd.dast, &whole));
+                                self.ar.error_at(whole.node, &Error::SelectOfLists(shown));
+                            } else if let Some(&Step::Elem(x)) = whole.steps.last() {
+                                // One written in the list: marked at it.
+                                let rt = self.rd.template_up(t, whole.hops);
+                                let node = self.rd.referent_row(rt, x).node;
+                                if node != NodeId::NONE {
+                                    self.ar.error_at(node, &Error::ListOfLists);
+                                }
+                            }
                             entries.push(ListEntry::Ref(self.nothing_ref(p)));
                         }
                     }
@@ -1161,6 +1273,27 @@ impl<'a> Planning<'a> {
     /// The entries reference `p` among list `e`'s children contributes,
     /// pushed onto `entries`: a static sequence's spliced, else one.
     fn push_spliced(&mut self, t: TemplateId, e: ElemId, p: RefId, entries: &mut Vec<ListEntry>) {
+        // One whose branches' lists differ in length would change how many
+        // entries the list has: refused where it is, not read as one entry.
+        let points = self.rd.own_row(t, e).component_type.lists_points();
+        if self.choice_entries(t, p, &mut Vec::new(), points) == ChoiceItem::Uneven {
+            let node = match self.choice_named(t, p) {
+                _ if self.ar.refs[p.index()].node != NodeId::NONE => self.ar.refs[p.index()].node,
+                Some((rt, x)) => self.rd.referent_row(rt, x).node,
+                None => NodeId::NONE,
+            };
+            if node != NodeId::NONE {
+                self.ar.error_at(
+                    node,
+                    &Error::Unsupported(
+                        "an item of a list that is a choice whose branches hold lists of different lengths"
+                            .into(),
+                    ),
+                );
+            }
+            entries.push(ListEntry::Ref(self.nothing_ref(p)));
+            return;
+        }
         match self.splice(t, e, p) {
             // Past the end, the reference reads the missing value: a
             // blank entry (ADR 0046).
@@ -1930,6 +2063,24 @@ impl<'a> Planning<'a> {
     }
 
     pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
+        // Entry `k` of the list a choice shows.
+        if [false, true].into_iter().any(|points| {
+            matches!(
+                self.choice_entries(t, p, &mut Vec::new(), points),
+                ChoiceItem::Entries(_)
+            )
+        }) {
+            let whole = self.shown_list(t, p);
+            if let Ok(Some(ty)) = self.rd.ref_target_type(&self.ar, t, whole) {
+                let mut plan = self.ar.refs[whole.index()].clone();
+                plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
+                plan.entries.push(EntryIndex {
+                    index: IndexPlan::constant(k as i64),
+                    width: ty.list_width().max(1) as u8,
+                });
+                return self.ar.push_ref(plan);
+            }
+        }
         // Entry `k` of a point's `xs` (#2989) is its coordinate `k`, by
         // position, which a write reaches as the point's own.
         if let Some(rp) = self.ar.refs[p.index()].prop

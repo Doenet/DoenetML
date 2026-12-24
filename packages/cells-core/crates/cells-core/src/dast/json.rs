@@ -9,7 +9,7 @@ impl Dast {
         let kids = parse_root(&mut b, json)?;
         let mut dast = b.finish(&kids);
         dast.take_out_dollar_spaces();
-        dast.hide_empty_values(crate::components::attr_takes_one_value);
+        dast.settle_attributes();
         Ok(dast)
     }
 }
