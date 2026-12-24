@@ -2,9 +2,5 @@
     "reference/parabola.mdx#438971eaee": {
         "ref": "#3163",
         "reason": "cells-unsupported-attribute: attribute 'flipFunction' is not supported on <parabola> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/parabola.mdx#972c956dfd": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'parab1' has no prop 'throughPoints'"
     }
 }

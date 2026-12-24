@@ -6,11 +6,11 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 16,
-            "computed": 120,
-            "meta": 5,
+            "computed": 115,
+            "meta": 4,
             "style": 9
         },
-        "missing_properties": 150,
+        "missing_properties": 144,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
@@ -208,8 +208,7 @@
         "bestFitLine": {
             "attributes": 22,
             "missing": {
-                "computed": ["variables", "equation", "latex", "text", "data"],
-                "meta": ["draggable"]
+                "computed": ["latex", "text", "data"]
             },
             "properties": 37,
             "refused": [
@@ -706,8 +705,7 @@
         "electronConfiguration": {
             "attributes": 28,
             "missing": {
-                "attribute echo": ["assumptions"],
-                "computed": ["unordered"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 50,
             "refused": [
@@ -735,12 +733,7 @@
         "endpoint": {
             "attributes": 30,
             "missing": {
-                "computed": [
-                    "numDimensions",
-                    "xs",
-                    "numDimensionsForConstraints",
-                    "z"
-                ]
+                "computed": ["xs", "numDimensionsForConstraints", "z"]
             },
             "properties": 40,
             "refused": ["disabled", "z", "addControls", "controlOrder"]
@@ -791,12 +784,7 @@
         "equilibriumPoint": {
             "attributes": 30,
             "missing": {
-                "computed": [
-                    "numDimensions",
-                    "xs",
-                    "numDimensionsForConstraints",
-                    "z"
-                ]
+                "computed": ["xs", "numDimensionsForConstraints", "z"]
             },
             "properties": 40,
             "refused": ["disabled", "z", "addControls", "controlOrder"]
@@ -1402,7 +1390,6 @@
         "parabola": {
             "attributes": 30,
             "missing": {
-                "computed": ["throughPoints"],
                 "meta": ["draggable"]
             },
             "properties": 37,

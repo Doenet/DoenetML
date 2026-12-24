@@ -50,6 +50,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
     list.extend(ignored_max_num_attempts(dast, &shown));
+    list.extend(ignored_aggregate_scores(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -132,6 +133,42 @@ fn ignored_max_num_attempts(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec
         };
         let mut w = Diagnostic::warning(code, Some(n), message.to_string());
         w.attribute = Some("maxNumAttempts".to_string());
+        out.push(w);
+    }
+    out
+}
+
+/// `aggregateScores="false"` on a container whose `sectionWideCheckWork`
+/// is on does nothing: its check work aggregates its answers' scores. A
+/// warning at it (`doenet-w0272`, #4373). Only literals are read.
+fn ignored_aggregate_scores(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let literal = |n: NodeId, name: &str| -> Option<String> {
+        let a = d.attr_peek(n, name)?;
+        d.attr_children(a)
+            .iter()
+            .all(|&k| d.kind(k) == NodeKind::Text)
+            .then(|| attr_text(d, a).trim().to_ascii_lowercase())
+    };
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) {
+            continue;
+        }
+        if literal(n, "aggregateScores").as_deref() != Some("false") {
+            continue;
+        }
+        if !matches!(
+            literal(n, "sectionWideCheckWork").as_deref(),
+            Some("" | "true")
+        ) {
+            continue;
+        }
+        let mut w = Diagnostic::warning(
+            "doenet-w0272",
+            Some(n),
+            "This `aggregateScores=\"false\"` does nothing: a container with `sectionWideCheckWork` aggregates its answers' scores into one. Remove it, or remove `sectionWideCheckWork` to score the answers separately.".to_string(),
+        );
+        w.attribute = Some("aggregateScores".to_string());
         out.push(w);
     }
     out

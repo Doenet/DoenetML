@@ -13,6 +13,39 @@ use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
 /// and type, never its plan (ADR 0029).
 impl<'a> Planning<'a> {
+    /// Whether reference `p` names an answer's response record
+    /// (`$a.submittedResponse`, `$a.currentResponses.bi`), missing before
+    /// the first submission (ANSWERS-1.2).
+    pub(super) fn reads_response(&self, t: TemplateId, p: RefId) -> bool {
+        self.rd
+            .static_target(&self.ar, t, p)
+            .is_some_and(|(rt, x)| {
+                self.rd.own_row(rt, x).component_type == crate::components::Role::Response.ty()
+            })
+    }
+
+    /// What a `<boolean>` made from reference `p` reads, `source` as
+    /// read so far: an answer's response not yet submitted is missing,
+    /// which a boolean is never (VALUES-1.3), so it reads as whether the
+    /// response holds, false before the first submission (ANSWERS-1.2);
+    /// any other reference as it is.
+    fn boolean_read(
+        &self,
+        t: TemplateId,
+        ty: ComponentType,
+        p: RefId,
+        source: Source,
+        hidden: &mut Vec<Source>,
+    ) -> Source {
+        let response = ty.plays(crate::components::Role::BooleanValue) && self.reads_response(t, p);
+        if !response {
+            return source;
+        }
+        let held = Port::table(ty.prop_defs().len() + hidden.len());
+        hidden.push(source);
+        Source::computed(OpSpec::Truthy, vec![held])
+    }
+
     /// `extend="$c.prop"`: the element's value props alias the named prop.
     pub(super) fn plan_extend_prop(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
@@ -124,6 +157,7 @@ impl<'a> Planning<'a> {
                     Source::reference(p),
                     &mut hidden,
                 );
+                let read = self.boolean_read(t, component_type, p, read, &mut hidden);
                 let mut props: Vec<Source> = (0..component_type.prop_defs().len())
                     .map(|pi| {
                         if pi == value {

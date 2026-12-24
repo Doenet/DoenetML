@@ -8,11 +8,12 @@ check it, run on the JavaScript core and the cells core.
 
 ### convertSetToList.value: a set's distinct elements, as a list in the order written
 
-**Statement.** A convertSetToList of a set is a list of the set's elements, each once, in the
-order they are first written: `{1,2,3,2,1}` is `1, 2, 3`. A value that isn't a set, such as a
-tuple, is kept as it is. `{}`, the empty set (LISTS-2.9), has no elements, so it is an empty list,
-which shows nothing (LISTS-1.7). A set whose elements come from references to values written later
-in the document is converted as its elements resolve.
+**Statement.** A convertSetToList of a set is a list of the set's elements, each once, in the order
+they are first written: `{1,2,3,2,1}` is `1, 2, 3`. A value that isn't a set, such as a tuple, is
+kept as it is. `{}`, the empty set (LISTS-2.9), has no elements, so it is an empty list, which shows
+nothing (LISTS-1.7) and adds nothing wherever it is used: a `<count>` of it is 0, and it puts no
+term in a `<sum>` and no entry in a `<list>`. A set whose elements come from references to values
+written later in the document is converted as its elements resolve.
 
 ```yaml case
 principle: REFERENCES-2.4
@@ -44,6 +45,24 @@ principle: LISTS-2.9
 name: the empty set is an empty list, which shows nothing
 doenetML: <p>[<convertSetToList name="c">{}</convertSetToList>] [<convertSetToList extend="$c"/>]</p>
 expect: { shows: "[] []" }
+```
+
+```yaml case
+principle: LISTS-1.7
+name: the empty set converted adds nothing where it is used, counts 0, no term in a sum, no entry in a list
+doenetML: <setup><convertSetToList name="c">{}</convertSetToList></setup><p><count>$c</count>|<sum>$c 2</sum>|<list>$c 1</list></p>
+expect: { shows: "0|2|1" }
+expectedFailures:
+    js:
+        ref: "#4729"
+        reason: "counts as one entry: 1, () + 2 and , 1"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4705"
+        reason: "a written {} is a set holding a blank: 1, (＿) + 2 and ＿, 1"
+        fails:
+            - "after the load: shows"
 ```
 
 ### convertSetToList.unordered: the list compares in any order

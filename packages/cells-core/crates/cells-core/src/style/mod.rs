@@ -584,3 +584,110 @@ pub(crate) fn parse_value(key: Key, text: &str, lower: bool) -> Val {
         }),
     }
 }
+
+/// PreFigure's marker warning, decided from the source alone (CORE-REQUESTS
+/// row 187): in a graph written `renderer="prefigure"`, not inside another
+/// graph, a point drawn with a triangle marker is drawn as a diamond
+/// (`doenet-w0093`), a warning at the point. Its marker is its own
+/// `markerStyle`, else its style number's in its scope; a style number
+/// given by reference is the run's, so warns of nothing (ADR 0013), as
+/// does a point hidden as written. Every other marker, line and fill style
+/// a style takes is one PreFigure draws (`doenet-w0091`, `w0092`,
+/// `w0094` reach none).
+pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Diagnostic> {
+    struct At<'a> {
+        scope: &'a Scope,
+        /// The style number around, `None` once one is given by reference.
+        number: Option<Option<f64>>,
+        hidden: bool,
+        /// Inside a graph PreFigure draws; inside any graph.
+        drawn: bool,
+        graph: bool,
+    }
+    fn flag(d: &Dast, n: NodeId, name: &str) -> bool {
+        matches!(literal(d, n, name), Some(Ok(t)) if matches!(t.trim().to_ascii_lowercase().as_str(), "" | "true"))
+    }
+    fn walk(d: &Dast, n: NodeId, tables: &StyleTables, at: &At<'_>, out: &mut Vec<Diagnostic>) {
+        for &c in d.children(n) {
+            if d.kind(c) != NodeKind::Element {
+                continue;
+            }
+            let ty = element_type(d, c);
+            let tag = ty.map_or("", |t| t.tag());
+            let number = match (at.number, literal(d, c, "styleNumber")) {
+                (None, _) => None,
+                (_, Some(Err(()))) => None,
+                (_, Some(Ok(t))) => match t.trim().parse::<f64>().ok().map(f64::round) {
+                    // A 0 on what draws is read as not written.
+                    Some(v) if v != 0.0 || !ty.is_some_and(|t| t.is_graphical()) => Some(Some(v)),
+                    _ => at.number,
+                },
+                (Some(k), None) => Some(k),
+            };
+            let drawn = if tag == "graph" && !at.graph {
+                matches!(literal(d, c, "renderer"), Some(Ok(t)) if t.trim().eq_ignore_ascii_case("prefigure"))
+            } else {
+                at.drawn
+            };
+            let inner = At {
+                scope: tables.scope(c).unwrap_or(at.scope),
+                number,
+                hidden: at.hidden || flag(d, c, "hide"),
+                drawn,
+                graph: at.graph || tag == "graph",
+            };
+            if inner.drawn
+                && !inner.hidden
+                && matches!(tag, "point" | "endpoint" | "equilibriumPoint")
+                && let Some(n) = inner.number
+            {
+                let own = match literal(d, c, "markerStyle") {
+                    Some(Ok(t)) if !t.trim().is_empty() => Some(t.trim().to_string()),
+                    Some(Err(())) => None,
+                    _ => inner
+                        .scope
+                        .style(n.unwrap_or(1.0))
+                        .text(Key::MarkerStyle)
+                        .map(str::to_string),
+                };
+                if let Some(marker) = own.filter(|m| m.to_ascii_lowercase().starts_with("triangle"))
+                {
+                    let subject = match literal(d, c, "name") {
+                        Some(Ok(name)) => format!("<{tag}> ({})", name.trim()),
+                        _ => format!("<{tag}>"),
+                    };
+                    let mut w = Diagnostic::warning(
+                        "doenet-w0093",
+                        Some(c),
+                        format!(
+                            "{subject}: marker style '{marker}' mapped to PreFigure style 'diamond'."
+                        ),
+                    );
+                    w.args =
+                        crate::diagnostics::texts([("subject", subject), ("markerStyle", marker)]);
+                    out.push(w);
+                }
+            }
+            walk(d, c, tables, &inner, out);
+        }
+    }
+    // The fallback table is made only for a document with no root scope.
+    let fallback;
+    let root = match tables.scope(Dast::ROOT) {
+        Some(scope) => scope,
+        None => {
+            fallback = StyleTables::fallback();
+            &fallback
+        }
+    };
+    let mut out = Vec::new();
+    let at = At {
+        scope: root,
+        number: Some(None),
+        hidden: false,
+        drawn: false,
+        graph: false,
+    };
+    walk(d, Dast::ROOT, tables, &at, &mut out);
+    out
+}

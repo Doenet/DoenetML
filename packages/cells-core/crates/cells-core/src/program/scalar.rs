@@ -184,7 +184,7 @@ pub(super) fn round_to_digits(a: f64, digits: f64) -> f64 {
 /// `a mod b`, as the math library's `mod`: `a - b * floor(a / b)`, the
 /// quotient taken as the integer it is within a relative 1e-12 of, and `a`
 /// when `b` is 0.
-pub(super) fn modulo(a: f64, b: f64) -> f64 {
+pub(crate) fn modulo(a: f64, b: f64) -> f64 {
     if b == 0.0 {
         return a;
     }
