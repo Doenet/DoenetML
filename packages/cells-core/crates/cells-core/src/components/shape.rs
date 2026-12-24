@@ -354,3 +354,18 @@ pub enum Live {
         unsubmitted: Option<usize>,
     },
 }
+
+/// The author type of an item of a collection whose entries are of kind
+/// `entry` (a `<selectFromSequence>` of several picks beside a repeat,
+/// ADR 0143 decision 2): a number, a text, a boolean, a math or a point;
+/// none for an entry of any kind.
+pub(crate) fn entry_item_type(entry: EntryKind) -> Option<ComponentType> {
+    Some(match entry {
+        EntryKind::Number => ComponentType::Number,
+        EntryKind::Text => ComponentType::Text,
+        EntryKind::Boolean => ComponentType::Boolean,
+        EntryKind::Math => ComponentType::Math,
+        EntryKind::Point => ComponentType::Point,
+        EntryKind::Any => return None,
+    })
+}

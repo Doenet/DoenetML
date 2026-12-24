@@ -408,6 +408,54 @@ impl Seal<'_> {
         }
     }
 
+    /// The element a plain `<group>` `x` of template `t` names by its one
+    /// `$ref` child and nothing else ([`Self::macro_elem`]).
+    fn lone_macro_elem(&self, t: TemplateId, x: ElemId) -> Option<(TemplateId, ElemId)> {
+        let row = self.view(t).row(x);
+        if !(row.component_type.plays(Role::Group) && matches!(row.body, Body::Plain)) {
+            return None;
+        }
+        let mut one = None;
+        for c in &self.templates[t.index()].elems[x.index()].children {
+            match *c {
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(y) if self.view(t).row(y).component_type.tag() == "setup" => {}
+                ref c if one.is_none() => one = Some(c.clone()),
+                _ => return None,
+            }
+        }
+        match one? {
+            Child::Macro(id) => self.macro_elem(t, id),
+            // A group of one component, a copy made for a `$ref`
+            // (`<group>$g</group>`) included.
+            Child::Elem(y) => Some((t, y)),
+            Child::Text(_) => None,
+        }
+    }
+
+    /// The one element `$ref` child `id` of template `t` names by a path of
+    /// elements alone (no prop, no index): its template and element.
+    fn macro_elem(&self, t: TemplateId, id: RefChildId) -> Option<(TemplateId, ElemId)> {
+        let RefChildPlan::Ref(p) = self.tables[t.index()].ref_child_plans[id.index()] else {
+            return None;
+        };
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
+            return None;
+        }
+        let Some(&Step::Elem(y)) = plan.steps.last() else {
+            return None;
+        };
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let mut at = t;
+        for _ in 0..plan.hops {
+            at = self.templates[at.index()].parent?.0;
+        }
+        Some((at, y))
+    }
+
     /// The type element `x` of template `t` stands for in a branch
     /// interface (CHOICES-1.5, LISTS-2.4): a `<select>` that picks one,
     /// every option of which holds one component of one type, is that
@@ -436,10 +484,47 @@ impl Seal<'_> {
     /// typed list's, a repeat's iteration's one component's, a select of
     /// several's options' one component's, joined. None for what is no
     /// collection.
-    fn collection_item(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
+    fn collection_item(&self, mut t: TemplateId, mut x: ElemId) -> Option<ComponentType> {
+        // A group of one component, or of one `$ref` to an element
+        // (`<group>$ml</group>`): the collection it holds or names (ADR
+        // 0143, decision 2).
+        for _ in 0..16 {
+            match self.lone_macro_elem(t, x) {
+                Some(at) => (t, x) = at,
+                None => break,
+            }
+        }
         let row = self.view(t).row(x);
         if let Some(i) = row.component_type.list_item_type() {
             return Some(i);
+        }
+        // A sequence, or a selection from one of several picks: the type
+        // its `type` lists (ADR 0074); one of one pick is its value.
+        if row.component_type.entries_by_type() {
+            let literal = |name: &str| -> Option<String> {
+                let a = self.dast.attr_peek(row.node, name)?;
+                let mut s = String::new();
+                for &n in self.dast.attr_children(a) {
+                    match self.dast.kind(n) {
+                        NodeKind::Text => s.push_str(self.dast.str(n)),
+                        NodeKind::Other => {}
+                        _ => return None,
+                    }
+                }
+                Some(s)
+            };
+            let picks = row.component_type.tag().starts_with("select");
+            if row.node == NodeId::NONE
+                || (picks
+                    && (self.dast.attr_peek(row.node, "numToSelect").is_none()
+                        || literal("numToSelect").is_some_and(|v| v.trim() == "1")))
+            {
+                return None;
+            }
+            return row
+                .component_type
+                .entry_by_type(literal("type").as_deref())
+                .and_then(crate::components::entry_item_type);
         }
         let one = |b: TemplateId| {
             let mut comps = self.templates[b.index()]
