@@ -827,7 +827,7 @@ The mechanism exists: the core's `titlePrefix` is drawn in `<strong>` (`S/render
 
 | case | verdict | evidence |
 |---|---|---|
-| punctuates the join from the catalog in Spanish | covered (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core builds a caption's name (`titlePrefix`) from an English word and join; CORE-REQUESTS row 217 (#4027). |
+| punctuates the join from the catalog in Spanish | covered | `P/document-locale.widgets.test.tsx` (ported); passes since the core's fix for CORE-REQUESTS row 217 (#4027). |
 | renders the same text as before when the document declares no language | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | puts the separator inside the bold name | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | leaves the name bare when nothing follows it | covered | `P/document-locale.widgets.test.tsx` (ported). |
@@ -836,8 +836,8 @@ The mechanism exists: the core's `titlePrefix` is drawn in `<strong>` (`S/render
 
 | case | verdict | evidence |
 |---|---|---|
-| stays Spanish through a submit, for an English reader | covered (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; CORE-REQUESTS row 216. |
-| names the button the same way the author's prose does | covered (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; CORE-REQUESTS row 216. |
+| stays Spanish through a submit, for an English reader | covered | `P/document-locale.widgets.test.tsx` (ported); passes since the core's fix for CORE-REQUESTS row 216. |
+| names the button the same way the author's prose does | covered | `P/document-locale.widgets.test.tsx` (ported); passes since the core's fix for CORE-REQUESTS row 216. |
 | keeps an authored label and the prose naming it in step | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | renders the same English as before when nothing declares a language | covered | `E/docViewerI18n.cy.js:57` "renders chrome in English by default" ("Check Work" → submit → "Incorrect"). |
 | keeps the button English when only the reader declares a language | covered | `P/ui-locale.test.tsx:104` (uiLocale es → "Correct", "2 attempts remaining"). The disclosure label following the reader is `E/docViewerI18n.cy.js:77`. |
@@ -1022,7 +1022,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | discards state written in an older format, and says so | covered | `E/docViewerFailedRestoreHold.cy.js:198` (older format via `SPLICE.getState` → notice and hold). |
 | discards an older format handed in as `initialState` | covered | `P/splice-get-state.test.tsx:392`; `E/docViewerFailedRestoreHold.cy.js:169`. |
 | restores the same `initialState` when it is in the format this viewer reads | covered | `E/docViewerSaveLoadState.cy.js:106` "successfully reload state passed as initialState". |
-| lets a second answerer restore after the first answered in an older format | decision | A documented divergence: the prototype adopts the first `cid`-matching state and leaves the refusal to the worker, so "the prototype has used up its request on that state by then" (`S/splice-get-state.ts:23-28`). |
+| lets a second answerer restore after the first answered in an older format | JS-only | The exit starts from a clean slate (`packages/cells-core/docs/exit-criteria.md`, decided 2026-12-16): the cells core loads no state saved in an older format, so there is no older-format answer to pass over. Also a documented divergence: the prototype adopts the first `cid`-matching state and leaves the refusal to the worker, so "the prototype has used up its request on that state by then" (`S/splice-get-state.ts:23-28`). |
 
 ## MathQuill.bracketLatex.cy.tsx (2)
 
@@ -1075,14 +1075,12 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetViewer.pageHideFlush | 4 | 4 | 0 | 0 | 0 | 0 |
 | DoenetViewer.paginatorLocale | 3 | 3 | 0 | 0 | 0 | 0 |
 | DoenetViewer.sharedCoreWorker | 4 | 4 | 0 | 0 | 0 | 0 |
-| DoenetViewer.stateFormatVersion | 5 | 4 | 0 | 0 | 1 | 0 |
+| DoenetViewer.stateFormatVersion | 5 | 4 | 0 | 1 | 0 | 0 |
 | MathQuill.bracketLatex | 2 | 1 | 0 | 0 | 0 | 1 |
 | MathQuill.font | 1 | 0 | 0 | 0 | 0 | 1 |
-| **total** | **153** | **129** | **1** | **6** | **11** | **6** |
+| **total** | **153** | **129** | **1** | **7** | **10** | **6** |
 
 The `port` column includes 1 "blocked" case, where a ported test would currently fail: loadedLocale "nested document" (#2930).
-
-The `covered` column includes the "(known failure)" cases: ported as self-checking known failures, which pass once their cause is fixed. These are checkWorkLocale's two on `submitLabel` (CORE-REQUESTS row 216) and captionSeparatorLocale's Spanish join (row 217, #4027).
 
 The `covered` column includes the "(partial)" cases; the tables above name what each one lacks.
 
@@ -1102,7 +1100,6 @@ The `covered` column includes the "(partial)" cases; the tables above name what 
 
 - **#1712 reader retry**: 8 coreStartRetry cases, plus lateStateError "shows both failures". The prototype has no "Try again", and its failure pane does not show the host's state-error wording.
 - **Rejected handshake**: viewerRenderStall "recovers from a rejected handshake (retry)". The prototype deliberately fails at once (`P/boot.test.ts:193`).
-- **Second answerer after an older-format state**: stateFormatVersion's last case. This is a documented divergence (`S/splice-get-state.ts:23-28`).
 
 Decided since (the orchestrator, 2026-12-24):
 - stateFormatVersion's last case is JS-shell only: the exit starts from a

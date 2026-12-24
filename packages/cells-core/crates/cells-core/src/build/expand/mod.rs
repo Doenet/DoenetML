@@ -1962,8 +1962,16 @@ impl<'c> Builder<'c> {
                 // What a select picks, shown by a bare reference to the
                 // select, is hidden with the select too (INHERITANCE-2.4,
                 // #3897).
+                // An entry of it (`$s[1]`) is a part of it, shown.
+                let node = self.compiled.plans.refs[plan.index()].node;
                 let picked_from = match &target {
-                    Resolved::Iter(c, _) if self.comp_choice.contains_key(c) => Some(*c),
+                    Resolved::Iter(c, _)
+                        if self.comp_choice.contains_key(c)
+                            && (node == NodeId::NONE
+                                || !self.compiled.dast.macro_ends_in_index(node)) =>
+                    {
+                        Some(*c)
+                    }
                     _ => None,
                 };
                 let referent = self.single_component(target, plan)?;
@@ -2618,13 +2626,23 @@ impl<'c> Builder<'c> {
                 self.note_response_copy(comp, owner, rp.sel);
             }
         }
-        // A copy of a type with a list was made whole by `place_list_copy`.
+        // A copy of a type with a list was made whole by `place_list_copy`:
+        // only the settings of its own are left.
         if extend.is_some()
             && self.compiled.plans.templates[inst.template.index()]
                 .plan(inst.elem)
                 .list
                 == ListLen::AsReferent
         {
+            let c = self.compiled.plans;
+            let plan = c.templates[inst.template.index()].plan(inst.elem);
+            for pi in crate::compile::ir::own_settings(component_type, plan) {
+                if pi < self.slots().n_public(comp) {
+                    let source = self.plan_source(&plan.props[pi], inst, pi)?;
+                    let s = self.slot(comp, pi);
+                    self.set_source(s, source);
+                }
+            }
             return Ok(());
         }
         let n_props = self.compiled.plans.templates[inst.template.index()]

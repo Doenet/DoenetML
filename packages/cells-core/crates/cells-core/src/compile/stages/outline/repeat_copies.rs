@@ -347,10 +347,28 @@ impl Outlining<'_> {
                     .ok_or_else(not_a_repeat)?;
                 Reader::new(d, &self.settled)
                     .plan_ref_naming(&mut self.ar, t, name_scope, m)
-                    .map_err(|_| not_a_repeat())?
+                    .map_err(|e| {
+                        // One that names nothing is an error at it
+                        // (DIAGNOSTICS-2.7).
+                        if crate::compile::read::is_names_nothing(&e) {
+                            Error::AtNode {
+                                mark: m,
+                                error: Box::new(e),
+                            }
+                        } else {
+                            not_a_repeat()
+                        }
+                    })?
             }
         };
         let plan = &self.ar.refs[p.index()];
+        // Its error was given at the reference.
+        if plan.names_nothing() {
+            let written = self.ar.ref_display(d, p).to_string();
+            self.ar.truncate_refs(planned);
+            self.outlined_mut(t).elems[e.index()].extend = None;
+            return Err(Error::BoxedReferent(written));
+        }
         let target = (plan.prop.is_none() && plan.entries.is_empty())
             .then(|| {
                 known
