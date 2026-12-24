@@ -117,16 +117,6 @@ steps:
           expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" },
       }
     - { do: reload, expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare $s in for is cells-no-default-prop: an error box in place of the iterations"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 4 (reload): shows'
 ```
 
 ```yaml case

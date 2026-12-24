@@ -768,7 +768,7 @@ impl<'a> Planning<'a> {
 
     /// A reference to the cell of the index outlining made beside a
     /// repeat's item (`body`, its body's rows), read from the iteration.
-    fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
+    pub(super) fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
         let index = (1..body.len()).find(|&i| {
             let x = &body[i];
             x.node == NodeId::NONE
