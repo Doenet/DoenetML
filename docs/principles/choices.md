@@ -1997,15 +1997,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1, 2 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a repeat and a select are compared by tag, not as collections of maths: e0094 at $x[2]"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (setBoolean): shows'
-            - 'after the load: unexpected error cells-banned at "<p>$x[2]</p>"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<p>$x[2]</p>"'
 ```
 
 ```yaml case
@@ -3632,11 +3623,8 @@ expectedFailures:
             - 'after step 1 (setBoolean): shows'
             - 'after step 2 (reload): shows'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"ml\" extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math extend=\"$cc.x[2]\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"ml\" extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math extend=\"$cc.x[2]\"/>"'
             - 'after step 2 (reload): unexpected error cells-unsupported at "<list name=\"ml\" extend=\"$cc.x\"/>"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<math extend=\"$cc.x[2]\"/>"'
 ```
 
 ```yaml case
@@ -4555,12 +4543,6 @@ expectedFailures:
             - 'after step 3 (load): shows'
             - 'after step 3 (load): no error at "$h.x"'
             - 'after step 3 (load): unexpected error doenet-e0093 at "<math extend=\"$h.x\"/>"'
-    cells:
-        ref: "#4594, #4600, #3045"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $t.x, a name in a select's options in a case, is doenet-e0093"
-        fails:
-            - 'after step 4 (load): no error at "$t.x"'
-            - 'after step 4 (load): unexpected error doenet-e0093 at "$t.x"'
 ```
 
 ```yaml case
@@ -4795,14 +4777,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$h.x"'
             - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$h.x\"/>"'
-    cells:
-        ref: "#4600"
-        reason: "a name in the options of a <select> in a case is doenet-e0093"
-        fails:
-            - 'after the load: no error at "$h.x"'
-            - 'after step 1 (load): no error at "$h.x"'
-            - 'after the load: unexpected error doenet-e0093 at "$h.x"'
-            - 'after step 1 (load): unexpected error doenet-e0093 at "$h.x"'
 ```
 
 ```yaml case
@@ -4870,18 +4844,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$h[4].x"'
             - 'after step 1 (load): unexpected warning doenet-w0181 at "<math extend=\"$h[4].x\"/>"'
-    cells:
-        ref: "#3894"
-        reason: "the index after the name in the branches is refused (cells-banned) at the tag, not an error at the reference, and the one within is an error box too"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$h[3].x"'
-            - 'after the load: unexpected error cells-banned at "<math extend=\"$h[3].x\"/>"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$h[4].x"'
-            - 'after step 1 (load): unexpected error cells-banned at "<math extend=\"$h[4].x\"/>"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): unexpected error cells-banned at "<math extend=\"$h[2].x\"/>"'
 ```
 
 ```yaml case
@@ -5225,8 +5187,6 @@ expectedFailures:
             - 'after step 6 (load): shows'
             - 'after step 7 (load): shows'
             - 'after step 8 (load): shows'
-            - 'after step 9 (load): shows'
-            - 'after step 9 (load): unexpected error cells-banned at "$cc.x[1].y": not allowed: ''$cc.x.y'': an index after an interface name'
             - 'after step 1 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'

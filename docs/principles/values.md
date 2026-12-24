@@ -1631,12 +1631,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "＿|＿+1" }, { name: q, shows: "false|true|true" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "true|true|false" }] } }
-expectedFailures:
-    cells:
-        ref: "#4455, #4475"
-        reason: "a boolean that holds a missing one is a blank, and a function that holds a blank is a blank"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -3878,16 +3872,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$g0</boolean>"'
             - 'after step 1 (setBoolean): no warning at "$g0"'
             - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "<boolean>$g0</boolean>"'
-    cells:
-        ref: "#3015"
-        reason: "a reference to a group or a conditionalContent is refused, or read as a blank"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "$g0"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): no warning at "$g0"'
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"g0\"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"g0\"'
 ```
 
 ```yaml case
