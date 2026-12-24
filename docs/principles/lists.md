@@ -9060,12 +9060,6 @@ expect:
     shows: ＿ 7 \{\}
     diagnostics:
         - { level: info, marks: $l, code: doenet-i0064 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`($l, 7)` with `l` empty is a tuple of one, (7), not 7"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -9132,11 +9126,6 @@ expectedFailures:
         reason: "an empty list among an interval's endpoints gives no info"
         fails:
             - 'after the load: no info at "$l"'
-    cells:
-        ref: "#3163"
-        reason: "an empty list in a tuple beside 7 keeps the brackets: (7), not 7"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -9582,12 +9571,6 @@ doenetML: |
     <p name="p2" extend="$p"/>
     <repeat name="r" for="1"><math name="A" extend="$p.A"/></repeat>
 expect: { shows: "＿ + 1|x ＿ y|＿ ＿|7|＿ + 1|＿ ＿ + 1|x ＿ y|＿ ＿|7|＿ + 1|＿ ＿ + 1", diagnostics: [{ level: warning, marks: '<sequence length="0"/>' }, { level: warning, marks: '<sequence length="0"/>' }, { level: warning, marks: '<sequence length="0"/>' }, { level: warning, marks: '<sequence length="2"/>' }, { level: warning, marks: '$e' }, { level: info, marks: '<sequence length="0"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an empty sequence in a tuple beside 7 keeps the brackets: (7), not 7"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
