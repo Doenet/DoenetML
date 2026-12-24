@@ -1632,15 +1632,13 @@ impl ComponentType {
     }
 
     /// Whether prop `pi` is one the core reads whether or not the
-    /// component is rendered: a score, an input, what an action reads, a
-    /// repeat's count, or a collect's, which reads what decides what it
-    /// gathers (a case shown, a list's length).
+    /// component is rendered: a score, an input, what an action reads, or
+    /// a repeat's count.
     pub fn is_root_prop(self, n_props: usize, pi: usize) -> bool {
         self.is_score_prop(pi)
             || self.is_input_prop(n_props, pi)
             || self.is_read_by_action_prop(pi)
             || self.count_prop() == Some(pi)
-            || self.aggregate_prop(AggOp::Count, Collection::Gathered) == Some(pi)
     }
 
     /// Whether prop `pi` is marked: its table entry by `prop`, or a point

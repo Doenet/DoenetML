@@ -166,3 +166,16 @@ fn a_gathered_list_has_rows() {
     assert_eq!(shown(&doc, "p"), "1, 3|1, 2, 3|1, 2, 3");
     assert_eq!(shown(&doc, "q"), "1, 3|1, 2, 3");
 }
+
+/// So does whether a case is shown (#3848), where nothing else shows it.
+#[test]
+fn a_collect_gathers_from_a_case_shown_in_a_setup() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><setup><section name="g"><conditionalContent><case condition="$b"><math>1</math></case></conditionalContent></section></setup>
+        <p name="p"><collect componentType="math" from="$g"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "");
+    common::set(&mut doc, "b", "value", 1.0);
+    assert_eq!(shown(&doc, "p"), "1");
+}

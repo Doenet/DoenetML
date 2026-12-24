@@ -845,6 +845,8 @@ impl<'c> Stamp<'c> {
                 }
             }
         }
+        // Each is read once the collect is built (`Built::structure_settled`).
+        self.g.view_reads.extend(&gates);
         self.g
             .gates
             .extend(gates.into_iter().map(|g| (g, made.clone())));
