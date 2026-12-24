@@ -1,11 +1,11 @@
-1D linear system: the solution follows its parameter and initial condition: cells 69 · essential 14 · constant 21 · instrs 34 · components 14
-max iterations and chunk size decide how far it reaches: cells 59 · essential 21 · constant 17 · instrs 21 · components 9
-variables: the solution is missing past t0 while they are not distinct symbols: cells 51 · essential 14 · constant 20 · instrs 17 · components 10
+1D linear system: the solution follows its parameter and initial condition: cells 87 · essential 14 · constant 21 · instrs 52 · components 14
+max iterations and chunk size decide how far it reaches: cells 65 · essential 21 · constant 17 · instrs 27 · components 9
+variables: the solution is missing past t0 while they are not distinct symbols: cells 54 · essential 14 · constant 20 · instrs 20 · components 10
 display digits round its LaTeX: cells 31 · essential 7 · constant 18 · instrs 6 · components 5
-an initial time of its own: cells 45 · essential 7 · constant 21 · instrs 17 · components 10
+an initial time of its own: cells 48 · essential 7 · constant 21 · instrs 20 · components 10
 hideInitialCondition leaves the initial conditions out of its LaTeX: cells 25 · essential 3 · constant 19 · instrs 3 · components 8
-2D linear system: functions of its solutions: cells 480 · essential 18 · constant 33 · instrs 31 · components 16
+2D linear system: functions of its solutions: cells 489 · essential 18 · constant 33 · instrs 40 · components 16
 more than three equations: x_1, x_2, ... where variables names none: cells 31 · essential 0 · constant 31 · instrs 0 · components 10
 its right-hand sides and initial conditions, copied: cells 32 · essential 0 · constant 32 · instrs 0 · components 16
-a number right-hand side: cells 26 · essential 0 · constant 26 · instrs 0 · components 6
+a number right-hand side: cells 29 · essential 0 · constant 29 · instrs 0 · components 6
 warnings: a variable that is the independent variable, two the same: cells 23 · essential 0 · constant 23 · instrs 0 · components 9
