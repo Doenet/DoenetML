@@ -1142,6 +1142,8 @@ impl Outlining<'_> {
         blank
             && plan.prop.is_none()
             && plan.entries.is_empty()
+            // Named whole, not one pick or iteration of it (`$s[1]`).
+            && matches!(plan.steps.last(), Some(Step::Elem(_)))
             && matches!(
                 self.rd().ref_target(&self.ar, t, p),
                 Ok((Some(rt), Some((rt_t, re))))
@@ -1156,7 +1158,9 @@ impl Outlining<'_> {
                                     .iter()
                                     .any(|r| r.node != NodeId::NONE)
                         }
-                        Body::Collect { .. } => rt.tag() == "collect",
+                        Body::Collect { .. } => {
+                            rt.def().machinery == Some(crate::components::Machinery::Collect)
+                        }
                         // A select of several picks (LISTS-2.5).
                         Body::Choice(cid) => {
                             let def = &self.settled.choices[cid.index()];

@@ -85,3 +85,13 @@ fn a_text_of_a_list_keeps_its_hidden_entry() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "1, 2|1, 2!");
 }
+
+/// A sort's text leaves out what is hidden by the order it shows.
+#[test]
+fn a_reference_to_a_sort_in_a_choice_hides_by_its_own_order() {
+    let doc = load(
+        r#"<sort name="so"><number>5</number><number hide>2</number><number>3</number></sort><choiceInput><choice name="ch">$so</choice></choiceInput><p name="p">$ch.text</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "3, 5");
+}

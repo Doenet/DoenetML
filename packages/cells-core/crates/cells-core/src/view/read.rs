@@ -274,21 +274,6 @@ pub(crate) fn governed_by_cascade(doc: &Document, c: CompIdx) -> bool {
         || shown_parent(doc, c).is_some_and(|p| is_tag(doc, p, "cascade"))
 }
 
-/// The row of the list a copy of a list copies that row `c` of the copy
-/// stands at the place of: the referent's component child at `c`'s place
-/// among the copy's, when `c`'s parent is a copy of its own type (as the
-/// bridge's `copiedRow` reads it).
-fn copied_row(doc: &Document, c: CompIdx) -> Option<CompIdx> {
-    let p = doc.parent(c)?;
-    let rp = doc.components.referent(p)?;
-    if doc.component_type(rp) != doc.component_type(p) {
-        return None;
-    }
-    let at = component_children(doc, p).position(|k| k == c)?;
-    let source = component_children(doc, rp).nth(at)?;
-    (source != c).then_some(source)
-}
-
 /// Whether `row` is hidden by a hide of its own, as the entry of a list of
 /// values it is: the one of the component it comes from, through a copy of
 /// the list, a list written in the list and an ordered list, and not of a
@@ -310,7 +295,7 @@ fn entry_own_hidden(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<bo
     if !v.is_nan() && !(v == 0.0 && cell.index() < doc.n_const) {
         return None;
     }
-    if let Some(source) = copied_row(doc, row) {
+    if let Some(source) = doc.copied_row(row) {
         return Some(shows_hidden(r, source, depth + 1));
     }
     let &(mut of, j) = doc.components.hidden_with.get(&row)?;
@@ -368,10 +353,7 @@ fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
 
 /// The component children of `c`, in order.
 fn component_children(doc: &Document, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
-    doc.children(c).filter_map(|ch| match ch {
-        Child::Component(k) => Some(k),
-        Child::Text(_) => None,
-    })
+    doc.component_children(c)
 }
 
 /// Whether `c` is hidden by its `hide`: the nearest of it and its
@@ -408,7 +390,7 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let no_own = own.is_none_or(|(cell, v)| v.is_nan() || (v == 0.0 && cell.index() < doc.n_const));
     if !capped_row
         && no_own
-        && let Some(source) = copied_row(doc, c)
+        && let Some(source) = doc.copied_row(c)
     {
         return hidden_by_hide(r, source);
     }

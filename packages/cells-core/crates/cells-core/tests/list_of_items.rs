@@ -102,3 +102,29 @@ fn what_a_list_can_t_hold_as_items_is_an_error() {
         assert_eq!(codes, [code], "{source}");
     }
 }
+
+/// Picks that each hold a list would make a list of lists: one error at
+/// the reference, and one blank (LISTS-2.11). One pick, named by its
+/// index, gives its items.
+#[test]
+fn picks_that_hold_lists_are_an_error() {
+    let select = r#"<select name="s" numToSelect="2"><option><list>1 2</list></option><option><list>1 2</list></option></select>"#;
+    for (list, want, codes) in [
+        ("<list>$s</list>", "＿", &["cells-list-of-lists"][..]),
+        (r#"<list extend="$s"/>"#, "＿", &["cells-list-of-lists"][..]),
+        ("<list>$s[1]</list>", "1, 2", &[][..]),
+    ] {
+        let (text, found) = shown(&format!(r#"{select}<p name="p">{list}</p>"#));
+        assert_eq!(text, want, "{list}");
+        assert_eq!(found, codes, "{list}");
+    }
+}
+
+/// A component inside one pick, extended as a math, is that component.
+#[test]
+fn a_name_in_a_pick_of_several_is_extended() {
+    let (text, codes) = shown(
+        r#"<select name="s" numToSelect="2"><option><p><math name="x">u</math></p></option><option><p><math name="x">u</math></p></option></select><p name="p"><math extend="$s[1].x"/></p>"#,
+    );
+    assert_eq!((text.as_str(), codes.len()), ("u", 0));
+}

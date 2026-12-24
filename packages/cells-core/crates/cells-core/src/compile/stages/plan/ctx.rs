@@ -3488,7 +3488,8 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn child_hides(&mut self, p: RefId, n: usize) -> Option<Vec<RefId>> {
         let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
         let row = self.p.rd.referent_row(rt, re);
-        if row.component_type.entry_row().is_none() {
+        // A capped list's (a sort's) entries are not in the order written.
+        if row.component_type.entry_row().is_none() || row.component_type.live_len().is_some() {
             return None;
         }
         let kids: Vec<ElemId> = row

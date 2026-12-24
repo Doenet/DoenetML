@@ -168,6 +168,13 @@ pub enum Error {
         "{0} would make a list of lists, which aren't supported yet: each of its iterations holds a list. Write the values without the inner list."
     )]
     RepeatOfLists(String),
+    /// A select of several named whole in a list, whose picks each hold a
+    /// list (`cells-list-of-lists`, LISTS-2.11). The reference shows the
+    /// blank.
+    #[error(
+        "Lists of lists aren't supported yet: each option {0} picks holds a list, so its picks can't be items of the list. Name one pick by its index for that list's items."
+    )]
+    SelectOfLists(String),
     /// An extend of an `<answer>` writes an attribute that decides what it
     /// records or how it grades (`doenet-e0083`, REFERENCES-1.9).
     #[error(

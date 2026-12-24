@@ -757,7 +757,9 @@ impl<'c> Builder<'c> {
                 own_entries: Default::default(),
                 settings_from: Default::default(),
                 hidden_with: Default::default(),
+                pieces: Default::default(),
                 entry_of: Default::default(),
+                row_of_entry: Default::default(),
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
                 style_cells: Default::default(),
@@ -1755,13 +1757,22 @@ impl<'c> Builder<'c> {
     /// reference `plan`, ending on its port `sel`, names by a literal
     /// index alone (`ComponentTable::entry_of`).
     fn note_entry(&mut self, c: CompIdx, list: CompIdx, sel: PropSel, plan: RefId) {
+        if let Some(k) = self.entry_named(sel, plan) {
+            self.components.entry_of.insert(c, (list, k));
+        }
+    }
+
+    /// The place (0-based) of the entry reference `plan`, ending on a
+    /// list's port `sel`, names by a literal index alone.
+    pub(in crate::build) fn entry_named(&self, sel: PropSel, plan: RefId) -> Option<u32> {
         let plan = &self.compiled.plans.refs[plan.index()];
         if let ([entry], None, PropSel::At(PropAt::List)) = (&plan.entries[..], plan.then, sel)
             && let Some(k) = entry.index.constant_value()
             && let Ok(k) = u32::try_from(k - 1)
         {
-            self.components.entry_of.insert(c, (list, k));
+            return Some(k);
         }
+        None
     }
 
     /// Give a `$ref` child its type: a copy of a component, a number aliasing
