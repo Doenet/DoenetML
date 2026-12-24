@@ -47,6 +47,8 @@ pub(crate) struct Plans {
     /// key: see [`crate::compile::ir::planned::Planned::style_overrides`].
     pub(crate) style_overrides: HashMap<(crate::dast::NodeId, u8), crate::compile::ir::Port>,
     pub(crate) refs: Vec<RefPlan>,
+    /// The collects read as a fixed count of points, for the check.
+    pub(crate) gathered_counts: Vec<GatheredCount>,
     /// Expression templates: cell leaves hold plan ids.
     pub(crate) arena: Arena<RefId>,
     /// The math text of templates that may be symbolic.
@@ -94,6 +96,20 @@ pub(crate) struct Plans {
     /// The style numbers given by a value that is 0 unless something
     /// writes it, for the check's verdict (ADR 0126, decision 5).
     pub(crate) style_zero: Vec<StyleZero>,
+}
+
+/// A collect a point list (`vertices="$c"`) read as a point per component
+/// its source says it gathers (#3847): the count the reading took, which
+/// the check compares with what the collect gathers as stamped, so one
+/// counted wrong is refused, never read short.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct GatheredCount {
+    /// The node of the element whose points they are.
+    pub(crate) reader: crate::dast::NodeId,
+    /// The collect.
+    pub(crate) collect: (TemplateId, ElemId),
+    /// How many points it was read as.
+    pub(crate) n: usize,
 }
 
 /// A graphical object's `styleNumber` given by a reference to a value

@@ -22,6 +22,7 @@ import { dastActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 import { defaultFlags } from "../src/DoenetML";
 import { DocumentI18nProvider } from "../src/i18n";
+import { withMessageFallback } from "../src/diagnostic-fallback";
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
 
@@ -93,14 +94,18 @@ describe("the in-document error box follows the reader's language", () => {
         expect(box).toContain("Encontrado en las líneas 2 a 3");
     });
 
-    it("renders the box a `<select>` replaces itself with in Spanish too", async () => {
+    it("renders the box a `<select>` replaces itself with in the core's English, the location line in Spanish", async () => {
+        // The core sends this code without `variantName`, which its
+        // message names, so the Spanish would read `{$variantName}`: the
+        // core's English is shown instead, and the line it was found on
+        // is still the reader's.
         const boxes = await errorBoxes(SELECT_WITH_MISSING_VARIANT, "es");
         const box = boxes.find((b) => b.includes("select"));
         expect(box, boxes.join(" | ")).toContain(
-            "Se especifican variantes para select",
+            "Some variants are specified for select but no options are specified for possible variant name: dos.",
         );
         expect(box).toContain("Encontrado en");
-        expect(box).not.toContain("Some variants are specified for select");
+        expect(box).not.toMatch(/\{\s*\$/);
     });
 
     it("falls back to the English on the record when the catalog has no answer", async () => {
@@ -110,5 +115,53 @@ describe("the in-document error box follows the reader's language", () => {
         expect(boxes.join(" | ")).toContain(
             "Some variants are specified for select",
         );
+    });
+
+    it("shows the core's English where a value its message names was not sent", async () => {
+        // answers.md, "an index that is no position is an error, and one
+        // past the end a blank": the core sends e0101 without the values
+        // its catalog message names, which then read `{$reference}`.
+        const source = `<answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">x</choice><choice>y</choice></choiceInput></answer>
+<p>$a.submittedResponses.ci[0]</p><p>$a.currentResponses.ci[3]</p>`;
+        for (const locale of [undefined, "es"]) {
+            const shown = (await errorBoxes(source, locale)).join(" | ");
+            expect(shown, locale).not.toMatch(/\{\s*\$/);
+            expect(shown.length, locale).toBeGreaterThan(0);
+        }
+    });
+});
+
+describe("a formatted diagnostic with a value missing", () => {
+    const format = withMessageFallback(
+        (d: any) =>
+            `\`{$reference}\` names nothing: ${d.args?.x ?? "{$field}"}`,
+    );
+
+    it("is the core's English", () => {
+        expect(
+            format({
+                code: "doenet-e0101",
+                message: "Index 0 is no position.",
+                args: {},
+            } as any),
+        ).toBe("Index 0 is no position.");
+    });
+
+    it("is the translation when nothing is missing", () => {
+        const full = withMessageFallback((d: any) => `nombra ${d.args.x}`);
+        expect(
+            full({
+                code: "doenet-e0101",
+                message: "names x",
+                args: { x: "x" },
+            } as any),
+        ).toBe("nombra x");
+    });
+
+    it("keeps a placeholder the core's own message has too", () => {
+        const same = withMessageFallback(() => "written {$a} as is");
+        expect(
+            same({ code: "doenet-e0101", message: "written {$a}" } as any),
+        ).toBe("written {$a} as is");
     });
 });

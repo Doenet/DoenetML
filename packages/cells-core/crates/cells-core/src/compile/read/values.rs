@@ -596,6 +596,7 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         scope: ElemId,
         a: AttrId,
+        exact: bool,
     ) -> Result<Vec<Source>> {
         let d = self.dast;
         let nodes = d.attr_children(a);
@@ -683,7 +684,12 @@ impl<'a> SourceReader<'a> {
                     if !ar.arena.is_numeric(id) {
                         return Err(bad(self));
                     }
-                    self.plan_from_expr(ar, id)
+                    let source = self.plan_from_expr(ar, id);
+                    if exact {
+                        self.exact_literal(ar, source, &mt.toks)
+                    } else {
+                        source
+                    }
                 }
             });
         }
@@ -703,7 +709,13 @@ impl<'a> SourceReader<'a> {
     /// A coordinate's source from its expression ([`Self::plan_from_expr`]).
     /// One that is no number and reads nothing, `a`, keeps its text,
     /// which its symbolic number shows (#3441).
-    fn plan_coord(&self, ar: &mut Arenas, t: TemplateId, id: ExprId, toks: &[Token]) -> Source {
+    pub(in crate::compile) fn plan_coord(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        id: ExprId,
+        toks: &[Token],
+    ) -> Source {
         if !ar.arena.is_numeric(id) && ar.arena.no_cells(id) {
             ar.sym_text
                 .entry(id)
@@ -738,7 +750,33 @@ impl<'a> SourceReader<'a> {
                 vec![Arg::Ref(p, Sel::Whole), Arg::Ref(number, Sel::Whole)],
             );
         }
-        self.plan_from_expr(ar, id)
+        let source = self.plan_from_expr(ar, id);
+        self.exact_literal(ar, source, toks)
+    }
+
+    /// `source`, a coordinate's written as `toks`: a given number written
+    /// as no integer or decimal, `1/2`, has beside its number the text its
+    /// math is read from (ADR 0141); anything else as it is.
+    pub(in crate::compile) fn exact_literal(
+        &self,
+        ar: &mut Arenas,
+        source: Source,
+        toks: &[Token],
+    ) -> Source {
+        use std::f64::consts::{E, PI};
+        match source {
+            Source::Leaf(Leaf::Given(v, _))
+                if v.is_finite()
+                    && v.fract() != 0.0
+                    && toks.iter().all(|tok| {
+                        !matches!(tok, Token::Num(n) if n.fract() != 0.0 && *n != PI && *n != E)
+                    }) =>
+            {
+                let text = expr::spelled(toks);
+                Source::Leaf(Leaf::Given(v, ar.intern_literal(self.dast, &text)))
+            }
+            source => source,
+        }
     }
 
     /// `(a, b)`: two scalar sources from tuple text, with `$ref` leaves.

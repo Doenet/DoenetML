@@ -404,6 +404,10 @@ pub(crate) struct TemplateGraph {
     /// The seeded nodes that are a copy with state's (ADR 0056): each takes
     /// its source's value as it is, of its own type.
     pub(crate) copied_seeds: HashSet<GraphNode>,
+    /// The hide cells of each ordered list that a row or an entry's
+    /// reference elsewhere hides by, which the view reads wherever the
+    /// list is ([`Stamp::view_reads_hides`]).
+    pub(crate) view_reads: Vec<GraphNode>,
     /// The binary operators lowered from the author's math, in the order
     /// lowered, which define orients.
     pub(crate) author_ops: Vec<GraphNode>,
@@ -1213,7 +1217,7 @@ impl<'c> Stamp<'c> {
                 let ones: Option<Vec<Comp>> = def
                     .branches
                     .iter()
-                    .map(|&o| match self.root_children(o)[..] {
+                    .map(|&o| match self.wrapped(o)[..] {
                         [c @ Comp::Elem(..)] => Some(c),
                         _ => None,
                     })
@@ -1425,7 +1429,17 @@ impl<'c> Stamp<'c> {
         {
             self.extends.insert((t, e), referent);
         }
-        if self.g.list_copies.contains_key(&(t, e)) {
+        if let Some(&n) = self.g.list_copies.get(&(t, e)) {
+            // The settings of its own, as the build keeps them.
+            let ty = c.plans.templates[t.index()].row(e).component_type;
+            for pi in crate::compile::ir::own_settings(ty, plan) {
+                if pi < n {
+                    let from = self.g.port(t, e, pi);
+                    let def = self.source(t, e, pi, from, &plan.props[pi]);
+                    self.origin = None;
+                    self.set(from, def);
+                }
+            }
             return;
         }
         self.share_math = !c.plans.expr_class.is_empty() && plan.hold.is_off();
@@ -1471,7 +1485,7 @@ impl<'c> Stamp<'c> {
         match src {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
-                Leaf::Given(v) => Def::Given(Known::of(*v)),
+                Leaf::Given(v, _) => Def::Given(Known::of(*v)),
                 Leaf::GivenText(id) => {
                     Def::Given(Known::of(crate::compile::ir::given_text_value(*id)))
                 }
@@ -1872,6 +1886,13 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// Whether component `c` is an element that writes a `hide`.
+    pub(super) fn writes_hide(&self, c: Comp) -> bool {
+        let Comp::Elem(t, e) = c else { return false };
+        let node = self.c.plans.templates[t.index()].row(e).node;
+        !node.is_none() && self.c.dast.attr_peek(node, "hide").is_some()
+    }
+
     /// The layout of component `c`'s list: its type's, with the entries
     /// it decides, or its referent's when it copies one (ADR 0053).
     pub(super) fn shape(&self, c: Comp) -> ListShape {
@@ -1996,6 +2017,14 @@ impl<'c> Stamp<'c> {
     /// Template `t`'s own children: an iteration's, an option's, a case's.
     pub(super) fn root_children(&self, t: TemplateId) -> Vec<Comp> {
         self.child_comps(t, &self.c.plans.templates[t.index()].children)
+    }
+
+    /// The components template `t` holds as a wrapper: its children, a
+    /// setup aside (LISTS-2.4).
+    pub(super) fn wrapped(&self, t: TemplateId) -> Vec<Comp> {
+        let mut all = self.root_children(t);
+        all.retain(|&c| !self.component_type(c).is_aside());
+        all
     }
 
     /// The components among `children` of template `t`.

@@ -12,6 +12,7 @@
  */
 import type { DiagnosticFormatter } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
+import { withMessageFallback } from "../../diagnostic-fallback";
 
 /** One diagnostic as the list shows it. */
 export type DiagnosticLine = {
@@ -29,11 +30,14 @@ export function diagnosticLines(
     diagnostics: readonly DiagnosticRecord[],
     format?: DiagnosticFormatter,
 ): DiagnosticLine[] {
+    // A value the message names that the core didn't send leaves its
+    // placeholder; the core's English then reads better.
+    const shown = format ? withMessageFallback(format) : undefined;
     return diagnostics.map((d) => ({
         type: d.type,
         where: d.position
             ? `${d.position.start.line}:${d.position.start.column}`
             : null,
-        message: format ? format(d) : d.message,
+        message: shown ? shown(d) : d.message,
     }));
 }

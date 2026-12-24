@@ -32,8 +32,8 @@ pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
-pub(crate) use shape::entry_item_type;
 pub use shape::{ListShape, Live};
+pub(crate) use shape::{SameCell, entry_item_type};
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
     accepted_attributes, prop_names, schema,
@@ -1743,6 +1743,12 @@ impl ComponentType {
         self.def().flags.container
     }
 
+    /// A container never drawn (a `<setup>`): no component of the group,
+    /// iteration, pick or case that holds it (LISTS-2.4).
+    pub fn is_aside(self) -> bool {
+        self.container() && self.renders() == Renders::Never
+    }
+
     /// Function, derivative and answer: planned as math cells.
     pub fn symbolic(self) -> bool {
         self.def().flags.symbolic
@@ -1916,9 +1922,11 @@ impl ComponentType {
     }
 
     /// Whether a `<collect>` gathers from inside an element of this type:
-    /// not from a `<setup>`, whose content is defined, not shown (#3873).
+    /// not from a `<setup>`, whose content is defined, not shown (#3873),
+    /// nor the vertices of a shape over a repeat's or a collect's points,
+    /// which are the shape's own (#3847).
     pub fn collected_through(self) -> bool {
-        self != ComponentType::Setup
+        self != ComponentType::Setup && self.def().machinery != Some(Machinery::OverIterations)
     }
 
     /// The structural cell of a type built like a repeat (one scope per
@@ -2847,11 +2855,18 @@ mod tests {
         // `text_math_as`: an `<evaluate>`'s input text read with its
         // `splitSymbols`, `functionSymbols` and `parseScientificNotation`
         // (#2866).
+        // `names_several`: an action's target that is a wrapper of several
+        // is refused, saying what to write (ACTIONS-1.6, #4120).
+        // `expr_is_complex`: a `<number>` reads `i` as the imaginary unit.
+        // `live_points`: a best-fit line reads a collect of points whose
+        // count changes as a capped list of them (#3847).
         // `own_one_number`: whether a `<mathInput>`'s own formula is one
         // number, so an entry solves it for its number (#3601).
         // `input_as_content`: the error of an input whose content is another
         // input alone, marked at it (REFERENCES-1.11, #3075).
-        const PLAN_CTX_METHODS: usize = 192;
+        // `follow_dims`: a point or a vector whose coordinates are one
+        // reference to a point takes its dimension (#2989).
+        const PLAN_CTX_METHODS: usize = 195;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

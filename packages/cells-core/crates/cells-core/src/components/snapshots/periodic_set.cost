@@ -3,3 +3,4 @@ a period written with a space is one period, and its listing: cells 31 · essent
 matching a given periodic set: cells 62 · essential 19 · constant 24 · instrs 16 · components 8
 offsets from a list math input, one redundant: cells 55 · essential 14 · constant 21 · instrs 16 · components 8
 the most offsets, and one more: cells 79 · essential 0 · constant 79 · instrs 0 · components 3
+its reading settings read its offsets and its period: cells 30 · essential 0 · constant 30 · instrs 0 · components 7

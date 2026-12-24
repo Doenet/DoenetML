@@ -85,6 +85,45 @@ impl<'a> Planning<'a> {
                 component_type: component_type.tag().into(),
             });
         }
+        // Nor a boolean from a number, a math or a point (REFERENCES-2.2):
+        // `<boolean extend="$m[1]"/>`. An answer's response, whose type the
+        // submission tells, may be one.
+        let response = self
+            .rd
+            .static_target(&self.ar, t, p)
+            .is_some_and(|(rt, x)| {
+                let ty = self.rd.own_row(rt, x).component_type;
+                ty == crate::components::Role::Response.ty() || ty.tag() == "answer"
+            });
+        if component_type.plays(crate::components::Role::BooleanValue)
+            && !response
+            && let Some(kind) = self.rd.ref_value_kind(&self.ar, t, p)
+            && let Some(referent_type) = match kind {
+                ValueKind::Number => Some("number"),
+                ValueKind::Math => Some("math"),
+                ValueKind::Point => Some("point"),
+                _ => None,
+            }
+        {
+            let d = self.rd.dast;
+            let node = self.ar.refs[p.index()].node;
+            let referent = if node != NodeId::NONE && d.kind(node) == NodeKind::Macro {
+                d.macro_written(node)
+            } else {
+                self.ar.ref_display(d, p).to_string()
+            };
+            let hint = if kind == ValueKind::Point {
+                String::new()
+            } else {
+                format!(". To test it, write <boolean>${referent} != 0</boolean>")
+            };
+            return Err(Error::ExtendNotA {
+                referent,
+                referent_type: referent_type.into(),
+                component_type: component_type.tag().into(),
+                hint,
+            });
+        }
         // A text made from a value (REFERENCES-2.2), by an extend or a copy
         // (COPIES-1.8): planned as one with the value written in it, which
         // shows it, and reads its words and characters (#2988). A linked
@@ -515,19 +554,6 @@ impl<'a> Planning<'a> {
             })
             .collect();
         mark_aggregates(component_type, &mut props);
-        // A copy of what a whole select picks is hidden with the select
-        // too (INHERITANCE-2.4, #3897).
-        if let Some(pi) = component_type.prop_index("hide")
-            && let Some(hide) = self.choice_hide(t, extend)
-        {
-            let n = props.len();
-            let own = std::mem::replace(&mut props[pi], Source::absent());
-            props.push(own);
-            props.push(Source::reference(hide));
-            props.push(Source::computed(OpSpec::Truthy, vec![Port::table(n)]));
-            props.push(Source::computed(OpSpec::Truthy, vec![Port::table(n + 1)]));
-            props[pi] = Source::computed(OpSpec::Max, vec![Port::table(n + 2), Port::table(n + 3)]);
-        }
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.props = props;
         if component_type.given_coords().is_some() {
@@ -535,42 +561,85 @@ impl<'a> Planning<'a> {
         }
     }
 
-    /// The `hide` of the select reference `p`, planned from template `t`,
-    /// names whole, when it reads through the select's picks: what hides
-    /// the select hides what it picks, read by reference.
+    /// What stands for a whole select's pick, or for the component of the
+    /// case a conditional shows (`<text extend="$s"/>`, `<p extend="$s"/>`),
+    /// and writes no `hide`, is hidden with the choice, else as what it is
+    /// a copy of is (INHERITANCE-2.4, #3897).
+    pub(super) fn hide_with_choice(&mut self, t: TemplateId, e: ElemId) {
+        let row = self.rd.own_row(t, e);
+        let (node, component_type) = (row.node, row.component_type);
+        if node != NodeId::NONE && self.rd.dast.attr_peek(node, "hide").is_some() {
+            return;
+        }
+        let plan = &self.tables[t.index()].plans[e.index()];
+        let extend = plan.extend;
+        let Some(p) = extend.or_else(|| self.rd.pick_copied(t, e)) else {
+            return;
+        };
+        let Some(pi) = component_type
+            .prop_index("hide")
+            .filter(|&pi| pi < plan.props.len())
+        else {
+            return;
+        };
+        let Some(hide) = self.choice_hide(t, p) else {
+            return;
+        };
+        let source = match extend {
+            Some(q) => Source::op(
+                OpSpec::ZeroTo,
+                vec![
+                    Arg::Ref(hide, Sel::Whole),
+                    Arg::Ref(q, Sel::Port(u16::try_from(pi).unwrap_or(u16::MAX))),
+                ],
+            ),
+            None => Source::reference(hide),
+        };
+        self.tables[t.index()].plans[e.index()].props[pi] = source;
+    }
+
+    /// The `hide` of the choice reference `p`, planned from template `t`,
+    /// names whole: a select read as its one pick, or a conditional as the
+    /// component of its case shown. What hides the choice hides what stands
+    /// for it. An entry of it (`$s[1]`), a name in it (`$s.x`) and a
+    /// property are parts, shown (INHERITANCE-2.4).
     fn choice_hide(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
         let plan = &self.ar.refs[p.index()];
-        let [
-            Step::Elem(x),
-            Step::Item(crate::components::Collection::Picks, _),
-            ..,
-        ] = plan.steps[..]
-        else {
-            return None;
+        let (last, path) = plan.steps.split_last()?;
+        let whole = match last {
+            Step::Item(crate::components::Collection::Picks, _) => {
+                plan.node == NodeId::NONE || !self.rd.dast.macro_ends_in_index(plan.node)
+            }
+            Step::Iface(_, names) => names.is_empty(),
+            _ => false,
         };
-        let rt = self.rd.template_up(t, plan.hops);
+        if !whole || plan.prop.is_some() {
+            return None;
+        }
+        let steps = path.to_vec();
+        let hops = plan.hops;
+        let choice = self.ar.push_ref(RefPlan::made(
+            hops,
+            steps,
+            None,
+            RefDisplay::Spelled("(the choice's hide)".into()),
+        ));
+        let (rt, x) = self.rd.ref_target(&self.ar, t, choice).ok()?.1?;
         let row = self.rd.referent_row(rt, x);
         if !matches!(row.body, Body::Choice(_)) {
             return None;
         }
-        // One that writes no `hide` is never hidden by its own.
+        // One that writes no `hide`, made from none, is never hidden by
+        // its own.
         let d = self.rd.dast;
         let written = |n: NodeId| n != NodeId::NONE && d.attr_peek(n, "hide").is_some();
-        if !written(row.node) && !written(row.source) {
+        if !written(row.node) && !written(row.source) && row.extend.is_none() {
             return None;
         }
         let ty = row.component_type;
         let sel = ty.resolve_prop("hide")?;
-        let hops = plan.hops;
-        Some(self.ar.push_ref(RefPlan {
-            then: None,
-            hops,
-            steps: vec![Step::Elem(x)],
-            prop: Some(RefProp::of(ty, sel)),
-            entries: Vec::new(),
-            display: RefDisplay::Spelled("(the select's hide)".into()),
-            node: NodeId::NONE,
-        }))
+        self.ar.ref_mut(choice).prop = Some(RefProp::of(ty, sel));
+        Some(choice)
     }
 
     /// The prop whose rise presses element `e` of template `t`, an extend

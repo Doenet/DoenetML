@@ -329,6 +329,9 @@ impl<'a> Outlining<'a> {
         // A typed list's repeat whose iterations are each a bare
         // reference: each an entry of the list's type (row 175).
         self.wrap_bare_iterations();
+        // A branch or an iteration holding one bare reference, reached into
+        // by an index: the component it names, made there (#4584).
+        self.wrap_indexed_refs();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
@@ -398,6 +401,28 @@ impl<'a> Outlining<'a> {
         }
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
         crate::trace::span("read once").run(|| self.mark_superseded());
+        self.count_gathered();
+    }
+
+    /// How many each collect of points gathers, where its source says
+    /// ([`Settled::gathered`]), for those that read its points one by one.
+    fn count_gathered(&mut self) {
+        let points = crate::components::Role::ListPoint.ty();
+        for t in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(t);
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                if !matches!(
+                    self.outlined(t).elems[e.index()].body,
+                    Body::Collect { component_type } if component_type == points
+                ) {
+                    continue;
+                }
+                let rd = Reader::new(self.dast, &self.settled);
+                if let Some(n) = rd.gathered_count(&mut self.ar, t, e) {
+                    self.settled.gathered.insert((t, e), n);
+                }
+            }
+        }
     }
 
     /// Of each element's children of a type it uses only one of, the

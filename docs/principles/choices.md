@@ -4743,6 +4743,7 @@ expectedFailures:
             - 'after the load: no error at "$t.x"'
             - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported-attribute at "name=\"x\""'
+            - 'after the load: unexpected error cells-path-too-deep at "$t[1].x"'
 ```
 
 ```yaml case
@@ -6435,17 +6436,6 @@ steps:
           shows: "[true] ( 1, 2 ) ⟦e0065⟧"
           diagnostics:
               - { level: error, marks: '<boolean extend="$cc[1]"/>', quotes: ["$cc[1]", "<boolean>"], code: doenet-e0065 }
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "$cc[1] is refused (cells-not-indexable), an error at the reference, not at the <boolean>"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<boolean extend=\"$cc[1]\"/>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "<boolean extend=\"$cc[1]\"/>"'
-            - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): no error at "<boolean extend=\"$cc[1]\"/>"'
 ```
 
 ```yaml case
@@ -6863,8 +6853,6 @@ expectedFailures:
         ref: "#3893, #4457"
         reason: "a tag made from a whole select is cells-unsupported, and one made from a conditional is e0065"
         fails:
-            - 'after the load: shows'
-            - "after the load: unexpected error cells-unsupported at \"<math name=\\\"m\\\" extend=\\\"$s\\\"/>\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
             - 'after step 1 (load): shows'
             - 'after step 1 (load): unexpected error doenet-e0065 at "<math name=\"m\" extend=\"$s\"/>": cannot extend a <conditionalContent> (extend="$s") as a <math>: a <conditionalContent> is not a <math>, and this core cannot make one of it yet'
 ```
@@ -6884,15 +6872,6 @@ steps:
       variant: 2
       expect:
           shows: "(«≠a», «c») [«c»]"
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "an index after a one-pick select is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - "after the load: unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 1 (load): shows'
-            - "after step 1 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
 ```
 
 ```yaml case
@@ -7033,8 +7012,8 @@ expectedFailures:
             - 'after step 3 (load): no error at "$cc[1]" quoting ["$cc[1]"]'
             - 'after step 3 (load): unexpected warning doenet-w0100 at "<point extend=\"$cc[1]\"/>"'
     cells:
-        ref: "#4584"
-        reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message does not quote the reference"
+        ref: "#4594"
+        reason: "a point made from a reference that is an error shows one blank before its error box, not a blank for each coordinate"
         fails:
             - 'after step 3 (load): shows'
 ```

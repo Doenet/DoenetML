@@ -392,20 +392,33 @@ impl<'c> Stamp<'c> {
         // Any option may be this pick, so what a whole pick names must not
         // depend on which (ADR 0014).
         let branches = self.c.plans.choices[cid.index()].branches.clone();
-        let members: Vec<Option<Comp>> = branches
+        let mut members: Vec<Option<Comp>> = branches
             .iter()
-            .map(|&b| match self.root_children(b)[..] {
+            .map(|&b| match self.wrapped(b)[..] {
                 [one] => Some(one),
                 _ => None,
             })
             .collect();
+        let of_one_type = |s: &Self, members: &[Option<Comp>]| {
+            let mut types = members.iter().map(|m| m.map(|m| s.component_type(m)));
+            let first = types.next().flatten();
+            first.is_some() && types.all(|ty| ty == first)
+        };
+        // A group of one beside a component of its type stands for the one
+        // it holds (CHOICES-1.5, #3668), as the build has it. One that
+        // writes a `hide` does not: its hide would be lost.
+        if !of_one_type(self, &members) {
+            for m in members.iter_mut().flatten() {
+                while self.component_type(*m).stands_for_its_one()
+                    && !self.writes_hide(*m)
+                    && let [one] = self.children(*m)[..]
+                {
+                    *m = one;
+                }
+            }
+        }
+        let alike = of_one_type(self, &members);
         let first = members.first().copied().flatten();
-        let alike = first.is_some_and(|f| {
-            let ty = self.component_type(f);
-            members
-                .iter()
-                .all(|m| m.is_some_and(|m| self.component_type(m) == ty))
-        });
         let Some(first) = first.filter(|_| alike) else {
             self.fail(Error::Unsupported(format!(
                 "'${}' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
@@ -425,7 +438,7 @@ impl<'c> Stamp<'c> {
     pub(super) fn single_component(&mut self, at: At) -> Option<Comp> {
         match at {
             At::Comp(c) => Some(c),
-            At::Iter(s) => match self.root_children(s)[..] {
+            At::Iter(s) => match self.wrapped(s)[..] {
                 [one] => Some(one),
                 ref comps => {
                     let n = comps.len();
@@ -496,7 +509,7 @@ impl<'c> Stamp<'c> {
                 .first()
                 .and_then(|e| e.index.constant_value())
                 .and_then(|k| usize::try_from(k).ok());
-            let node = self.single_component(at).and_then(|c| {
+            let node = self.single_component(at.clone()).and_then(|c| {
                 let (shape, n) = (self.shape(c), self.n_public(c));
                 let pi = k.and_then(|k| match which {
                     EntryHide::Hidden => shape.row_hide_slot(n, k),
@@ -506,12 +519,48 @@ impl<'c> Stamp<'c> {
                 })?;
                 Some(self.slot(c, pi))
             });
+            // Hidden with what is around the list too (LISTS-2.7).
+            if matches!(which, EntryHide::Hidden)
+                && let (Some(own), At::Comp(c)) = (node, &at)
+                && let Some(hidden) = RefProp::named(self.component_type(*c), "hidden")
+                && let ([Some(list)], _) = {
+                    let (nodes, l) =
+                        self.value_targets(p, at.clone(), Some(hidden), Label::new(), t, None);
+                    (nodes.try_into().unwrap_or([None]), l)
+                }
+            {
+                let s = self.op(t, OpSpec::Max, vec![own, list]);
+                self.label(s, own, &label);
+                return (vec![Some(s)], Label::new());
+            }
             return (vec![node], label);
         }
         // A math's text or LaTeX after its prop (#4417): the text of the
         // one value the plan reaches, as a `<math>`'s with no display
         // settings of its own.
-        let (nodes, label) = self.value_targets(p, at, prop, label, t, None);
+        // The coordinates of a point whose count follows a value: the tuple
+        // of those it has (#2989).
+        let coords = prop.and_then(|prop| self.live_coords(p, &at, prop, label.clone(), t));
+        let (nodes, label) = match coords {
+            Some((parts, live, label)) => {
+                let spec = OpSpec::Sym(SymKind::LiveList {
+                    n: crate::limits::byte(parts.len()),
+                    width: 1,
+                    tuple: true,
+                    kinds: 0,
+                });
+                let inputs: Vec<GraphNode> = std::iter::once(live)
+                    .chain(parts)
+                    .map(|n| self.or_missing(n))
+                    .collect();
+                let s = self.op(t, spec, inputs.clone());
+                for n in inputs {
+                    self.label(s, n, &label);
+                }
+                (vec![Some(s)], Label::new())
+            }
+            None => self.value_targets(p, at, prop, label, t, None),
+        };
         let missing = self.missing();
         // A boolean's text: `true` or `false` (#4378).
         if then.boolean {

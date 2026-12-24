@@ -5779,11 +5779,10 @@ fn a_chart_sends_its_series_and_no_title_as_a_value() {
 }
 
 #[test]
-fn a_list_reads_a_collect_of_texts_as_its_entries_and_points_refuse_a_collect() {
+fn a_list_reads_a_collect_of_texts_as_its_entries() {
     // #3847: a collect of texts or booleans named whole in a list is its
     // items, of the type it gathers, written last (a capped list); before
-    // other items, refused. A collect read as points is refused, not one
-    // missing point. A paragraph's text nothing names warns of nothing.
+    // other items, refused (points: `collect_points.rs`). A paragraph's text nothing names warns of nothing.
     let doc = load(
         r#"<section name="s"><text>apple</text><text>fig</text><boolean>true</boolean><math displayDigits="5">3.14159</math></section><setup><collect componentType="text" from="$s" name="ct" /><collect componentType="boolean" from="$s" name="cb" /></setup><p name="a"><list name="ul">$ct</list>|$ul[2]|<list>kiwi $ct</list>|<list>false $cb</list>|<count>$ul</count></p><p name="b"><list>$ct kiwi</list></p><text>$ct</text>"#,
     )
@@ -5806,17 +5805,6 @@ fn a_list_reads_a_collect_of_texts_as_its_entries_and_points_refuse_a_collect() 
     // of a reference.
     let b = doc.resolve_path("b").unwrap();
     assert_eq!(doc.rendered_text(b), "\u{ff3f}, kiwi");
-    let doc = load(
-        r#"<graph name="g"><shortDescription>g</shortDescription><point>(1,2)</point><point>(3,4)</point></graph><collect name="c" from="$g" componentType="point"/><graph><shortDescription>h</shortDescription><polygon name="poly" vertices="$c"/></graph><p name="p">$poly.numVertices</p>"#,
-    )
-    .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unsupported" && d.message.contains("collect read as points")),
-        "{:?}",
-        doc.diagnostics()
-    );
     let doc = load(
         r#"<section name="s"><number displayDigits="5">3.14159</number><number>4</number></section><p name="a"><collect componentType="number" from="$s" name="cn" /></p><text>$cn</text>"#,
     )

@@ -46,6 +46,7 @@ macro_rules! over_iterations {
                 // A point per iteration, aliasing the source's; the
                 // machinery wires it.
                 item: Point(vertex),
+                items_named { names: [vertices], one: vertex }
                 props {
                     // How many vertices: the source's count.
                     numVertices: by_planner { rendered },

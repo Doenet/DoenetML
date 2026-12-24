@@ -79,6 +79,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     {
         *p = q;
     }
+    // A wrapper of several names no one component to change (#4120,
+    // ACTIONS-1.6).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Some(why) = ctx.names_several(*p)
+    {
+        return Err(crate::error::Error::ActionCannotAct(format!(
+            "this <updateValue> can never act: {why}"
+        )));
+    }
     let mut wiring = ElemWiring::of(ComponentType::UpdateValue);
     let pressed_otherwise = super::in_trigger_set(ctx)
         || attrs.triggerWhen.is_some()

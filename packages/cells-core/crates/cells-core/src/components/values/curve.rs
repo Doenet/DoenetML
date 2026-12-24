@@ -430,17 +430,6 @@ pub(crate) struct FunctionParts {
     pub(crate) plain: bool,
 }
 
-impl FunctionParts {
-    /// In `x`, on the whole line: a function with no domain.
-    pub(crate) fn plain() -> Self {
-        FunctionParts {
-            variable: Wire::absent(),
-            domain: whole_line(),
-            plain: true,
-        }
-    }
-}
-
 /// The whole line as a domain's four wires: open at both infinite ends, as
 /// the current core stores a function's default domain.
 pub(crate) fn whole_line() -> [Wire; 4] {
@@ -518,7 +507,7 @@ pub(crate) fn plan_domains(
     // itself, a piece left out of a piecewise function.
     let mut end = |source: Source, k: u32| -> Wire {
         match source {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) if !v.is_nan() => Wire::constant(v),
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) if !v.is_nan() => Wire::constant(v),
             // Math text: its value, as an operator over math has one
             // (ADR 0043): evaluated when the type pass keeps it as
             // written, else lowered.

@@ -965,7 +965,7 @@ impl<'a> Planning<'a> {
             ))
         } else {
             match max {
-                Some(Source::Leaf(Leaf::Given(v))) if self.host.max_num_attempts.is_some() => {
+                Some(Source::Leaf(Leaf::Given(v, _))) if self.host.max_num_attempts.is_some() => {
                     let id = GivenId::Attr(Attr::declared("maxNumAttempts", u8::MAX), 0);
                     Some(Source::own(wiring.hidden_wire(Wire::given(id, v))))
                 }
