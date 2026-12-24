@@ -205,9 +205,9 @@
                     "note": "accepted by W (renderer): a blank number is drawn as the standard accessible blank, span[aria-label=blank role=img] + aria-hidden ＿, where JS draws a plain ＿; the spec case answers.md:678 wants ＿"
                 },
                 {
-                    "diff": "dom:document",
+                    "diff": "dom:p",
                     "issue": 3706,
-                    "note": "core, a known failure of the spec case answers.md:678: the core places the [0] error as a child of the document root, beside the <p> (which gets a blank), instead of in place of the reference"
+                    "note": "the box's place is right (answers.md, \"an index that is no position is an error, and one past the end a blank\"): both viewers draw it in the <p>, JS's as _error, the prototype's as p. Its text is a defect: the core sends doenet-e0101 without args, so since cd8772f7f the box says `{$reference}` literally"
                 }
             ]
         },
