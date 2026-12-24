@@ -5,6 +5,7 @@
 mod common;
 
 use cells_core::Document;
+use cells_core::testing::reference;
 use cells_core::testing::test_utils::{dast_json, load, load_error};
 use common::{set, text, type_into, v};
 
@@ -2035,5 +2036,84 @@ fn a_group_of_several_beside_a_group_of_one_repeat_is_the_every_branch_error() {
             .unwrap();
             assert_eq!(told(&doc), ["doenet-e0094"], "{read}: {a} {b}");
         }
+    }
+}
+
+/// A group made from a group every case names holds what the case shown
+/// names, by its names too, and a copy of it does (REFERENCES-2.2, #4596).
+#[test]
+fn a_group_made_from_a_group_named_in_every_case_follows_the_case() {
+    for (one, two, first, second) in [
+        // One value in each: read through the name.
+        (
+            r#"<math name="m">1</math>"#,
+            r#"<math name="m">2</math>"#,
+            "2|2|2|2",
+            "1|1|2|1",
+        ),
+        // Several.
+        (
+            r#"<math name="m">1</math><text>u</text>"#,
+            r#"<math name="m">2</math><text>v</text>"#,
+            "2v|2v|2v|2",
+            "1u|1u|2v|1",
+        ),
+        // A point, no value.
+        (
+            r#"<point name="m">(1,2)</point>"#,
+            r#"<point name="m">(3,4)</point>"#,
+            "(3, 4)|(3, 4)|(3, 4)|(3, 4)",
+            "(1, 2)|(1, 2)|(3, 4)|(1, 2)",
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="x">{one}</group></case><else><group name="x">{two}</group></else></conditionalContent>
+            <p name="p"><group name="g" extend="$cc.x"/>|$g|<group copy="$x"/>|$g.m</p>"#
+        ))
+        .unwrap();
+        let p = |doc: &Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+        assert_eq!(told(&doc), Vec::<String>::new());
+        assert_eq!(p(&doc), first);
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(p(&doc), second);
+        assert_eq!(reference::check(&doc), None);
+    }
+}
+
+/// On a group's tag, a name the branches lack or give other types is the
+/// every-branch error at the reference, and what reads into the group is
+/// blank, with no error of its own (CHOICES-1.5, DIAGNOSTICS-2.4, #4596).
+#[test]
+fn a_group_made_from_a_name_the_cases_differ_on_is_the_every_branch_error() {
+    for (other, code) in [
+        (r#"<text name="x">t</text>"#, "doenet-e0094"),
+        (r#"<math name="y">2</math>"#, "doenet-e0093"),
+    ] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else>{other}</else></conditionalContent>
+            <p name="p">[<group name="g" extend="$cc.x"/>|$g[2]|$g.m]</p>"#
+        ))
+        .unwrap();
+        assert_eq!(told(&doc), [code]);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            "[|\u{ff3f}|\u{ff3f}]"
+        );
+    }
+}
+
+/// An extend of a name in the cases shows by the display settings of the
+/// case shown, with nothing else reading the name.
+#[test]
+fn an_extend_of_a_name_in_the_cases_shows_by_the_case_s_settings() {
+    for ty in ["number", "math"] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent><case condition="$b"><{ty} name="x" displayDigits="2">1.23456</{ty}></case><else><{ty} name="x" displayDigits="4">1.23456</{ty}></else></conditionalContent><p name="p"><{ty} extend="$x"/></p>"#
+        ))
+        .unwrap();
+        let p = |doc: &Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+        assert_eq!(p(&doc), "1.235");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(p(&doc), "1.2");
     }
 }
