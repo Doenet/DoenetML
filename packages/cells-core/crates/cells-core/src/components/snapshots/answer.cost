@@ -113,3 +113,4 @@ its label is its name with labelIsName: cells 41 · essential 12 · constant 16 
 the one input written in it takes its label: cells 43 · essential 12 · constant 17 · instrs 13 · components 6
 matchPartial on a when: cells 73 · essential 24 · constant 20 · instrs 27 · components 11
 a partly satisfied when: cells 47 · essential 12 · constant 20 · instrs 14 · components 9
+a when's conditionSatisfied is its value: cells 47 · essential 12 · constant 20 · instrs 14 · components 8
