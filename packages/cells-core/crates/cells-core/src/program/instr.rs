@@ -557,9 +557,14 @@ pub enum SymKind {
     /// text (VALUES-2.8: `1/2` is 0.5, `pi` is π, no JavaScript
     /// literals such as `1e3` or `Infinity`), else the missing value: a
     /// `<number>` of a text, a number list's text entry (REFERENCES-2.2, ADR 0064
-    /// §3; REFERENCES-2.2: a text that is no number is missing). Reads the strings and
-    /// makes none.
-    TextAsNumber,
+    /// §3; REFERENCES-2.2: a text that is no number is missing). With `nan`,
+    /// a text math reads as a math that is no number is NaN, one it reads
+    /// as the blank still missing: a text a math reads in its content
+    /// (VALUES-2.8, #4335). Reads the strings and makes none.
+    TextAsNumber {
+        /// Whether a text that is a math but no number is NaN.
+        nan: bool,
+    },
     /// The expression the text of input 0 (a string id) is, read as math
     /// reads text, as a handle; the blank expression for text that is no
     /// math, and the missing value for a missing text: a text inside math
@@ -1597,7 +1602,7 @@ impl SymKind {
                 | SymKind::SheetEvaluated
                 | SymKind::TextOnBlank
                 | SymKind::TextNumber
-                | SymKind::TextAsNumber
+                | SymKind::TextAsNumber { .. }
                 | SymKind::TextAsMath
                 | SymKind::ShownTextAsMath
                 | SymKind::LatexAsMath
@@ -1901,7 +1906,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::NumberPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
-            OpSpec::Sym(SymKind::TextAsNumber) => 1,
+            OpSpec::Sym(SymKind::TextAsNumber { .. }) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::ShownTextAsMath) => 1,
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
@@ -2269,7 +2274,7 @@ mod arity {
             OpSpec::Sym(SymKind::MathPlace { n: 2 }),
             OpSpec::Sym(SymKind::NumberPlace { n: 2 }),
             OpSpec::Sym(SymKind::TextOnBlank),
-            OpSpec::Sym(SymKind::TextAsNumber),
+            OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::ShownTextAsMath),
             OpSpec::Sym(SymKind::LatexAsMath),
@@ -2498,7 +2503,7 @@ mod arity {
                     SymKind::LineCoeffs => 53,
                     SymKind::Tuple { .. } => 54,
                     SymKind::FractionPart { .. } => 55,
-                    SymKind::TextAsNumber => 56,
+                    SymKind::TextAsNumber { .. } => 56,
                     SymKind::TextAsMath => 57,
                     SymKind::ListOf { .. } => 58,
                     SymKind::ListAtMost { .. } => 59,

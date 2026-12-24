@@ -2800,10 +2800,6 @@ expectedFailures:
         fails:
             - 'unexpected info doenet-i0054 at "$r2[1].P.x"'
             - 'unexpected info doenet-i0054 at "$r1[1].P.x"'
-            - "after step 5 (typeMath): $r1[2].P is"
-            - "after step 5 (typeMath): $c1[2].P is"
-            - "after step 5 (typeMath): $d2[2].P is"
-            - "after step 5 (typeMath): $g4.r1[2].P is"
 ```
 
 ```yaml case
@@ -2945,7 +2941,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$o4[1].r\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "$cc.rr"'
             - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
             - 'after the load: unexpected error cells-banned at "<text extend=\"$cc.rr[2]\"/>"'
             - 'after step 1 (typeMath): q shows'
@@ -2955,7 +2950,6 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$o4[1].r\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$cc.rr"'
             - 'after step 1 (typeMath): unexpected error cells-not-indexable at "$cc[2]"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<text extend=\"$cc.rr[2]\"/>"'
             - 'after step 2 (setBoolean): q shows'
@@ -2966,7 +2960,6 @@ expectedFailures:
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$o4[1].r\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$cc.rr"'
             - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<text extend=\"$cc.rr[2]\"/>"'
 ```

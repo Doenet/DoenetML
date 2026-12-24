@@ -109,6 +109,40 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// Copy `e`, whose reference `p` reads interface name of conditional
+    /// `cid` whole or by index, case by case: each case's element `xs[k]`
+    /// (#3840, ADR 0143).
+    fn copy_iface_cases(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        cid: ChoiceId,
+        xs: &[ElemId],
+    ) -> Result<()> {
+        // The reference reads the conditional now, as `follows`.
+        self.ar.ref_mut(p).steps.pop();
+        let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
+        // A copy written in a conditional's case is made, in the
+        // current core, when that case is shown, from the case the
+        // one it names shows then; this core makes it at load, so
+        // it would hold the wrong case: refused (#3840).
+        if unlinked && self.in_conditional_case(t) {
+            return Err(Error::Unsupported(
+                    "a copy of a name every case of a <conditionalContent> writes, written in a case of another: made when that case is shown"
+                        .into(),
+                ));
+        }
+        let ne = self.copy_cases(t, e, p, cid, xs, unlinked)?;
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.children.insert(0, Child::Elem(ne));
+        el.extend = None;
+        // A `$cc.g` made a group: it holds the conditional, and
+        // copies nothing itself.
+        el.cloned = false;
+        Ok(())
+    }
+
     fn expand_container_copy_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let p = self
             .with_clones(|cp| cp.plan_extend(t, e))?
@@ -130,6 +164,14 @@ impl Outlining<'_> {
         }
         // A referent that is itself a copy has its clones first; one that
         // is a box has none to clone.
+        // An index into a name, or a conditional, every case declares as a
+        // collection: each case's (ADR 0143, #4584), before the path is
+        // read as the conditional's.
+        if !self.ar.refs[p.index()].entries.is_empty()
+            && let Some((cid, xs)) = self.rd().iface_cases(&self.ar, p)
+        {
+            return self.copy_iface_cases(t, e, p, cid, &xs);
+        }
         let target = self.with_clones(|cp| cp.rd().ref_target(&cp.ar, t, p))?;
         // The referent: an element of this template, or of another the
         // path reaches (a group copied into a case), whose children are
@@ -158,27 +200,7 @@ impl Outlining<'_> {
             // copy="$cc.p"/>`): the copy holds a conditional following
             // that one, each case a copy of what that case names (#3840).
             None if let Some((cid, xs)) = self.rd().iface_cases(&self.ar, p) => {
-                // The reference reads the conditional now, as `follows`.
-                self.ar.ref_mut(p).steps.pop();
-                let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
-                // A copy written in a conditional's case is made, in the
-                // current core, when that case is shown, from the case the
-                // one it names shows then; this core makes it at load, so
-                // it would hold the wrong case: refused (#3840).
-                if unlinked && self.in_conditional_case(t) {
-                    return Err(Error::Unsupported(
-                        "a copy of a name every case of a <conditionalContent> writes, written in a case of another: made when that case is shown"
-                            .into(),
-                    ));
-                }
-                let ne = self.copy_cases(t, e, p, cid, &xs, unlinked)?;
-                let el = &mut self.outlined_mut(t).elems[e.index()];
-                el.children.insert(0, Child::Elem(ne));
-                el.extend = None;
-                // A `$cc.g` made a group: it holds the conditional, and
-                // copies nothing itself.
-                el.cloned = false;
-                return Ok(());
+                return self.copy_iface_cases(t, e, p, cid, &xs);
             }
             None => {
                 let plan = &self.ar.refs[p.index()];

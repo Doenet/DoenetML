@@ -20,8 +20,10 @@ import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
+import * as mainChunkRenderers from "../src/renderers/doenet";
 import {
     LAZY_RENDERERS,
+    loadLazyRenderer,
     lazyRenderersSettled,
     preloadRenderersFor,
     preloadRenderersForDast,
@@ -107,6 +109,16 @@ describe("a preloaded renderer", () => {
         expect(after.querySelector("#mi")?.textContent).toBe("x + 1");
     });
 
+    it("draws on the first frame, as one of the map's entries", async () => {
+        const source = `<matching name="m" shuffleOrder="false"><match><premise>a</premise><response>1</response></match></matching>`;
+        expect((await draw(source)).querySelector("#m")).toBeNull();
+        preloadRenderersFor(source);
+        await lazyRenderersSettled();
+        const doc = await draw(source);
+        expect(doc.querySelector("#m")).not.toBeNull();
+        expect(doc.textContent).toContain("a");
+    });
+
     it("is preloaded for an answer in a DAST, which makes its own input", async () => {
         const source = `<answer name="a"><choice credit="1">yes</choice><choice>no</choice></answer>`;
         preloadRenderersForDast(normalizeDocumentDast(lezerToDast(source)));
@@ -114,5 +126,37 @@ describe("a preloaded renderer", () => {
         const doc = await draw(source);
         // The choice input the answer makes, drawn.
         expect(doc.querySelector("#a .choice-input")).not.toBeNull();
+    });
+});
+
+// Last: it loads every renderer.
+describe("the lazy renderers", () => {
+    it("are each drawn for the renderer map's tags that name it", () => {
+        expect([...LAZY_RENDERERS.Matching.tags]).toEqual([
+            "matching",
+            "cardsort",
+        ]);
+        expect([...LAZY_RENDERERS.MathInput.tags].sort()).toEqual([
+            "answer",
+            "mathinput",
+            "matrixinput",
+        ]);
+        for (const [name, { tags }] of Object.entries(LAZY_RENDERERS)) {
+            expect(tags.size, name).toBeGreaterThan(0);
+        }
+    });
+
+    it("each load their module's export of their name", async () => {
+        for (const name of Object.keys(LAZY_RENDERERS)) {
+            expect(typeof (await loadLazyRenderer(name)), name).toBe(
+                "function",
+            );
+        }
+    });
+
+    it("are not in the main chunk's renderers, which would keep them there", () => {
+        for (const name of Object.keys(LAZY_RENDERERS)) {
+            expect(mainChunkRenderers, name).not.toHaveProperty(name);
+        }
     });
 });
