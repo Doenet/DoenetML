@@ -314,12 +314,6 @@ expect: { shows: "0.25, 3" }
 name: the entries of a math sequence typed number are numbers
 doenetML: <setup><sequence name="sm" type="math" from="1/4" to="2"/></setup><p><repeat for="$sm" type="number" valueName="v">$v</repeat></p>
 expect: { shows: "0.25, 1.25" }
-expectedFailures:
-    cells:
-        ref: "#3826"
-        reason: "a repeat over a sequence of maths iterates 0, 1 (each position less one), not the sequence's terms, with or without type"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

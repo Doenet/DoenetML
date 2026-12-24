@@ -363,6 +363,12 @@ impl<'c> Builder<'c> {
     fn math_ref(&mut self, plan: RefId, scope: ScopeId) -> Result<SlotId> {
         let slot = self.one_ref(plan, scope)?;
         if self.value_type(slot) == ValueType::Text {
+            // A text read as LaTeX (VALUES-2.7, #4336): the number the math
+            // it writes evaluates to.
+            if self.compiled.plans.latex_texts.contains(&plan) {
+                let math = self.op_slot(OpSpec::Sym(SymKind::LatexAsMath), &[slot], scope);
+                return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[math], scope));
+            }
             return Ok(self.op_slot(
                 OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
                 &[slot],

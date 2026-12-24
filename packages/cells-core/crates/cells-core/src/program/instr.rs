@@ -863,6 +863,14 @@ pub enum SymKind {
     /// entries, anything else as it is: a repeat's or a collect's values
     /// alone in parentheses, `(<repeat>…</repeat>)` (LISTS-2.9). One-way.
     ListAsTuple,
+    /// Input 0 the missing value as a list of no entries, anything else
+    /// as it is: a list input's value or response where no list is (a
+    /// list input not shown, ANSWERS-1.2, #3681). One-way.
+    EmptyIfMissing {
+        /// Input 0 a text (a choice input selecting several): the missing
+        /// value as the empty text. Else a math.
+        text: bool,
+    },
     /// Input 0 a math: a tuple's or a vector's entries as a list, a list
     /// itself, anything else a list of it: a math input's `list` (#2996).
     /// One-way.
@@ -1563,6 +1571,7 @@ impl SymKind {
                 | SymKind::TextOnBlank
                 | SymKind::Lorem
                 | SymKind::EmptyText
+                | SymKind::EmptyIfMissing { text: true }
                 // math-operators group
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitPiece
@@ -1604,6 +1613,7 @@ impl SymKind {
                 | SymKind::TallyDistinct { .. }
                 | SymKind::TextFind { .. }
                 | SymKind::TextEquals { .. }
+                | SymKind::EmptyIfMissing { text: true }
                 | SymKind::TextListEquals { .. }
                 | SymKind::TextChoice { .. }
                 | SymKind::SizeText { .. }
@@ -1690,6 +1700,7 @@ impl SymKind {
                 | SymKind::ListOfMath
                 | SymKind::ListOfProducts { .. }
                 | SymKind::ListAsTuple
+                | SymKind::EmptyIfMissing { text: false }
                 | SymKind::ListJoin { .. }
                 | SymKind::LiveList { .. }
                 | SymKind::SequenceTerm
@@ -1956,6 +1967,7 @@ impl OpSpec {
             OpSpec::Sym(
                 SymKind::SetToList
                 | SymKind::ListAsTuple
+                | SymKind::EmptyIfMissing { .. }
                 | SymKind::EntriesList
                 | SymKind::EntriesVector
                 | SymKind::AsMatrix
@@ -2350,6 +2362,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::SetToList),
             OpSpec::Sym(SymKind::ListAsTuple),
+            OpSpec::Sym(SymKind::EmptyIfMissing { text: false }),
             OpSpec::Sym(SymKind::EntriesList),
             OpSpec::Sym(SymKind::EntriesVector),
             OpSpec::Sym(SymKind::AsMatrix),
@@ -2577,6 +2590,7 @@ mod arity {
                     SymKind::TextItemsNamed { .. } => 112,
                     SymKind::SheetEvaluated => 115,
                     SymKind::ListAsTuple => 114,
+                    SymKind::EmptyIfMissing { .. } => 137,
                     SymKind::ListOfProducts { .. } => 117,
                     SymKind::Normalize { .. } => 119,
                     SymKind::HasLatex => 120,
@@ -2599,7 +2613,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 165;
+    const N_TAGS: usize = 166;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

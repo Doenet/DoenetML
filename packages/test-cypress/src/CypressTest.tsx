@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
-import { DoenetEditor, DoenetViewer } from "@doenet/doenetml";
+import {
+    DoenetEditor,
+    DoenetViewer,
+    type DoenetEditorHandle,
+} from "@doenet/doenetml";
 import { Button } from "@doenet/ui-components";
 
 import { defaultUsePrototype } from "./viewer-choice";
@@ -145,6 +149,9 @@ export function CypressTest() {
     const diagnosticsSummaryCallsRef = useRef<
         { summary: Record<string, number>; doenetML: string }[]
     >([]);
+    // The editor's handle, so a spec can call it as a host does
+    // (`updateRenderedView`).
+    const editorRef = useRef<DoenetEditorHandle>(null);
 
     useEffect(() => {
         (window as any).returnDiagnosticsSummaryCallbackValue = (): Record<
@@ -159,9 +166,12 @@ export function CypressTest() {
         }[] => {
             return diagnosticsSummaryCallsRef.current.slice();
         };
+        (window as any).updateRenderedView = () =>
+            editorRef.current?.updateRenderedView();
         return () => {
             delete (window as any).returnDiagnosticsSummaryCallbackValue;
             delete (window as any).returnDiagnosticsSummaryCallbackCalls;
+            delete (window as any).updateRenderedView;
         };
     }, []);
 
@@ -677,6 +687,7 @@ export function CypressTest() {
         const EditorComponent = usePrototype ? PrototypeEditor : DoenetEditor;
         const editor = (
             <EditorComponent
+                ref={editorRef}
                 key={"doenetml" + updateNumber}
                 doenetML={doenetMLstring}
                 addVirtualKeyboard={true}
