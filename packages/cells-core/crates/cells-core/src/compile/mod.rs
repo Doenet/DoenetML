@@ -916,6 +916,9 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                 "styleDescription" | "fillStyleDescription" => &["filled"],
                 // A choice input's choices' maths are each choice's math.
                 "choiceMaths" => &["math"],
+                // A numbered equation's and a row's math is its LaTeX read
+                // as math (`derived.rs`).
+                "math" => &["latex"],
                 // A figure's caption is its `<caption>`'s text.
                 "caption" => &["text"],
                 // A spreadsheet's evaluated cell reads its grid's texts,
