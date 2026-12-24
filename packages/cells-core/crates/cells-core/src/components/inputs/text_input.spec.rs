@@ -70,4 +70,18 @@ spec! {
         request { "a.value" = "zz" }
         expect { "b.value" = "mine" }
     }
+
+    // Bound to a boolean, it shows the word, and takes it in any case
+    // (#3552, #3543).
+    case "bound to a boolean, it shows its word and takes one" {
+        doenet r#"<boolean name="b">false</boolean><textInput name="ti">$b</textInput>"#;
+        expect { "ti.value" = "false" }
+        request { "ti.value" = " tRuE " }
+        expect { "b.value" = 1, "ti.value" = "true" }
+        request { "ti.value" = "0" }
+        dropped(1)
+        expect { "b.value" = 1, "ti.value" = "true" }
+        request { "ti.value" = "FALSE" }
+        expect { "b.value" = 0, "ti.value" = "false" }
+    }
 }

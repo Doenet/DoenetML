@@ -1193,13 +1193,6 @@ expectedFailures:
             - "after step 2 (typeText): $b is"
             - "after step 3 (typeText): shows"
             - "after step 4 (typeText): shows"
-    cells:
-        ref: "#3552"
-        reason: "a boolean bound into a text input is not converted, so the input is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$b</textInput>"'
-            - "after step 1 (typeText): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -1247,15 +1240,6 @@ steps:
       name: bi
       value: true
       expect: { shows: "[true] You are hungry. true [true]" }
-expectedFailures:
-    cells:
-        ref: "#3552"
-        reason: "a boolean bound into a text input is not converted, so the input is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"ti\" bindValueTo=\"$bi\"/>"'
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (typeText): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -1296,9 +1280,8 @@ expectedFailures:
         fails:
             - "after step 2 (typeText): $b is"
     cells:
-        ref: "#3552"
-        reason: "a boolean bound into a text input is not converted, so the input is refused (#3552)"
+        ref: "#3537"
+        reason: "verdadero is refused: the words don't follow lang"
         fails:
-            - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$b</textInput>"'
-            - "after step 1 (typeText): Error: the cells bridge has no renderer action"
+            - "after step 2 (typeText): $b is"
 ```

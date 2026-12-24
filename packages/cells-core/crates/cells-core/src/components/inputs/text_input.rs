@@ -400,12 +400,17 @@ fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<RefId> {
 /// The input's value bound by reference `p` ([`bound`]): a number, an
 /// integer or a math named whole is bound by its text, as its `text`
 /// writes it, which an entry is read back into: as a number's content, or
-/// as math in text notation, one that is neither refused (#3613). Any
-/// other aliases what it names.
+/// as math in text notation, one that is neither refused (#3613). A
+/// boolean is bound by its word (#3552). Any other aliases what it names.
 fn bound_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Wire> {
     use crate::components::derived::{MATH_SHOWN, NUMBER_SHOWN, NUMBER_SHOWN_NEVER_BLANK};
     let q = bound(ctx, p)?;
     let whole = ctx.ref_prop_name(q).is_none();
+    // A boolean, by its word (#3552).
+    if ctx.ref_kind(q) == Some(ValueKind::Boolean) {
+        let word = OpSpec::Sym(crate::program::SymKind::BooleanWord);
+        return Ok(Source::op(word, vec![Arg::Ref(q, crate::compile::ir::Sel::Whole)]).into());
+    }
     let (number, names) = match ctx.reference_type(q).ok().flatten() {
         Some(ComponentType::Number) if whole => (true, NUMBER_SHOWN),
         Some(ComponentType::Integer) if whole => (true, NUMBER_SHOWN_NEVER_BLANK),
