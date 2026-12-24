@@ -791,15 +791,10 @@ expectedFailures:
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
     cells:
-        ref: "#4166, #3178"
-        reason: "a bare reference to a line in a math is refused, and there is no warning at a binding that can never write"
+        ref: "#4166"
+        reason: "an entry through a math reading a whole line changes nothing"
         fails:
-            - 'after the load: no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - "after step 4 (typeMath): hk shows"
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
 ```
 
 ```yaml case

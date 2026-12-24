@@ -532,8 +532,7 @@ can is likely a mistake; an input meant only to show a value says so with `disab
 **Related.** ATTRIBUTES-1.3, ATTRIBUTES-2.2, INTERACTION-1.3, INTERACTION-2.2, DIAGNOSTICS-2.3.
 
 **Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
-#3208 (a boolean that reduces to `$b` or `not $b` doesn't run backward), #4507 (the cells core refuses
-a `bindValueTo` written as an expression).
+#3208 (a boolean that reduces to `$b` or `not $b` doesn't run backward).
 
 **Cases.**
 

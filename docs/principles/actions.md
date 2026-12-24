@@ -3785,27 +3785,6 @@ expectedFailures:
             - 'after step 1 (click): unexpected warning doenet-w0195 at "<updateValue name=\"uv\"'
             - 'after step 1 (click): unexpected warning doenet-w0195 at "<updateValue name=\"ur\"'
             - 'after step 1 (click): unexpected warning doenet-w0195 at "<updateValue name=\"urs\"'
-    cells:
-        ref: "#3045"
-        reason: "an error box (cells-no-default-prop) whose message doesn't quote the target"
-        fails:
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - 'after the load: no error at "<updateValue name=\"ur\"'
-            - 'after the load: no error at "<updateValue name=\"urs\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"ur\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"urs\"'
-            - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"ur\" target=\"$r\" newValue=\"7\"/>"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"urs\" target=\"$rs\" newValue=\"7\"/>"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ur\" target=\"$r\" newValue=\"7\"/>"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"urs\" target=\"$rs\" newValue=\"7\"/>"'
-            - 'after the load: unexpected error cells-action-never-acts at "<updateValue name=\"uv\" target=\"$g\" newValue=\"7\"/>"'
-            - 'after the load: unexpected warning doenet-w0203 at "$g"'
-            - 'after step 1 (click): unexpected error cells-action-never-acts at "<updateValue name=\"uv\" target=\"$g\" newValue=\"7\"/>"'
-            - 'after step 1 (click): unexpected warning doenet-w0203 at "$g"'
-            - "after the load: btn shows"
 ```
 
 ```yaml case
