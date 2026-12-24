@@ -80,7 +80,38 @@ impl<'a> Planning<'a> {
     pub(super) fn error_past_fixed_end(&mut self, t: TemplateId, p: RefId) {
         if self.splice_within(t, p, &mut Vec::new(), false) == Splice::Nothing {
             self.report_past_end(t, p);
+        } else if self.past_fixed_points(t, p) {
+            let node = self.ar.refs[p.index()].node;
+            let written = self.rd.dast.macro_written(node);
+            self.ar.error_at(node, &Error::BadIndex(written));
         }
+    }
+
+    /// Whether reference `p` of template `t` is a literal index past the
+    /// points a list of points' DoenetML fixes (`$pl[3]` of a list of two),
+    /// read whole or through a property of the point (`$pl[3].coords[1]`):
+    /// it names nothing in any state (DIAGNOSTICS-2.7, #3075).
+    fn past_fixed_points(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let [Step::Elem(x), Step::Item(_, index)] = &plan.steps[..] else {
+            return false;
+        };
+        if plan.node == NodeId::NONE || self.rd.dast.kind(plan.node) != NodeKind::Macro {
+            return false;
+        }
+        let (x, rt) = (*x, self.rd.template_up(t, plan.hops));
+        if self.tables[rt.index()].is_box(x)
+            || !is_value_list(self.rd.referent_row(rt, x).component_type, true)
+        {
+            return false;
+        }
+        let Some(k) = index.constant_value() else {
+            return false;
+        };
+        k >= 1
+            && self
+                .list_len(rt, x, &mut Vec::new(), true)
+                .is_some_and(|n| k as usize > n)
     }
 
     /// The error at reference `p`, which [`Splice::Nothing`] found past a
