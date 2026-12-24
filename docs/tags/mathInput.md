@@ -640,7 +640,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: p shows"
-            - 'unexpected warning cells-bad-math at "<mathInput name=\"pf\">$100</mathInput>"'
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): p shows"
 ```
