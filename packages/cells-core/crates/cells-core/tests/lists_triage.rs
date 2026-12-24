@@ -176,7 +176,7 @@ fn a_plain_math_input_bound_to_a_select_of_one_is_bound_to_it() {
         r#"<p><selectFromSequence name="b" from="6" to="6"/></p><mathInput name="mb"><label>b</label>$b</mathInput><p name="p">$mb</p>"#,
     )
     .unwrap();
-    let codes: Vec<_> = doc.diagnostics().iter().map(|d| &*d.code).collect();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert_eq!(
         codes,
         ["cells-request-lands-nowhere"],
@@ -266,5 +266,21 @@ fn a_copy_of_a_list_of_its_own_pieces_has_its_own() {
             doc.request(&[Request { cell, value: h }]);
         }
         assert_eq!(text(&doc, "p"), "5, 6, 7|9", "{doenet}");
+    }
+}
+
+/// An `<updateValue>` whose new value is `()` sets a blank, `＿` (there is
+/// no empty tuple), and is drawn with no error (CORE-REQUESTS row 209).
+#[test]
+fn an_update_value_setting_empty_brackets_sets_a_blank() {
+    for (new_value, after) in [("()", "＿"), ("() 3", "＿, 3")] {
+        let mut doc = load(&format!(
+            r#"<setup><list type="math" name="l">1 2</list></setup><updateValue name="u" target="$l" newValue="{new_value}"><label>Reset</label></updateValue><p name="p">$l</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        let u = doc.resolve_path("u").unwrap();
+        doc.act(u, "updateValue", &[]);
+        assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), after);
     }
 }
