@@ -5314,8 +5314,10 @@ fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "false false");
+    // A child writes its hide: an entry's hide is the child the run puts
+    // there, its own, and its hidden whether it is hidden (#2982).
     let doc = load(
-        r#"<p><sort name="s"><math>3</math><math hide>1</math></sort></p><p name="p">$s[2].hide</p>"#,
+        r#"<p><sort name="s"><math>3</math><math hide>1</math></sort></p><p name="p">$s[1].hide $s[1].hidden $s[2].hide $s[2].hidden</p>"#,
     )
     .unwrap();
     let codes: Vec<_> = doc
@@ -5324,7 +5326,22 @@ fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
         .filter(|d| d.code != "doenet-a0003")
         .map(|d| d.code.to_string())
         .collect();
-    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+    assert!(codes.is_empty(), "{codes:?}");
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "true true false false");
+    // An entry of a list written in it, whose own hide it doesn't read:
+    // refused, not read as false.
+    let doc = load(
+        r#"<p><sort name="s"><mathList><math hide>2</math></mathList><number>7</number></sort></p><p name="p">$s[1].hide</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-path-too-deep"),
+        "{:?}",
+        doc.diagnostics()
+    );
 }
 
 /// A value in a graph that a reference made, not written, says so: its
@@ -5756,4 +5773,35 @@ fn a_list_reads_a_collect_of_texts_as_its_entries_and_points_refuse_a_collect() 
         "{:?}",
         doc.diagnostics()
     );
+}
+
+#[test]
+fn an_item_naming_several_values_says_so_not_that_math_fails_to_parse() {
+    // #4273: a conditional, a select or a reference to one showing a list,
+    // as an item of a list, names several values where the list reads one:
+    // said so, where it was "cannot parse math '<conditionalContent>'".
+    for (src, shown) in [
+        (
+            r#"<mathInput name="n" prefill="1"/><list name="ww"><conditionalContent><case condition="$n=1"><list type="math">6 7</list></case></conditionalContent></list>"#,
+            "`<conditionalContent>`",
+        ),
+        (
+            r#"<mathInput name="n" prefill="1"/><conditionalContent name="c"><case condition="$n=1"><list type="math">6 7</list></case></conditionalContent><list name="ww">$c</list>"#,
+            "`$c`",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code.starts_with("cells-"))
+            .map(|d| (d.code, d.message.clone()))
+            .collect();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].0, "cells-unsupported");
+        assert!(
+            found[0].1.contains(shown) && found[0].1.contains("names several values"),
+            "{found:?}"
+        );
+    }
 }

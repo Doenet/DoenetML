@@ -461,8 +461,13 @@ pub(crate) fn shown(
     kind: ValueKind,
 ) -> Option<Source> {
     match kind {
-        // A number as its source shows it, its digits rounded as its
-        // literal display settings ask (VALUES-2.1).
+        // A number as it shows, its `text`: its digits rounded as its
+        // display settings, written or not, ask (VALUES-2.1, #3582).
+        ValueKind::Number if let Some(q) = ctx.referent_display_text(p) => {
+            Some(Source::reference(q))
+        }
+        // Else as its source shows it, its digits rounded as its literal
+        // display settings ask (VALUES-2.1).
         ValueKind::Number if let Some((round, n)) = ctx.referent_rounding(p) => {
             let value = wiring.hidden(Source::reference(p));
             let rounded = wiring.hidden(Source::computed_k(round, value, n));
@@ -481,8 +486,8 @@ pub(crate) fn shown(
         // The expression, as a math list's entry reads one, not the number
         // a math is lowered to: a math with a free symbol holds no number
         // (`x + 1`, not `NaN`).
-        // A math with a display setting written is shown with it, its
-        // text (INHERITANCE-1.8).
+        // A math as it shows, its `text`, rounded as its display
+        // settings, written or not, ask (INHERITANCE-1.8, #3582).
         ValueKind::Math if let Some(q) = ctx.referent_display_text(p) => Some(Source::reference(q)),
         ValueKind::Math => {
             let id = ctx.entry_math(&ListEntry::Ref(p))?;

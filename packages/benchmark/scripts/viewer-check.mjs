@@ -99,19 +99,17 @@ for (const fixture of [...new Set(browser.map((x) => x.fixture))].sort()) {
 // comparison leaves it out. Where the other viewer's drag of the same
 // document moved its point, that is a viewer that failed the drag.
 //
-// The rule that fails the check on it is off (`DRAG_RULE`) while a known
-// intermittent failure would make it flake: in the cells viewer, a board
-// text measured before MathJax typeset it keeps its larger size, and on
-// some fast loads that size covers the dragged point, so the press picks
-// up the text (unit-circle-labeling's T30 over P; reported to W, to land
-// with the fix). Until then each such drag is a warning, printed, not
-// skipped. `VIEWER_CHECK_DRAG_RULE=1` turns the rule on.
+// It fails the check when the cells viewer's drag moved nothing
+// (`DRAG_RULE`; `VIEWER_CHECK_DRAG_RULE=0` makes it a warning, for a run
+// read for its other numbers). Its first case: a board text measured before
+// MathJax typeset it kept its larger size, which on some fast loads covered
+// the dragged point, so the press picked up the text (unit-circle-labeling's
+// label over P), fixed in the renderer by re-measuring a typeset text.
 //
-// The rule fails only on the cells viewer's drags. The JS viewer's also
-// move nothing now and then (sir and unit-circle-labeling in runs of
-// December 2026), and the JS viewer is not changed here: its are always
-// a warning.
-const DRAG_RULE = process.env.VIEWER_CHECK_DRAG_RULE === "1";
+// The JS viewer's drags also move nothing now and then (sir and
+// unit-circle-labeling in runs of December 2026), and the JS viewer is not
+// changed here: its are always a warning.
+const DRAG_RULE = process.env.VIEWER_CHECK_DRAG_RULE !== "0";
 const dragsMovingNothing = [];
 const cellsDragsMovingNothing = [];
 for (const fixture of [...new Set(browser.map((x) => x.fixture))].sort()) {
