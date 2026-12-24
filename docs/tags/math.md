@@ -677,7 +677,6 @@ expectedFailures:
         reason: "a list beside other arguments is a tuple, a list given to min beside a number is an error, and max($l) shows a tuple"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>min($l, 0)</math>"'
 ```
 
 ```yaml case
@@ -710,8 +709,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$h"'
-            - 'after the load: unexpected warning cells-bad-math at "<math simplify>max($g)</math>"'
-            - 'after the load: unexpected warning cells-bad-math at "<math>min($h)</math>"'
 ```
 
 ```yaml case

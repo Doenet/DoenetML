@@ -74,3 +74,11 @@ upstream.
   twice. Its graph renderer draws them once, as the cells core does. Found by
   `withoutRepeatedShapes`: a case matches once each repeated self-closing
   shape (but for its handle) is dropped from the JS side.
+- **Scientific notation in an attribute** (cause "scientific notation in an
+  attribute (known JS difference, VALUES-2.8, #1849)"): the JS core reads an
+  attribute such as `dx="1e-20"` as 10 to the power, where VALUES-2.8 reads
+  `1e-20` as `1·e − 20`, as number text is read, for numeric attributes too.
+  The case is run unchanged on both sides; `asCellsReadsScientific` spells
+  each such attribute as the spec reads it (`1*e-20`) for one more JS run,
+  and the case is classified only when that run's XML matches the cells
+  side's.

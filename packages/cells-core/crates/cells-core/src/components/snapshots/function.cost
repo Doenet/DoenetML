@@ -27,6 +27,8 @@ its text, latex, simplify and expand: cells 21 · essential 0 · constant 21 · 
 its extrema's locations and values: cells 41 · essential 0 · constant 41 · instrs 0 · components 7
 a list of its extrema is a list of points, as the current core's (CORE-REQUESTS row 192): cells 51 · essential 4 · constant 47 · instrs 0 · components 10
 a derivative's numDerivatives and derivVariables: cells 18 · essential 0 · constant 18 · instrs 0 · components 4
+its variables and derivVariables: cells 73 · essential 0 · constant 73 · instrs 0 · components 16
+a function's derivVariables is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 2
 its expandSpecified: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
 its variables separated by commas: cells 27 · essential 0 · constant 27 · instrs 0 · components 6
 its variables and its domain read as lists: cells 33 · essential 0 · constant 33 · instrs 0 · components 8
