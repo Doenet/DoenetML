@@ -859,7 +859,7 @@ pub(crate) fn unread_derived(def: &crate::components::PropDef) -> bool {
 }
 
 /// A read name that reads every value's `text` written by
-/// [`SymKind::MathText`](crate::program::SymKind::MathText) (a math's, a
+/// [`SymKind::MathText`] (a math's, a
 /// number's), not a container's planned one nor notation's: what a
 /// `<text>` of a value shows (#3582).
 const SHOWN_TEXT: &str = "text:shown";
