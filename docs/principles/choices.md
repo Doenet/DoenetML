@@ -2613,9 +2613,40 @@ expectedFailures:
             - 'after step 6 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
     cells:
         ref: "#3811, #4596"
-        reason: "in a case, a group made from an iteration holding a repeat fails the whole document (cells-banned)"
+        reason: "e0094 is at the group, not at the reference, and an index into the group in error is an error of its own (cells-not-indexable)"
         fails:
-            - "does not load: Error: not allowed: a copy of a repeat must name one repeat written in the source"
+            - 'after the load: p shows'
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: unexpected error doenet-e0094 at "<group name=\"g\"'
+            - 'after the load: unexpected error cells-not-indexable at "$g[2]"'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): no error at "$cc.x"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "<group name=\"g\"'
+            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$g[2]"'
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): no error at "$cc.x"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "<group name=\"g\"'
+            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$g[2]"'
+            - 'after step 3 (load): p shows'
+            - 'after step 3 (load): no error at "$cc.x"'
+            - 'after step 3 (load): unexpected error doenet-e0094 at "<group name=\"g\"'
+            - 'after step 3 (load): unexpected error cells-not-indexable at "$g[3]"'
+            - 'after step 3 (load): unexpected warning cells-repeat-count-reads-iterations at ""'
+            - 'after step 4 (setBoolean): p shows'
+            - 'after step 4 (setBoolean): no error at "$cc.x"'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0094 at "<group name=\"g\"'
+            - 'after step 4 (setBoolean): unexpected error cells-not-indexable at "$g[3]"'
+            - 'after step 4 (setBoolean): unexpected warning cells-repeat-count-reads-iterations at ""'
+            - 'after step 5 (setBoolean): p shows'
+            - 'after step 5 (setBoolean): no error at "$cc.x"'
+            - 'after step 5 (setBoolean): unexpected error doenet-e0094 at "<group name=\"g\"'
+            - 'after step 5 (setBoolean): unexpected error cells-not-indexable at "$g[3]"'
+            - 'after step 5 (setBoolean): unexpected warning cells-repeat-count-reads-iterations at ""'
+            - 'after step 6 (typeMath): p shows'
+            - 'after step 6 (typeMath): no error at "$cc.x"'
+            - 'after step 6 (typeMath): unexpected error doenet-e0094 at "<group name=\"g\"'
+            - 'after step 6 (typeMath): unexpected error cells-not-indexable at "$g[3]"'
+            - 'after step 6 (typeMath): unexpected warning cells-repeat-count-reads-iterations at ""'
 ```
 
 ```yaml case
@@ -3429,15 +3460,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$s.cc[1]"'
             - 'after step 1 (load): unexpected error doenet-e0095 at "<math extend=\"$s.cc[1]\"/>"'
-    cells:
-        ref: "#3894, #4584"
-        reason: "an index after a name in the branches is refused (cells-banned), and one after an iteration's name is cells-not-indexable, errors whose messages don't quote the reference; the math made from $s.cc[1] is refused too"
-        fails:
-            - 'after the load: no error at "$t.cc[1]"'
-            - 'after the load: unexpected error cells-banned at "$t.cc[1]"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s.cc[1]"'
-            - 'after step 1 (load): unexpected error cells-banned at "<math extend=\"$s.cc[1]\"/>"'
 ```
 
 ```yaml case
@@ -5183,7 +5205,7 @@ expectedFailures:
             - 'after step 4 (load): shows'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
             - 'after step 5 (load): shows'
-            - 'after step 5 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
+            - 'after step 5 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1]\"/>"'
             - 'after step 6 (load): shows'
             - 'after step 7 (load): shows'
             - 'after step 8 (load): shows'

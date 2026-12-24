@@ -239,6 +239,11 @@ const MEASURES_UNSUPPORTED: &str = "cells-cobweb-measures";
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     // Its cap: a literal `numPoints`'s, else the most it holds.
+    // Whether its count is a cell, not a number written.
+    let live_count = !matches!(
+        &attrs.numPoints,
+        None | Some(Source::Leaf(Leaf::Given(..) | Leaf::Const(_)))
+    );
     let cap = match &attrs.numPoints {
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v.is_finite() => {
             let n = v.round().max(1.0) as usize;
@@ -409,13 +414,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         };
         // Whether vertex `k` is shown, and so graded.
         let shown = Source::op(OpSpec::Lt, vec![Arg::Const(k as f64), Arg::Own(live)]);
+        // Past a live count a vertex is the missing value, its place kept
+        // for when the count shows it again: 1 where shown, else missing.
+        let gate = live_count.then(|| {
+            let shown = wiring.hidden(shown.clone());
+            wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, shown, 1.0))
+        });
         if lock {
             // Always where it belongs; a drag is dropped, where the current
             // core's writes the original vertex, which then shows nowhere.
-            points.push([
-                Wire::computed(OpSpec::Shown, vec![ax]),
-                Wire::computed(OpSpec::Shown, vec![ay]),
-            ]);
+            points.push([ax, ay].map(|a| {
+                let a = match gate {
+                    Some(gate) => wiring.hidden(Source::computed(OpSpec::Mul, vec![a, gate])),
+                    None => a,
+                };
+                Wire::computed(OpSpec::Shown, vec![a])
+            }));
             correct.push(shown.into());
         } else {
             // Where the student placed it, from where a new vertex starts;
@@ -426,15 +440,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     Arg::Own(start[j]),
                 ))
             });
-            let Ok([vx, vy]) = <[Wire; 2]>::try_from(ElemWiring::vector_from(
-                x,
-                VecOp::Attract,
-                vec![original[0], original[1], ax, ay, threshold],
-                &[],
-            )) else {
-                unreachable!("an attraction is a point")
-            };
-            points.push([vx, vy]);
+            let attraction = vec![original[0], original[1], ax, ay, threshold];
+            points.push(match gate {
+                Some(gate) => {
+                    let placed = wiring.hidden_vector(VecOp::Attract, attraction);
+                    [placed[0], placed[1]].map(|v| Wire::computed(OpSpec::Mul, vec![v, gate]))
+                }
+                None => {
+                    let Ok(point) = <[Wire; 2]>::try_from(ElemWiring::vector_from(
+                        x,
+                        VecOp::Attract,
+                        attraction,
+                        &[],
+                    )) else {
+                        unreachable!("an attraction is a point")
+                    };
+                    point
+                }
+            });
             // Correct when attracted, so where it belongs, and shown.
             let ex = wiring.hidden(Source::computed(OpSpec::Eq, vec![x, ax]));
             let ey = wiring.hidden(Source::computed(OpSpec::Eq, vec![y, ay]));

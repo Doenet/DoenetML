@@ -571,12 +571,20 @@ impl Dast {
         }
     }
 
+    /// Whether `n` is a reference written in the source: a node, and a
+    /// macro. One the compiler made has no node.
+    #[inline]
+    pub fn is_macro(&self, n: NodeId) -> bool {
+        n != NodeId::NONE && self.kind(n) == NodeKind::Macro
+    }
+
     /// Path parts of a macro node, as string ids.
     #[inline]
     pub fn macro_path(&self, n: NodeId) -> &[StrId] {
         // An element written where a value is read stands where a macro
-        // would (ADR 0113): it has no path.
-        if self.kind(n) != NodeKind::Macro {
+        // would (ADR 0113): it has no path. Nor has a reference the
+        // compiler made, of no node.
+        if !self.is_macro(n) {
             return &[];
         }
         let (s, c) = (
@@ -592,7 +600,7 @@ impl Dast {
         &self,
         n: NodeId,
     ) -> impl DoubleEndedIterator<Item = PathPart> + ExactSizeIterator + Clone + use<> {
-        if self.kind(n) != NodeKind::Macro {
+        if !self.is_macro(n) {
             return PathPart::span(0, 0);
         }
         PathPart::span(self.a_start[n.index()], self.a_count[n.index()])
@@ -641,7 +649,7 @@ impl Dast {
     /// messages. An element written where a value is read (ADR 0113) is
     /// shown as its tag, `<boolean>`.
     pub fn macro_display(&self, n: NodeId) -> String {
-        if self.kind(n) == NodeKind::Element {
+        if n != NodeId::NONE && self.kind(n) == NodeKind::Element {
             return format!("<{}>", self.str(n));
         }
         self.macro_path(n)
@@ -740,6 +748,43 @@ impl Dast {
                 NodeKind::Other => {}
             }
         }
+    }
+
+    /// Reference `n` as written, with its `$`: a function macro's with
+    /// both and its arguments (`$$f(2)`).
+    pub(crate) fn reference_written(&self, n: NodeId) -> String {
+        let path = self.macro_written(n);
+        let Some(input) = self.function_macro_input(n) else {
+            return format!("${path}");
+        };
+        let mut args = String::new();
+        for &c in input {
+            let one = self.source(&[c]);
+            if args.ends_with(',') && !one.starts_with(' ') {
+                args.push(' ');
+            }
+            args.push_str(&one);
+        }
+        format!("$${path}({args})")
+    }
+
+    /// The arguments of the function macro (`$$f(2)`) reference `n` is of,
+    /// a comma between two; None for any other reference. The loaders
+    /// write a function macro as the `<evaluate>` it stands for, with its
+    /// arguments before its reference, then the commas and the element;
+    /// a written `<evaluate function="$f" input="2"/>` has its `input`
+    /// after it.
+    fn function_macro_input(&self, n: NodeId) -> Option<&[NodeId]> {
+        let e = (n.index() + 1..self.len())
+            .map(NodeId::from_index)
+            .find(|&k| self.kind(k) != NodeKind::Text)?;
+        if self.kind(e) != NodeKind::Element || self.str(e) != "evaluate" {
+            return None;
+        }
+        let mut attrs = self.attrs(e);
+        let (function, input) = (attrs.next()?, attrs.next()?);
+        let read = self.attr_children(input);
+        (self.attr_children(function) == [n] && read.first()?.index() < n.index()).then_some(read)
     }
 
     /// The heap memory the tree holds, in bytes.
