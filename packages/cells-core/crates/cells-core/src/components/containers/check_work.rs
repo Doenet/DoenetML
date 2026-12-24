@@ -43,7 +43,7 @@ pub(crate) struct Wired {
 /// write is stored rounded. One written as a reference is its referent.
 pub(crate) fn stored_max(wiring: &mut ElemWiring, max: Option<Source>) -> Source {
     let v = match max {
-        Some(Source::Leaf(Leaf::Given(v))) => v,
+        Some(Source::Leaf(Leaf::Given(v, _))) => v,
         None => f64::INFINITY,
         Some(other) => return other,
     };
@@ -94,7 +94,7 @@ pub(crate) fn plan(
 ) -> Wired {
     let literal = match &section_wide {
         None => Some(false),
-        Some(Source::Leaf(Leaf::Given(v))) => Some(*v != 0.0),
+        Some(Source::Leaf(Leaf::Given(v, _))) => Some(*v != 0.0),
         Some(_) => None,
     };
     let num_submissions = if section_wide.is_some() || max_num_attempts.is_some() {

@@ -643,6 +643,22 @@ impl<'a> Planning<'a> {
                         ListPiece::Text(_) | ListPiece::Math(_) => 1,
                         ListPiece::Reference(q) | ListPiece::Element(q) => {
                             match self.splice_within(t, *q, visiting, points) {
+                                // A list of points reads a collect as the
+                                // points it gathers (#3847), and a repeat
+                                // as its iterations': no count told here.
+                                Splice::Value
+                                    if points
+                                        && el.component_type.lists_points()
+                                        && self.counted_collection(t, *q) =>
+                                {
+                                    match self.rd.gathered_points(&self.ar, t, *q) {
+                                        Some(k) => k,
+                                        None => {
+                                            visiting.pop();
+                                            return None;
+                                        }
+                                    }
+                                }
                                 Splice::Value | Splice::Nothing => 1,
                                 Splice::Entries(k) => k,
                             }
@@ -1324,15 +1340,21 @@ impl<'a> Planning<'a> {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
                         None => match self.repeat_point_refs(t, p) {
                             Some(points) => out.extend(points.into_iter().map(GivenPoint::Ref)),
-                            // A collect's points, as many as it gathers
-                            // when built: no count a list of points fixes
-                            // (#3847). Refused, not read as one point.
-                            None if self.names_collect_whole(t, p) => {
-                                return Err(Error::Unsupported(
-                                    "a collect read as points (a polygon's vertices, a list of points): name each point, as `$c[1] $c[2]`".into(),
-                                ));
+                            // A collect's points, where its source counts
+                            // them (#3847); else refused, not read as one
+                            // point.
+                            None => {
+                                let reader = self.rd.own_row(t, e).node;
+                                match self.rd.collect_points(&mut self.ar, t, p, reader) {
+                                    CollectPoints::Not => out.push(GivenPoint::Ref(p)),
+                                    CollectPoints::Each(refs) => {
+                                        out.extend(refs.into_iter().map(GivenPoint::Ref));
+                                    }
+                                    CollectPoints::Live | CollectPoints::NoPoints => {
+                                        return Err(crate::compile::read::collect_as_points());
+                                    }
+                                }
                             }
-                            None => out.push(GivenPoint::Ref(p)),
                         },
                     },
                 },
@@ -1406,20 +1428,6 @@ impl<'a> Planning<'a> {
             self.ar.warn(node, "doenet-w0203", &message);
         }
         Some(self.nothing_ref(p))
-    }
-
-    /// Whether reference `p` of template `t` names a `<collect>` whole, by
-    /// a path of names alone.
-    fn names_collect_whole(&self, t: TemplateId, p: RefId) -> bool {
-        let plan = &self.ar.refs[p.index()];
-        plan.prop.is_none()
-            && plan.entries.is_empty()
-            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-            && plan.steps.last().is_some_and(|s| {
-                let &Step::Elem(x) = s else { return false };
-                let rt = self.rd.template_up(t, plan.hops);
-                matches!(self.rd.referent_row(rt, x).body, Body::Collect { .. })
-            })
     }
 
     /// The points of the repeat reference `p` names by names alone, one

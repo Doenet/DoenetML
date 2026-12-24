@@ -787,12 +787,6 @@ name: in an attribute too, e is a letter, so an anchor of 1e3 is 1 times e3
 principle: ATTRIBUTES-1.1
 doenetML: <graph><math name="m" anchor="(1e3,2)">x</math></graph><p name="p">$m.anchor</p>
 expect: { showsOf: [{ name: p, shows: '(\operatorname{e3}, 2)' }] }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math's anchor holds numbers, so a coordinate that is a letter is NaN"
-        fails:
-            - "after the load: p shows"
 ```
 
 ## Simplifying

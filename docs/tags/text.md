@@ -78,15 +78,6 @@ expect:
         - { ref: $t1, value: $x }
         - { ref: $t2, value: $(x) }
         - { ref: $t3, value: $x }
-expectedFailures:
-    cells:
-        ref: "#3580"
-        reason: "the value keeps the parser's zero-width space after the $"
-        fails:
-            - "after the load: shows"
-            - "after the load: $t1 is"
-            - "after the load: $t2 is"
-            - "after the load: $t3 is"
 ```
 
 ### text.markup: markup written in a text is its text

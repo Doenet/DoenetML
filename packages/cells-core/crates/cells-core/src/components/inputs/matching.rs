@@ -458,7 +458,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         GivenId::Attr(attr::disabled, 0),
     ));
     let hand_graded = match attrs.handGraded {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => v != 0.0,
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => v != 0.0,
         _ => {
             return Err(Error::Unsupported(
                 "<matching handGraded> must be a literal: it decides how the matching is scored"

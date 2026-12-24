@@ -462,6 +462,9 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         }
         x = doc.components.referent(at);
     }
+    if doc.shows_a_vertex(c) {
+        return false;
+    }
     let mut k = Some(c);
     while let Some(at) = k {
         let Some(cell) = r.prop_cell(at, "hide") else {

@@ -85,11 +85,6 @@ expectedFailures:
         reason: "a blank target is placed past the end"
         fails:
             - "after step 1 (typeMath): shows"
-    cells:
-        ref: "#1965"
-        reason: "a blank target is placed at 1"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case

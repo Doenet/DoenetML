@@ -6887,12 +6887,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4584"
-        reason: "an index after a one-pick select is cells-unsupported"
+        reason: "an index after a one-pick select is the missing value, not the entry of what it picks"
         fails:
             - 'after the load: shows'
-            - "after the load: unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
             - 'after step 1 (load): shows'
-            - "after step 1 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
 ```
 
 ```yaml case
