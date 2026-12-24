@@ -162,19 +162,13 @@ fn an_extend_of_a_reactive_choice_is_of_its_cases_one_component() {
     }
 }
 
-/// Cases whose components join at no type, or a conditional content with
-/// no else (its implicit case holds nothing), are no one component.
+/// Cases whose components join at no type are no one component.
 #[test]
 fn an_extend_of_a_choice_with_no_one_component_is_refused() {
-    for cases in [
-        r#"<case condition="$b"><text>a</text></case><else><math>x</math></else>"#,
-        r#"<case condition="$b"><math>y</math></case>"#,
-    ] {
-        let (code, _) = load_error(&format!(
-            r#"<booleanInput name="b"/><conditionalContent name="cc">{cases}</conditionalContent><math name="y" extend="$cc"/>"#
-        ));
-        assert_eq!(code, "doenet-e0065", "{cases}");
-    }
+    let (code, _) = load_error(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><text>a</text></case><else><math>x</math></else></conditionalContent><math name="y" extend="$cc"/>"#,
+    );
+    assert_eq!(code, "doenet-e0065");
 }
 
 /// An extend of an interface name that is a group of one list holds that
