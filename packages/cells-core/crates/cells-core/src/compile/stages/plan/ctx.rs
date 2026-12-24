@@ -4092,6 +4092,18 @@ impl<'a> PlanCtx<'_, 'a> {
         id
     }
 
+    /// Math text `text` read by the engine as `opts` say (an
+    /// `<evaluate>`'s input written with its `splitSymbols`,
+    /// `functionSymbols` and `parseScientificNotation`, #2866): an
+    /// operator over nothing, spelled as the text.
+    pub(crate) fn text_math_as(&mut self, text: &str, opts: crate::sym::ParseOpts) -> ExprId {
+        let ar = &mut self.p.ar;
+        let id = ar.arena.push(Expr::Operator(Vec::new()));
+        ar.sym_text
+            .insert(id, SymText::SpelledAs(text.to_string(), Box::new(opts)));
+        id
+    }
+
     /// Expression `id`, an operator's spelled over its operands, read as
     /// `opts` say: the `splitSymbols`, `functionSymbols` and
     /// `parseScientificNotation` of an operator whose text operands all

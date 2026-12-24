@@ -2784,7 +2784,10 @@ mod tests {
         // `argument_not_a_value`, `names_nothing`: a reference given to a
         // function that names what is no value it takes is a blank with a
         // warning (#4581).
-        const PLAN_CTX_METHODS: usize = 187;
+        // `text_math_as`: an `<evaluate>`'s input text read with its
+        // `splitSymbols`, `functionSymbols` and `parseScientificNotation`
+        // (#2866).
+        const PLAN_CTX_METHODS: usize = 188;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
