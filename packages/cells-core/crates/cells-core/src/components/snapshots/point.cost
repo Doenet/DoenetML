@@ -9,6 +9,7 @@ constrained to the lines of a repeat: cells 51 · essential 10 · constant 38 ·
 a repeat in a constraint whose count follows a value is refused: cells 60 · essential 17 · constant 32 · instrs 11 · components 9
 a coordinate read from a math list's entry is its number: cells 34 · essential 7 · constant 24 · instrs 3 · components 8
 a drag through a sum of two changeable values leaves that coordinate: cells 25 · essential 5 · constant 20 · instrs 0 · components 6
+a hide written as a condition follows it: cells 39 · essential 12 · constant 23 · instrs 4 · components 5
 a constraint in a case applies while its case is shown: cells 36 · essential 9 · constant 22 · instrs 3 · components 6
 an object written in a constraint in a case attracts while it is shown: cells 40 · essential 11 · constant 24 · instrs 3 · components 7
 a constraint's objects in a case are those of the case shown: cells 53 · essential 19 · constant 25 · instrs 5 · components 15
