@@ -7,15 +7,15 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   122 | 6164 |    2% |
+| properties missing                                  |   118 | 6164 |    2% |
 | … attribute echo                                    |    16 |      |       |
-| … computed                                          |    94 |      |       |
+| … computed                                          |    90 |      |       |
 | … meta                                              |     3 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
 | attributes refused                                  |   447 | 4863 |    9% |
 | property references failing otherwise               |    21 |      |       |
-| attributes failing at the probe's value             |    56 |      |       |
+| attributes failing at the probe's value             |    57 |      |       |
 
 Properties counted on the tags that take a name. 10 tags refuse `name`, so none of their 106 properties can be referenced: `attractTo`, `attractToConstraint`, `attractToGrid`, `bezierControls`, `constrainTo`, `constrainToGraph`, `constrainToGrid`, `constrainToInterior`, `constraintUnion`, `controlVectors`. Their attributes are probed unnamed.
 
@@ -46,7 +46,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
 | `award`                          |          3/33 |    0 |     0 |    1 |        2 |          4/25 |
-| `bestFitLine`                    |          3/37 |    0 |     0 |    0 |        3 |          4/22 |
+| `bestFitLine`                    |          1/37 |    0 |     0 |    0 |        1 |          4/22 |
 | `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `binCounts`                      |          1/14 |    0 |     0 |    0 |        1 |          1/14 |
 | `block`                          |          0/10 |    0 |     0 |    0 |        0 |           0/8 |
@@ -104,10 +104,10 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `electronConfiguration`          |          1/50 |    0 |     0 |    1 |        0 |          7/28 |
 | `ellipsis`                       |           0/8 |    0 |     0 |    0 |        0 |           1/6 |
 | `em`                             |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `endpoint`                       |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
+| `endpoint`                       |          3/40 |    0 |     0 |    0 |        3 |          4/30 |
 | `equilibriumCurve`               |          2/49 |    0 |     0 |    0 |        2 |          6/35 |
 | `equilibriumLine`                |          3/38 |    0 |     0 |    0 |        3 |          1/26 |
-| `equilibriumPoint`               |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
+| `equilibriumPoint`               |          3/40 |    0 |     0 |    0 |        3 |          4/30 |
 | `evaluate`                       |          1/53 |    0 |     0 |    1 |        0 |          9/32 |
 | `example`                        |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `exercise`                       |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
