@@ -162,10 +162,22 @@ impl<'c> Stamp<'c> {
                 let mut xs: Vec<GraphNode> =
                     args.iter().map(|&a| self.lower_shared(a, t)).collect();
                 match f {
+                    Func::Round if xs.len() == 2 => self.math_op(OpSpec::RoundDecimals, xs, t),
                     Func::Round => self.math_op(OpSpec::RoundMath, xs, t),
                     Func::Floor => self.math_op(OpSpec::Floor, xs, t),
                     Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), xs, t),
                     Func::Mod => self.math_op(OpSpec::Mod, xs, t),
+                    Func::Atan2 => self.math_op(OpSpec::Atan2, xs, t),
+                    Func::NPr => self.math_op(OpSpec::NPr, xs, t),
+                    Func::NCr => self.math_op(OpSpec::NCr, xs, t),
+                    Func::NthRoot => self.math_op(OpSpec::NthRoot, xs, t),
+                    // `log(x, b)`: `ln x / ln b`.
+                    Func::Ln if xs.len() == 2 => {
+                        let b = xs.pop().expect("a base");
+                        let lx = self.math_op(OpSpec::Ln, xs, t);
+                        let lb = self.math_op(OpSpec::Ln, vec![b], t);
+                        self.math_op(OpSpec::Div, vec![lx, lb], t)
+                    }
                     // More than two arguments fold from the left.
                     Func::Min | Func::Max => {
                         let spec = if f == Func::Min {
@@ -522,7 +534,7 @@ impl Stamp<'_> {
         if c.plans.arena.has_call(id) {
             self.fail(Error::BadMath {
                 text,
-                reason: "round, floor, min, max and clamp are for numeric math only".into(),
+                reason: "clamp is for numeric math only".into(),
             });
             return;
         }

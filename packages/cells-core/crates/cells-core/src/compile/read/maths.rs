@@ -892,13 +892,11 @@ impl SourceReader<'_> {
             plans: plans.clone().into(),
             opts: opts.clone().map(Box::new),
         };
-        // A `<math>` keeps `mod(a, b)` as written, as the current core
-        // does (`mod(17, 3)`, no number): the engine's to read; where a
-        // number is read, it lowers (CORE-REQUESTS row 190).
-        let keeps_as_written = mt.read.is_some()
-            && toks
-                .windows(2)
-                .any(|w| matches!(&w[0], Token::Ident(f) if f == "mod") && w[1] == Token::LParen);
+        // A `<math>` keeps `mod(a, b)` and `round(x, n)` as written, as the
+        // current core does (`mod(17, 3)`, no number): the engine's to
+        // read; where a number is read, they lower (CORE-REQUESTS rows 190
+        // and 195).
+        let keeps_as_written = mt.read.is_some() && calls_kept_as_written(&toks);
         let parsed = if keeps_as_written {
             Err(Error::BadMath {
                 text: mt.src().text(self.dast),
@@ -1619,4 +1617,38 @@ fn split_input(d: &Dast, nodes: &[NodeId], spaces: bool) -> Vec<Vec<InputItem>> 
     flush(&mut text, &mut entries);
     entries.retain(|e| !e.is_empty());
     entries
+}
+
+/// Whether math text calls `mod`, or `round` with two arguments, which a
+/// `<math>` keeps as written (CORE-REQUESTS rows 190 and 195).
+fn calls_kept_as_written(toks: &[Token]) -> bool {
+    toks.windows(2).enumerate().any(|(i, w)| {
+        let Token::Ident(f) = &w[0] else {
+            return false;
+        };
+        if w[1] != Token::LParen {
+            return false;
+        }
+        match f.as_str() {
+            "mod" => true,
+            "round" => {
+                // A comma at the call's own depth.
+                let mut depth = 0usize;
+                for t in &toks[i + 1..] {
+                    if t.opens() {
+                        depth += 1;
+                    } else if t.closes() {
+                        depth -= 1;
+                        if depth == 0 {
+                            return false;
+                        }
+                    } else if *t == Token::Comma && depth == 1 {
+                        return true;
+                    }
+                }
+                false
+            }
+            _ => false,
+        }
+    })
 }

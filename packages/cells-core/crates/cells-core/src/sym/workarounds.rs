@@ -226,6 +226,10 @@ pub(crate) fn evaluate_f64(e: &Expr, var: Option<(&str, f64)>) -> f64 {
         Expr::Pow(a, b) => crate::program::math_pow(go(a), go(b)),
         Expr::Apply(head, args) => match &**head {
             Expr::Sym(f) => match Func::named(&f.name()) {
+                // `log(0)` is -infinity here, at the pole, where a
+                // `<number>`'s is NaN (CORE-REQUESTS row 195).
+                Some(Func::Ln) if args.len() == 1 => crate::fmath::ln(go(&args[0])),
+                Some(Func::Log10) if args.len() == 1 => crate::fmath::log10(go(&args[0])),
                 Some(f) if f.takes(args.len()) => f.eval(&args.iter().map(go).collect::<Vec<_>>()),
                 _ => f64::NAN,
             },
