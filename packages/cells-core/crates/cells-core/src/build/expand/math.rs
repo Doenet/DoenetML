@@ -586,11 +586,14 @@ impl<'c> Builder<'c> {
         if let Some(&held) = self.derived.get(&slot) {
             return held;
         }
-        // An entry inside a math handle is math (ADR 0041).
+        // An entry inside a math handle is math (ADR 0041), and so is a
+        // number made one.
         if let BuiltSource::Op(op, ..) = &self.sources[slot.index()]
             && matches!(
                 **op,
-                PlannedOp::Spec(OpSpec::Sym(SymKind::Entry | SymKind::EntryInside))
+                PlannedOp::Spec(OpSpec::Sym(
+                    SymKind::Entry | SymKind::EntryInside | SymKind::NumberAsMath { .. }
+                ))
             )
         {
             return ValueType::Math;

@@ -1270,11 +1270,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#4176"
-        reason: "a collect of maths in the section gathers the math but not the list operator's results"
+        reason: "a collect of maths from a list operator whose number of entries a value gives is refused, an error at the collect"
         fails:
             - 'after the load: shows'
             - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
             - 'after step 3 (typeMath): shows'
+            - 'unexpected error cells-unsupported at "<collect componentType=\"math\" from=\"$sec\"/>"'
 ```
 
 ```yaml case
@@ -2172,9 +2174,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$si.sortVectorsBy"'
     cells:
         ref: "#3003, #4175, #4361"
-        reason: "a collect of a list's maths counts no items, the sort of points gives infos with no place, and forceSymbolic is refused"
+        reason: "the sort of points gives infos with no place, and forceSymbolic is refused"
         fails:
-            - "after the load: q2 shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "forceSymbolic"'
 ```
 
@@ -10786,9 +10787,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3849"
-        reason: "a collect of maths, or of the operator, from the section leaves the operator out"
+        reason: "a collect of the operator (`componentType=\"cumulativeSum\"`) from the section finds none"
         fails:
-            - "after the load: shows"
             - "after step 1 (setBoolean): shows"
 ```
 
