@@ -630,10 +630,18 @@ impl<'a> PlanCtx<'_, 'a> {
             Some(TextKind::Delimited(before, after)) => (before, after),
             Some(TextKind::Separated(_)) => return Ok(None),
             None if def.default_prop.is_none() => {
+                // A `<group>` written with its content shows that content
+                // (PLACEMENT-1.1), so its text is its children's; not one
+                // with `asList`, which puts commas between its items.
+                let group = ty.plays(crate::components::Role::Group)
+                    && matches!(row.body, Body::Plain)
+                    && !row.children.is_empty()
+                    && row.node != NodeId::NONE
+                    && self.p.rd.dast.attr_peek(row.node, "asList").is_none();
                 if !def.children.built()
                     || ty.lists_items()
                     || def.machinery.is_some()
-                    || def.structure_kind.is_some()
+                    || (def.structure_kind.is_some() && !group)
                 {
                     return Ok(None);
                 }
