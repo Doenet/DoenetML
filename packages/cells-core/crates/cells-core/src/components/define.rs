@@ -545,6 +545,7 @@ pub(super) const fn definition(
             lends_owned: false,
             derived_items: false,
             hide_condition: false,
+            prefill_condition: false,
             rebuilt_on_copy: false,
             gathered_whole: false,
             value_in_text: false,
@@ -1000,6 +1001,13 @@ impl ComponentDef {
         self.flags.derived_items = true;
         self
     }
+    /// Its planner reads a `prefill` condition
+    /// ([`super::Flags::prefill_condition`]).
+    pub(super) const fn prefill_condition(mut self) -> Self {
+        self.flags.prefill_condition = true;
+        self
+    }
+
     /// Its planner reads a `hide` condition ([`super::Flags::hide_condition`]).
     pub(super) const fn hide_condition(mut self) -> Self {
         self.flags.hide_condition = true;

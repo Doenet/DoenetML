@@ -1549,6 +1549,9 @@ pub struct Flags {
     /// $b"`, ATTRIBUTES-1.3) through `PlanCtx::condition`: the record
     /// passes it on, where any other flag's expression is refused.
     pub hide_condition: bool,
+    /// Its planner reads a `prefill` written as a condition (`not $b`),
+    /// followed until an entry (INTERACTION-1.2, #3649).
+    pub prefill_condition: bool,
     /// A repeat whose body is written in its DoenetML (`<repeat>`,
     /// `<repeatForSequence>`): a copy of it, `copy="$r"` or a bare `$r`,
     /// is the repeat rebuilt from that DoenetML where the copy stands

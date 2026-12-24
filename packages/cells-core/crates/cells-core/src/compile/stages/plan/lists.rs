@@ -1001,6 +1001,18 @@ impl<'a> Planning<'a> {
                         }
                         entries.push(ListEntry::Ref(self.nothing_ref(p)));
                     }
+                    // A select of several whose picks hold lists likewise:
+                    // one error and one blank, at the first.
+                    None if let Some(first) = self.pick_of_a_collection(t, p) => {
+                        if first {
+                            let plan = &self.ar.refs[p.index()];
+                            let mut whole = plan.clone();
+                            whole.steps.pop();
+                            let shown = format!("`${}`", display_of(self.rd.dast, &whole));
+                            self.ar.error_at(whole.node, &Error::SelectOfLists(shown));
+                            entries.push(ListEntry::Ref(self.nothing_ref(p)));
+                        }
+                    }
                     Some(GroupItem::Several { .. }) | None => {
                         self.push_spliced(t, e, p, &mut entries)
                     }
@@ -1197,6 +1209,35 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether reference `p`, planned from template `t`, is one of the
+    /// picks a select named whole gives a list (`select_picks`), and it is
+    /// a collection: Some, whether it is the first (LISTS-2.11).
+    fn pick_of_a_collection(&self, t: TemplateId, p: RefId) -> Option<bool> {
+        let plan = &self.ar.refs[p.index()];
+        let [
+            ..,
+            Step::Elem(x),
+            Step::Item(crate::components::Collection::Picks, index),
+        ] = &plan.steps[..]
+        else {
+            return None;
+        };
+        // A select of one stands for its pick (LISTS-2.4).
+        let rt = self.rd.template_up(t, plan.hops);
+        let Body::Choice(cid) = self.rd.referent_row(rt, *x).body else {
+            return None;
+        };
+        if self.rd.choice(cid).num_to_select == Some(1) {
+            return None;
+        }
+        let ty = self.rd.ref_target_type(&self.ar, t, p).ok()??;
+        // Not one the author names by its index (`$s[1]`).
+        let named = plan.node != NodeId::NONE && self.rd.dast.macro_has_index(plan.node);
+        (!named && plan.prop.is_none() && plan.entries.is_empty())
+            .then_some(index.constant_value() == Some(1))
+            .filter(|_| ty.entry_row().is_some() || ty.lists_items())
+    }
+
     /// Whether reference `p`, planned from template `t`, names a repeat
     /// by its path alone whose iterations each hold a collection
     /// ([`Self::is_collection`]): its items would be lists (LISTS-2.11).
@@ -1252,6 +1293,21 @@ impl<'a> Planning<'a> {
         let children = self.rd.elem_children(t, e);
         let capped = self.rd.own_row(t, e).component_type.live_len().is_some();
         let mut rows = Vec::new();
+        // A capped list with a piece of a live count: where each entry
+        // comes from is found by its pieces.
+        let points = row.entry_ports().len() == 2;
+        if capped
+            && !points
+            && pieces.iter().any(|piece| {
+                matches!(piece, ListPiece::Reference(q) | ListPiece::Element(q)
+                    if self.live_piece(t, *q, &mut Vec::new(), points, wide))
+            })
+        {
+            rows.extend((0..).zip(pieces).filter_map(|(at, piece)| match piece {
+                ListPiece::Reference(q) | ListPiece::Element(q) => Some((at, EntryOf::Piece(*q))),
+                ListPiece::Text(_) | ListPiece::Math(_) => None,
+            }));
+        }
         let mut k = 0;
         for piece in pieces {
             k += match piece {
@@ -1322,6 +1378,14 @@ impl<'a> Planning<'a> {
                                 if !capped && shown_as_itself {
                                     rows.push((k as u32, EntryOf::HiddenWith(*q)));
                                 }
+                            } else if plan
+                                .prop
+                                .is_none_or(|rp| rp.sel == PropSel::At(PropAt::List))
+                                && plan.entries.len() == 1
+                                && k < n
+                            {
+                                // An entry of a list (`$l[2]`).
+                                rows.push((k as u32, EntryOf::StyleOf(*q)));
                             }
                             1
                         }
