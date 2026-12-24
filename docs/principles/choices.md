@@ -3782,19 +3782,6 @@ steps:
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
               - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <repeat> or a <select> named in the branches is refused (cells-unsupported, in a branch interface): $cc.x.numItems is an error box, and with selects the conditional is"
-        fails:
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): no error at "$cc.x"'
-            - 'after step 2 (load): no error at "$cc.x[1]"'
-            - 'after step 2 (load): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): no error at "$cc.x"'
-            - 'after step 3 (setBoolean): no error at "$cc.x[1]"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
 ```
 
 ```yaml case
@@ -3841,22 +3828,6 @@ expectedFailures:
             - 'after step 3 (load): no error at "$cc.x.value"'
             - 'after step 3 (load): unexpected warning doenet-w0200 at "$cc.x.value"'
             - 'after step 3 (load): unexpected error doenet-e0094 at "<math extend=\"$cc.x[1].value\"/>"'
-    cells:
-        ref: "#3840, #3894"
-        reason: "the index after $cc.x is refused (cells-banned), $cc.x.numItems is refused (a <repeat> in a branch interface), a repeat and a select of one name are e0094, and $cc.x.value is cells-unknown-prop; none of their messages quotes the reference"
-        fails:
-            - 'after the load: no error at "$cc.x[1].value"'
-            - 'after the load: unexpected error cells-banned at "$cc.x[1].value"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$cc.x[1].value"'
-            - 'after step 1 (load): unexpected error cells-banned at "$cc.x[1].value"'
-            - 'after step 1 (load): unexpected error doenet-e0094 at "$cc.x.numItems"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): no error at "$cc.x[1].value"'
-            - 'after step 2 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1].value\"/>"'
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): no error at "$cc.x[1].value"'
-            - 'after step 3 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1].value\"/>"'
 ```
 
 ```yaml case
@@ -5179,18 +5150,6 @@ steps:
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><integer name="x">1</integer></case><case condition="true"><number name="x">2.5</number></case></conditionalContent><p><number extend="$x.value"/></p>
       expect: { shows: "[false] 2.5 2.5" }
-expectedFailures:
-    cells:
-        ref: "#4599"
-        reason: "a property after the name is NaN while the number is shown and a blank while the integer is"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 3 (load): shows'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 6 (load): shows'
 ```
 
 ```yaml case
@@ -6660,16 +6619,6 @@ principle: LISTS-2.4
 name: an index after a group holding a reference to a conditional or a one-pick select reaches into what it shows
 doenetML: <conditionalContent name="cc"><case condition="true"><math>(1,2)</math></case></conditionalContent><select name="s"><option><math>(3,4)</math></option></select><group name="g">$cc</group><group name="h">$s</group><p>$g[1] $g[2] $h[1] $h[2]</p>
 expect: { shows: "( 1, 2 ) ( 3, 4 ) ( 1, 2 ) ( 3, 4 ) 1 2 3 4" }
-expectedFailures:
-    cells:
-        ref: "#3015, #4584"
-        reason: "$cc in a group is refused, and an index after a group holding a reference is cells-not-indexable"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-indexable at "$g[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$h[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$h[2]"'
 ```
 
 ```yaml case
@@ -6699,13 +6648,6 @@ expect:
     shows: "1, 2 ⟦e0064⟧ 2"
     diagnostics:
         - { level: error, marks: <math extend="$cc"/>, quotes: ["$cc", "<math>"], code: doenet-e0064 }
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "$cc[2] is refused (cells-not-indexable): an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case

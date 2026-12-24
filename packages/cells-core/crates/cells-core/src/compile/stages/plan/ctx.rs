@@ -109,6 +109,16 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The string id of the element's children when they are one literal
     /// text and nothing else (`<label>A</label>`), interned: a value a
     /// student's change may write, as a `<text>`'s literal is.
+    /// [`sole_literal_text`](Self::sole_literal_text) with the white
+    /// space at either end trimmed: an `<m>`'s LaTeX.
+    pub(crate) fn sole_literal_trimmed(&mut self) -> Option<crate::dast::StrId> {
+        let d = self.p.rd.dast;
+        match self.elem().children[..] {
+            [Child::Text(s)] => Some(self.p.ar.intern_literal(d, d.strings.get(s).trim())),
+            _ => None,
+        }
+    }
+
     pub(crate) fn sole_literal_text(&mut self) -> Option<crate::dast::StrId> {
         let d = self.p.rd.dast;
         match self.elem().children[..] {
@@ -149,7 +159,8 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// A reference to prop `name` of element child `k` where it is a
-    /// `<math>` written, shown: what a label of one math reads (#4375).
+    /// `<math>` or an `<m>` written, shown: what a label of one reads
+    /// (#4375).
     fn sole_math_prop(&mut self, k: ElemId, name: &str) -> Option<RefId> {
         let row = self.p.rd.own_row(self.t, k);
         let d = self.p.rd.dast;
@@ -3225,6 +3236,15 @@ impl<'a> PlanCtx<'_, 'a> {
         let p = self.elem().extend?;
         (self.node() != NodeId::NONE && self.elem().copy == crate::dast::CopyKind::Extend)
             .then(|| format!("${}", self.p.ar.ref_display(self.p.rd.dast, p)))
+    }
+
+    /// The pieces a bare `copy` of a list of its own pieces has as its own
+    /// (`<list copy="$w"/>`, #4106), which outlining settled: the copied
+    /// list's, read as a list's children are. None for any other element.
+    pub(crate) fn copied_list_pieces(&mut self) -> Option<Result<Vec<ListPiece>>> {
+        let node = self.p.rd.copied_list(self.t, self.e)?;
+        let nodes = self.p.rd.dast.children(node).to_vec();
+        Some(self.list_pieces(&nodes))
     }
 
     /// A prop of the element whose prop the element extends

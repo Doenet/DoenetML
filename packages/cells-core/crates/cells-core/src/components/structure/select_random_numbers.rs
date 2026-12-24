@@ -501,6 +501,8 @@ pub(super) fn plan_draws_avoiding(
     live: Option<Source>,
 ) -> Result<(ElemWiring, Vec<Port>)> {
     let ty = ctx.component_type();
+    let mut wiring = ElemWiring::with_list(ty, n);
+    let excludes = list_excludes(ctx, &mut wiring, excludes)?;
     if 1 + params.len() + excludes.len() + combos.len() > MAX_VEC_IN {
         return Err(Error::Unsupported(format!(
             "<{}> excluding more than {} values and combinations' entries",
@@ -508,7 +510,6 @@ pub(super) fn plan_draws_avoiding(
             MAX_VEC_IN - 1 - params.len()
         )));
     }
-    let mut wiring = ElemWiring::with_list(ty, n);
     let param = |source: Source| match source {
         Source::Leaf(Leaf::Given(v)) => Source::constant(v),
         source => source,
@@ -584,6 +585,50 @@ pub(super) fn plan_draws_avoiding(
         wiring.set_entries(ElemWiring::vector_from(head, op, args, &[]));
     }
     Ok((wiring, inputs))
+}
+
+/// Excludes with each reference to a list whole (`exclude="$l"`) read as
+/// its entries (#3011): a list of a static length spliced into them, and
+/// one math value holding a list (a list input's, whose length can
+/// change) read as its first [`MAX_LIVE_ITEMS`] items, the missing value
+/// past its end, which excludes nothing.
+///
+/// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
+fn list_excludes(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    excludes: Vec<Source>,
+) -> Result<Vec<Source>> {
+    use crate::components::operators::sort::MAX_LIVE_ITEMS;
+    let mut out = Vec::with_capacity(excludes.len());
+    for s in excludes {
+        let Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) = s else {
+            out.push(s);
+            continue;
+        };
+        let entries = ctx.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+        match entries.as_slice() {
+            [ListEntry::Ref(q)] if ctx.ref_kind(*q) == Some(ValueKind::Math) => {
+                let held = wiring.hidden(Source::reference(*q));
+                for k in 1..=MAX_LIVE_ITEMS {
+                    let k = wiring.hidden(Source::constant(k as f64));
+                    let item = wiring.hidden(Source::computed(
+                        OpSpec::Sym(crate::program::SymKind::ListItem),
+                        vec![held, k],
+                    ));
+                    out.push(Source::value_of(item, item));
+                }
+            }
+            entries if entries.iter().all(|e| matches!(e, ListEntry::Ref(_))) => {
+                out.extend(entries.iter().map(|e| match e {
+                    ListEntry::Ref(q) => Source::reference(*q),
+                    _ => unreachable!("a reference"),
+                }));
+            }
+            _ => out.push(s),
+        }
+    }
+    Ok(out)
 }
 
 /// The mean, variance and standard deviation of the distribution a

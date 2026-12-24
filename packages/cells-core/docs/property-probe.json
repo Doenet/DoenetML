@@ -5,22 +5,19 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 16,
-            "computed": 85,
+            "attribute echo": 19,
+            "computed": 72,
             "meta": 3,
             "style": 9
         },
-        "missing_properties": 113,
+        "missing_properties": 103,
         "probed_tags": 269,
-        "properties": 6164,
+        "properties": 6198,
         "property_errors": 21,
-        "refused_attributes": 444,
+        "refused_attributes": 419,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
-            "attractTo",
-            "attractToConstraint",
-            "attractToGrid",
             "bezierControls",
             "constrainTo",
             "constrainToGraph",
@@ -30,7 +27,7 @@
             "controlVectors"
         ],
         "unprobed_tags": [],
-        "unreachable_properties": 106
+        "unreachable_properties": 72
     },
     "tags": {
         "abs": {
@@ -171,22 +168,21 @@
             "attributes": 8,
             "missing": {},
             "properties": 9,
-            "refused": ["disabled"],
-            "unnamed": true
+            "refused": ["disabled"]
         },
         "attractToConstraint": {
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["disabled"],
-            "unnamed": true
+            "refused": ["disabled"]
         },
         "attractToGrid": {
             "attributes": 16,
-            "missing": {},
+            "missing": {
+                "attribute echo": ["dz", "zOffset", "zThreshold"]
+            },
             "properties": 17,
-            "refused": ["disabled", "dz", "zOffset", "zThreshold"],
-            "unnamed": true
+            "refused": ["disabled", "dz", "zOffset", "zThreshold"]
         },
         "award": {
             "attributes": 25,
@@ -388,9 +384,7 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 38,
-            "missing": {
-                "computed": ["parMax", "parMin"]
-            },
+            "missing": {},
             "properties": 43,
             "refused": [
                 "disabled",
@@ -398,9 +392,7 @@
                 "extrapolateBackward",
                 "extrapolateForward",
                 "showCoordsWhenDragging",
-                "nearestPointAsCurve",
-                "addControls",
-                "controlOrder"
+                "nearestPointAsCurve"
             ]
         },
         "clampFunction": {
@@ -639,13 +631,7 @@
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,
-            "refused": [
-                "disabled",
-                "applyStyleToLabel",
-                "nearestPointAsCurve",
-                "derivVariables",
-                "derivVariable"
-            ]
+            "refused": ["disabled", "applyStyleToLabel", "nearestPointAsCurve"]
         },
         "description": {
             "attributes": 6,
@@ -713,11 +699,9 @@
         },
         "endpoint": {
             "attributes": 30,
-            "missing": {
-                "computed": ["xs", "numDimensionsForConstraints", "z"]
-            },
+            "missing": {},
             "properties": 40,
-            "refused": ["disabled", "z", "addControls", "controlOrder"]
+            "refused": ["disabled", "z"]
         },
         "equilibriumCurve": {
             "attribute_errors": [
@@ -744,19 +728,15 @@
         },
         "equilibriumLine": {
             "attributes": 26,
-            "missing": {
-                "computed": ["variables", "latex", "text"]
-            },
+            "missing": {},
             "properties": 38,
             "refused": ["disabled"]
         },
         "equilibriumPoint": {
             "attributes": 30,
-            "missing": {
-                "computed": ["xs", "numDimensionsForConstraints", "z"]
-            },
+            "missing": {},
             "properties": 40,
-            "refused": ["disabled", "z", "addControls", "controlOrder"]
+            "refused": ["disabled", "z"]
         },
         "evaluate": {
             "attributes": 32,
@@ -892,11 +872,7 @@
                 ]
             },
             "properties": 49,
-            "refused": [
-                "addControls",
-                "controlsPosition",
-                "hideOffGraphIndicators"
-            ]
+            "refused": ["hideOffGraphIndicators"]
         },
         "group": {
             "attributes": 8,
@@ -1060,7 +1036,7 @@
             "attributes": 28,
             "missing": {},
             "properties": 30,
-            "refused": ["disabled", "addControls", "controlOrder"]
+            "refused": ["disabled"]
         },
         "list": {
             "attributes": 19,
@@ -1426,11 +1402,9 @@
         },
         "point": {
             "attributes": 29,
-            "missing": {
-                "computed": ["numDimensionsForConstraints"]
-            },
+            "missing": {},
             "properties": 38,
-            "refused": ["disabled", "addControls", "controlOrder"]
+            "refused": ["disabled"]
         },
         "polygon": {
             "attribute_errors": [
@@ -1440,12 +1414,7 @@
             "attributes": 38,
             "missing": {},
             "properties": 40,
-            "refused": [
-                "disabled",
-                "rotationHandleVertices",
-                "addControls",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "rotationHandleVertices"]
         },
         "polyline": {
             "attributes": 32,
@@ -1531,12 +1500,7 @@
             "attributes": 41,
             "missing": {},
             "properties": 42,
-            "refused": [
-                "disabled",
-                "rotationHandleVertices",
-                "addControls",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "rotationHandleVertices"]
         },
         "ref": {
             "attributes": 9,
@@ -1580,7 +1544,7 @@
             "attributes": 47,
             "missing": {},
             "properties": 45,
-            "refused": ["disabled", "addControls", "controlOrder"]
+            "refused": ["disabled"]
         },
         "repeat": {
             "attributes": 9,
@@ -2031,12 +1995,7 @@
             "attributes": 38,
             "missing": {},
             "properties": 40,
-            "refused": [
-                "disabled",
-                "rotationHandleVertices",
-                "addControls",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "rotationHandleVertices"]
         },
         "triggerSet": {
             "attributes": 14,
@@ -2072,7 +2031,7 @@
             "attributes": 32,
             "missing": {},
             "properties": 40,
-            "refused": ["disabled", "addControls", "controlOrder"]
+            "refused": ["disabled"]
         },
         "vectorField": {
             "attributes": 17,
@@ -2082,11 +2041,9 @@
         },
         "video": {
             "attributes": 13,
-            "missing": {
-                "computed": ["aspectRatio"]
-            },
+            "missing": {},
             "properties": 20,
-            "refused": ["disabled", "aspectRatio"]
+            "refused": ["disabled"]
         },
         "when": {
             "attributes": 19,

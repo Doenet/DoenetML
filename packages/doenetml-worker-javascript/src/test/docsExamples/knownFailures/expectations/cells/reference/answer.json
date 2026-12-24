@@ -1,12 +1,4 @@
 {
-    "reference/answer.mdx#0e5abc8a4b": {
-        "ref": "#3679",
-        "reason": "a legend's anchor is an unsupported attribute: an error, and its box in the graph",
-        "fails": [
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-6,-6)\\\"\"",
-            "after step 1 (submit): shows"
-        ]
-    },
     "reference/answer.mdx#58fdb52773": {
         "ref": "#2991",
         "reason": "a bare $ans is a copy of the answer",

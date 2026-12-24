@@ -643,6 +643,7 @@ impl ComponentType {
             Video => &[
                 ("size", Is(Text)),
                 ("width", Is(Number)),
+                ("aspectRatio", Is(Number)),
                 ("youtube", Is(Text)),
                 ("source", Is(Text)),
                 // What its player reports (#3002).
@@ -1170,6 +1171,9 @@ impl ComponentType {
                 ("numThroughPoints", Is(Integer)),
                 ("numericalCenter", Is(Point)),
                 ("throughPoints", ListOf(Point)),
+                // A curve's parameter range, none of a circle's.
+                ("parMin", Is(Number)),
+                ("parMax", Is(Number)),
             ],
             BestFitLine => &[
                 ("points", ListOf(Point)),
@@ -1192,6 +1196,8 @@ impl ComponentType {
                 ("equation", Is(Math)),
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
+                // A line's (`Line`).
+                ("variables", Is(Math)),
             ],
             LineSegment => &[
                 // A math, as the current core makes it (CORE-REQUESTS row
@@ -1302,6 +1308,7 @@ impl ComponentType {
                 ("numInputs", Is(Integer)),
                 ("numOutputs", Is(Integer)),
                 ("variablesExpr", Code),
+                ("evalExpr", Code),
             ],
             // How its function evaluates, as a `<function>`'s (#2866).
             ClampFunction | WrapFunctionPeriodic => &[
