@@ -4402,16 +4402,6 @@ expectedFailures:
             - 'after step 7 (load): unexpected warning doenet-w0104 at "$g[1]"'
             - 'after step 8 (load): no error at "$g[1]"'
             - 'after step 8 (load): unexpected warning doenet-w0104 at "$g[1]"'
-    cells:
-        ref: "#4584"
-        reason: "where the reference a group holds names nothing or is on a cycle, that error is reported at the index too, as an error box"
-        fails:
-            - 'after step 3 (load): p shows'
-            - 'after step 6 (load): p shows'
-            - 'after step 8 (load): p shows'
-            - 'after step 3 (load): unexpected error doenet-w0104 at "$g[1]"'
-            - 'after step 6 (load): unexpected error doenet-e0005 at "$a[1]"'
-            - 'after step 8 (load): unexpected error doenet-e0005 at "$g[1]"'
 ```
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
 

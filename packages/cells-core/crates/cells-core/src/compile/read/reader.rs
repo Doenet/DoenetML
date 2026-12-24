@@ -172,6 +172,10 @@ pub(in crate::compile) struct Arenas {
     /// The references being walked, outermost first: a walk that reaches
     /// one of them again (`<list name="l">$l[1]</list>`, #4579) is a cycle.
     pub(in crate::compile) walking: Vec<WalkKey>,
+    /// The last walk made within another that failed: its error, and, of a
+    /// cycle, how many walks began before the loop's first. The walk around
+    /// it fails by it, and reports nothing of its own (DIAGNOSTICS-2.4).
+    pub(in crate::compile) failed_within: Option<(String, usize)>,
 }
 
 impl Arenas {
