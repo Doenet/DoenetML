@@ -33,6 +33,7 @@ import { withValidationState } from "./_input-credit";
 import { useT } from "../../i18n";
 import "./matching.css";
 import { useCoreAction } from "./_core-action";
+import { asArray } from "./_view-values";
 
 /** What a dragged item would be dropped on. */
 type DropTarget =
@@ -128,12 +129,20 @@ function naturalSlots(n: number) {
  */
 function withDefaults(props: MatchingData["props"]): MatchingData["props"] {
     const p = props as Partial<MatchingData["props"]>;
-    const premiseIndices = p.premiseSlotChildIndices ?? [];
-    const responseIndices = p.responseSlotChildIndices ?? [];
-    const numPremises = p.numPremises ?? premiseIndices.length;
-    const numResponses = p.numResponses ?? responseIndices.length;
-    const activePremiseSlots =
-        p.activePremiseSlots ?? naturalSlots(numPremises);
+    // A list that is not one is left out too, and so is a count that is
+    // not a count.
+    const list = <T,>(value: T[] | undefined, otherwise: T[]) =>
+        Array.isArray(value) ? value : otherwise;
+    const count = (value: number | undefined, otherwise: number) =>
+        Number.isSafeInteger(value) && value! >= 0 ? value! : otherwise;
+    const premiseIndices = list(p.premiseSlotChildIndices, []);
+    const responseIndices = list(p.responseSlotChildIndices, []);
+    const numPremises = count(p.numPremises, premiseIndices.length);
+    const numResponses = count(p.numResponses, responseIndices.length);
+    const activePremiseSlots = list(
+        p.activePremiseSlots,
+        naturalSlots(numPremises),
+    );
     return {
         ...props,
         numPremises,
@@ -141,12 +150,16 @@ function withDefaults(props: MatchingData["props"]): MatchingData["props"] {
         premiseSlotChildIndices: premiseIndices,
         responseSlotChildIndices: responseIndices,
         activePremiseSlots,
-        activeResponseSlots:
-            p.activeResponseSlots ?? naturalSlots(numResponses),
-        premiseSlotTexts: p.premiseSlotTexts ?? [],
-        responseSlotTexts: p.responseSlotTexts ?? [],
-        matchedResponseSlots:
-            p.matchedResponseSlots ?? activePremiseSlots.map(() => []),
+        activeResponseSlots: list(
+            p.activeResponseSlots,
+            naturalSlots(numResponses),
+        ),
+        premiseSlotTexts: list(p.premiseSlotTexts, []),
+        responseSlotTexts: list(p.responseSlotTexts, []),
+        matchedResponseSlots: list(
+            p.matchedResponseSlots,
+            activePremiseSlots.map(() => []),
+        ),
     };
 }
 
@@ -374,7 +387,7 @@ export const Matching: BasicComponent<MatchingData> = ({
     const pileByNumber = new Map(piles.map((info) => [info.pile, info]));
 
     // Item feedback: the premises (cards) marked for another look.
-    const marked = new Set(SVs.itemFeedback ?? []);
+    const marked = new Set(asArray(SVs.itemFeedback));
     const markText = openSort
         ? t("cardsort-feedback-check-card", undefined, "Check this card")
         : t("matching-feedback-check-item", undefined, "Check this item");

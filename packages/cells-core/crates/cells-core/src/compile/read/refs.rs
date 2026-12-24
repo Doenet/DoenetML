@@ -1765,18 +1765,21 @@ impl<'a> SourceReader<'a> {
         let mut responses_from: Option<(TemplateId, ElemId, bool, usize)> = None;
         // `$x` naming a component inside a choice's branches, which the
         // name table registers at the choice (CHOICES-1.5): `$cc.x`.
+        // An index in its first part reads into what it stands for.
+        let mut bare_index = false;
         if let Some((tpl, x)) =
             self.bare_iface(cur_t, e0, names[0], parts[0], &display, &mut steps)?
         {
             cur_t = tpl;
             at = At::Elem(x);
             after_iface = true;
+            bare_index = d.part_indices(parts[0]).next().is_some();
         }
         // Whether the last interface step is through a select of one option.
         let mut iface_single = false;
         for (i, &part) in parts.iter().enumerate() {
             // An index after an interface name: read by the index loop.
-            let mut index_after_iface = false;
+            let mut index_after_iface = i == 0 && bare_index;
             // An element outlined as a box (an earlier compile's, or one
             // outlining could not read) has no props, children or items: a
             // path through it ends at it, and reads as undefined when built
@@ -4466,7 +4469,15 @@ impl<'a> SourceReader<'a> {
         }
         let (step, tpl, x) = self.iface_step(cid, d.strings.get(name), display)?;
         steps.push(step);
-        if d.part_indices(part).next().is_some() {
+        // An index reads into the component the name stands for, in
+        // whichever branch is shown, as after `$cc.x` (#3840): not yet
+        // into a choice or a repeat there.
+        if d.part_indices(part).next().is_some()
+            && matches!(
+                self.outlined(tpl).elems[x.index()].body,
+                Body::Repeat { .. } | Body::Choice(_)
+            )
+        {
             return Err(Error::Banned(format!(
                 "'${display}': an index after an interface name"
             )));

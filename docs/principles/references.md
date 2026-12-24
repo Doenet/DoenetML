@@ -2163,64 +2163,24 @@ expectedFailures:
         fails:
             - 'after the load: p3 shows'
             - 'after the load: v shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"md\" type=\"math\" disabled styleNumber=\"2\">1 2</list>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<point name=\"P\" hide disabled styleNumber=\"3\">(1,2)</point>"'
             - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e1.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e2.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.disabled"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$eP.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$eP.disabled"'
-            - 'after the load: unexpected error cells-unknown-prop at "$eP.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$f.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cf.hidden"'
             - 'after step 1 (setBoolean): p3 shows'
             - 'after step 1 (setBoolean): v shows'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<list name=\"md\" type=\"math\" disabled styleNumber=\"2\">1 2</list>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<point name=\"P\" hide disabled styleNumber=\"3\">(1,2)</point>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$e1.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$e2.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$e.disabled"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$e.styleNumber"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$eP.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$eP.disabled"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$eP.styleNumber"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$f.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$cf.hidden"'
             - 'after step 2 (typeMath): p3 shows'
             - 'after step 2 (typeMath): v shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<list name=\"md\" type=\"math\" disabled styleNumber=\"2\">1 2</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<point name=\"P\" hide disabled styleNumber=\"3\">(1,2)</point>"'
             - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e1.hidden"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e2.hidden"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e.disabled"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e.styleNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$eP.hidden"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$eP.disabled"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$eP.styleNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$f.hidden"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cf.hidden"'
             - 'after step 3 (typeMath): p3 shows'
             - 'after step 3 (typeMath): v shows'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<list name=\"md\" type=\"math\" disabled styleNumber=\"2\">1 2</list>"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<point name=\"P\" hide disabled styleNumber=\"3\">(1,2)</point>"'
             - 'after step 3 (typeMath): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 3 (typeMath): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e1.hidden"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e2.hidden"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e.disabled"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$e.styleNumber"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$eP.hidden"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$eP.disabled"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$eP.styleNumber"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$f.hidden"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cf.hidden"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "disabled"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "disabled"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "disabled"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "disabled"'
 ```
 
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
@@ -2742,12 +2702,6 @@ steps:
     - { do: typeMath, name: to, value: "5", expect: { shows: "9, 25 [3] [5] [2] 9, 25 9, 25 9, 25 9, 25 9, 25" } }
     - { do: typeMath, name: count, value: "0", expect: { shows: "[3] [5] [0]" } }
     - { do: typeMath, name: count, value: "3", expect: { shows: "9, 16, 25 [3] [5] [3] 9, 16, 25 9, 16, 25 9, 16, 25 9, 16, 25 9, 16, 25" } }
-expectedFailures:
-    cells:
-        ref: "#3015, #3793"
-        reason: "an extend of an extend of a paragraph holding the repeat is refused, and the next extend names it (error boxes); to is ignored, so from 3 to 5 in 2 shows 9, 16"
-        fails:
-            - "shows"
 ```
 
 ```yaml case
@@ -2985,10 +2939,6 @@ expectedFailures:
         fails:
             - 'after the load: q shows'
             - 'after the load: q2 shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<section name=\"s2\" copy=\"$s1\"/>"'
-            - 'after the load: unexpected error cells-banned at "<conditionalContent name=\"cm2\" extend=\"$cm\"/>"'
-            - 'after the load: unexpected error cells-banned at "<select name=\"se2\" extend=\"$se\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<section name=\"s4\" copy=\"$s3\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$o2[1].go.r\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$o3[1].r\"/>"'
@@ -2998,12 +2948,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "$cc.rr"'
             - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
             - 'after the load: unexpected error cells-banned at "<text extend=\"$cc.rr[2]\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<sort><shuffle>$cc.rr</shuffle></sort>"'
             - 'after step 1 (typeMath): q shows'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<section name=\"s2\" copy=\"$s1\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent name=\"cm2\" extend=\"$cm\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<select name=\"se2\" extend=\"$se\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<section name=\"s4\" copy=\"$s3\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$o2[1].go.r\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$o3[1].r\"/>"'
@@ -3013,13 +2958,8 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "$cc.rr"'
             - 'after step 1 (typeMath): unexpected error cells-not-indexable at "$cc[2]"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<text extend=\"$cc.rr[2]\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<sort><shuffle>$cc.rr</shuffle></sort>"'
             - 'after step 2 (setBoolean): q shows'
             - 'after step 2 (setBoolean): q2 shows'
-            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<section name=\"s2\" copy=\"$s1\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<conditionalContent name=\"cm2\" extend=\"$cm\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<select name=\"se2\" extend=\"$se\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<section name=\"s4\" copy=\"$s3\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$o2[1].go.r\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$o3[1].r\"/>"'
@@ -3029,7 +2969,6 @@ expectedFailures:
             - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$cc.rr"'
             - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<text extend=\"$cc.rr[2]\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<sort><shuffle>$cc.rr</shuffle></sort>"'
 ```
 
 ```yaml case
@@ -3079,8 +3018,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: unexpected error cells-unsupported at "<list name=\"le\" extend=\"$cc.r\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect name=\"rc\" extend=\"$c\"/>"'
-            - 'after the load: unexpected error cells-banned at "<select name=\"rse\" extend=\"$se\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list name=\"rle\" extend=\"$le\"/>"'
             - 'after the load: unexpected error cells-unknown-prop at "$rse.numItems"'
 ```
 
@@ -3899,10 +3836,8 @@ expectedFailures:
         reason: "a math from a function, and a math or a text from an m, are refused"
         fails:
             - "after the load: f1 shows"
-            - "after the load: m1 shows"
             - "after the load: m2 shows"
             - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$f\"/>"'
-            - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$e\"/>"'
             - 'after the load: unexpected error doenet-e0063 at "<text extend=\"$e\"/>"'
 ```
 
@@ -3983,16 +3918,12 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
     cells:
         ref: "#4513"
-        reason: "a line, an m or a function is an error box or NaN with no warning, and a label is read as a math"
+        reason: "a function in a number is NaN with no warning, and a label in a math is read as math"
         fails:
             - 'after the load: n shows'
             - 'after the load: m shows'
-            - 'after the load: no warning at "$l"'
-            - 'after the load: no warning at "<line through=\"(0,0) (1,1)\"/>"'
             - 'after the load: no warning at "$f"'
             - 'after the load: no warning at "$lb"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$l</number>"'
-            - 'after the load: unexpected error cells-unsupported at "<number><line through=\"(0,0) (1,1)\"/></number>"'
 ```
 
 ```yaml case
@@ -4010,13 +3941,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "$i"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$i</boolean>"'
-    cells:
-        ref: "#4513"
-        reason: "each is an error, with an error box"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "$i"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$i</number>"'
 ```
 
 ```yaml case
@@ -4041,21 +3965,14 @@ expectedFailures:
         fails:
             - "after the load: n shows"
     cells:
-        ref: "#4513, #4514"
-        reason: "the line is an error, not a warning, and its slope an unknown property"
+        ref: "#4513"
+        reason: "a line a conditional or a group stands in as is an error in a number, not a blank with a warning"
         fails:
             - 'after the load: n shows'
-            - 'after the load: v shows'
             - 'after the load: no warning at "$cc"'
             - 'after the load: no warning at "$g"'
-            - 'after the load: no warning at "$s"'
-            - 'after the load: no warning at "$r[1]"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$cc</number>"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$s</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$r[1]</number>"'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.slope"'
-            - 'after the load: unexpected error doenet-w0104 at "$s.slope"'
 ```
 
 ```yaml case
@@ -4400,7 +4317,6 @@ expectedFailures:
         reason: "a group in error in a case not shown is drawn as an error box; a group made from a select of several is refused (cells-banned) and one from a name in a pick (cells-unsupported), messages that do not quote the group; the error for `$outer[1].r` quotes `$outer.r`; no unique-variants info at a select whose numToSelect is a reference"
         fails:
             - 'after the load: q shows'
-            - 'after the load: no info at "<select name=\"r4\" numToSelect=\"$n\"><option><math>1</math></option><option><math>2</math></option></select>"'
             - 'after the load: no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
             - 'after the load: no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
             - 'after the load: no error at "<group extend=\"$outer[1].r\"/>" quoting ["$outer[1].r","<group>"]'
@@ -4409,7 +4325,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$outer[1].r\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<group extend=\"$s[1].r\"/>"'
-            - 'after step 1 (setBoolean): no info at "<select name=\"r4\" numToSelect=\"$n\"><option><math>1</math></option><option><math>2</math></option></select>"'
             - 'after step 1 (setBoolean): no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
             - 'after step 1 (setBoolean): no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
             - 'after step 1 (setBoolean): no error at "<group extend=\"$outer[1].r\"/>" quoting ["$outer[1].r","<group>"]'
@@ -4418,7 +4333,6 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$outer[1].r\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<group extend=\"$s[1].r\"/>"'
-            - 'after step 2 (reload): no info at "<select name=\"r4\" numToSelect=\"$n\"><option><math>1</math></option><option><math>2</math></option></select>"'
             - 'after step 2 (reload): no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
             - 'after step 2 (reload): no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
             - 'after step 2 (reload): no error at "<group extend=\"$outer[1].r\"/>" quoting ["$outer[1].r","<group>"]'
@@ -4928,23 +4842,11 @@ expectedFailures:
         reason: "a group made from an iteration, a group holding a repeat, a pick or a whole select is refused (cells-uncopyable-type), a shuffle of groups of several is refused, and a group made from a conditional is an error (e0065)"
         fails:
             - 'after the load: q shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\"><group><text>a</text><text>a</text></group><group><text>a</text><text>a</text></group></shuffle>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$hr\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[1]\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s2[1]\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s1\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group copy=\"$s1b\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<group extend=\"$sh[1]\"/>"'
             - 'after step 1 (setBoolean): q shows'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<shuffle name=\"sh\"><group><text>a</text><text>a</text></group><group><text>a</text><text>a</text></group></shuffle>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$hr\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$r[1]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$s2[1]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$s1\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group copy=\"$s1b\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<group extend=\"$sh[1]\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sh[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sh[1]\"/>"'
 ```
 
 ```yaml case
@@ -5022,7 +4924,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$r[1]\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
             - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$r3[1]\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$h[1]"'
             - 'after the load: unexpected error cells-not-indexable at "$r2[1][2]"'
             - 'after the load: unexpected error cells-not-indexable at "$cc3[1]"'
             - 'after the load: unexpected error cells-ambiguous-iteration at "<math extend=\"$r6[1]\"/>"'
@@ -5041,7 +4942,6 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected error doenet-e0063 at "<math extend=\"$r[1]\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0063 at "<math extend=\"$r3[1]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$h[1]"'
             - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$r2[1][2]"'
             - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc3[1]"'
             - 'after step 1 (setBoolean): unexpected error cells-ambiguous-iteration at "<math extend=\"$r6[1]\"/>"'
@@ -5060,7 +4960,6 @@ expectedFailures:
             - 'after step 2 (reload): unexpected error doenet-e0063 at "<math extend=\"$r[1]\"/>"'
             - 'after step 2 (reload): unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
             - 'after step 2 (reload): unexpected error doenet-e0063 at "<math extend=\"$r3[1]\"/>"'
-            - 'after step 2 (reload): unexpected error cells-not-indexable at "$h[1]"'
             - 'after step 2 (reload): unexpected error cells-not-indexable at "$r2[1][2]"'
             - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc3[1]"'
             - 'after step 2 (reload): unexpected error cells-ambiguous-iteration at "<math extend=\"$r6[1]\"/>"'
@@ -5450,10 +5349,6 @@ expectedFailures:
             - 'after the load: no error at "<repeat extend=\"$cc.r.hidden\"/>" quoting ["$cc.r.hidden","<repeat>"]'
             - 'after the load: no error at "<repeat extend=\"$sec4.ss2[2].rv\"/>" quoting ["$sec4.ss2[2].rv","<repeat>"]'
             - 'after the load: no error at "<repeat extend=\"$cc.r\"/>" quoting ["$cc.r","<repeat>"]'
-            - 'after the load: unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<section name=\"sec4\" copy=\"$sec3\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<case copy=\"$k1\" condition=\"true\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cc\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat copy=\"$cc.r\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$cc2.r\"/>"'
@@ -5496,10 +5391,6 @@ expectedFailures:
             - 'after step 1 (setBoolean): no error at "<repeat extend=\"$cc.r.hidden\"/>" quoting ["$cc.r.hidden","<repeat>"]'
             - 'after step 1 (setBoolean): no error at "<repeat extend=\"$sec4.ss2[2].rv\"/>" quoting ["$sec4.ss2[2].rv","<repeat>"]'
             - 'after step 1 (setBoolean): no error at "<repeat extend=\"$cc.r\"/>" quoting ["$cc.r","<repeat>"]'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<section name=\"sec4\" copy=\"$sec3\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<case copy=\"$k1\" condition=\"true\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$cc\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$cc.r\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$cc2.r\"/>"'
@@ -5542,10 +5433,6 @@ expectedFailures:
             - 'after step 2 (reload): no error at "<repeat extend=\"$cc.r.hidden\"/>" quoting ["$cc.r.hidden","<repeat>"]'
             - 'after step 2 (reload): no error at "<repeat extend=\"$sec4.ss2[2].rv\"/>" quoting ["$sec4.ss2[2].rv","<repeat>"]'
             - 'after step 2 (reload): no error at "<repeat extend=\"$cc.r\"/>" quoting ["$cc.r","<repeat>"]'
-            - 'after step 2 (reload): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\"/>"'
-            - 'after step 2 (reload): unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
-            - 'after step 2 (reload): unexpected error cells-uncopyable-type at "<section name=\"sec4\" copy=\"$sec3\"/>"'
-            - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<case copy=\"$k1\" condition=\"true\"/>"'
             - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$cc\"/>"'
             - 'after step 2 (reload): unexpected error cells-banned at "<repeat copy=\"$cc.r\"/>"'
             - 'after step 2 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$cc2.r\"/>"'
@@ -5618,10 +5505,8 @@ expectedFailures:
             - 'after the load: no error at "<sequence extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<sequence>"]'
             - 'after the load: no error at "<sequence extend=\"$sec2.s\"/>" quoting ["$sec2.s","<sequence>"]'
             - 'after the load: no error at "<selectFromSequence extend=\"$o3[1].s\"/>" quoting ["$o3[1].s","<selectFromSequence>"]'
-            - 'after the load: unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect extend=\"$ca.c\"/>"'
             - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$ce.c\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$sec2.s"'
             - 'after step 1 (setBoolean): q shows'
             - 'after step 1 (setBoolean): no error at "<collect extend=\"$ca.c\"/>" quoting ["$ca.c","<collect>"]'
             - 'after step 1 (setBoolean): no error at "<sort extend=\"$cb.c\"/>" quoting ["$cb.c","<sort>"]'
@@ -5633,10 +5518,8 @@ expectedFailures:
             - 'after step 1 (setBoolean): no error at "<sequence extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<sequence>"]'
             - 'after step 1 (setBoolean): no error at "<sequence extend=\"$sec2.s\"/>" quoting ["$sec2.s","<sequence>"]'
             - 'after step 1 (setBoolean): no error at "<selectFromSequence extend=\"$o3[1].s\"/>" quoting ["$o3[1].s","<selectFromSequence>"]'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-bad-collect at "<collect extend=\"$ca.c\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent extend=\"$ce.c\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$sec2.s"'
             - 'after step 2 (reload): q shows'
             - 'after step 2 (reload): no error at "<collect extend=\"$ca.c\"/>" quoting ["$ca.c","<collect>"]'
             - 'after step 2 (reload): no error at "<sort extend=\"$cb.c\"/>" quoting ["$cb.c","<sort>"]'
@@ -5648,10 +5531,8 @@ expectedFailures:
             - 'after step 2 (reload): no error at "<sequence extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<sequence>"]'
             - 'after step 2 (reload): no error at "<sequence extend=\"$sec2.s\"/>" quoting ["$sec2.s","<sequence>"]'
             - 'after step 2 (reload): no error at "<selectFromSequence extend=\"$o3[1].s\"/>" quoting ["$o3[1].s","<selectFromSequence>"]'
-            - 'after step 2 (reload): unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
             - 'after step 2 (reload): unexpected error cells-bad-collect at "<collect extend=\"$ca.c\"/>"'
             - 'after step 2 (reload): unexpected error cells-banned at "<conditionalContent extend=\"$ce.c\"/>"'
-            - 'after step 2 (reload): unexpected error cells-unknown-prop at "$sec2.s"'
 ```
 
 ```yaml case
