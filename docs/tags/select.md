@@ -473,9 +473,7 @@ expectedFailures:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
             - 'after the load (variant 1): unexpected error cells-unsupported at "$o[2].r"'
-            - 'after the load (variant 1): unexpected error cells-banned at "$o[2].r[2].s[1].p"'
             - 'after the load (variant 2): unexpected error cells-unsupported at "$o[2].r"'
-            - 'after the load (variant 2): unexpected error cells-banned at "$o[2].r[2].s[1].p"'
 ```
 
 ## Options

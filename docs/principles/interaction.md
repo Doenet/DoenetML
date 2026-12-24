@@ -3479,7 +3479,6 @@ expectedFailures:
         ref: "#4706"
         reason: "an empty list beside one value in brackets keeps the brackets, and neither input takes an entry"
         fails:
-            - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
 ```
@@ -3505,7 +3504,6 @@ expectedFailures:
         ref: "#4706"
         reason: "an empty list beside one value in brackets keeps the brackets, and no input takes an entry"
         fails:
-            - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
