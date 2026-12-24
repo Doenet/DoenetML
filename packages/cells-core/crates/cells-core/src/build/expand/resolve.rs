@@ -656,7 +656,7 @@ impl<'c> Builder<'c> {
     }
 
     /// `port_targets` before a text or LaTeX after the prop.
-    fn value_targets(
+    pub(in crate::build) fn value_targets(
         &mut self,
         target: Resolved,
         prop: Option<RefProp>,

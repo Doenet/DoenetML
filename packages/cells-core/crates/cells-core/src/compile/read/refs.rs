@@ -2151,10 +2151,11 @@ impl<'a> SourceReader<'a> {
                     At::Iteration
                         if self.child_named(cur_t, ROOT_SCOPE, names[i])?.is_none()
                             && let Some(x) = self.one_elem(cur_t)
-                            && names_prop(
+                            && (names_prop(
                                 self.outlined(cur_t).elems[x.index()].component_type,
                                 name,
-                            ) =>
+                            ) || name.trim() == "value"
+                                && self.item_itself(cur_t).is_some()) =>
                     {
                         steps.push(Step::Elem(x));
                         at = At::Elem(x);
@@ -2908,8 +2909,19 @@ impl<'a> SourceReader<'a> {
                             // `value` is the same.
                             let in_points =
                                 matches!(steps.last(), Some(Step::Item(Collection::ListPoints, _)));
-                            let name = match component_type.entry_itself() {
-                                Some(itself) if in_points && name == "value" => itself,
+                            let itself = if in_points {
+                                component_type.entry_itself()
+                            } else if matches!(
+                                steps.as_slice(),
+                                [.., Step::Iter(_), Step::Elem(x)] if *x == e
+                            ) {
+                                // An entry of a list over a value (#2989).
+                                self.item_itself(cur_t)
+                            } else {
+                                None
+                            };
+                            let name = match itself {
+                                Some(itself) if name == "value" => itself,
                                 _ => name,
                             };
                             if component_type.entry_itself() == Some(name)
@@ -6084,6 +6096,16 @@ impl<'a> SourceReader<'a> {
         // A group stands for what it holds, which is not one type.
         let first = types.next()??;
         (!first.plays(Role::Group) && types.all(|ty| ty == Some(first))).then_some(first)
+    }
+
+    /// The name after an entry of a list over a value that is the entry
+    /// itself, where `t` is such a list's item: a vector list's
+    /// `displacement`, which its `value` reads (#4378, #2989).
+    fn item_itself(&self, t: TemplateId) -> Option<&'static str> {
+        let (pt, e) = self.outlined(t).parent?;
+        self.outlined(pt).elems[e.index()]
+            .component_type
+            .entry_itself()
     }
 
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
