@@ -912,6 +912,15 @@ impl GivenPoint {
         }
     }
 
+    /// Its two coordinates as written, where both are literal numbers
+    /// (`(1, 2)`): a point no reader changes.
+    pub(crate) fn literal(&self) -> Option<[f64; 2]> {
+        match self {
+            GivenPoint::Tuple([x, y]) => Some([x.literal()?, y.literal()?]),
+            _ => None,
+        }
+    }
+
     /// Its third coordinate, in a shape in space (ADR 0137): None for a
     /// point the list gives two, or a reference.
     pub(crate) fn z(&self) -> Option<Source> {
