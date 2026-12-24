@@ -590,12 +590,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: p shows"
-    cells:
-        ref: "#2996"
-        reason: "removeStrings isn't applied to a prefill: a unit in it is read, with a warning (#3639)"
-        fails:
-            - "after the load: shows"
-            - "after the load: p shows"
 ```
 
 ```yaml case

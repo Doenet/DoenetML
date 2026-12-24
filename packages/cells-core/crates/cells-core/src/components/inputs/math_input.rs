@@ -237,7 +237,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None => (None, None),
     };
     let prefill_latex = latex_written.as_deref().map(|l| ctx.intern(l));
-    let min_width = Texts {
+    let mut min_width = Texts {
         min_width: ctx.intern(&min_width),
         empty: ctx.intern(""),
         prefill_latex,
@@ -457,6 +457,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         GivenId::Children(0)
     };
+    let entry = Entry {
+        remove: words(&attrs.removeStrings),
+        union_from_u: attrs.unionFromU,
+        split: attrs.splitSymbols,
+    };
     let text_of = attrs.prefill.unwrap_or(attrs.children);
     let bound = matches!(value, Source::Flow(Flow::Alias(_))) || text_of.references > 0;
     if bound {
@@ -525,6 +530,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             engine.parse_tree_as(text, Some(&opts))
         };
         match parsed {
+            // A prefill whose LaTeX, as the box shows it, holds a string
+            // `removeStrings` takes out starts as that LaTeX read as an
+            // entry is (mathInput.remove-strings, #2996).
+            // Its `rawRendererValue` is that LaTeX until it is touched,
+            // as a `prefillLatex` is.
+            Ok(tree) if matches!(given, GivenId::Attr(..)) => {
+                match prefill_read_as_entry(&mut engine, &tree, &entry, &opts) {
+                    Some((read, shown)) => {
+                        min_width.prefill_latex = Some(ctx.intern(&shown));
+                        Some(read)
+                    }
+                    None => Some(tree),
+                }
+            }
             Ok(tree) => Some(tree),
             Err(reason) => {
                 // What the build's parse can't hold (LaTeX, `&#36;x`):
@@ -641,6 +660,49 @@ fn words_of(text: &str) -> Vec<String> {
         .filter(|w| !w.is_empty())
         .map(str::to_string)
         .collect()
+}
+
+/// How an entry is read before it is parsed: the strings taken out, and
+/// whether `U` is a union and symbols split.
+struct Entry {
+    remove: Vec<String>,
+    union_from_u: bool,
+    split: bool,
+}
+
+/// A literal prefill `tree` read again as an entry is, and the LaTeX the
+/// box shows for it, where that LaTeX holds a string `removeStrings` takes
+/// out: `prefill="$10" removeStrings="$"` is `10`, shown `\$ 10`. None
+/// where it holds none, or where that LaTeX, so read, does not parse
+/// (mathInput.remove-strings, #2996).
+fn prefill_read_as_entry<L: crate::sym::Leaf>(
+    engine: &mut crate::sym::Engine,
+    tree: &crate::sym::Tree<L>,
+    entry: &Entry,
+    opts: &crate::sym::ParseOpts,
+) -> Option<(crate::sym::Tree<L>, String)> {
+    let remove = entry.remove.clone();
+    if remove.is_empty() {
+        return None;
+    }
+    let h = engine.import(tree);
+    let shown = engine.latex(h);
+    let removed = crate::sym::latex_input::remove_strings(&shown, &remove);
+    if removed == shown {
+        return None;
+    }
+    let normalized = crate::sym::latex_input::normalize(&removed, entry.union_from_u);
+    let wrapped = crate::sym::latex_input::wrap_words(&normalized, entry.split, opts.scientific);
+    let latex_opts = crate::sym::ParseOpts {
+        latex: true,
+        input_latex: Some(crate::sym::InputLatex {
+            remove_strings: remove,
+            union_from_u: entry.union_from_u,
+        }),
+        ..opts.clone()
+    };
+    let read = engine.parse_tree_as(&wrapped, Some(&latex_opts)).ok()?;
+    Some((read, shown))
 }
 
 /// The words of a literal attribute separated by spaces: `removeStrings`.

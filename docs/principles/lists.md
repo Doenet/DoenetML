@@ -9376,7 +9376,10 @@ expectedFailures:
         ref: "#4430"
         reason: "each sorted entry has the fixed of the point written in its place, true false"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[1].fixed"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[2].fixed"'
+            - 'after the load: unexpected error cells-path-too-deep at "$h[1].fixed"'
 ```
 
 ```yaml case
@@ -10542,6 +10545,8 @@ expectedFailures:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): $ch16.text is'
             - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m16[1]|$m16|$g16|$m16[1].hide $m16[1].hidden</p>"'
+            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m16[1].hide"'
+            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m16[1].hidden"'
 ```
 
 ```yaml case
@@ -10799,17 +10804,33 @@ steps:
               - { level: warning, marks: '<mathList hide="$h">1</mathList>', code: doenet-w0267 }
 expectedFailures:
     cells:
-        ref: "#2982, #4502"
-        reason: "a property after an index into a sort holding a list is asked of the list, and an entry has no hidden"
+        ref: "#4502"
+        reason: "an entry's hide in a sort holding a hidden component is refused (the run picks which child shows there), and so is an entry's hidden past the end"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[1].value"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[2].text"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[1].hidden"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[2].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[2].hidden"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[3].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s[3].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$s[4].hidden"'
+            - 'after the load: unexpected error cells-path-too-deep at "$sh[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$sh[2].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$sh[1].hidden"'
+            - 'after the load: unexpected error cells-path-too-deep at "$sh[2].hidden"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$s[1].value"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$s[2].text"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[1].hide"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[1].hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[2].hide"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[2].hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[3].hide"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[3].hidden"'
             - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[4].hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$sh[1].hide"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$sh[2].hide"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$sh[1].hidden"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$sh[2].hidden"'
 ```
 
 ## Tier 3
