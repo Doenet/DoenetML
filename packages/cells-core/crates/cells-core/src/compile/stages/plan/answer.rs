@@ -1266,6 +1266,7 @@ impl<'a> Planning<'a> {
             numFeedbacks: feedbacks.count,
             feedback: feedbacks.first,
             feedbacks: feedbacks.all,
+            feedbackEntries: feedbacks.entries,
             showCorrectness: correctness.show,
             colorCorrectness: correctness.color,
             colorCorrectnessWritten: correctness.color_written,
@@ -1333,6 +1334,7 @@ impl<'a> Planning<'a> {
             count: Source::constant(0.0),
             first: Source::Leaf(Leaf::GivenText(Some(empty))),
             all: Source::Leaf(Leaf::GivenText(Some(empty))),
+            entries: Source::absent(),
         };
         let children = self.rd.elem_children(t, e);
         if let Some(&ci) = children.iter().find(|&&k| {
@@ -1345,6 +1347,7 @@ impl<'a> Planning<'a> {
                 count: Source::alias(Arg::Elem(ci, at.numFeedbacks)),
                 first: Source::Leaf(Leaf::GivenText(Some(empty))),
                 all: Source::alias(Arg::Elem(ci, at.feedbacks)),
+                entries: Source::alias(Arg::Elem(ci, at.feedbackEntries)),
             };
         }
         let awards: Vec<ElemId> = children
@@ -1392,6 +1395,15 @@ impl<'a> Planning<'a> {
             .iter()
             .map(|&a| wiring.hidden(Source::alias(Arg::Elem(a, at.feedbacks))))
             .collect();
+        let entries = if crate::compile::reads_name("feedbacks") {
+            let each: Vec<Port> = awards
+                .iter()
+                .map(|&a| wiring.hidden(Source::alias(Arg::Elem(a, at.feedbackEntries))))
+                .collect();
+            Source::computed(crate::program::texts::entries_joined(each.len()), each)
+        } else {
+            Source::absent()
+        };
         AnswerFeedback {
             count: Source::own(total),
             first: Source::computed(
@@ -1401,6 +1413,7 @@ impl<'a> Planning<'a> {
                 branches,
             ),
             all: Source::computed(crate::program::texts::words_joined(each.len()), each),
+            entries,
         }
     }
 
@@ -1476,6 +1489,7 @@ impl<'a> Planning<'a> {
                 count: Source::constant(0.0),
                 first: Source::Leaf(Leaf::GivenText(Some(empty))),
                 all: Source::Leaf(Leaf::GivenText(Some(empty))),
+                entries: Source::absent(),
             };
         }
         let Some(first) = texts.first() else {
@@ -1484,6 +1498,7 @@ impl<'a> Planning<'a> {
                 count: Source::constant(0.0),
                 first: Source::constant(crate::program::MISSING),
                 all: Source::Leaf(Leaf::GivenText(Some(empty))),
+                entries: Source::absent(),
             };
         };
         let at = award::Props::PORTS;
@@ -1499,6 +1514,14 @@ impl<'a> Planning<'a> {
         let first = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(first))));
         let all = self.ar.intern_literal(d, &texts.join(" "));
         let all = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(all))));
+        let entries = if crate::compile::reads_name("feedbacks") {
+            let each = texts.join(crate::program::texts::Sep::Entries.as_str());
+            let each = self.ar.intern_literal(d, &each);
+            let each = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(each))));
+            Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, each])
+        } else {
+            Source::absent()
+        };
         AwardFeedback {
             text: text_source,
             count: Source::computed_k(OpSpec::Mul, shows, texts.len() as f64),
@@ -1507,6 +1530,7 @@ impl<'a> Planning<'a> {
                 vec![pick, missing, first],
             ),
             all: Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, all]),
+            entries,
         }
     }
 
@@ -2692,6 +2716,7 @@ impl<'a> Planning<'a> {
                 numFeedbacks: feedback.count,
                 feedback: feedback.first,
                 feedbacks: feedback.all,
+                feedbackEntries: feedback.entries,
                 matchPartial: Source::absent(),
                 symbolicEquality: Source::absent(),
                 expandOnCompare: Source::absent(),
@@ -2937,6 +2962,7 @@ impl<'a> Planning<'a> {
                     numFeedbacks: feedback.count,
                     feedback: feedback.first,
                     feedbacks: feedback.all,
+                    feedbackEntries: feedback.entries,
                     matchPartial: Source::absent(),
                     symbolicEquality: Source::absent(),
                     expandOnCompare: Source::absent(),
@@ -3287,6 +3313,7 @@ impl<'a> Planning<'a> {
             numFeedbacks: feedback.count,
             feedback: feedback.first,
             feedbacks: feedback.all,
+            feedbackEntries: feedback.entries,
             matchPartial: Source::absent(),
             symbolicEquality: Source::absent(),
             expandOnCompare: Source::absent(),
@@ -3542,7 +3569,8 @@ impl<'a> Planning<'a> {
                         let row = self.rd.owned_row(t, answer_e, x);
                         row.written() == n
                             && row.component_type.structure_kind().is_none()
-                            && row.component_type.default_prop().is_some()
+                            && (row.component_type.default_prop().is_some()
+                                || row.component_type.shows_equation())
                     }) => {}
                 _ => return Err(refused()),
             }
@@ -3695,6 +3723,16 @@ impl<'a> Planning<'a> {
             self.plan_entry_response(t, r, items);
             return Ok(());
         }
+        // A line: its equation, as a math reads it (#4481).
+        let object = self.rd.object_read(&self.ar, t, p);
+        let p = match object.and_then(|(_, _, ty)| RefProp::named(ty, "equation")) {
+            Some(equation) => {
+                let mut plan = self.ar.refs[p.index()].clone();
+                plan.prop = Some(equation);
+                self.ar.push_ref(plan)
+            }
+            None => p,
+        };
         let at = response::Props::PORTS;
         // What a `<collect isResponse>` collects, read whole: the list of
         // their values (#3668).
@@ -4660,6 +4698,8 @@ struct AnswerFeedback {
     first: Source,
     /// All of them, joined by spaces.
     all: Source,
+    /// The same, as an index takes one ([`Sep::Entries`](crate::program::texts::Sep::Entries)).
+    entries: Source,
 }
 
 struct AwardFeedback {
@@ -4671,6 +4711,8 @@ struct AwardFeedback {
     first: Source,
     /// Every one it shows, joined by a space, else the empty text.
     all: Source,
+    /// The same, as an index takes one ([`Sep::Entries`](crate::program::texts::Sep::Entries)).
+    entries: Source,
 }
 
 /// The current core's feedback definitions, under every document's own
