@@ -2907,11 +2907,8 @@ expectedFailures:
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<text extend=\"$cc.rr[2]\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<shuffle>$cc.rr</shuffle>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<text extend=\"$cc.rr[2]\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<shuffle>$cc.rr</shuffle>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<text extend=\"$cc.rr[2]\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<shuffle>$cc.rr</shuffle>"'
 ```
 
@@ -3898,8 +3895,6 @@ expectedFailures:
         reason: "a reference to the conditionalContent is an error in each boolean"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$cc"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<boolean>$cc</boolean>"'
             - 'after the load: unexpected error cells-unsupported at "<boolean>$cc = true</boolean>"'
 ```
 
@@ -4700,17 +4695,6 @@ expect:
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|x|after" }], diagnostics: *c2 } }
     - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|x|after" }], diagnostics: *c2 } }
-expectedFailures:
-    cells:
-        ref: "#4596"
-        reason: "a group made from a group named in a repeat in a case is refused (cells-banned)"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-banned at "<group extend=\"$r5[1].m\"/>"'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<group extend=\"$r5[1].m\"/>"'
-            - 'after step 2 (reload): q shows'
-            - 'after step 2 (reload): unexpected error cells-banned at "<group extend=\"$r5[1].m\"/>"'
 ```
 
 ```yaml case
