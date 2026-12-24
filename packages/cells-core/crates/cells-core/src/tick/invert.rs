@@ -718,6 +718,42 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // The text at a place (a choice input's selected value,
+                // #3695): the place of the first text that is the text
+                // asked, letter case and the spaces around it ignored,
+                // written to the place; a text naming none refused.
+                Op::Sym(_, _, s, start)
+                    if matches!(self.program.syms[s.index()].kind, SymKind::PlaceText { .. }) =>
+                {
+                    let SymKind::PlaceText { n } = self.program.syms[s.index()].kind else {
+                        unreachable!("matched above")
+                    };
+                    let inputs = self.program.operands_at(start, 2 + n as usize);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let place = self.sym.texts.as_ref().and_then(|texts| {
+                        let text_of = |x: f64| {
+                            if crate::program::is_missing(x) {
+                                String::new()
+                            } else {
+                                texts.get(x).unwrap_or("").trim().to_lowercase()
+                            }
+                        };
+                        let asked = text_of(d);
+                        (!asked.is_empty())
+                            .then(|| {
+                                (1..=n as usize)
+                                    .find(|&i| text_of(self.value_after(inputs[1 + i])) == asked)
+                            })
+                            .flatten()
+                    });
+                    match place {
+                        Some(i) => {
+                            produced.write(inputs[0], i as f64);
+                            true
+                        }
+                        None => false,
+                    }
+                }
                 // The texts an item of a text names (a `selectMultiple`
                 // choice input bound to a text, choiceInput.bind): the
                 // texts whose bits are set, in order, joined by `, `,

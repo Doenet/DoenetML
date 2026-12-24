@@ -643,6 +643,7 @@ impl ComponentType {
             Video => &[
                 ("size", Is(Text)),
                 ("width", Is(Number)),
+                ("aspectRatio", Is(Number)),
                 ("youtube", Is(Text)),
                 ("source", Is(Text)),
                 // What its player reports (#3002).

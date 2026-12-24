@@ -361,8 +361,6 @@ tally.numItems                     #2866
 variance@createIntervals           #2866
 variance@createVectors             #2866
 vector.latex                       #2866
-video@aspectRatio                  #2866
-video.aspectRatio                  #2866
 wrapFunctionPeriodic@domain        #2866
 wrapFunctionPeriodic@expand        #2866
 wrapFunctionPeriodic@extrema       #2866
