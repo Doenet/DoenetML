@@ -214,6 +214,93 @@ impl<'a> SourceReader<'a> {
             }
         }
         ty.value_kind()
+            .or_else(|| self.ordered_entry_kind(ar, t, p))
+    }
+
+    /// The kind of an entry `p` names of a `<sort>` or `<shuffle>`, whose
+    /// entries are of the kind of its operands (LISTS-1.2, #4185), when
+    /// its record tells it: a written `type`, else its children, plain
+    /// text that is no decimal number a math (TYPES-2.6), a `<text>` or a
+    /// list of texts a text. None when a child only planning knows (a
+    /// reference) could decide it.
+    fn ordered_entry_kind(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Option<ValueKind> {
+        use crate::components::ComponentType as T;
+        let plan = &ar.refs[p.index()];
+        if plan.entries.len() != 1 {
+            return None;
+        }
+        let mut last = None;
+        for step in &plan.steps {
+            match step {
+                Step::Elem(e) => last = Some(*e),
+                _ => return None,
+            }
+        }
+        let (at, e) = (self.template_up(t, plan.hops), last?);
+        let el = &self.outlined(at).elems[e.index()];
+        if !matches!(el.component_type, T::Sort | T::Shuffle) || el.node == NodeId::NONE {
+            return None;
+        }
+        // Its entries: no prop, or the one a bare reference reads.
+        if let Some(rp) = plan.prop
+            && rp.sel_on(el.component_type) != el.component_type.default_sel()
+        {
+            return None;
+        }
+        let d = self.dast;
+        let named = |a: Option<AttrId>| {
+            a.and_then(|a| self.attr_text(a))
+                .map(|s| s.trim().to_ascii_lowercase())
+        };
+        let kind_named = |s: &str| match s {
+            "text" => Some(ValueKind::Text),
+            "math" => Some(ValueKind::Math),
+            "number" => Some(ValueKind::Number),
+            "boolean" => Some(ValueKind::Boolean),
+            _ => None,
+        };
+        if let Some(written) = named(d.attr_peek(el.node, "type")) {
+            return kind_named(&written);
+        }
+        let (mut text, mut math, mut unknown) = (false, false, false);
+        for &c in d.children(el.node) {
+            match d.kind(c) {
+                NodeKind::Text => {
+                    let s = d.str(c);
+                    if s.split_whitespace()
+                        .any(|w| !crate::components::operators::sort::decimal(w))
+                    {
+                        math = true;
+                    }
+                }
+                NodeKind::Element => {
+                    let k = match d.str(c).to_ascii_lowercase().as_str() {
+                        "text" => Some(ValueKind::Text),
+                        "math" => Some(ValueKind::Math),
+                        "number" | "integer" => Some(ValueKind::Number),
+                        "list" => named(d.attr_peek(c, "type")).and_then(|s| kind_named(&s)),
+                        _ => None,
+                    };
+                    match k {
+                        Some(ValueKind::Text) => text = true,
+                        Some(ValueKind::Math) => math = true,
+                        Some(ValueKind::Number) => {}
+                        _ => unknown = true,
+                    }
+                }
+                NodeKind::Macro => unknown = true,
+                NodeKind::Other => {}
+            }
+        }
+        if text {
+            Some(ValueKind::Text)
+        } else if unknown {
+            None
+        } else if math {
+            Some(ValueKind::Math)
+        } else {
+            Some(ValueKind::Number)
+        }
     }
 
     /// A number attribute's value (ATTRIBUTES-1.1 to ATTRIBUTES-1.3, ADR 0113): a literal

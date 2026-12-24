@@ -545,11 +545,19 @@ doenetML: |
     <textInput name="tiInGraph"/>
     <graph><shortDescription>G</shortDescription><point>(1,2)<label for="$tiInGraph">A</label></point></graph>
 expect:
+    diagnostics:
+        - { level: warning, marks: '<label for="$tiInGraph">A</label>', code: doenet-w0021 }
     accessibility:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
         - { level: 1, marks: "<choiceInput", code: doenet-a0003 }
         - { level: 1, marks: "<matrixInput", code: doenet-a0003 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
+expectedFailures:
+    js:
+        ref: "#4374"
+        reason: "no warning at the point's label"
+        fails:
+            - 'after the load: no warning at "<label for=\"$tiInGraph\">A</label>"'
 ```
 
 ```yaml case
@@ -574,12 +582,6 @@ expect:
     accessibility:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
-expectedFailures:
-    cells:
-        ref: "#4128"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
 ```
 
 ```yaml case
@@ -2224,7 +2226,6 @@ expectedFailures:
         reason: "a repeat over the tally reads three items, and its categories are 1"
         fails:
             - 'after the load: r shows'
-            - 'after the load: c shows'
 ```
 
 ```yaml case

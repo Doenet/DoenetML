@@ -286,6 +286,12 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
         let commas = !ctx.referent_without_commas(p);
         return super::joined_as(wiring, entries, kind == Some(ValueKind::Boolean), commas);
     }
+    // A point's coordinates read whole (`$v.xs`): each one's text,
+    // joined with commas (#2989).
+    if let Some(refs) = ctx.list_part_refs(p) {
+        let entries = refs.into_iter().map(ListEntry::Ref).collect();
+        return super::joined_as(wiring, entries, false, true);
+    }
     if let Some(refused) = unjoined_list(ctx, p) {
         return refused;
     }
@@ -298,7 +304,8 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
 
 /// A reference to a list of several cells a text can't be formed from
 /// here, a list of objects (`$rect.vertices`) or of a point's coordinates
-/// (`$p.xs`), which have no entries to join: the blank, with a warning
+/// whose count is not fixed at the load (`$p.xs`, else joined by
+/// [`text_of`]), which have no entries to join: the blank, with a warning
 /// where it would read all of them as one value and
 /// fail to load (`cells-arity-mismatch`).
 fn unjoined_list(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {

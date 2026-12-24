@@ -197,9 +197,8 @@ impl TallyKey {
 /// into `out`: how many there are, then the 1-based position of the first
 /// key equal to each in order, then how many keys equal it, the missing
 /// value past how many there are. A key that is none is no value. They are
-/// ordered by value when every one is a number, else by their texts (a
-/// number as JavaScript writes it), as the current core's `distinctValues`
-/// sorts them.
+/// ordered as a sort orders them: those that are numbers first, by value,
+/// then the rest by their texts.
 pub(crate) fn tally_distinct(keys: &[Option<TallyKey>], out: &mut [f64]) {
     let n = keys.len();
     // The first position of each distinct key, and how many equal it.
@@ -230,7 +229,16 @@ pub(crate) fn tally_distinct(keys: &[Option<TallyKey>], out: &mut [f64]) {
             _ => std::cmp::Ordering::Equal,
         });
     } else {
-        distinct.sort_by_cached_key(|&(i, _)| text(key(i)));
+        // As a sort puts them (LISTS-2.5, #4180): those with a numerical
+        // value first, by value; those without after them, by their text.
+        distinct.sort_by(|&(a, _), &(b, _)| match (key(a), key(b)) {
+            (TallyKey::Number(a), TallyKey::Number(b)) => {
+                a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal)
+            }
+            (TallyKey::Number(_), TallyKey::Text(_)) => std::cmp::Ordering::Less,
+            (TallyKey::Text(_), TallyKey::Number(_)) => std::cmp::Ordering::Greater,
+            (a, b) => text(a).cmp(&text(b)),
+        });
     }
     out.fill(crate::program::MISSING);
     out[0] = distinct.len() as f64;
@@ -254,6 +262,8 @@ pub(crate) fn tally_key(
             .and_then(|t| t.get(v))
             .map(|s| TallyKey::Text(s.trim().to_string())),
         _ if v.is_nan() => None,
+        // A blank equals nothing and is no category (LISTS-2.5, #4180).
+        KIND_MATH if engine.is_blank(Handle::from_value(v)) => None,
         KIND_MATH => {
             let h = Handle::from_value(v);
             let x = engine.evaluate(h, None);
@@ -395,13 +405,23 @@ pub enum TextFind {
     },
 }
 
+/// What a [`TextFind`] compares an input by, as a sort orders them
+/// (LISTS-2.5): a numerical value, before every text; else a text.
+#[derive(Debug, Clone, PartialEq, PartialOrd)]
+pub(crate) enum FindKey {
+    /// A number, or a math that evaluates to one.
+    Value(f64),
+    /// A string, or a math with no numerical value as the engine prints it.
+    Word(String),
+}
+
 impl TextFind {
-    /// The 1-based position among `words` (no word: no value, passed
+    /// The 1-based position among `words` (no key: no value, passed
     /// over) it finds, input 0 the target when it takes one; 0 for none.
-    pub(crate) fn position(self, words: &[Option<String>]) -> f64 {
+    pub(crate) fn position(self, words: &[Option<FindKey>]) -> f64 {
         match self {
             TextFind::Least | TextFind::Greatest => {
-                let mut best: Option<(usize, &String)> = None;
+                let mut best: Option<(usize, &FindKey)> = None;
                 for (k, w) in words.iter().enumerate() {
                     let Some(w) = w else { continue };
                     let better = match best {
@@ -429,7 +449,7 @@ impl TextFind {
                 if xs.is_empty() {
                     return 0.0;
                 }
-                let before = |x: &String| x < target || (right && x == target);
+                let before = |x: &FindKey| x < target || (right && x == target);
                 if unsorted {
                     return (xs.iter().flatten().filter(|x| before(x)).count() + 1) as f64;
                 }

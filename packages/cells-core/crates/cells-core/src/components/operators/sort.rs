@@ -662,7 +662,7 @@ pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) ->
         [t] => {
             if !written {
                 let all_numbers = ops.iter().all(|o| match &o.entry {
-                    ListEntry::Text(_, text) => real_number(text).is_some(),
+                    ListEntry::Text(_, text) => decimal(text),
                     _ => true,
                 });
                 let piece = match t {
@@ -740,12 +740,19 @@ pub(crate) fn pieces_of(
                 );
             }
             let all_numbers = entries.iter().all(|e| match e {
-                ListEntry::Text(_, text) => real_number(text).is_some(),
+                ListEntry::Text(_, text) => {
+                    if maths {
+                        decimal(text)
+                    } else {
+                        real_number(text).is_some()
+                    }
+                }
                 _ => true,
             });
             // Plain text is maths unless `type` says otherwise
             // (TYPES-2.6), where the reader compares maths; pieces that
-            // are every one a real number are numbers, the same values.
+            // are every one a number written as a decimal are numbers, the
+            // same values (a fraction stays the math written, #4535).
             if all_numbers {
                 Pieces::Number
             } else if maths {
@@ -989,9 +996,17 @@ fn order_ports(wiring: &mut ElemWiring, drawn: bool, keys: &[Port]) -> Vec<Port>
     wiring.outputs(head, n)
 }
 
+/// Whether `text` is a number written as a decimal (`3`, `-0.5`), which a
+/// piece read as a number keeps as it is (`1/2`, `pi` and `1e3` are
+/// maths).
+pub(crate) fn decimal(text: &str) -> bool {
+    let text = text.trim();
+    text.parse::<f64>().is_ok() && !text.contains(['e', 'E', 'x', 'X', 'b', 'B', 'n', 'N'])
+}
+
 /// The number a piece of bare text is to the engine, when it is a real
-/// one (`2`, `1/2`, `pi`, `nCr(4,2)`): what makes a list of pieces
-/// numbers, as the current core's `tokenIsRealNumber` decides.
+/// one (`2`, `1/2`, `pi`, `nCr(4,2)`), as the current core's
+/// `tokenIsRealNumber` decides.
 pub(crate) fn real_number(text: &str) -> Option<f64> {
     let mut engine = crate::sym::Engine::new();
     let h = engine.parse(text.trim()).ok()?;

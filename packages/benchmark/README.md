@@ -16,6 +16,8 @@ measured and why; this file says how to run it. The results are in
 - `browser/`: the layers that run in a browser, as Playwright specs
   (`perf`), the pages and adapters each
   core is driven through, and the server that serves them (`serve.mjs`).
+  `browser/tti/`: the prototype viewer's time to interactive over
+  emulated networks, run by hand (METHOD.md, "The TTI layer").
 - `scripts/`: what a person runs besides a layer: the pages
   (`render.mjs`, with a module per page that has one of its own), the
   corpus listing, the regression check.

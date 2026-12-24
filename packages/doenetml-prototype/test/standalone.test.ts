@@ -37,10 +37,26 @@ describe("the standalone bundle's stylesheet", () => {
             ),
         ).toBe(
             `:where(.doenet-standalone) *, :where(.doenet-standalone) ::before { box-sizing: border-box }
-                 .doenet-standalone { line-height: 1.5 }
+                 .doenet-standalone, :where(#virtual-keyboard-tray) { line-height: 1.5 }
                  .doenet-standalone p { margin: 0 }
-                 .doenet-standalone { --x: 1 }
+                 .doenet-standalone, :where(#virtual-keyboard-tray) { --x: 1 }
                  :where(.doenet-standalone) a:hover, :where(.doenet-standalone) .doenet-viewer h1 { color: red }`,
+        );
+    });
+
+    it("reaches the keyboard tray, which is drawn in the page's body", async () => {
+        expect(
+            await scoped(
+                `#virtual-keyboard-tray { position: fixed }
+                 #virtual-keyboard-tray[data-theme=dark] .key, #virtual-keyboard-tray.open { color: red }
+                 #virtual-keyboard-tray-x { color: blue }
+                 .virtual-keyboard .key { margin: 0 }`,
+            ),
+        ).toBe(
+            `#virtual-keyboard-tray { position: fixed }
+                 #virtual-keyboard-tray[data-theme=dark] .key, #virtual-keyboard-tray.open { color: red }
+                 :where(.doenet-standalone, #virtual-keyboard-tray) #virtual-keyboard-tray-x { color: blue }
+                 :where(.doenet-standalone, #virtual-keyboard-tray) .virtual-keyboard .key { margin: 0 }`,
         );
     });
 

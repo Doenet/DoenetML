@@ -6,14 +6,14 @@ a chain of comparisons holds when each link does: cells 45 · essential 0 · con
 conditions over numbers: cells 46 · essential 7 · constant 28 · instrs 11 · components 15
 functions the lowering does not know are evaluated by the engine: cells 14 · essential 1 · constant 8 · instrs 5 · components 5
 a condition over a function compares its value, symbolically as written: cells 19 · essential 0 · constant 19 · instrs 0 · components 6
-a condition comparing calls over a math input: cells 29 · essential 7 · constant 12 · instrs 10 · components 5
+a condition comparing calls over a math input: cells 32 · essential 7 · constant 12 · instrs 13 · components 5
 equality of expressions under the compare attributes: cells 35 · essential 0 · constant 35 · instrs 0 · components 16
 equality with a math input follows what is typed: cells 26 · essential 7 · constant 13 · instrs 6 · components 5
 texts compare as text: cells 27 · essential 6 · constant 14 · instrs 7 · components 7
 a lone reference is its referent, and a write through a copy writes the input: cells 11 · essential 3 · constant 8 · instrs 0 · components 5
 equal joined texts compare equal: cells 31 · essential 6 · constant 20 · instrs 5 · components 12
 a text never compares as a number: cells 22 · essential 6 · constant 13 · instrs 3 · components 3
-logic over a blank is two-valued (VALUES-1.3): cells 43 · essential 7 · constant 24 · instrs 12 · components 11
+logic over a blank is two-valued (VALUES-1.3): cells 49 · essential 7 · constant 24 · instrs 18 · components 11
 set relations (ANSWERS-1.6): cells 41 · essential 7 · constant 27 · instrs 7 · components 13
 isblank (VALUES-2.5): cells 33 · essential 7 · constant 17 · instrs 9 · components 10
 isblank of a text (VALUES-2.5): cells 31 · essential 6 · constant 17 · instrs 8 · components 9
@@ -26,4 +26,4 @@ two points compare by their coordinates: cells 35 · essential 10 · constant 19
 a text element alone is a type mix: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 hide as a condition: cells 13 · essential 3 · constant 9 · instrs 1 · components 4
 a line or an m read as a boolean is false with a warning: cells 15 · essential 4 · constant 11 · instrs 0 · components 9
-a literal takes the compare attributes; a comparison refuses one it can't make: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
+a literal takes the compare attributes; a comparison reads them: cells 16 · essential 0 · constant 16 · instrs 0 · components 7

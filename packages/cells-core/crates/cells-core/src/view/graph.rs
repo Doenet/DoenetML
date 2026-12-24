@@ -334,6 +334,71 @@ fn labels_under(doc: &Document, c: CompIdx, out: &mut Vec<CompIdx>) {
     }
 }
 
+/// The components of tag `tag` under `c`, through components that stand
+/// as their children.
+fn under(doc: &Document, c: CompIdx, tag: &str, out: &mut Vec<CompIdx>) {
+    for child in doc.children(c) {
+        let Child::Component(k) = child else {
+            continue;
+        };
+        let ty = doc.component_type(k);
+        if ty.tag() == tag {
+            out.push(k);
+        } else if is(ty, TRANSPARENT) {
+            under(doc, k, tag, out);
+        }
+    }
+}
+
+/// A graph's annotations for screen readers, which the renderer walks
+/// (ADR 0119, CORE-REQUESTS row 188): the annotations of each of its
+/// `<annotations>`, in order, each with its texts, its two settings,
+/// whether it writes a `ref`, the element its `ref` names (none when it
+/// names nothing, or nothing shown), and its own annotations. None for a
+/// graph with no `<annotations>`; an empty list for one with an empty one.
+fn annotations(r: &mut Reader<'_>, graph: CompIdx) -> Option<Value> {
+    let mut holders = Vec::new();
+    under(r.doc, graph, "annotations", &mut holders);
+    if holders.is_empty() {
+        return None;
+    }
+    let mut out = Vec::new();
+    for h in holders {
+        out.extend(annotation_nodes(r, h));
+    }
+    Some(Value::Array(out))
+}
+
+/// The annotations under `c`, each as [`annotations`] sends it.
+fn annotation_nodes(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
+    let mut found = Vec::new();
+    under(r.doc, c, "annotation", &mut found);
+    found
+        .into_iter()
+        .map(|k| {
+            let target = r
+                .doc
+                .components
+                .linked(k, crate::components::containers::annotation::REF)
+                .next();
+            let resolutions: Vec<Value> = target
+                .and_then(|t| r.id_of(t))
+                .map(|id| json!({ "componentIdx": id, "unresolvedPath": null }))
+                .into_iter()
+                .collect();
+            json!({
+                "text": r.text(k, "text"),
+                "speech": r.text(k, "speech"),
+                "sonify": r.bool(k, "sonify"),
+                "circular": r.bool(k, "circular"),
+                "hasRefAttribute": target.is_some() || r.doc.writes_ref(k),
+                "refResolutions": resolutions,
+                "children": annotation_nodes(r, k),
+            })
+        })
+        .collect()
+}
+
 /// The points under `c`, through components that stand as their children
 /// (a shape's vertices over a repeat's points, ADR 0075).
 fn points_under(doc: &Document, c: CompIdx, out: &mut Vec<CompIdx>) {
@@ -530,12 +595,10 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// function's graph is flipped, and its one or two formulas as
 /// `fDefinitions` (none for a spline).
 fn curve_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
-    const CURVE_TYPES: [&str; 3] = ["function", "parameterization", "bezier"];
-    let ty = r.num(c, "curveType");
-    let curve_type = (ty.fract() == 0.0 && ty >= 0.0)
-        .then(|| CURVE_TYPES.get(ty as usize))
-        .flatten()
-        .copied();
+    // Its type, a word the core holds as written.
+    let ty = r.text(c, "curveType");
+    let curve_type =
+        matches!(ty.as_str(), "function" | "parameterization" | "bezier").then_some(ty.as_str());
     out.insert("componentType".into(), r.doc.component_type(c).tag().into());
     out.insert(
         "curveType".into(),
@@ -923,6 +986,9 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         super::layout::list_item_lead(r.doc, c).map(|(k, v)| (k.to_string(), v)),
                     );
                     description_element(r, c, &mut out);
+                    if let Some(annotations) = annotations(r, c) {
+                        out.insert("annotations".into(), annotations);
+                    }
                     out
                 }),
                 ..Contract::default()
@@ -1093,7 +1159,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
 /// `graphDisplay`: its width in pixels and its ratio, as an image's (ADR
 /// 0078); which axes, ticks and tick labels it draws; whether it has a
 /// border and navigation buttons; whether a pan or a zoom is refused
-/// (`fixAxes`); and its grid: `none`, `medium`, `dense`, or its two
+/// (`fixAxes`); which renderer draws it (`renderer`); and its grid: `none`, `medium`, `dense`, or its two
 /// spacings.
 fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let x_spacing = r.num(c, "xGridSpacing");
@@ -1111,6 +1177,19 @@ fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     for name in ["horizontalAlign", "displayMode"] {
         out.insert(name.into(), r.text(c, name).into());
     }
+    // Which renderer draws it: `prefigure`, which the viewer draws through
+    // PreFigure as `DoenetViewer` does, or `doenet`, the current core's
+    // default, for anything else or nothing written. Read as written (the
+    // prop is made only where a reference reads it, ADR 0127), through
+    // what it extends.
+    let prefigure = r
+        .doc
+        .attr_through(c, "renderer")
+        .is_some_and(|t| t.trim().eq_ignore_ascii_case("prefigure"));
+    out.insert(
+        "renderer".into(),
+        (if prefigure { "prefigure" } else { "doenet" }).into(),
+    );
     for name in [
         "showBorder",
         "showNavigation",

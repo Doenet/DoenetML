@@ -108,14 +108,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3666"
-        reason: "an <m> or <me> in an answer, or a bare reference to an <m>, is refused"
+        reason: "an <me> written as an answer's content is read as its text, not the math it writes, so it matches nothing"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"d\"><m>x+y</m></answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"e\">$mxy</answer>'
-            - 'unexpected error cells-unsupported at "<answer name=\"f\"><me>x+y</me></answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"g\">$mexy</answer>'
-            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error."
+            - "after step 28 (submit): shows"
 ```
 
 ```yaml case
@@ -978,13 +973,6 @@ expectedFailures:
             - 'no warning at "<answer name=\"a\">x^</answer>'
             - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
             - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
-    cells:
-        ref: "#3700"
-        reason: "the answers are refused: cells-bad-math"
-        fails:
-            - 'no warning at "<answer name=\"a\">x^</answer>'
-            - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
-            - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
 ```
 
 ```yaml case
@@ -1094,12 +1082,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 0" } }
     - { do: typeMath, name: m, value: "5xy-5xy+9", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3698"
-        reason: "5xy-5xy+9 > 5 is false"
-        fails:
-            - "after step 10 (submit): shows"
 ```
 
 ```yaml case
@@ -1153,13 +1135,6 @@ steps:
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 0 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3699"
-        reason: "a chain of inequalities doesn't parse: the answers are refused"
-        fails:
-            - "after step 18 (submit): shows"
-            - "after step 42 (submit): shows"
 ```
 
 ```yaml case
@@ -1230,8 +1205,8 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
 expectedFailures:
     cells:
-        ref: "#3780"
-        reason: "the comma entry is a blank, as on the JavaScript core, but with no info"
+        ref: "#3780 (decided 2026-12-21; ADR 0013)"
+        reason: "the comma entry is a blank, as on the JavaScript core; the info is raised as the document runs, and the cells core's diagnostics are compile-stage only"
         fails:
             - 'after step 3 (typeMath): no info at "<mathInput name=\"mi\"/>"'
             - 'after step 4 (submit): no info at "<mathInput name=\"mi\"/>"'
@@ -1995,12 +1970,6 @@ expectedFailures:
             - 'no warning at "expandOnCompare'
             - 'unexpected warning doenet-w0071 at "<answer name=\"a\" simplifyOnCompare=\"true\">'
             - 'unexpected warning doenet-w0071 at "<answer name=\"b\" expandOnCompare=\"true\">x^2+2x+1</'
-    cells:
-        ref: "#3753"
-        reason: "no warning at simplifyOnCompare; expandOnCompare on an answer is refused without symbolicEquality and not applied with it"
-        fails:
-            - 'no warning at "simplifyOnCompare'
-            - 'no warning at "expandOnCompare'
 ```
 
 ```yaml case
@@ -2084,12 +2053,6 @@ expectedFailures:
         fails:
             - 'no warning at "unorderedCompare"'
             - 'no warning at "matchByExactPositions=\"true\""'
-    cells:
-        ref: "#3751"
-        reason: "no warning at an unorderedCompare beside matchByExactPositions, nor at a matchByExactPositions that changes nothing"
-        fails:
-            - 'no warning at "unorderedCompare"'
-            - 'no warning at "matchByExactPositions=\"true\""'
 ```
 
 ```yaml case
@@ -2129,16 +2092,6 @@ steps:
               - { level: warning, marks: matchByExactPositions="true" }
 expectedFailures:
     js:
-        ref: "#3757"
-        reason: "a set is compared in order under matchByExactPositions, with no warning"
-        fails:
-            - 'after the load: no warning at "matchByExactPositions=\"true\"'
-            - 'after step 1 (submit): no warning at "matchByExactPositions=\"true\"'
-            - 'after step 2 (submit): no warning at "matchByExactPositions=\"true\"'
-            - "after step 3 (submit): $a.creditAchieved is"
-            - "after step 3 (submit): $b.creditAchieved is"
-            - 'after step 3 (submit): no warning at "matchByExactPositions=\"true\"'
-    cells:
         ref: "#3757"
         reason: "a set is compared in order under matchByExactPositions, with no warning"
         fails:
@@ -3195,24 +3148,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 0.5 | 0 0.5 | 0 1" } }
     - { do: typeMath, name: ans, value: x^2+2x-3, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0 | 0 0 | 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#2990, #3761"
-        reason: "numSignErrorsMatched is refused on an award (#2990), and an award has no creditAchieved (#3761)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after the load: unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 2 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 3 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 4 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 5 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 6 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
 ```
 
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
@@ -4438,19 +4373,6 @@ expectedFailures:
             - 'after step 6 (submit): no warning at "unorderedCompare'
             - 'after step 7 (submit): no warning at "unorderedCompare'
             - 'after step 8 (submit): no warning at "unorderedCompare'
-    cells:
-        ref: "#3751"
-        reason: "no warning at unorderedCompare"
-        fails:
-            - 'after the load: no warning at "unorderedCompare'
-            - 'after step 1 (typeMath): no warning at "unorderedCompare'
-            - 'after step 2 (submit): no warning at "unorderedCompare'
-            - 'after step 3 (submit): no warning at "unorderedCompare'
-            - 'after step 4 (submit): no warning at "unorderedCompare'
-            - 'after step 5 (typeMath): no warning at "unorderedCompare'
-            - 'after step 6 (submit): no warning at "unorderedCompare'
-            - 'after step 7 (submit): no warning at "unorderedCompare'
-            - 'after step 8 (submit): no warning at "unorderedCompare'
 ```
 
 ```yaml case
@@ -4859,8 +4781,8 @@ expectedFailures:
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
     cells:
-        ref: "#3734"
-        reason: "no info while the credit isn't a number"
+        ref: "#3734 (decided 2026-12-21; ADR 0013)"
+        reason: "an info raised as the document runs; the cells core's diagnostics are compile-stage only, so none comes while the credit isn't a number"
         fails:
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
@@ -4950,8 +4872,8 @@ expectedFailures:
             - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
     cells:
-        ref: "#3734"
-        reason: "no info while the credit is not a number"
+        ref: "#3734 (decided 2026-12-21; ADR 0013)"
+        reason: "an info raised as the document runs; the cells core's diagnostics are compile-stage only, so none comes while the credit isn't a number"
         fails:
             - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
@@ -6181,17 +6103,6 @@ expectedFailures:
             - 'after step 2 (submit): no error at "$ans.submittedResponse'
             - "after step 3 (submit): shows"
             - 'after step 3 (submit): no error at "$ans.submittedResponse'
-    cells:
-        ref: "#3682"
-        reason: "no error, though the answer earns nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$ans.submittedResponse'
-            - 'after step 1 (typeMath): no error at "$ans.submittedResponse'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): no error at "$ans.submittedResponse'
-            - "after step 3 (submit): shows"
-            - 'after step 3 (submit): no error at "$ans.submittedResponse'
 ```
 
 ```yaml case
@@ -6213,14 +6124,6 @@ expectedFailures:
         reason: "the error is given, but the answer isn't drawn as an answer"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3682"
-        reason: "no cycle: no error, and the answer is graded"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$ans.currentResponses.mi'
-            - 'after the load: no error at "$a1.currentResponse'
-            - 'after the load: no error at "$a2.currentResponses'
 ```
 
 ```yaml case
@@ -6255,16 +6158,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0069 at "<answer name=\"a1\"'
             - 'unexpected warning doenet-w0069 at "<answer name=\"a2\"'
             - 'unexpected warning doenet-w0069 at "<answer name=\"a3\"'
-            - "after step 6 (submit): shows"
-            - "after step 9 (submit): shows"
-    cells:
-        ref: "#3682"
-        reason: "no error, though the answers earn nothing"
-        fails:
-            - "after the load: shows"
-            - 'no error at "$a1"'
-            - 'no error at "$a2.submittedResponses"'
-            - 'no error at "$a3.submittedResponses.m3"'
             - "after step 6 (submit): shows"
             - "after step 9 (submit): shows"
 ```
@@ -7214,12 +7107,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 0 false" } }
     - { do: typeMath, name: ans, value: x, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0.8 true" } }
-expectedFailures:
-    cells:
-        ref: "#3760"
-        reason: "disableAfterCorrect disables only at full credit, not on a correct submission whose credit the factor lowered"
-        fails:
-            - "after step 4 (submit): shows"
 ```
 
 ### answer.disable-wrong-choices: `disableWrongChoices` disables each choice submitted for less than full credit
@@ -7286,16 +7173,6 @@ expectedFailures:
         reason: "no warning at a credit that isn't a number"
         fails:
             - 'no warning at "credit=\"abc\"'
-    cells:
-        ref: "#3760"
-        reason: 'the answer with credit="abc" is refused (#3734); disableWrongChoices is cells-unsupported-attribute'
-        fails:
-            - "after the load: shows"
-            - 'no warning at "credit=\"abc\"'
-            - 'after the load: unexpected error cells-bad-number at "credit=\"abc\""'
-            - 'after step 1 (choose): unexpected error cells-bad-number at "credit=\"abc\""'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-bad-number at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it

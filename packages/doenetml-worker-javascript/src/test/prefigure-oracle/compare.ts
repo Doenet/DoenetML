@@ -28,6 +28,8 @@ export const PREFIGURE_CODES = new Set([
 
 export interface OracleCase {
     source: "test" | "docs";
+    /** The test file it was recorded from, or `docs`: the summary's split. */
+    family?: string;
     name: string;
     doenetML: string;
     theme?: string;
@@ -43,6 +45,8 @@ export interface OracleOutcome {
         | "no-js-graph";
     /** Whether the XML is the same once normalized, and the warnings. */
     xmlSame?: boolean;
+    /** The XML the same once handles are renamed by order of appearance. */
+    xmlSameButHandles?: boolean;
     warningsSame?: boolean;
     /** What differs, one cause per entry, for sorting. */
     causes?: string[];
@@ -61,8 +65,39 @@ export function normalizeXml(xml: string): string {
         .replace(/>\s+</g, "><")
         .replace(/-?\d+\.\d+(?:e[-+]?\d+)?/gi, (n) => {
             const v = Number(n);
-            return Number.isFinite(v) ? String(Number(v.toPrecision(10))) : n;
+            if (!Number.isFinite(v)) return n;
+            // Rounding noise about zero (7.4e-17 for 0) is zero.
+            if (Math.abs(v) < 1e-12) return "0";
+            return String(Number(v.toPrecision(10)));
         });
+}
+
+/**
+ * The XML with each handle (`at="…"`) renamed by its order of appearance,
+ * in every place it is used (`ref`, a function's name): two drawings that
+ * differ only in how their handles are numbered are then the same. The
+ * cores number handles by component index, which the cells core does not
+ * share for what it leaves out of its view (a hidden point).
+ */
+export function canonicalHandles(xml: string): string {
+    const handles: string[] = [];
+    for (const m of xml.matchAll(/\bat="([^"]+)"/g)) {
+        if (!handles.includes(m[1])) handles.push(m[1]);
+    }
+    // Longest first, so that `curve_0` is not replaced inside `curve_0_1`;
+    // each into a placeholder no handle can match.
+    const order = handles
+        .map((h, i) => ({ h, i }))
+        .sort((a, b) => b.h.length - a.h.length);
+    let out = xml;
+    for (const { h, i } of order) {
+        const escaped = h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        out = out.replace(
+            new RegExp(`(?<![A-Za-z0-9_\u0001])${escaped}(?![A-Za-z0-9])`, "g"),
+            `\u0001${i}\u0001`,
+        );
+    }
+    return out.replace(/\u0001(\d+)\u0001/g, "h$1");
 }
 
 /** A warning as compared: its code and arguments (positions aside). */
@@ -114,12 +149,14 @@ function xmlCauses(js: string, cells: string): string[] {
 
 export function compareCase(
     c: OracleCase,
-    js: { xmls: string[]; warnings: DiagnosticRecord[] },
+    js: { xmls: string[]; annotated?: boolean[]; warnings: DiagnosticRecord[] },
     cells: {
         xmls: string[];
+        annotated?: boolean[];
         warnings: DiagnosticRecord[];
         loadErrors: number;
         loadErrorCodes?: string[];
+        loadErrorMessages?: string[];
     },
 ): OracleOutcome {
     const jsXmls = js.xmls.map(normalizeXml);
@@ -137,6 +174,21 @@ export function compareCase(
             causes.push(...xmlCauses(jsXmls[i], cellsXmls[i]));
         }
     }
+    if (
+        xmlSame &&
+        JSON.stringify(js.annotated ?? []) !==
+            JSON.stringify(cells.annotated ?? [])
+    ) {
+        xmlSame = false;
+        causes.push("hasAuthorAnnotations differs");
+    }
+    const handlesOnly =
+        !xmlSame &&
+        jsXmls.length === cellsXmls.length &&
+        jsXmls.every(
+            (x, i) => canonicalHandles(x) === canonicalHandles(cellsXmls[i]),
+        );
+    if (handlesOnly) causes.push("xml: handle numbering only");
     const jsWarnings = js.warnings.map(warningKey).sort();
     const cellsWarnings = cells.warnings.map(warningKey).sort();
     const warningsSame =
@@ -153,17 +205,45 @@ export function compareCase(
             causes.push("warning: count or args");
         }
     }
-    for (const code of new Set(cells.loadErrorCodes ?? [])) {
-        causes.push(`cells: error at load ${code}`);
-    }
+    (cells.loadErrorCodes ?? []).forEach((code, i) => {
+        causes.push(loadErrorCause(code, cells.loadErrorMessages?.[i] ?? ""));
+    });
     return {
         case: c,
         status: xmlSame && warningsSame ? "identical" : "different",
         xmlSame,
+        xmlSameButHandles: xmlSame || handlesOnly,
         warningsSame,
         causes: [...new Set(causes)],
         js: { xmls: js.xmls, warnings: jsWarnings },
         cells: { xmls: cells.xmls, warnings: cellsWarnings },
+    };
+}
+
+/**
+ * A load error's cause: its code, and for an unsupported attribute or an
+ * unknown prop, which one, so that each can be filed on its own.
+ */
+function loadErrorCause(code: string, message: string): string {
+    const attribute = /attribute '([^']+)' is not supported on (<[^>]+>)/.exec(
+        message,
+    );
+    if (attribute) {
+        return `cells: error at load ${code} ${attribute[2]} ${attribute[1]}`;
+    }
+    const prop = /has no prop '([^']+)'/.exec(message);
+    if (prop) return `cells: error at load ${code} ${prop[1]}`;
+    return `cells: error at load ${code}`;
+}
+
+/** Counts of a set of outcomes: all the same, the XML, the warnings. */
+function counts(of: OracleOutcome[]) {
+    return {
+        identical: of.filter((o) => o.status === "identical").length,
+        xmlIdentical: of.filter((o) => o.xmlSame).length,
+        xmlIdenticalButHandles: of.filter((o) => o.xmlSameButHandles).length,
+        warningsIdentical: of.filter((o) => o.warningsSame).length,
+        of: of.length,
     };
 }
 
@@ -174,18 +254,24 @@ export function summarize(outcomes: OracleOutcome[]) {
             o.status === "different" ||
             o.status === "cells-throws",
     );
-    const bySource = (source: string) => {
-        const of = compared.filter((o) => o.case.source === source);
-        return {
-            identical: of.filter((o) => o.status === "identical").length,
-            xmlIdentical: of.filter((o) => o.xmlSame).length,
-            of: of.length,
-        };
-    };
+    const bySource = (source: string) =>
+        counts(compared.filter((o) => o.case.source === source));
+    const byFamily = new Map<string, OracleOutcome[]>();
+    for (const o of compared) {
+        const family = o.case.family ?? o.case.source;
+        byFamily.set(family, [...(byFamily.get(family) ?? []), o]);
+    }
+    const families = Object.fromEntries(
+        [...byFamily].map(([family, of]) => [family, counts(of)]),
+    );
+    // The warnings apart from the rest: they are the oracle's data, not
+    // what a renderer shows (a document's diagnostics come from the core).
     const causes = new Map<string, number>();
+    const warningCauses = new Map<string, number>();
     for (const o of outcomes) {
         for (const cause of o.causes ?? []) {
-            causes.set(cause, (causes.get(cause) ?? 0) + 1);
+            const into = cause.startsWith("warning:") ? warningCauses : causes;
+            into.set(cause, (into.get(cause) ?? 0) + 1);
         }
         if (o.status === "cells-throws") {
             const k = `cells throws: ${String(o.detail).split("\n")[0].slice(0, 100)}`;
@@ -193,12 +279,15 @@ export function summarize(outcomes: OracleOutcome[]) {
         }
     }
     return {
-        identical: compared.filter((o) => o.status === "identical").length,
-        of: compared.length,
+        ...counts(compared),
         tests: bySource("test"),
         docs: bySource("docs"),
+        families,
         jsThrows: outcomes.filter((o) => o.status === "js-throws").length,
         noJsGraph: outcomes.filter((o) => o.status === "no-js-graph").length,
         causes: Object.fromEntries([...causes].sort((a, b) => b[1] - a[1])),
+        warningCauses: Object.fromEntries(
+            [...warningCauses].sort((a, b) => b[1] - a[1]),
+        ),
     };
 }

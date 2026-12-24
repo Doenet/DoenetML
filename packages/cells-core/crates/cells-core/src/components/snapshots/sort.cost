@@ -21,3 +21,4 @@ components given by reference, and a list of them, sort as written ones do: cell
 a sort of content by its text: cells 26 · essential 0 · constant 26 · instrs 0 · components 5
 an index into a sort of points is the point: cells 23 · essential 4 · constant 13 · instrs 5 · components 8
 a sort of components must name sortByProp: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+a sort of a shuffle or a sort reads its entries as what they are: cells 83 · essential 0 · constant 83 · instrs 0 · components 36

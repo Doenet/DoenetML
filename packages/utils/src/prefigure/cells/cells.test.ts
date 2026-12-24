@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { graphToPrefigure } from ".";
+import { chartToPrefigure, graphToPrefigure } from ".";
 import type { CellsFlatDastElement, CellsGraphView } from "./view";
 
 const STYLE = {
@@ -215,12 +215,107 @@ describe("graphToPrefigure on the cells view", () => {
         );
     });
 
+    it("leaves out an empty text silently", () => {
+        const { xml, warnings } = graphToPrefigure(
+            viewOf([
+                el("text", {
+                    numericalAnchor: [
+                        { math_object: "1" },
+                        { math_object: "1" },
+                    ],
+                    positionFromAnchor: "center",
+                    selectedStyle: STYLE,
+                    value: "",
+                }),
+            ]),
+        );
+        expect(xml).not.toContain("<label");
+        expect(warnings).toEqual([]);
+    });
+
+    it("swaps an angle's points when its measure is the reflex side", () => {
+        const angle = (radians: number) =>
+            graphToPrefigure(
+                viewOf([
+                    el("angle", {
+                        numericalFirstPoint: [1, 0],
+                        numericalVertex: [0, 0],
+                        numericalThirdPoint: [0, 1],
+                        radians,
+                        radius: 1,
+                        selectedStyle: STYLE,
+                    }),
+                ]),
+            ).xml;
+        expect(angle(Math.PI / 2)).toContain('points="((1,0),(0,0),(0,1))"');
+        expect(angle((3 * Math.PI) / 2)).toContain(
+            'points="((0,1),(0,0),(1,0))"',
+        );
+    });
+
+    it("draws a piecewise function piece by piece", () => {
+        const { xml, warnings } = graphToPrefigure(
+            viewOf([
+                el("polyline", {
+                    componentType: "piecewiseFunction",
+                    numericalVertices: [],
+                    selectedStyle: STYLE,
+                    fDefinitions: [
+                        {
+                            functionType: "formula",
+                            variables: ["x"],
+                            domain: null,
+                            formula: [
+                                "piecewise",
+                                [
+                                    "tuple",
+                                    ["^", "x", 3],
+                                    [
+                                        "lts",
+                                        ["tuple", -2, "x", 2],
+                                        ["tuple", true, true],
+                                    ],
+                                ],
+                                ["tuple", ["^", "x", 2], ["ge", "x", 5]],
+                                ["tuple", 0, true],
+                            ],
+                        },
+                    ],
+                }),
+            ]),
+        );
+        expect(warnings).toEqual([]);
+        expect(xml).toContain('function="curve_0_0_f(x)=x^3" domain="(-2,2)"');
+        expect(xml).toContain('function="curve_0_1_f(x)=x^2" domain="(5,12)"');
+        expect(xml).toContain('function="curve_0_3_f(x)=0" domain="(-12,-2)"');
+    });
+
     it("draws nothing for a graph inside a graph", () => {
         const inner = el("graph", GRAPH_PROPS);
         const view = viewOf([inner]);
         expect(graphToPrefigure({ ...view, graphId: inner.data.id })).toEqual({
             xml: null,
             warnings: [],
+            hasAuthorAnnotations: false,
         });
+    });
+
+    it("says whether the author wrote annotations, even empty ones", () => {
+        expect(graphToPrefigure(viewOf([])).hasAuthorAnnotations).toBe(false);
+        expect(
+            graphToPrefigure(viewOf([el("annotations", {})]))
+                .hasAuthorAnnotations,
+        ).toBe(true);
+    });
+
+    it("sends a chart to the chart converter", () => {
+        const chart = el("chart", {});
+        const view = {
+            elements: { [chart.data.id]: chart },
+            graphId: chart.data.id,
+        };
+        expect(graphToPrefigure(view)).toEqual(
+            chartToPrefigure(view, chart.data.id),
+        );
     });
 });

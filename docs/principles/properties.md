@@ -680,17 +680,13 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "7|7|9|8, 10|7, 9|(8, 10) (7, 9)" }] } }
 expectedFailures:
     cells:
-        ref: "#4587"
-        reason: "a vector's xs, and its head's xs, read whole are two cells where a text is read"
+        ref: "#3949"
+        reason: "the info at an index a reader enters into what has a length fixed at the load, decided at compile and kept"
         fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"p\"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"p\"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"p\"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"p\"'
+            - 'after the load: unexpected info doenet-i0054 at "$v.xs[$n].latex"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$v.xs[$n].latex"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$v.xs[$n].latex"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$v.xs[$n].latex"'
 ```
 
 ```yaml case

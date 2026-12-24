@@ -7,6 +7,17 @@ use crate::spec;
 spec! {
     function_operators;
 
+    // Its variables, domain, simplify and extrema's locations and values,
+    // as a `<function>`'s; a stretch held at a bound far out is no
+    // extremum, as the current core's exact operator gives it.
+    case "its variables, domain, simplify and extrema's locations and values" {
+        doenet r#"<function name="f">x^3-3x</function>
+                  <clampFunction name="c" lowerValue="-1" upperValue="1">$f</clampFunction>
+                  <clampFunction name="c3" lowerValue="-5" upperValue="5">$f</clampFunction>
+                  <text name="o">$c.simplify | [$c.variables] | $c.domain | $c.numMinima [$c.minimumLocations] | $c3.extremumLocations | $c3.extremumValues</text>"#;
+        expect { "o.value" = "full | [x] | (-∞, ∞) | 0 [] | -1, 1 | 2, -2" }
+    }
+
     case "clamp: between 0 and 1 by default" {
         doenet r#"<function name="f">x^3</function>
                   <clampFunction name="c">$f</clampFunction>

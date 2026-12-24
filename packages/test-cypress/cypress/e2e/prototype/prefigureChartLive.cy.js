@@ -2,9 +2,11 @@
  * `prefigure/chartLive.cy.js` ported to the prototype viewer on the cells core (#2934):
  * each load is sent to the prototype (`usePrototype`).
  *
- * The prototype has no PreFigure renderer yet (#2925), so a graph with
- * `renderer="prefigure"` asks for no build and each case that needs one
- * is a known failure.
+ * The prototype draws a graph with `renderer="prefigure"`, and a chart,
+ * through PreFigure (`doenet/prefigure.tsx`, #2925), its diagram XML made
+ * from the core's view by the shared converter (`@doenet/utils/prefigure`).
+ * A case whose XML the converter does not yet write as the JavaScript core
+ * does is a known failure.
  */
 import { knownFailure } from "./prototype";
 const RUN_LIVE_PREFIGURE_ACCESSIBILITY = Boolean(
@@ -88,7 +90,7 @@ liveDescribe("Live chart rendering", { tags: ["@group3"] }, () => {
 
     knownFailure(
         "#2925",
-        "the prototype has no PreFigure renderer",
+        "the prototype's PreFigure XML is a stub until the view-to-XML converter lands",
         "draws the categories, the title and the legend inside the picture",
         () => {
             cy.window().then((win) => {
@@ -172,7 +174,7 @@ liveDescribe("Live chart rendering", { tags: ["@group3"] }, () => {
 
     knownFailure(
         "#2925",
-        "the prototype has no PreFigure renderer",
+        "the prototype's PreFigure XML is a stub until the view-to-XML converter lands",
         "draws a scatter on numeric axes and a line through its points",
         () => {
             cy.window().then((win) => {
@@ -251,7 +253,7 @@ liveDescribe("Live chart rendering", { tags: ["@group3"] }, () => {
 
     knownFailure(
         "#2925",
-        "the prototype has no PreFigure renderer",
+        "the prototype's PreFigure XML is a stub until the view-to-XML converter lands",
         "draws a pie round, with its slices named and navigable",
         () => {
             cy.window().then((win) => {
@@ -395,7 +397,7 @@ liveDescribe("Live chart rendering", { tags: ["@group3"] }, () => {
 
     knownFailure(
         "#2925",
-        "the prototype has no PreFigure renderer",
+        "the prototype's PreFigure XML is a stub until the view-to-XML converter lands",
         "draws a box plot with its parts in place and its groups navigable",
         () => {
             cy.window().then((win) => {
@@ -556,7 +558,7 @@ liveDescribe("Live chart rendering", { tags: ["@group3"] }, () => {
 
     knownFailure(
         "#2925",
-        "the prototype has no PreFigure renderer",
+        "the prototype's PreFigure XML is a stub until the view-to-XML converter lands",
         "draws a histogram with its bars adjacent and its bins navigable",
         () => {
             cy.window().then((win) => {
@@ -680,7 +682,7 @@ liveDescribe("Live chart rendering", { tags: ["@group3"] }, () => {
 
     knownFailure(
         "#2925",
-        "the prototype has no PreFigure renderer",
+        "the prototype's PreFigure XML is a stub until the view-to-XML converter lands",
         "navigates the bars through their series",
         () => {
             cy.window().then((win) => {
