@@ -530,12 +530,10 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// function's graph is flipped, and its one or two formulas as
 /// `fDefinitions` (none for a spline).
 fn curve_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
-    const CURVE_TYPES: [&str; 3] = ["function", "parameterization", "bezier"];
-    let ty = r.num(c, "curveType");
-    let curve_type = (ty.fract() == 0.0 && ty >= 0.0)
-        .then(|| CURVE_TYPES.get(ty as usize))
-        .flatten()
-        .copied();
+    // Its type, a word the core holds as written.
+    let ty = r.text(c, "curveType");
+    let curve_type =
+        matches!(ty.as_str(), "function" | "parameterization" | "bezier").then_some(ty.as_str());
     out.insert("componentType".into(), r.doc.component_type(c).tag().into());
     out.insert(
         "curveType".into(),

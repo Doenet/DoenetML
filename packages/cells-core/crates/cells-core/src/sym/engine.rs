@@ -576,6 +576,42 @@ impl Engine {
             .unwrap_or_else(|_| self.blank())
     }
 
+    /// The equation `vy = m vx + k`, its zero terms left out, as the
+    /// current core's best-fit line simplifies it; the blank where `m` or
+    /// `k` is not finite.
+    pub fn slope_intercept(&mut self, m: f64, k: f64, vx: &str, vy: &str) -> Handle {
+        if !(m.is_finite() && k.is_finite()) {
+            return self.blank();
+        }
+        let mut rhs = String::new();
+        for (c, v) in [(m, vx), (k, "")] {
+            if c == 0.0 {
+                continue;
+            }
+            let sign = match (c < 0.0, rhs.is_empty()) {
+                (true, _) => "-",
+                (false, true) => "",
+                (false, false) => "+",
+            };
+            let size = c.abs();
+            let term = match (v.is_empty(), size == 1.0) {
+                (false, true) => v.to_string(),
+                (false, false) => format!("{size} {v}"),
+                (true, _) => format!("{size}"),
+            };
+            rhs = if rhs.is_empty() {
+                format!("{sign}{term}")
+            } else {
+                format!("{rhs} {sign} {term}")
+            };
+        }
+        if rhs.is_empty() {
+            rhs = "0".into();
+        }
+        self.parse(&format!("{vy} = {rhs}"))
+            .unwrap_or_else(|_| self.blank())
+    }
+
     /// Store the number `v`.
     pub fn num(&mut self, v: f64) -> Handle {
         self.push(number(v))

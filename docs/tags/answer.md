@@ -978,13 +978,6 @@ expectedFailures:
             - 'no warning at "<answer name=\"a\">x^</answer>'
             - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
             - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
-    cells:
-        ref: "#3700"
-        reason: "the answers are refused: cells-bad-math"
-        fails:
-            - 'no warning at "<answer name=\"a\">x^</answer>'
-            - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
-            - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
 ```
 
 ```yaml case
@@ -1094,12 +1087,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 0" } }
     - { do: typeMath, name: m, value: "5xy-5xy+9", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3698"
-        reason: "5xy-5xy+9 > 5 is false"
-        fails:
-            - "after step 10 (submit): shows"
 ```
 
 ```yaml case
@@ -1153,13 +1140,6 @@ steps:
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 0 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3699"
-        reason: "a chain of inequalities doesn't parse: the answers are refused"
-        fails:
-            - "after step 18 (submit): shows"
-            - "after step 42 (submit): shows"
 ```
 
 ```yaml case
