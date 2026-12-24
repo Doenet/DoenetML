@@ -1243,6 +1243,7 @@ impl ComponentType {
                 ("vertexX", Is(Number)),
                 ("vertexY", Is(Number)),
                 ("vertex", Is(Point)),
+                ("throughPoints", ListOf(Point)),
                 ("equation", Is(Math)),
                 ("parMin", Is(Number)),
                 ("parMax", Is(Number)),
