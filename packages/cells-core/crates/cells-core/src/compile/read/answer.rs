@@ -90,6 +90,10 @@ impl AwardForm {
 /// Reading the source, an `<answer>`: the attributes out of scope, each award's
 /// form and the input a reference names. Read-only; run by outlining and
 /// planning.
+/// A diagnostic of an answer's `type`: its code, its message and the
+/// values that fill its entry's blanks.
+type TypeDiagnostic = (&'static str, String, Vec<(&'static str, String)>);
+
 impl SourceReader<'_> {
     /// The type an answer's `type` names, trimmed and in any case (a case
     /// other than the type's is a warning the planner reports,
@@ -135,7 +139,7 @@ impl SourceReader<'_> {
         t: TemplateId,
         e: ElemId,
         el: NodeId,
-    ) -> Vec<(&'static str, String, Vec<(&'static str, String)>)> {
+    ) -> Vec<TypeDiagnostic> {
         let Some(a) = self.dast.attr_peek(el, "type") else {
             return Vec::new();
         };
