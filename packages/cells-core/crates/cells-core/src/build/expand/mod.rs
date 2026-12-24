@@ -2111,7 +2111,9 @@ impl<'c> Builder<'c> {
                 // A prop that stands for an expression (a math's `value`)
                 // shows the expression where it holds one, as math text
                 // reads it (ADR 0038).
-                if let Some(expr) = self.expr_target(targets[0]) {
+                // A math lowered to numbers shows its text as written.
+                let shown = self.expr_target(targets[0]);
+                if let Some(expr) = shown.or_else(|| self.lowered_form(targets[0], scope)) {
                     targets[0] = expr;
                 }
                 // A string id shows as a text, a math cell as a math; a
@@ -3251,6 +3253,10 @@ impl<'c> Builder<'c> {
                         )
                     {
                         self.written_source(*expr, *post, inst.scope)?
+                    } else if !self.is_symbolic(comp)
+                        && let Some(form) = self.referent_form(*expr, inst.scope)
+                    {
+                        BuiltSource::Alias(form)
                     } else {
                         BuiltSource::Const(f64::NAN)
                     }

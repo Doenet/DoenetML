@@ -135,3 +135,79 @@ fn a_trailing_sign_after_a_reference_is_a_blank_operand() {
         assert_eq!(reference::check(&doc), None);
     }
 }
+
+/// A lowered math read by other math is its text as written there
+/// (math.content, VALUES-1.1), not its number, however it is reached; what
+/// computes with it, and `simplify`, take its number.
+#[test]
+fn math_holds_a_lowered_math_as_written() {
+    for (src, shows) in [
+        ("<math>$q</math>", "2²"),
+        ("$q.value|<text>$q.value</text>", "2²|2²"),
+        ("<math>$q+1</math>|<math>$q+x</math>", "2² + 1|2² + x"),
+        (r#"<math name="w">$q</math>|<math>$w+1</math>"#, "2²|2² + 1"),
+        (
+            r#"<math name="w" extend="$q"/>|<math>$w+1</math>"#,
+            "2²|2² + 1",
+        ),
+        (
+            "<math simplify>$q+1</math>|<math simplify>$q+x</math>",
+            "5|x + 4",
+        ),
+        ("<number>$q</number>|<number>$q+1</number>", "4|5"),
+        ("<sum>$m $s</sum>", "2/4 + 2 + 3"),
+        (
+            r#"<repeat for="$q $a" valueName="u"><math>$u+1</math></repeat>"#,
+            "2² + 1, 3 + 1",
+        ),
+        // Whether it is a number, as written (VALUES-2.9).
+        (
+            "$q.isNumber|$q.isNumeric|$q.number|$m.isNumber|$a.isNumber",
+            "false|true|4|false|true",
+        ),
+    ] {
+        let doc = with(&format!(r#"<p name="p">{src}</p>"#));
+        assert_eq!(text(&doc, "p"), shows, "{src}");
+        assert_eq!(reference::check(&doc), None);
+    }
+}
+
+/// What is typed in an input over maths of maths lands on the number at
+/// their end, and each shows its formula over it.
+#[test]
+fn an_entry_runs_back_through_maths_of_maths() {
+    let mut doc = with(
+        r#"<math name="b">$a+1</math><math name="w">$b+1</math><math name="z">$b+x</math><mathInput name="i" bindValueTo="$w"/>
+        <mathInput name="j" bindValueTo="$z"/><p name="p">$i|$j|$a</p>"#,
+    );
+    assert_eq!(text(&doc, "p"), "3 + 1 + 1|3 + 1 + x|3");
+    type_into(&mut doc, "i", "10");
+    assert_eq!(text(&doc, "p"), "8 + 1 + 1|8 + 1 + x|8");
+    type_into(&mut doc, "j", "x+5");
+    assert_eq!(text(&doc, "p"), "4 + 1 + 1|4 + 1 + x|4");
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// Each math that reads another adds to what it shows; past a bound the
+/// text holds the number, and a long chain neither overflows nor doubles.
+#[test]
+fn a_long_chain_of_maths_loads() {
+    for (step, len) in [("$c+1", 2000), ("$c+$c", 60)] {
+        let mut src = String::from(r#"<number name="n">1</number><math name="c0">$n+1</math>"#);
+        for i in 1..len {
+            let step = step.replace("$c", &format!("$c{}", i - 1));
+            src += &format!(r#"<math name="c{i}">{step}</math>"#);
+        }
+        let doc = load(&format!(r#"{src}<number name="v">$c{}</number>"#, len - 1)).unwrap();
+        let end = if step == "$c+1" {
+            2001.0
+        } else {
+            2f64.powi(60)
+        };
+        assert_eq!(text(&doc, "v").parse::<f64>().unwrap(), end, "{step}");
+        assert!(
+            text(&doc, &format!("c{}", len - 1)).len() < 20_000,
+            "{step}"
+        );
+    }
+}

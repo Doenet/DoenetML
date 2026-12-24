@@ -176,3 +176,15 @@ and `<mathInput>$a+1</mathInput>` gave `4`. The spec has it as written
    only a math keeps it, and a `<number>` refuses it.
 
 `tests/written_form.rs` pins these.
+3. **Math that reads such a math holds it as written too**: `<math>$q+x</math>`
+   with `q` written `$n^2` is `2^2 + x`, and so are `<math>$q</math>`,
+   `$q.value`, a `<sum>`'s operands and an extend's copy
+   (`Builder::lowered_form`, the template graph's of the same name). What
+   computes with it reads its number, as before. `isNumber` reads the text
+   (VALUES-2.9).
+4. **The text is bounded** (`MAX_WRITTEN_DEPTH`, `MAX_WRITTEN_NODES`): each
+   math that reads another adds a level, and one that reads it twice
+   doubles it, so a chain of a thousand overflowed the stack where its
+   numbers cost nothing. Past the bound the operator gives the number,
+   the same value.
+5. **Not yet**: an entry of a tuple (`($q, 1)`) is still its number (#3163).

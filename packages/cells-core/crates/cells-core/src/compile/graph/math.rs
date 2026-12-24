@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::compile::ir::expr::{Bracketed, Func, Lowered};
+use crate::components::values::math::{MAX_FORMS, WrittenForm, form_ports, written_form};
 
 /// Stamping, math: an expression instantiated per template, numeric math
 /// lowered to operator nodes, symbolic math a template over its leaves.
@@ -427,13 +428,76 @@ impl<'c> Stamp<'c> {
                 }
                 let (target, is_math) = match self.math_target(target) {
                     Some(m) => (m, true),
-                    None => (target, false),
+                    // A lowered math as written, as a build binds it.
+                    None => match self.lowered_form(target, t, &label) {
+                        Some(form) => {
+                            math.push(true);
+                            leaves.push(self.leaf(form, t, &[]));
+                            continue;
+                        }
+                        None => (target, false),
+                    },
                 };
                 math.push(is_math);
                 leaves.push(self.leaf(target, t, &label));
             }
         }
         shaped
+    }
+
+    /// A lowered math whose `expr` or `value` is `target`, read with
+    /// `label`, as math that reads it holds it: as the build's
+    /// `lowered_form`.
+    pub(super) fn lowered_form(
+        &mut self,
+        target: GraphNode,
+        t: TemplateId,
+        label: &[Coord],
+    ) -> Option<GraphNode> {
+        let inputs = self.lowered_ports(target, MAX_FORMS)?;
+        let form = self.op(
+            t,
+            OpSpec::Sym(SymKind::NumberAsWritten { symbolic: false }),
+            inputs.to_vec(),
+        );
+        for input in inputs {
+            self.label(form, input, label);
+        }
+        Some(form)
+    }
+
+    /// The `written` of `<math>$q</math>`, one reference: that of the
+    /// lowered math it names, if it has one.
+    pub(super) fn referent_form(&mut self, expr: ExprId, t: TemplateId) -> Option<GraphNode> {
+        let &Expr::Cell(p) = self.c.plans.arena.get(expr) else {
+            return None;
+        };
+        if self.c.plans.leaf_shapes.contains_key(&p) {
+            return None;
+        }
+        let (target, label) = self.one_ref(p, t);
+        self.lowered_form(target, t, &label)
+    }
+
+    /// The `value`, `written` and `expr` nodes of the lowered math
+    /// `target` is one of, when it has a text as written.
+    fn lowered_ports(&mut self, target: GraphNode, depth: u32) -> Option<[GraphNode; 3]> {
+        let (c, pi) = self.comp_of(target)?;
+        let ports = form_ports(self.component_type(c))?;
+        let Comp::Elem(t, e) = c else { return None };
+        if depth == 0 || !ports.contains(&pi) || self.is_symbolic(c) {
+            return None;
+        }
+        let plan = self.c.plans.templates[t.index()].plan(e);
+        let has = match written_form(self.component_type(c), self.c.plans, &plan.props) {
+            WrittenForm::Own => true,
+            WrittenForm::None => false,
+            WrittenForm::Of(p) => {
+                let (of, _) = self.one_ref(p, t);
+                self.lowered_ports(of, depth - 1).is_some()
+            }
+        };
+        has.then(|| ports.map(|pi| self.slot(c, pi)))
     }
 
     /// A capped list reference `p` reads whole, as one math value: a

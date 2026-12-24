@@ -1096,7 +1096,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
         }
         SymKind::MathIs { numeric } => {
-            let yes = match handle(v(0)) {
+            let form = handle(v(2)).filter(|_| !numeric);
+            let yes = match handle(v(0)).or(form) {
                 Some(h) if numeric => engine.evaluate(h, None).is_finite(),
                 Some(h) => engine.is_number(h),
                 // A value lowered to a number (no math of its own) is one.
@@ -1126,7 +1127,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let form = handle(v(1)).or_else(|| handle(v(2)));
             // Its text no longer says its value once a value is written
             // over a literal (`2/4` set to 7).
-            let form = form.filter(|&h| {
+            let form = form.filter(|&h| engine.is_short(h)).filter(|&h| {
                 let of = engine.evaluate(h, None);
                 !value.is_finite() || (of - value).abs() <= 1e-12 * value.abs().max(1.0)
             });

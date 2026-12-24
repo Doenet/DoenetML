@@ -106,6 +106,14 @@ pub(crate) const MAX_MATH_NESTING: usize = 128;
 /// (`tests/math_depth.rs`).
 pub(crate) const MAX_MATH_DEPTH: usize = 512;
 
+/// The deepest tree, and the most nodes, of the text as written a lowered
+/// math gives math that reads it (`SymKind::NumberAsWritten`): past either
+/// it gives its number, as right a value. Each math that reads another adds
+/// a level (`<math>$m1+1</math>`, a chain or a running sum of hundreds), and
+/// one that reads it twice doubles it, where the numbers cost nothing.
+pub(crate) const MAX_WRITTEN_DEPTH: usize = 64;
+pub(crate) const MAX_WRITTEN_NODES: usize = 2048;
+
 /// The most ports one element is planned with, its props and the hidden
 /// ports its planner adds (a `<conditionalContent>`'s conditions, an
 /// answer's comparisons, a choice input's ports per choice). A port is
