@@ -871,10 +871,59 @@ impl<'a> SourceReader<'a> {
                 self.check_coord_index(ar, t, r, m);
                 self.check_point_index(ar, t, r, m);
                 self.spatial_coord(ar, t, r, m);
+                self.check_responses_decided(ar, t, r, m)?;
                 Ok(r)
             }
             other => other,
         }
+    }
+
+    /// Reference `r`, written `m`, when it reads whole the responses of an
+    /// answer whose response types what is written doesn't decide (bare,
+    /// as its value, or `currentResponses` or `submittedResponses`): an
+    /// error at it (`doenet-e0091`, TYPES-2.3). One naming the answer in
+    /// `forAnswer`, or made into an `<answer>`, reads no response.
+    fn check_responses_decided(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        r: RefId,
+        m: NodeId,
+    ) -> Result<()> {
+        if self.settled.undecided_responses.is_empty() {
+            return Ok(());
+        }
+        let plan = &ar.refs[r.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return Ok(());
+        };
+        if !self
+            .settled
+            .undecided_responses
+            .contains_key(&(self.template_up(t, plan.hops), x))
+        {
+            return Ok(());
+        }
+        let reads_them = match &plan.prop {
+            None => true,
+            Some(p) => matches!(&*p.name(), "currentResponses" | "submittedResponses"),
+        };
+        let d = self.dast;
+        let names_it = (0..d.len()).map(NodeId::from_index).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && d.attrs(n).any(|a| {
+                    d.attr_children(a).contains(&m)
+                        && (d.attr_name(a).eq_ignore_ascii_case("forAnswer")
+                            || d.str(n) == "answer")
+                })
+        });
+        if reads_them && !names_it {
+            return Err(Error::ResponseTypesUndecided {
+                written: format!("${}", d.macro_written(m)),
+                mark: m,
+            });
+        }
+        Ok(())
     }
 
     /// A point's third coordinate in a shape in space (`$pg.vertices[2][3]`,
@@ -3673,9 +3722,14 @@ impl<'a> SourceReader<'a> {
                     && crate::components::values::list::holds_sources(ek)
                 {
                     let placed = self.authored_entries(cur_t, e).map_or(0, |kids| kids.len());
-                    let index = self.plan_index(ar, t, scope, expr, display)?;
-                    let k = index.constant_value();
-                    if k.is_none_or(|k| usize::try_from(k).is_ok_and(|k| k > placed))
+                    // An index that is no index is reported where the
+                    // entry is read, below.
+                    let k = self
+                        .plan_index(ar, t, scope, expr, display)
+                        .ok()
+                        .map(|index| index.constant_value());
+                    if let Some(k) = k
+                        && k.is_none_or(|k| usize::try_from(k).is_ok_and(|k| k > placed))
                         && self.hides_unplaced(cur_t, e, k.is_none())
                     {
                         let written = self.dast.macro_written(m);
@@ -3850,7 +3904,10 @@ impl<'a> SourceReader<'a> {
                         // reference (DIAGNOSTICS-2.7, #3075). Written as
                         // content, it is boxed; in a tag's attribute, the
                         // tag is still made, reading the blank.
-                        if let Some(n) = def.num_to_select
+                        // A select of one pick stands for what it shows, so
+                        // an index into it reads into the pick (LISTS-2.4):
+                        // no count of picks bounds it.
+                        if let Some(n) = def.num_to_select.filter(|&n| n >= 2)
                             && def.follows.is_none()
                             && let Some(k) = ip.constant_value()
                             && k > i64::from(n)
@@ -3860,10 +3917,7 @@ impl<'a> SourceReader<'a> {
                                 display: label.to_string(),
                                 entry: k,
                                 referent: format!("${label}"),
-                                has: match n {
-                                    1 => "makes 1 pick".into(),
-                                    n => format!("makes {n} picks"),
-                                },
+                                has: format!("makes {n} picks"),
                             };
                             if !self.settled.attr_owner.contains_key(&m) {
                                 return Err(error);
@@ -4758,6 +4812,29 @@ impl<'a> SourceReader<'a> {
         self.one_held(t, e)
     }
 
+    /// [`Self::reactive_choice_of_ones`], or a `<conditionalContent>` of
+    /// one case holding one element, with no else: its response, the blank
+    /// while the case isn't shown (#3680). With whether it has no else.
+    pub(in crate::compile) fn cases_of_ones(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(ChoiceId, bool)> {
+        let Body::Choice(cid) = self.outlined(t).elems[e.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        let no_else = def.conditions.last().is_some_and(|c| c.is_some());
+        if let Some(cid) = self.reactive_choice_of_ones(t, e) {
+            return Some((cid, no_else));
+        }
+        (def.reactive
+            && no_else
+            && def.branches.len() == 1
+            && self.one_elem(def.branches[0]).is_some())
+        .then_some((cid, true))
+    }
+
     /// The choice element `e` of template `t` is, when it is a reactive one
     /// (a `<conditionalContent>`) of two or more cases each holding one
     /// element, all of one type: what its interface's empty path names in
@@ -5150,7 +5227,7 @@ impl<'a> SourceReader<'a> {
             && !(case_copy && ty.container())
             && !(case_copy && self.iface_collection(*cid, id).is_some())
             && !self.iface_all_collections(*cid, id)
-            && (!ty.copyable() || ty.symbolic())
+            && (!ty.copyable() || ty.symbolic() || ty.def().flags.warns_when_dropped)
         {
             return Err(Error::Unsupported(format!(
                 "a <{}> in a branch interface ('{}')",
@@ -5868,7 +5945,7 @@ impl SourceReader<'_> {
             } else {
                 row.node
             };
-            row.component_type.plays(Role::ImplicitChoiceInput)
+            crate::components::is_choice_input(row.component_type)
                 && node != NodeId::NONE
                 && self.attr_on(node, "selectMultiple")
         })

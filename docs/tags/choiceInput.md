@@ -1106,15 +1106,6 @@ steps:
       name: n
       value: a
       expect: { shows: "[y] [y] [y]" }
-expectedFailures:
-    cells:
-        ref: "#3731"
-        reason: "the choice input's value is a text: a math input bound to it is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-value-does-not-fit at "<mathInput name=\"m\">$ci</mathInput>"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<mathInput name=\"n\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ## Properties

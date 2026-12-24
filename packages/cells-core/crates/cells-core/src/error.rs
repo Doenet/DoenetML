@@ -198,6 +198,8 @@ pub enum Error {
     ResponseTypesInCases {
         /// The types its cases hold, as named for an author.
         kinds: String,
+        /// The conditional, as written, the error is marked at.
+        mark: crate::dast::NodeId,
     },
     /// A bare `$name` is read as a value, but its type has no default prop.
     #[error("'{0}' has no default prop, so a bare reference to it cannot supply a value")]
@@ -757,6 +759,19 @@ pub enum Error {
         /// Which branch lacks it, and why that is an error, as the current
         /// core says it.
         reason: String,
+        /// The reference, as written, the error is marked at.
+        mark: crate::dast::NodeId,
+    },
+    /// A reference that reads an answer's responses, whose types what is
+    /// written doesn't decide: of more than one type, in places known only
+    /// as the document runs (`doenet-e0091`, TYPES-2.3): an error at the
+    /// reference.
+    #[error(
+        "`{written}` reads an `<answer>`'s responses, but which response is of which type isn't decided by what is written: they are of more than one type, and how many there are, or in what order, is known only once the document runs. Read the input or component that gives the response instead, or give the responses one type."
+    )]
+    ResponseTypesUndecided {
+        /// The reference, as written (`$ans`).
+        written: String,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
     },

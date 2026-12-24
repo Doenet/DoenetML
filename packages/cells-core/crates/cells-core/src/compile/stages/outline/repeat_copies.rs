@@ -355,7 +355,15 @@ impl Outlining<'_> {
             .then(|| {
                 known
                     .or_else(|| self.rd().static_target(&self.ar, t, p))
-                    .or_else(|| self.rd().one_option_target(&self.ar, p))
+                    // A bare `$o[2].r` shows the repeat in a select's one
+                    // option; a `<repeat extend>` of one branch stays an
+                    // error (#3901).
+                    .or_else(|| {
+                        let own = self.outlined(t).elems[e.index()].node;
+                        (own != NodeId::NONE && d.kind(own) == NodeKind::Macro)
+                            .then(|| self.rd().one_option_target(&self.ar, p))
+                            .flatten()
+                    })
             })
             .flatten()
             .filter(|&(rt, re)| self.rebuilds(rt, re));
@@ -364,10 +372,12 @@ impl Outlining<'_> {
             // one, binds nothing of its interface.
             // Through what a choice shows: no repeat written in the source
             // (`doenet-e0071`).
-            let through_choice = self.ar.refs[p.index()]
-                .steps
-                .iter()
-                .any(|s| matches!(s, Step::Iface(..)));
+            // Through what a conditional shows: what a select's pick
+            // holds keeps the reference's own error (an index past its
+            // picks, DIAGNOSTICS-2.7).
+            let through_choice = self.ar.refs[p.index()].steps.iter().any(
+                |s| matches!(s, Step::Iface(c, _) if self.settled.choices[c.index()].reactive),
+            );
             let node = self.ar.refs[p.index()].node;
             let written = if node != NodeId::NONE && d.kind(node) == NodeKind::Macro {
                 format!("${}", d.macro_written(node))

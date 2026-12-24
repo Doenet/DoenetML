@@ -43,6 +43,20 @@ spec! {
         expect { "a.text" = "Hello there, 3\u{a0}x", "b.text" = "ac", "c.text" = "ab" }
     }
 
+    case "a group written in it shows its content, a hidden child left out" {
+        doenet r#"<p name="a">x <group><number>1</number> <text hide>h</text> z</group> y</p>
+                  <p name="b">x <group hide><number>1</number></group> y</p>
+                  <p>$a.text $b.text</p>"#;
+        expect { "a.text" = "x 1  z y", "b.text" = "x  y" }
+    }
+
+    case "a group with asList, or one by reference, is a text only a build knows" {
+        doenet r#"<p name="a"><group asList><number>1</number><number>2</number></group></p>
+                  <group name="g"><number>1</number></group><p name="b">$g</p>
+                  <p>$a.text $b.text</p>"#;
+        diagnostics["doenet-w0108", "cells-unsupported", "cells-unsupported"]
+    }
+
     case "a text only a build knows is not made, with a warning" {
         doenet r#"<booleanInput name="h"/><p name="a">a<text hide="$h">b</text></p><p>$a.text</p>"#;
         diagnostics["cells-unsupported"]

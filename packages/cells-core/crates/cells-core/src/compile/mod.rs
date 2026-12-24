@@ -465,7 +465,8 @@ fn plan_and_check<T>(
             // (CHOICES-1.5).
             if let Error::NameMissingInBranch { mark, .. }
             | Error::NameTypeChangesWithBranch { mark, .. }
-            | Error::IndexIntoBranches { mark, .. } = &f.error
+            | Error::IndexIntoBranches { mark, .. }
+            | Error::ResponseTypesUndecided { mark, .. } = &f.error
                 && node.is_some()
             {
                 errors.push(Diagnostic::error(Some(*mark), &f.error));
@@ -652,6 +653,7 @@ impl Compiler {
             styles: Arc::default(),
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
+            style_overrides: std::mem::take(&mut planned.style_overrides),
             templates: (templates.into_iter().zip(tables).zip(sealed))
                 .map(|((outlined, tables), sealed)| Template {
                     outlined,
@@ -960,6 +962,20 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
         && several
         && let Some(&name) = all.iter().find(|&&a| a == "products")
     {
+        read.push(name);
+    }
+    // A choice input whose choices each hold a math reads each choice's
+    // math as its values (#3731).
+    let math_choices = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            dast.kind(n) == crate::dast::NodeKind::Element
+                && crate::components::ComponentType::from_tag(dast.str(n)).is_some_and(|ty| {
+                    matches!(ty.def().settle, Some(crate::components::Settle::MathChoices(f))
+                        if f(dast, n).is_some())
+                })
+        });
+    if math_choices && let Some(&name) = all.iter().find(|&&a| a == "math") {
         read.push(name);
     }
     // A math as written, which a comparison as written reads of each
