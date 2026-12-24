@@ -340,22 +340,6 @@ expectedFailures:
             - 'after step 2 (drag): no warning at "$r.vertex1.y"'
             - 'after step 2 (drag): no warning at "$r.vertex3.x"'
             - 'after step 2 (drag): no warning at "$r.vertex3.y"'
-    cells:
-        ref: "#3448"
-        reason: "an entry name is read with no warning"
-        fails:
-            - 'after the load: no warning at "$r.vertex1.x"'
-            - 'after the load: no warning at "$r.vertex1.y"'
-            - 'after the load: no warning at "$r.vertex3.x"'
-            - 'after the load: no warning at "$r.vertex3.y"'
-            - 'after step 1 (drag): no warning at "$r.vertex1.x"'
-            - 'after step 1 (drag): no warning at "$r.vertex1.y"'
-            - 'after step 1 (drag): no warning at "$r.vertex3.x"'
-            - 'after step 1 (drag): no warning at "$r.vertex3.y"'
-            - 'after step 2 (drag): no warning at "$r.vertex1.x"'
-            - 'after step 2 (drag): no warning at "$r.vertex1.y"'
-            - 'after step 2 (drag): no warning at "$r.vertex3.x"'
-            - 'after step 2 (drag): no warning at "$r.vertex3.y"'
 ```
 
 ## Dragging

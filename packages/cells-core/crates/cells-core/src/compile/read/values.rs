@@ -912,3 +912,171 @@ struct ListAtom {
     macros: Vec<NodeId>,
     word: Option<String>,
 }
+
+/// What a reference given to a function as an argument names that is no
+/// value a function takes (LISTS-1.7, VALUES-1.4, #4581): how it names it
+/// (`form`) and what it is (`item_type`), the arguments of `doenet-w0203`'s
+/// `functionGivenNotValues`.
+pub(in crate::compile) struct NotAValue {
+    /// `one`: it names one component; `list`: a list whose items are
+    /// those; `shown`: a conditional or a chooser that can show one.
+    pub form: &'static str,
+    /// Its tag, `content` for content such as a `<p>`, or `several` for
+    /// several components together (a `<group>` of several).
+    pub item_type: String,
+}
+
+impl NotAValue {
+    /// The warning's message, for `source`, the reference as written.
+    pub(in crate::compile) fn message(&self, source: &str) -> String {
+        let s = source;
+        match (self.form, self.item_type.as_str()) {
+            ("one", "several") => format!(
+                "`{s}` holds several components, a container, not a value, so a function can't take it as an argument, and it is a blank here. To give a function the maths it holds, make them a list first, such as `<collect name=\"x\" componentType=\"math\" from=\"{s}\"/>`, and give the function `$x`."
+            ),
+            ("one", "content") => format!(
+                "`{s}` is content, not a value, so a function can't take it as an argument, and it is a blank here. To give a function a value from it, write its property, as `{s}.` followed by the property's name."
+            ),
+            ("one", ty) => format!(
+                "`{s}` is a `<{ty}>`, which isn't a value, so a function can't take it as an argument, and it is a blank here. To give a function a value from it, write its property, as `{s}.` followed by the property's name."
+            ),
+            ("shown", "several") => format!(
+                "`{s}` can show several components together, a container, not a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function the maths it shows, make them a list first, such as `<collect name=\"x\" componentType=\"math\" from=\"{s}\"/>`, and give the function `$x`."
+            ),
+            ("shown", "content") => format!(
+                "`{s}` can show content, which isn't a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function a value from it, write a property of what it shows, as `{s}.` followed by the property's name."
+            ),
+            ("shown", ty) => format!(
+                "`{s}` can show a `<{ty}>`, which isn't a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function a value from it, write a property of what it shows, as `{s}.` followed by the property's name."
+            ),
+            (_, "several") => format!(
+                "`{s}` holds an item of several components, which isn't a value, so a function can't take its items as arguments, and it is a blank here. To give a function a value an item holds, give it a name, such as `name=\"P\"`, and write `{s}[1].P`."
+            ),
+            (_, "content") => format!(
+                "`{s}` holds content, not values, so a function can't take its items as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `{s}[1].` followed by the property's name."
+            ),
+            (_, ty) => format!(
+                "`{s}` holds `<{ty}>`s, which aren't values, so a function can't take its items as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `{s}[1].` followed by the property's name."
+            ),
+        }
+    }
+}
+
+impl<'a> SourceReader<'a> {
+    /// What reference `p`, planned from `t` and given to a function as an
+    /// argument, names whole that is no value a function takes (#4581):
+    /// an object or content, a group of several, a list holding those, or
+    /// a conditional or chooser that can show one. Decided from the
+    /// DoenetML; anything not known so is `None`.
+    pub(in crate::compile) fn argument_not_a_value(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<NotAValue> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, re) = self.static_target(ar, t, p)?;
+        if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re) {
+            return None;
+        }
+        let el = &self.outlined(rt).elems[re.index()];
+        let ty = el.component_type;
+        if let Body::Choice(cid) = el.body {
+            let item = self
+                .choice(cid)
+                .branches
+                .iter()
+                .find_map(|&b| self.content_not_a_value(b, &self.outlined(b).children, 0))?;
+            return Some(NotAValue {
+                form: "shown",
+                item_type: item,
+            });
+        }
+        // A `<list>` of what has no value is outlined as what holds them,
+        // not a list of values: read by its items.
+        let written_list = el.node != NodeId::NONE
+            && self.dast.kind(el.node) == NodeKind::Element
+            && self.dast.str(el.node) == "list";
+        if !written_list && let Some(item) = self.elem_not_a_value(rt, re, 0) {
+            return Some(NotAValue {
+                form: "one",
+                item_type: item,
+            });
+        }
+        if written_list && ty.default_prop().is_none() && ty.value_sel().is_none() {
+            let item = el.children.iter().find_map(|c| match *c {
+                Child::Elem(k) => self.elem_not_a_value(rt, k, 0).or_else(|| {
+                    // Content that shows a text (a `<label>`) is no item
+                    // a function takes either, as the current core's.
+                    let ty = self.outlined(rt).elems[k.index()].component_type;
+                    ty.typing()
+                        .is_some_and(|ty| {
+                            ty.kind == crate::components::types::TypeKind::Content
+                                && ty.stands_in.is_none_or(|s| s.ty().tag() != "math")
+                        })
+                        .then(|| "content".to_string())
+                }),
+                _ => None,
+            })?;
+            return Some(NotAValue {
+                form: "list",
+                item_type: item,
+            });
+        }
+        None
+    }
+
+    /// What element `e` of `t` is, when it is one component that is no
+    /// value a function takes, or a group of several.
+    fn elem_not_a_value(&self, t: TemplateId, e: ElemId, depth: usize) -> Option<String> {
+        let el = &self.outlined(t).elems[e.index()];
+        let ty = el.component_type;
+        if depth > 8 || ty.plays(Role::Refused) || ty.default_prop().is_some() {
+            return None;
+        }
+        if crate::components::values::boolean::valueless_in_math(ty) {
+            let content = matches!(
+                ty.typing().map(|t| t.kind),
+                Some(crate::components::types::TypeKind::Content)
+            );
+            return Some(if content {
+                "content".into()
+            } else {
+                ty.tag().into()
+            });
+        }
+        if ty.plays(Role::Group) && !matches!(el.body, Body::Choice(_)) {
+            return self.content_not_a_value(t, &el.children, depth + 1);
+        }
+        None
+    }
+
+    /// What `children`, of `t`, written together, are when they are no
+    /// value a function takes: several components, or one that is none.
+    /// Nothing known so where a reference is among them.
+    fn content_not_a_value(
+        &self,
+        t: TemplateId,
+        children: &[Child],
+        depth: usize,
+    ) -> Option<String> {
+        if children.iter().any(|c| matches!(c, Child::Macro(_))) {
+            return None;
+        }
+        let elems: Vec<ElemId> = children
+            .iter()
+            .filter_map(|c| match *c {
+                Child::Elem(k) => Some(k),
+                _ => None,
+            })
+            .collect();
+        match elems[..] {
+            [] => None,
+            [one] => self.elem_not_a_value(t, one, depth),
+            _ => Some("several".into()),
+        }
+    }
+}

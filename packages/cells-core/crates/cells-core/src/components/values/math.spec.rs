@@ -249,6 +249,8 @@ spec! {
                   <number name="first">$t[1]</number>
                   <number name="third">$t.x3</number>
                   <mathInput name="ci" bindValueTo="$c"><label>c</label></mathInput>"#;
+        // An entry read by its deprecated name (PROPERTIES-1.5, #3448).
+        diagnostics["cells-entry-name"]
         expect { "n.value" = 3, "third.value" = 6, "second.value" = 2 }
         // Clamped below at 0, through the projection inverse.
         request { "ci.value" = -4 }
@@ -500,7 +502,7 @@ spec! {
                   <math name="d">$m.y</math><math name="e">$m3.x3</math><number name="n">$m[2] + 1</number>
                   <mathInput name="mi" bindValueTo="$m[1]"><label>m</label></mathInput>"#;
         // An index from an input can name nothing: a permanent info (#3949).
-        diagnostics["doenet-i0054"]
+        diagnostics["doenet-i0054", "cells-entry-name"]
         expect { "a.value" = 2, "b.expr" = "x", "c.value" = 2, "d.value" = 2, "e.value" = 3, "n.value" = 3 }
         request { "mi.value" = 7 }
         expect { "m.expr" = "(7, 2)" }
