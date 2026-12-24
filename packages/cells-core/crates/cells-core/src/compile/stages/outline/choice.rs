@@ -263,7 +263,21 @@ impl Outlining<'_> {
                     );
                 }
             }
-            let num = match d.attr(el, "numToSelect") {
+            // A copy or an extend that writes its own count (`<select
+            // copy="$s" numToSelect="2"/>`) picks as many; else the
+            // source's (#3893).
+            let own_count = |name: &str| {
+                self.choice_own
+                    .filter(|&o| {
+                        o != NodeId::NONE
+                            && d.kind(o) == NodeKind::Element
+                            && d.attr_peek(o, name).is_some()
+                    })
+                    .unwrap_or(el)
+            };
+            let count_node = own_count("numToSelect");
+            let replacement_node = own_count("withReplacement");
+            let num = match d.attr(count_node, "numToSelect") {
                 Some(a) if self.rd().attr_text(a).is_some() => {
                     Some(self.rd().literal_attr(a, "numToSelect")?)
                 }
@@ -280,7 +294,7 @@ impl Outlining<'_> {
             }
             (
                 num.map(|n| n as u32),
-                self.rd().attr_flag(el, "withReplacement"),
+                self.rd().attr_flag(replacement_node, "withReplacement"),
             )
         };
         let mut templates = Vec::with_capacity(branches.len());
@@ -804,6 +818,27 @@ impl Outlining<'_> {
             let r = self.add_choice(t, e, source);
             self.no_branch_names = was;
             self.choice_own = was_own;
+            // Writing no count of its own, it picks as many as its referent
+            // (a copy of a copy, `<select copy="$s2"/>` of `<select
+            // copy="$s" numToSelect="2"/>`, #3893).
+            if r.is_ok()
+                && !reactive
+                && let Body::Choice(mine) = self.outlined(t).elems[e.index()].body
+            {
+                let d = self.dast;
+                let writes = |name: &str| {
+                    own != NodeId::NONE
+                        && d.kind(own) == NodeKind::Element
+                        && d.attr_peek(own, name).is_some()
+                };
+                let theirs = self.settled.choices[cid.index()].clone();
+                if !writes("numToSelect") {
+                    self.settled.choices[mine.index()].num_to_select = theirs.num_to_select;
+                }
+                if !writes("withReplacement") {
+                    self.settled.choices[mine.index()].with_replacement = theirs.with_replacement;
+                }
+            }
             // A select made again takes its referent's picks, as one in an
             // extended container does (ADR 0140); a `copy` draws its own
             // (COPIES-1.1).
