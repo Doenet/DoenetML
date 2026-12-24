@@ -2946,18 +2946,20 @@ impl<'c> Builder<'c> {
                         // symbolic number of its expression, which shows
                         // it (#3441); one written blank is the missing
                         // value, as `SymKind::Coordinate` gives it (ADR
-                        // 0046, #4140).
+                        // 0046, #4140). Reading nothing, it is the
+                        // author's value, state when a student can write
+                        // it, as a number written there is (ADR 0018).
                         let coord = self.compiled.plans.coord_exprs.contains(expr);
                         match coord.then(|| self.sym_source(*expr, Post::None, inst.scope)) {
                             Some(Ok(BuiltSource::Const(h)))
                                 if !h.is_nan()
                                     && self.engine.is_blank(crate::sym::Handle::new(h as u32)) =>
                             {
-                                BuiltSource::Const(crate::program::MISSING)
+                                BuiltSource::Given(crate::program::MISSING)
                             }
                             Some(Ok(BuiltSource::Const(h))) if !h.is_nan() => {
                                 let h = self.engine.simplify(crate::sym::Handle::new(h as u32));
-                                BuiltSource::Const(crate::program::symbolic(h.get()))
+                                BuiltSource::Given(crate::program::symbolic(h.get()))
                             }
                             _ => BuiltSource::Const(f64::NAN),
                         }
