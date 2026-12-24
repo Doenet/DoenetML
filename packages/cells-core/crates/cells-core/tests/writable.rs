@@ -140,7 +140,10 @@ fn census() {
     // action, never saved: the golden set's twelve inputs count one each
     // here. An over-determined circle is a circle (#4167, 8b7c263ce): its
     // given radius, `circles.doenet`'s one, counts here.
-    assert_eq!(golden.0, 614, "the golden set as Context counted it");
+    // A circle's `labelPosition` (CORE-REQUESTS row 223) is a given text
+    // at its default, as a point's: the twelve of the golden set's
+    // thirteen circles that extend no other count one each here.
+    assert_eq!(golden.0, 626, "the golden set as Context counted it");
     // A label drawn where it is written has an anchor (a label in a
     // graph), two author's values at their defaults: `sir.doenet`'s three
     // legend labels count two each here. A label's `<m>` is its LaTeX, a
