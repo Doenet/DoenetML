@@ -1,8 +1,8 @@
 //! `<integer>` and `<intComma>` (`integer.test.ts`, `mathdisplay.test.ts`
 //! "add commas to large integers"): an integer rounds its value, half
-//! toward positive infinity, and writes a request rounded; an intComma
-//! holds its number, grouped only in how it shows (the tests in
-//! `formatted.rs`).
+//! toward positive infinity, and writes a request rounded; an intComma is
+//! its children's text with the number it begins with grouped, as the
+//! current core's `IntComma.js`.
 
 use crate::spec;
 
@@ -46,12 +46,21 @@ spec! {
         expect { "n.value" = 10 }
     }
 
-    case "an intComma holds its number, literal or referred to" {
+    case "an intComma groups its number, literal or referred to" {
         doenet r#"<intComma name="a">25236501.35</intComma>
                   <number name="n">1234567</number>
                   <intComma name="b">$n</intComma>
                   <intComma name="c" extend="$b"/>"#;
-        expect { "a.value" = 25236501.35, "b.value" = 1234567, "c.value" = 1234567 }
+        expect { "a.value" = "25,236,501.35", "b.value" = "1,234,567", "c.value" = "1,234,567" }
+    }
+
+    // A text: the number it begins with grouped, the rest as written, its
+    // words, characters and number a `<text>`'s, as the current core's.
+    case "an intComma is a text with its leading number grouped" {
+        doenet r#"<intComma name="a">1234567 89</intComma><intComma name="b">not a number</intComma>
+                  <intComma name="c">007</intComma>
+                  <text name="o">$a.text|$b|$c|$a.numWords|$a.numCharacters|$a.numListItems|$a.number</text>"#;
+        expect { "o.value" = "1,234,567 89|not a number|007|2|12|3|NaN" }
     }
 
     // An integer's value before rounding when it isn't a number, a
