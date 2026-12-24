@@ -883,6 +883,9 @@ impl<'s, 'a> Types<'s, 'a> {
                     // A list in brackets is its items written there
                     // (LISTS-2.9).
                     let shape = match (shape, self.seal.ar.list_brackets.get(&p)) {
+                        // A point's coordinates are a tuple among brackets
+                        // too, not items.
+                        (LeafShape::Live { tuple: true, .. }, _) => shape,
                         (
                             LeafShape::Live { width, .. },
                             Some(&Bracketed::Alone(crate::sym::Shape::Tuple)),
@@ -1208,6 +1211,17 @@ impl<'s, 'a> Types<'s, 'a> {
                     Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
                         len: byte(*len as usize),
                     }),
+                    // As many as a value says (`<point>$mi</point>`, an
+                    // entry of a list over a value, #2989): its live ones.
+                    _ if ty
+                        .live_parts(sel, Some(&self.seal.view(ct).plan(ce).props))
+                        .is_some() =>
+                    {
+                        Some(LeafShape::Live {
+                            width: 1,
+                            tuple: !sel.is_list_parts(),
+                        })
+                    }
                     _ => sel_shape(sel, shape.width(), shape),
                 },
                 _ => sel_shape(sel, shape.width(), shape),

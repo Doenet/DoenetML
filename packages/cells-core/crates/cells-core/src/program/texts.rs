@@ -319,6 +319,11 @@ pub enum Sep {
     /// texts of the choices a choice input that selects several has chosen,
     /// as its answer's response shows them (#3762).
     Commas,
+    /// The record separator (U+001E) between the texts that are not empty, as
+    /// [`Sep::Words`]: the feedbacks an entry is taken from
+    /// (`$ans.feedbacks[2]`, PROPERTIES-1.5), each kept whole
+    /// ([`SplitBy::Entry`](super::text_ops::SplitBy::Entry)).
+    Entries,
     /// The unit separator (U+001F): a spreadsheet's row of places' texts,
     /// as its formulas read them (`spreadsheet.evaluated-cells`).
     Unit,
@@ -337,7 +342,7 @@ impl Sep {
             Sep::Words => " ",
             Sep::Commas => ", ",
             Sep::Unit => "\u{1f}",
-            Sep::Record => "\u{1e}",
+            Sep::Entries | Sep::Record => "\u{1e}",
         }
     }
 }
@@ -350,6 +355,16 @@ pub(crate) fn words_joined(n: usize) -> super::OpSpec {
         n: u8::try_from(n).expect("a join reads at most 64 inputs"),
         kinds: 0,
         sep: Sep::Words,
+    })
+}
+
+/// The entries of `n` inputs (at most 64), each a text of entries as
+/// [`Sep::Entries`] joins them, as one such text.
+pub(crate) fn entries_joined(n: usize) -> super::OpSpec {
+    super::OpSpec::Sym(super::SymKind::JoinWith {
+        n: u8::try_from(n).expect("a join reads at most 64 inputs"),
+        kinds: 0,
+        sep: Sep::Entries,
     })
 }
 

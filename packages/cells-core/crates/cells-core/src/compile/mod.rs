@@ -883,6 +883,9 @@ fn derived_names() -> &'static [&'static str] {
             // And a label, a value of its own on a button or an input only
             // where a reference names one (`plan_label`, #2984).
             .chain(std::iter::once("label"))
+            // And the feedbacks an index takes one of, joined apart from
+            // the text they show (`$ans.feedbacks[2]`, PROPERTIES-1.5).
+            .chain(std::iter::once("feedbacks"))
             .collect();
         names.sort_unstable();
         names.dedup();

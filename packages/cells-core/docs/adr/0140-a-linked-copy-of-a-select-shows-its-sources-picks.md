@@ -78,6 +78,22 @@ The markers this decides, at the time of writing:
    refused when stateful: the picks of a select of several (the pick's
    position is not one template's) and a component with a body of its own.
 
+   *Amended 2026-12-24 (#3893):* the picks of a select of several link
+   too, and what a repeat or a choice in a body shown again holds, however
+   deep (`link_body`). A pick's link reads `Item(Picks, Iter(0))`, the
+   source's pick of the same position: an iteration's index read in a
+   pick's scope is which pick it is (`Builder::pick_ordinal`). What is
+   drawn in a body shown again (a nested select, a `<selectFromSequence>`,
+   a sampler) is drawn at its counterpart in the source
+   (`Builder::draw_site`), so it is the same whatever is nested and
+   whether the source is written before or after. So a repeat, a
+   conditional or a container holding what draws is extended or shown again
+   by a bare reference; `refuse_stateful_extends` refuses only state left
+   unlinked. A bare `$s` of a select of one whose options do not each hold
+   one component of one copied type is shown again whole as well, and the
+   names a choice shown again holds are reached through the containers it is
+   in (`$g.x` of `<group name="g">$s</group>`).
+
 ## Consequences
 
 - An extend of a select, an extend of that extend, a copyWithState of a

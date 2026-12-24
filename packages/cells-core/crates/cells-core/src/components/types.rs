@@ -729,6 +729,20 @@ impl ComponentType {
         }
     }
 
+    /// Whether the type has no value of its own and shows its equation (a
+    /// `<line>`): a math read of a bare reference to one is that equation
+    /// (REFERENCES-2.2).
+    pub(crate) fn shows_equation(self) -> bool {
+        self.def().default_prop.is_none()
+            && matches!(
+                self.typing().and_then(|t| t.stands_in),
+                Some(StandsIn::Shows {
+                    prop: "equation",
+                    ..
+                })
+            )
+    }
+
     /// The type's relations, for a type named by its tag.
     pub const fn typing(self) -> Option<Typing> {
         match self.type_decl() {
