@@ -40,6 +40,7 @@ refused: constrained to a parametric curve given by a function: cells 432 · ess
 refused: constrained to a curve through points: cells 447 · essential 10 · constant 21 · instrs 12 · components 4
 refused: four coordinates: cells 20 · essential 4 · constant 16 · instrs 0 · components 3
 attracted to a line: projected onto it only when near it: cells 41 · essential 12 · constant 23 · instrs 2 · components 5
+a named attraction reads back its attributes, and still attracts (CORE-REQUESTS row 198): cells 72 · essential 21 · constant 31 · instrs 8 · components 12
 attracted to a point: lands on it only when near it: cells 33 · essential 8 · constant 22 · instrs 1 · components 4
 one and three coordinates: cells 37 · essential 17 · constant 20 · instrs 0 · components 8
 a graphical object's layer reads back: cells 63 · essential 28 · constant 28 · instrs 7 · components 18

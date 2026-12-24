@@ -24,7 +24,7 @@ fn a_choices_text_joins_through_markup() {
     .unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(text(&doc, "p1"), "dark blue");
-    assert_eq!(text(&doc, "p2"), "x is x^2");
+    assert_eq!(text(&doc, "p2"), "x is x²");
     assert_eq!(text(&doc, "p3"), "very bold and \"quoted\"");
     assert_eq!(text(&doc, "p1"), text(&doc, "c1"));
 }
