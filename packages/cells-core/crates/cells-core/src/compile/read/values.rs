@@ -150,6 +150,10 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         p: RefId,
     ) -> bool {
+        // An answer's record of several responses (#3706).
+        if self.record_responses(ar, t, p).is_some() {
+            return true;
+        }
         if self.names_a_list(ar, t, p) {
             return !self.draws_one(ar, t, p);
         }
@@ -834,11 +838,57 @@ impl<'a> SourceReader<'a> {
                     return Ok(None);
                 }
                 match self.plan_scalar(ar, t, scope, nodes) {
+                    // One that is no number, `a`, shows its math (#3441).
+                    Ok(Source::Flow(Flow::Math(id))) => {
+                        Ok(Some(vec![self.plan_coord(ar, t, id, &toks)]))
+                    }
                     Ok(s) => Ok(Some(vec![s])),
                     Err(_) => Ok(None),
                 }
             }
         }
+    }
+
+    /// Whether `toks`, holding no reference or tuple, is a number (`3`,
+    /// `1+2`).
+    pub(in crate::compile) fn whole_number(&self, ar: &mut Arenas, toks: &[Token]) -> bool {
+        !toks
+            .iter()
+            .any(|t| matches!(t, Token::Cell(_) | Token::Comma))
+            && crate::compile::ir::lower::parse(toks, &mut ar.arena)
+                .is_ok_and(|id| ar.arena.is_numeric(id))
+    }
+
+    /// The point a math that is no point, `A` or `2A`, is where a point is
+    /// written (`center="A"`, `vertices="(1,2) A"`): its whole math in the
+    /// first coordinate and [`crate::program::WHOLE`] in the second, which
+    /// reads back as the math and isn't drawn (#4070). `None` for a
+    /// number, for text that holds a reference, a tuple or a relation, and
+    /// for text that is no math.
+    pub(in crate::compile) fn whole_math_point(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        toks: &[Token],
+    ) -> Option<GivenPoint> {
+        if toks.is_empty()
+            || toks.iter().any(|t| {
+                matches!(
+                    t,
+                    Token::Cell(_) | Token::Comma | Token::Eq | Token::Open(_) | Token::Close(_)
+                )
+            })
+        {
+            return None;
+        }
+        let id = crate::compile::ir::lower::parse(toks, &mut ar.arena).ok()?;
+        if ar.arena.is_numeric(id) {
+            return None;
+        }
+        Some(GivenPoint::Tuple([
+            self.plan_coord(ar, t, id, toks),
+            Source::constant(crate::program::WHOLE),
+        ]))
     }
 
     /// A point-valued attribute: a reference (`center="$p"`) or a tuple.

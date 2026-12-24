@@ -113,6 +113,7 @@ impl Outlining<'_> {
                     let it = &mut self.outlined_mut(sub).elems[0];
                     it.component_type = ty;
                     it.planned_as = ty;
+                    self.settled.chosen_items.insert(sub);
                     self.ar.forget_walks();
                 }
                 continue;
@@ -338,13 +339,18 @@ impl Outlining<'_> {
                             _ => None,
                         })
                         .collect();
-                    if let [Some(first), ..] = types[..]
-                        && types.iter().all(|&ty| ty == Some(first))
+                    // Of several types that are all of one (a rectangle
+                    // beside a triangle), a list of that one (LISTS-2.8).
+                    if let Some(first) = types
+                        .into_iter()
+                        .collect::<Option<Vec<_>>>()
+                        .and_then(|types| crate::components::types::join(&types))
                     {
                         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
                         let it = &mut self.outlined_mut(sub).elems[0];
                         it.component_type = first;
                         it.planned_as = first;
+                        self.settled.chosen_items.insert(sub);
                         self.ar.forget_walks();
                     }
                 }
@@ -545,7 +551,8 @@ fn value_kind(items: &[crate::components::EntryKind]) -> Option<crate::component
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum ItemTy {
     Value(crate::components::EntryKind),
-    Other(&'static str),
+    /// An object's tag, with its type, or content.
+    Other(&'static str, Option<ComponentType>),
 }
 
 /// The type a component of type `ty` is as an item: None when its type is
@@ -559,8 +566,8 @@ fn item_ty(ty: ComponentType) -> Option<ItemTy> {
     };
     Some(match ty.typing()?.kind {
         TypeKind::Value => ItemTy::Value(kind_of(ty)?),
-        TypeKind::Object => ItemTy::Other(ty.tag()),
-        TypeKind::Content => ItemTy::Other("content"),
+        TypeKind::Object => ItemTy::Other(ty.tag(), Some(ty)),
+        TypeKind::Content => ItemTy::Other("content", None),
     })
 }
 
@@ -982,7 +989,8 @@ impl Outlining<'_> {
 
     /// The type the references `macros` of repeat `e`'s `for` (template
     /// `t`, planned in `scope`) each name a whole component of, when it is
-    /// one object type for all (points, a vector): None else.
+    /// an object type and those are all of one (points; a rectangle and a
+    /// triangle, polygons, LISTS-2.5): None else.
     fn object_items(
         &mut self,
         t: TemplateId,
@@ -990,7 +998,7 @@ impl Outlining<'_> {
         scope: ElemId,
         macros: &[NodeId],
     ) -> Option<ComponentType> {
-        let mut found: Option<ComponentType> = None;
+        let mut found = Vec::with_capacity(macros.len());
         for &m in macros {
             let rd = Reader::new(self.dast, &self.settled);
             let q = rd.plan_ref_naming(&mut self.ar, t, scope, m).ok()?;
@@ -1001,39 +1009,66 @@ impl Outlining<'_> {
             let (rt, re) = rd.static_target(&self.ar, t, q)?;
             let el = &self.outlined(rt).elems[re.index()];
             let ty = el.component_type;
+            // A polygon's vertices are a list of its own, not items.
             if !matches!(el.body, Body::Plain)
-                || ty.def().list.is_some()
+                || ty.plays(Role::ItemList)
+                || ty.lists_items()
                 || ty
                     .typing()
                     .is_none_or(|k| k.kind != crate::components::types::TypeKind::Object)
             {
                 return None;
             }
-            if *found.get_or_insert(ty) != ty {
-                return None;
-            }
+            found.push(ty);
             crate::compile::read::record_read(&mut self.work.reads, t, e, q);
         }
-        found
+        crate::components::types::join(&found)
     }
 
     /// What `<group>` `g` of template `t` holds, beside blank text and a
     /// `<setup>`: nothing, one component, or several.
     fn group_shape(&self, t: TemplateId, g: ElemId) -> GroupShape {
-        let n = self.outlined(t).elems[g.index()]
-            .children
-            .iter()
-            .filter(|c| match c {
-                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                Child::Elem(x) => self.outlined(t).elems[x.index()].component_type.tag() != "setup",
-                Child::Macro(_) => true,
-            })
-            .count();
+        let held = || {
+            self.outlined(t).elems[g.index()]
+                .children
+                .iter()
+                .filter(|c| match c {
+                    Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                    Child::Elem(x) => {
+                        self.outlined(t).elems[x.index()].component_type.tag() != "setup"
+                    }
+                    Child::Macro(_) => true,
+                })
+        };
+        // Conditionals alone, none of which ever shows a case, hold
+        // nothing (REPEATS-2.1).
+        let n = if held().all(|c| matches!(c, Child::Elem(x) if self.never_shows(t, *x))) {
+            0
+        } else {
+            held().count()
+        };
         match n {
             0 => GroupShape::Empty,
             1 => GroupShape::One,
             _ => GroupShape::Several,
         }
+    }
+
+    /// Whether element `x` of template `t` is a conditional that shows no
+    /// case in any state: each condition is written `false`, and there is
+    /// no else.
+    fn never_shows(&self, t: TemplateId, x: ElemId) -> bool {
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return false;
+        };
+        let def = &self.settled.choices[cid.index()];
+        def.reactive
+            && def.follows.is_none()
+            && !def.by_iteration
+            && def.conditions.iter().all(|c| {
+                c.and_then(|a| self.rd().attr_text(a))
+                    .is_some_and(|w| w.trim().eq_ignore_ascii_case("false"))
+            })
     }
 
     /// Whether element `g` of template `t` holds something whatever is
@@ -1132,7 +1167,7 @@ impl Outlining<'_> {
             .iter()
             .filter_map(|i| match i {
                 ItemTy::Value(k) => Some(*k),
-                ItemTy::Other(_) => None,
+                ItemTy::Other(..) => None,
             })
             .collect();
         let written = d
@@ -1168,7 +1203,7 @@ impl Outlining<'_> {
                 let mut kinds: Vec<&str> = std::iter::once(entry_kind_name(written))
                     .chain(items.iter().map(|i| match i {
                         ItemTy::Value(k) => entry_kind_name(*k),
-                        ItemTy::Other(s) => s,
+                        ItemTy::Other(s, _) => s,
                     }))
                     .collect();
                 kinds.sort_unstable();
@@ -1193,11 +1228,23 @@ impl Outlining<'_> {
                 return None;
             }
         }
+        // Objects all of one tag (a rectangle beside a triangle, polygons)
+        // are of that type (LISTS-2.5): `object_items` types the item.
+        let objects: Option<Vec<ComponentType>> = items
+            .iter()
+            .map(|i| match i {
+                ItemTy::Other(_, ty) => *ty,
+                ItemTy::Value(_) => None,
+            })
+            .collect();
+        if objects.is_some_and(|tys| crate::components::types::join(&tys).is_some()) {
+            return None;
+        }
         let mut distinct: Vec<&str> = items
             .iter()
             .map(|i| match i {
                 ItemTy::Value(k) => entry_kind_name(*k),
-                ItemTy::Other(s) => s,
+                ItemTy::Other(s, _) => s,
             })
             .collect();
         distinct.sort_unstable();
@@ -1292,7 +1339,7 @@ impl Outlining<'_> {
                 true
             }
             _ => {
-                out.push(ItemTy::Other("content"));
+                out.push(ItemTy::Other("content", None));
                 true
             }
         }
@@ -1328,6 +1375,17 @@ impl Outlining<'_> {
                     if !self.group_item_kinds(t, x, out) {
                         return false;
                     }
+                }
+                // A conditional that may show no case is an item or none,
+                // as its conditions say: a count not planned.
+                Child::Elem(x)
+                    if let Body::Choice(cid) = self.outlined(t).elems[x.index()].body
+                        && let def = &self.settled.choices[cid.index()]
+                        && def.reactive
+                        && def.follows.is_none()
+                        && def.conditions.last().is_some_and(Option::is_some) =>
+                {
+                    return false;
                 }
                 Child::Elem(x) => {
                     // A sequence whose type its element decides: the type

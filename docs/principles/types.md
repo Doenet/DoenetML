@@ -144,13 +144,6 @@ expectedFailures:
             - "after the load: renders r: it is drawn as a _error"
             - 'after the load: no error at "<text extend=\"$a.currentResponses.l\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<line name=\"r\" extend=\"$a.currentResponses.l\"/>"'
-    cells:
-        ref: "#4166"
-        reason: "the answer records no response for a line it compares (a response holds a value), so currentResponses.l names nothing"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders r: it is not drawn"
-            - 'after the load: unexpected error doenet-e0101 at "<line name=\"r\" extend=\"$a.currentResponses.l\"/>"'
 ```
 
 ```yaml case
@@ -614,15 +607,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<text extend=\"$ans.currentResponse\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<line extend=\"$ans.currentResponse\"/>"'
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a line is refused, so the answer is an error box and the tags made from its response are errors"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><line/>'
-            - 'after the load: no error at "<text extend=\"$ans.currentResponse\"/>"'
-            - 'after the load: unexpected error cells-path-too-deep at "<line extend=\"$ans.currentResponse\"/>"'
-            - "after the load: no error at \"<text extend=\\\"$ans.currentResponse\\\"/>\""
 ```
 
 ```yaml case
