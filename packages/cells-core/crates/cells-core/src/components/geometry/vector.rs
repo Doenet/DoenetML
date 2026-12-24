@@ -208,6 +208,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         not_coords = true;
         (Some(vec![Wire::missing()]), Named::Content)
+    } else if let Some(nodes) = &attrs.children
+        && super::point::warn_valueless_content(ctx, ComponentType::Vector, nodes)?
+    {
+        (Some(vec![Wire::missing()]), Named::Content)
     } else if let Some(nodes) = &attrs.children {
         let coords = ctx.coords(nodes)?;
         (

@@ -1710,10 +1710,23 @@ impl<'a> PlanCtx<'_, 'a> {
             .ref_target_type(&self.p.ar, self.t, p)
             .ok()
             .flatten()
-            .filter(|&ty| crate::components::values::boolean::valueless_in_math(ty))
         else {
             return;
         };
+        // A `<line>` is its equation where a math reads it, as the current
+        // core's (REFERENCES-2.2, #4166): the prop it shows.
+        if ty.def().default_prop.is_none()
+            && let Some(crate::components::types::StandsIn::Shows {
+                prop: "equation", ..
+            }) = ty.typing().and_then(|t| t.stands_in)
+            && let Some(prop) = RefProp::named(ty, "equation")
+        {
+            self.p.ar.ref_mut(p).prop = Some(prop);
+            return;
+        }
+        if !crate::components::values::boolean::valueless_in_math(ty) {
+            return;
+        }
         let shown = self.ref_shown(p);
         let message = format!(
             "{shown} is a <{}>, which has no value a <{what}> can read. To read one of its properties, name it, as {shown}.prop",
