@@ -123,7 +123,7 @@ type RefKey<'c> = (u32, &'c [Step], Option<RefProp>, &'c [EntryIndex], u8);
 /// (a key's bytes are counted at load).
 fn then_code(then: Option<ValueText>) -> u8 {
     then.map_or(0, |t| {
-        if let Some((k, _)) = t.words {
+        if let Some(k) = t.words {
             return 1 << 7 | k;
         }
         1 | u8::from(t.latex) << 1
@@ -473,7 +473,7 @@ impl Share<'_> {
                 return None;
             }
             // Nor is a coordinate written as a symbol (`(2x, 2)`).
-            Flow::Math(x) if self.c.coord_exprs.contains(x) => return None,
+            Flow::Symbol(_) => return None,
             // One with references is its math too, so shared only with
             // another coordinate.
             Flow::Math(x) if own_math && self.c.coord_maths.contains(x) => (
