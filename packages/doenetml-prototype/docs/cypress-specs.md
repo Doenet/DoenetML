@@ -873,15 +873,15 @@ The prototype has **no** reader-facing retry (#1712). `grep -i retry` in `S/` fi
 
 ## DoenetViewer.errorLocale.cy.tsx (5)
 
-The prototype's box translates its heading and "Found on line" (`S/renderers/error.tsx:31-70`). The message is the worker's text, with no code→catalog formatting in the box.
+The prototype's box translates its heading and "Found on line", and, since the cells bridge gives it its diagnostic's code and args, its message too (`S/renderers/error.tsx`).
 
 | case | verdict | evidence |
 |---|---|---|
-| renders a coded error in Spanish, location line and all | port (gap?) | No Spanish error-box test. Unsure whether the cells worker sends a localized message: the box itself only prints `errorNode.message` (`error.tsx:67-68`). |
+| renders a coded error in Spanish, location line and all | covered | `P/error-locale.test.tsx` (ported). The cells bridge gives the box its diagnostic's `code` and `args`, and the box says it in the chrome's language (`S/renderers/error.tsx`, `useFormatDiagnostic`). |
 | renders the same error in English when no locale is set | covered | `P/error-renderer.test.tsx:29` ("Error: bad … Found on line 2."). The message text differs by core. |
-| says so when the error spans more than one line | port | The English form is covered (`P/error-renderer.test.tsx:52`, "Found on lines 2–4"). The Spanish form is untested. |
-| renders the box a `<select>` replaces itself with in Spanish too | port | No equivalent. |
-| falls back to the English on the record when the catalog has no answer | port | Holds trivially today, because the box never formats by code. Untested. |
+| says so when the error spans more than one line | covered | `P/error-locale.test.tsx` (ported). |
+| renders the box a `<select>` replaces itself with in Spanish too | covered | `P/error-locale.test.tsx` (ported). |
+| falls back to the English on the record when the catalog has no answer | covered | `P/error-locale.test.tsx` (ported). The core's own `cells-` codes (80) have no catalog key, so their boxes are always the English on the record. |
 
 ## DoenetViewer.failedRestoreHold.cy.tsx (8)
 
