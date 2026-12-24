@@ -8,7 +8,11 @@ use cells_core::testing::test_utils::load;
 fn shown(src: &str) -> (String, Vec<String>) {
     let doc = load(src).unwrap();
     let text = doc.rendered_text(doc.resolve_path("p").unwrap());
-    let codes = doc.diagnostics().iter().map(|d| d.code.to_string()).collect();
+    let codes = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .collect();
     (text, codes)
 }
 
