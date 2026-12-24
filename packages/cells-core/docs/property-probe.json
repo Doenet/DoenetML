@@ -14,7 +14,7 @@
         "probed_tags": 269,
         "properties": 6198,
         "property_errors": 21,
-        "refused_attributes": 419,
+        "refused_attributes": 405,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -428,18 +428,7 @@
                 "computed": ["x", "y", "z"]
             },
             "properties": 52,
-            "refused": [
-                "disabled",
-                "format",
-                "simplify",
-                "expand",
-                "createVectors",
-                "createIntervals",
-                "functionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
-                "assumptions"
-            ]
+            "refused": ["disabled", "format", "assumptions"]
         },
         "cobwebPolyline": {
             "attributes": 40,
@@ -2084,18 +2073,7 @@
                 "computed": ["x", "y", "z"]
             },
             "properties": 52,
-            "refused": [
-                "disabled",
-                "format",
-                "simplify",
-                "expand",
-                "createVectors",
-                "createIntervals",
-                "functionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
-                "assumptions"
-            ]
+            "refused": ["disabled", "format", "assumptions"]
         },
         "xLabel": {
             "attributes": 13,

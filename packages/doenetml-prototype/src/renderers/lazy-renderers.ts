@@ -17,8 +17,9 @@
  *
  * To make a renderer lazy, write its entry in the renderer map
  * (`renderers.ts`) as `lazyRenderer("<Export>", () => import("<its module>"))`,
- * and take its module out of `doenet/index.ts`'s exports, which would
- * keep it in the main chunk. The map's tags it is drawn for are its tags
+ * and take its module out of `doenet/index.ts`'s exports, so that no
+ * import from `./doenet` brings it back into the main chunk (the
+ * package's `check:size` fails when something does). The map's tags it is drawn for are its tags
  * (`registerLazyTags`); `alsoFor` adds those of elements the core makes
  * it for.
  */

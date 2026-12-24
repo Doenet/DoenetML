@@ -3,3 +3,4 @@ the bounds given, and an unbounded side: cells 17 · essential 0 · constant 17 
 it follows its content and its bounds: cells 10 · essential 2 · constant 6 · instrs 2 · components 6
 a request lands on its content, held within the bounds: cells 24 · essential 7 · constant 12 · instrs 5 · components 5
 its shape is one entry: cells 29 · essential 0 · constant 29 · instrs 0 · components 12
+a math's attributes: scientific notation read, the rest no change: cells 27 · essential 0 · constant 27 · instrs 0 · components 7

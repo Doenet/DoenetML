@@ -564,7 +564,7 @@ impl Outlining<'_> {
             self.rebuild_choice_extend(t, e, None, &pending, &mut done, 0);
         }
         for (t, id) in std::mem::take(&mut self.work.macros) {
-            match self.choice_ref(t, id) {
+            match self.choice_ref(t, id, false) {
                 Some((e, p)) => {
                     self.replace_ref_child(t, id, e);
                     self.rebuild_choice_extend(t, e, Some(p), &pending, &mut done, 0);
@@ -574,11 +574,32 @@ impl Outlining<'_> {
         }
     }
 
+    /// Each bare `$ref` child that waited for the container copies it
+    /// reads through (`$g.s`, `g` a group made from a pick), once they are
+    /// made: an extend of the select of several it names, rebuilt as
+    /// `rebuild_choice_extends` rebuilds one (ADR 0140, #3894). A reactive
+    /// choice or a select of one so named stays as it was.
+    pub(super) fn rebuild_awaiting_choice_refs(&mut self) {
+        let mut done: HashSet<(TemplateId, ElemId)> = HashSet::default();
+        for (t, id) in std::mem::take(&mut self.awaiting_choice_refs) {
+            if !self.work.macros.contains(&(t, id)) {
+                continue;
+            }
+            if let Some((e, p)) = self.choice_ref(t, id, true) {
+                self.work.macros.retain(|&k| k != (t, id));
+                self.replace_ref_child(t, id, e);
+                self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+            }
+        }
+    }
+
     /// The extend a bare `$ref` child `id` makes when it names a reactive
     /// choice or a select of several (no prop, no index): an element of
     /// the choice's type where
     /// the reference stands, its node the reference's, with the plan.
-    fn choice_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<(ElemId, RefId)> {
+    /// `late`, once the container copies are made, a select of several
+    /// alone.
+    fn choice_ref(&mut self, t: TemplateId, id: RefChildId, late: bool) -> Option<(ElemId, RefId)> {
         let site = self
             .outlined(t)
             .sites
@@ -596,10 +617,12 @@ impl Outlining<'_> {
         let n = self.ar.refs.len();
         // A select of several named bare is shown again whole (ADR 0140).
         self.ar.whole_select = true;
-        let p = Reader::new(self.dast, &self.settled)
-            .plan_ref_naming(&mut self.ar, t, scope, m)
-            .ok();
+        let p = Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
         self.ar.whole_select = false;
+        if !late && matches!(p, Err(Error::AwaitsClones { .. })) {
+            self.awaiting_choice_refs.push((t, id));
+        }
+        let p = p.ok();
         let target = p.and_then(|p| {
             let plan = &self.ar.refs[p.index()];
             if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
@@ -614,9 +637,12 @@ impl Outlining<'_> {
             // several is shown again with its picks (ADR 0140); one of one
             // stands in as its pick.
             let def = &self.settled.choices[cid.index()];
-            ((def.reactive || def.num_to_select != Some(1))
-                && !el.component_type.plays(Role::Group))
-            .then_some((p, el.component_type))
+            let kind = if late {
+                !def.reactive && def.num_to_select != Some(1)
+            } else {
+                def.reactive || def.num_to_select != Some(1)
+            };
+            (kind && !el.component_type.plays(Role::Group)).then_some((p, el.component_type))
         });
         let Some((p, component_type)) = target else {
             self.ar.truncate_refs(n);

@@ -933,6 +933,7 @@ impl<'a> Planning<'a> {
         let ports = answer::Props::PORTS;
         let num_responses =
             self.count_with_iterations(t, e, self.response_count(t, e), None, wiring);
+        let num_responses = self.count_collected(t, e, num_responses, wiring);
         let scope = self.rd.own_row(t, e).name_scope;
         let max = match d.attr(el, "maxNumAttempts") {
             Some(a) => Some(self.rd.plan_value(
@@ -1981,6 +1982,38 @@ impl<'a> Planning<'a> {
             None => Source::constant(n as f64),
             Some(acc) => Source::computed_k(OpSpec::Add, acc, n as f64),
         }
+    }
+
+    /// `num`, the responses answer `e` records, with each `<collect
+    /// isResponse>` in its whens counted as a response per component it
+    /// collects, not one (#3668): its count, less the one its response is.
+    fn count_collected(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        num: Source,
+        wiring: &mut ElemWiring,
+    ) -> Source {
+        let mut num = num;
+        for x in self.rd.collect_responses_of(t, e).to_vec() {
+            let ty = self.rd.owned_row(t, e, x).component_type;
+            let Some(sel) = ty.resolve_prop("count") else {
+                continue;
+            };
+            let p = self.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(x)],
+                Some(RefProp::of(ty, sel)),
+                RefDisplay::Spelled("(a collect whose components are responses)".into()),
+            ));
+            let before = wiring.hidden(num);
+            let more = wiring.hidden(Source::op(
+                OpSpec::Add,
+                vec![Arg::Ref(p, Sel::Whole), Arg::Const(-1.0)],
+            ));
+            num = Source::computed(OpSpec::Add, vec![before, more]);
+        }
+        num
     }
 
     /// Content compared with none of an answer's `n` inputs, at the award
@@ -3634,7 +3667,15 @@ impl<'a> Planning<'a> {
             return Ok(());
         }
         let at = response::Props::PORTS;
-        let props = match self.rd.ref_value_kind(&self.ar, t, p) {
+        // What a `<collect isResponse>` collects, read whole: the list of
+        // their values (#3668).
+        let kind = self.rd.ref_value_kind(&self.ar, t, p).or_else(|| {
+            let r = &self.ar.refs[p.index()];
+            let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+            (r.prop.is_none() && self.rd.own_row(rt, re).component_type.gathers())
+                .then_some(ValueKind::List)
+        });
+        let props = match kind {
             Some(ValueKind::Number | ValueKind::Boolean) => response::Props {
                 response: Source::reference(p),
                 // Nothing submitted yet: the missing value, shown blank.

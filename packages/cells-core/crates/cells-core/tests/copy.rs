@@ -1195,3 +1195,22 @@ fn an_index_after_a_conditional_of_collections_is_read_in_the_shown_case() {
         .collect();
     assert_eq!(codes, ["doenet-e0071"]);
 }
+
+/// An index after a conditional is checked against every case's entries:
+/// a literal one case has is no error though another case's math has no
+/// entries, and reads the shown case's (#4584, DIAGNOSTICS-2.7).
+#[test]
+fn an_index_after_a_conditional_is_checked_against_every_case() {
+    let doc = load(
+        r#"<conditionalContent name="c1"><case condition="false"><math>1</math></case><else name="e2"><math>(5,6)</math></else></conditionalContent><conditionalContent name="cc2"><case condition="false"><math>3</math></case><else copy="$e2"/></conditionalContent><p name="q">$cc2[1]</p><conditionalContent name="cc3"><case condition="false"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent><p name="r">$cc3[3]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("q").unwrap()), "5");
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert_eq!(codes, ["cells-no-entry"], "{:?}", doc.diagnostics());
+}

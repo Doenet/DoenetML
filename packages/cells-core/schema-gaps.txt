@@ -112,8 +112,8 @@ argMax@parseScientificNotation     #2866
 argMax@simplify                    #2866
 argMax@splitSymbols                #2866
 argMax@unordered                   #2866
-argMax.x                           #2866
-argMax.y                           #2866
+argMax.x                           #2866  accepted: LISTS-1.3, a number has no coordinates
+argMax.y                           #2866  accepted: LISTS-1.3, a number has no coordinates
 argMin@assumptions                 #2866
 argMin.assumptions                 #2866
 argMin@createIntervals             #2866
@@ -125,8 +125,8 @@ argMin@parseScientificNotation     #2866
 argMin@simplify                    #2866
 argMin@splitSymbols                #2866
 argMin@unordered                   #2866
-argMin.x                           #2866
-argMin.y                           #2866
+argMin.x                           #2866  accepted: LISTS-1.3, a number has no coordinates
+argMin.y                           #2866  accepted: LISTS-1.3, a number has no coordinates
 bestFitLine@parallelTo             #2866
 bestFitLine@perpendicularTo        #2866
 bestFitLine@variables              #2866
@@ -161,16 +161,9 @@ clampFunction.latex                #2866
 clampFunction.text                 #2866
 clampNumber@assumptions            #2866
 clampNumber.assumptions            #2866
-clampNumber@createIntervals        #2866
-clampNumber@createVectors          #2866
-clampNumber@expand                 #2866
 clampNumber@format                 #2866
-clampNumber@functionSymbols        #2866
-clampNumber@parseScientificNotation #2866
-clampNumber@simplify               #2866
-clampNumber@splitSymbols           #2866
-clampNumber.x                      #2866
-clampNumber.y                      #2866
+clampNumber.x                      #2866  accepted: LISTS-1.3, a number has no coordinates
+clampNumber.y                      #2866  accepted: LISTS-1.3, a number has no coordinates
 cobwebPolyline@allowDilation       #2866
 cobwebPolyline@allowReflection     #2866
 cobwebPolyline@allowRotation       #2866
@@ -378,16 +371,9 @@ wrapFunctionPeriodic.latex         #2866
 wrapFunctionPeriodic.text          #2866
 wrapNumberPeriodic@assumptions     #2866
 wrapNumberPeriodic.assumptions     #2866
-wrapNumberPeriodic@createIntervals #2866
-wrapNumberPeriodic@createVectors   #2866
-wrapNumberPeriodic@expand          #2866
 wrapNumberPeriodic@format          #2866
-wrapNumberPeriodic@functionSymbols #2866
-wrapNumberPeriodic@parseScientificNotation #2866
-wrapNumberPeriodic@simplify        #2866
-wrapNumberPeriodic@splitSymbols    #2866
-wrapNumberPeriodic.x               #2866
-wrapNumberPeriodic.y               #2866
+wrapNumberPeriodic.x               #2866  accepted: LISTS-1.3, a number has no coordinates
+wrapNumberPeriodic.y               #2866  accepted: LISTS-1.3, a number has no coordinates
 xLabel@anchor                      #2866
 xLabel@draggable                   #2866
 xLabel@positionFromAnchor          #2866
