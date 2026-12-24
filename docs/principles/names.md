@@ -1175,15 +1175,21 @@ expectedFailures:
         ref: "#4545, #3816, #3462"
         reason: "an index that names nothing in bindValueTo is an error at the input, not at the reference, and the input is a box an entry can't reach; one into an entry of a list of numbers or texts is no error"
         fails:
-            - 'after the load: no error at "$tt[1][3]"'
             - 'after the load: no error at "$P.x[1]"'
             - 'after the load: no error at "$nl[2][1]"'
             - 'after the load: no error at "$tl[2][1]"'
-            - 'after the load: no error at "$ml[1][3]"'
-            - 'after the load: unexpected error cells-no-entry at "<mathInput name=\"w1\"'
             - 'after the load: unexpected error cells-no-entry at "<mathInput name=\"w3\"'
-            - 'after the load: unexpected error cells-no-entry at "<mathInput name=\"w7\"'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$tt[1][3]"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
+            - 'after step 1 (typeMath): unexpected error cells-no-entry at "<mathInput name=\"w3\" bindValueTo=\"$P.x[1]\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
+            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$ml[1][3]"'
+            - 'after step 2 (typeMath): unexpected error cells-no-entry at "$tt[1][3]"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
+            - 'after step 2 (typeMath): unexpected error cells-no-entry at "<mathInput name=\"w3\" bindValueTo=\"$P.x[1]\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
+            - 'after step 2 (typeMath): unexpected error cells-no-entry at "$ml[1][3]"'
+            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
 ```
 
 ```yaml case
