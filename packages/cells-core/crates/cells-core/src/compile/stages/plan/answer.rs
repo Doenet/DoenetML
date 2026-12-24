@@ -191,19 +191,35 @@ impl<'a> Planning<'a> {
             return self.plan_choice_answer(t, e, el, ci);
         }
         // A choice input: the submitted index earns its choice's credit.
+        let mut whens_read_choice = false;
         if let [ci] = inputs.as_slice()
             && matches!(
                 self.rd.owned_row(t, e, *ci).component_type.response(),
                 Some(ResponseKind::Index(_))
             )
         {
-            if !text_nodes.is_empty() || !awards.is_empty() {
+            // Awards each decided by a `<when>`, which reads the choice
+            // input as the text of the choice chosen (#4604), credit as
+            // any answer's whens do (#3754).
+            let all_whens = !awards.is_empty()
+                && awards.iter().all(|&a| {
+                    self.rd
+                        .award_form(&self.ar, t, a)
+                        .is_ok_and(|f| f.when.is_some())
+                });
+            if !text_nodes.is_empty() || (!awards.is_empty() && !all_whens) {
                 return Err(Error::Unsupported(
                     "an <answer> with a <choiceInput> and content or awards".into(),
                 ));
             }
-            return self.plan_choice_answer(t, e, el, *ci);
+            if !all_whens {
+                return self.plan_choice_answer(t, e, el, *ci);
+            }
+            whens_read_choice = true;
         }
+        // Then only its whens compare: it is no text or boolean answer.
+        let text_answer = text_answer && !whens_read_choice;
+        let boolean_answer = boolean_answer && !whens_read_choice;
         // A math answer's content beside a `<considerAsResponses>`, with
         // no award, is compared with the input it adds, or with none
         // beside a `forAnswer` input (ANSWERS-1.3, #3667); a hand-graded
@@ -525,12 +541,25 @@ impl<'a> Planning<'a> {
                     Source::Leaf(Leaf::GivenText(_))
                 )
         });
+        // Its one math input, which no award reads (`credit="$m1 != 5"`
+        // beside `<when>true</when>`), is still its response, so nothing
+        // entered earns nothing (ANSWERS-1.9, #3759).
+        let mut own_input = false;
         if !needs_input
             && read > 0
             && let Some(&(_, r)) = first
         {
             response = Source::alias(Arg::Elem(r, response::Props::PORTS.response));
             submitted = Source::alias(Arg::Elem(r, response::Props::PORTS.submitted));
+        } else if !needs_input
+            && responses.is_empty()
+            && !records_values
+            && let [mi] = inputs.as_slice()
+            && let Some(ResponseKind::Math(expr)) =
+                self.rd.owned_row(t, e, *mi).component_type.response()
+        {
+            response = Source::alias(Arg::Elem(*mi, Port::table(expr)));
+            own_input = true;
         }
         let one_input = made_input || inputs.len() == 1;
         let props = self.answer_props(
@@ -551,7 +580,7 @@ impl<'a> Planning<'a> {
                 } else {
                     responses.iter().map(|&(_, r)| r).collect()
                 },
-                own: needs_input && !records_values,
+                own: (needs_input || own_input) && !records_values,
             },
             one_input,
         )?;
@@ -901,8 +930,9 @@ impl<'a> Planning<'a> {
                     .find(|&&(tr, er, _)| tr == t && er == r)
                     .map(|&(_, _, k)| k);
                 let one = match kind {
-                    // A text: entered when not empty (VALUES-2.4).
-                    Some(ResponseKind::Text(_)) => {
+                    // A text: entered when not empty (VALUES-2.4); a choice
+                    // input's, the text of the choice chosen (#4604), too.
+                    Some(ResponseKind::Text(_) | ResponseKind::Index(_)) => {
                         let sub = wiring.hidden(Source::alias(Arg::Elem(
                             r,
                             response::Props::PORTS.submitted,
@@ -2256,7 +2286,9 @@ impl<'a> Planning<'a> {
                 Formed {
                     response: Source::alias(Arg::Elem(ti, text_input::Props::PORTS.value)),
                     correct: Source::absent(),
-                    submitted: Source::Leaf(Leaf::GivenText(None)),
+                    // Nothing submitted yet: the missing value, shown
+                    // blank (＿), as an unsubmitted math is (#3743).
+                    submitted: Source::Leaf(Leaf::missing_text()),
                     credit,
                     weight,
                     kind: Kind::Text,

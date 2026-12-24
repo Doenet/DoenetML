@@ -1295,25 +1295,14 @@ expectedFailures:
             - "after step 3 (typeMath): p3 shows"
             - 'after step 3 (typeMath): no info at "$which[2]"'
     cells:
-        ref: "#4176, #3005"
-        reason: "a sequence whose length a value gives is an error as the target (cells-no-default-prop), so the searchSorted has no results"
+        ref: "#4235, #3005"
+        reason: "a sum of no results is a blank, not 0, and an index past an end that can change, or a list of none, has no info"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): no info at "$which[2]"'
             - 'after step 3 (typeMath): shows'
             - 'after step 3 (typeMath): p3 shows'
-            - 'after step 3 (typeMath): p5 shows'
-            - 'after step 3 (typeMath): p4 shows'
             - 'after step 3 (typeMath): no info at "$which"'
             - 'after step 3 (typeMath): no info at "$which[2]"'
-            - 'after step 4 (typeMath): shows'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
-            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
 ```
 
 ```yaml case
@@ -8297,7 +8286,6 @@ expectedFailures:
             - "after step 5 (typeMath): shows"
             - "after step 6 (reload): shows"
             - "after step 7 (typeMath): shows"
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case

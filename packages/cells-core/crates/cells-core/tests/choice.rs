@@ -313,3 +313,29 @@ fn an_extend_of_a_group_rendered_by_a_value_shares_its_inputs() {
     type_into(&mut doc, "g.mi", "7");
     assert_eq!((text(&doc, "g"), text(&doc, "e")), ("7".into(), "7".into()));
 }
+
+/// An extend of a paragraph holding a conditional or a select of one
+/// shows them again: the clone's case or pick holds its source's
+/// components, so an input typed in either shows in both (ADR 0140
+/// decision 3, #3868).
+#[test]
+fn an_extend_of_what_holds_a_choice_shares_its_inputs() {
+    for src in [
+        r#"<booleanInput name="b" prefill="true"/><p name="p1"><conditionalContent><case condition="$b"><mathInput name="mi"/></case><else>no</else></conditionalContent></p><p extend="$p1" name="p2"/>"#,
+        r#"<p name="p1"><select><option><mathInput name="mi"/></option><option><mathInput name="mi"/></option></select></p><p extend="$p1" name="p2"/>"#,
+    ] {
+        let mut doc = load(src).unwrap();
+        type_into(&mut doc, "p2.mi", "5");
+        assert_eq!(
+            (text(&doc, "p1"), text(&doc, "p2")),
+            ("5".into(), "5".into()),
+            "{src}"
+        );
+        type_into(&mut doc, "p1.mi", "7");
+        assert_eq!(
+            (text(&doc, "p1"), text(&doc, "p2")),
+            ("7".into(), "7".into()),
+            "{src}"
+        );
+    }
+}

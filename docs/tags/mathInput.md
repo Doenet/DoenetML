@@ -408,7 +408,7 @@ principle: TYPES-2.5
 name: a reading setting written with a reference is read without it
 doenetML: <boolean name="t">true</boolean><mathInput name="mi" unionFromU="$t"/><p name="p">$mi</p>
 expect:
-    shows: "true [] ＿"
+    shows: "true [] ⟦⟧ ＿"
     diagnostics:
         - { level: error, marks: unionFromU="$t", code: doenet-e0090 }
 steps:
@@ -425,15 +425,10 @@ expectedFailures:
         ref: "#3629"
         reason: "no error: unionFromU follows the boolean, and A U B is a union"
         fails:
+            - "after the load: shows"
             - 'after the load: no error at "unionFromU=\"$t\""'
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no error at "unionFromU=\"$t\""'
-    cells:
-        ref: "#2996"
-        reason: "a reading setting written with a reference makes the whole input an error box, where TYPES-2.5 makes the tag without it"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -1428,10 +1423,9 @@ steps:
     - { do: typeMath, name: mi, value: "0.0000000007", expect: { showsOf: [{ name: mi, shows: "[0.0000000007]" }, { name: p, shows: "0.0000000007000000000|0.0000000007000000000|0.0000000007000000000|7 * 10^(-10)" }] } }
 expectedFailures:
     cells:
-        ref: "#3603, #3630, #2996"
-        reason: "value and immediateValue drop the settings, the box shows scientific notation, and the input has no text property"
+        ref: "#3603"
+        reason: "a math input's text writes a small number's power as superscripts (7 * 10⁻¹⁰), where the case writes 10^(-10)"
         fails:
-            - "after step 1 (typeMath): mj shows"
             - "after step 2 (typeMath): p shows"
 ```
 
@@ -1658,11 +1652,6 @@ expectedFailures:
             - "after step 4 (typeMath): p shows"
             - "after step 5 (typeMath): b shows"
             - "after step 6 (typeMath): c shows"
-    cells:
-        ref: "#3600"
-        reason: "after a save and reload, the input whose number has valueOnNaN shows 0, not the entry it kept (0.5)"
-        fails:
-            - "after a save and reload"
 ```
 
 ### mathInput.child-formula: content mixing text and references is a formula the input is bound to

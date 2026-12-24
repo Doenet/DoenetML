@@ -1006,8 +1006,12 @@ impl Engine {
         desired: Handle,
         value_of: &dyn Fn(u32, bool) -> Option<f64>,
     ) -> Option<Vec<(u32, bool, Handle)>> {
-        let Expr::Add(terms) = self.exprs[template.index()].clone() else {
-            return None;
+        let (terms, product) = match self.exprs[template.index()].clone() {
+            Expr::Add(terms) => (terms, false),
+            // A product's one changeable factor takes the value over the
+            // others (`2$a` set to 5 gives `a` 5/2, ADR 0141).
+            Expr::Mul(terms) => (terms, true),
+            _ => return None,
         };
         let d = self.exprs.get(desired.index())?.clone();
         fn leaves(e: &Expr, out: &mut Vec<String>) {
@@ -1047,10 +1051,24 @@ impl Engine {
                 .filter(|&(j, _)| j != i)
                 .map(|(_, e)| me::substitute(e, &subs))
                 .collect();
-            let w = me::simplify(&Expr::Add(vec![
-                d.clone(),
-                Expr::Neg(Box::new(Expr::Add(others))),
-            ]));
+            let w = if product {
+                let rest = Expr::Mul(others);
+                // A factor of zero, or of no number, takes nothing.
+                let k = self.push(rest.clone());
+                let kv = self.evaluate(k, None);
+                if !(kv.is_finite() && kv != 0.0) {
+                    continue;
+                }
+                me::simplify(&Expr::Mul(vec![
+                    d.clone(),
+                    Expr::Pow(Box::new(rest), Box::new(Expr::Num(Number::Int(-1)))),
+                ]))
+            } else {
+                me::simplify(&Expr::Add(vec![
+                    d.clone(),
+                    Expr::Neg(Box::new(Expr::Add(others))),
+                ]))
+            };
             // A number only, unless it is the sum's one term (a unary plus,
             // `+$a` set to `y`): an expression of another shape (`x + y`
             // set to `x*3`) writes nothing (CORE-REQUESTS row 77).
@@ -2016,10 +2034,15 @@ impl Engine {
     /// `5` and `-5`, not `3+4`.
     pub fn is_number(&self, h: Handle) -> bool {
         // A finite one, as the current core's `Number.isFinite(tree)`: NaN
-        // (a number operator's value that is none) is no number.
+        // (a number operator's value that is none) is no number. A fraction
+        // of integers is a quotient there, `152/3`, not a number (#2987);
+        // a decimal is one.
+        let number = |n: &Number| {
+            n.to_f64().is_finite() && !matches!(n, Number::Rat(_, _, me::num::Spelling::Fraction))
+        };
         match &self.exprs[h.index()] {
-            Expr::Num(n) => n.to_f64().is_finite(),
-            Expr::Neg(x) => matches!(&**x, Expr::Num(n) if n.to_f64().is_finite()),
+            Expr::Num(n) => number(n),
+            Expr::Neg(x) => matches!(&**x, Expr::Num(n) if number(n)),
             _ => false,
         }
     }

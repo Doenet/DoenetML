@@ -687,13 +687,6 @@ doenetML: |
 expect:
     accessibility:
         - { level: 1, marks: 'textColor="#ff9900"', code: doenet-a0007 }
-expectedFailures:
-    cells:
-        ref: "#4611, #2983"
-        reason: "the diagnostic marks the <styleDefinition> tag; a text has no textColor property"
-        fails:
-            - 'after the load: no accessibility level 1 at "textColor=\"#ff9900\""'
-            - 'after the load: unexpected accessibility level 1 doenet-a0007 at "<styleDefinition"'
 ```
 
 ```yaml case
@@ -709,13 +702,6 @@ expect:
         - { level: 1, marks: 'backgroundColor="#c8c8c8"', code: doenet-a0007 }
         - { level: 1, marks: 'backgroundColor="#c8c8c8"', code: doenet-a0007 }
         - { level: 1, marks: 'backgroundColor="#c8c8c8"', code: doenet-a0007 }
-expectedFailures:
-    cells:
-        ref: "#4611"
-        reason: "each diagnostic marks the <styleDefinition> tag"
-        fails:
-            - 'after the load: no accessibility level 1 at "backgroundColor=\"#c8c8c8\""'
-            - 'after the load: unexpected accessibility level 1 doenet-a0007 at "<styleDefinition"'
 ```
 
 ```yaml case
@@ -731,13 +717,6 @@ expect:
         - { level: 1, marks: 'textColor="#777777"', code: doenet-a0007 }
         - { level: 1, marks: 'textColor="#777777"', code: doenet-a0007 }
         - { level: 1, marks: 'textColor="#777777"', code: doenet-a0007 }
-expectedFailures:
-    cells:
-        ref: "#4611"
-        reason: "each diagnostic marks the <styleDefinition> tag"
-        fails:
-            - 'after the load: no accessibility level 1 at "textColor=\"#777777\""'
-            - 'after the load: unexpected accessibility level 1 doenet-a0007 at "<styleDefinition"'
 ```
 
 ```yaml case
@@ -757,13 +736,6 @@ doenetML: |
 expect:
     accessibility:
         - { level: 1, marks: 'backgroundColor="#999999"', code: doenet-a0007 }
-expectedFailures:
-    cells:
-        ref: "#4611"
-        reason: "the diagnostic marks the <styleDefinition> tag"
-        fails:
-            - 'after the load: no accessibility level 1 at "backgroundColor=\"#999999\""'
-            - 'after the load: unexpected accessibility level 1 doenet-a0007 at "<styleDefinition"'
 ```
 
 ```yaml case
@@ -780,16 +752,6 @@ expect:
         - { level: 1, marks: 'markerColor="#eeeeee"', code: doenet-a0007 }
         - { level: 1, marks: 'lineOpacity="0.1"', code: doenet-a0007 }
         - { level: 1, marks: 'lineOpacity="0.1"', code: doenet-a0007 }
-expectedFailures:
-    cells:
-        ref: "#4611"
-        reason: "each diagnostic marks the <styleDefinition> tag"
-        fails:
-            - 'after the load: no accessibility level 1 at "highContrastColor=\"#f0f0f0\""'
-            - 'after the load: no accessibility level 1 at "lineColor=\"#eeeeee\""'
-            - 'after the load: no accessibility level 1 at "markerColor=\"#eeeeee\""'
-            - 'after the load: no accessibility level 1 at "lineOpacity=\"0.1\""'
-            - 'after the load: unexpected accessibility level 1 doenet-a0007 at "<styleDefinition"'
 ```
 
 ```yaml case
@@ -803,15 +765,6 @@ expect:
         - { level: 1, marks: 'textColorDarkMode="black"', code: doenet-a0007 }
         - { level: 1, marks: 'lineColorDarkMode="black"', code: doenet-a0007 }
         - { level: 1, marks: 'backgroundColorDarkMode="#eeeeee"', code: doenet-a0007 }
-expectedFailures:
-    cells:
-        ref: "#4611"
-        reason: "each diagnostic marks the <styleDefinition> tag"
-        fails:
-            - 'after the load: no accessibility level 1 at "textColorDarkMode=\"black\""'
-            - 'after the load: no accessibility level 1 at "lineColorDarkMode=\"black\""'
-            - 'after the load: no accessibility level 1 at "backgroundColorDarkMode=\"#eeeeee\""'
-            - 'after the load: unexpected accessibility level 1 doenet-a0007 at "<styleDefinition"'
 ```
 
 ```yaml case
@@ -820,13 +773,6 @@ doenetML: <styleDefinition styleNumber="23" textColor="#a14545"/>
 expect:
     accessibility:
         - { level: 1, marks: 'textColor="#a14545"', code: doenet-a0009 }
-expectedFailures:
-    cells:
-        ref: "#4611"
-        reason: "the diagnostic marks the <styleDefinition> tag"
-        fails:
-            - 'after the load: no accessibility level 1 at "textColor=\"#a14545\""'
-            - 'after the load: unexpected accessibility level 1 doenet-a0009 at "<styleDefinition"'
 ```
 
 ```yaml case

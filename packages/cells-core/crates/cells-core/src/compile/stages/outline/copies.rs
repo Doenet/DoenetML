@@ -688,6 +688,14 @@ impl Outlining<'_> {
                         {
                             self.settled.choices[cid.index()].follows = Some(ep);
                         }
+                        // Its pick's components are its original's, in a
+                        // container shown again (ADR 0140 decision 3).
+                        if !copy.unlinked()
+                            && let Body::Choice(own) = self.outlined(t).elems[ne.index()].body
+                            && let Body::Choice(src) = self.outlined(ft).elems[c.index()].body
+                        {
+                            self.link_rebuilt_branches(ep, own, src);
+                        }
                         self.work.to_plan.push((t, ne));
                         out.push(Child::Elem(ne));
                         continue;
@@ -707,6 +715,14 @@ impl Outlining<'_> {
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
                         self.add_choice(t, ne, source)?;
+                        // An extend's cases' components are its original's
+                        // (ADR 0140 decision 3, #3868).
+                        if !copy.unlinked()
+                            && let Body::Choice(own) = self.outlined(t).elems[ne.index()].body
+                            && let Body::Choice(src) = self.outlined(ft).elems[c.index()].body
+                        {
+                            self.link_rebuilt_branches(ep, own, src);
+                        }
                         self.work.to_plan.push((t, ne));
                         out.push(Child::Elem(ne));
                         continue;
