@@ -897,6 +897,7 @@ impl Outlining<'_> {
         }
         // Text written among components is a math, of no type they share
         // (LISTS-2.5, #4579): counted, as the list of them holds no text.
+        // One still holding a collection counts by itself: a cycle.
         let text = el.node != NodeId::NONE
             && self.dast.children(el.node).iter().any(|&n| {
                 self.dast.kind(n) == NodeKind::Text
@@ -907,6 +908,7 @@ impl Outlining<'_> {
             });
         if text
             && written.is_none()
+            && !items.iter().any(|&i| composite(i))
             && settle(None, &items).is_ok_and(|s| s.ty.plays(Role::ItemList))
         {
             let math = settle(None, &[]).map(|s| s.ty)?;
