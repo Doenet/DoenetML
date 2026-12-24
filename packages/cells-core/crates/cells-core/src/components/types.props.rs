@@ -1314,10 +1314,9 @@ impl ComponentType {
                 ("domainMaxClosed2", Is(Boolean)),
                 ("throughPoints", ListOf(Point)),
                 ("through", ListOf(Point)),
-                // Its points' control directions (a code, which a reader
-                // writes; the current core shows a word, CORE-REQUESTS),
-                // control vectors and control points (ADR 0091).
-                ("vectorControlDirections", Code),
+                // Its points' control directions, control vectors and
+                // control points (ADR 0091).
+                ("controlDirectionWords", ListOf(Text)),
                 ("previousControls", ListOf(Point)),
                 ("nextControls", ListOf(Point)),
                 ("previousControlPoints", ListOf(Point)),

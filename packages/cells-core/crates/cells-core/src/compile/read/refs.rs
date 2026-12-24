@@ -3781,7 +3781,7 @@ impl<'a> SourceReader<'a> {
                             // A name read as another (a vector list entry's
                             // `value`, its `displacement`).
                             let sel = if name != d.strings.get(names[i]).trim() {
-                                component_type.resolve_prop(component_type.canonical_prop(name))
+                                component_type.named_prop(name)
                             } else {
                                 ar.prop_sel(self.dast, component_type, names[i])
                             };
@@ -5715,7 +5715,7 @@ impl<'a> SourceReader<'a> {
 
 /// Whether `name`, in any spelling the type takes, is a prop of `ty`.
 pub(super) fn names_prop(ty: ComponentType, name: &str) -> bool {
-    ty.resolve_prop(ty.canonical_prop(name)).is_some()
+    ty.named_prop(name).is_some()
 }
 
 /// Where a reference path stands while `plan_ref` walks it.

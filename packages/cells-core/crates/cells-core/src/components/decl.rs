@@ -1260,6 +1260,11 @@ pub struct ListProp {
     /// rest of a rendered list: a choice input's `selectedValues`, which
     /// only a reference reads.
     pub quiet: &'static [&'static str],
+    /// Named sequences for the core alone, no name an author writes: a
+    /// reference by it is an unknown prop, though another name may stand
+    /// for it (`alternate_names`): a curve's `controlDirectionWords`,
+    /// which `$c.vectorControlDirections` reads.
+    pub unnamed: &'static [&'static str],
     /// Named sequences an action writes, as a table prop marked
     /// `written_by_action` is: an answer's `submittedIndices`, the list
     /// its submit records (ADR 0077, amended).

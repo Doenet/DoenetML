@@ -490,7 +490,7 @@ impl Arenas {
         {
             return *sel;
         }
-        let sel = ty.resolve_prop(ty.canonical_prop(dast.strings.get(name)));
+        let sel = ty.named_prop(dast.strings.get(name));
         if self.prop_sels.len() <= i {
             self.prop_sels.resize(dast.strings.len().max(i + 1), None);
         }

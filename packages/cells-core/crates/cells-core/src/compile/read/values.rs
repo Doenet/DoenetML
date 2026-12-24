@@ -1211,7 +1211,7 @@ pub(in crate::compile) fn literal_value(text: &str) -> Option<Source> {
 /// is a text, as its type declares (ADR 0076 §7).
 pub(super) fn prop_is_text(component_type: ComponentType, prop: Option<&str>) -> bool {
     let sel = match prop {
-        Some(name) => component_type.resolve_prop(component_type.canonical_prop(name)),
+        Some(name) => component_type.named_prop(name),
         None => component_type.default_sel(),
     };
     sel.and_then(|sel| component_type.sel_type(sel))
