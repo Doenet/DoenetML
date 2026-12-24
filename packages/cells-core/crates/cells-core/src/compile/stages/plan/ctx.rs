@@ -2857,7 +2857,6 @@ impl<'a> PlanCtx<'_, 'a> {
         numbers: Numbers,
         depth: u32,
     ) -> bool {
-        use crate::compile::expr::{Token, named_constant};
         let rd = &self.p.rd;
         let d = rd.dast;
         if node == NodeId::NONE || depth == 0 {
@@ -2867,8 +2866,30 @@ impl<'a> PlanCtx<'_, 'a> {
         if d.attr_peek(node, "extend").is_some() || d.attr_peek(node, "copy").is_some() {
             return false;
         }
-        let nodes = d.children(node).to_vec();
-        let Ok(mt) = self.math_text(&nodes) else {
+        self.nodes_one_number(rt, scope, d.children(node), numbers, depth)
+    }
+
+    /// Whether the element's own content `nodes` is one number, as
+    /// [`ref_content_one_number`](Self::ref_content_one_number) says of a
+    /// `<math>`'s: a `<mathInput>2$n+1</mathInput>`'s formula.
+    pub(crate) fn own_one_number(&self, nodes: &[NodeId], numbers: Numbers) -> bool {
+        self.nodes_one_number(self.t, self.scope_for(nodes), nodes, numbers, 8)
+    }
+
+    /// [`content_one_number`](Self::content_one_number) of content `nodes`,
+    /// its names looked up from `scope`.
+    fn nodes_one_number(
+        &self,
+        rt: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+        numbers: Numbers,
+        depth: u32,
+    ) -> bool {
+        use crate::compile::expr::{Token, named_constant};
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let Ok(mt) = self.math_text(nodes) else {
             return false;
         };
         // What a reference in it names.

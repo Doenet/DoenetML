@@ -2811,7 +2811,9 @@ mod tests {
         // `text_math_as`: an `<evaluate>`'s input text read with its
         // `splitSymbols`, `functionSymbols` and `parseScientificNotation`
         // (#2866).
-        const PLAN_CTX_METHODS: usize = 189;
+        // `own_one_number`: whether a `<mathInput>`'s own formula is one
+        // number, so an entry solves it for its number (#3601).
+        const PLAN_CTX_METHODS: usize = 190;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
