@@ -40,6 +40,9 @@ component! {
         displaySmallAsZero: display,
         padZeros: display,
         avoidScientificNotation: display,
+        // What a full simplify assumes, as written, else the blank, as a
+        // `<math>`'s (ADR 0102); made only where read.
+        assumptions: by_planner { derived, expr_of: assumptions },
         ..anchor
     }
     // How it is typeset, inline or display: its view's, as a `<math>`'s
@@ -49,6 +52,8 @@ component! {
         expand: On,
         simplify: On,
         createVectors: On,
+        // What a full simplify assumes (ADR 0102).
+        assumptions: Math,
     }
     children: Math,
     planner: Plan(plan),
@@ -66,11 +71,27 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let post =
         super::math::post_of(attrs.expand, attrs.simplify).with_shapes(attrs.createVectors, true);
-    Ok(super::math::wiring_of_type(
-        ComponentType::Interval,
-        id,
-        post,
-    ))
+    let mut wiring = super::math::wiring_of_type(ComponentType::Interval, id, post);
+    // A full simplify assumes its assumptions, as a `<math>`'s (ADR 0104).
+    let full = attrs.simplify
+        && ctx
+            .written_attr_text("simplify")
+            .and_then(|t| crate::program::simplify_level(&t))
+            == Some(crate::program::Simplify::Full);
+    let shapes = crate::program::Post::None.with_shapes(attrs.createVectors, true);
+    let (expr, assumptions) = crate::components::operators::over_math::assuming(
+        ctx,
+        &mut wiring,
+        attrs.assumptions.as_deref(),
+        full.then_some((id, shapes)),
+        attrs.expand,
+        Wire::absent(),
+    )?;
+    if full && attrs.assumptions.is_some() {
+        wiring.replace(Props::PORTS.expr, expr.source);
+    }
+    wiring.set_planned([(Props::PORTS.assumptions, assumptions)]);
+    Ok(wiring)
 }
 
 #[cfg(test)]

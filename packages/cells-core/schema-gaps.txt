@@ -355,8 +355,6 @@ indexOf@asList                     #2866
 indexOf.numItems                   #2866
 intComma.math                      #2866
 intComma.text                      #2866
-interval@assumptions               #2866
-interval.assumptions               #2866
 interval@unordered                 #2866
 interval.unordered                 #2866
 ionicCompound@atomicNumber         #2866
@@ -372,8 +370,6 @@ list@splitSymbols                  #2866
 list.numItems                      #2866
 lq.text                            #2866
 lsq.text                           #2866
-matrix@assumptions                 #2866
-matrix.assumptions                 #2866
 matrix@createIntervals             #2866
 matrix@createVectors               #2866
 matrix@expand                      #2866
