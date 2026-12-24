@@ -154,7 +154,7 @@ describe("the lazy renderers", () => {
         }
     });
 
-    it("are not in the main chunk's renderers, which would keep them there", () => {
+    it("are not exported with the main chunk's renderers, where an import would bring them back", () => {
         for (const name of Object.keys(LAZY_RENDERERS)) {
             expect(mainChunkRenderers, name).not.toHaveProperty(name);
         }

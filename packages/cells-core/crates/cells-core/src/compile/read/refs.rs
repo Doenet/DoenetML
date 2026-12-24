@@ -3371,10 +3371,15 @@ impl<'a> SourceReader<'a> {
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
                     // A literal index past the entries it is written
                     // with (DIAGNOSTICS-2.7, ADR 0105 §3).
+                    // After an interface name, the first branch's entries
+                    // are not every branch's: an error only where no
+                    // branch has the entry.
                     if prop.is_none()
                         && let Some(n) = self.written_entries(cur_t, e)
+                        && let Err(error) = self.entry_written(&index, n, cur_t, e, display)
+                        && !(after_iface && self.some_branch_has_entry(&steps, &index))
                     {
-                        self.entry_written(&index, n, cur_t, e, display)?;
+                        return Err(error);
                     }
                     // An entry inside one (`$tt[1][3]`), each index before
                     // it a literal (#3075).
@@ -4748,6 +4753,24 @@ impl<'a> SourceReader<'a> {
             }
         }
         any
+    }
+
+    /// Whether, after the interface step `steps` ends with, some branch's
+    /// element is written with the entry literal `index` names, or with
+    /// entries no text tells (what the shown branch decides).
+    fn some_branch_has_entry(&self, steps: &[Step], index: &IndexPlan) -> bool {
+        let Some(Step::Iface(cid, path)) = steps.last() else {
+            return false;
+        };
+        self.choice(*cid)
+            .branches
+            .iter()
+            .any(|&b| match self.iface_hit(b, path) {
+                NameHit::One(x) => self
+                    .written_entries(b, x)
+                    .is_none_or(|n| index.entry_in(n).is_some()),
+                _ => false,
+            })
     }
 
     /// An entry of the entries element `e` of template `t` holds, by

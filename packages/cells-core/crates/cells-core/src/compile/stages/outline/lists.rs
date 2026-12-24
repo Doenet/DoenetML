@@ -738,6 +738,21 @@ impl Outlining<'_> {
                 items.push(entry(x).unwrap_or(x));
                 continue;
             }
+            // A sort or a shuffle named whole: its entries' kind, as its
+            // record tells it (#3855).
+            if let Some(kind) = rd.ordered_items_kind(&self.ar, t, p) {
+                let x = match kind {
+                    ValueKind::Text => Some(Role::TextValue.ty()),
+                    ValueKind::Math => Some(Role::MathValue.ty()),
+                    ValueKind::Number => Some(Role::Value.ty()),
+                    ValueKind::Boolean => Some(Role::BooleanValue.ty()),
+                    _ => None,
+                };
+                if let Some(x) = x {
+                    items.push(entry(x).unwrap_or(x));
+                    continue;
+                }
+            }
             if let Typed::Is(PropType::Is(x) | PropType::ListOf(x)) = rd.ref_type(&self.ar, t, p) {
                 // A list of points held as one math (`$f.extrema`): a
                 // point for each entry (CORE-REQUESTS row 192).
