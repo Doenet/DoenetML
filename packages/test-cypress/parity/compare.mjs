@@ -279,6 +279,9 @@ const ALIASES = new Map([
     // the cells view sends a cascade's message as a paragraph (fe20dd03d),
     // drawn with the markup DoenetViewer's cascadeMessage draws
     ["cascadeMessage", "p"],
+    // and the cascade itself as a `div` (found by W), drawn with the markup
+    // DoenetViewer's cascade draws
+    ["cascade", "div"],
     // a matrix input's cells: DoenetViewer's are `_matrixComponentInput`s,
     // the cells view's `mathInput`s, drawn with the same markup
     ["_matrixComponentInput", "mathInput"],
