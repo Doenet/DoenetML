@@ -650,6 +650,7 @@ impl Compiler {
         // 0031).
         let Arenas {
             refs,
+            gathered_counts,
             arena,
             sym_text,
             coord_exprs,
@@ -678,6 +679,7 @@ impl Compiler {
                 })
                 .collect(),
             refs,
+            gathered_counts,
             arena,
             sym_text,
             coord_exprs,

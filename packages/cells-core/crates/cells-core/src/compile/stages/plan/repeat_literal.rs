@@ -565,7 +565,7 @@ impl Planning<'_> {
             .map(|(k, s)| {
                 let id = GivenId::Children(k as u32);
                 match s {
-                    Source::Leaf(Leaf::Given(v)) if authored => {
+                    Source::Leaf(Leaf::Given(v, _)) if authored => {
                         wiring.hidden_wire(Wire::given(id, v))
                     }
                     Source::Leaf(Leaf::GivenText(Some(text))) if authored => {

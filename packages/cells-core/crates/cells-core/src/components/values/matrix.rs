@@ -131,10 +131,10 @@ pub(crate) mod line {
 fn size(name: &str, source: Option<Source>) -> Result<Option<usize>> {
     match source {
         None => Ok(None),
-        Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) if v >= 0.0 && v.fract() == 0.0 => {
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v >= 0.0 && v.fract() == 0.0 => {
             Ok(Some(v as usize))
         }
-        Some(Source::Leaf(Leaf::Given(_) | Leaf::Const(_))) => Err(Error::BadValue {
+        Some(Source::Leaf(Leaf::Given(_, _) | Leaf::Const(_))) => Err(Error::BadValue {
             attr: name.into(),
             text: "a size is a whole number".into(),
         }),

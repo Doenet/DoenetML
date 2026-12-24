@@ -404,6 +404,10 @@ pub(crate) struct TemplateGraph {
     /// The seeded nodes that are a copy with state's (ADR 0056): each takes
     /// its source's value as it is, of its own type.
     pub(crate) copied_seeds: HashSet<GraphNode>,
+    /// The hide cells of each ordered list that a row or an entry's
+    /// reference elsewhere hides by, which the view reads wherever the
+    /// list is ([`Stamp::view_reads_hides`]).
+    pub(crate) view_reads: Vec<GraphNode>,
     /// The binary operators lowered from the author's math, in the order
     /// lowered, which define orients.
     pub(crate) author_ops: Vec<GraphNode>,
@@ -1481,7 +1485,7 @@ impl<'c> Stamp<'c> {
         match src {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
-                Leaf::Given(v) => Def::Given(Known::of(*v)),
+                Leaf::Given(v, _) => Def::Given(Known::of(*v)),
                 Leaf::GivenText(id) => {
                     Def::Given(Known::of(crate::compile::ir::given_text_value(*id)))
                 }
