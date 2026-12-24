@@ -360,7 +360,7 @@ impl Reader<'_> {
         }
         // A list's entry (`<m>$l + 1</m>` shows its items): what it holds,
         // a math, a number or a text.
-        if tag == "mathValue"
+        if matches!(tag, "mathValue" | "tuple")
             && let Some(cell) = prop_cell(doc, c, "value")
         {
             if doc.value_types.get(cell.index()) == Some(&ValueType::Text)

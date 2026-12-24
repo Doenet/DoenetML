@@ -150,12 +150,6 @@ expect:
     showsOf:
         - { name: p1, shows: "2, 4, 8" }
         - { name: p2, shows: "2, 4, 8|14|4|3" }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "a functionIterates in text shows nothing"
-        fails:
-            - "after the load: p1 shows"
 ```
 
 ```yaml case
