@@ -1523,13 +1523,6 @@ steps:
     - { do: typeMath, name: mf, value: x, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [x] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "an answer whose <when> reads a forAnswer input gives no credit at its submission, and a w0203 at that when"
-        fails:
-            - 'unexpected warning doenet-w0203 at "<when>$mf = x</when>"'
-            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
