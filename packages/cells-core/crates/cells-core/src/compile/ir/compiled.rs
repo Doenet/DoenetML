@@ -210,7 +210,7 @@ impl Plans {
             collect.plan(ce).props.get(at),
             Some(Source::Leaf(Leaf::Const(v))) if *v == 0.0
         );
-        if row.component_type.is_graphical() && zero {
+        if row.component_type.draws_in_style_colors() && zero {
             return None;
         }
         Some((pi, at))

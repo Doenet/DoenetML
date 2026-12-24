@@ -1741,6 +1741,13 @@ impl ComponentType {
                 .any(|owner| owner.inner().iter().any(|i| i.ty == self))
     }
 
+    /// Whether it draws in a style's colors (INHERITANCE-1.5): a graphical
+    /// object, or a button. Its default style is 1, and style 0, the
+    /// page's text, which draws no graphics, is read on it as not written.
+    pub fn draws_in_style_colors(self) -> bool {
+        self.is_graphical() || self.is_button()
+    }
+
     /// Whether the type is a button: a reader presses it, and it acts.
     pub fn is_button(self) -> bool {
         matches!(

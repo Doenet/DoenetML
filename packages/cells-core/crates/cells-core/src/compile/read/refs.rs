@@ -2433,6 +2433,17 @@ impl<'a> SourceReader<'a> {
                     if d.part_indices(part).next().is_none() {
                         continue;
                     }
+                    // A choice there that stands for one value of one type
+                    // with entries in every case (`$ok.cc[1]`): the index
+                    // is an entry of the interface's stand-in, the shown
+                    // case's, read as one written there is.
+                    if let At::Elem(x) = at
+                        && let Some(Step::Iface(cid, path)) = steps.last()
+                        && let Some((st, sx)) = self.stood_value(*cid, path, cur_t, x)
+                    {
+                        cur_t = st;
+                        at = At::Elem(sx);
+                    }
                     if let At::Elem(x) = at
                         && match self.outlined(cur_t).elems[x.index()].body {
                             // In a select's one option, the same in every
@@ -2490,9 +2501,19 @@ impl<'a> SourceReader<'a> {
                 if let At::Elem(e) = at
                     && after_iface
                     && !index_after_iface
-                    && let Some(child) = self.child_named(cur_t, e, names[i])?
+                    && let Some((child_t, child)) = match self.child_named(cur_t, e, names[i])? {
+                        Some(c) => Some((cur_t, c)),
+                        // A name each option of a select of one pick (or
+                        // each case of a conditional) there holds as its
+                        // one component (`$ok.s.cc`, #3894).
+                        None => self
+                            .names()
+                            .id_of(d, names[i])
+                            .and_then(|id| self.in_each_branch_of(cur_t, e, id)),
+                    }
                     && let Some(Step::Iface(_, path)) = steps.last_mut()
                 {
+                    cur_t = child_t;
                     let id = self
                         .names()
                         .id_of(d, names[i])
@@ -2506,6 +2527,17 @@ impl<'a> SourceReader<'a> {
                     // (#3894): not yet into a choice or a repeat there.
                     if d.part_indices(part).next().is_none() {
                         continue;
+                    }
+                    // A choice there that stands for one value of one type
+                    // with entries in every case (`$ok.cc[1]`): the index
+                    // is an entry of the interface's stand-in, the shown
+                    // case's, read as one written there is.
+                    if let At::Elem(x) = at
+                        && let Some(Step::Iface(cid, path)) = steps.last()
+                        && let Some((st, sx)) = self.stood_value(*cid, path, cur_t, x)
+                    {
+                        cur_t = st;
+                        at = At::Elem(sx);
                     }
                     if let At::Elem(x) = at
                         && match self.outlined(cur_t).elems[x.index()].body {
@@ -3629,6 +3661,28 @@ impl<'a> SourceReader<'a> {
                     steps.push(Step::Elem(kids[k - 1]));
                     at = At::Elem(kids[k - 1]);
                     continue;
+                }
+                // `$l[k]` alone, of a typed list with a component that
+                // writes its `hide` where the index can't be placed among
+                // the components (after a reference or text, or an index
+                // only the run knows): it may be that component, hidden,
+                // which the entry would show. Refused, not shown.
+                if prop.is_none()
+                    && i + 1 == parts.len()
+                    && !ek.def().flags.takes_no_whole_write
+                    && crate::components::values::list::holds_sources(ek)
+                {
+                    let placed = self.authored_entries(cur_t, e).map_or(0, |kids| kids.len());
+                    let index = self.plan_index(ar, t, scope, expr, display)?;
+                    let k = index.constant_value();
+                    if k.is_none_or(|k| usize::try_from(k).is_ok_and(|k| k > placed))
+                        && self.hides_unplaced(cur_t, e, k.is_none())
+                    {
+                        let written = self.dast.macro_written(m);
+                        return Err(Error::Unsupported(format!(
+                            "`${written}` may name a component written in the list with its own `hide`, after a reference or text, or by an index known only as the document runs: which entry it is, and so whether it is hidden, isn't known at load (#2982)"
+                        )));
+                    }
                 }
                 // `$l[k]`: an entry of a value list (ADR 0041), whose
                 // count only the build knows.
@@ -5003,6 +5057,27 @@ impl<'a> SourceReader<'a> {
         (!kids.is_empty()).then_some(kids)
     }
 
+    /// Whether value list `e` of template `t` holds, among the components
+    /// written in it, one that writes its `hide` and that
+    /// [`Self::authored_entries`] doesn't place: written after a reference
+    /// or text, or any one when `anywhere` (an index only the run knows).
+    fn hides_unplaced(&self, t: TemplateId, e: ElemId, anywhere: bool) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let d = self.dast;
+        if el.node == NodeId::NONE {
+            return false;
+        }
+        let mut placed = !anywhere;
+        d.children(el.node).iter().any(|&c| match d.kind(c) {
+            NodeKind::Element => !placed && d.attr_peek(c, "hide").is_some(),
+            NodeKind::Text if d.str(c).trim().is_empty() => false,
+            _ => {
+                placed = false;
+                false
+            }
+        })
+    }
+
     /// A bare `$x` (first name `name`, first part `part`) whose lookup
     /// found choice `e0` of template `t` by a name of its branches: the
     /// steps into the interface, pushed on `steps`, and where it lands.
@@ -5114,6 +5189,32 @@ impl<'a> SourceReader<'a> {
     /// What interface path `path` names in branch `b`: the empty path is
     /// the branch's one component (an extend of a reactive choice whose
     /// cases each hold one, ADR 0076 §5).
+    /// Where interface name `path` of choice `cid` is a choice `x` of
+    /// template `t` in each branch, and stands for one value type with a
+    /// handle (a math) in every branch, the element it stands for in its
+    /// first case, followed down through choices: what an index after the
+    /// name is read as. None for anything else.
+    fn stood_value(
+        &self,
+        cid: ChoiceId,
+        path: &[NameId],
+        t: TemplateId,
+        x: ElemId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let ty = self.iface_stand_type(cid, path)?;
+        ty.handle_sel()?;
+        let (mut t, mut x) = (t, x);
+        for _ in 0..8 {
+            let Body::Choice(c) = self.outlined(t).elems[x.index()].body else {
+                return (self.outlined(t).elems[x.index()].component_type == ty).then_some((t, x));
+            };
+            let b = *self.choice(c).branches.first()?;
+            x = self.one_elem(b)?;
+            t = b;
+        }
+        None
+    }
+
     /// The element reference `p` names in the one option of a select,
     /// read through a pick (`$o[2].r`): the same element in every pick,
     /// so what is written there (#3901). None for any other path.
@@ -5149,8 +5250,51 @@ impl<'a> SourceReader<'a> {
             NameHit::One(x) => NameHit::One(x),
             other => self
                 .through_unnamed_choice(b, path)
+                .or_else(|| self.through_named_choice(b, path))
                 .map_or(other, NameHit::One),
         }
+    }
+
+    /// The choice `e` of template `t`, a conditional or a select of one
+    /// pick, when each of its branches holds one component, named `id`:
+    /// that component in its first branch (#3894).
+    fn in_each_branch_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        id: NameId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let Body::Choice(c) = self.outlined(t).elems[e.index()].body else {
+            return None;
+        };
+        let def = self.choice(c);
+        if !(def.reactive || def.num_to_select == Some(1)) || def.branches.is_empty() {
+            return None;
+        }
+        let mut first = None;
+        for &b in &def.branches {
+            let z = self.one_elem(b)?;
+            if !matches!(self.names().at_path(b, &[id]), NameHit::One(w) if w == z) {
+                return None;
+            }
+            first.get_or_insert((b, z));
+        }
+        first
+    }
+
+    /// The choice at `path` less its last name in branch `b`, when each of
+    /// its branches holds one component of that last name (`[s, cc]`,
+    /// #3894): an interface member standing for those components, as
+    /// [`Self::through_unnamed_choice`]'s is.
+    fn through_named_choice(&self, b: TemplateId, path: &[NameId]) -> Option<ElemId> {
+        let (&last, prefix) = path.split_last()?;
+        if prefix.is_empty() {
+            return None;
+        }
+        let NameHit::One(y) = self.names().at_path(b, prefix) else {
+            return None;
+        };
+        self.in_each_branch_of(b, y, last).map(|_| y)
     }
 
     /// The conditional and the element each of its cases names, when

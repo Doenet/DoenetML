@@ -5150,9 +5150,22 @@ fn a_generated_entrys_hide_and_an_entrys_value_index() {
     // A reference written before an element adds entries before it: an
     // index is no place among the elements (#2982).
     let (shown, _) = text(
-        r#"<list name="h">1 2 3</list><list name="l"><math>0</math> $h <math hide>9</math></list>|$l[1]|$l[2]|$l[3]|$l[4]"#,
+        r#"<list name="h">1 2 3</list><list name="l"><math>0</math> $h <math>9</math></list>|$l[1]|$l[2]|$l[3]|$l[4]|$l[5]"#,
     );
-    assert!(shown.ends_with("|0|1|2|3"), "{shown}");
+    assert!(shown.ends_with("|0|1|2|3|9"), "{shown}");
+    // One that may be a component written with its own `hide`, after a
+    // reference or by an index only the run knows, is refused: its entry
+    // isn't known at load, nor so whether it is hidden.
+    for doenet in [
+        r#"<list name="h">1 2 3</list><list name="l"><math>0</math> $h <math hide>9</math></list>|$l[5]"#,
+        r#"<numberInput name="n" value="2"/><list name="l"><math>0</math> <math hide>9</math></list>|$l[$n]"#,
+    ] {
+        let (_, codes) = text(doenet);
+        assert!(
+            codes.iter().any(|c| c == "cells-unsupported"),
+            "{doenet}: {codes:?}"
+        );
+    }
     let (shown, codes) =
         text(r#"<mathList name="ml"><math hide>2</math> 3</mathList>|$ml[1].hide"#);
     assert!(
