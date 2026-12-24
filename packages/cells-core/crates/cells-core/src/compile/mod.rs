@@ -888,6 +888,9 @@ fn derived_names() -> &'static [&'static str] {
             // And the feedbacks an index takes one of, joined apart from
             // the text they show (`$ans.feedbacks[2]`, PROPERTIES-1.5).
             .chain(std::iter::once("feedbacks"))
+            // And what an input shows as it is typed, which one bound to a
+            // number makes math where a reference reads it.
+            .chain(std::iter::once("immediateValue"))
             .collect();
         names.sort_unstable();
         names.dedup();

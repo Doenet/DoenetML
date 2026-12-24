@@ -477,21 +477,21 @@ fn a_path_into_an_iteration_names_a_component_inside_it() {
     assert_eq!(doc.resolve_path("r[1].nothing"), None);
 }
 
-/// `$a[2][1]`: the component at a literal place among an iteration's
-/// components, as `$a[2].b` names it by name (`repeatForSequence.test.ts`,
-/// "index into a nested repeatForSequence from outside a block").
+/// `$a[2][3]`: an iteration holding one component stands for it, so the
+/// next index is an index of the repeat it holds (LISTS-2.4), as
+/// `$a[2].b[3]` names it by name.
 #[test]
-fn an_index_after_an_iteration_names_a_component_of_it_by_place() {
+fn an_index_after_an_iteration_that_holds_one_component_is_an_index_of_it() {
     let doc = load(
         r#"<p><repeatForSequence from="1" to="3" valueName="i" name="a">
           <repeatForSequence from="1" to="3" valueName="j" name="b">
             <number name="c">$i + 3$j</number>
           </repeatForSequence>
         </repeatForSequence></p>
-        <number name="n1" extend="$a[2][1][3]" />
-        <number name="n3" extend="$a[2][1][3].c" />
-        <number name="n5">$a[2][1][3]</number>
-        <p name="p1">$a[2][1][3]</p>"#,
+        <number name="n1" extend="$a[2][3]" />
+        <number name="n3" extend="$a[2][3].c" />
+        <number name="n5">$a[2][3]</number>
+        <p name="p1">$a[2][3]</p>"#,
     )
     .unwrap();
     for name in ["n1", "n3", "n5", "p1"] {
@@ -874,6 +874,102 @@ fn a_repeat_over_a_sequence_of_maths_iterates_its_terms() {
     assert_eq!(text("c"), "0.25, 1.25");
     assert_eq!(text("d"), "[x], [x + 1]");
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+}
+
+/// What is a wrapper of one component stands for it, so an index after it
+/// is an index of the component: an iteration, the pick of a select of one
+/// option, one holding only a `$ref`, a setup aside (LISTS-2.4,
+/// CHOICES-1.8).
+#[test]
+fn an_index_after_a_wrapper_of_one_reads_into_what_it_holds() {
+    let doc = load(
+        r#"<list name="l">7 8</list>
+           <repeatForSequence name="r" length="2" valueName="i"><setup><number name="k">1</number></setup><list>$i 9</list></repeatForSequence>
+           <repeatForSequence name="q" length="2"><setup/>$l</repeatForSequence>
+           <select name="s"><option><setup/><list>3 4</list></option></select>
+           <select name="t"><option>$l</option></select>
+           <p name="p">$r[2][1] $r[2][2] $q[1][2] $s[2] $t[2]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "2 9 8 4 8");
+}
+
+/// An index past the iterations or the picks the DoenetML fixes, or past a
+/// list's end or below 1, is one error at the reference, which stands for
+/// the missing value: the list it is written in keeps its other entries, a
+/// repeat made from it is that error's box alone (DIAGNOSTICS-2.7).
+#[test]
+fn an_index_past_a_fixed_end_is_one_error_and_a_blank() {
+    let doc = load(
+        r#"<repeatForSequence name="r" length="2"><number name="x">4</number></repeatForSequence>
+           <select name="s" numToSelect="2"><option><repeat name="w" for="a b"><text>c</text></repeat></option><option><repeat name="w" for="a b"><text>d</text></repeat></option></select>
+           <list name="l">1 2</list>
+           <list name="a" type="number">0 $r[3].x 9</list>
+           <list name="b" type="number">0 $l[0] 9</list>
+           <repeat extend="$s[3].w"/>
+           <p name="p">$a.numItems $a[3] $b[3]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "3 9 9");
+    let mut said: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| (d.code, d.message.contains("makes 2")))
+        .collect();
+    said.sort_unstable();
+    assert_eq!(
+        said,
+        [
+            ("cells-bad-index", false),
+            ("cells-no-entry", true),
+            ("cells-no-entry", true)
+        ],
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// A symbol among a polygon's vertices is one of them: an index of a later
+/// vertex is not past the end.
+#[test]
+fn a_vertex_after_a_symbol_is_not_past_the_end() {
+    let doc = load(
+        r#"<graph shortDescription="g"><polygon name="pg" vertices="(1,2) A (5,6)"/></graph><p name="p"><math>$pg.vertices[3][1]</math></p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "5");
+}
+
+/// A `hide` not given is false, so a number that counts it is 0, not the
+/// missing value (NAMES-1.7: `$n.hide` is what is written on `n`).
+#[test]
+fn a_hide_not_given_counts_as_0() {
+    let doc = load(
+        r#"<number name="n">1</number><text name="m" hide>a</text>
+           <p name="p"><number convertBoolean>$n.hide</number> <number convertBoolean>$n.hide+1</number> <number convertBoolean>$m.hide</number> $n.hide</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "0 1 1 false");
+}
+
+/// A value tag holding only an input is that error's box, marked at the
+/// input, with no blank beside it (REFERENCES-1.11).
+#[test]
+fn a_value_tag_holding_only_an_input_is_one_box() {
+    let doc = load(r#"<p name="p">[<math><mathInput/></math>]</p>"#).unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "[]");
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(errors, ["doenet-e0100"]);
 }
 
 /// What `name` shows, and the codes of the core's own diagnostics.

@@ -2071,3 +2071,37 @@ fn a_conditional_with_no_else_considered_a_response() {
     let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert_eq!(codes, ["doenet-e0082"]);
 }
+
+/// Several inputs none of whose answer's awards read are a response each,
+/// recorded by a submission (ANSWERS-1.2, #3706), and with nothing entered
+/// the answer earns nothing (ANSWERS-1.9).
+#[test]
+fn inputs_no_award_reads_are_responses() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="m"/><mathInput name="l" list/><award><when>true</when></award></answer>
+        <p name="p">$a.currentResponses.m $a.submittedResponses.m [$a.submittedResponses.l] $a.numResponses $a.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    assert_eq!(doc.rendered_text(p), "＿ ＿ [＿] 2 0");
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "＿ ＿ [] 2 0");
+    common::type_into(&mut doc, "m", "3");
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "3 3 [] 2 1");
+}
+
+/// An answer's record of several responses, read whole, is one item per
+/// response, in the order of its inputs, whichever its awards read first
+/// (#3706).
+#[test]
+fn the_record_of_several_responses_is_an_item_each() {
+    let doc = load(
+        r#"<answer name="a"><mathInput name="m1">1</mathInput><mathInput name="m2">2</mathInput><award><when>$m2 = 2 and $m1 = 1</when></award></answer>
+        <p name="p"><list extend="$a.currentResponses" name="l"/>; $l.numItems; <sum>$a.currentResponses</sum>; <math>($a.currentResponses, 5)</math>; $a.currentResponses</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1, 2; 2; 3; (1, 2, 5); 1, 2");
+}

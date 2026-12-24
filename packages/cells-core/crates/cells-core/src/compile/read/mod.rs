@@ -33,6 +33,7 @@ pub(in crate::compile) use points::{CollectPoints, PointDims, collect_as_points}
 mod reader;
 mod rebase;
 mod refs;
+pub(in crate::compile) use refs::is_names_nothing;
 pub(in crate::compile) mod same_as;
 mod source;
 mod types;

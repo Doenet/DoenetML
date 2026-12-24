@@ -209,9 +209,6 @@ impl Outlining<'_> {
                     .iter()
                     .any(|&w| row(w).component_type.plays(Role::When))
         });
-        if self.rd().answer_responses_of(t, e).is_empty() && !choice_by_whens {
-            return;
-        }
         let mut inputs: Vec<ElemId> = Vec::new();
         for k in self.rd().elem_children(t, e) {
             let el = &self.outlined(t).elems[k.index()];
@@ -221,6 +218,12 @@ impl Outlining<'_> {
                 // Inside content or a group in it (ANSWERS-1.2).
                 inputs.extend(inside);
             }
+        }
+        // Several inputs are a response each, though its awards read none
+        // of them (`<when>true</when>`): it reads one input itself, never
+        // two (#3706).
+        if self.rd().answer_responses_of(t, e).is_empty() && !choice_by_whens && inputs.len() < 2 {
+            return;
         }
         for x in inputs {
             let key = (0, x);

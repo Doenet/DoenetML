@@ -234,6 +234,10 @@ pub(in crate::compile) struct Settled {
     /// name after the copy that none of its clones has, its value or
     /// index, reads the iteration's.
     pub(in crate::compile) iteration_copies: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// Container copies of a pick of a select (`<p extend="$s"/>`), made of
+    /// clones of what the option holds, by the reference to the pick: hidden
+    /// with the select when it names the select whole (INHERITANCE-2.4).
+    pub(in crate::compile) pick_copies: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
     /// Every place that wants another place's type, resolved by the
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:

@@ -533,33 +533,25 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             cy.get(".doenet-viewer").should("have.attr", "dir", "rtl");
         });
 
-        knownFailure(
-            "#2930",
-            "the Arabic check-work label stays English (a catalog gap)",
-            "renders a real right-to-left language, not only the pseudo-locale",
-            () => {
-                // What the mechanics were built for. `en-XB` can only ever show
-                // the layout half of this; the words being Arabic as well is the
-                // part a catalog had to land for.
-                //
-                // The attempts count is Arabic's dual, a category English has no
-                // branch for and whose variant carries no placeable at all — so
-                // this also pins that the plural rules being consulted are the
-                // reader's and not the source language's.
-                render({ doenetML: problem, documentLocale: "ar" });
+        it("renders a real right-to-left language, not only the pseudo-locale", () => {
+            // What the mechanics were built for. `en-XB` can only ever show
+            // the layout half of this; the words being Arabic as well is the
+            // part a catalog had to land for.
+            //
+            // The attempts count is Arabic's dual, a category English has no
+            // branch for and whose variant carries no placeable at all — so
+            // this also pins that the plural rules being consulted are the
+            // reader's and not the source language's.
+            render({ doenetML: problem, documentLocale: "ar" });
 
-                cy.get(".doenet-viewer")
-                    .should("have.attr", "lang", "ar")
-                    .should("have.attr", "dir", "rtl");
-                cy.get("#prob_button").should(
-                    "contain.text",
-                    "تحقق من الإجابة",
-                );
-                cy.get("[data-test=attempts-remaining]").should(
-                    plainTextIncluding("بقيت محاولتان"),
-                );
-            },
-        );
+            cy.get(".doenet-viewer")
+                .should("have.attr", "lang", "ar")
+                .should("have.attr", "dir", "rtl");
+            cy.get("#prob_button").should("contain.text", "تحقق من الإجابة");
+            cy.get("[data-test=attempts-remaining]").should(
+                plainTextIncluding("بقيت محاولتان"),
+            );
+        });
 
         it("says left-to-right for a left-to-right language", () => {
             // Not merely absent: an explicit `ltr` is what stops a

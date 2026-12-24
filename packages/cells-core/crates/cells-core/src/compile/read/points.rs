@@ -435,7 +435,7 @@ impl<'a> SourceReader<'a> {
     /// The points reference `p`, planned from `t`, gives among a point
     /// list's when it names a repeat whole: none when its iterations hold
     /// nothing but what the repeat makes for itself (its value and index),
-    /// whatever its count; one per iteration when each holds one point
+    /// whatever its count; each iteration's when they hold points alone
     /// and a `<repeatForSequence>`'s literal parameters count them. None
     /// for any other reference.
     fn repeat_iteration_points(
@@ -444,12 +444,22 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         p: RefId,
     ) -> Option<Vec<GivenPoint>> {
-        let plan = ar.refs[p.index()].clone();
-        if plan.prop.is_some() || !plan.entries.is_empty() {
+        let mut plan = ar.refs[p.index()].clone();
+        if !plan.entries.is_empty() {
             return None;
         }
         let (rt, re) = self.static_target(ar, t, p)?;
         let el = &self.outlined(rt).elems[re.index()];
+        // Named whole, a repeat of several an iteration is read as the
+        // property a bare reference has: the reference names no property,
+        // its path ending at the repeat's own name.
+        if plan.prop.take().is_some()
+            && (plan.node == NodeId::NONE
+                || el.name == StrId::NONE
+                || self.dast.macro_path(plan.node).last() != Some(&el.name))
+        {
+            return None;
+        }
         let Body::Repeat { template } = el.body else {
             return None;
         };
@@ -468,7 +478,21 @@ impl<'a> SourceReader<'a> {
         if !held {
             return Some(Vec::new());
         }
-        let point = self.point_per_iteration(rt, re, crate::components::Role::ListPoint.ty())?;
+        // The points each iteration holds, in order, when it holds nothing
+        // else (#3015: two steps of a curve, say).
+        let mut points = Vec::new();
+        for ch in &body.children {
+            match *ch {
+                Child::Elem(x)
+                    if body.elems[x.index()].component_type
+                        == crate::components::Role::ListPoint.ty() =>
+                {
+                    points.push(x);
+                }
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
         let d = self.dast;
         if el.node == NodeId::NONE || d.str(el.node) != "repeatForSequence" {
             return None;
@@ -494,15 +518,17 @@ impl<'a> SourceReader<'a> {
             return None;
         }
         let (_, _, n) = crate::program::sequence_parameters(from, to, step, length)?;
-        if !(n.is_finite() && (0.0..=crate::limits::MAX_VEC_IN as f64).contains(&n)) {
+        let most = crate::limits::MAX_VEC_IN as f64;
+        if !(n.is_finite() && (0.0..=most).contains(&(n * points.len() as f64))) {
             return None;
         }
         Some(
             (1..=n as i64)
-                .map(|k| {
+                .flat_map(|k| points.iter().map(move |&x| (k, x)))
+                .map(|(k, x)| {
                     let mut q = plan.clone();
                     q.steps.push(Step::Iter(IndexPlan::constant(k)));
-                    q.steps.push(Step::Elem(point));
+                    q.steps.push(Step::Elem(x));
                     GivenPoint::Ref(ar.push_ref(q))
                 })
                 .collect(),
