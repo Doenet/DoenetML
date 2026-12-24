@@ -5144,16 +5144,12 @@ steps:
       expect: { shows: "[false] [] [], [] [] [] [[] []]" }
 expectedFailures:
     cells:
-        ref: "#3015, #4586"
-        reason: "a bare reference to a group is refused (cells-uncopyable-type), and so is one to an iteration of several (cells-ambiguous-iteration)"
+        ref: "#4586"
+        reason: "a bare reference to an iteration of several is refused (cells-ambiguous-iteration)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "$outer"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$r[1].g"'
             - 'after the load: unexpected error cells-ambiguous-iteration at "$r[1]"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "$outer"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "$r[1].g"'
             - 'after step 1 (setBoolean): unexpected error cells-ambiguous-iteration at "$r[1]"'
 ```
 
