@@ -147,3 +147,27 @@ fn mod_written_in_math_text_is_evaluated() {
     // A math keeps it as the current core does: no number until simplified.
     assert_eq!(text(&doc, "q"), "mod(17, 3)|1|false");
 }
+
+/// CORE-REQUESTS row 195: a `<number>` evaluates the engine's functions of
+/// numbers as the current core does, over literals and references; `log(x,
+/// b)` and `round(x, n)` take a base and places; `log(0)` is NaN; and a
+/// formula keeps `round`, `floor`, `min` and `max` as written.
+#[test]
+fn the_engines_functions_are_evaluated_in_a_number() {
+    let doc = load(
+        r#"<number name="n">5</number>
+        <p name="p"><number>erf(1)</number>|<number>acoth(2)</number>|<number>acsch(2)</number>|<number>asech(0.5)</number>|<number>atan2(1,2)</number>|<number>nPr(5,2)</number>|<number>nCr(5,2)</number>|<number>nthroot(-8,3)</number>|<number>5!</number>|<number>arg(-1)</number>|<number>re(3)</number>|<number>im(3)</number></p>
+        <p name="q"><number>log(0)</number>|<number>log(8,2)</number>|<number>round(2.345,2)</number>|<number>nCr($n,2)</number>|<number>$n!</number>|<number>log($n*8/5,2)</number></p>
+        <function name="f">round(x, 2)</function><function name="g">floor(x) + max(x, 1)</function>
+        <p name="r">$$g(2.5)|<math>round(x)</math>|<math>log(8,2)</math>|<math>erf(1)</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "p"),
+        "0.843|0.549|0.481|1.32|0.464|20|10|-2|120|3.14|3|0"
+    );
+    assert_eq!(text(&doc, "q"), "NaN|3|2.35|10|120|3");
+    // A formula and a math keep them as written: the engine's to read.
+    assert_eq!(text(&doc, "r"), "4.5|round(x)|log(8, 2)|erf(1)");
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+}

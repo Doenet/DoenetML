@@ -512,7 +512,7 @@ impl<'a> Planning<'a> {
             self.plan_iteration_responses(t, e);
             self.plan_considered(t, e, &considered, &responses)?;
             let mut compare = self.compare_attrs(&[el])?;
-            compare.unordered |= self.content_unordered(t, scope, &text_nodes);
+            compare.unordered |= !compare.ordered && self.content_unordered(t, scope, &text_nodes);
             let sets = self.content_is_set(&text_nodes);
             self.warn_exact_unneeded(&compare, sets);
             let eq = compare.content_equals();
@@ -3040,7 +3040,8 @@ impl<'a> Planning<'a> {
                 let id = self.answer_math(t, form.e, &els, &form.nodes)?;
                 let correct = wiring.hidden(Source::sym_expr(id, Post::None));
                 let mut compare = compare;
-                compare.unordered |= self.content_unordered(t, form.e, &form.nodes);
+                compare.unordered |=
+                    !compare.ordered && self.content_unordered(t, form.e, &form.nodes);
                 let sets = self.content_is_set(&form.nodes);
                 self.warn_exact_unneeded(&compare, sets);
                 wiring.hidden(Source::op(

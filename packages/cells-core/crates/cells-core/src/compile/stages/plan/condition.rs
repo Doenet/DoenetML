@@ -27,6 +27,9 @@ pub(super) struct Compare {
     pub(super) unordered: bool,
     /// Entries match only where they stand (`matchByExactPositions`).
     pub(super) exact_positions: bool,
+    /// `unorderedCompare="false"` written nearest: ordered, a value
+    /// written `unordered` included (#3710).
+    pub(super) ordered: bool,
     /// The answer, award or when whose `matchByExactPositions` this is,
     /// where it is written on one ([`Planning::warn_exact_unneeded`]).
     pub(super) exact_at: Option<NodeId>,
@@ -56,6 +59,7 @@ impl Default for Compare {
             partial: false,
             unordered: false,
             exact_positions: false,
+            ordered: false,
             exact_at: None,
             allowed_error: 0.0,
             error_is_absolute: false,
@@ -320,7 +324,8 @@ impl<'a> Planning<'a> {
             if row.component_type.list_entry() != Some(crate::components::EntryKind::Text) {
                 return Ok(None);
             }
-            unordered |= row.node != NodeId::NONE
+            unordered |= !compare.ordered
+                && row.node != NodeId::NONE
                 && self.rd.dast.attr_peek(row.node, "unordered").is_some()
                 && self.rd.attr_on(row.node, "unordered");
             lists.push(p);
@@ -473,7 +478,8 @@ impl<'a> Planning<'a> {
                         .static_target(&self.ar, t, *p)
                         .expect("a list read above");
                     let node = self.rd.own_row(rt, x).node;
-                    unordered |= node != NodeId::NONE
+                    unordered |= !compare.ordered
+                        && node != NodeId::NONE
                         && self.rd.dast.attr_peek(node, "unordered").is_some()
                         && self.rd.attr_on(node, "unordered");
                     (1..=counts[k])
@@ -634,7 +640,10 @@ impl<'a> Planning<'a> {
         let resolved = self.rd.resolve_math(&mut self.ar, c.t, c.scope, &mt);
         self.ar.booleans_in_math = was;
         let (toks, _) = resolved?;
-        let (unordered, unordered_by_value) = self.unordered_refs(c.t, &toks);
+        let (unordered, unordered_by_value) = match c.compare.ordered {
+            true => Default::default(),
+            false => self.unordered_refs(c.t, &toks),
+        };
         let kinds = self.ref_kinds(c.t, &toks);
         let mut p = CondParser {
             t: c.t,
@@ -787,7 +796,10 @@ impl<'a> Planning<'a> {
         }
         match self.condition_tokens(t, scope, nodes) {
             Ok((toks, src)) => {
-                let (unordered, unordered_by_value) = self.unordered_refs(t, &toks);
+                let (unordered, unordered_by_value) = match compare.ordered {
+                    true => Default::default(),
+                    false => self.unordered_refs(t, &toks),
+                };
                 let mut c = compare;
                 c.unordered |= !unordered.is_empty() || !unordered_by_value.is_empty();
                 self.warn_exact_unneeded(&c, false);
@@ -1007,6 +1019,10 @@ impl<'a> Planning<'a> {
             partial: on("matchPartial"),
             unordered: on("unorderedCompare"),
             exact_positions: on("matchByExactPositions"),
+            ordered: els
+                .iter()
+                .find(|&&el| self.rd.dast.attr(el, "unorderedCompare").is_some())
+                .is_some_and(|&el| !self.rd.attr_on(el, "unorderedCompare")),
             exact_at: els
                 .iter()
                 .copied()
