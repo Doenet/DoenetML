@@ -41,11 +41,12 @@ pub(super) const HOLD_ATTRS: &[HoldAttr] = &[
     },
     // A located type's location is held (ADR 0022); in this core every
     // value a located type holds is its location, but for its 0/1
-    // settings (ADR 0087).
+    // settings (ADR 0087). A value drawn at an anchor is held there: its
+    // anchor, not its value (`spares`).
     HoldAttr {
         name: "fixLocation",
         inherited: true,
-        holds: ComponentType::located,
+        holds: located_or_anchored,
         prop: Some(1),
     },
     // What a reader works (an input, a button, an answer) refuses the
@@ -76,6 +77,12 @@ fn every_type(_: ComponentType) -> bool {
 /// unless `false` is written on it or a container of it.
 fn generated(component_type: ComponentType, k: usize) -> bool {
     k == 0 && component_type.def().flags.generated
+}
+
+/// Whether `fixLocation` holds a component of `component_type`: a
+/// located type, or one drawn at its anchor.
+fn located_or_anchored(component_type: ComponentType) -> bool {
+    component_type.located() || component_type.anchor_props().is_some()
 }
 
 fn no_type(_: ComponentType) -> bool {
@@ -685,6 +692,7 @@ impl<'a> Planning<'a> {
             // Planned where the container sits, then reached from the
             // element that many templates up, as a reference it wrote is.
             let p = self.ar.push_ref(RefPlan {
+                then: None,
                 hops: 0,
                 steps: vec![Step::Elem(ge)],
                 prop: None,
@@ -801,6 +809,7 @@ impl Planning<'_> {
             }
         };
         let p = self.ar.push_ref(RefPlan {
+            then: None,
             hops: 0,
             steps: vec![Step::Elem(ae)],
             prop: None,
@@ -850,6 +859,20 @@ fn spares(component_type: ComponentType, k: usize) -> Vec<u16> {
         return (0..component_type.prop_defs().len())
             .filter(|pi| !anchor.contains(pi))
             .map(|pi| pi as u16)
+            .collect();
+    }
+    // A value drawn at its anchor that is not located: `fixLocation`
+    // holds where it is drawn alone, its anchor and its position against
+    // it (INHERITANCE-1.2).
+    if k == 1
+        && !component_type.located()
+        && let Some(anchor) = component_type.anchor_props()
+    {
+        let position = component_type.prop_index("positionFromAnchor");
+        return (0..component_type.prop_defs().len())
+            .filter(|&pi| !anchor.contains(&pi) && Some(pi) != position)
+            .map(|pi| pi as u16)
+            .chain([crate::compile::ir::SPARES_PAST_TABLE])
             .collect();
     }
     if k == 0 {

@@ -57,6 +57,9 @@ component! {
         label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
+        // Whether the reader's focus is in it: written by its
+        // `focusChanged`, never saved (`Document::save_state`).
+        focused: by_planner { written_by_action, boolean },
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         // Where it sits in a graph, as a text's (#4153).
         ..anchor
@@ -76,8 +79,9 @@ component! {
     actions {
         updateImmediateValue: update_immediate_value [Edit],
         updateValue: update_value,
+        focusChanged: crate::components::inputs::focus_changed [Edit],
     }
-    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE }
+    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE, FOCUSED }
     children: Value,
     planner: Plan(plan),
 }
@@ -94,9 +98,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 "<textInput> with content other than one reference".into(),
             ));
         }
-        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => {
-            Source::reference(bound(ctx, p)?).into()
-        }
+        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => bound_value(ctx, p)?,
         // Given by its prefill where one is written, so an extend writing
         // its own starts from it, and else shares what it extends holds.
         (ChildValue::Blank, None) => {
@@ -337,6 +339,33 @@ fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<RefId> {
     }
 }
 
+/// The input's value bound by reference `p` ([`bound`]): a number, an
+/// integer or a math named whole is bound by its text, as its `text`
+/// writes it, which an entry is read back into: as a number's content, or
+/// as math in text notation, one that is neither refused (#3613). Any
+/// other aliases what it names.
+fn bound_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Wire> {
+    use crate::components::derived::{MATH_SHOWN, NUMBER_SHOWN, NUMBER_SHOWN_NEVER_BLANK};
+    let q = bound(ctx, p)?;
+    let whole = ctx.ref_prop_name(q).is_none();
+    let (number, names) = match ctx.reference_type(q).ok().flatten() {
+        Some(ComponentType::Number) if whole => (true, NUMBER_SHOWN),
+        Some(ComponentType::Integer) if whole => (true, NUMBER_SHOWN_NEVER_BLANK),
+        Some(ComponentType::Math) if whole => (false, MATH_SHOWN),
+        _ => return Ok(Source::reference(q).into()),
+    };
+    let args = names
+        .iter()
+        .map(|name| ctx.reference_prop(q, name))
+        .collect::<Result<Vec<_>>>()?;
+    let spec = OpSpec::Sym(crate::program::SymKind::MathText {
+        latex: false,
+        number,
+        rounded: false,
+    });
+    Ok(Source::op(spec, args).into())
+}
+
 /// A text input's wiring from its `value`: the edit, the value it was
 /// typed over, and `immediateValue` choosing between them. `empty` is the
 /// string id of "", the edit before any is typed. The implicit input of a
@@ -367,6 +396,7 @@ pub(crate) fn wiring_of(value: Wire, empty: crate::dast::StrId, sizes: Sizes) ->
         // No string id: no edit yet.
         immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        focused: Wire::param(param::FOCUSED, 0.0),
         immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
         numCharacters: count(SplitBy::Character),
         numWords: count(SplitBy::TextWord),

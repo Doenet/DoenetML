@@ -51,7 +51,7 @@ fn an_extended_points_echo_is_its_referents() {
 fn a_graphical_objects_label_and_dimension_read_back() {
     let doc = load(
         r#"<graph><shortDescription>G</shortDescription>
-        <circle name="c"><label>C</label></circle><polygon name="q" vertices="(0,0) (1,0) (0,1)" label="Q"/>
+        <circle name="c"><label>C</label></circle><polygon name="q" vertices="(0,0) (1,0) (0,1)"><label>Q</label></polygon>
         <angle name="a" labelIsName/><equilibriumLine name="e" stable="false"><label>E</label>y=1</equilibriumLine>
         <circle name="d" extend="$c"/><triangle name="t"/></graph>
         <p name="p">$c.label $q.label $a.label $e.label $d.label $e.stable</p>
@@ -242,4 +242,168 @@ fn a_line_ray_circle_or_curve_not_draggable_refuses_a_drag() {
     assert!(refused("r", "endpointX"));
     assert!(refused("c", "cx"));
     assert!(refused("n", "x1"));
+}
+
+/// A line's `text` and `latex` are its equation rounded as its display
+/// settings ask, an extend's own settings over its referent's; a written
+/// equation shows as written until a drag moves it, then as `0 = a x + b
+/// y + c`, its coefficients those of the equation as written (a zero side
+/// oriented to the other).
+#[test]
+fn a_lines_text_and_latex_are_its_equation_rounded() {
+    let mut doc = load(
+        r#"<graph><line name="l" equation="y = 2x+1" /></graph>
+        <line name="e" equation="0=528.2340235234x + 2.235980242343224y+0.0486234234" />
+        <line name="ldg4" displayDigits="4" extend="$e" />
+        <line name="ldc3" displayDecimals="3" extend="$e" />
+        <line name="ldc3dg4" displayDigits="4" displayDecimals="3" extend="$ldc3" />
+        <line name="m" through="(1,2) (3,5)"/>
+        <mathInput name="mi" prefill="y=3x"/><line name="k" equation="$mi" />
+        <p name="tl">$l.text</p><p name="te">$e.text</p><p name="dg4">$ldg4.text</p>
+        <p name="dc3">$ldc3.text</p><p name="both">$ldc3dg4.latex</p><p name="tm">$m.latex</p>
+        <p name="tk">$k.text</p><p name="coeffs">$e.coeff0 $e.coeffvar2</p>"#,
+    )
+    .unwrap();
+    let expect = [
+        ("tl", "y = 2 x + 1"),
+        ("te", "0 = 528.23 x + 2.24 y + 0.0486"),
+        ("dg4", "0 = 528.2 x + 2.236 y + 0.04862"),
+        ("dc3", "0 = 528.234 x + 2.236 y + 0.049"),
+        ("both", "0 = 528.234 x + 2.236 y + 0.04862"),
+        ("tm", "0 = -3 x + 2 y - 1"),
+        ("tk", "y = 3 x"),
+        ("coeffs", "0.0486 2.24"),
+    ];
+    for (p, want) in expect {
+        assert_eq!(text(&doc, p), want, "{p}");
+    }
+    move_points(
+        &mut doc,
+        "l",
+        &[("x1", "y1"), ("x2", "y2")],
+        &[(1.0, 5.0), (2.0, 9.0)],
+    );
+    assert_eq!(text(&doc, "tl"), "0 = 4 x - y + 1");
+    type_into(&mut doc, "mi", "y=-x+4");
+    assert_eq!(text(&doc, "tk"), "y = -x + 4");
+}
+
+/// A value drawn at its anchor (a text, an `<m>`, a text input, a
+/// boolean input): its `positionFromAnchor` from an input follows it in
+/// the graph; its `draggable` from an input, or its own a bound input
+/// sets, decides whether a drag moves it; and `fixLocation` holds its
+/// anchor, not its value (INTERACTION-1.1, INHERITANCE-1.2).
+#[test]
+fn an_anchored_values_position_and_draggable_follow_inputs() {
+    use cells_core::api::FlatDastElement;
+    use cells_core::view::{DisplayFlags, View};
+    const SOURCE: &str = r#"<graph decorative>
+             <text name="t" anchor="(1,3)" positionFromAnchor="$pos" draggable="$d" fixLocation="$fl">t</text>
+             <text name="u">u</text>
+             <textInput name="ti" anchor="(1,2)" positionFromAnchor="$pos"><label>A</label></textInput>
+             <booleanInput name="bi" anchor="(1,2)" positionFromAnchor="$pos"><label>B</label></booleanInput>
+             <m name="m" anchor="(1,2)" positionFromAnchor="$pos">x</m>
+           </graph>
+           <textInput name="pos" prefill="top"><label>P</label></textInput>
+           <booleanInput name="d" prefill="true"><label>D</label></booleanInput>
+           <booleanInput name="fl"><label>F</label></booleanInput>
+           <booleanInput name="bd" bindValueTo="$u.draggable"><label>U</label></booleanInput>
+           <p name="p">$t.draggable $u.draggable</p>"#;
+    let mut doc = load(SOURCE).unwrap();
+    let rendered = |doc: &cells_core::Document, name: &str, prop: &str| {
+        let mut view = View::new(doc, DisplayFlags::default(), Default::default());
+        let root = view.flat_dast(doc);
+        let c = doc.resolve_path(name).unwrap();
+        match view.id_of(c).and_then(|id| root.elements.get(&id)) {
+            Some(FlatDastElement::Element { data, .. }) => data.props.get(prop).cloned(),
+            _ => None,
+        }
+    };
+    for n in ["t", "ti", "bi", "m"] {
+        assert_eq!(
+            rendered(&doc, n, "positionFromAnchor"),
+            Some("top".into()),
+            "{n}"
+        );
+    }
+    let id = doc.intern("lowerLeft");
+    set(&mut doc, "pos", "value", id);
+    for n in ["t", "ti", "bi", "m"] {
+        assert_eq!(
+            rendered(&doc, n, "positionFromAnchor"),
+            Some("lowerleft".into()),
+            "{n}"
+        );
+    }
+    let movable = |doc: &cells_core::Document, n: &str| doc.movable(doc.resolve_path(n).unwrap());
+    assert_eq!(text(&doc, "p"), "true true");
+    assert!(movable(&doc, "t") && movable(&doc, "u"));
+    set(&mut doc, "bd", "value", 0.0);
+    set(&mut doc, "d", "value", 0.0);
+    assert_eq!(text(&doc, "p"), "false false");
+    assert!(!movable(&doc, "t") && !movable(&doc, "u"));
+    assert_eq!(rendered(&doc, "u", "draggable"), Some(false.into()));
+    set(&mut doc, "d", "value", 1.0);
+    set(&mut doc, "fl", "value", 1.0);
+    let moved = set(&mut doc, "t", "anchorX", 7.0);
+    assert!(!moved.dropped.is_empty());
+    assert_eq!(doc.value("t", "anchorX"), Some(1.0));
+    set(&mut doc, "fl", "value", 0.0);
+    set(&mut doc, "t", "anchorX", 7.0);
+    assert_eq!(doc.value("t", "anchorX"), Some(7.0));
+    // What a bound input set is saved, and restored.
+    let saved = doc.save_state();
+    let mut again = load(SOURCE).unwrap();
+    again.restore_state(&saved).unwrap();
+    assert_eq!(text(&again, "p"), "true false");
+    assert!(!movable(&again, "u"));
+}
+
+/// `fixLocation` holds where a text is drawn: its anchor and its position
+/// against it, a request through a bound input refused while it holds
+/// (INHERITANCE-1.2).
+#[test]
+fn fix_location_holds_a_texts_position_from_its_anchor() {
+    let mut doc = load(
+        r#"<graph decorative><text name="u" anchor="(5,5)" positionFromAnchor="left" fixLocation="$fl">u</text></graph>
+           <booleanInput name="fl" prefill="true"><label>F</label></booleanInput>
+           <textInput name="bpos" bindValueTo="$u.positionFromAnchor"><label>P</label></textInput>
+           <p name="p">$u.positionFromAnchor</p>"#,
+    )
+    .unwrap();
+    let right = doc.intern("right");
+    set(&mut doc, "bpos", "value", right);
+    assert_eq!(text(&doc, "p"), "left");
+    set(&mut doc, "fl", "value", 0.0);
+    set(&mut doc, "bpos", "value", right);
+    assert_eq!(text(&doc, "p"), "right");
+}
+
+/// A point held by `fixLocation` holds where its `<label>` is drawn, not
+/// what it says: an input bound to the label still changes it
+/// (INHERITANCE-2.1).
+#[test]
+fn a_held_points_label_takes_a_change() {
+    let mut doc = load(
+        r#"<graph decorative><point name="P" fixLocation><label>A</label>(1,2)</point></graph><textInput name="ti">$P.label</textInput>"#,
+    )
+    .unwrap();
+    let id = doc.intern("B");
+    set(&mut doc, "ti", "value", id);
+    assert_eq!(text(&doc, "ti"), "B");
+}
+
+/// A value drawn at its anchor whose `draggable` a bound input sets
+/// refuses a drag while it is false (ADR 0120).
+#[test]
+fn an_anchored_values_draggable_from_an_input_refuses_a_drag() {
+    let mut doc = load(
+        r#"<graph decorative><m name="m" anchor="(1,2)">x</m></graph><booleanInput name="bmd" bindValueTo="$m.draggable"><label>a</label></booleanInput>"#,
+    )
+    .unwrap();
+    let c = doc.resolve_path("m").unwrap();
+    assert!(!doc.is_drag_refused(c, "anchor", false, true));
+    set(&mut doc, "bmd", "value", 0.0);
+    assert!(doc.is_drag_refused(c, "anchor", false, true));
+    assert!(!doc.movable(c));
 }

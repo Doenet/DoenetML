@@ -15,7 +15,9 @@ here:
   reference in a supplied value resolves where the copy is written, a boolean written with no value
   is true, a boolean or a number written empty is read as not written, with a warning, and each copy
   makes its own random choices where `copyWithState` keeps the source's (PLACEMENT-1.3);
-- a module attribute that names itself is an error (NAMES-1.5).
+- a module attribute that names itself is an error (NAMES-1.5);
+- a `<group>` made from a module, by `extend`, `copy` or `copyWithState`, is an error at load: write
+  `<module extend="$m"/>`, or `<group>$m</group>` (REFERENCES-2.2).
 
 ## Attributes
 
@@ -284,13 +286,6 @@ steps:
     - do: submit
       name: m2.ans
       expect: { shows: "[graph] [answer] (3, 4) 1 7 -5 [graph] [answer] (7, -5) 1" }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "referencesAreResponses selects no response: nothing is submitted"
-        fails:
-            - "after step 2 (submit): shows"
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case

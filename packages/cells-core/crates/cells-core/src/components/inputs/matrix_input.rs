@@ -44,7 +44,12 @@ component! {
         valueChanged: by_planner { interactive, boolean },
         // Attributes read back as the current core shows them (ADR 0124).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
+        // Its label as text (INHERITANCE-1.9; `plan_label`).
+        label: display { text },
         labelIsName: echo("false"),
+        // Whether the reader's focus is in it: written by its
+        // `focusChanged`, never saved (`Document::save_state`).
+        focused: by_planner { written_by_action, boolean },
         showSizeControls: echo("true"),
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
@@ -56,6 +61,13 @@ component! {
         displaySmallAsZero: display,
         padZeros: display,
         avoidScientificNotation: display,
+        // Its value as text, its numbers shown as its display settings
+        // say, as a math input's (`text`).
+        text: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
+            [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation]
+        ) { text, derived },
     }
     combined_props {
         matrixSize: [numRows, numColumns],
@@ -73,8 +85,17 @@ component! {
         prefill: Content,
         defaultEntry: Content,
         format: Text,
+        // A `U` standing apart in what is typed into a box read as a
+        // union, as a math input reads it (`Document::parse_math_latex_for`).
+        unionFromU: Bool(false),
+        // How its boxes, its prefill and its default entry read math
+        // (`boxes_reading`).
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
     }
-    params { VALUE_CHANGED }
+    actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
+    params { VALUE_CHANGED, FOCUSED }
     children: None,
     planner: Plan(plan),
 }
@@ -113,7 +134,12 @@ pub(crate) mod bound {
             valueChanged: by_planner { interactive, boolean },
             // Attributes read back as the current core shows them (ADR 0124).
             labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
+            // Its label as text (INHERITANCE-1.9; `plan_label`).
+            label: display { text },
             labelIsName: echo("false"),
+            // Whether the reader's focus is in it: written by its
+            // `focusChanged`, never saved (`Document::save_state`).
+            focused: by_planner { written_by_action, boolean },
             showSizeControls: echo("true"),
             format: echo_choice(&["text", "latex"]),
             splitSymbols: echo("true"),
@@ -137,8 +163,14 @@ pub(crate) mod bound {
             prefill: Written,
             defaultEntry: Written,
             format: Written,
+            // As the matrix input's (`Document::parse_math_latex_for`).
+            unionFromU: Written,
+            splitSymbols: Written,
+            functionSymbols: Written,
+            parseScientificNotation: Written,
         }
-        params { VALUE_CHANGED, MEMORY }
+        actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
+        params { VALUE_CHANGED, MEMORY, FOCUSED }
         children: None,
         planner: Plan(plan),
     }
@@ -169,6 +201,7 @@ pub(crate) mod bound {
         };
         wiring.set_planned(Planned {
             valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+            focused: Wire::param(param::FOCUSED, 0.0),
             value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]),
             expr: Source::aggregate(super::grid(at.numRows, at.numColumns)).into(),
             numRows: size(false),
@@ -254,14 +287,16 @@ fn grid(rows: Port, cols: Port) -> Aggregate {
 /// boxes' expressions.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let latex = attrs
-        .format
-        .as_deref()
-        .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"));
+    let opts = super::boxes_reading(
+        attrs.format.as_deref(),
+        attrs.splitSymbols,
+        attrs.functionSymbols.as_deref(),
+        attrs.parseScientificNotation,
+    );
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let prefill = given_math(attrs.prefill.as_ref(), latex, "prefill")?;
-    let default_entry = given_math(attrs.defaultEntry.as_ref(), latex, "defaultEntry")?;
+    let prefill = given_math(attrs.prefill.as_ref(), &opts, "prefill")?;
+    let default_entry = given_math(attrs.defaultEntry.as_ref(), &opts, "defaultEntry")?;
     // The size the author gave, else the prefill's, the student's to
     // change; one that is no whole number counts none.
     let prefill_size = prefill.as_ref().map_or((1, 1), |tree| {
@@ -280,6 +315,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let num_columns = size(attrs.numColumns, attr::numColumns, prefill_size.1);
     wiring.set_planned(Planned {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        focused: Wire::param(param::FOCUSED, 0.0),
         value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]),
         expr: Source::aggregate(grid(at.numRows, at.numColumns)).into(),
         numRows: num_rows,
@@ -290,11 +326,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-/// A prefill or default entry: literal math text, or LaTeX with
-/// `format="latex"`, as a constant expression; none when not given.
+/// A prefill or default entry: literal math, read as `opts` say
+/// (`boxes_reading`), as a constant expression; none when not given.
 fn given_math(
     v: Option<&ValueChildren>,
-    latex: bool,
+    opts: &crate::sym::ParseOpts,
     name: &str,
 ) -> Result<Option<crate::sym::Tree<RefId>>> {
     let text = match v.map(|v| &v.value) {
@@ -306,19 +342,15 @@ fn given_math(
             )));
         }
     };
-    // Build-time only, so a throwaway engine parses it.
-    let mut engine = crate::sym::Engine::new();
-    let bad = |reason| Error::BadMath {
-        text: text.clone(),
-        reason,
-    };
     if text.is_empty() {
         return Ok(None);
     }
-    if latex {
-        return engine.parse_latex_tree(&text).map(Some).map_err(bad);
-    }
-    engine.parse_given(&text).map(Some).map_err(bad)
+    super::literal_math(&text, opts)
+        .map(Some)
+        .map_err(|reason| Error::BadMath {
+            text: text.clone(),
+            reason,
+        })
 }
 
 /// A row of an unbound grid: its count of columns, and what its boxes

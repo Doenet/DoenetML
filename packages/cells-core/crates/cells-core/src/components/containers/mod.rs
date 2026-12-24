@@ -40,6 +40,7 @@ pub(crate) mod markup;
 pub(crate) mod media;
 pub(crate) mod reference;
 pub mod section;
+pub(crate) mod side_by_side;
 pub(crate) mod spreadsheet;
 pub(crate) mod title;
 pub(crate) mod video;
@@ -83,10 +84,6 @@ mod numbered_equation_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "numbered_display_math.spec.rs"]
 mod numbered_display_math_spec;
-
-#[cfg(all(test, feature = "testing"))]
-#[path = "side_by_side.spec.rs"]
-mod side_by_side_spec;
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "stack.spec.rs"]
@@ -238,7 +235,9 @@ pub mod document {
 }
 
 pub(crate) mod short_description {
+    use crate::compile::api::*;
     use crate::components::define::*;
+    use crate::error::Result;
 
     component! {
         /// `<shortDescription>`: the accessible description of its parent
@@ -246,15 +245,34 @@ pub(crate) mod short_description {
         /// reference reads, as a label's is (ADR 0075):
         /// `$g.shortDescription` is that text.
         tags: ["shortDescription"],
-        flags: [container, copyable],
+        flags: [container, copyable, read_by_view],
         renders: Never,
         reads_as: Text,
         structure: Transparent,
         default_prop: value,
         props {
-            value: by_planner { text },
+            // What its parent's accessible name is, which the view reads.
+            value: by_planner { text, rendered },
         }
-        planner: Plan(crate::components::containers::label::plan),
+        planner: Plan(plan),
+    }
+
+    /// Its value: one literal text a given value, as a label's; else its
+    /// children as text, as the current core writes them (CORE-REQUESTS row
+    /// 181): an `<m>`, a referenced math and a referenced function as their
+    /// text (`x²`), a blank as one; else as they show.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        if ctx.sole_literal_text().is_some() {
+            return crate::components::containers::label::plan(ctx);
+        }
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let value = match ctx.children_as_text(&mut wiring, false)? {
+            Some(source) => Some(source),
+            None => ctx.children_shown(&mut wiring)?,
+        };
+        let value = value.map_or_else(Wire::absent, Wire::from);
+        wiring.set_planned(Planned { value });
+        Ok(wiring)
     }
 }
 
@@ -271,6 +289,63 @@ pub(crate) mod error {
     }
 }
 
+/// `<hint>`: a container the reader opens; `open` is its own state (0 or
+/// 1), and `title` its title.
+pub(crate) mod hint {
+    use super::*;
+    use crate::compile::api::*;
+    use crate::components::ComponentType;
+
+    component! {
+        /// `<hint>`: a container the reader opens; `open` is its own state
+        /// (0 or 1).
+        tags: ["hint"],
+        flags: [container, navigation],
+        props {
+            // Its own state, from `open` as written, else closed.
+            open: by_planner { interactive, rendered },
+            // Its title as its heading shows it: its `<title>`'s text,
+            // else the host's word for a hint ("Hint"), as the current
+            // core's (#4116); made only where read (ADR 0127).
+            title: by_planner { text, derived },
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
+        }
+        // The current core's names for opening and closing it, which a
+        // `<callAction>` may name (#4367).
+        attributes { open: Value }
+        actions { revealHint: super::reveal_hint, closeHint: super::close_hint }
+        planner: Plan(plan),
+    }
+
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = |ctx: &mut PlanCtx<'_, '_>, s: &str| -> Wire {
+            Source::Leaf(Leaf::GivenText(Some(ctx.intern(s)))).into()
+        };
+        let title = if !ctx.reads_prop("title") {
+            Wire::absent()
+        } else {
+            match ctx.kept_child_text(ComponentType::Title) {
+                Some(Some(child)) => text(ctx, &child),
+                Some(None) => match ctx.kept_child(ComponentType::Title) {
+                    Some(title) => Wire::from(title.port(super::title::VALUE)),
+                    None => Wire::absent(),
+                },
+                None => {
+                    let word = ctx.host_word("hint-title").unwrap_or_else(|| "Hint".into());
+                    text(ctx, &word)
+                }
+            }
+        };
+        let attrs = Attrs::of(ctx.record());
+        let open =
+            Wire::attr(attr::open, attrs.open).unwrap_or_else(|| Wire::given_by(attr::open, 0.0));
+        wiring.set_planned(Planned { open, title });
+        Ok(wiring)
+    }
+}
+
 /// `revealHint`: opens a `<hint>`.
 fn reveal_hint(view: &crate::ActionView<'_>, _args: &[f64]) -> Vec<crate::Request> {
     vec![view.request(hint::Props::AT.open, 1.0)]
@@ -282,19 +357,6 @@ fn close_hint(view: &crate::ActionView<'_>, _args: &[f64]) -> Vec<crate::Request
 }
 
 containers! {
-    /// `<hint>`: a container the reader opens; `open` is its own state (0
-    /// or 1).
-    hint: ["hint"] with [navigation] {
-        props {
-            open: attr(0.0) { interactive, rendered },
-            // Shown or not, a display setting (ADR 0071, #2982).
-            hide: display,
-        }
-        // The current core's names for opening and closing it, which a
-        // `<callAction>` may name (#4367).
-        actions { revealHint: super::reveal_hint, closeHint: super::close_hint }
-    };
-
     /// `<option>` outside a `<select>`: an unrendered container, what an
     /// `<option copy>` in a select copies (COPIES-1.1, #3900).
     loose_option: ["option"] {
@@ -372,6 +434,8 @@ pub mod sticky_group {
             maskLabel: echo("false"),
             angleThreshold: echo("0.09425"),
         }
+        // A box behind its members' labels, which the renderer draws.
+        presentation { maskLabel }
         planner: Props,
     }
 }
@@ -393,6 +457,8 @@ pub(crate) mod inline_math {
         tags: ["m"],
         flags: [container],
         encloses: Notation,
+        // Read where a value is, it is its math (#4267).
+        default_prop: math,
         props {
             latex: by_planner { text, derived },
             text: by_planner { text, derived },
@@ -427,9 +493,15 @@ pub(crate) mod display_math {
         tags: ["md", "me"],
         flags: [container],
         encloses: Notation,
+        // Read where a value is, it is its text (#4267); written where
+        // math is read (an answer's content), its math (#3666).
+        default_prop: text,
         props {
             latex: by_planner { text, derived },
             text: by_planner { text, derived },
+            // Its LaTeX read as math, as the current core's `<me>` has
+            // it: what a math reads of it (#3666).
+            math: by_planner,
             // Planned as a display setting is (ADR 0071).
             hide: display,
             ..anchor
@@ -440,7 +512,8 @@ pub(crate) mod display_math {
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
         let (latex, text) = super::notation::latex_and_text(ctx, &mut wiring, Some(false))?;
-        wiring.set_planned(Planned { latex, text });
+        let math = super::notation::math_of_latex(ctx, &mut wiring)?;
+        wiring.set_planned(Planned { latex, text, math });
         Ok(wiring)
     }
 }
@@ -452,14 +525,6 @@ pub(crate) mod notation;
 pub(crate) use equation::{math_row, numbered_display_math, numbered_equation};
 
 containers! {
-    /// `<sideBySide>`: its children in columns, `widths` wide, between
-    /// `margins`, aligned by `valigns`: presentation the renderer resolves
-    /// from the attributes as written (ADR 0089), with an `<sbsGroup>`'s.
-    side_by_side: ["sideBySide"] {
-        list_item: Panels,
-        presentation { width, widths, margins, valign, valigns }
-    };
-
     /// `<stack>`: its children one above the other.
     stack: ["stack"];
 
@@ -467,11 +532,18 @@ containers! {
     /// graph's curves appear.
     legend: ["legend"] {
         renders: InGraph,
+        // Its label as the current core's graphical components find
+        // one (INHERITANCE-1.9, `plan_label`): its last `<label>`, else
+        // its name with `labelIsName`, else empty; planned only where
+        // read (ADR 0127), as its labels are its entries.
+        props {
+            label: display { text, derived },
+        }
         // Where it sits, a box behind it, and a rectangle swatch for a
         // closed shape, as the current core's `Legend.js` (CORE-REQUESTS
         // row 21): the renderer reads the first two, the view the third.
         // A reference reads each as its echo (`derived.rs`).
-        presentation { position, boxed, displayClosedSwatches }
+        presentation { position, boxed, displayClosedSwatches, maskLabel }
         // A `<label>` per curve: of what describes it, only its title and
         // short description are read once (REFERENCES-1.7).
         read_once { Title, ShortDescription, Caption }
@@ -505,7 +577,9 @@ containers! {
     /// `<annotations>`: a graph's annotations for screen readers, each an
     /// `<annotation>`; nothing is drawn (ADR 0119).
     annotations: ["annotations"] {
-        renders: Never,
+        // Placed in a graph, not drawn: its annotations are read by the
+        // graph's `annotations` (CORE-REQUESTS row 188).
+        renders: InGraph,
     };
 
     /// `<cellBlock>` of a spreadsheet: its cells, rows and blocks, placed

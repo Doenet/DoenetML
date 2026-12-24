@@ -11,7 +11,7 @@ use crate::program::ValueType;
 use super::elements::{Contract, Props, atom_prop_name};
 use super::graph::{insert_text_style, math_number};
 use super::read::{BLANK, Reader, children_of_type, prop_cell};
-use super::values::{embedded_input, format_number_decimals, group_digits, number_latex};
+use super::values::{embedded_input, format_number_decimals, number_latex};
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
     entries
@@ -35,7 +35,13 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
         return BLANK.into();
     }
     let value = r.num(c, "value");
-    r.display(c).number_text(value)
+    let display = r.display(c);
+    match r.doc.number_shown_math(c, value) {
+        // A coordinate that is no number, `$P.x` of `(a, 2)`, which the
+        // current core holds as math (#3441).
+        Some(h) => r.doc.math.engine.display_text(h, &display),
+        None => display.number_text(value),
+    }
 }
 
 /// A boolean prop as a boolean element's value: the blank when it is
@@ -61,7 +67,12 @@ fn expr_or_number_latex(r: &mut Reader<'_>, c: CompIdx, expr: &str, prop: &str) 
     if r.missing(c, prop) {
         return BLANK.into();
     }
-    number_latex(r.num(c, prop))
+    let v = r.num(c, prop);
+    if v.is_finite() {
+        number_latex(v)
+    } else {
+        r.number_shown_latex(v, &crate::sym::Display::default())
+    }
 }
 
 /// The text of a `<latex>`: its text as written and the LaTeX of the
@@ -431,7 +442,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         (
             "intComma",
             with(|r, c| {
-                let mut out = props([("text", group_digits(&r.num_text(c, "value")).into())]);
+                let mut out = props([("text", r.text(c, "value").into())]);
                 insert_text_style(r, c, &mut out);
                 out
             }),

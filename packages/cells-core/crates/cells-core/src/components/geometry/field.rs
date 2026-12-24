@@ -11,7 +11,7 @@
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::values::curve::{
-    self as function, formula_binds, n_variables, plan_domain, written_variables,
+    self as function, domain_of, formula_binds, n_variables, plan_domains, written_variables,
 };
 use crate::components::{ComponentType, Role};
 use crate::error::{Error, Result};
@@ -58,6 +58,16 @@ component! {
         domainMax: by_planner { rendered },
         domainMinClosed: by_planner { rendered },
         domainMaxClosed: by_planner { rendered },
+        // Its function's domain, an interval per input, for one of two
+        // inputs, which narrows the lattice as the current core's does
+        // (CORE-REQUESTS row 194); none for one input, whose domain is
+        // the four props above.
+        domain: by_planner { rendered },
+        // What its function is, for the renderer's `functionType`: 0 a
+        // formula, 1 interpolated (through points, maxima, minima or
+        // extrema), 2 piecewise, none of which but a formula a field
+        // evaluates (CORE-REQUESTS row 194). The core's own.
+        functionKind: by_planner { private, rendered },
         dx: by_planner { rendered },
         dy: by_planner { rendered },
         xoffset: by_planner { rendered },
@@ -93,8 +103,13 @@ component! {
 const WRONG_OUTPUTS: &str = "cells-field-outputs";
 
 /// The props of a field's function: whether it has one, its expression,
-/// its variables, its inputs and outputs, and its domain.
-type FieldFunction = ([Wire; 5], [Wire; 4]);
+/// its variables, its inputs and outputs, its first input's domain, and
+/// its domain of every input, and its kind (`functionKind`).
+type FieldFunction = ([Wire; 5], [Wire; 4], Wire, Wire);
+
+/// `functionKind`'s codes.
+const INTERPOLATED: f64 = 1.0;
+const PIECEWISE: f64 = 2.0;
 
 /// Its function, from its `<function>` member; its lattice from its
 /// attributes.
@@ -125,7 +140,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
             ty.tag()
         )));
     }
-    let ([have, expr, variables, inputs, outputs], [d0, d1, d2, d3]) =
+    let ([have, expr, variables, inputs, outputs], [d0, d1, d2, d3], domain, kind) =
         match attrs.functions.as_slice() {
             [] => no_function(),
             [member] => plan_function(ctx, &mut wiring, field, ty, member)?,
@@ -136,6 +151,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
                 )));
             }
         };
+    prefigure_warnings(ctx, attrs.functions.as_slice(), attrs.markLength.is_some());
     wiring.set_planned(Planned {
         haveFunction: have,
         expr,
@@ -146,6 +162,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
         domainMax: d1,
         domainMinClosed: d2,
         domainMaxClosed: d3,
+        domain,
+        functionKind: kind,
         dx: number(attrs.dx, attr::dx, 1.0),
         dy: number(attrs.dy, attr::dy, 1.0),
         xoffset: number(attrs.xoffset, attr::xoffset, 0.0),
@@ -168,6 +186,8 @@ fn no_function() -> FieldFunction {
             Wire::absent(),
         ],
         function::whole_line(),
+        Wire::absent(),
+        Wire::constant(0.0),
     )
 }
 
@@ -184,6 +204,28 @@ fn plan_function(
 ) -> Result<FieldFunction> {
     let f = function::Attrs::of(&member.record);
     let nodes = f.children.clone().unwrap_or_default();
+    // A piecewise function written in it (`<slopeField><piecewiseFunction>`,
+    // which the parser's sugar wraps): a function of one input and one
+    // output, which a field does not evaluate, as a piecewise function it
+    // names (`functionKind`).
+    if ctx.lone_element(&nodes).as_deref() == Some("piecewiseFunction") {
+        if field.outputs != 1 {
+            warn_one_output(ctx, field, ty);
+            return Ok(no_function());
+        }
+        return Ok((
+            [
+                Wire::constant(1.0),
+                Wire::absent(),
+                Wire::absent(),
+                Wire::constant(1.0),
+                Wire::constant(1.0),
+            ],
+            function::whole_line(),
+            Wire::absent(),
+            Wire::constant(PIECEWISE),
+        ));
+    }
     let (toks, _) = ctx.math_tokens(&nodes)?;
     if let [Token::Cell(p)] = toks[..]
         && let Some(named) = ctx.reference_type(p)?.filter(|t| names_function(*t))
@@ -205,6 +247,7 @@ fn plan_function(
             prop("domainMinClosed")?,
             prop("domainMaxClosed")?,
         ];
+        let all = prop("domain")?;
         // It has a function when the one named gives the outputs it needs
         // (a piecewise function, one).
         let have = if has_prop(named, "numOutputs") {
@@ -214,9 +257,40 @@ fn plan_function(
         } else {
             Wire::constant(f64::from(field.outputs == 1))
         };
-        return Ok(([have, expr, variables, inputs, outputs], domain));
+        let kind = super::region_between_curves::function_kind(ctx, wiring, p)?;
+        return Ok(([have, expr, variables, inputs, outputs], domain, all, kind));
     }
-    let m = tuple_entries(&toks).map_or(1, |entries| entries.len().max(1));
+    // Given by points it passes through, maxima, minima or extrema: an
+    // interpolated function of one input and one output, which a field
+    // does not evaluate (its renderer draws no mark, as the current
+    // core's PreFigure conversion draws none), a slope field's function
+    // all the same.
+    if f.through.is_some() || f.minima.is_some() || f.maxima.is_some() || f.extrema.is_some() {
+        if field.outputs != 1 {
+            warn_one_output(ctx, field, ty);
+            return Ok(no_function());
+        }
+        return Ok((
+            [
+                Wire::constant(1.0),
+                Wire::absent(),
+                Wire::absent(),
+                Wire::constant(1.0),
+                Wire::constant(1.0),
+            ],
+            function::whole_line(),
+            Wire::absent(),
+            Wire::constant(INTERPOLATED),
+        ));
+    }
+    // Its outputs: its `numOutputs` where written, as a function's, else
+    // its formula's entries (`numOutputs="1"` over `(x, y)` its first).
+    let written_outputs = f.numOutputs.clone()?;
+    let m = if written_outputs >= 1.0 {
+        written_outputs.round() as usize
+    } else {
+        tuple_entries(&toks).map_or(1, |entries| entries.len().max(1))
+    };
     if toks.is_empty() || m != field.outputs {
         if !toks.is_empty() {
             let needs = if field.outputs == 1 {
@@ -256,11 +330,26 @@ fn plan_function(
     } else {
         ctx.operator_expr(&ids, |texts| format!("({})", texts.join(", ")))
     };
-    let domain = if n == 1 {
-        plan_domain(ctx, wiring, f.domain.as_deref())?.0
+    // Each input's domain; the first the four props, the rest hidden.
+    let (mut domains, _) = plan_domains(ctx, wiring, f.domain.as_deref(), n)?;
+    let all = if n > 1 {
+        let at = Props::PORTS;
+        let mut ports = vec![
+            at.domainMin,
+            at.domainMax,
+            at.domainMinClosed,
+            at.domainMaxClosed,
+        ];
+        for d in &domains[1..] {
+            for w in d.clone() {
+                ports.push(wiring.hidden_wire(w));
+            }
+        }
+        domain_of(ports)
     } else {
-        function::whole_line()
+        Wire::absent()
     };
+    let domain = domains.swap_remove(0);
     Ok((
         [
             Wire::constant(1.0),
@@ -270,7 +359,23 @@ fn plan_function(
             Wire::constant(m as f64),
         ],
         domain,
+        all,
+        Wire::constant(0.0),
     ))
+}
+
+/// A vector field given a function of one output (an interpolated or a
+/// piecewise one): the warning a formula of one output gets.
+fn warn_one_output(ctx: &mut PlanCtx<'_, '_>, field: Field, ty: ComponentType) {
+    ctx.warn(
+        WRONG_OUTPUTS,
+        &format!(
+            "`<{}>` needs a function with two outputs, but the one given has 1 output. \
+             `<{}>` is the component for that function.",
+            ty.tag(),
+            field.other
+        ),
+    );
 }
 
 /// Whether `ty` has a prop `name`.
@@ -289,3 +394,68 @@ fn names_function(ty: ComponentType) -> bool {
 #[cfg(all(test, feature = "testing"))]
 #[path = "field.spec.rs"]
 mod spec;
+
+/// What PreFigure would warn of in a field it draws, in a graph written
+/// `renderer="prefigure"` (CORE-REQUESTS row 187), decided from what is
+/// written: a function given by points or in pieces, which it can't
+/// evaluate (`doenet-w0171`), and else a slope field's literal
+/// `markLength` but the default, which it sizes itself (`doenet-w0173`),
+/// a warning at the field.
+fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>, functions: &[Member], mark_length: bool) {
+    let drawn = ctx
+        .enclosing_attr(|t| t.tag() == "graph", "renderer")
+        .flatten()
+        .is_some_and(|r| r.trim().eq_ignore_ascii_case("prefigure"));
+    if !drawn
+        || ctx
+            .written_attr_text("hide")
+            .is_some_and(|h| matches!(h.trim().to_ascii_lowercase().as_str(), "" | "true"))
+    {
+        return;
+    }
+    let ty = ctx.component_type();
+    let subject = match ctx.written_attr_text("name") {
+        Some(n) => format!("<{}> ({})", ty.tag(), n.trim()),
+        None => format!("<{}>", ty.tag()),
+    };
+    let kind = functions.first().and_then(|member| {
+        let f = function::Attrs::of(&member.record);
+        if f.through.is_some() || f.minima.is_some() || f.maxima.is_some() || f.extrema.is_some() {
+            return Some("interpolated");
+        }
+        let nodes = f.children.clone().unwrap_or_default();
+        let (toks, _) = ctx.math_tokens(&nodes).ok()?;
+        match toks[..] {
+            [Token::Cell(p)] => ctx
+                .reference_type(p)
+                .ok()
+                .flatten()
+                .filter(|t| t.plays(crate::components::Role::PiecewiseFunction))
+                .map(|_| "piecewise"),
+            _ => None,
+        }
+    });
+    if let Some(kind) = kind {
+        ctx.warn_with(
+            "doenet-w0171",
+            &format!(
+                "{subject}: PreFigure can draw a field only from a function given by a formula, not one of type '{kind}'; descendant skipped."
+            ),
+            &[("subject", subject.clone()), ("definitionType", kind.to_string())],
+        );
+    } else if ty.tag() == "slopeField"
+        && mark_length
+        && ctx
+            .written_attr_text("markLength")
+            .and_then(|t| t.trim().parse::<f64>().ok())
+            .is_some_and(|v| v != 20.0)
+    {
+        ctx.warn_with(
+            "doenet-w0173",
+            &format!(
+                "{subject}: PreFigure sizes each slope mark from the lattice spacing, so `markLength` is ignored."
+            ),
+            &[("subject", subject)],
+        );
+    }
+}

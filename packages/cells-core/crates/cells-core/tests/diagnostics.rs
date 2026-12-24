@@ -131,7 +131,7 @@ fn a_repeat_body_at_count_zero_is_still_diagnosed() {
 /// `diagnose` reports the same one.
 #[test]
 fn an_attribute_nothing_reads_is_an_error_and_the_tag_is_made_without_it() {
-    let src = r#"<point name="p" x="1" hideOffGraphIndicator="false"/><number name="n">3</number>"#;
+    let src = r#"<point name="p" x="1" bogus="false"/><number name="n">3</number>"#;
     let doc = load(src).unwrap();
     assert_eq!(doc.value("n", "value"), Some(3.0));
     let p = doc.resolve_path("p").unwrap();
@@ -145,7 +145,7 @@ fn an_attribute_nothing_reads_is_an_error_and_the_tag_is_made_without_it() {
     assert_eq!(errs.len(), 1, "{:?}", doc.diagnostics());
     assert_eq!(errs[0].code, "cells-unsupported-attribute");
     assert!(
-        errs[0].message.contains("'hideOffGraphIndicator'") && errs[0].message.contains("<point>"),
+        errs[0].message.contains("'bogus'") && errs[0].message.contains("<point>"),
         "{}",
         errs[0].message
     );
@@ -494,15 +494,15 @@ fn a_failure_under_a_cloned_subtree_compiles_once() {
             1,
             "size",
         ),
-        // Fails while outlining, as a container copy of a select (an
-        // extend that names nothing no longer fails, ADR 0073; a repeat, a
-        // conditional and a collect are made again, ADR 0128); the unread
-        // attribute is boxed in place, and takes no plan of its own (ADR
-        // 0030).
+        // An extend of what holds a select of a point: it once failed as
+        // making the select anew, and now links the select to its
+        // original's (#3868), so the cloned subtree holds no failure of its
+        // own. The unread attribute is boxed in place and takes no plan of
+        // its own (ADR 0030): still one plan.
         (
             r#"<graph name="R"><point name="q"/><select><option><point/></option></select></graph><graph name="C" extend="$X"/><graph name="A" extend="$R"><graph name="X"><point name="p" x="1"/></graph></graph><number name="n" bogus="1">2</number><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
             1,
-            "cannot copy",
+            "attribute 'bogus'",
         ),
     ] {
         let dast = cells_core::dast::load(dast_json(src).as_bytes()).unwrap();
@@ -880,4 +880,157 @@ fn a_style_0_the_doenetml_decides_through_a_reference_is_a_warning() {
         ))
         .is_empty()
     );
+}
+
+/// A size that can't be read is an error at the attribute, read as not
+/// written: the input is drawn at its default, with no error box (#2995).
+#[test]
+fn a_size_that_cant_be_read_is_an_error_with_no_box() {
+    let doc = load(
+        r#"<p><mathInput minWidth="abc"><label>a</label></mathInput><textInput width="-20px"><label>t</label></textInput></p>"#,
+    )
+    .unwrap();
+    let sizes = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-bad-size")
+        .count();
+    assert_eq!(sizes, 2);
+    assert!(doc.error_boxes().is_empty());
+}
+
+/// The error boxes a view of `doc` draws.
+fn drawn_boxes(doc: &cells_core::Document) -> usize {
+    let mut view = cells_core::view::View::new(
+        doc,
+        cells_core::view::DisplayFlags::default(),
+        std::collections::HashMap::new(),
+    );
+    let root = serde_json::to_value(view.flat_dast(doc)).unwrap();
+    root["elements"]
+        .as_object()
+        .unwrap()
+        .values()
+        .filter(|e| e["type"] == "error")
+        .count()
+}
+
+/// One error is one box (DIAGNOSTICS-1.2): a reference in a cycle is boxed
+/// in its group, and not again after it, nor for the award's copy of what
+/// holds it; each iteration of a repeat shows its own.
+#[test]
+fn an_error_is_one_box_where_it_is_shown() {
+    let doc = load(
+        r#"<group name="g">$h</group><group name="h">$g</group><answer><award>$g</award></answer>"#,
+    )
+    .unwrap();
+    let errors = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-e0005")
+        .count();
+    assert_eq!(errors, 2);
+    assert_eq!(drawn_boxes(&doc), 2);
+
+    let doc = load(r#"<repeatForSequence length="2"><p>$nothing</p></repeatForSequence>"#).unwrap();
+    assert_eq!(drawn_boxes(&doc), 2);
+}
+
+/// An error at a reference names the reference as written, so an author
+/// finds it (#3045): an index after a conditional, which names only the
+/// conditional in its own words.
+#[test]
+fn an_error_at_a_reference_quotes_it_as_written() {
+    let doc = load(
+        r#"<boolean name="b">true</boolean>
+<conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><text>a</text></else></conditionalContent>
+<p>$cc.nope $cc.x.y[2]</p>"#,
+    )
+    .unwrap();
+    let errors = errors(doc.diagnostics());
+    assert!(!errors.is_empty(), "{:?}", doc.diagnostics());
+    for e in errors {
+        assert!(
+            e.message.contains("$cc.nope") || e.message.contains("$cc.x.y[2]"),
+            "{}",
+            e.message
+        );
+    }
+}
+
+/// A style's contrast diagnostic marks the attribute that sets the color
+/// judged: of a text color and a background color, the one written later,
+/// in one element as across elements (#4611).
+#[test]
+fn a_contrast_diagnostic_marks_the_attribute_that_sets_the_color() {
+    let marked = |src: &str| -> Vec<String> {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.code.starts_with("doenet-a000"))
+            .map(|d| d.attribute.clone().unwrap_or_default())
+            .collect()
+    };
+    assert_eq!(
+        marked(r##"<styleDefinition styleNumber="1" textColor="#ff9900"/>"##),
+        ["textColor"]
+    );
+    assert_eq!(
+        marked(
+            r##"<styleDefinition styleNumber="15" textColor="#777777" backgroundColor="#c8c8c8"/>"##
+        ),
+        ["backgroundColor"]
+    );
+    assert_eq!(
+        marked(
+            r##"<styleDefinition styleNumber="15" backgroundColor="#c8c8c8" textColor="#777777"/>"##
+        ),
+        ["textColor"]
+    );
+    assert_eq!(
+        marked(
+            r##"<styleDefinition styleNumber="21" textColor="#777777"/><styleDefinition styleNumber="21" backgroundColor="#c8c8c8"/>"##
+        ),
+        ["backgroundColor"]
+    );
+    assert_eq!(
+        marked(r##"<styleDefinition styleNumber="13" lineOpacity="0.1"/>"##),
+        ["lineOpacity", "lineOpacity"]
+    );
+}
+
+/// A tag made from a name a `<conditionalContent>` with no `<else>`
+/// declares is missing while no case is shown: an info at the tag, decided
+/// at load (VALUES-1.2, `doenet-i0055`); with an `<else>`, none.
+#[test]
+fn a_tag_from_a_name_in_a_conditional_with_no_else_is_an_info() {
+    let infos = |src: &str| -> Vec<String> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "doenet-i0055")
+            .map(|d| d.message.clone())
+            .collect()
+    };
+    let without = infos(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="m">x</math><number name="n">2</number></case></conditionalContent>
+<math extend="$cc.m"/><number extend="$cc.n.value"/>"#,
+    );
+    assert_eq!(without.len(), 2, "{without:?}");
+    assert!(
+        without[0].contains("$cc.m") && without[0].contains("<else>"),
+        "{without:?}"
+    );
+    let with = infos(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="m">x</math></case><else><math name="m">y</math></else></conditionalContent>
+<math extend="$cc.m"/>"#,
+    );
+    assert!(with.is_empty(), "{with:?}");
+    // A last case written `true` is shown whenever no case before it is.
+    let always = infos(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><number name="x">1</number></case><case condition="true"><number name="x">2.5</number></case></conditionalContent>
+<number extend="$x.value"/>"#,
+    );
+    assert!(always.is_empty(), "{always:?}");
 }

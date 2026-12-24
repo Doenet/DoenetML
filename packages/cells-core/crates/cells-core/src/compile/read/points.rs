@@ -4,13 +4,24 @@
 
 use crate::compile::*;
 
+/// What a point list keeps of a point written with three coordinates.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(in crate::compile) enum PointDims {
+    /// Its three, a math point (a list of numbers that may be any).
+    Any,
+    /// Its first two, with a warning (#2989, #4072).
+    Planar,
+    /// Its three, x and y as cells and the third apart (ADR 0137).
+    Spatial,
+}
+
 /// Reading the source, point lists: an attribute's points and how many a list
 /// holds. Run by parsing, for an element's record.
 impl<'a> SourceReader<'a> {
     /// The points of attribute `a` of the element at `node`: bare
     /// references, parenthesized tuples (which may contain references), and
     /// references to list props (`$l.points`), which contribute one point
-    /// per item.
+    /// per item. `dims` is what a point of three coordinates becomes.
     pub(in crate::compile) fn plan_point_list(
         &self,
         ar: &mut Arenas,
@@ -18,7 +29,7 @@ impl<'a> SourceReader<'a> {
         scope: ElemId,
         node: NodeId,
         a: AttrId,
-        planar: bool,
+        dims: PointDims,
     ) -> Result<Vec<GivenPoint>> {
         let d = self.dast;
         let mut dropped = false;
@@ -29,13 +40,29 @@ impl<'a> SourceReader<'a> {
             match &toks[i] {
                 Token::Cell(p) => {
                     let p = *p;
+                    i += 1;
+                    // A list of points named whole (`through="$pts"`): a
+                    // point per entry, where its source counts them
+                    // (#4058).
+                    if ar.refs[p.index()].prop.is_none()
+                        && let Some((n_ty, n)) = self
+                            .static_target(ar, t, p)
+                            .and_then(|(cur_t, e)| self.literal_point_list_len(cur_t, e))
+                    {
+                        for (ty, k) in (1..=n).map(|k| (n_ty, k)) {
+                            let mut plan = ar.refs[p.index()].clone();
+                            plan.prop =
+                                crate::compile::ir::RefProp::named(ty, &format!("point{k}"));
+                            out.push(GivenPoint::Ref(ar.push_ref(plan)));
+                        }
+                        continue;
+                    }
                     // A list prop expands to its items.
                     let items = self.array_items_of_plan(ar, t, p)?;
                     match items {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
                         None => out.push(GivenPoint::Ref(p)),
                     }
-                    i += 1;
                 }
                 Token::LParen => {
                     let start = i;
@@ -69,14 +96,22 @@ impl<'a> SourceReader<'a> {
                     // In the plane, a third coordinate is dropped, with
                     // one warning at the attribute (#2989, #4072).
                     let entries = match entries.len() {
-                        3 if planar => {
+                        3 if dims == PointDims::Planar => {
                             dropped = true;
                             &entries[..2]
                         }
                         _ => &entries[..],
                     };
+                    // In space, a third coordinate is kept (ADR 0137).
+                    if dims == PointDims::Spatial && entries.len() == 3 {
+                        let [x, y] = self.point_from_entries(ar, t, &entries[..2], src)?;
+                        let z = self.parse_tokens(ar, &entries[2], src)?;
+                        let z = self.plan_from_expr(ar, z);
+                        out.push(GivenPoint::Tuple3([x, y, z]));
+                        continue;
+                    }
                     out.push(GivenPoint::Tuple(
-                        self.point_from_entries(ar, entries, src)?,
+                        self.point_from_entries(ar, t, entries, src)?,
                     ));
                 }
                 Token::Comma => i += 1,
@@ -141,6 +176,32 @@ impl<'a> SourceReader<'a> {
                         reason: format!("unexpected {other:?} in a point list"),
                     });
                 }
+            }
+        }
+        // In space, a point of two beside one of three is given a third
+        // coordinate of 0, with one warning at the attribute (ADR 0137,
+        // #4072).
+        if out.iter().any(|p| matches!(p, GivenPoint::Tuple3(_))) {
+            let mut padded = false;
+            for p in &mut out {
+                if let GivenPoint::Tuple(xy) = p {
+                    let [x, y] =
+                        std::mem::replace(xy, [Source::constant(0.0), Source::constant(0.0)]);
+                    *p = GivenPoint::Tuple3([x, y, Source::constant(0.0)]);
+                    padded = true;
+                }
+            }
+            if padded {
+                let _ = ar.warn_at_attribute(
+                    node,
+                    d.attr_name(a),
+                    "cells-padded-coordinate",
+                    &format!(
+                        "a point of `{}` has two coordinates beside one of three: its third is 0",
+                        d.attr_name(a)
+                    ),
+                    Default::default(),
+                );
             }
         }
         if dropped {
@@ -253,6 +314,48 @@ impl<'a> SourceReader<'a> {
             return Ok(None);
         }
         Ok(el.component_type.table_points().map(|items| items.len()))
+    }
+
+    /// The points of list of points `e` of template `t` (`<pointList>`,
+    /// which plays `PointValues`) and its type, counted
+    /// from its source, where its children are tuples written out alone;
+    /// None otherwise (a reference among them may name several).
+    fn literal_point_list_len(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(crate::components::ComponentType, usize)> {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        if !el
+            .component_type
+            .plays(crate::components::Role::PointValues)
+            || el.node == NodeId::NONE
+        {
+            return None;
+        }
+        let mut n = 0;
+        let mut depth = 0i32;
+        for &node in d.children(el.node) {
+            match d.kind(node) {
+                NodeKind::Text => {
+                    for c in d.str(node).chars() {
+                        match c {
+                            '(' => {
+                                if depth == 0 {
+                                    n += 1;
+                                }
+                                depth += 1;
+                            }
+                            ')' => depth -= 1,
+                            _ => {}
+                        }
+                    }
+                }
+                _ => return None,
+            }
+        }
+        (n > 0).then_some((el.component_type, n))
     }
 
     /// Points in a point-list attribute, counted from its text alone.

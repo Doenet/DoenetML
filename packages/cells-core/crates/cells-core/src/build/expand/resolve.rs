@@ -60,6 +60,12 @@ impl<'c> Builder<'c> {
                 if let ([one], 0) = (targets.as_slice(), j) {
                     return Ok(*one);
                 }
+                // A reference naming nothing at the load (an entry of an
+                // empty list): each coordinate the blank (#3444).
+                let missing = self.missing_slot();
+                if targets.is_empty() || targets == [missing] {
+                    return Ok(missing);
+                }
                 if targets.len() < 2 || targets.len() <= j as usize {
                     return Err(Error::ArityMismatch {
                         component_type: component_type.tag().into(),
@@ -558,6 +564,77 @@ impl<'c> Builder<'c> {
         expected: Option<usize>,
         scope: ScopeId,
     ) -> Result<Vec<SlotId>> {
+        let Some(then) = self.compiled.plans.refs[plan.index()].then else {
+            return self.value_targets(target, prop, plan, expected, scope);
+        };
+        // A generated entry's hide: false (#4378), as the template graph
+        // makes it.
+        if then.hide {
+            return Ok(vec![self.const_slot(0.0)]);
+        }
+        // A math's text or LaTeX after its prop (#4417), as the template
+        // graph makes it.
+        let slots = self.value_targets(target, prop, plan, None, scope)?;
+        let missing = self.missing_slot();
+        // A boolean's text: `true` or `false` (#4378).
+        if then.boolean {
+            let [one] = slots[..] else {
+                return Ok(vec![missing]);
+            };
+            let spec = OpSpec::Sym(SymKind::Join {
+                n: 1,
+                kinds: 0,
+                booleans: true,
+            });
+            let s = self.op_slot(spec, &[one], scope);
+            self.derived.insert(s, crate::program::ValueType::Text);
+            return Ok(vec![s]);
+        }
+        let nan = self.const_slot(f64::NAN);
+        let (expr, node) = match slots[..] {
+            [one] if one != missing => {
+                // Its expression where it is a math cell, else its number.
+                match self.value_type(one) {
+                    crate::program::ValueType::Math => (one, one),
+                    _ => (nan, one),
+                }
+            }
+            // A point's coordinates: the tuple of them.
+            [_, _, ..] => {
+                let n = crate::limits::byte(slots.len());
+                let tuple =
+                    self.op_slot(OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), &slots, scope);
+                (tuple, nan)
+            }
+            _ => return Ok(vec![missing]),
+        };
+        // A math's number, as a math (#3646).
+        if then.number {
+            let s = self.op_slot(OpSpec::Sym(SymKind::MathNumber), &[expr, node], scope);
+            self.derived.insert(s, crate::program::ValueType::Math);
+            return Ok(vec![s]);
+        }
+        let mut inputs = vec![expr, node];
+        inputs.extend([nan; 6]);
+        let spec = OpSpec::Sym(SymKind::MathText {
+            latex: then.latex,
+            number: false,
+            rounded: false,
+        });
+        let s = self.op_slot(spec, &inputs, scope);
+        self.derived.insert(s, crate::program::ValueType::Text);
+        Ok(vec![s])
+    }
+
+    /// `port_targets` before a text or LaTeX after the prop.
+    fn value_targets(
+        &mut self,
+        target: Resolved,
+        prop: Option<RefProp>,
+        plan: RefId,
+        expected: Option<usize>,
+        scope: ScopeId,
+    ) -> Result<Vec<SlotId>> {
         // An echo (ADR 0124): what the element writes, else its referent's,
         // else the default, read here (ADR 0127).
         if let Some(RefProp { sel, .. }) = prop
@@ -690,6 +767,25 @@ impl<'c> Builder<'c> {
             }
             return Ok(vec![slot]);
         }
+        // A number display setting a reference names, read as the type's
+        // default where it is not given, as the template graph reads it
+        // (`Walker::value_targets`, #2984).
+        if let Some(RefProp {
+            of,
+            sel: PropSel::At(PropAt::Position(i)),
+        }) = prop
+            && !self.compiled.plans.refs[plan.index()].is_spelled()
+            && self.compiled.plans.refs[plan.index()].entries.is_empty()
+            && !matches!(target, Resolved::Missing)
+            && let Some(default) = crate::components::display_default(of, i)
+        {
+            let slots = self.targets_of(target, prop, plan, expected, scope)?;
+            let d = self.const_slot(default);
+            return Ok(slots
+                .into_iter()
+                .map(|s| self.op_slot(OpSpec::NanTo, &[s, d], scope))
+                .collect());
+        }
         let entries = &self.compiled.plans.refs[plan.index()].entries;
         if entries.is_empty() || matches!(target, Resolved::Missing) {
             return self.targets_of(target, prop, plan, expected, scope);
@@ -779,6 +875,11 @@ impl<'c> Builder<'c> {
         let slots = self.resolve_ref(plan, scope, Some(1))?;
         match slots[..] {
             [s] => Ok(s),
+            // An entry naming nothing at the load (of an empty list): the
+            // blank (CORE-REQUESTS row 174).
+            [] if !self.compiled.plans.refs[plan.index()].entries.is_empty() => {
+                Ok(self.missing_slot())
+            }
             _ => Err(Error::ArityMismatch {
                 component_type: String::new(),
                 prop: String::new(),

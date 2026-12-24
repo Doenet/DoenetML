@@ -143,4 +143,21 @@ spec! {
                   <number name="d" extend="$a.numDimensions"/>"#;
         expect { "at.value" = "2", "bl.value" = "3", "d.value" = 1 }
     }
+
+    // #4535: plain text is maths, ordered as a sort orders them: by
+    // value, those with none after them by their text.
+    case "plain text is maths, ordered as a sort orders them" {
+        doenet r#"<argMin name="a">10 9 x</argMin><argMax name="b">10 9 x</argMax>
+                  <argMin name="c">4/2 2 x</argMin>
+                  <searchSorted name="d" target="9.5">9 10 x</searchSorted>
+                  <searchSorted name="e" target="y">9 10 x z</searchSorted>
+                  <indexOf name="f" target="0.5">1/2 x</indexOf>
+                  <indexOf name="g" target="0.5">1/2 3</indexOf>
+                  <indexOf name="h" target="x">1/2 x</indexOf>"#;
+        expect {
+            "a.value" = 2, "b.value" = 3, "c.value" = 1, "d.value" = 2,
+            "e.value" = 4, "f.value" = 1, "g.value" = 1, "h.value" = 2,
+        }
+        diagnostics[]
+    }
 }

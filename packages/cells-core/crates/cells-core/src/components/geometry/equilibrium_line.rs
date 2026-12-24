@@ -112,7 +112,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let stable = Wire::scalar(stable, GivenId::Attr(attr::stable, 0));
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
-    let mut wiring = super::line::plan_as(ctx, ComponentType::EquilibriumLine, [stable])?;
+    let mut wiring = super::line::plan_as(ctx, ComponentType::EquilibriumLine, vec![stable])?;
     wiring.set_prop(Props::PORTS.draggable, draggable);
     Ok(wiring)
 }

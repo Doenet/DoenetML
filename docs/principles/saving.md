@@ -630,6 +630,91 @@ steps:
     - { do: reload, expect: { shows: "[worked] «a» «b»" } }
 ```
 
+```yaml case
+name: 'a math, a number or a text with no anchor written, dragged by its anchor, keeps it through a reload, and what reads the anchor reads it as a point'
+doenetML: |
+    <graph>
+        <math name="c">1</math>
+        <point name="P" extend="$c.anchor" />
+    </graph>
+    <p name="p">$c.anchor</p>
+    <math name="m">$c.anchor</math>
+expect:
+    shows: "[graph: math, point] (0, 0) (0, 0)"
+    renders:
+        c: { anchor: [0, 0] }
+        P: { coords: [0, 0] }
+steps:
+    - do: drag
+      name: c
+      to: [3, 4]
+      expect:
+          shows: "[graph: math, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: reload
+      expect:
+          shows: "[graph: math, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: load
+      doenetML: |
+          <graph>
+              <number name="c">1</number>
+              <point name="P" extend="$c.anchor" />
+          </graph>
+          <p name="p">$c.anchor</p>
+          <math name="m">$c.anchor</math>
+      expect:
+          shows: "[graph: number, point] (0, 0) (0, 0)"
+          renders:
+              c: { anchor: [0, 0] }
+              P: { coords: [0, 0] }
+    - do: drag
+      name: c
+      to: [3, 4]
+      expect:
+          shows: "[graph: number, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: reload
+      expect:
+          shows: "[graph: number, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: load
+      doenetML: |
+          <graph>
+              <text name="c">1</text>
+              <point name="P" extend="$c.anchor" />
+          </graph>
+          <p name="p">$c.anchor</p>
+          <math name="m">$c.anchor</math>
+      expect:
+          shows: "[graph: text, point] (0, 0) (0, 0)"
+          renders:
+              c: { anchor: [0, 0] }
+              P: { coords: [0, 0] }
+    - do: drag
+      name: c
+      to: [3, 4]
+      expect:
+          shows: "[graph: text, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: reload
+      expect:
+          shows: "[graph: text, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+```
+
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
 
 **Rule.** An `extend` of an input, or any other reference that is the same component again, shares
@@ -963,12 +1048,6 @@ steps:
     - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [graph] 1" } }
     - { do: drag, name: P, to: [2, 0], expect: { shows: "[4] [graph] [4] 4 1" } }
     - { do: reload, expect: { shows: "[4] [graph] [4] 4 4" } }
-expectedFailures:
-    cells:
-        ref: "#4433"
-        reason: "the copy starts from the source's prefill"
-        fails:
-            - "after step 2 (drag): shows"
 ```
 
 ```yaml case
@@ -982,13 +1061,6 @@ expect: { shows: "[a] a" }
 steps:
     - { do: editText, name: ti, value: b, expect: { shows: "[b] [b] b a" } }
     - { do: reload, expect: { shows: "[b] [b] b b" } }
-expectedFailures:
-    cells:
-        ref: "#4433"
-        reason: "the copy starts from the source's prefill, with an empty box, and is empty after the reload"
-        fails:
-            - "after step 1 (editText): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -1004,9 +1076,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#4436"
-        reason: "the condition and the repeat's length don't follow the edit, and the repeat enters it"
+        reason: "content made as the reader types enters the edit of the input typed into"
         fails:
-            - "after the load: shows"
             - "after step 1 (editMath): shows"
 ```
 
@@ -1110,13 +1181,6 @@ steps:
     - { do: editText, name: ce, value: b, expect: { shows: "[4] [b] [2] 1 a 2 a" } }
     - { do: editMath, name: mi2, value: "5", expect: { shows: "[4] [b] [5] 1 a 2 a" } }
     - { do: reload, expect: { shows: "[4] [b] [5] 4 b 5 b" } }
-expectedFailures:
-    cells:
-        ref: "#4435"
-        reason: "the code editor's edit is entered at once"
-        fails:
-            - "after step 3 (editText): shows"
-            - "after step 4 (editMath): shows"
 ```
 
 ```yaml case
@@ -1145,15 +1209,6 @@ steps:
       expect:
           shows: "[4] [graph] [4] 4"
           references: [{ ref: $mi.disabled, value: true }]
-expectedFailures:
-    cells:
-        ref: "#4433"
-        reason: "the copy starts from the prefill, so mi isn't disabled until a reload, and the reload disables it"
-        fails:
-            - "after step 2 (drag): shows"
-            - "after step 2 (drag): $mi.disabled is"
-            - "after a save and reload: <document> (the document's child 1)'s child 1 is"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case

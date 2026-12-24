@@ -51,6 +51,27 @@ function isBoxWrapper(dom, i) {
 }
 /** The differences left once every attribute and reference is supported:
  * the DOM lines and styles outside error boxes, the banner and the frame. */
+/**
+ * The cells core's crash in a viewer's console errors, as one line: a Rust
+ * panic's location and message ("panicked at crates/…/define.rs:114:27:
+ * internal error: entered unreachable code"), or the worker's "the cells core
+ * trapped" when no panic text came with it; null when the core didn't crash.
+ * A crash leaves the page undrawn, so without this a run reports only the
+ * wait for the document that timed out.
+ */
+export function coreCrash(errors = []) {
+    for (const e of errors) {
+        const m = /panicked at ([^\s]+?):?\s+([^|\n]*?)(?:\s*\||\n|$)/.exec(e);
+        if (m)
+            return `the cells core crashed: panicked at ${m[1]}: ${m[2].trim()}`.slice(
+                0,
+                300,
+            );
+    }
+    const t = errors.find((e) => /cells core (trapped|stopped)/.test(e));
+    return t ? `the cells core crashed: ${t.slice(0, 200)}` : null;
+}
+
 export function maskedDiffs(r) {
     const dom = r.dom.filter(
         (d, i) =>
@@ -230,9 +251,13 @@ export function aggregate(results) {
         return comps.get(name);
     }
     for (const r of ok) {
-        // an accepted random draw or anonymous wrapper is counted apart,
-        // not ranked
+        // a document the same with errors masked (no visible difference, or
+        // none left once errors are masked) isn't ranked: a hidden element
+        // in only one side's DOM would otherwise rank a component for a
+        // document the headline counts as the same; an accepted random draw
+        // or anonymous wrapper is counted apart, not ranked
         if (
+            maskedSame(r) ||
             randomDrawOnly(r) ||
             anonWrapperOnly(r) ||
             footnoteAriaOnly(r) ||

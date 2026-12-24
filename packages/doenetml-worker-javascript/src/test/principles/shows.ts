@@ -322,6 +322,12 @@ function renderer(flatDast: HeadlessFlatDast) {
             value = (props.selectedIndices as unknown[])
                 .map((place) => String(texts[Number(place) - 1] ?? "").trim())
                 .join(", ");
+        } else if (
+            element.name === "mathInput" &&
+            typeof props.rawRendererValue === "string"
+        ) {
+            // What its renderer draws the box from, in both cores.
+            value = latexToText(props.rawRendererValue);
         } else if (typeof props.text === "string") {
             value = props.text;
         } else if (typeof props.rawRendererValue === "string") {

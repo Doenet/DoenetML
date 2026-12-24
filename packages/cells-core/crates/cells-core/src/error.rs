@@ -137,7 +137,7 @@ pub enum Error {
     #[error("unknown reference '${0}'")]
     UnknownName(String),
     /// A reference `$name.prop` names a prop the component's type does not have.
-    #[error("component '{name}' has no prop '{prop}'")]
+    #[error("component '{name}' has no prop '{prop}'{}", names_nothing(name, prop))]
     UnknownProp {
         /// The component the reference names.
         name: String,
@@ -149,7 +149,8 @@ pub enum Error {
     /// after a collection is the collection's own (LISTS-2.3), so it names
     /// nothing, and the message suggests an item or the count.
     #[error(
-        "'{name}' is a collection, which has no prop '{prop}': a property after a collection is the collection's own. Name an item, as `${name}[1].{prop}`, or the count, `${name}.numItems`."
+        "'{name}' is a collection, which has no prop '{prop}'{}: a property after a collection is the collection's own. Name an item, as `${name}[1].{prop}`, or the count, `${name}.numItems`.",
+        names_nothing(name, prop)
     )]
     CollectionHasNoProp {
         /// The collection the reference names.
@@ -306,6 +307,15 @@ pub enum Error {
         /// The keywords it takes.
         allowed: String,
     },
+    /// A slider whose literal `from` is above its literal `to`: it takes
+    /// no value, so it is not made (#4261, DIAGNOSTICS-1.2).
+    #[error("<slider> from=\"{from}\" is above to=\"{to}\", so it takes no value")]
+    SliderEmptyRange {
+        /// Its `from`, as a number.
+        from: String,
+        /// Its `to`, as a number.
+        to: String,
+    },
     /// An attribute that takes a literal number holds text that is no
     /// number: the element is made as if it were not written
     /// (DIAGNOSTICS-2.8).
@@ -413,6 +423,11 @@ pub enum Error {
     /// component children, without naming which.
     #[error("'${0}' names an iteration with {1} component children, so it needs a child name")]
     AmbiguousIteration(String, usize),
+    /// Several errors about one element, each at its own attribute, the
+    /// element boxed once (DIAGNOSTICS-2.3: each is reported where it is
+    /// written). Never empty; it reads as its first.
+    #[error("{}", .0[0])]
+    Several(Vec<Error>),
     /// A `<functionIterates>` that can make no iterates (no `numIterates`,
     /// no `function`), or whose function and initial value disagree in
     /// size (#4299): it is built all the same, with no iterates or blank
@@ -718,13 +733,16 @@ pub enum Error {
     /// A reference names, through a `<select>` or `<conditionalContent>`,
     /// a name some branch lacks (`doenet-e0093`, CHOICES-1.5): an error at
     /// the reference.
-    #[error("'{name}' names nothing in every branch of '{choice}': {reason}")]
+    #[error("`{written}` can't be used: {reason}")]
     NameMissingInBranch {
+        /// The reference, as written (`$cc.x[1].value`).
+        written: String,
         /// The choice, as labelled for authors.
         choice: String,
         /// The interface name.
         name: String,
-        /// Which branch lacks it.
+        /// Which branch lacks it, and why that is an error, as the current
+        /// core says it.
         reason: String,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
@@ -732,13 +750,15 @@ pub enum Error {
     /// A reference names, through a `<select>` or `<conditionalContent>`,
     /// a name whose type differs between branches (`doenet-e0094`,
     /// CHOICES-1.5): an error at the reference.
-    #[error("'{name}' changes type with the branch of '{choice}': {reason}")]
+    #[error("`{written}` can't be used: {reason}")]
     NameTypeChangesWithBranch {
+        /// The reference, as written (`$cc.x[1].value`).
+        written: String,
         /// The choice, as labelled for authors.
         choice: String,
         /// The interface name.
         name: String,
-        /// Which branches give it which types.
+        /// Which branches give it which types, and why that is an error.
         reason: String,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
@@ -812,5 +832,20 @@ fn choice_not_constant(c: &ChoiceNotConstant) -> String {
         None => format!(
             "<{tag} {attr}=\"{text}\">: a load-time choice may read only values no student can change, and {reason}"
         ),
+    }
+}
+
+/// `, so `$name.prop` names nothing`, quoting the reference as written,
+/// for a name an author wrote (DIAGNOSTICS-2.3); nothing for a component
+/// with none (`<collect>#14`).
+fn names_nothing(name: &str, prop: &str) -> String {
+    let written = !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == '.');
+    if written {
+        format!(", so `${name}.{prop}` names nothing")
+    } else {
+        String::new()
     }
 }

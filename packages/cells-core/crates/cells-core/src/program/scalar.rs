@@ -13,6 +13,18 @@ use crate::fmath;
 use crate::index::CellIdx;
 use crate::program::{OperandIdx, Range, SymIdx, SymKind, VecIdx, VecOp};
 
+impl Op {
+    /// Whether the operator gives an input back as it is, so a symbolic
+    /// number it passes on stays one (#3441).
+    #[inline(always)]
+    pub fn keeps_symbolic(&self) -> bool {
+        matches!(
+            self,
+            Op::Copy(..) | Op::Shown(..) | Op::BlankTo(..) | Op::ZeroTo(..)
+        )
+    }
+}
+
 /// `Math.round`: halves round toward positive infinity, unlike Rust's
 /// `round`, which rounds them away from zero.
 #[inline(always)]
@@ -35,6 +47,56 @@ pub const MISSING: f64 = f64::from_bits(0x7ff8_0000_0000_0d37);
 #[inline(always)]
 pub fn is_missing(x: f64) -> bool {
     x.to_bits() == MISSING.to_bits()
+}
+
+/// The tag of a symbolic number's bits: a NaN whose low 32 bits are the
+/// handle of a math that is no number (#3441).
+const SYMBOLIC_TAG: u64 = 0x7ffa_0000_0000_0000;
+const SYMBOLIC_MASK: u64 = 0xffff_ffff_0000_0000;
+
+/// A symbolic number (#3441): what a number cell holds for a math that
+/// is no number, a coordinate `a` of a point `(a, 2)`. It is a NaN to
+/// everything that computes with it, and a moved cell keeps its bits, so
+/// a copy shows the math. An operator's value is never one: the program
+/// clears it to the plain NaN (`Op::eval`), so `a + 1` is no `a`.
+#[inline(always)]
+pub fn symbolic(h: u32) -> f64 {
+    f64::from_bits(SYMBOLIC_TAG | h as u64)
+}
+
+/// The handle of the math a symbolic number stands for, none for any
+/// other value.
+#[inline(always)]
+pub fn symbolic_handle(x: f64) -> Option<u32> {
+    (x.to_bits() & SYMBOLIC_MASK == SYMBOLIC_TAG).then_some(x.to_bits() as u32)
+}
+
+/// `x`, the plain NaN when it is a symbolic number: an operator's value.
+#[inline(always)]
+pub fn unsymbolic(x: f64) -> f64 {
+    if symbolic_handle(x).is_some() {
+        f64::NAN
+    } else {
+        x
+    }
+}
+
+/// A slope as a line or a segment has it: `-Infinity`, a vertical going
+/// down, is `Infinity` (#3250).
+#[inline(always)]
+pub(crate) fn upright(m: f64) -> f64 {
+    if m == f64::NEG_INFINITY {
+        f64::INFINITY
+    } else {
+        m
+    }
+}
+
+/// A line's slope: [`upright`], and none, of a line that is none (one
+/// point twice, an equation of no line), blank (VALUES-1.2, #4168).
+#[inline(always)]
+fn line_slope(m: f64) -> f64 {
+    if m.is_nan() { MISSING } else { upright(m) }
 }
 
 #[inline(always)]
@@ -106,6 +168,17 @@ pub(crate) fn round_to_decimals(a: f64, d: f64) -> f64 {
         .to_f64()
 }
 
+/// The natural logarithm of `a`, NaN at 0, where the current core's
+/// `<number>log(0)</number>` has no value (CORE-REQUESTS row 195).
+pub(crate) fn ln(a: f64) -> f64 {
+    if a == 0.0 { f64::NAN } else { fmath::ln(a) }
+}
+
+/// The base-10 logarithm of `a`, NaN at 0, as [`ln`].
+pub(crate) fn log10(a: f64) -> f64 {
+    if a == 0.0 { f64::NAN } else { fmath::log10(a) }
+}
+
 /// `a` rounded to `digits` significant digits, as the math engine's
 /// `round_numbers_to_precision`: unchanged when `digits` is below 1 or `a`
 /// is 0. `digits` is truncated to an integer.
@@ -122,7 +195,7 @@ pub(super) fn round_to_digits(a: f64, digits: f64) -> f64 {
 /// `a mod b`, as the math library's `mod`: `a - b * floor(a / b)`, the
 /// quotient taken as the integer it is within a relative 1e-12 of, and `a`
 /// when `b` is 0.
-pub(super) fn modulo(a: f64, b: f64) -> f64 {
+pub(crate) fn modulo(a: f64, b: f64) -> f64 {
     if b == 0.0 {
         return a;
     }
@@ -238,6 +311,14 @@ scalar_ops! {
         exact |d| b.is_finite().then_some((A, d + b)),
         range: a.corners(b, |x, y| x - y),
     }
+    /// `a - b` of two coordinates: as [`Op::Sub`], and where either is a
+    /// symbolic number, the math the current core computes, `a - 1` for
+    /// `a` and `1` (ADR 0139), made where the program steps it.
+    SubCoord(a, b) {
+        eval: a - b,
+        exact |d| b.is_finite().then_some((A, d + b)),
+        range: a.corners(b, |x, y| x - y),
+    }
     /// `a + b` where both inputs lead to state: a sum of two changeable
     /// values doesn't run backward (INTERACTION-1.1, #4120), so a request
     /// through it, a drag's or an action's, is dropped. Planned so when
@@ -264,6 +345,20 @@ scalar_ops! {
         eval: a / b,
         exact |d| (b != 0.0 && b.is_finite()).then_some((A, d * b)),
         range: a.over(b),
+    }
+    /// A line's slope, the rise `a` over the run `b`: `Div`, but a vertical
+    /// line's is Infinity whichever way it is written (#3250, #4424).
+    Slope(a, b) {
+        eval: line_slope(a / b),
+        exact |d| (b != 0.0 && b.is_finite()).then_some((A, d * b)),
+        range: a.over(b).upright(),
+    }
+    /// A line's slope from `a`, its negation (`-a / b` of `a x + b y = c`):
+    /// `Negate`, but a vertical line's is Infinity, as [`Op::Slope`].
+    NegSlope(a) {
+        eval: line_slope(-a),
+        exact |d| Some((A, -d)),
+        range: a.negated().upright(),
     }
     /// `b - a`: `Sub` with its inputs reversed, so that a request writes
     /// what is subtracted.
@@ -531,14 +626,15 @@ scalar_ops! {
         eval: fmath::exp(a),
         drops,
     }
-    /// The natural logarithm of `a` (`log`, `ln`), NaN below 0.
+    /// The natural logarithm of `a` (`log`, `ln`), NaN at 0 and below,
+    /// as the current core evaluates it (CORE-REQUESTS row 195).
     Ln(a) {
-        eval: fmath::ln(a),
+        eval: ln(a),
         drops,
     }
-    /// The base-10 logarithm of `a`, NaN below 0.
+    /// The base-10 logarithm of `a`, NaN at 0 and below, as [`Op::Ln`].
     Log10(a) {
-        eval: fmath::log10(a),
+        eval: log10(a),
         drops,
     }
     /// The sine of `a`, in radians.
@@ -601,6 +697,53 @@ scalar_ops! {
         eval: fmath::atanh(a),
         drops,
     }
+    // The engine's functions of numbers, by its numerics (CORE-REQUESTS
+    // row 195). A request through one is dropped.
+    /// The error function of `a`.
+    Erf(a) {
+        eval: super::special::erf(a),
+        drops,
+    }
+    /// `a!`, `Γ(a + 1)`.
+    Factorial(a) {
+        eval: super::special::factorial(a),
+        drops,
+    }
+    /// The argument of `a`: 0, or π below 0.
+    Arg(a) {
+        eval: super::special::arg(a),
+        drops,
+    }
+    /// The real part of `a`: `a`.
+    Re(a) {
+        eval: super::special::re(a),
+        drops,
+    }
+    /// The imaginary part of `a`: 0.
+    Im(a) {
+        eval: super::special::im(a),
+        drops,
+    }
+    /// The angle of the point `(b, a)`.
+    Atan2(a, b) {
+        eval: super::special::atan2(a, b),
+        drops,
+    }
+    /// The permutations of `b` of `a` things.
+    NPr(a, b) {
+        eval: super::special::npr(a, b),
+        drops,
+    }
+    /// The combinations of `b` of `a` things.
+    NCr(a, b) {
+        eval: super::special::ncr(a, b),
+        drops,
+    }
+    /// The `b`-th root of `a`.
+    NthRoot(a, b) {
+        eval: super::special::nthroot(a, b),
+        drops,
+    }
 }
 
 /// The values of cells `operands` into the start of `inp`.
@@ -641,6 +784,14 @@ impl Op {
             let mut inp = [0.0f64; crate::limits::MAX_WIDE_VEC_IN];
             gather(cells, operands, &mut inp);
             v.eval(&inp[..n_in], out);
+        }
+        // An operator's value is no symbolic number but an input it
+        // passes on as it is (ADR 0139).
+        for (k, x) in out.iter_mut().enumerate() {
+            *x = match v.passes(k) {
+                Some(i) => cells[operands[i].index()],
+                None => unsymbolic(*x),
+            };
         }
     }
 

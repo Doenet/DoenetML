@@ -56,6 +56,17 @@ impl Outlining<'_> {
             let node = self.outlined(t).elems[e.index()].node;
             match results[k].take().expect("each list settled") {
                 Ok(s) => {
+                    // A collection whose count is a cell among its items:
+                    // the capped list of its type (ADR 0129, amended).
+                    if let Some(capped) = crate::components::values::list::capped_of(s.ty) {
+                        if self.holds_live_collection(t, e, &refs[k]) {
+                            let el = &mut self.outlined_mut(t).elems[e.index()];
+                            el.component_type = capped;
+                            el.planned_as = capped;
+                        } else if !refs[k].is_empty() {
+                            self.uncapped_lists.push((t, e, refs[k].clone()));
+                        }
+                    }
                     self.list_hint(t, e);
                     self.list_brackets(t, e, s.ty);
                     self.repeats_of_collections(t, e);
@@ -112,6 +123,145 @@ impl Outlining<'_> {
                 }
             }
         }
+    }
+
+    /// Each typed list left uncapped whose references now hold a capped
+    /// list: an `<indexOf>` or `<searchSorted>` of a list target, settled
+    /// as a list of positions after the lists (#3984), whose count is a
+    /// cell (ADR 0129). The capped list of its type, as one written so.
+    pub(super) fn cap_lists_of_positions(&mut self) {
+        for (t, e, refs) in std::mem::take(&mut self.uncapped_lists) {
+            let ty = self.outlined(t).elems[e.index()].component_type;
+            if let Some(capped) = crate::components::values::list::capped_of(ty)
+                && self.holds_live_collection(t, e, &refs)
+            {
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                el.component_type = capped;
+                el.planned_as = capped;
+            }
+        }
+    }
+
+    /// Whether `<list>` `e` of template `t`, its references `refs`, holds
+    /// one repeat or collect (a structural `<sequence>` among them), by an
+    /// element child or a reference naming one whole, written last: a
+    /// collection whose count is a cell; or anywhere, a reference to a
+    /// capped list. A list written as a whole over a
+    /// value of its own is one list (ACTIONS-1.4), not one of these.
+    fn holds_live_collection(&self, t: TemplateId, e: ElemId, refs: &[RefId]) -> bool {
+        let d = self.dast;
+        let live = |rt: TemplateId, x: ElemId| {
+            let row = &self.outlined(rt).elems[x.index()];
+            let over_value = row.component_type.is_over_value()
+                || row.component_type.plays(Role::WrittenTexts)
+                || row.component_type.plays(Role::WrittenBooleans);
+            matches!(row.body, Body::Repeat { .. } | Body::Collect { .. }) && !over_value
+        };
+        let el = &self.outlined(t).elems[e.index()];
+        let node = if el.source != NodeId::NONE {
+            el.source
+        } else {
+            el.node
+        };
+        // The pieces written: element children and references, and text.
+        let written: Vec<NodeId> = d
+            .children(node)
+            .iter()
+            .copied()
+            .filter(|&c| match d.kind(c) {
+                NodeKind::Text => !d.str(c).trim().is_empty(),
+                _ => true,
+            })
+            .collect();
+        // The nodes of the collections among them.
+        let mut live_nodes = Vec::new();
+        let mut capped = false;
+        for x in el.children.iter().filter_map(|c| match c {
+            Child::Elem(x) => Some(*x),
+            _ => None,
+        }) {
+            if live(t, x) {
+                live_nodes.push(self.outlined(t).elems[x.index()].node);
+            }
+        }
+        for &p in refs {
+            let plan = &self.ar.refs[p.index()];
+            // A `<functionIterates>`' iterates whose count is a cell
+            // (CORE-REQUESTS row 176).
+            if self.names_live_iterates(t, p) {
+                capped = true;
+                continue;
+            }
+            if plan.prop.is_some()
+                || !plan.entries.is_empty()
+                || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            {
+                continue;
+            }
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                continue;
+            };
+            let rt = self.rd().template_up(t, plan.hops);
+            if live(rt, x) {
+                live_nodes.push(plan.node);
+            }
+            // A capped list read whole: its live entries, alone too, and
+            // one value where it is not last.
+            capped |= self.outlined(rt).elems[x.index()]
+                .component_type
+                .live_len()
+                .is_some();
+        }
+        // One collection, written last: its items the list's last live
+        // entries. One elsewhere, or several, stay as they were read
+        // (one value each), not refused.
+        // A list of a repeat written as its `extend` alone: the reference
+        // is all it holds (#3015).
+        let as_content = written.is_empty()
+            && ["extend", "copy"].into_iter().any(|name| {
+                d.attr(node, name).is_some_and(|a| {
+                    self.rd().single_macro(a).is_some_and(|m| {
+                        refs.iter().any(|&p| {
+                            self.ar.refs[p.index()].node == m && self.list_of_a_repeat(t, e, a, p)
+                        })
+                    })
+                })
+            });
+        capped || live_nodes.len() == 1 && (as_content || written.last() == live_nodes.first())
+    }
+
+    /// Whether reference `p` of template `t` names, by a path of names
+    /// alone, the iterates of a `<functionIterates>` whose `numIterates`
+    /// is not written as a number: its `iterates` (its default prop) or
+    /// its `allIteratesWithInitial`, a collection whose count is a cell.
+    fn names_live_iterates(&self, t: TemplateId, p: RefId) -> bool {
+        use crate::components::structure::function_iterates::{count_written, iterates_count};
+        let plan = &self.ar.refs[p.index()];
+        if !plan.entries.is_empty() || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd().template_up(t, plan.hops);
+        let row = &self.outlined(rt).elems[x.index()];
+        let ty = row.component_type;
+        let position = match plan.prop {
+            None => None,
+            Some(rp) if rp.of == ty => match rp.sel {
+                PropSel::At(PropAt::Position(k)) => Some(k),
+                _ => return false,
+            },
+            Some(_) => return false,
+        };
+        if iterates_count(ty, position).is_none() {
+            return false;
+        }
+        let written = self
+            .dast
+            .attr_peek(row.node, "numIterates")
+            .and_then(|a| self.rd().attr_text(a));
+        !count_written(written.as_deref())
     }
 
     /// The hint for `<list>` `e` of template `t`, an info, where it has no
@@ -512,6 +662,19 @@ impl Outlining<'_> {
         }
         for &p in refs {
             if let Typed::Is(PropType::Is(x) | PropType::ListOf(x)) = rd.ref_type(&self.ar, t, p) {
+                // A list of points held as one math (`$f.extrema`): a
+                // point for each entry (CORE-REQUESTS row 192).
+                let plan = &self.ar.refs[p.index()];
+                let x = if plan.entries.is_empty()
+                    && plan.prop.is_some_and(|rp| {
+                        crate::components::types::POINTS_AS_MATH.contains(&&*rp.name())
+                    })
+                    && PropType::Is(x).value_kind() == Some(ValueKind::Math)
+                {
+                    Role::ListPoint.ty()
+                } else {
+                    x
+                };
                 items.push(entry(x).unwrap_or(x));
             }
         }
@@ -530,7 +693,10 @@ impl Outlining<'_> {
                     NodeKind::Macro => true,
                     _ => false,
                 });
+        // A written `type` keeps the typed list, its entries the
+        // collection's values (#4176, CORE-REQUESTS row 175).
         let collection = !text_beside
+            && written.is_none()
             && el.children.iter().any(|c| {
                 matches!(c, Child::Elem(k)
                     if matches!(self.outlined(t).elems[k.index()].body, Body::Repeat { .. } | Body::Collect { .. }))

@@ -279,6 +279,15 @@ impl Lower<'_> {
                 self.push(Expr::Neg(a))
             }
             E::Apply(head, args) => match &**head {
+                // `log(x, b)` and `round(x, n)` are the engine's, kept as
+                // written, a `<number>` of them NaN, as the current core
+                // keeps them (CORE-REQUESTS row 195).
+                E::Sym(f)
+                    if matches!(Func::named(&f.name()), Some(Func::Ln | Func::Round))
+                        && args.len() == 2 =>
+                {
+                    self.written(e)
+                }
                 E::Sym(f) if let Some(func) = Func::named(&f.name()) => {
                     self.call(func, &f.name(), args)
                 }

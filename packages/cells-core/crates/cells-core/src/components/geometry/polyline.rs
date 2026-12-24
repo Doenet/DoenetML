@@ -42,12 +42,15 @@ component! {
         rigid: echo("false"),
         allowRotation: echo("true"),
         allowTranslation: echo("true"),
-        // Its points' coordinates: two, as its points' are here (#2989).
-        numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // Its points' coordinates: two, or three where a vertex is written with three (ADR 0137).
+        numDimensions: by_planner,
         // How a drag may move it, as `rigid` decides them over what is
         // written (`plan_vertices`).
         preserveSimilarity: by_planner { boolean },
         allowDilation: by_planner { boolean },
+        // The third coordinates of its points, a math tuple, in a shape in
+        // space (ADR 0137); read by an index, never planned in the plane.
+        zs: by_planner { unnamed },
     }
     combined_props {
         center: [cx, cy],
@@ -73,7 +76,7 @@ component! {
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     constrain_target { polygon: false }
     attributes {
-        vertices: Points,
+        vertices: SpatialPoints,
         rigid: Bool(false),
         preserveSimilarity: Bool(false),
         rotationCenter: Point,
@@ -105,13 +108,18 @@ const _: () = assert!(
 );
 
 /// Plans a polyline as a polygon, then its length: the sum over its edges
-/// of `sqrt(dx^2 + dy^2)`, missing with no vertex.
+/// of `sqrt(dx^2 + dy^2)`, 0 with no vertex or one (#4140).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = plan_vertices(ctx, ComponentType::Polyline, &[])?;
     let vertices: Vec<[Port; 2]> = wiring.items().collect();
+    // In space its length, over pairs here, is blank (ADR 0137).
+    let spatial = Attrs::of(ctx.record())
+        .vertices
+        .iter()
+        .any(|v| v.z().is_some());
     let length = match &vertices[..] {
-        [] => Wire::absent(),
-        [_] => Wire::constant(0.0),
+        _ if spatial => Wire::absent(),
+        [] | [_] => Wire::constant(0.0),
         _ => {
             let mut total = None;
             for pair in vertices.windows(2) {

@@ -56,7 +56,7 @@ fn a_label_without_a_child_follows_its_source_or_its_name() {
     assert_eq!(plain(&doc, "q"), "A");
     assert_eq!(plain(&doc, "pt"), "Pt");
     assert_eq!(plain(&doc, "r"), "Pt");
-    assert_eq!(plain(&doc, "mp"), "my point");
+    assert_eq!(plain(&doc, "mp"), "my Point");
     assert_eq!(plain(&doc, "n"), "[]");
 }
 
@@ -166,4 +166,183 @@ fn a_literal_label_takes_a_change_through_a_reference() {
     let out = doc.request(&[cells_core::Request { cell, value: typed }]);
     assert!(out.dropped.is_empty(), "{:?}", out.dropped);
     assert_eq!(text(&doc, "q"), "B");
+}
+
+/// An input's `label`, `focused` and `shortDescription` (#2866): a matrix,
+/// a fraction input and a slider have a label as every input does; an
+/// input never has focus; and its short description with none written is
+/// the empty text, refused where the current core gives it another (an
+/// extend's, its source's; an input in an `<m>` with no label, the
+/// expression it is a gap in).
+#[test]
+fn an_inputs_label_focus_and_short_description_are_props() {
+    let doc = load(
+        r#"<matrixInput name="mx" label="M"/><fractionInput name="fi" labelIsName/>
+           <slider name="s"><label>S</label></slider><mathInput name="mi"><label>x</label></mathInput>
+           <textInput name="ti"><label>t</label></textInput>
+           <p name="p">$mx.label|$fi.label|$s.label|$mi.focused|$ti.focused|[$mi.shortDescription]</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(plain(&doc, "p"), "M|fi|S|false|false|[]");
+
+    for (inputs, read) in [
+        (
+            r#"<textInput name="t"><shortDescription>A</shortDescription></textInput><textInput name="n" extend="$t"/>"#,
+            "$n",
+        ),
+        (r#"<m>x + <mathInput name="n"/></m>"#, "$n"),
+    ] {
+        let doc = load(&format!("{inputs}<p>{read}.shortDescription</p>")).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.code == "cells-unsupported"),
+            "{inputs}: {:?}",
+            doc.diagnostics()
+        );
+    }
+    let doc =
+        load(r#"<m>x + <mathInput name="n" label="y"/></m><p name="p">[$n.shortDescription]</p>"#)
+            .unwrap();
+    assert_eq!(plain(&doc, "p"), "[]");
+}
+
+/// An input's `focused` follows the reader's focus (`focusChanged`), as the
+/// current core's does, and is not saved: a reload starts unfocused. A
+/// focus is no act, so nothing waiting on the input is pressed.
+#[test]
+fn an_inputs_focus_follows_the_reader_and_is_not_saved() {
+    let src = r#"<textInput name="ti"><label>t</label></textInput><mathInput name="mi"><label>m</label></mathInput>
+        <number name="n">0</number><updateValue name="uv" target="$n" newValue="$n+1" triggerWith="$ti"/>
+        <answer name="a">x</answer><answer name="b"><p><mathInput name="bi"><label>b</label></mathInput></p><award><when>$bi = 1</when></award></answer>
+        <p name="p">$ti.focused $mi.focused $n</p><p name="q">$a.focused $b.focused</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(plain(&doc, "p"), "false false 0");
+    let ti = doc.resolve_path("ti").unwrap();
+    doc.act(ti, "focusChanged", &[1.0]);
+    assert_eq!(plain(&doc, "p"), "true false 0");
+    let state = doc.save_state();
+    assert!(!state.contains("focused"), "{state}");
+    doc.act(ti, "focusChanged", &[0.0]);
+    let mi = doc.resolve_path("mi").unwrap();
+    doc.act(mi, "focusChanged", &[1.0]);
+    assert_eq!(plain(&doc, "p"), "false true 0");
+    assert_eq!(plain(&doc, "q"), "false false");
+    let bi = doc.resolve_path("bi").unwrap();
+    doc.act(bi, "focusChanged", &[1.0]);
+    assert_eq!(plain(&doc, "q"), "false true");
+    let a = doc.resolve_path("a").unwrap();
+    let made = doc
+        .children(a)
+        .find_map(|k| match k {
+            cells_core::Child::Component(k) => Some(k),
+            _ => None,
+        })
+        .unwrap();
+    doc.act(made, "focusChanged", &[1.0]);
+    assert_eq!(plain(&doc, "q"), "true true");
+    let mut reloaded = load(src).unwrap();
+    reloaded.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(plain(&reloaded, "p"), "false false 0");
+    assert_eq!(plain(&reloaded, "q"), "false false");
+}
+
+/// A button's label with none written is a property an `updateValue` can
+/// change, and a reload keeps the change (INHERITANCE-1.9, #2984).
+#[test]
+fn a_buttons_unwritten_label_takes_an_update_and_keeps_it() {
+    let src = r#"<updateValue name="uv" target="$uv.label" newValue="Hello!"/><p name="p">[$uv.label]</p>"#;
+    let mut doc = load(src).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(plain(&doc, "p"), "[]");
+    let uv = doc.resolve_path("uv").unwrap();
+    let _ = doc.trigger(uv);
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(plain(&doc, "p"), "[Hello!]");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(plain(&fresh, "p"), "[Hello!]");
+}
+
+/// A label of one `<text>` is that text: a change written to the input's
+/// label sets it (INHERITANCE-1.9, #2984).
+#[test]
+fn a_label_holding_a_text_takes_a_change_in_that_text() {
+    let mut doc = load(
+        r#"<textInput name="ti"><label><text name="t">Hello</text></label></textInput><updateValue name="uv" target="$ti.label" newValue="Bye" type="text"/><p name="p">$ti.label|$t</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(plain(&doc, "p"), "Hello|Hello");
+    let uv = doc.resolve_path("uv").unwrap();
+    let _ = doc.trigger(uv);
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(plain(&doc, "p"), "Bye|Bye");
+}
+
+/// The reader types `s` into text input `name` and enters it.
+fn type_text(doc: &mut Document, name: &str, s: &str) {
+    let c = doc.resolve_path(name).unwrap();
+    let id = doc.typed_text(s);
+    doc.act(c, "updateImmediateValue", &[id]);
+    doc.act(c, "updateValue", &[]);
+}
+
+/// An extend's label is its source's `<label>`, which an input bound to
+/// it changes; one that writes `labelIsName` or a label of its own
+/// changes alone (INHERITANCE-1.9, INTERACTION-1.2, #2984).
+#[test]
+fn an_input_bound_to_an_extends_label_changes_the_sources() {
+    let mut doc = load(
+        r#"<graph><point name="A"><label>A</label></point><point name="B" extend="$A"/><point name="C" extend="$A" labelIsName/><point name="D" extend="$A"><label>D</label></point><point name="H" extend="$C"/></graph>
+           <textInput name="tb">$B.label</textInput><textInput name="th">$H.label</textInput><textInput name="td">$D.label</textInput><p name="p">$A.label $B.label $C.label $D.label $H.label</p>"#,
+    )
+    .unwrap();
+    assert_eq!(plain(&doc, "p"), "A A C D C");
+    type_text(&mut doc, "tb", "N");
+    assert_eq!(plain(&doc, "p"), "N N C D C");
+    type_text(&mut doc, "th", "P");
+    assert_eq!(plain(&doc, "p"), "N N P D P");
+    type_text(&mut doc, "td", "Q");
+    assert_eq!(plain(&doc, "p"), "N N P Q P");
+}
+
+/// An extend of a property has no label of its source's object.
+#[test]
+fn an_extend_of_a_property_has_no_label() {
+    let doc = load(
+        r#"<graph><vector name="v" head="(3,4)"><label>V</label></vector><point extend="$v.head" name="H"/></graph><p name="p">[$H.label]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(plain(&doc, "p"), "[]");
+}
+
+/// A label of one `<math>` is its LaTeX in `\(` and `\)`, its text and
+/// LaTeX the math's; a change to any of them, typed or from an
+/// `<updateValue>`, with its delimiters or not, sets the math (#4375).
+#[test]
+fn a_label_of_one_math_takes_a_change_in_the_math() {
+    let mut doc = load(
+        r#"<textInput><label name="l"><math name="m">x^2</math></label></textInput><textInput name="v" bindValueTo="$l.value"/><textInput name="t" bindValueTo="$l.text"/><textInput name="x" bindValueTo="$l.latex"/>
+           <graph><point name="P">(1,2)<label><math name="n">P/3</math></label></point></graph><updateValue name="uv" target="$P.label" newValue="\frac{R}{3}" type="text"/>
+           <p name="p">$m|$l.value|$l.text|$l.latex|$n|$P.label</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        plain(&doc, "p"),
+        "x²|\\(x^{2}\\)|x²|x^{2}|P/3|\\(\\frac{P}{3}\\)"
+    );
+    type_text(&mut doc, "v", "y+1");
+    assert!(plain(&doc, "p").starts_with("y + 1|"));
+    type_text(&mut doc, "t", "z^2");
+    assert!(plain(&doc, "p").starts_with("z²|"));
+    type_text(&mut doc, "x", "\\frac{a}{b}");
+    assert!(plain(&doc, "p").starts_with("a/b|"));
+    type_text(&mut doc, "v", "\\(c^3\\)");
+    assert!(plain(&doc, "p").starts_with("c³|\\(c^{3}\\)|"));
+    let uv = doc.resolve_path("uv").unwrap();
+    let _ = doc.trigger(uv);
+    assert!(plain(&doc, "p").ends_with("|R/3|\\(\\frac{R}{3}\\)"));
 }

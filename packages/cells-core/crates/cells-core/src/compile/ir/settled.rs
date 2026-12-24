@@ -41,6 +41,11 @@ pub(in crate::compile) struct Clones {
     /// it (COPIES-1.10), by (template, element): the container copy it
     /// belongs to.
     pub(in crate::compile) rebuilt: HashMap<(TemplateId, ElemId), ElemId>,
+    /// Each row of a repeat rebuilt for an extend, linked to its
+    /// counterpart in the source's iteration (`link_rows`), by (template,
+    /// row): that counterpart, with its template. An answer's made
+    /// children are linked through it too (#3015).
+    pub(in crate::compile) linked: HashMap<(TemplateId, ElemId), (TemplateId, ElemId)>,
 }
 
 /// One container copy's clones.
@@ -143,6 +148,10 @@ pub(in crate::compile) struct Settled {
     /// each reference its body makes with the `response` made for it in
     /// that template, a response per iteration.
     pub(in crate::compile) considered_repeats: HashMap<(TemplateId, ElemId), Vec<ConsideredRepeat>>,
+    /// By (template, response), the references to the entries of a list
+    /// of texts marked isResponse that the response records, one entry
+    /// each (#3668).
+    pub(in crate::compile) entry_responses: HashMap<(TemplateId, ElemId), Vec<RefId>>,
     /// By (template, answer), the inputs outside it that name it with
     /// `forAnswer` (ADR 0094), in document order, each with a reference to
     /// it from the answer: its inputs, a response each.
@@ -158,6 +167,10 @@ pub(in crate::compile) struct Settled {
     /// where it has no response else, one its whens read. Each with the
     /// reference that reads the live value.
     pub(in crate::compile) value_responses: HashMap<(TemplateId, ElemId), Vec<(RefId, ElemId)>>,
+    /// The references an award's `referencesAreResponses` names that a
+    /// `<list>` in its when holds alone (`<list>$r</list>`): the list is
+    /// the response, one value of its entries (#3668).
+    pub(in crate::compile) responses_as_lists: HashSet<NodeId>,
     /// The references in whens that stand for a value's response (ADR
     /// 0098): the response's own value, whatever prop they name.
     pub(in crate::compile) value_reads: HashSet<WhenRef>,
@@ -197,6 +210,12 @@ pub(in crate::compile) struct Settled {
     /// `<list>$r</list>` reads it (names.md, #3015), not a copy of the
     /// repeat.
     pub(in crate::compile) extend_as_content: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// Each container copy of a repeat's iteration (`<group
+    /// extend="$r[2]"/>`, #3811), by (template, copy): its extend, which
+    /// outlining clears once it has cloned the iteration's content, so a
+    /// name after the copy that none of its clones has, its value or
+    /// index, reads the iteration's.
+    pub(in crate::compile) iteration_copies: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
     /// Every place that wants another place's type, resolved by the
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:

@@ -161,7 +161,32 @@ macro_rules! component_types {
             )*
         }
 
-        impl ComponentType {
+        /// The default of number display setting `i` of `ty` where nothing gives
+/// it, as the current core's (`returnNumberDisplayStateVariableDefinitions`):
+/// 3 digits, 2 decimals and 10^(-14) as zero; 14 digits on a `<round>`, which
+/// shows what it computes; 10 digits and no small number as zero on the
+/// math inputs. None for any other prop.
+pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
+    let def = ty.prop_defs().get(i)?;
+    if def.from != PropFrom::Display {
+        return None;
+    }
+    let input = matches!(
+        ty,
+        ComponentType::MathInput | ComponentType::MatrixInput | ComponentType::FractionInput
+    );
+    Some(match def.name {
+        "displayDigits" if ty == ComponentType::Round => 14.0,
+        "displayDigits" if input => 10.0,
+        "displayDigits" => 3.0,
+        "displayDecimals" => 2.0,
+        "displaySmallAsZero" if input => 0.0,
+        "displaySmallAsZero" => 1e-14,
+        _ => return None,
+    })
+}
+
+impl ComponentType {
             /// Every type, in discriminant order.
             pub const ALL: &[ComponentType] = &[
                 $(ComponentType::$variant,)*
@@ -941,6 +966,16 @@ impl ComponentType {
             }
             PropSel::At(PropAt::List | PropAt::Item(_) | PropAt::Coord(..))
                 if self.list_entry() == Some(EntryKind::Boolean) =>
+            {
+                Some(Role::BooleanValue)
+            }
+            // An entry of a named sequence the type declares a list of
+            // booleans (a cobweb's `correctVertices`, a response's
+            // boolean entries).
+            PropSel::At(PropAt::Sequence(_))
+                if self.sel_type(sel).is_some_and(
+                    |t| matches!(t, PropType::ListOf(e) if PropType::Is(e).is_boolean()),
+                ) =>
             {
                 Some(Role::BooleanValue)
             }
@@ -1756,6 +1791,12 @@ impl ComponentType {
         self.structure_kind().is_some() || self.numbering() == Some(Numbering::PassesBoth)
     }
 
+    /// Whether a `<collect>` gathers from inside an element of this type:
+    /// not from a `<setup>`, whose content is defined, not shown (#3873).
+    pub fn collected_through(self) -> bool {
+        self != ComponentType::Setup
+    }
+
     /// The structural cell of a type built like a repeat (one scope per
     /// iteration, [`StructureKind::Repeat`]): its `count` prop.
     pub fn count_prop(self) -> Option<usize> {
@@ -2072,6 +2113,45 @@ impl ComponentType {
     /// its points are. None for a type that is never a member.
     pub fn sticky_layout(self) -> Option<(crate::tick::snap::Shape, StickyPoints)> {
         self.def().sticky
+    }
+}
+
+/// Whether attribute `attr` of a `<tag>` takes one number, math or point:
+/// written empty, it is read as not written, with a warning at it
+/// (DIAGNOSTICS-2.8, #3250). A boolean written empty is true, and a text,
+/// a list or a keyword written empty is a value of its own.
+pub(crate) fn attr_takes_one_value(tag: &str, attr: &str) -> bool {
+    use crate::compile::api::ValueKind as K;
+    let Some(ty) = ComponentType::from_tag(tag) else {
+        return false;
+    };
+    // The prop the attribute gives, or the props it combines (a circle's
+    // `center`): one a display setting reads, or a style, has its own
+    // reading of a bare attribute (a flag's on).
+    let name = match ty
+        .prop_defs()
+        .iter()
+        .find(|d| d.attr_name().eq_ignore_ascii_case(attr))
+    {
+        Some(def)
+            if matches!(
+                def.from,
+                PropFrom::Attribute | PropFrom::AttributeOr { .. } | PropFrom::ByPlanner
+            ) =>
+        {
+            def.name
+        }
+        Some(_) => return false,
+        None => match ty.combined_names().find(|n| n.eq_ignore_ascii_case(attr)) {
+            Some(n) => n,
+            None => return false,
+        },
+    };
+    match ty.prop_type(name) {
+        Some(t @ PropType::Is(_)) => {
+            matches!(t.value_kind(), Some(K::Number | K::Math | K::Point))
+        }
+        _ => false,
     }
 }
 
@@ -2537,9 +2617,60 @@ mod tests {
         // is written to it, shown simplified (#4325).
         // `ref_written_content`: a math input's prefillLatex naming an
         // element is that element's literal LaTeX (#2996).
+        // `error_at_input_in`: an input in an inline choice input's own
+        // choice is an error at it (REFERENCES-1.11, #3075).
         // `item_ref`: item `k` of a repeat or a collect whose count is a
         // cell, an entry of a capped list over it (ADR 0129, amended).
-        const PLAN_CTX_METHODS: usize = 152;
+        // `capped_items`: a capped list's live length and entries, among a
+        // list operator's operands (ADR 0129, amended).
+        // `children_as_text`: a label's `text` and `latex`, its children
+        // with each math's own text or LaTeX (#4614).
+        // `written_text`: content or an attribute written as an array, a
+        // set or an interval isn't a point's coordinates (#3327).
+        // `warn_decided`: such content written literally is a warning,
+        // though its code is the current core's info (#3327).
+        // `ref_function_symbols`: the references a one-input operator
+        // over math reads as function symbols in its text, as a
+        // `<math>`'s `referencesAreFunctionSymbols` (#2986).
+        // `read_as`: an operator's expression read as its text operands
+        // are, a `<sum splitSymbols="false">`'s.
+        // `operator_attr_text`: how an operator over math reads its text,
+        // as written or as an operator it is written in says.
+        // `path_hides`: the `hide` of each element on a sort or shuffle
+        // operand's path, which hides its entry (#2982).
+        // `static_entries`: how many entries a reference names, so a select
+        // of one binds a plain math input (row 167).
+        // `extend_prop`: a prop of the element whose prop the element
+        // extends, a vector's angle brackets through its displacement
+        // (#3428).
+        // `entry_hides`: the hide of each entry of a capped list whose
+        // entries can hide but with it, which its text leaves out (#2982).
+        // `ref_content_one_number`: a math input bound to a lowered math of one
+        // number takes an exact entry (ADR 0141).
+        // `condition_attr_nodes`: an attribute written as a condition, a
+        // choice's credit `$animal=cat` read as 1 or 0 (#3759).
+        // `referent_display_text`: a `<text>` of a math, or of a number's
+        // math, shows it with the display settings written on it, its
+        // `text` (INHERITANCE-1.8).
+        // `attempts_may_be_written`: a container's unwritten
+        // `maxNumAttempts` is stored only where a reference may write it
+        // (#3678).
+        // `list_part_refs`: a point's coordinates read whole in a text
+        // (`$v.xs`) are each coordinate's text, joined (#2989).
+        // `named_by_bare_reference`: notation read as what it shows
+        // (`$m`, #4267) plans it.
+        // `warn_at_child`, `child_written_attr_text`: PreFigure's warnings
+        // about a graph's descendants (CORE-REQUESTS row 187).
+        // `iteration_reference_kind`: a typed list refuses a repeat whose
+        // iterations are each a bare reference rather than read it as one
+        // wrong entry (CORE-REQUESTS row 175).
+        // `reads_response`: a `<boolean>` of an answer's response, missing
+        // before a submission, is false (ANSWERS-1.2).
+        // `ref_pieces`: a text reads `$t.words` whole as its pieces
+        // joined (#2988).
+        // `child_attr_references`: an annotation's `ref` PreFigure reads
+        // (CORE-REQUESTS row 187).
+        const PLAN_CTX_METHODS: usize = 176;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

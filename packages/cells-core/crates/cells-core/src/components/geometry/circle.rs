@@ -55,6 +55,10 @@ component! {
         extrapolateForward: echo("false"),
         splineForm: echo_choice(&["centripetal", "uniform"]),
         showCoordsWhenDragging: echo("true"),
+        // Whether the renderer leaves out the mark at the graph's edge
+        // that points to it while it is off the graph, as written. A
+        // graph's `hideOffGraphIndicators` isn't read yet.
+        hideOffGraphIndicator: echo("false"),
         addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true", "false"]),
         filled: echo("false"),
         controlOrder: echo("0"),
@@ -79,7 +83,7 @@ component! {
     }
     // A point constrained to a circle is projected onto it.
     // Whether the renderer fills it.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, hideOffGraphIndicator }
     constrain_target { ports: [cx, cy, radius], shape: Circle }
     // A drag of its center, the center as a reference, moves the circle:
     // its numerical center (ADR 0125).
@@ -89,6 +93,12 @@ component! {
         radius: Scalar,
         through: Points(3),
         draggable: Flag(true),
+        // Read back as written (their echoes); a circle is drawn as one
+        // whatever they say.
+        flipFunction: Text,
+        numDiscretizationPoints: Text,
+        splineTension: Text,
+        splineForm: Text,
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -97,23 +107,23 @@ component! {
     planner: Plan(plan),
 }
 
-/// Why a circle cannot be what its attributes ask: warning code and
-/// message.
+/// Through points past what a circle can use, and what it can use then:
+/// warning code and message (#4167).
 const TOO_MANY_THROUGH: (&str, &str) = (
     "doenet-w0028",
-    "Cannot calculate circle through more than 3 points.",
+    "a circle goes through at most 3 points: the points after the third are ignored",
 );
 const RADIUS_CENTER_AND_THROUGH: (&str, &str) = (
     "doenet-w0029",
-    "Cannot calculate circle with specified radius, center and through points.",
+    "a circle with a center and a radius goes through no point it is given: the through points are ignored",
 );
 const CENTER_AND_THROUGH_POINTS: (&str, &str) = (
     "doenet-w0030",
-    "Cannot calculate circle with specified center through more than 1 point.",
+    "a circle with a center goes through one point it is given: the points after the first are ignored",
 );
 const RADIUS_AND_THROUGH_POINTS: (&str, &str) = (
     "doenet-w0032",
-    "Cannot create circle through more than two points with a specified radius.",
+    "a circle with a radius goes through at most two points it is given: the points after the second are ignored",
 );
 const INVALID_CENTER: (&str, &str) = (
     "doenet-w0033",
@@ -202,23 +212,57 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(c) => Wire::point(c, attr::center, 0),
         None => [Wire::own(at.cx), Wire::own(at.cy)],
     };
-    let over = if n > 3 {
-        Some(TOO_MANY_THROUGH)
-    } else if hc && hr && n >= 1 {
-        Some(RADIUS_CENTER_AND_THROUGH)
-    } else if hc && n >= 2 {
-        Some(CENTER_AND_THROUGH_POINTS)
-    } else if hr && n >= 3 {
-        Some(RADIUS_AND_THROUGH_POINTS)
-    } else {
-        None
+    // The through points the circle can use; more are ignored, with a
+    // warning at `through` (#4167).
+    let (usable, over) = match (hc, hr) {
+        (true, true) => (0, RADIUS_CENTER_AND_THROUGH),
+        (true, false) => (1, CENTER_AND_THROUGH_POINTS),
+        (false, true) => (2, RADIUS_AND_THROUGH_POINTS),
+        (false, false) => (3, TOO_MANY_THROUGH),
     };
-    let [cx, cy, radius] = match (over, hc, hr, n) {
-        (Some((code, message)), ..) => {
-            let w = ctx.warn(code, message);
-            [Wire::undefined(w), Wire::undefined(w), Wire::undefined(w)]
+    if n > usable {
+        let _ = ctx.warn_at_attribute("through", over.0, over.1, &[]);
+    }
+    // Points written that make no circle: a warning at `through`, and the
+    // circle is blank (DIAGNOSTICS-2.1, #4168).
+    let literal: Option<Vec<[f64; 2]>> = through.iter().take(usable).map(|p| p.literal()).collect();
+    match (hc, hr, literal.as_deref()) {
+        (false, false, Some(&[[x1, y1], [x2, y2], [x3, y3]]))
+            // Two the same make one through the others (`center_of_points`).
+            if (x2 - x1) * (y3 - y1) == (y2 - y1) * (x3 - x1)
+                && [x1, y1] != [x2, y2]
+                && [x1, y1] != [x3, y3]
+                && [x2, y2] != [x3, y3] =>
+        {
+            ctx.warn_at_attribute(
+                "through",
+                "cells-circle-points-in-a-line",
+                "three points in a line make no circle",
+                &[],
+            );
         }
-        (None, _, _, 0) => {
+        (false, true, Some(&[[x1, y1], [x2, y2]])) => {
+            let r = radius.as_ref().and_then(Source::literal);
+            let d2 = (x1 - x2).powi(2) + (y1 - y2).powi(2);
+            if let Some(r) = r
+                && (r < 0.0 || 4.0 * r * r < d2)
+            {
+                // As the current core words it (`Circle.js`).
+                let dist = (d2.sqrt() * 100.0).round() / 100.0;
+                ctx.warn_at_attribute(
+                    "through",
+                    "doenet-w0031",
+                    &format!(
+                        "Cannot calculate circle: given that the distance between the two points is {dist}, the specified radius {r} is too small."
+                    ),
+                    &[("distance", dist.to_string()), ("radius", r.to_string())],
+                );
+            }
+        }
+        _ => {}
+    }
+    let [cx, cy, radius] = match (hc, hr, n.min(usable)) {
+        (_, _, 0) => {
             let [cx, cy] = if hc {
                 [Wire::own(at.centerX), Wire::own(at.centerY)]
             } else {
@@ -229,12 +273,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             };
             [cx, cy, radius_wire(&mut wiring)]
         }
-        (None, true, false, 1) => ElemWiring::vector(
+        (true, false, 1) => ElemWiring::vector(
             [at.cx, at.cy, at.radius],
             VecOp::CircleCenterPoint,
             vec![at.centerX, at.centerY, tp(0, 0), tp(0, 1)],
         ),
-        (None, false, _, 1) => {
+        (false, _, 1) => {
             // The through point sits on top of the circle.
             let radius = radius_wire(&mut wiring);
             [
@@ -243,7 +287,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 radius,
             ]
         }
-        (None, false, true, 2) => {
+        (false, true, 2) => {
             let radius = radius_wire(&mut wiring);
             let [cx, cy] = ElemWiring::vector(
                 [at.cx, at.cy],
@@ -252,13 +296,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             );
             [cx, cy, radius]
         }
-        (None, false, false, n) => ElemWiring::vector(
+        (false, false, n) => ElemWiring::vector(
             [at.cx, at.cy, at.radius],
             VecOp::CirclePoints { n: byte(n) },
             (0..n).flat_map(|k| [tp(k, 0), tp(k, 1)]).collect(),
         ),
-        // A center with two or more points, a radius with three: `over`.
-        (None, ..) => unreachable!("an over-determined circle is warned about above"),
+        // No more points than `usable`.
+        _ => unreachable!("a circle uses no more through points than it can"),
     };
     wiring.set_planned(Planned {
         cx,

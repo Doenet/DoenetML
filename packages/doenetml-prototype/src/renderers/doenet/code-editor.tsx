@@ -13,7 +13,6 @@ import {
 } from "@doenet/ui-components";
 import { useTabStore } from "@ariakit/react";
 import { nanInfinityReviver, type DiagnosticRecord } from "@doenet/utils";
-import { prettyPrint } from "@doenet/parser/pretty-printer";
 import type { LSP } from "@doenet/codemirror";
 import type { HelpContent } from "@doenet/lsp-tools";
 import {
@@ -34,6 +33,7 @@ import { useT } from "../../i18n";
 import "./code-editor.css";
 import "./code-editor-help.css";
 import { useCoreAction } from "./_core-action";
+import { EmbeddedDocumentContext } from "./document";
 import { useElementId } from "../utils";
 
 // The editor is loaded when a document first draws one, so a document
@@ -366,7 +366,11 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
     );
 
     const onFormat = (asDoenetML: boolean) => {
-        prettyPrint(text, { doenetSyntax: asDoenetML, tabWidth: 2 })
+        // The printer brings the schema with it: loaded when first asked.
+        import("@doenet/parser/pretty-printer")
+            .then(({ prettyPrint }) =>
+                prettyPrint(text, { doenetSyntax: asDoenetML, tabWidth: 2 }),
+            )
             .then((printed) => onChange(printed))
             .catch((err) => console.error("codeEditor: format failed", err));
     };
@@ -507,16 +511,18 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
             </div>
             <div className="viewer" id={`${htmlId}-viewer`} tabIndex={-1}>
                 <React.Suspense fallback={null}>
-                    <DoenetML
-                        key={viewerResetNum}
-                        doenetML={viewerSource}
-                        activityId={activityId}
-                        prefixForIds={`${elementId}::`}
-                        darkMode={theme}
-                        setDiagnosticsCallback={setDiagnostics}
-                        requestedVariantIndex={variants.index}
-                        generatedVariantCallback={onGeneratedVariant}
-                    />
+                    <EmbeddedDocumentContext.Provider value={true}>
+                        <DoenetML
+                            key={viewerResetNum}
+                            doenetML={viewerSource}
+                            activityId={activityId}
+                            prefixForIds={`${elementId}::`}
+                            darkMode={theme}
+                            setDiagnosticsCallback={setDiagnostics}
+                            requestedVariantIndex={variants.index}
+                            generatedVariantCallback={onGeneratedVariant}
+                        />
+                    </EmbeddedDocumentContext.Provider>
                 </React.Suspense>
             </div>
         </div>

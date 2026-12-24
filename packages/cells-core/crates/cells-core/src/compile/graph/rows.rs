@@ -91,7 +91,10 @@ impl<'c> Stamp<'c> {
                     self.set(
                         s,
                         Def::op(
-                            GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath { writes: false })),
+                            GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath {
+                                writes: false,
+                                symbolic: false,
+                            })),
                             vec![entry],
                         ),
                     );
@@ -107,11 +110,11 @@ impl<'c> Stamp<'c> {
                 let def = if Some(pi) == row.prop_index("hide") {
                     match shape.row_hide_slot(n, k) {
                         Some(h) => Def::Alias(self.slot(c, h)),
-                        None => Def::Const(Some(0.0)),
+                        None => Def::Const(Known::of(0.0)),
                     }
                 } else if Some(pi) == row.prop_index("numDimensions") {
                     // A point of two coordinates (#2989).
-                    Def::Const(Some(2.0))
+                    Def::Const(Known::of(2.0))
                 } else {
                     Def::Alias(self.missing())
                 };

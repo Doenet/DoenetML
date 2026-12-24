@@ -378,12 +378,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     )?;
     let as_list = flag("asList", attrs.asList, section_tag.as_list)?;
     // Only a tag that groups divisions names itself by a word the author
-    // may replace, as in the current core.
-    if attrs.renameTo.is_some() && !section_tag.as_list {
-        return Err(Error::Unsupported(format!(
-            "'renameTo' on a <{tag}>: only a <problems> or an <exercises> takes it"
-        )));
-    }
+    // may replace, as in the current core. Elsewhere it is an error at the
+    // attribute, and the division is made without it (DIAGNOSTICS-2.8).
+    let rename_to = match &attrs.renameTo {
+        Some(_) if !section_tag.as_list => {
+            ctx.error_not_boxing(
+                &Error::Unsupported(format!(
+                    "'renameTo' on a <{tag}>: only a <problems> or an <exercises> takes it"
+                ))
+                .at_attr("renameTo"),
+            );
+            None
+        }
+        r => r.as_ref(),
+    };
     let section_number = section_number(
         ctx,
         &mut wiring,
@@ -392,7 +400,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     );
     // An author's `renameTo` passes through in every language; else the
     // host's word for the document's language, else the English.
-    let word = match &attrs.renameTo {
+    let word = match rename_to {
         Some(word) => word.trim().to_string(),
         None => ctx
             .host_word(section_tag.word_id)

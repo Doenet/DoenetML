@@ -184,6 +184,9 @@ impl<'a> SourceReader<'a> {
             return None;
         };
         let plan = &ar.refs[p.index()];
+        if plan.then.is_some() {
+            return ty.value_kind();
+        }
         // An entry two cells wide is a point (an entry of a sort of points,
         // #4313).
         if plan.entries.last().is_some_and(|x| x.width == 2) {
@@ -211,6 +214,93 @@ impl<'a> SourceReader<'a> {
             }
         }
         ty.value_kind()
+            .or_else(|| self.ordered_entry_kind(ar, t, p))
+    }
+
+    /// The kind of an entry `p` names of a `<sort>` or `<shuffle>`, whose
+    /// entries are of the kind of its operands (LISTS-1.2, #4185), when
+    /// its record tells it: a written `type`, else its children, plain
+    /// text that is no decimal number a math (TYPES-2.6), a `<text>` or a
+    /// list of texts a text. None when a child only planning knows (a
+    /// reference) could decide it.
+    fn ordered_entry_kind(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Option<ValueKind> {
+        use crate::components::ComponentType as T;
+        let plan = &ar.refs[p.index()];
+        if plan.entries.len() != 1 {
+            return None;
+        }
+        let mut last = None;
+        for step in &plan.steps {
+            match step {
+                Step::Elem(e) => last = Some(*e),
+                _ => return None,
+            }
+        }
+        let (at, e) = (self.template_up(t, plan.hops), last?);
+        let el = &self.outlined(at).elems[e.index()];
+        if !matches!(el.component_type, T::Sort | T::Shuffle) || el.node == NodeId::NONE {
+            return None;
+        }
+        // Its entries: no prop, or the one a bare reference reads.
+        if let Some(rp) = plan.prop
+            && rp.sel_on(el.component_type) != el.component_type.default_sel()
+        {
+            return None;
+        }
+        let d = self.dast;
+        let named = |a: Option<AttrId>| {
+            a.and_then(|a| self.attr_text(a))
+                .map(|s| s.trim().to_ascii_lowercase())
+        };
+        let kind_named = |s: &str| match s {
+            "text" => Some(ValueKind::Text),
+            "math" => Some(ValueKind::Math),
+            "number" => Some(ValueKind::Number),
+            "boolean" => Some(ValueKind::Boolean),
+            _ => None,
+        };
+        if let Some(written) = named(d.attr_peek(el.node, "type")) {
+            return kind_named(&written);
+        }
+        let (mut text, mut math, mut unknown) = (false, false, false);
+        for &c in d.children(el.node) {
+            match d.kind(c) {
+                NodeKind::Text => {
+                    let s = d.str(c);
+                    if s.split_whitespace()
+                        .any(|w| !crate::components::operators::sort::decimal(w))
+                    {
+                        math = true;
+                    }
+                }
+                NodeKind::Element => {
+                    let k = match d.str(c).to_ascii_lowercase().as_str() {
+                        "text" => Some(ValueKind::Text),
+                        "math" => Some(ValueKind::Math),
+                        "number" | "integer" => Some(ValueKind::Number),
+                        "list" => named(d.attr_peek(c, "type")).and_then(|s| kind_named(&s)),
+                        _ => None,
+                    };
+                    match k {
+                        Some(ValueKind::Text) => text = true,
+                        Some(ValueKind::Math) => math = true,
+                        Some(ValueKind::Number) => {}
+                        _ => unknown = true,
+                    }
+                }
+                NodeKind::Macro => unknown = true,
+                NodeKind::Other => {}
+            }
+        }
+        if text {
+            Some(ValueKind::Text)
+        } else if unknown {
+            None
+        } else if math {
+            Some(ValueKind::Math)
+        } else {
+            Some(ValueKind::Number)
+        }
     }
 
     /// A number attribute's value (ATTRIBUTES-1.1 to ATTRIBUTES-1.3, ADR 0113): a literal
@@ -498,6 +588,47 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// A coordinate's source from its expression ([`Self::plan_from_expr`]).
+    /// One that is no number and reads nothing, `a`, keeps its text,
+    /// which its symbolic number shows (#3441).
+    fn plan_coord(&self, ar: &mut Arenas, t: TemplateId, id: ExprId, toks: &[Token]) -> Source {
+        if !ar.arena.is_numeric(id) && ar.arena.no_cells(id) {
+            ar.sym_text
+                .entry(id)
+                .or_insert_with(|| SymText::Spelled(expr::spelled(toks)));
+            ar.coord_exprs.insert(id);
+        }
+        // A reference to a math, `($x, 2)`: its number, or the math when it
+        // gives none, as a written one is.
+        if let Expr::Cell(p) = *ar.arena.get(id)
+            && ar.refs[p.index()].entries.is_empty()
+            && self.ref_value_kind(ar, t, p) == Some(ValueKind::Math)
+        {
+            // Of a value whose number is its expression evaluated (a math
+            // input's `value`), the expression, and the number for a
+            // numeric math, which holds no expression.
+            let number = p;
+            let mut p = p;
+            if ar.refs[p.index()].prop.is_none()
+                && let Ok(Some(ty)) = self.ref_target_type(ar, t, p)
+                && let Some(d) = ty.default_prop()
+                && let Some(di) = ty.prop_defs().iter().position(|pd| pd.name == d)
+                && let Some(of) = ty.expr_of(di)
+                && usize::from(of.at) != di
+                && let Some(expr) = RefProp::named(ty, ty.prop_defs()[usize::from(of.at)].name)
+            {
+                let mut plan = ar.refs[p.index()].clone();
+                plan.prop = Some(expr);
+                p = ar.push_ref(plan);
+            }
+            return Source::op(
+                OpSpec::Sym(SymKind::Coordinate),
+                vec![Arg::Ref(p, Sel::Whole), Arg::Ref(number, Sel::Whole)],
+            );
+        }
+        self.plan_from_expr(ar, id)
+    }
+
     /// `(a, b)`: two scalar sources from tuple text, with `$ref` leaves.
     pub(in crate::compile) fn plan_tuple(
         &self,
@@ -542,7 +673,7 @@ impl<'a> SourceReader<'a> {
                 reason: "expected a tuple like (x, y)".into(),
             });
         };
-        let mut point = self.point_from_entries(ar, &entries, src)?;
+        let mut point = self.point_from_entries(ar, t, &entries, src)?;
         // A coordinate an evaluation gives is computed, not given: a drag
         // doesn't write it (CORE-REQUESTS row 50).
         for (coord, evaluated) in point.iter_mut().zip(self.evaluated_entries(nodes)) {
@@ -557,6 +688,7 @@ impl<'a> SourceReader<'a> {
     pub(in crate::compile) fn point_from_entries(
         &self,
         ar: &mut Arenas,
+        t: TemplateId,
         parts: &[Vec<Token>],
         src: MathSrc<'_>,
     ) -> Result<[Source; 2]> {
@@ -566,11 +698,12 @@ impl<'a> SourceReader<'a> {
                 reason: format!("expected 2 coordinates, got {}", parts.len()),
             });
         };
+        let (xt, yt) = (&x[..], &y[..]);
         let (x, y) = (
             self.parse_tokens(ar, x, src)?,
             self.parse_tokens(ar, y, src)?,
         );
-        Ok([self.plan_from_expr(ar, x), self.plan_from_expr(ar, y)])
+        Ok([self.plan_coord(ar, t, x, xt), self.plan_coord(ar, t, y, yt)])
     }
 
     /// Math text that is a point of other than two dimensions (#2989): a
@@ -614,7 +747,7 @@ impl<'a> SourceReader<'a> {
                 let mut out = Vec::with_capacity(entries.len());
                 for entry in &entries {
                     let id = self.parse_tokens(ar, entry, src)?;
-                    out.push(self.plan_from_expr(ar, id));
+                    out.push(self.plan_coord(ar, t, id, entry));
                 }
                 Ok(Some(out))
             }

@@ -282,6 +282,13 @@ pub enum VecOp {
         /// How many branches.
         n: u8,
     },
+    /// A value that follows a source until it is written (ADR 0012,
+    /// amended): inputs are a flag, the source and the held value; the
+    /// output is the source while the flag is 0 (or not given), else the
+    /// held value. Any write takes over: the inverse writes the held value
+    /// and sets the flag, and never writes the source (a math input's
+    /// prefill, followed until the reader enters a value).
+    Follow,
     /// Credit over scored items: inputs are `n` weights then `n` credits;
     /// outputs are the weighted mean and the total weight. The mean is 1 when
     /// the total weight is 0 (nothing scored). No inverse: credit is not set by
@@ -367,7 +374,13 @@ pub enum VecOp {
     /// writes the slope and signed length the ends have, and `P` where it
     /// sits on them, as the current core's `<lineSegment slope length>`
     /// does.
-    SegmentPolar,
+    SegmentPolar {
+        /// The slope is the author's: a drag that leaves the segment
+        /// vertical writes it Infinity and puts the direction in the
+        /// length's sign (#3250, #4424). Else the slope, held, keeps the
+        /// direction (`-Infinity` down) and the length stays a distance.
+        slope_written: bool,
+    },
     /// Inputs (ax, ay, mx, my, t); outputs a segment's two ends, `A` and
     /// `A + (M - A) / t`, so `M` is the point at `t` along it, as the
     /// current core's `<lineSegment endpoints midpoint>` makes it. A
@@ -2377,6 +2390,7 @@ impl VecOp {
             VecOp::ProjectLine => 6,
             VecOp::First { n } => n as usize,
             VecOp::Choose { n } => n as usize + 1,
+            VecOp::Follow => 3,
             VecOp::WeightedMean { n } => 2 * n as usize,
             VecOp::Clamp => 3,
             VecOp::Centroid { n } => 2 * n as usize,
@@ -2393,7 +2407,7 @@ impl VecOp {
             VecOp::PolygonMeasures { n } => 2 * n as usize,
             VecOp::Turn => 5,
             VecOp::Attract => 5,
-            VecOp::SegmentPolar | VecOp::SegmentMirror => 5,
+            VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => 5,
             VecOp::SegmentMeasures => 4,
             VecOp::Scan { n, .. } | VecOp::Sort { n, .. } => n as usize,
             VecOp::Shuffle { n } => n as usize + 1,
@@ -2436,7 +2450,7 @@ impl VecOp {
             VecOp::LinePointsFromCoeffs => 0b111,
             VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract => 0b11,
             VecOp::Constrain { .. } => 0b11,
-            VecOp::SegmentPolar | VecOp::SegmentMirror | VecOp::SegmentMeasures => first(4),
+            VecOp::SegmentPolar { .. } | VecOp::SegmentMirror | VecOp::SegmentMeasures => first(4),
             VecOp::First { .. }
             | VecOp::WeightedMean { .. }
             | VecOp::SequencePick { .. }
@@ -2447,6 +2461,8 @@ impl VecOp {
             | VecOp::Draws { .. }
             | VecOp::Moments { .. } => 0,
             VecOp::Choose { n } => first(n as usize + 1) & !1,
+            // The flag and the held value; never the source.
+            VecOp::Follow => 0b101,
             VecOp::Clamp | VecOp::Wrap => 1,
             VecOp::SequenceWritten => 0b1110,
             VecOp::Centroid { n } => first(2 * n as usize),
@@ -2519,6 +2535,12 @@ impl VecOp {
                 Some(k) if active_branch(k, n).is_some() => inputs[k as usize],
                 _ => Range::Top,
             },
+            // As the forward pass: a flag of 0 or NaN follows the source.
+            VecOp::Follow => match inputs.first().and_then(|r| r.as_point()) {
+                Some(f) if f == 0.0 || f.is_nan() => inputs[1],
+                Some(_) => inputs[2],
+                _ => Range::Top,
+            },
             VecOp::Clamp => match inputs {
                 [x, lo, hi] => x.corners(*lo, f64::max).corners(*hi, f64::min),
                 _ => Range::Top,
@@ -2588,11 +2610,12 @@ impl VecOp {
             VecOp::PolarSlope | VecOp::PolarDirection { .. } => 2,
             VecOp::LinePointsFromCoeffs => 4,
             VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract => 2,
-            VecOp::SegmentPolar | VecOp::SegmentMirror => 4,
+            VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => 4,
             VecOp::SegmentMeasures => 2,
             VecOp::PolygonMeasures { .. } => 2,
             VecOp::First { .. }
             | VecOp::Choose { .. }
+            | VecOp::Follow
             | VecOp::Clamp
             | VecOp::SequencePick { .. }
             | VecOp::Reduce { .. }
@@ -2680,6 +2703,33 @@ impl VecOp {
         }
     }
 
+    /// The input output `k` is as it is, where it is one: a vector's tail,
+    /// which its pair passes on. Such an output keeps a symbolic number
+    /// (ADR 0139); every other is cleared of one.
+    #[inline]
+    pub fn passes(&self, k: usize) -> Option<usize> {
+        match *self {
+            VecOp::Pair { by, dim } => {
+                let d = dim as usize;
+                let (j, second) = (k % d, k >= d);
+                match (by, second) {
+                    (
+                        PairBy::Offset
+                        | PairBy::Corner
+                        | PairBy::Mirror
+                        | PairBy::CornerMirror
+                        | PairBy::Points,
+                        false,
+                    )
+                    | (PairBy::Back, true) => Some(j),
+                    (PairBy::Points, true) => Some(d + j),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
     /// Forward evaluation. `inp` holds the input values, `out` receives
     /// `n_out()` values; every output is missing when an input is and the
     /// operator is strict in it ([`VecOp::strict_in_missing`]).
@@ -2709,11 +2759,16 @@ impl VecOp {
                 out[0] = cx;
                 out[1] = cy;
                 out[2] = fmath::hypot(inp[0] - cx, inp[1] - cy);
+                // Points that make no circle (three in a line) leave its
+                // center and radius blank (VALUES-1.2, #4168).
+                no_shape(inp, out);
             }
             VecOp::CircleTwoPointsRadius => {
                 let (cx, cy) = circle_two_points_radius(inp[0], inp[1], inp[2], inp[3], inp[4]);
                 out[0] = cx;
                 out[1] = cy;
+                // Two points too far apart for the radius: as above.
+                no_shape(inp, out);
             }
             VecOp::PolarSlope => {
                 // At distance zero the points coincide whatever the slope
@@ -2760,6 +2815,13 @@ impl VecOp {
             }
             VecOp::Choose { n } => {
                 out[0] = active_branch(inp[0], n).map_or(crate::program::MISSING, |k| inp[k]);
+            }
+            VecOp::Follow => {
+                out[0] = if inp[0] == 0.0 || inp[0].is_nan() {
+                    inp[1]
+                } else {
+                    inp[2]
+                };
             }
             VecOp::WeightedMean { n } => {
                 let (w, c) = inp[..2 * n as usize].split_at(n as usize);
@@ -2809,7 +2871,7 @@ impl VecOp {
                 out[0] = perimeter;
                 out[1] = area;
             }
-            VecOp::SegmentPolar => {
+            VecOp::SegmentPolar { .. } => {
                 let [x1, y1, x2, y2] = segment_polar(&inp[..5]);
                 out[0] = x1;
                 out[1] = y1;
@@ -2833,7 +2895,13 @@ impl VecOp {
             }
             VecOp::SegmentMeasures => {
                 let (dx, dy) = (inp[2] - inp[0], inp[3] - inp[1]);
-                out[0] = dy / dx;
+                // The blank where a coordinate isn't a number, as where one
+                // is blank (lineSegment.slope, #3441).
+                out[0] = if dx.is_nan() || dy.is_nan() {
+                    crate::program::MISSING
+                } else {
+                    crate::program::scalar::upright(dy / dx)
+                };
                 out[1] = fmath::hypot(dx, dy);
             }
             VecOp::Attract => {
@@ -3166,12 +3234,12 @@ impl VecOp {
                 out.write(inputs[1], want(1));
                 true
             }
-            VecOp::SegmentPolar => {
+            VecOp::SegmentPolar { slope_written } => {
                 let t = inp[4];
                 // One end asked alone holds the other where it is, as the
                 // current core's segment does (#3369).
                 let (e1, e2) = ([want(0), want(1)], [want(2), want(3)]);
-                let (m, l) = slope_and_signed_length(e1, e2, inp[2]);
+                let (m, l) = slope_and_signed_length(e1, e2, inp[2], slope_written);
                 let p = [e1[0] + t * (e2[0] - e1[0]), e1[1] + t * (e2[1] - e1[1])];
                 let next = [p[0], p[1], m, l];
                 if !next[0].is_finite() || !next[1].is_finite() || next[3].is_nan() {
@@ -3286,6 +3354,19 @@ impl VecOp {
                 }
                 _ => false,
             },
+            // A write takes over from the source, whatever the flag is.
+            // The flag is set whether or not `held` takes the write: that
+            // relies on `held` being an essential given math, as the math
+            // input plans it (ADR 0012), which always does; a held that
+            // could refuse would leave the output on a stale value.
+            VecOp::Follow => match desired[0] {
+                Some(d) => {
+                    out.write(inputs[2], d);
+                    out.write(inputs[0], 1.0);
+                    true
+                }
+                None => false,
+            },
             VecOp::Clamp => match desired[0] {
                 Some(d) => {
                     out.write(inputs[0], clamp(d, inp[1], inp[2]));
@@ -3333,8 +3414,13 @@ impl VecOp {
                 let mut next = [0.0; 6];
                 next[..2 * d].copy_from_slice(&inp[..2 * d]);
                 for j in 0..d {
-                    let (asked_a, asked_b) = (desired[j].is_some(), desired[d + j].is_some());
-                    let (a, b) = (want(j), want(d + j));
+                    // A symbolic number asked for is no number to compute
+                    // with: the end stays as it is (ADR 0139).
+                    let asked =
+                        |k: usize| desired[k].is_some_and(|v| super::symbolic_handle(v).is_none());
+                    let (asked_a, asked_b) = (asked(j), asked(d + j));
+                    let end = |k: usize| if asked(k) { want(k) } else { cur[k] };
+                    let (a, b) = (end(j), end(d + j));
                     let q = inp[d + j];
                     let (np, nq) = match by {
                         PairBy::Offset => (a, if asked_b { b - a } else { q }),
@@ -3360,12 +3446,15 @@ impl VecOp {
                     return write_points(inputs, inp, &[a, b, c, d4], together, out);
                 }
                 // One coordinate (a rectangle's axis), or three (a
-                // vector's, #2989): each input written apart.
-                if next[..2 * d].iter().any(|v| !v.is_finite()) {
+                // vector's, #2989): each input written apart. An input
+                // left as it is (a coordinate that isn't a number, a
+                // symbolic number) doesn't block the others.
+                let kept = |i: usize| next[i].to_bits() == inp[i].to_bits();
+                if (0..2 * d).any(|i| !kept(i) && !next[i].is_finite()) {
                     return false;
                 }
                 for i in 0..2 * d {
-                    if next[i] != inp[i] {
+                    if !kept(i) && next[i] != inp[i] {
                         out.write(inputs[i], next[i]);
                     }
                 }
@@ -3538,6 +3627,34 @@ fn write_points(
 }
 
 /// One coordinate of a [`VecOp::Pair`]'s two outputs from its inputs'.
+/// [`pair`] over maths, for a pair one of whose coordinates is a
+/// symbolic number (ADR 0139).
+pub(crate) fn pair_math(
+    by: PairBy,
+    p: math_expressions::Expr,
+    q: math_expressions::Expr,
+) -> (math_expressions::Expr, math_expressions::Expr) {
+    use math_expressions::Expr;
+    let neg = |e: Expr| Expr::Neg(Box::new(e));
+    let half = |e: Expr| Expr::Div(Box::new(e), Box::new(crate::sym::engine::number(2.0)));
+    match by {
+        PairBy::Offset | PairBy::Corner => (p.clone(), Expr::Add(vec![p, q])),
+        PairBy::Back => (Expr::Add(vec![p.clone(), neg(q)]), p),
+        PairBy::Mirror | PairBy::CornerMirror => (
+            p.clone(),
+            Expr::Add(vec![
+                Expr::Mul(vec![crate::sym::engine::number(2.0), q]),
+                neg(p),
+            ]),
+        ),
+        PairBy::Center => (
+            Expr::Add(vec![p.clone(), neg(half(q.clone()))]),
+            Expr::Add(vec![p, half(q)]),
+        ),
+        PairBy::Points => (p, q),
+    }
+}
+
 fn pair(by: PairBy, p: f64, q: f64) -> (f64, f64) {
     match by {
         PairBy::Offset | PairBy::Corner => (p, p + q),
@@ -4114,10 +4231,11 @@ fn invert_rigid(
             let (c, s) = if rotate {
                 let theta = fmath::atan2(my, mx) - fmath::atan2(oy, ox);
                 let stretch = if dilate {
+                    // No nearer the pivot than `min_shrink` (#4142).
                     if om2 == 0.0 {
                         1.0
                     } else {
-                        ((mx * mx + my * my) / om2).sqrt()
+                        (mx * mx + my * my).sqrt().max(min_shrink) / om2.sqrt()
                     }
                 } else {
                     1.0
@@ -4233,23 +4351,35 @@ fn segment_polar(inp: &[f64]) -> [f64; 4] {
 
 /// The slope and signed length that put `e2` from `e1` along `dir(m)`, as
 /// the current core's `getSlopeAndSignedLength`: the length carries the
-/// sign of the run; a vertical segment's slope is ±∞ and its length
-/// positive; ends that coincide keep `fallback` with length 0.
-fn slope_and_signed_length(e1: [f64; 2], e2: [f64; 2], fallback: f64) -> (f64, f64) {
+/// sign of the run; a vertical segment's slope is ∞, whichever way it
+/// points, and its length carries the sign of the rise, where the slope
+/// is the author's (#3250, #4424); else its slope is ±∞ and its length
+/// the distance, as the current core's. Ends that coincide keep
+/// `fallback` with length 0.
+fn slope_and_signed_length(
+    e1: [f64; 2],
+    e2: [f64; 2],
+    fallback: f64,
+    slope_written: bool,
+) -> (f64, f64) {
     let (dx, dy) = (e2[0] - e1[0], e2[1] - e1[1]);
     if dx == 0.0 && dy == 0.0 {
         (fallback, 0.0)
+    } else if dx == 0.0 && slope_written {
+        (f64::INFINITY, dy)
     } else if dx == 0.0 {
-        (
-            if dy > 0.0 {
-                f64::INFINITY
-            } else {
-                f64::NEG_INFINITY
-            },
-            dy.abs(),
-        )
+        (f64::INFINITY.copysign(dy), dy.abs())
     } else {
         (dy / dx, fmath::hypot(dx, dy) * dx.signum())
+    }
+}
+
+/// Outputs of numbers that make no shape, blank: where every input is a
+/// number and an output is NaN, every output is the missing value
+/// (VALUES-1.2, #4168). An input that is no number keeps its NaN.
+fn no_shape(inp: &[f64], out: &mut [f64]) {
+    if out.iter().any(|x| x.is_nan()) && !inp.iter().any(|x| x.is_nan()) {
+        out.fill(crate::program::MISSING);
     }
 }
 
@@ -4500,7 +4630,9 @@ mod writes {
             VecOp::PolygonMeasures { n: 3 },
             VecOp::Turn,
             VecOp::Attract,
-            VecOp::SegmentPolar,
+            VecOp::SegmentPolar {
+                slope_written: true,
+            },
             VecOp::SegmentMirror,
             VecOp::SegmentMeasures,
             VecOp::RegularFrame {
@@ -4758,7 +4890,7 @@ mod writes {
             | VecOp::ProjectCircle
             | VecOp::ProjectLine
             | VecOp::Attract => points(1).collect(),
-            VecOp::SegmentPolar | VecOp::SegmentMirror => points(2).collect(),
+            VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => points(2).collect(),
             VecOp::SegmentMeasures => vec![vec![0], vec![1]],
             VecOp::LinePointsFromCoeffs | VecOp::Pair { dim: 2, .. } => points(2).collect(),
             VecOp::Pair { .. } => vec![vec![0], vec![1]],
@@ -4771,6 +4903,7 @@ mod writes {
             }
             VecOp::First { .. }
             | VecOp::Choose { .. }
+            | VecOp::Follow
             | VecOp::WeightedMean { .. }
             | VecOp::Clamp
             | VecOp::SequencePick { .. }

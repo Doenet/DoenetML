@@ -90,14 +90,17 @@ component! {
         // How many choices it has (#2995).
         numChoices: by_planner,
         // Whether it is a dropdown (choiceInput.inline): written on it or
-        // its source, else its answer's.
-        inline: by_planner { boolean },
+        // its source, else its answer's: a bare extend sits elsewhere.
+        inline: by_planner { boolean, sited },
         // Its choices' feedbacks, of the one submitted (#2993), joined by
         // spaces, and how many.
         feedbacks: by_planner { text },
         numFeedbacks: by_planner,
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
+        // Whether the reader's focus is in it: written by its
+        // `focusChanged`, never saved (`Document::save_state`).
+        focused: by_planner { written_by_action, boolean },
         matchPartial: echo("false"),
         shuffleOrder: echo("false"),
         preserveLastChoice: echo("false"),
@@ -106,6 +109,8 @@ component! {
         immediateValueChanged: valueChanged,
         numValues: numSelectedIndices,
         values: selectedValues,
+        // What the current core records when its answer is submitted.
+        valueToRecordOnSubmit: selectedIndices,
     }
     // Whether a renderer shows it as a dropdown.
     presentation { inline, placeHolder }
@@ -121,8 +126,8 @@ component! {
         // chosen, and choosing writes that text (choiceInput.bind).
         bindValueTo: Ref,
     }
-    actions { updateSelectedIndices: select }
-    params { VALUE_CHANGED }
+    actions { updateSelectedIndices: select, focusChanged: crate::components::inputs::focus_changed [Edit] }
+    params { VALUE_CHANGED, FOCUSED }
     // Its choices are built as components, and counted here.
     children: Rendered {
         choices: [Choice],
@@ -356,6 +361,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             input,
             tag: "choiceInput".into(),
         });
+    }
+    // An inline choice input written with an input in a choice: the
+    // dropdown shows the choice as text, so the input is an error at it.
+    if inline {
+        ctx.error_at_input_in("choice", "choiceInput");
     }
     let multiple = attrs.selectMultiple;
     if multiple && attrs.selectedIndex.is_some() {
@@ -979,6 +989,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         feedbacks,
         numFeedbacks: num_feedbacks,
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        focused: Wire::param(param::FOCUSED, 0.0),
         boundChosen: bound_chosen,
         preliminaryIndex: match bound {
             _ if multiple => Wire::constant(0.0),

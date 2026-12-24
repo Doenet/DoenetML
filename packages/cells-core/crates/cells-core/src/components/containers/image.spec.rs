@@ -32,6 +32,16 @@ spec! {
         expect { "i.rotate" = 2 }
     }
 
+    // #4555: not written, its aspectRatio is a blank an input bound to it
+    // sets and clears.
+    case "its aspectRatio not written is a blank an input sets" {
+        doenet r#"<image name="i" decorative /><image name="j" aspectRatio="2" decorative />
+                  <mathInput name="mi" bindValueTo="$i.aspectRatio"><label>a</label></mathInput>"#;
+        expect { "j.aspectRatio" = 2 }
+        request { "mi.value" = 0.5 }
+        expect { "i.aspectRatio" = 0.5 }
+    }
+
     // ADR 0078: the texts of its settings, settled from its literal
     // attributes.
     case "its size is its preset or the nearest to its width" {
@@ -100,5 +110,14 @@ spec! {
                   <text name="t">$a.licenseNames|$a.licenseUrls|$b.licenseNames|[$b.licenseUrls]|$a.asFileName</text>"#;
         expect { "t.value" = "Creative Commons Attribution, MIT License|https://creativecommons.org/licenses/by/3.0/, https://opensource.org/license/mit|Mine|[]|f.png" }
         diagnostics []
+    }
+
+    // A code that is no license's: an error at `licenseCodes`, read as
+    // not written (#3002).
+    case "a code that is no license is an error, and the image has none" {
+        doenet r#"<image name="i" source="a.png" licenseCodes="CC-BY bogus"><shortDescription>d</shortDescription></image>
+                  <text name="t">[$i.licenseNames]</text>"#;
+        expect { "t.value" = "[]" }
+        diagnostics ["cells-bad-keyword"]
     }
 }

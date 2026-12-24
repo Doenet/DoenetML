@@ -165,6 +165,11 @@ impl<'c> Stamp<'c> {
                     Func::Round => self.math_op(OpSpec::RoundMath, xs, t),
                     Func::Floor => self.math_op(OpSpec::Floor, xs, t),
                     Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), xs, t),
+                    Func::Mod => self.math_op(OpSpec::Mod, xs, t),
+                    Func::Atan2 => self.math_op(OpSpec::Atan2, xs, t),
+                    Func::NPr => self.math_op(OpSpec::NPr, xs, t),
+                    Func::NCr => self.math_op(OpSpec::NCr, xs, t),
+                    Func::NthRoot => self.math_op(OpSpec::NthRoot, xs, t),
                     // More than two arguments fold from the left.
                     Func::Min | Func::Max => {
                         let spec = if f == Func::Min {
@@ -241,7 +246,7 @@ impl<'c> Stamp<'c> {
         }
         if plans.is_empty() {
             self.origin = Some(MathOrigin::Constant(id, post));
-            return Def::Const(None);
+            return Def::Const(Known::NONE);
         }
         let mut leaves = Vec::with_capacity(plans.len());
         let mut math = Vec::with_capacity(plans.len());
@@ -442,12 +447,12 @@ impl<'c> Stamp<'c> {
         value: Option<GraphNode>,
     ) -> Def {
         if !self.makes_blank(id) {
-            return Def::Const(Some(f64::NAN));
+            return Def::Const(Known::of(f64::NAN));
         }
         let mut plans = Vec::new();
         occurrences(&self.c.plans.arena, id, &mut plans);
         if plans.is_empty() {
-            return Def::Const(Some(f64::NAN));
+            return Def::Const(Known::of(f64::NAN));
         }
         // A blank template reads the value first; a written one (#3471)
         // only its leaves.
@@ -521,7 +526,7 @@ impl Stamp<'_> {
         if c.plans.arena.has_call(id) {
             self.fail(Error::BadMath {
                 text,
-                reason: "round, floor, min, max and clamp are for numeric math only".into(),
+                reason: "clamp is for numeric math only".into(),
             });
             return;
         }

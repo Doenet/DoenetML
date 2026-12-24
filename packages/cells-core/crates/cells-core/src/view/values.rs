@@ -161,28 +161,6 @@ fn to_fixed(v: f64, d: usize) -> String {
     format!("{sign}{}", String::from_utf8(digits).unwrap_or_default())
 }
 
-/// A number's digits grouped by commas (`1,234,567.5`), as an
-/// `<intComma>` writes them.
-pub(crate) fn group_digits(number: &str) -> String {
-    let (sign, rest) = match number.strip_prefix('-') {
-        Some(r) => ("-", r),
-        None => ("", number),
-    };
-    let int_len = rest.chars().take_while(char::is_ascii_digit).count();
-    if int_len == 0 {
-        return number.to_string();
-    }
-    let (int, tail) = rest.split_at(int_len);
-    let mut grouped = String::new();
-    for (i, ch) in int.chars().enumerate() {
-        if i > 0 && (int_len - i) % 3 == 0 {
-            grouped.push(',');
-        }
-        grouped.push(ch);
-    }
-    format!("{sign}{grouped}{tail}")
-}
-
 /// The types whose value is a number, written by their number-display
 /// settings (the bridge's `NUMBER_TYPES`).
 const NUMBER_TYPES: &[&str] = &[
@@ -238,6 +216,16 @@ impl Reader<'_> {
         let display = self.display(c);
         let missing = self.missing(c, "value");
         let value = self.num(c, "value");
+        // The exact number a reader typed, beside its number (ADR 0141).
+        if let Some(cell) = prop_cell(self.doc, c, "value")
+            && let Some(&h) = self.doc.exact.get(&cell)
+        {
+            return self
+                .doc
+                .math
+                .engine
+                .display_latex(crate::sym::Handle::new(h), &display);
+        }
         let expr = prop_cell(self.doc, c, "expr");
         if let Some(cell) = expr
             && !self.cell(cell).is_nan()
@@ -247,7 +235,10 @@ impl Reader<'_> {
         // A numeric math input's value with no number is NaN, as its
         // copies show it (CORE-REQUESTS row 163); a math that is blank
         // otherwise (an empty cell's math) is blank.
-        if missing || (value.is_nan() && expr.is_some() && !self.numeric_input_value(c)) {
+        // A symbolic number (a coordinate that is no number, #3441) is its
+        // math, not a blank.
+        let blank_nan = value.is_nan() && crate::program::symbolic_handle(value).is_none();
+        if missing || (blank_nan && expr.is_some() && !self.numeric_input_value(c)) {
             return BLANK.into();
         }
         // A math lowered to numbers shows its text as written (#3471).
@@ -256,11 +247,7 @@ impl Reader<'_> {
         {
             return self.doc.display_latex(cell, &display);
         }
-        if value.is_finite() {
-            display.number_latex(value)
-        } else {
-            number_latex(value)
-        }
+        self.number_shown_latex(value, &display)
     }
 
     /// Whether `c`'s `value` is a numeric input's: an input with an
@@ -280,6 +267,21 @@ impl Reader<'_> {
                         self.doc.value_types.get(e.index()) != Some(&ValueType::Math)
                     })
             })
+    }
+
+    /// LaTeX of the number `v` as `display` writes it; a symbolic number
+    /// (a point's coordinate `a`, #3441) as its math.
+    pub(crate) fn number_shown_latex(&self, v: f64, display: &Display) -> String {
+        if let Some(h) = crate::program::symbolic_handle(v) {
+            self.doc
+                .math
+                .engine
+                .display_latex(crate::sym::Handle::new(h), display)
+        } else if v.is_finite() {
+            display.number_latex(v)
+        } else {
+            number_latex(v)
+        }
     }
 
     /// LaTeX of what a cell holds: text in `\text{}`, an expression, or a
@@ -309,7 +311,8 @@ impl Reader<'_> {
             // A number that is missing is a blank (VALUES-2.3), a type mix
             // in a list's entry among them (VALUES-1.4).
             _ if self.missing_cell(cell) => BLANK.into(),
-            _ => number_latex(v),
+            _ if v.is_finite() => number_latex(v),
+            _ => self.number_shown_latex(v, &Display::default()),
         }
     }
 
@@ -335,14 +338,12 @@ impl Reader<'_> {
                 return BLANK.into();
             }
             let value = self.num(c, "value");
-            return if value.is_finite() {
-                display.number_latex(value)
-            } else {
-                number_latex(value)
-            };
-        }
-        if tag == "intComma" {
-            return group_digits(&self.num_text(c, "value"));
+            if crate::program::symbolic_handle(value).is_some()
+                && doc.number_shown_math(c, value).is_none()
+            {
+                return number_latex(f64::NAN);
+            }
+            return self.number_shown_latex(value, &display);
         }
         // A list's entry (`<m>$l + 1</m>` shows its items): what it holds,
         // a math, a number or a text.
@@ -366,12 +367,17 @@ impl Reader<'_> {
             if self.cell(cell).is_nan() {
                 return BLANK.into();
             }
+            // A solution of an `<odeSystem>` has no formula: it shows as
+            // the current core's numerical function, `0` (row 159).
+            if doc.is_ode_solution(cell) {
+                return "0".into();
+            }
             let display = self.display(c);
             return doc.display_latex(cell, &display);
         }
         // A text goes into the LaTeX raw, as if its characters were
         // written there, nothing escaped (VALUES-2.7, #4048).
-        if matches!(tag, "pluralize" | "text" | "textInput") {
+        if matches!(tag, "pluralize" | "intComma" | "text" | "textInput") {
             return self.text(c, "value");
         }
         // A boolean goes in as its value, `true` or `false` (#4030).
@@ -572,21 +578,6 @@ impl Reader<'_> {
             .collect();
         parts.join("\\\\")
     }
-
-    /// A number prop as text, as the bridge's `numText` with no
-    /// `displayDecimals`; the blank when it is missing.
-    pub(crate) fn num_text(&mut self, c: CompIdx, name: &str) -> String {
-        match prop_cell(self.doc, c, name) {
-            None => format_number(f64::NAN),
-            Some(cell) => {
-                if self.missing_cell(cell) {
-                    BLANK.into()
-                } else {
-                    format_number(self.cell(cell))
-                }
-            }
-        }
-    }
 }
 
 /// Whether `c` is a math-display type whose LaTeX is its rows' (`<m>`).
@@ -647,8 +638,6 @@ mod tests {
             assert_eq!(js_number(v), s, "{v}");
         }
         assert_eq!(format_number(2.0 / 3.0), "0.6666666667");
-        assert_eq!(group_digits("-1234567.25"), "-1,234,567.25");
-        assert_eq!(group_digits("123"), "123");
         let fixed = |v, d: &str| format_number_decimals(v, Some(d.to_string()));
         assert_eq!(fixed(7.0, "1"), "7.0");
         assert_eq!(fixed(2.0 / 3.0, "3"), "0.667");

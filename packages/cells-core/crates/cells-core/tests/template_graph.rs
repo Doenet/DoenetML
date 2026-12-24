@@ -87,9 +87,8 @@ const PREFILLS: &[Findings] = &[
         "prefill-computed",
         r#"<number name="x">1</number><number name="n">$x + 1</number>
         <mathInput name="mi" prefill="$n"/>"#,
-        &[
-            "unsupported: prefill=\"$n.value\": a prefill reference must name a value that is not computed",
-        ],
+        // Followed since ADR 0012's amendment, not refused.
+        &[],
     ),
     (
         "prefill-counted",
@@ -116,10 +115,8 @@ const RESOLVE_FAILURES: &[Findings] = &[
     ),
     (
         "numeric-function-in-symbolic-math",
-        r#"<number name="n">1</number><math name="m">round($n) + x</math>"#,
-        &[
-            "cannot parse math 'round( cellN0 ) + x': round, floor, min, max and clamp are for numeric math only",
-        ],
+        r#"<number name="n">1</number><math name="m">clamp($n, 0, 1) + x</math>"#,
+        &["cannot parse math 'clamp( cellN0 , 0, 1) + x': clamp is for numeric math only"],
     ),
     (
         "collect-from-by-a-cell",
@@ -151,7 +148,7 @@ const RESOLVE_FAILURES: &[Findings] = &[
         <numberInput name="k" value="1"/>
         <p>$r[$k]</p>"#,
         &[
-            "unsupported: '$r' names a component by a cell, which only a value can be read through: name a prop of it",
+            "unsupported: '$r' names a component by a cell, which only a value can be read through: name a prop of it (at `$r[$k]`)",
         ],
     ),
     (

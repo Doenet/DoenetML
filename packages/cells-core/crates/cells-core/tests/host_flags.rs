@@ -301,3 +301,22 @@ fn the_cap_limits_a_pretzel() {
     let doc = capped(src, None);
     assert_eq!(v(&doc, "p", "maxNumAttempts"), f64::INFINITY);
 }
+
+/// Under the cap, a write to a limit written as a number is saved, and a
+/// reload keeps it, held under the cap (#3786).
+#[test]
+fn a_write_to_a_capped_literal_limit_survives_a_reload() {
+    let src = r#"<answer name="a" maxNumAttempts="1">x</answer>
+        <updateValue name="uv" target="$a.maxNumAttempts" newValue="5"/>"#;
+    let mut doc = capped(src, Some(2.0));
+    assert_eq!(v(&doc, "a", "maxNumAttempts"), 1.0);
+    let uv = doc.resolve_path("uv").unwrap();
+    let _ = doc.trigger(uv);
+    assert_eq!(v(&doc, "a", "maxNumAttempts"), 2.0);
+    assert_eq!(v(&doc, "a", "numAttemptsLeft"), 2.0);
+    let saved = doc.save_state();
+    let mut fresh = capped(src, Some(2.0));
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(v(&fresh, "a", "maxNumAttempts"), 2.0, "{saved}");
+    assert_eq!(v(&fresh, "a", "numAttemptsLeft"), 2.0);
+}

@@ -29,11 +29,6 @@ expectedFailures:
         reason: "the description is drawn"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4128"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<p>And <description>A desc</description> here.</p>"'
 ```
 
 ```yaml case
@@ -49,11 +44,6 @@ expectedFailures:
         reason: "the description is drawn, with no warning"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<document><title>T</title><description>A desc</description><p>b</p></document>"'
-    cells:
-        ref: "#4128"
-        reason: "no warning"
-        fails:
             - 'after the load: no warning at "<document><title>T</title><description>A desc</description><p>b</p></document>"'
 ```
 

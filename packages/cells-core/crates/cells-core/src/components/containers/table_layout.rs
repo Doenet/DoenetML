@@ -11,6 +11,193 @@ pub(crate) const HALIGNS: &[&str] = &["start", "center", "end", "justify"];
 /// The border weights, the default first.
 pub(crate) const BORDERS: &[&str] = &["none", "minor", "medium", "major"];
 
+/// A size as written: a number, and whether its unit is absolute.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Size {
+    pub(crate) size: f64,
+    pub(crate) is_absolute: bool,
+}
+
+/// Each unit's size in pixels, or in percent for `%` and `em`.
+fn unit(u: &str) -> f64 {
+    match u {
+        "em" => 100.0,
+        "in" | "inch" | "inches" => 96.0,
+        "pt" => 1.333_333_333_333,
+        "mm" | "millimeter" | "millimeters" => 3.779_529_6,
+        "cm" | "centimeter" | "centimeters" => 37.795_296,
+        _ => 1.0,
+    }
+}
+
+/// A size as written (`40%`, `2em`, `100px`, `100`), or none. Any unit but
+/// `%` and `em` is absolute.
+pub(crate) fn parse_size(text: &str) -> Option<Size> {
+    let t = text.trim();
+    let digits = t
+        .strip_prefix('-')
+        .map_or(t, |rest| rest)
+        .chars()
+        .take_while(|ch| ch.is_ascii_digit() || *ch == '.')
+        .count();
+    let start = usize::from(t.starts_with('-'));
+    if digits == 0 {
+        return None;
+    }
+    let number = &t[..start + digits];
+    let value: f64 = number.parse().ok()?;
+    if !value.is_finite() {
+        return None;
+    }
+    let u = t[start + digits..].trim();
+    Some(Size {
+        size: unit(u) * value,
+        is_absolute: !(u == "%" || u == "em"),
+    })
+}
+
+/// The sizes a list attribute writes, one per word.
+pub(crate) fn size_list(text: &str) -> Vec<Option<Size>> {
+    text.split_whitespace().map(parse_size).collect()
+}
+
+/// A size's number, or none for none or a non-finite one.
+pub(crate) fn size_number(size: Option<Size>) -> Option<f64> {
+    size.map(|s| s.size).filter(|s| s.is_finite())
+}
+
+/// The panels' widths, margins and gap, from those given: what is left of
+/// 100% goes to the widths not given, else to the margins not given, else
+/// between the panels; more than 100% is scaled to fit.
+pub(crate) fn fit_panels(
+    n: usize,
+    specified_widths: &[Option<f64>],
+    specified_margins: &[Option<f64>],
+) -> (Vec<f64>, Vec<f64>, f64) {
+    let mut widths: Vec<Option<f64>> = specified_widths.iter().take(n).copied().collect();
+    widths.resize(n, None);
+    let mut margins = [
+        specified_margins.first().copied().flatten(),
+        specified_margins.get(1).copied().flatten(),
+    ];
+    let mut gap = 0.0;
+    let total_width: f64 = widths.iter().flatten().sum();
+    let widths_undefined = widths.iter().filter(|w| w.is_none()).count();
+    let total_margin: f64 = margins.iter().flatten().sum::<f64>() * n as f64;
+    let margins_undefined = margins.iter().filter(|m| m.is_none()).count();
+    let total = total_width + total_margin;
+    if total >= 100.0 {
+        let scale = 100.0 / total;
+        for w in &mut widths {
+            *w = Some(w.map_or(0.0, |w| w * scale));
+        }
+        for m in &mut margins {
+            *m = Some(m.map_or(0.0, |m| m * scale));
+        }
+    } else if widths_undefined > 0 {
+        let each = (100.0 - total) / widths_undefined as f64;
+        for w in &mut widths {
+            w.get_or_insert(each);
+        }
+        for m in &mut margins {
+            m.get_or_insert(0.0);
+        }
+    } else if margins_undefined > 0 {
+        let each = (100.0 - total) / (margins_undefined * n) as f64;
+        for m in &mut margins {
+            m.get_or_insert(each);
+        }
+    } else if n > 1 {
+        gap = (100.0 - total) / (n - 1) as f64;
+    } else if n == 1 {
+        margins[1] = Some(100.0 - (margins[0].unwrap_or(0.0) + widths[0].unwrap_or(0.0)));
+    }
+    (
+        widths.into_iter().map(|w| w.unwrap_or(0.0)).collect(),
+        margins.into_iter().map(|m| m.unwrap_or(0.0)).collect(),
+        gap,
+    )
+}
+
+/// The widths an element writes for `n` panels, from its `widths` and
+/// `width` as written: `widths`, one each, the rest not given (`None`
+/// outside, unwritten); else `width`, the same for each; else none.
+pub(crate) fn widths_written(
+    widths: Option<&str>,
+    width: Option<&str>,
+    n: usize,
+) -> Vec<Option<Option<f64>>> {
+    // One that can't be read is read as not written, whole
+    // (`sideBySide.widths`, DIAGNOSTICS-2.8).
+    if let Some(widths) = widths.filter(|w| sizes_readable(w)) {
+        let sizes = size_list(widths);
+        return (0..n)
+            .map(|i| sizes.get(i).map(|s| size_number(*s)))
+            .collect();
+    }
+    if let Some(width) = width.filter(|w| sizes_readable(w)) {
+        let size = size_number(parse_size(width));
+        return vec![Some(size); n];
+    }
+    vec![None; n]
+}
+
+/// Whether every size `text` writes can be read: one that can't is an
+/// error at its attribute, read as not written (DIAGNOSTICS-2.8).
+pub(crate) fn sizes_readable(text: &str) -> bool {
+    size_list(text).iter().all(Option::is_some)
+}
+
+/// Whether `margins` text is read: `auto` and one that can't be read are
+/// as if not written, the second an error (`sideBySide.widths`).
+pub(crate) fn margins_readable(text: &str) -> bool {
+    text.trim().eq_ignore_ascii_case("auto") || sizes_readable(text)
+}
+
+/// Whether every alignment `text` writes is one.
+pub(crate) fn valigns_readable(text: &str) -> bool {
+    text.split_whitespace()
+        .all(|w| VALIGNS.contains(&w.to_lowercase().as_str()))
+}
+
+/// The two margins `margins` writes: one for both sides, or the first
+/// two; none when it is not written.
+pub(crate) fn margins_written(margins: Option<&str>) -> Option<Vec<Option<f64>>> {
+    let margins = margins.filter(|m| sizes_readable(m))?;
+    let sizes = size_list(margins);
+    Some(match sizes.as_slice() {
+        [] => vec![None, None],
+        [one] => vec![size_number(*one); 2],
+        [a, b, ..] => vec![size_number(*a), size_number(*b)],
+    })
+}
+
+/// The alignments an element writes for `n` panels from its `valigns` and
+/// `valign`, as [`widths_written`]; one that is no alignment is read as
+/// not written, whole.
+pub(crate) fn valigns_written(
+    valigns: Option<&str>,
+    valign: Option<&str>,
+    n: usize,
+) -> Vec<Option<String>> {
+    let valid = |v: &str| {
+        let l = v.trim().to_lowercase();
+        if VALIGNS.contains(&l.as_str()) {
+            l
+        } else {
+            "top".into()
+        }
+    };
+    if let Some(valigns) = valigns.filter(|v| valigns_readable(v)) {
+        let words: Vec<&str> = valigns.split_whitespace().collect();
+        return (0..n).map(|i| words.get(i).map(|w| valid(w))).collect();
+    }
+    if let Some(valign) = valign.filter(|v| valigns_readable(v)) {
+        return vec![Some(valid(valign)); n];
+    }
+    vec![None; n]
+}
+
 /// The most columns a cell covers, and the last column a `<column>` lands
 /// at, as HTML clamps `colspan`.
 pub(crate) const MAX_COLUMNS: usize = 1000;

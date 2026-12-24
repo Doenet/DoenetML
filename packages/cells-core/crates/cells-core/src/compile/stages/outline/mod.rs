@@ -78,6 +78,10 @@ struct Outlining<'a> {
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
+    /// The bodies of the repeats whose `for` names nothing: no iteration
+    /// is made, so an extend of the item extends nothing, unchecked
+    /// (DIAGNOSTICS-2.4).
+    items_of_nothing: HashSet<TemplateId>,
     /// The `$ref` children a container copy was looked for at, planned
     /// from template, scope and node, that named nothing then: planned
     /// again once the repeats' items are typed, so what one names through
@@ -97,6 +101,10 @@ struct Outlining<'a> {
     /// value or not by what it names once every name is in the table (ADR
     /// 0063).
     over_values: Vec<(TemplateId, ElemId)>,
+    /// Each list that settled as a typed list its references could make
+    /// capped once the `<indexOf>`s of list targets are lists: checked
+    /// again then (ADR 0129).
+    uncapped_lists: Vec<(TemplateId, ElemId, Vec<RefId>)>,
     /// Each `<list>`, settled as a typed list once names resolve, with
     /// how its type settles it.
     lists: Vec<(TemplateId, ElemId, ListSettle)>,
@@ -125,6 +133,28 @@ struct Outlining<'a> {
     /// Whether the element whose children are being outlined is inside an
     /// `<answer parseScientificNotation>`, whose maths read it (#2986).
     scientific_answer: bool,
+    /// How the math operator whose children are being outlined reads
+    /// math text, its literal settings over those of an operator around
+    /// it: what a `<math>` written in it reads where it writes none.
+    operator_read: Option<OperatorRead>,
+    /// What each `<math>` written in a math operator takes from it where
+    /// it writes none (`math_read`).
+    operand_reads: HashMap<NodeId, OperatorRead>,
+}
+
+/// The settings a math operator's own `<math>` children take from it
+/// where they write none, as the current core's `<math>` falls back to its
+/// parent's `splitSymbols`, `functionSymbols` and
+/// `parseScientificNotation` (`fallBackToParentStateVariable`): each as
+/// literally written, on it or an operator around it.
+#[derive(Clone, Default)]
+struct OperatorRead {
+    split: Option<bool>,
+    function_symbols: Option<String>,
+    scientific: Option<bool>,
+    /// Its `referencesAreFunctionSymbols` attribute, which a `<math>` in
+    /// it that writes none reads (`fallBackToParentStateVariable`).
+    function_refs: Option<crate::dast::AttrId>,
 }
 
 /// Outline `dast`, with what boxing records: what it settles, its rows of
@@ -192,7 +222,11 @@ impl<'a> Outlining<'a> {
             dast,
             settled,
             tables: Vec::new(),
-            ar: Arenas::default(),
+            ar: {
+                let mut ar = Arenas::default();
+                ar.naming_nothing = boxes.naming_nothing.cloned().unwrap_or_default();
+                ar
+            },
             boxes,
             work: Outline::default(),
             container_copies: Vec::new(),
@@ -207,11 +241,13 @@ impl<'a> Outlining<'a> {
             no_branch_names: false,
             choice_own: None,
             repeat_items: Vec::new(),
+            items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
             response_extends: Vec::new(),
             answer_errors: Vec::new(),
             over_values: Vec::new(),
+            uncapped_lists: Vec::new(),
             lists: Vec::new(),
             over_iterations: Vec::new(),
             clone_stops: HashMap::default(),
@@ -220,6 +256,8 @@ impl<'a> Outlining<'a> {
             math_choices: HashMap::default(),
             blank_receiver: true,
             scientific_answer: false,
+            operator_read: None,
+            operand_reads: HashMap::default(),
         }
     }
 
@@ -272,6 +310,12 @@ impl<'a> Outlining<'a> {
         // Once lists are settled, an `<indexOf>` of a list target is a list
         // too (#3984), before any reference reads its props.
         self.settle_index_of_lists();
+        // A typed list reading an `<indexOf>` that just became a list of
+        // positions whose count is a cell is the capped list of its type.
+        self.cap_lists_of_positions();
+        // A typed list's repeat whose iterations are each a bare
+        // reference: each an entry of the list's type (row 175).
+        self.wrap_bare_iterations();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
@@ -727,7 +771,27 @@ impl<'a> Outlining<'a> {
                 .attr_text(a)
                 .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false"));
         }
+        // A math operator's settings reach the `<math>`s written in it.
+        let given = self.operator_read.take();
+        if let Some(read) = &given {
+            self.operand_reads.insert(el, read.clone());
+        }
+        let ty = ComponentType::from_tag(&tag);
+        if ty.is_some_and(crate::components::operators::over_math::gives_math_read) {
+            self.operator_read = Some(self.operator_read_of(el, given.clone()));
+        } else if ty.is_some_and(crate::components::operators::over_math::gives_function_refs) {
+            // Only its `referencesAreFunctionSymbols`, read here.
+            let around = given.clone().unwrap_or_default();
+            self.operator_read = Some(OperatorRead {
+                function_refs: self
+                    .dast
+                    .attr(el, "referencesAreFunctionSymbols")
+                    .or(around.function_refs),
+                ..around
+            });
+        }
         let made = self.add_elem_inner(t, el, name_scope);
+        self.operator_read = given;
         self.blank_receiver = receiver;
         self.scientific_answer = scientific;
         match made {
@@ -1080,6 +1144,28 @@ impl<'a> Outlining<'a> {
                         }
                         continue;
                     }
+                    // A composite showing nothing but a `<when>` (a
+                    // group, a conditional that is true): the when is
+                    // written there, the condition (#3667).
+                    if let Some(w) = self.rd().shown_when(n) {
+                        // The conditions on the way to it are read: a
+                        // literal true.
+                        let mut at = n;
+                        while at != w {
+                            let _ = d.attr(at, "condition");
+                            match d
+                                .children(at)
+                                .iter()
+                                .copied()
+                                .find(|&c| d.kind(c) == NodeKind::Element)
+                            {
+                                Some(c) => at = c,
+                                None => break,
+                            }
+                        }
+                        kids.push(Child::Elem(self.add_elem(t, w, child_scope)));
+                        continue;
+                    }
                     kids.push(Child::Elem(self.add_elem(t, n, child_scope)));
                 }
                 self.outlined_mut(t).elems[e.index()].children = kids;
@@ -1401,13 +1487,43 @@ impl<'a> Outlining<'a> {
         Ok(())
     }
 
+    /// The settings math operator `el` gives the `<math>`s written in it:
+    /// its literal ones, else those `around` gives it.
+    fn operator_read_of(&self, el: NodeId, around: Option<OperatorRead>) -> OperatorRead {
+        let d = self.dast;
+        let text = |name: &str| d.attr_peek(el, name).and_then(|a| self.rd().attr_text(a));
+        let flag = |name: &str| text(name).map(|s| !s.trim().eq_ignore_ascii_case("false"));
+        let around = around.unwrap_or_default();
+        OperatorRead {
+            split: flag("splitSymbols").or(around.split),
+            function_symbols: text("functionSymbols").or(around.function_symbols),
+            scientific: flag("parseScientificNotation").or(around.scientific),
+            // Read here: it reaches the `<math>`s in it.
+            function_refs: d
+                .attr(el, "referencesAreFunctionSymbols")
+                .or(around.function_refs),
+        }
+    }
+
     /// How a `<math>`'s own text is read, from its literal `format`,
     /// `splitSymbols`, `functionSymbols` (ADR 0083) and
     /// `parseScientificNotation` (ADR 0104). One written with a
     /// reference is read by default here; its record refuses it.
     pub(super) fn math_read(&self, el: NodeId) -> MathRead {
         let d = self.dast;
-        let text = |name: &str| d.attr(el, name).and_then(|a| self.rd().attr_text(a));
+        // Written on it, else as a math operator it is written in says.
+        let given = self.operand_reads.get(&el).cloned().unwrap_or_default();
+        let flag = |b: bool| b.to_string();
+        let text = |name: &str| {
+            d.attr(el, name)
+                .and_then(|a| self.rd().attr_text(a))
+                .or_else(|| match name {
+                    "splitSymbols" => given.split.map(flag),
+                    "functionSymbols" => given.function_symbols.clone(),
+                    "parseScientificNotation" => given.scientific.map(flag),
+                    _ => None,
+                })
+        };
         let opts = crate::sym::ParseOpts {
             latex: text("format").is_some_and(|f| f.trim().eq_ignore_ascii_case("latex")),
             no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),
@@ -1421,7 +1537,7 @@ impl<'a> Outlining<'a> {
                 Some(s) => !s.trim().eq_ignore_ascii_case("false"),
                 None => self.scientific_answer,
             },
-            ref_functions: self.ref_functions(el),
+            ref_functions: self.ref_functions(el, given.function_refs),
             input_latex: None,
         };
         MathRead {
@@ -1431,11 +1547,12 @@ impl<'a> Outlining<'a> {
 
     /// The references in `<math>` `el`'s own text, by their place among
     /// them, that its `referencesAreFunctionSymbols` names (#2986): each
-    /// one written as one of the references listed.
-    fn ref_functions(&self, el: NodeId) -> Vec<u32> {
+    /// one written as one of the references listed. Where it writes
+    /// none, those of the math operator it is written in, `given`.
+    fn ref_functions(&self, el: NodeId, given: Option<crate::dast::AttrId>) -> Vec<u32> {
         use crate::compile::{spell_math, spliced};
         let d = self.dast;
-        let Some(a) = d.attr(el, "referencesAreFunctionSymbols") else {
+        let Some(a) = d.attr(el, "referencesAreFunctionSymbols").or(given) else {
             return Vec::new();
         };
         let listed: Vec<String> = d

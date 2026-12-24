@@ -40,9 +40,10 @@ import {
     type ReferenceSites,
 } from "./bridge/showReference";
 import { stateReport } from "./bridge/stateReport";
-import { boundToNumber, parseTypedLatex } from "./bridge/actions";
+import { boundToNumber, numberTyped, parseTypedLatex } from "./bridge/actions";
 import { NONE } from "./bridge/table";
-import { resolveRendererAction } from "./bridge/actions";
+import { vertexCells } from "./bridge/items";
+import { resolveRendererAction, withValueChanged } from "./bridge/actions";
 import { cellsWords } from "./bridge/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
@@ -523,10 +524,35 @@ export class CellsDocument implements DoenetDocument {
                 parts.set(c, (parts.get(c) ?? 0) + 1);
             }
         }
-        for (const change of changes) {
+        const writes = changes.map((change) => {
             const c = bridge._componentById.get(change.component);
             const alone = c === undefined || (parts.get(c) ?? 0) <= 1;
-            const write = this._write(bridge, change, alone);
+            return this._write(bridge, change, alone);
+        });
+        // A whole drag of a shape given as its parts (a vector's tail and
+        // head) moves all of them or none: one part a hold keeps where it
+        // is keeps the others (#2870), as the current core's move does.
+        const heldWhole = new Set<number>();
+        changes.forEach((change, i) => {
+            const write = writes[i];
+            const c = bridge._componentById.get(change.component);
+            if (
+                c !== undefined &&
+                (parts.get(c) ?? 0) > 1 &&
+                "reason" in write &&
+                (write.reason === "fixed" || write.reason === "fixLocation")
+            ) {
+                heldWhole.add(change.component);
+            }
+        });
+        for (const [i, change] of changes.entries()) {
+            let write = writes[i];
+            if (heldWhole.has(change.component) && !("reason" in write)) {
+                const c = bridge._componentById.get(change.component)!;
+                write = {
+                    reason: this._isFixed(bridge, c) ? "fixed" : "fixLocation",
+                };
+            }
             if ("act" in write) {
                 acts.push({ component: change.component, ...write.act });
                 continue;
@@ -557,7 +583,20 @@ export class CellsDocument implements DoenetDocument {
                     reason: write.reason,
                 });
             } else {
-                (write.points ? points : plain).push(...write.pairs);
+                const c = bridge._componentById.get(change.component);
+                if (write.points) {
+                    points.push(...write.pairs);
+                } else if (write.pairs.length > 0 && c !== undefined) {
+                    // A reader's write to an input marks it changed (ADR
+                    // 0094), as the cells bridge's does (#3612).
+                    const marked = withValueChanged(bridge.table, c, {
+                        kind: "request",
+                        pairs: write.pairs,
+                    });
+                    plain.push(
+                        ...("pairs" in marked ? marked.pairs : write.pairs),
+                    );
+                }
             }
         }
         // What the core says a change holds where it is (a ray's other
@@ -808,12 +847,40 @@ export class CellsDocument implements DoenetDocument {
                 return;
             }
             const core = bridge.core;
+            // A disabled input takes no reader's change (INHERITANCE-1.4,
+            // ADR 0122), as the core API's request refuses it; a read-only
+            // document's own rule (its reader's navigation) is the bridge's.
+            if (
+                effect.kind !== "none" &&
+                effect.kind !== "submit" &&
+                effect.kind !== "trigger" &&
+                !this._readOnly() &&
+                core.comp_disabled(c)
+            ) {
+                return;
+            }
             let changed: Uint32Array;
             switch (effect.kind) {
                 case "none":
                     return;
                 case "request":
                 case "points": {
+                    // A shape's whole drag, of several points, moves none
+                    // of them when a hold keeps one it moves (#2870), as
+                    // the core API's request; a point asked for where it
+                    // is is no move, and one point's coordinate held alone
+                    // stays while the drag moves the other (#3812).
+                    if (
+                        effect.kind === "points" &&
+                        effect.pairs.length > 2 &&
+                        effect.pairs.some(
+                            ([k, v]) =>
+                                core.is_held(k) &&
+                                !Object.is(bridge.table.value(k), v),
+                        )
+                    ) {
+                        return;
+                    }
                     if (CellsBridge.strict)
                         bridge._checkInteractive(effect.pairs);
                     const cells = Uint32Array.from(effect.pairs, (p) => p[0]);
@@ -994,7 +1061,10 @@ export class CellsDocument implements DoenetDocument {
 
     getAnswers(): DocumentAnswer[] {
         const bridge = this._loaded();
-        const answers = bridge.answers();
+        // The scored parts: the answers, and a part scored as a whole (a
+        // `<pretzel>`, a `<matching>`, a `<cardSort>`) in place of the
+        // answers inside it, as the current core's.
+        const answers = bridge.scored();
         // Where each answer is, and its path, are the build's: kept until
         // a rebuild makes the answers anew, so a state report's read of
         // the answers' credit does not walk the source each time.
@@ -1195,6 +1265,17 @@ export class CellsDocument implements DoenetDocument {
         const property = propertiesOf(type).get(prop);
         if (property === undefined) return { reason: "notWritable" };
         const core = bridge.core;
+        // A shape over a repeat's points (ADR 0075) holds no vertices of
+        // its own: they are the points', and a write of them, or of one,
+        // is of the points' coordinates, as the cells bridge's move.
+        const over =
+            prop === "vertices" &&
+            (core.prop_cells(c, prop) as Uint32Array).length === 0
+                ? vertexCells(bridge.table, c)
+                : [];
+        if (over.length > 0) {
+            return this._writeOverPoints(bridge, c, over, index, value, alone);
+        }
         // One item of a list is the list's prop of that item (`vertex2`).
         const item =
             index === undefined ? undefined : core.item_prop(c, prop, index);
@@ -1219,8 +1300,14 @@ export class CellsDocument implements DoenetDocument {
         }
         const cells = Array.from(core.prop_cells(c, target) as Uint32Array);
         if (refusedByHold(core, c, target, cells)) {
+            // Held where it is: a location (a point's, a shape's) by a
+            // fixLocation, unless the component itself is fixed; any other
+            // value (an input's, bound to a fixed component) by a fixed.
             return {
-                reason: this._isFixed(bridge, c) ? "fixed" : "fixLocation",
+                reason:
+                    this._isFixed(bridge, c) || !core.is_point_prop(c, target)
+                        ? "fixed"
+                        : "fixLocation",
             };
         }
         // The edit being typed is the input's action (`updateImmediateValue`),
@@ -1299,6 +1386,52 @@ export class CellsDocument implements DoenetDocument {
         return { pairs, points: core.is_point_prop(c, target) };
     }
 
+    /** A write of the vertices of shape `c` over a repeat's points,
+     * `over` (`[xCell, yCell]` each), whole or, with `index`, one: a point
+     * group of the points' coordinates, refused as a list of points is. */
+    _writeOverPoints(
+        bridge: CellsBridge,
+        c: number,
+        over: [number, number][],
+        index: number | undefined,
+        value: unknown,
+        alone: boolean,
+    ):
+        | { pairs: [number, number][]; points: boolean }
+        | { reason: RefusalReason } {
+        const core = bridge.core;
+        const moved =
+            index === undefined
+                ? over
+                : over[index - 1] !== undefined
+                  ? [over[index - 1]]
+                  : [];
+        if (
+            moved.length === 0 ||
+            core.comp_disabled(c) ||
+            core.is_drag_refused(c, "vertices", index !== undefined, alone)
+        ) {
+            return { reason: "notWritable" };
+        }
+        const cells = moved.flat();
+        if (cells.some((k) => core.is_held(k))) {
+            return {
+                reason: this._isFixed(bridge, c) ? "fixed" : "fixLocation",
+            };
+        }
+        const flat = Array.isArray(value) ? value.flat() : undefined;
+        if (flat === undefined || flat.length !== cells.length) {
+            return { reason: "invalidValue" };
+        }
+        const pairs: [number, number][] = [];
+        for (let i = 0; i < cells.length; i++) {
+            const encoded = encodeValue(bridge, c, cells[i], flat[i]);
+            if (encoded === undefined) return { reason: "invalidValue" };
+            pairs.push([cells[i], encoded]);
+        }
+        return { pairs, points: true };
+    }
+
     /** Why widget property `widget` of component `c` may not be written
      * now: it is drawn only in a graph and `c` is in none, its guard is
      * not writable, or a hold refuses it. None when it may be. */
@@ -1313,7 +1446,11 @@ export class CellsDocument implements DoenetDocument {
         if (!core.is_writable_prop(c, guard)) return "notWritable";
         const cells = Array.from(core.prop_cells(c, guard) as Uint32Array);
         if (cells.some((k) => core.is_held(k))) {
-            return this._isFixed(bridge, c) ? "fixed" : "fixLocation";
+            // As a write's (`_write`): a location by a fixLocation, any
+            // other value (a text input's, bound to a fixed text) by a fixed.
+            return this._isFixed(bridge, c) || !core.is_point_prop(c, guard)
+                ? "fixed"
+                : "fixLocation";
         }
         return undefined;
     }
@@ -2290,7 +2427,10 @@ function encodeValue(
             case "text":
                 return undefined;
         }
-        value = latex;
+        // A number: the LaTeX read as the input reads it, as a number
+        // (CORE-REQUESTS row 173).
+        const n = numberTyped(core, c, latex);
+        return Number.isNaN(n) && latex.trim() !== "" ? undefined : n;
     }
     switch (core.cell_holds(cell)) {
         case "math": {
@@ -2315,8 +2455,10 @@ function encodeValue(
     if (typeof value === "number") return value;
     // A blank entry is no number (an emptied input), as the bridge asks.
     if (typeof value === "string" && value.trim() === "") return NaN;
+    // Text, read as the core reads a math's text as a number (`3/4` is
+    // 0.75, VALUES-2.8; CORE-REQUESTS row 173).
     if (typeof value === "string") {
-        const n = Number(value);
+        const n = core.number_of_text(value);
         return Number.isNaN(n) ? undefined : n;
     }
     return undefined;

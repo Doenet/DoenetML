@@ -54,19 +54,43 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if prop_cell(r.doc, c, "anchorX").is_none() {
         return Props::new();
     }
-    let position = r
-        .doc
-        .attr_through(c, "positionFromAnchor")
+    // Its echo where planned (written as a reference, or read), else as
+    // written: an echo not planned holds no text.
+    let echo = crate::view::read::echo_cell(r.doc, c, "positionFromAnchor")
+        .filter(|&cell| !r.missing_cell(cell))
+        .map(|cell| r.cell(cell))
+        .filter(|id| !id.is_nan())
+        .map(|id| crate::view::read::string(r.doc, id));
+    // One that is no position is centered (`positionFromAnchor.js`).
+    const POSITIONS: [&str; 9] = [
+        "center",
+        "upperright",
+        "upperleft",
+        "lowerright",
+        "lowerleft",
+        "top",
+        "bottom",
+        "left",
+        "right",
+    ];
+    let position = echo
+        .or_else(|| r.doc.attr_through(c, "positionFromAnchor"))
         .map(|p| p.trim().to_lowercase())
-        .filter(|p| !p.is_empty())
+        .filter(|p| POSITIONS.contains(&p.as_str()))
         .unwrap_or_else(|| "center".into());
+    // Its echo where the document reads it or writes it as a reference
+    // (ADR 0127), else as written.
+    let draggable = match crate::view::read::echo_cell(r.doc, c, "draggable") {
+        Some(cell) => r.cell(cell) != 0.0,
+        None => flag_or(r.doc, c, "draggable", true),
+    };
     let mut out = props([
         (
             "numericalAnchor",
             json!([r.num(c, "anchorX"), r.num(c, "anchorY")]),
         ),
         ("positionFromAnchor", position.into()),
-        ("draggable", flag_or(r.doc, c, "draggable", true).into()),
+        ("draggable", draggable.into()),
     ]);
     // What holds it where it is, which its renderer reads as not movable
     // (INHERITANCE-1.1, ADR 0087): `fixed` and `fixLocation` when set.
@@ -124,7 +148,11 @@ pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
         };
     }
     let values: Vec<f64> = cells.iter().map(|&cell| r.cell(cell)).collect();
-    r.display(c).coords_latex(&values)
+    // A coordinate that is no number shows its math (#3441).
+    let engine = &r.doc.math.engine;
+    r.display(c).coords_latex_with(&values, |v| {
+        crate::program::symbolic_handle(v).map(|h| engine.expr(crate::sym::Handle::new(h)).clone())
+    })
 }
 
 /// Where a point's label sits: its `labelPosition` prop, `upperright` for
@@ -165,6 +193,13 @@ const TEXT_STYLE_KEYS: [&str; 4] = [
 /// list the core resolves that default as style 1, the list's `marker`
 /// counting as graphical (#4042, comment 7939327234).
 pub(crate) fn insert_text_style(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    // A graphical object drawn as text (a function in a paragraph) is in
+    // the text color of where it sits: its own style is its drawing's in a
+    // graph (INHERITANCE-1.5).
+    let c = match r.doc.parent(c) {
+        Some(p) if r.doc.component_type(c).is_graphical() => p,
+        _ => c,
+    };
     if !r.doc.writes_style_number(c) {
         return;
     }
@@ -195,6 +230,15 @@ fn holds(r: &mut Reader<'_>, c: CompIdx, name: &str) -> bool {
         let v = r.cell(cell);
         v != 0.0 && !v.is_nan()
     })
+}
+
+/// Whether the renderer leaves out the mark at the graph's edge that
+/// points to `c` while it is off the graph: its `hideOffGraphIndicator`,
+/// as written.
+fn off_graph_indicator(doc: &Document, c: CompIdx, out: &mut Props) {
+    if flag_or(doc, c, "hideOffGraphIndicator", false) {
+        out.insert("hideOffGraphIndicator".into(), true.into());
+    }
 }
 
 /// Whether a reader may drag `c` (ADR 0070), which a line's, a ray's and
@@ -263,6 +307,7 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if !flag_or(doc, c, "showCoordsWhenDragging", true) {
         out.insert("showCoordsWhenDragging".into(), false.into());
     }
+    off_graph_indicator(doc, c, &mut out);
     let text = label(r, c);
     if !text.is_empty() {
         let text_style = label_text_style(r, c);
@@ -287,6 +332,71 @@ fn labels_under(doc: &Document, c: CompIdx, out: &mut Vec<CompIdx>) {
             labels_under(doc, k, out);
         }
     }
+}
+
+/// The components of tag `tag` under `c`, through components that stand
+/// as their children.
+fn under(doc: &Document, c: CompIdx, tag: &str, out: &mut Vec<CompIdx>) {
+    for child in doc.children(c) {
+        let Child::Component(k) = child else {
+            continue;
+        };
+        let ty = doc.component_type(k);
+        if ty.tag() == tag {
+            out.push(k);
+        } else if is(ty, TRANSPARENT) {
+            under(doc, k, tag, out);
+        }
+    }
+}
+
+/// A graph's annotations for screen readers, which the renderer walks
+/// (ADR 0119, CORE-REQUESTS row 188): the annotations of each of its
+/// `<annotations>`, in order, each with its texts, its two settings,
+/// whether it writes a `ref`, the element its `ref` names (none when it
+/// names nothing, or nothing shown), and its own annotations. None for a
+/// graph with no `<annotations>`; an empty list for one with an empty one.
+fn annotations(r: &mut Reader<'_>, graph: CompIdx) -> Option<Value> {
+    let mut holders = Vec::new();
+    under(r.doc, graph, "annotations", &mut holders);
+    if holders.is_empty() {
+        return None;
+    }
+    let mut out = Vec::new();
+    for h in holders {
+        out.extend(annotation_nodes(r, h));
+    }
+    Some(Value::Array(out))
+}
+
+/// The annotations under `c`, each as [`annotations`] sends it.
+fn annotation_nodes(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
+    let mut found = Vec::new();
+    under(r.doc, c, "annotation", &mut found);
+    found
+        .into_iter()
+        .map(|k| {
+            let target = r
+                .doc
+                .components
+                .linked(k, crate::components::containers::annotation::REF)
+                .next();
+            let resolutions: Vec<Value> = target
+                .and_then(|t| r.id_of(t))
+                .map(|id| json!({ "componentIdx": id, "unresolvedPath": null }))
+                .into_iter()
+                .collect();
+            json!({
+                "text": r.text(k, "text"),
+                "speech": r.text(k, "speech"),
+                "sonify": r.bool(k, "sonify"),
+                "circular": r.bool(k, "circular"),
+                "hasRefAttribute": target.is_some() || r.doc.writes_ref(k),
+                "refResolutions": resolutions,
+                "children": annotation_nodes(r, k),
+            })
+        })
+        .collect()
 }
 
 /// The points under `c`, through components that stand as their children
@@ -411,6 +521,10 @@ fn line_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if r.in_graph {
         let mut out = props([("numericalPoints", json!([p1, p2]))]);
         draggable_prop(r, c, &mut out);
+        // Its own type, since a best-fit line is named `line`: the
+        // PreFigure conversion names what it draws by it (#2925). View
+        // only.
+        out.insert("componentType".into(), r.doc.component_type(c).tag().into());
         return out;
     }
     let variables = r.doc.attr_through(c, "variables");
@@ -470,7 +584,103 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             vertices.push(json!([f64::NAN, f64::NAN]));
         }
     }
-    props([("numericalVertices", vertices.into())])
+    let mut out = props([("numericalVertices", vertices.into())]);
+    function_definition_props(r, c, &mut out);
+    out
+}
+
+/// What the PreFigure conversion draws a `<curve>` by (#2925), view only,
+/// as the current core's curve gives it: its type (`function`,
+/// `parameterization`, `bezier`), its parameter's range, whether a
+/// function's graph is flipped, and its one or two formulas as
+/// `fDefinitions` (none for a spline).
+fn curve_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    // Its type, a word the core holds as written.
+    let ty = r.text(c, "curveType");
+    let curve_type =
+        matches!(ty.as_str(), "function" | "parameterization" | "bezier").then_some(ty.as_str());
+    out.insert("componentType".into(), r.doc.component_type(c).tag().into());
+    out.insert(
+        "curveType".into(),
+        curve_type.map_or(Value::Null, Value::from),
+    );
+    // JSON has no infinity: a bound with none is sent as text.
+    let bound = |v: f64| -> Value {
+        if v.is_finite() {
+            v.into()
+        } else if v.is_nan() {
+            Value::Null
+        } else if v > 0.0 {
+            "Infinity".into()
+        } else {
+            "-Infinity".into()
+        }
+    };
+    out.insert("parMin".into(), bound(r.num(c, "parMin")));
+    out.insert("parMax".into(), bound(r.num(c, "parMax")));
+    out.insert("flipFunction".into(), r.bool(c, "flipFunction").into());
+    let definitions: Vec<Value> = match curve_type {
+        Some("function") => [""].as_slice(),
+        Some("parameterization") => ["", "2"].as_slice(),
+        _ => [].as_slice(),
+    }
+    .iter()
+    .filter_map(|suffix| curve_formula(r, c, suffix))
+    .collect();
+    out.insert("fDefinitions".into(), definitions.into());
+}
+
+/// One of a curve's formulas (`functionExpr`, its variable and domain, with
+/// `suffix` on each name), as the current core's `fDefinition` of a formula.
+fn curve_formula(r: &mut Reader<'_>, c: CompIdx, suffix: &str) -> Option<Value> {
+    let mut tree = |name: &str| -> Option<Value> {
+        let cell = prop_cell(r.doc, c, &format!("{name}{suffix}"))?;
+        if r.cell(cell).is_nan() {
+            return None;
+        }
+        serde_json::from_str(&r.doc.math_ast(cell)).ok()
+    };
+    let formula = tree("functionExpr")?;
+    let variable = tree("variable").unwrap_or_else(|| "x".into());
+    let (lo, hi) = (
+        r.num(c, &format!("domainMin{suffix}")),
+        r.num(c, &format!("domainMax{suffix}")),
+    );
+    let domain = if lo.is_finite() || hi.is_finite() {
+        json!([[
+            "interval",
+            ["tuple", lo, hi],
+            [
+                "tuple",
+                r.bool(c, &format!("domainMinClosed{suffix}")),
+                r.bool(c, &format!("domainMaxClosed{suffix}"))
+            ]
+        ]])
+    } else {
+        Value::Null
+    };
+    Some(json!({
+        "functionType": "formula",
+        "formula": formula,
+        "variables": [variable],
+        "numInputs": 1,
+        "numOutputs": 1,
+        "domain": domain,
+    }))
+}
+
+/// What the PreFigure conversion draws a function by (#2925), view only:
+/// its type, since in a graph it is named `polyline`, and its formula as
+/// the current core's `fDefinitions` (`formula_definitions`), with its
+/// domain.
+fn function_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    out.insert("componentType".into(), r.doc.component_type(c).tag().into());
+    if prop_cell(r.doc, c, "expr").is_some() {
+        out.insert(
+            "fDefinitions".into(),
+            super::rest::formula_definitions(r, c, Some((1.0, 1.0))),
+        );
+    }
 }
 
 /// Where a curve's samples `ys` jump across a pole (CORE-REQUESTS row
@@ -514,7 +724,9 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         return Props::new();
     }
     if !r.bool(c, "parametric") {
-        return curve_props(r, c);
+        let mut out = curve_props(r, c);
+        curve_definition_props(r, c, &mut out);
+        return out;
     }
     let n = SAMPLES;
     let ys = run(r, c, "samples", n);
@@ -551,6 +763,7 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("numericalControlPoints", controls.into()),
         ("vectorControlDirections", directions.into()),
     ]);
+    curve_definition_props(r, c, &mut out);
     // Its controls drawn whether or not it is selected, where its
     // `<bezierControls>` writes `alwaysVisible` (CORE-REQUESTS row 22).
     if prop_cell(doc, c, "bezierControlsAlwaysVisible").is_some()
@@ -574,6 +787,9 @@ fn curve_name(doc: &Document, c: CompIdx, in_graph: bool) -> Option<&'static str
 fn flagged_point(r: &mut Reader<'_>, c: CompIdx, open: bool) -> Props {
     let mut out = point_props(r, c);
     if r.in_graph {
+        // Its own type, since it is named `point`: the PreFigure
+        // conversion names what it draws by it (#2925). View only.
+        out.insert("componentType".into(), r.doc.component_type(c).tag().into());
         out.insert("open".into(), open.into());
         out.insert(
             "switchable".into(),
@@ -594,6 +810,12 @@ fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
                 json!([r.num(c, "x1"), r.num(c, "y1")]),
             ),
             ("numericalVertex", json!([r.num(c, "x2"), r.num(c, "y2")])),
+            // Its second ray's point, which the PreFigure conversion draws
+            // the angle through (#2925): view only.
+            (
+                "numericalThirdPoint",
+                json!([r.num(c, "x3"), r.num(c, "y3")]),
+            ),
             ("radians", r.num(c, "radians").into()),
             (
                 "radius",
@@ -656,13 +878,31 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         // Or a list of vectors' entry that is no coordinates (row 70).
         let missing = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n))
             || (!cells.is_empty() && cells.iter().all(|&cell| r.missing_cell(cell)));
+        // A coordinate that is no number shows its math (#3441).
         let entries: Vec<String> = cells
             .into_iter()
-            .map(|cell| math_number(r.cell(cell)))
+            .map(|cell| match r.cell(cell) {
+                v if crate::program::symbolic_handle(v).is_some() => {
+                    r.number_shown_latex(v, &crate::sym::Display::default())
+                }
+                // A coordinate held as math (a sequence's entry read
+                // into it): its LaTeX, not the handle as a number.
+                v if !v.is_nan()
+                    && r.doc.value_types.get(cell.index())
+                        == Some(&crate::program::ValueType::Math) =>
+                {
+                    r.doc.math_latex(cell)
+                }
+                v => math_number(v),
+            })
             .collect();
         let latex = match &entries[..] {
             _ if missing => BLANK.to_string(),
             [one] => one.clone(),
+            // In angle brackets where it says so (#3428).
+            _ if r.bool(c, "displayWithAngleBrackets") => {
+                format!("\\left\\langle {} \\right\\rangle", entries.join(", "))
+            }
             _ => format!("\\left( {} \\right)", entries.join(", ")),
         };
         return props([("latex", latex.into()), ("renderMode", "inline".into())]);
@@ -746,6 +986,9 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         super::layout::list_item_lead(r.doc, c).map(|(k, v)| (k.to_string(), v)),
                     );
                     description_element(r, c, &mut out);
+                    if let Some(annotations) = annotations(r, c) {
+                        out.insert("annotations".into(), annotations);
+                    }
                     out
                 }),
                 ..Contract::default()
@@ -801,6 +1044,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     out.insert("filled".into(), true.into());
                 }
                 draggable_prop(r, c, &mut out);
+                off_graph_indicator(r.doc, c, &mut out);
                 out
             }),
         ),
@@ -915,7 +1159,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
 /// `graphDisplay`: its width in pixels and its ratio, as an image's (ADR
 /// 0078); which axes, ticks and tick labels it draws; whether it has a
 /// border and navigation buttons; whether a pan or a zoom is refused
-/// (`fixAxes`); and its grid: `none`, `medium`, `dense`, or its two
+/// (`fixAxes`); which renderer draws it (`renderer`); and its grid: `none`, `medium`, `dense`, or its two
 /// spacings.
 fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let x_spacing = r.num(c, "xGridSpacing");
@@ -933,6 +1177,19 @@ fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     for name in ["horizontalAlign", "displayMode"] {
         out.insert(name.into(), r.text(c, name).into());
     }
+    // Which renderer draws it: `prefigure`, which the viewer draws through
+    // PreFigure as `DoenetViewer` does, or `doenet`, the current core's
+    // default, for anything else or nothing written. Read as written (the
+    // prop is made only where a reference reads it, ADR 0127), through
+    // what it extends.
+    let prefigure = r
+        .doc
+        .attr_through(c, "renderer")
+        .is_some_and(|t| t.trim().eq_ignore_ascii_case("prefigure"));
+    out.insert(
+        "renderer".into(),
+        (if prefigure { "prefigure" } else { "doenet" }).into(),
+    );
     for name in [
         "showBorder",
         "showNavigation",
@@ -1000,6 +1257,15 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         if prop_cell(r.doc, c, name).is_some() && !r.missing(c, name) {
             out.insert(name.into(), r.text(c, name).into());
         }
+    }
+    // A tick scale factor, as the math tree the renderer reads
+    // (`me.fromAst`); null with none, as the current core's.
+    for name in ["xTickScaleFactor", "yTickScaleFactor"] {
+        let tree = prop_cell(r.doc, c, name)
+            .filter(|&cell| !r.cell(cell).is_nan())
+            .and_then(|cell| serde_json::from_str::<Value>(&r.doc.math_ast(cell)).ok())
+            .unwrap_or(Value::Null);
+        out.insert(name.into(), tree);
     }
 }
 

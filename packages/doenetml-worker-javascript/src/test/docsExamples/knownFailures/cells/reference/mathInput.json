@@ -1,14 +1,1 @@
-{
-    "reference/mathInput.mdx#4efac63c51": {
-        "ref": "#2996",
-        "reason": "cells-unknown-prop: component 'mi1' has no prop 'prefill'"
-    },
-    "reference/mathInput.mdx#615214eab2": {
-        "ref": "#2996",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/mathInput.mdx#b3b9fdeb08": {
-        "ref": "#2996",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"
-    }
-}
+{}

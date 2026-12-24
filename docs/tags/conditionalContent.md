@@ -63,8 +63,6 @@ expectedFailures:
         reason: "the condition is ignored with no warning"
         fails:
             - 'after the load: no warning at "condition=\"false\""'
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "condition=\"false\""'
 ```
 
 ```yaml case
@@ -77,8 +75,6 @@ expectedFailures:
         reason: "the condition is ignored with no warning"
         fails:
             - 'after the load: no warning at "condition=\"$c\""'
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "condition=\"$c\""'
 ```
 
 ### conditionalContent.case-condition-satisfied: `conditionSatisfied` is whether a case's condition is true
@@ -158,19 +154,6 @@ steps:
       name: n
       value: "0"
       expect: { shows: "[0] non-positive neither non-positive | neither" }
-expectedFailures:
-    cells:
-        ref: "#3836, #3015"
-        reason: "copy is not read on a <case>: the copied case is an error box; a bare reference to a <conditionalContent> is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "copy=\"$positiveCase\""'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$positiveCase\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$positiveCase\""'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$positiveCase\""'
 ```
 
 ### conditionalContent.else-copy: an else copied into another conditional is its else
@@ -207,19 +190,6 @@ steps:
       name: n
       value: "0"
       expect: { shows: "[0] bye bye bye | bye" }
-expectedFailures:
-    cells:
-        ref: "#3836, #3015"
-        reason: "copy is not read on an <else>: the copied else is an error box; a bare reference to a <conditionalContent> is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "copy=\"$bye\""'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$bye\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$bye\""'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$bye\""'
 ```
 
 ### conditionalContent.else-no-condition: an `<else>` has no `condition` and no `conditionSatisfied`
@@ -399,15 +369,6 @@ steps:
       value: Goodbye
       expect:
           { shows: "[3] Name? [Goodbye] Hello, Goodbye! Name? [Goodbye] Hello, Goodbye! Again: Goodbye" }
-expectedFailures:
-    cells:
-        ref: "#3881"
-        reason: "an extend of a <conditionalContent> is refused, so its input can't be found"
-        fails:
-            - "after step 1 (typeText): shows"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeText): shows"
 ```
 
 ```yaml case

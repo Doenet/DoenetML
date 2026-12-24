@@ -82,13 +82,6 @@ principle: LISTS-1.1
 doenetML: |
     <tabular><row><cell><sequence from="1" to="3"/></cell><cell>z</cell></row></tabular>
 expect: { shows: "1, 2, 3 z" }
-expectedFailures:
-    cells:
-        ref: "#4025"
-        reason: "a cell holding a list is cells-bad-math, an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<cell><sequence'
 ```
 
 ```yaml case
@@ -1370,12 +1363,6 @@ expect:
     references:
         - { ref: $c.text, value: "3.1" }
         - { ref: $c.number, value: 3.14159 }
-expectedFailures:
-    cells:
-        ref: "#3582"
-        reason: "a cell's text writes the math at full precision: 3.14159"
-        fails:
-            - "after the load: $c.text is"
 ```
 
 ```yaml case

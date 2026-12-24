@@ -133,4 +133,41 @@ spec! {
         doenet r#"<tally name="ta">1 1 2</tally><math name="m">($ta)</math>"#;
         expect { "m.expr" = "(2, 1)" }
     }
+
+    case "a blank is no category, and categories go as a sort puts them (#4180)" {
+        doenet r#"<tally name="b"><number>1</number><math/><number>1</number></tally>
+                  <tally name="s">x 1 x ∞</tally>
+                  <tally name="m">2x 2*x 2x</tally>"#;
+        expect {
+            "b.numComponents" = 1, "b.number1" = 2,
+            "s.numComponents" = 3, "s.number1" = 1, "s.number2" = 1, "s.number3" = 2,
+            "m.numComponents" = 1, "m.number1" = 3,
+        }
+    }
+
+    case "an item written equal to no category written is an info (#4180)" {
+        doenet r#"<tally name="t" categories="1 2">1 3 1</tally>"#;
+        expect { "t.numbers" = [2, 0] }
+        diagnostics["doenet-i0050"]
+    }
+
+    case "items that each equal a category are no info" {
+        doenet r#"<tally name="t" categories="1 2 3">1 3 1</tally>"#;
+        expect { "t.numbers" = [2, 0, 1] }
+        diagnostics[]
+    }
+
+    case "a category written as text among maths is the math it writes (#4180)" {
+        doenet r#"<tally name="a" categories="apple fig">apple fig apple</tally>
+                  <tally name="b" categories="x+1 2x">x+1 2x 2x</tally>"#;
+        expect { "a.numbers" = [2, 1], "b.numbers" = [1, 2] }
+        diagnostics[]
+    }
+
+    case "two categories that are one math are one category named twice" {
+        doenet r#"<tally name="t" categories="2x 2*x">2x 2*x</tally>
+                  <tally name="u" type="text" categories="2x 2*x">2x 2*x</tally>"#;
+        expect { "t.numbers" = [2, 2], "u.numbers" = [1, 1] }
+        diagnostics["doenet-w0142"]
+    }
 }

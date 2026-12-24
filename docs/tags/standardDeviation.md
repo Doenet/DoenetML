@@ -66,8 +66,8 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<standardDeviation><sequence length=\"$n\"/></standardDeviation>"'
     cells:
-        ref: "#4235"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided by a value at run time; diagnostics are the compile's, so there is none"
         fails:
             - 'after step 1 (typeMath): no info at "<standardDeviation><sequence length=\"$n\"/></standardDeviation>"'
 ```
@@ -83,13 +83,6 @@ expect:
     references:
         - { ref: $w.isNumber, value: true }
         - { ref: $ew.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a standard deviation has no isNumber"
-        fails:
-            - "after the load: $w.isNumber is"
-            - "after the load: $ew.isNumber is"
 ```
 
 ```yaml case
@@ -100,13 +93,6 @@ expect:
     references:
         - { ref: $o.isNumber, value: true }
         - { ref: $op.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a standard deviation has no isNumber"
-        fails:
-            - "after the load: $o.isNumber is"
-            - "after the load: $op.isNumber is"
 ```
 
 ```yaml case
@@ -128,10 +114,4 @@ expect:
         - { ref: $es, value: 2.217355782608345 }
         - { ref: $ept, value: 28.86607004772212 }
         - { ref: $eps.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a standard deviation has no isNumber"
-        fails:
-            - "after the load: $eps.isNumber is"
 ```

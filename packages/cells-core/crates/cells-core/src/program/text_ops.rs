@@ -393,6 +393,50 @@ pub fn normal_size(text: &str, percent: bool) -> Option<String> {
     Some(format!("{}{unit}", size_number_text(v)))
 }
 
+/// A name made a label (`labelIsName`, INHERITANCE-1.9): split into words
+/// as camel case is, a word starting before a capital that follows a
+/// lowercase letter or a digit and before the last capital of a run of
+/// capitals that a lowercase letter follows; `_` and `-` separate words and
+/// are not shown; letter case is kept (`AnInput` is `An Input`, `ABCdef`
+/// `AB Cdef`, `x2Go` `x2 Go`, #3621). A name the author did not give (one
+/// starting `_`) is none.
+pub fn name_as_label(name: &str) -> String {
+    let name = name.trim();
+    if name.is_empty() || name.starts_with('_') {
+        return String::new();
+    }
+    let chars: Vec<char> = name.chars().collect();
+    let mut out = String::new();
+    for (i, &c) in chars.iter().enumerate() {
+        if c == '_' || c == '-' {
+            if !out.is_empty() && !out.ends_with(' ') {
+                out.push(' ');
+            }
+            continue;
+        }
+        if c.is_ascii_uppercase() && i > 0 && !out.is_empty() && !out.ends_with(' ') {
+            let prev = chars[i - 1];
+            let next_lower = chars.get(i + 1).is_some_and(|n| n.is_ascii_lowercase());
+            if prev.is_ascii_lowercase()
+                || prev.is_ascii_digit()
+                || (prev.is_ascii_uppercase() && next_lower)
+            {
+                out.push(' ');
+            }
+        }
+        out.push(c);
+    }
+    out.trim_end().to_string()
+}
+
+/// Whether a label holds LaTeX: `\(`, then `\)` on the same line.
+pub fn label_has_latex(text: &str) -> bool {
+    text.split('\n').any(|line| {
+        line.find("\\(")
+            .is_some_and(|open| line[open + 2..].contains("\\)"))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -447,5 +491,56 @@ mod tests {
         );
         assert_eq!(replace("ab", "", "-", o(false, false, false)), "-a-b-");
         assert_eq!(replace("ab", "a", "[$&]", o(false, false, false)), "[a]b");
+    }
+}
+
+/// `text` with the decimal number it begins with (`-?\d+(\.\d+)?`)
+/// grouped in threes by commas, every digit kept, the rest as written, as
+/// the current core's `<intComma>` (`IntComma.js`, `formatDecimalString`
+/// in English): `1234567.50 m` is `1,234,567.50 m`; text that begins with
+/// no number is itself.
+pub(crate) fn group_leading_number(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let sign = usize::from(bytes.first() == Some(&b'-'));
+    // The fraction digits after a point are kept as written, so only the
+    // integer digits are read.
+    let whole = bytes[sign..]
+        .iter()
+        .take_while(|b| b.is_ascii_digit())
+        .count();
+    if whole == 0 {
+        return text.to_string();
+    }
+    let integer = &text[sign..sign + whole];
+    let mut grouped = String::with_capacity(text.len() + whole / 3);
+    grouped.push_str(&text[..sign]);
+    for (i, d) in integer.char_indices() {
+        if i > 0 && (whole - i) % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(d);
+    }
+    grouped.push_str(&text[sign + whole..]);
+    grouped
+}
+
+#[cfg(test)]
+mod group_tests {
+    use super::group_leading_number as g;
+
+    /// As the current core's `<intComma>` in English: the number a text
+    /// begins with grouped, every digit and the rest kept.
+    #[test]
+    fn the_leading_number_is_grouped() {
+        assert_eq!(g("1234567"), "1,234,567");
+        assert_eq!(g("-1234567.25"), "-1,234,567.25");
+        assert_eq!(g("1000.50"), "1,000.50");
+        assert_eq!(g("1234567 89"), "1,234,567 89");
+        assert_eq!(g("123"), "123");
+        assert_eq!(g("007"), "007");
+        assert_eq!(g("not a number"), "not a number");
+        assert_eq!(g("-"), "-");
+        assert_eq!(g("＿"), "＿");
+        assert_eq!(g(""), "");
     }
 }

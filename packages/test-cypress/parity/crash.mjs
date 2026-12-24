@@ -4,7 +4,7 @@
  * CI. See README.md ("Crash scan").
  *
  *   node parity/crash.mjs [--interact] [--harsh] [--roundtrip] [--unentered]
- *       [--local] [--sources docs,spec,cypress]
+ *       [--local] [--sources docs,spec,cypress] [--dir DIR]
  *       [--sample N] [--seed S] [--only TEXT] [--fixtures] [--jobs J]
  *       [--url URL] [--dist DIR] [--out FILE]
  *
@@ -52,6 +52,7 @@ function parseArgs(argv) {
         shard: null,
         harsh: false,
         sources: ["docs", "spec", "cypress"],
+        dirs: [],
         sample: 0,
         seed: 1,
         only: null,
@@ -75,6 +76,7 @@ function parseArgs(argv) {
             o.sources = v()
                 .split(",")
                 .filter((s) => s !== "none");
+        else if (a === "--dir") o.dirs.push(v());
         else if (a === "--sample") o.sample = Number(v());
         else if (a === "--seed") o.seed = Number(v());
         else if (a === "--only") o.only = v();
@@ -175,9 +177,16 @@ async function snapshot(page) {
         const D = document.querySelector(".doenet-document");
         if (!D) return [];
         const out = [];
-        // An id React's `useId` made differs from one load to the next:
-        // such a control is named by its place instead.
-        const stable = (id) => (id && !/^_r_|^:r|^«r/.test(id) ? id : null);
+        // An id React's `useId` made differs from one load to the next,
+        // as does an opaque id the cells core gives a component that
+        // hides its authored order (`_oid_`, keyed by the host's entropy:
+        // a matching's selects, CORE-REQUESTS row 64), and the `_id_<n>`
+        // of a component with no name, `n` its element id, which counts
+        // the components made so far (a matrix input's cells, made as it
+        // grows, are made at the load after a reload): such a control is
+        // named by its place instead.
+        const stable = (id) =>
+            id && !/^_r_|^:r|^«r|^_oid_|^_id_\d/.test(id) ? id : null;
         let place = 0;
         const name = (el) =>
             stable(el.id) ||
@@ -207,7 +216,7 @@ async function snapshot(page) {
     // a fresh one in order, and can keep a label twice where a fresh
     // board draws it once: each run of a board's labels is compared as a
     // set.
-    const lines = nodes.map(
+    const lines = viewerOnly(nodes).map(
         (n) => `${"  ".repeat(n.d)}${n.sig}|${n.text ?? ""}`,
     );
     const out = [];
@@ -222,6 +231,59 @@ async function snapshot(page) {
         }
     }
     return { nodes: out, controls };
+}
+
+/**
+ * The drawn elements less what the viewer keeps for itself, which no saved
+ * state holds and a reload rightly starts afresh (SAVING-2.1 restores the
+ * reader's work and what a hint or a solution showed, not the viewer's
+ * own state):
+ * - whether a description's disclosure is open, and its open content
+ *   (description: "each place a description is drawn opens and closes on
+ *   its own, as the reader's viewer keeps it: the core has no state for
+ *   it");
+ * - which tab of the diagnostics panel is shown, and its content, the
+ *   viewer's panel about the document (the diagnostics themselves are
+ *   restored, DIAGNOSTICS-2.6, and are compared where they are drawn);
+ * - the class names CodeMirror generates for its styles (`ͼ1z`), which
+ *   follow its focus and theme, not the code typed;
+ * - what a screen-reader-only live region last announced (a matching's
+ *   "All matches cleared."): an announcement of a change the reader just
+ *   made, not the reader's work, which a reload has nothing to announce
+ *   about. The region itself is compared, and anything a live region shows
+ *   on screen.
+ */
+function viewerOnly(nodes) {
+    const out = [];
+    let skipBelow = -1;
+    for (const n of nodes) {
+        if (skipBelow >= 0 && n.d > skipBelow) continue;
+        skipBelow = -1;
+        if (
+            /(^|\.)(description-popover|diagnostic-panel)([.\[]|$)/.test(n.sig)
+        ) {
+            skipBelow = n.d;
+            continue;
+        }
+        // A screen-reader-only announcement: the region, not what it said.
+        if (/visually-hidden/.test(n.sig) && /aria-live=/.test(n.sig)) {
+            out.push(n);
+            skipBelow = n.d;
+            continue;
+        }
+        let sig = n.sig.replace(/\.ͼ[0-9a-z]+/g, "");
+        if (/description-popover-button/.test(sig)) {
+            sig = sig.replace(/ ?aria-expanded=(true|false)/, "");
+        }
+        // The diagnostics panel's tab buttons: which is selected.
+        if (/diagnostic-tab-trigger/.test(sig)) {
+            sig = sig
+                .replace(/ ?aria-selected=(true|false)/, "")
+                .replace(/ ?tabindex=-?\d+/, "");
+        }
+        out.push({ ...n, sig });
+    }
+    return out;
 }
 
 /** Where two snapshots first differ, or null when they match. */
@@ -588,7 +650,7 @@ async function startPreview(dist) {
 
 async function main() {
     const opts = parseArgs(process.argv.slice(2));
-    let docs = collectCorpus({ sources: opts.sources });
+    let docs = collectCorpus({ sources: opts.sources, dirs: opts.dirs });
     if (opts.interact && !opts.roundtrip) {
         docs = docs.filter((d) => INTERACTIVE.test(d.doenetML));
     }

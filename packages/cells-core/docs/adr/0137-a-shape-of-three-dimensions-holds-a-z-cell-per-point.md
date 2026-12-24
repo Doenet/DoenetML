@@ -1,6 +1,6 @@
-# A shape of three dimensions holds a `z` cell per point
+# A shape of three dimensions holds its points' third coordinates in a tuple
 
-Status: proposed 2026-12-23 (#2989). Builds on ADR 0041 (a list's
+Status: accepted 2026-12-23 (#2989; an implementation choice, accepted by the orchestrator). Builds on ADR 0041 (a list's
 entries are cells after the type's table) and ADR 0006 (point groups).
 
 ## Context
@@ -29,29 +29,45 @@ about seven markers: line ×2, lineSegment ×3, polygon ×2 and polyline ×1.
 A list of points of mixed dimension, a `<sort>` of points of three and a
 list input typed with a point of three are the same layout problem.
 
-## Decision (proposed)
+## Decision
 
-1. **A third cell per point, planned only where the DoenetML writes three
-   dimensions.** A shape whose points, read at the load, have at most two
-   coordinates keeps its layout, so no 2-D document's cells, ops or perf
-   counts move. One with a point of three plans `numDimensions` as the
-   constant 3 and a `z` cell per point: `ListPoints::Table` gains a third
-   name per point (`z1`, `z2`), and a `Given` point list is three cells per
-   entry (`EntryKind::Point3`). `coords.len()` already gives a `Given`
-   list's width, so most readers follow it.
+Implemented for `<polygon>`, `<polyline>`, `<line>` and `<lineSegment>`
+(`SpatialPoints`, `zs`, `SourceReader::spatial_coord`).
+
+1. **The third coordinates are one tuple, planned only where the DoenetML
+   writes three dimensions.** A shape's point-list attribute that keeps
+   them (`AttrKind::Points { spatial }`) reads a point of three as
+   `GivenPoint::Tuple3`. The shape's x and y stay two cells per point, in
+   the layout every reader of pairs already reads. Its `zs`, one unnamed
+   port, is the math tuple of its points' third coordinates, and
+   `numDimensions` is the constant 3. In the plane `zs` is planned absent
+   and read by nothing, so it takes no slot (ADR 0123). No 2-D cells, ops
+   or perf counts move.
 2. **A point of two beside points of three is padded** with a 0 third
-   coordinate, with one warning at the attribute (#4072).
-3. **A drag moves x and y and keeps z**, as a 3-D point's drag does: the
-   renderer sends pairs, a point group stays two cells per point, and the
-   `z` cells are not in it. A request on a `z` cell (an input bound to
-   `$pg.vertex1.z`) is a plain write.
-4. **The view message sends a 3-D shape's points as triples**, and the 2-D
-   renderers draw the first two coordinates, as they draw a 3-D point.
-   Area and perimeter of a polygon of three dimensions are the blank until
-   the spec says otherwise. Length, midpoint and the like read the triples.
-5. **Lists of points of mixed dimension**, the layout problem in (b), keep
-   two cells per entry under this ADR. A follow-up decides whether a list
-   of points holds the entry's dimension per entry or the list's largest.
+   coordinate, with one warning at the attribute
+   (`cells-padded-coordinate`, #4072). A point given by a reference keeps
+   two coordinates, and the blank third.
+3. **An index reads the third coordinate.** Where the source writes the
+   shape with a point of three, `$pg.vertices[k][3]`, `$l.points[$k].z`
+   and `$s.endpoints[2][3]` read entry `k` of `zs`. A point of it, or its
+   points, read whole are refused, an error at the reference, because a
+   whole point is two cells (no silent projection).
+4. **A drag moves x and y and keeps z**: the `z` values are not in the
+   point group.
+5. **The view message sends pairs**, and the renderers draw the first two
+   coordinates, as they draw a 3-D point. The area and perimeter of a
+   polygon in space, and a polyline's length, which read pairs, are blank.
+   A segment's length reads all three.
+6. **Not yet:** a shape whose points are references to points of three, a
+   segment placed by a midpoint in space, and lists of points of mixed
+   dimension (a list, a sort, a list input) keep two cells per entry. A
+   follow-up decides whether a list of points holds each entry's
+   dimension or the list's largest.
+7. **Not yet:** a point of more than three coordinates (`<point>(s,t,u,v)</point>`,
+   which tags/sort.md sorts by a property) is refused: a point holds an
+   `x`, a `y` and a `z` cell only. Holding more would need a point's
+   coordinates as a variable-width sequence (as a list's entries are)
+   rather than named cells; open (#3444).
 
 ## Consequences
 

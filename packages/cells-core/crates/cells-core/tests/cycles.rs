@@ -178,3 +178,45 @@ fn an_extend_of_another_type_aliases_none_of_its_ports() {
         );
     }
 }
+
+/// An option or a case that copies the branch it sits in, through a choice
+/// inside it, is a cycle: an error at load, and the rest of the document
+/// loads (DIAGNOSTICS-2.4, NAMES-1.7, #4595), not an outline that unfolds
+/// the copy forever.
+#[test]
+fn a_branch_that_copies_the_branch_it_is_in_is_a_cycle() {
+    for src in [
+        r#"<select name="outer"><option name="k"><select><option><math>1</math></option><option copy="$k"/></select></option></select><p name="p">a</p>"#,
+        r#"<select name="outer"><option name="k"><select><option><math>1</math></option><option extend="$k"/></select></option></select><p name="p">a</p>"#,
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics().iter().any(|d| d.code == "doenet-e0005"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "a");
+    }
+}
+
+/// A container that copies itself, holding a hand-graded answer, is a
+/// cycle: an error at load (DIAGNOSTICS-2.4), not a panic over the input
+/// made for the answer's clone in the copy, which is boxed with it
+/// (CORE-REQUESTS row 200).
+#[test]
+fn a_container_holding_an_answer_that_copies_itself_is_a_cycle() {
+    for src in [
+        r#"<module name="m"><answer handGraded/><module copy="$m"/></module><p name="p">a</p>"#,
+        r#"<group name="m"><answer handGraded/><group copy="$m"/></group><p name="p">a</p>"#,
+        r#"<module name="m"><answer type="text" expanded handGraded><label>L</label></answer><module copy="$m" name="c"/></module><p name="p">a</p>"#,
+        r#"<group name="m"><answer>x</answer><group extend="$m"/></group><p name="p">a</p>"#,
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics().iter().any(|d| d.code == "doenet-e0005"),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "a");
+    }
+}

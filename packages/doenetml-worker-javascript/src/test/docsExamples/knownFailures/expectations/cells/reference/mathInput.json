@@ -2,77 +2,31 @@
     "reference/mathInput.mdx#22c4fb2fcd": {
         "ref": "#3630",
         "reason": "the box shows the value in text notation (＿/＿, 1/2), where the JS core shows its LaTeX",
-        "fails": ["after the load: shows", "after step 2 (typeMath): shows"]
+        "fails": ["after the load: shows"]
     },
     "reference/mathInput.mdx#3fe5105af5": {
         "ref": "#3630, #3557",
         "reason": "the box shows the prefill in text notation; a blank in a prefill is a warning",
         "fails": ["after the load: shows"]
     },
-    "reference/mathInput.mdx#4efac63c51": {
-        "ref": "#2996",
-        "reason": "a math input's attributes aren't props, and prefillLatex is unsupported",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at \"$mi1.prefill",
-            "unexpected error cells-unknown-prop at \"$mi1.functionSymbols"
-        ]
-    },
-    "reference/mathInput.mdx#554437ac89": {
+    "reference/mathInput.mdx#43353da025": {
         "ref": "#3630",
-        "reason": "the box shows the value, not the LaTeX typed",
-        "fails": ["after step 1 (typeMath): shows"]
-    },
-    "reference/mathInput.mdx#61743b5c2e": {
-        "ref": "#2996",
-        "reason": "functionSymbols is an unsupported attribute on <mathInput>",
-        "fails": ["after step 2 (typeMath): shows"]
+        "reason": "the box's LaTeX writes a symbol of several letters as \\operatorname{xyz}, where the JS core's writes xyz",
+        "fails": ["after the load: shows"]
     },
     "reference/mathInput.mdx#638a603142": {
         "ref": "#3630",
         "reason": "a blank's latex is ＿ where the JS core shows nothing, and the box shows the value as text, not its LaTeX",
-        "fails": [
-            "after the load: shows",
-            "after step 1 (editMath): shows",
-            "after step 2 (typeMath): shows"
-        ]
-    },
-    "reference/mathInput.mdx#91e8519947": {
-        "ref": "#3630",
-        "reason": "the box shows the value typed as text (x/2), where the JS core shows its LaTeX",
-        "fails": ["after step 1 (typeMath): shows"]
-    },
-    "reference/mathInput.mdx#9339463853": {
-        "ref": "#2996",
-        "reason": "unionFromU is an unsupported attribute on <mathInput>",
-        "fails": ["after step 2 (typeMath): shows"]
+        "fails": ["after the load: shows", "after step 1 (editMath): shows"]
     },
     "reference/mathInput.mdx#a93b2341d0": {
         "ref": "#3630",
         "reason": "the input's box and value are not rounded to 10 digits",
         "fails": ["after the load: shows", "after step 1 (drag): shows"]
     },
-    "reference/mathInput.mdx#b3b9fdeb08": {
-        "ref": "#2996",
-        "reason": "anchor is an unsupported attribute on <mathInput>",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"$userAnchor\\\"\""
-        ]
-    },
-    "reference/mathInput.mdx#d830b32878": {
-        "ref": "#3630",
-        "reason": "the box shows the value, not the LaTeX typed",
-        "fails": ["after step 1 (typeMath): shows"]
-    },
     "reference/mathInput.mdx#d84fe8031c": {
         "ref": "#3610",
         "reason": "a <mathInput list> bound by its content keeps the list's count",
         "fails": ["after the load: shows", "after step 2 (typeMath): shows"]
-    },
-    "reference/mathInput.mdx#e80cfe9a6e": {
-        "ref": "#2996",
-        "reason": "removeStrings is an unsupported attribute on <mathInput>",
-        "fails": ["after step 2 (typeMath): shows"]
     }
 }

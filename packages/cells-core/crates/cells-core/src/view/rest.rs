@@ -4,7 +4,7 @@
 //! paginators, a code editor, a chart, a ref, a cascade and an animation's
 //! clock. The bridge's contracts for them (`contracts.ts`), ported.
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::document::{Child, CompIdx, Document};
 use crate::program::SAMPLES;
@@ -14,6 +14,16 @@ use super::graph::{curve_props, run};
 use super::inputs::{input_credit, math_input_props, parsons_blocks, presentation, shown_items};
 use super::read::{Reader, children_of_type, flag, is_tag, list_cells, prop_cell};
 use super::values::num;
+
+/// The components of type `tag` whose parent is `c`, in order: those a
+/// list's element children are, which its child list doesn't hold (a
+/// chart's `<series>`, CORE-REQUESTS row 199).
+fn held_of_type(doc: &Document, c: CompIdx, tag: &str) -> Vec<CompIdx> {
+    (0..doc.n_components())
+        .map(CompIdx::from_index)
+        .filter(|&k| doc.parent(k) == Some(c) && doc.component_type(k).tag() == tag)
+        .collect()
+}
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
     entries
@@ -58,6 +68,17 @@ fn matrix_box_place(doc: &Document, c: CompIdx) -> Option<(usize, usize)> {
 pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     let text = match children_of_type(doc, c, "shortDescription").last() {
+        // Its value: its children as text, as the current core writes
+        // them (`x²`, CORE-REQUESTS row 181).
+        Some(&k)
+            if doc
+                .children(k)
+                .any(|ch| matches!(ch, crate::document::Child::Component(_)))
+                && doc.prop_cells(k, "value").is_some_and(|c| !c.is_empty()) =>
+        {
+            shown_text(r, k);
+            r.text(k, "value")
+        }
         Some(&k) => shown_text(r, k),
         None => doc.attr_text(c, "shortDescription").unwrap_or_default(),
     };
@@ -331,6 +352,44 @@ fn region_outline(
     }
 }
 
+/// A region's two functions as the current core's `fDefinitions` hand
+/// them to its PreFigure drawing (#2925): each its formula and its
+/// variable, as math trees; none while it has no functions, or while
+/// either has no formula.
+fn region_definitions(r: &mut Reader<'_>, c: CompIdx, have: bool) -> Value {
+    if !have {
+        return json!([]);
+    }
+    let kinds = [r.num(c, "functionKind1"), r.num(c, "functionKind2")];
+    let mut tree = |name: &str| -> Option<Value> {
+        let cell = prop_cell(r.doc, c, name)?;
+        if r.cell(cell).is_nan() {
+            return None;
+        }
+        serde_json::from_str(&r.doc.math_ast(cell)).ok()
+    };
+    let mut out = Vec::new();
+    for (k, kind) in ["1", "2"].into_iter().zip(kinds) {
+        // A function no renderer evaluates as a formula: its kind alone,
+        // as the current core's `definitionType` (`function_kind`).
+        if let Some(kind) = function_type(kind) {
+            out.push(json!({ "functionType": kind }));
+            continue;
+        }
+        let (Some(formula), Some(variable)) =
+            (tree(&format!("function{k}")), tree(&format!("variable{k}")))
+        else {
+            return json!([]);
+        };
+        out.push(json!({
+            "functionType": "formula",
+            "formula": formula,
+            "variables": [variable],
+        }));
+    }
+    Value::Array(out)
+}
+
 /// The name a cobweb's vertex `i` is labeled with, after the current
 /// core's renderer.
 fn cobweb_vertex_label(i: usize, variable: &str) -> String {
@@ -379,12 +438,55 @@ fn cobweb_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     ])
 }
 
+/// The current core's `definitionType` of a function no renderer
+/// evaluates as a formula, by its `functionKind` code; None for a
+/// formula.
+fn function_type(kind: f64) -> Option<&'static str> {
+    match kind {
+        1.0 => Some("interpolated"),
+        2.0 => Some("piecewise"),
+        _ => None,
+    }
+}
+
 /// A field's function (ADR 0092), as the current core's `fDefinitions`
 /// hand it to the renderer; none while it has no function.
 fn field_definitions(r: &mut Reader<'_>, c: CompIdx) -> Value {
     if !r.bool(c, "haveFunction") {
         return json!([]);
     }
+    // A function a field doesn't evaluate: its kind alone, as the current
+    // core's `definitionType`, which the renderer draws no mark for.
+    let Some(kind) = function_type(r.num(c, "functionKind")) else {
+        return formula_definitions(r, c, None);
+    };
+    let outputs = r.num(c, "numOutputs");
+    let outputs = if outputs.is_finite() && outputs >= 1.0 {
+        outputs
+    } else {
+        1.0
+    };
+    (0..outputs as usize)
+        .map(|component| {
+            json!({
+                "functionType": kind,
+                "numInputs": r.num(c, "numInputs"),
+                "numOutputs": outputs,
+                "component": component,
+            })
+        })
+        .collect()
+}
+
+/// The formula of `c`, a field or a function (its `expr` in its
+/// `variablesExpr`), as the current core's `fDefinitions` of a formula:
+/// one per output; none when it has no formula. `arity`: the inputs and
+/// outputs of one whose type holds none (a function of one variable).
+pub(crate) fn formula_definitions(
+    r: &mut Reader<'_>,
+    c: CompIdx,
+    arity: Option<(f64, f64)>,
+) -> Value {
     let mut tree = |name: &str| -> Option<Value> {
         let cell = prop_cell(r.doc, c, name)?;
         if r.cell(cell).is_nan() {
@@ -392,9 +494,16 @@ fn field_definitions(r: &mut Reader<'_>, c: CompIdx) -> Value {
         }
         serde_json::from_str(&r.doc.math_ast(cell)).ok()
     };
-    let (Some(formula), Some(vars)) = (tree("expr"), tree("variablesExpr")) else {
+    let vars = tree("variablesExpr").or_else(|| {
+        // A function with no `variables` written: its one variable
+        // (`variable`, `x` unless named).
+        arity?;
+        Some(tree("variable").unwrap_or_else(|| "x".into()))
+    });
+    let (Some(formula), Some(vars)) = (tree("expr"), vars) else {
         return json!([]);
     };
+    let all_domains = tree("domain");
     let variables = match &vars {
         Value::Array(items)
             if matches!(
@@ -406,19 +515,45 @@ fn field_definitions(r: &mut Reader<'_>, c: CompIdx) -> Value {
         }
         _ => json!([vars]),
     };
-    let num_inputs = r.num(c, "numInputs");
-    let num_outputs = r.num(c, "numOutputs");
+    let mut num_inputs = r.num(c, "numInputs");
+    let mut num_outputs = r.num(c, "numOutputs");
+    if let Some((inputs, outputs)) = arity {
+        if !num_inputs.is_finite() {
+            num_inputs = inputs;
+        }
+        if !num_outputs.is_finite() {
+            num_outputs = outputs;
+        }
+    }
     let (lo, hi) = (r.num(c, "domainMin"), r.num(c, "domainMax"));
+    // An infinite end as the math tree writes it (`{"$": "Inf"}`), which
+    // the converter's math reads as ±∞; `null` it can't read.
+    let end = |v: f64| -> Value {
+        if v.is_infinite() {
+            json!({ "$": if v > 0.0 { "Inf" } else { "-Inf" } })
+        } else {
+            json!(v)
+        }
+    };
     let domain = if num_inputs == 1.0 && (lo.is_finite() || hi.is_finite()) {
         json!([[
             "interval",
-            ["tuple", lo, hi],
+            ["tuple", end(lo), end(hi)],
             [
                 "tuple",
                 r.bool(c, "domainMinClosed"),
                 r.bool(c, "domainMaxClosed")
             ]
         ]])
+    } else if num_inputs >= 2.0 {
+        // An interval per input, as its `domain` holds them, where the
+        // type has one (a field's, a function's of several variables).
+        match all_domains {
+            Some(Value::Array(items)) if items.first().and_then(Value::as_str) == Some("list") => {
+                Value::Array(items[1..].to_vec())
+            }
+            _ => Value::Null,
+        }
     } else {
         Value::Null
     };
@@ -780,11 +915,90 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     .split_whitespace()
                     .map(Value::from)
                     .collect();
-                props([
+                // Its values, and the attributes its PreFigure drawing
+                // reads as written (#2925), each as the current core holds
+                // it; one not written is left out, for its default.
+                let values: Vec<Value> = list_cells(r.doc, c)
+                    .to_vec()
+                    .into_iter()
+                    .map(|cell| num(r.cell(cell)))
+                    .collect();
+                let mut out = props([
                     ("chartType", chart_type),
                     ("categories", categories.into()),
                     ("shortDescription", short_description(r, c).into()),
-                ])
+                    ("values", values.into()),
+                    // Whether it describes nothing (DIAGNOSTICS-1.3), as an
+                    // image's and a graph's.
+                    ("decorative", r.bool(c, "decorative").into()),
+                ]);
+                // Its `<series>` children, each a series of its own, as the
+                // current core's `seriesData` (CORE-REQUESTS row 199): sent
+                // only where it has one. Its list holds no element child, so
+                // each is found as a component whose parent it is.
+                // Each in its own style number, else the chart's and one more
+                // for each series before it, as the current core's
+                // `seriesStyleNumbers`.
+                // A chart draws in a style's colors, so style 0, which draws
+                // none, is read as 1, as the current core's default.
+                let (chart_style, reads) = r.doc.style_number(c);
+                for cell in reads {
+                    r.cell(cell);
+                }
+                let chart_style = if chart_style == 0.0 { 1.0 } else { chart_style };
+                let series: Vec<Value> = held_of_type(r.doc, c, "series")
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, k)| {
+                        let (own, reads) = r.doc.written_style_number(k);
+                        for cell in reads {
+                            r.cell(cell);
+                        }
+                        let n = own.unwrap_or(chart_style + i as f64);
+                        let style: Map<String, Value> =
+                            match serde_json::from_str(&r.doc.selected_style_numbered(k, n)) {
+                                Ok(Value::Object(m)) => m,
+                                _ => Map::new(),
+                            };
+                        let values: Vec<Value> = list_cells(r.doc, k)
+                            .to_vec()
+                            .into_iter()
+                            .map(|cell| num(r.cell(cell)))
+                            .collect();
+                        // Its last `<label>`, which its list holds as no child.
+                        let label = match held_of_type(r.doc, k, "label").last() {
+                            Some(&l) => super::inputs::label_value(r, l),
+                            None => String::new(),
+                        };
+                        Value::Object(serde_json::Map::from_iter(props([
+                            (
+                                "labelHasLatex",
+                                super::inputs::label_has_latex(&label).into(),
+                            ),
+                            ("label", label.into()),
+                            ("values", values.into()),
+                            ("styleNumber", n.into()),
+                            ("selectedStyle", Value::Object(style)),
+                        ])))
+                    })
+                    .collect();
+                if !series.is_empty() {
+                    out.insert("series".into(), series.into());
+                }
+                for name in ["legend", "displayValues", "markers"] {
+                    if r.doc.attr_through(c, name).is_some() {
+                        out.insert(
+                            name.into(),
+                            super::graph::flag_or(r.doc, c, name, true).into(),
+                        );
+                    }
+                }
+                for name in ["legendPosition", "layout", "closed"] {
+                    if let Some(text) = r.doc.attr_through(c, name) {
+                        out.insert(name.into(), text.trim().to_lowercase().into());
+                    }
+                }
+                out
             }),
         ),
         // A matrix input (ADR 0045): its label and size, and as its
@@ -1059,10 +1273,19 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 }
                 let have = r.bool(c, "haveFunctions");
                 let flipped = r.bool(c, "flipFunctions");
-                props([(
-                    "numericalOutline",
-                    json!(region_outline(r, c, have, true, flipped)),
-                )])
+                let (b1, b2) = (r.num(c, "boundaryValue1"), r.num(c, "boundaryValue2"));
+                props([
+                    (
+                        "numericalOutline",
+                        json!(region_outline(r, c, have, true, flipped)),
+                    ),
+                    // What its PreFigure drawing reads, as the current
+                    // core's `RegionBetweenCurves.js` hands it over (#2925).
+                    ("haveFunctions", have.into()),
+                    ("flipFunctions", flipped.into()),
+                    ("boundaryValues", json!([num(b1), num(b2)])),
+                    ("fDefinitions", region_definitions(r, c, have)),
+                ])
             }),
         ),
         // A diagram is held as the JSON of its rows.
@@ -1149,6 +1372,7 @@ fn image_attribution(doc: &Document, c: CompIdx, out: &mut Props) {
         "licenseCodes".into(),
         codes.as_deref().map_or(Value::Null, |t| {
             crate::components::containers::image::license_codes(t)
+                .into_iter()
                 .map(|l| Value::from(l.0))
                 .collect::<Vec<_>>()
                 .into()

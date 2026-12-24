@@ -175,14 +175,6 @@ expect:
         - { ref: "$s.endpoints[2]", value: "(3,4)" }
         - { ref: $s.length, value: "sqrt((a-3)^2+4)" }
         - { ref: $s.midpoint, value: "((a+3)/2,3)" }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "the coordinate that isn't a number is NaN, and so are the length and the midpoint's first coordinate"
-        fails:
-            - "after the load: $s.endpoints[1] is"
-            - "after the load: $s.length is"
-            - "after the load: $s.midpoint is"
 ```
 
 ```yaml case
@@ -201,12 +193,6 @@ steps:
       expect:
           renders:
               s: { endpoints: [[5, 2], [-2, 3]] }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "the coordinate that isn't a number is NaN"
-        fails:
-            - "after the load: $s.endpoints[1] is"
 ```
 
 ### lineSegment.dimensions: a segment's endpoints may have three coordinates
@@ -224,15 +210,6 @@ expect:
         - { ref: $s.numDimensions, value: 3 }
         - { ref: $s.length, value: 3 }
         - { ref: "$s.endpoints[2][3]", value: 5 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a third coordinate is refused: an error at the whole tag, and the segment isn't made"
-        fails:
-            - "after the load: $s.numDimensions is"
-            - "after the load: $s.length is"
-            - "after the load: $s.endpoints[2][3] is"
-            - 'after the load: unexpected error cells-bad-math at "<lineSegment name=\"s\"'
 ```
 
 ```yaml case
@@ -250,14 +227,6 @@ expectedFailures:
         reason: "padded with no warning"
         fails:
             - 'after the load: no warning at "endpoints='
-    cells:
-        ref: "#2989, #4072"
-        reason: "a third coordinate is refused: an error at the whole tag, and the segment isn't made"
-        fails:
-            - "after the load: $s.numDimensions is"
-            - "after the load: $s.endpoints[1][3] is"
-            - 'after the load: no warning at "endpoints='
-            - 'after the load: unexpected error cells-bad-math at "<lineSegment name=\"s\"'
 ```
 
 ```yaml case
@@ -275,7 +244,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2989"
-        reason: "a third coordinate is refused: an error at each point, and the segment has no endpoints"
+        reason: "a segment whose points are references to points of three, or placed by a midpoint, keeps two coordinates"
         fails:
             - "after the load: $s.numDimensions is"
             - "after the load: $s.endpoints[1] is"
@@ -364,15 +333,6 @@ expect:
 expectedFailures:
     js:
         ref: "#4423"
-        reason: "the slope of a segment pointing down is -Infinity"
-        fails:
-            - "after the load: $a.slope is"
-            - "after the load: $b.slope is"
-            - "after the load: $c.slope is"
-            - "after the load: $d.slope is"
-            - "after the load: $e.slope is"
-    cells:
-        ref: "#4424"
         reason: "the slope of a segment pointing down is -Infinity"
         fails:
             - "after the load: $a.slope is"
@@ -633,11 +593,6 @@ expectedFailures:
         reason: "the slope of a segment pointing down is -Infinity"
         fails:
             - "after the load: $t.slope is"
-    cells:
-        ref: "#4424"
-        reason: "the slope of a segment pointing down is -Infinity"
-        fails:
-            - "after the load: $t.slope is"
 ```
 
 ```yaml case
@@ -877,9 +832,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3441"
-        reason: "the coordinate that isn't a number is NaN, and so is the midpoint, so the write doesn't move the segment"
+        reason: "a midpoint written over an end that isn't a number doesn't move the segment"
         fails:
-            - "after the load: $cx is"
             - "after step 2 (typeMath): $l.midpoint is"
             - "after step 2 (typeMath): $l.endpoints[1] is"
             - "after step 2 (typeMath): $l.endpoints[2] is"
@@ -913,12 +867,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#3441"
-        reason: "the slope from a coordinate that isn't a number is NaN"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -934,8 +882,8 @@ steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[graph: lineSegment] [3] ＿ ＿" } }
 expectedFailures:
     cells:
-        ref: "#3447"
-        reason: "an index into endpoints gives that endpoint's first coordinate, not the endpoint"
+        ref: "#3447, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a endpoint the index names nothing for shows as ( ＿, ＿ ), not ＿; and the decided i0054 info is at each reference"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[$n]"'
             - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
@@ -1143,13 +1091,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4060"
-        reason: "label is accepted silently, and draws its text"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders s: label"
-            - 'after the load: no error at "label=\"seg\""'
 ```
 
 ## Dragging
@@ -1662,19 +1603,6 @@ expectedFailures:
             - "after step 3 (drag): $v.slope is"
             - "after step 4 (reload): $m is"
             - "after step 4 (reload): $L is"
-    cells:
-        ref: "#4424, #4125"
-        reason: "a segment pointing down has the slope -Infinity, and a drag writes back -Infinity and the distance, and a vertical segment reloads with no endpoints"
-        fails:
-            - "after the load: $v.slope is"
-            - "after step 1 (drag): $m is"
-            - "after step 1 (drag): $L is"
-            - "after step 3 (drag): $m is"
-            - "after step 3 (drag): $L is"
-            - "after step 3 (drag): $v.slope is"
-            - "after step 4 (reload): renders v: endpoints"
-            - "after step 4 (reload): $m is"
-            - "after step 4 (reload): $L is"
 ```
 
 ```yaml case
@@ -1733,13 +1661,9 @@ expectedFailures:
             - "after step 3 (reload): $n is"
             - "after step 3 (reload): $s.slope is"
     cells:
-        ref: "#4424, #4125"
-        reason: "a drag straight down writes back the slope -Infinity, and a vertical segment reloads with no endpoints"
+        ref: "#4125"
+        reason: "the slope Infinity is saved as null: a reload reads it as NaN, and the segments have no endpoints"
         fails:
-            - "after step 1 (drag): $m is"
-            - "after step 1 (drag): $s.slope is"
-            - "after step 2 (drag): $n is"
-            - "after step 2 (drag): $t.slope is"
             - "after step 3 (reload): renders s: endpoints"
             - "after step 3 (reload): renders t: endpoints"
             - "after step 3 (reload): $m is"

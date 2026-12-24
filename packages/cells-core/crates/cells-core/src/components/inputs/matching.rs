@@ -49,6 +49,8 @@ component! {
     sequence: [premiseOrder, matchState, currentResponses, submittedResponses]
         written [matchState, submittedResponses],
     props {
+        // Its label as text (INHERITANCE-1.9; `plan_label`).
+        label: display { text },
         // The digits its credit shows where it is referenced (ADR 0124,
         // `credit_digits`).
         displayDigitsForCreditAchieved: echo("3"),
@@ -414,7 +416,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .iter()
             .map(|&p| {
                 wiring.hidden(Source::computed(
-                    OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                    OpSpec::Sym(SymKind::NumberAsMath {
+                        writes: false,
+                        symbolic: false,
+                    }),
                     vec![p],
                 ))
             })

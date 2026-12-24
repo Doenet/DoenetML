@@ -12,19 +12,6 @@
             "origin": "docs/reference/textInput.mdx:195",
             "known": [
                 {
-                    "diff": "dom:(page)",
-                    "issue": 4153,
-                    "note": "textInput anchor unsupported"
-                },
-                {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:textInput",
-                    "issue": 3348
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -36,25 +23,7 @@
         },
         "lock-09670caad5": {
             "origin": "docs/reference/text.mdx:155",
-            "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 3579,
-                    "note": "a text in a graph has no prop draggable"
-                },
-                {
-                    "diff": "dom:boolean",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-0a315d9b5a": {
             "origin": "docs/reference/title.mdx:101",
@@ -63,28 +32,6 @@
         "lock-0edc1aab2b": {
             "origin": "cypress/accessibility/darkModeRendererAccessibility.cy.js:109",
             "known": []
-        },
-        "lock-105c8196df": {
-            "origin": "principles/lists.md:4518",
-            "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 4019,
-                    "note": "reference $s.hide too deep"
-                },
-                {
-                    "diff": "dom:boolean",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
         },
         "lock-10a1145285": {
             "origin": "cypress/accessibility/darkModeVisibilityRegressions.cy.js:38",
@@ -146,12 +93,7 @@
         },
         "lock-30f5a15fb6": {
             "origin": "cypress/tagSpecific/image.cy.js:832",
-            "known": [
-                {
-                    "diff": "dom:image",
-                    "issue": 2920
-                }
-            ]
+            "known": []
         },
         "lock-35b80c39f5": {
             "origin": "cypress/tagSpecific/mathinput.cy.js:232",
@@ -167,33 +109,7 @@
         },
         "lock-469731a48b": {
             "origin": "tags/mathInput.md:1588",
-            "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 2996,
-                    "note": "mathInput value given 2 cells by its reference"
-                },
-                {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:math",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:number",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-477ba17dc5": {
             "origin": "docs/reference/answer.mdx:303",
@@ -261,6 +177,10 @@
             "origin": "docs/reference/callAction.mdx:492",
             "known": []
         },
+        "lock-5a4e2fa472": {
+            "origin": "cypress/tagSpecific/legend.cy.js:1036",
+            "known": []
+        },
         "lock-5aaba79f75": {
             "origin": "principles/answers.md:465",
             "known": [
@@ -269,16 +189,22 @@
                     "issue": 3998
                 },
                 {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:text",
                     "issue": 3960
                 },
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3706,
+                    "note": "accepted by W (renderer): a blank number is drawn as the standard accessible blank, span[aria-label=blank role=img] + aria-hidden ＿, where JS draws a plain ＿; the spec case answers.md:678 wants ＿"
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3706,
+                    "note": "core, a known failure of the spec case answers.md:678: the core places the [0] error as a child of the document root, beside the <p> (which gets a blank), instead of in place of the reference"
                 }
             ]
         },
@@ -334,10 +260,6 @@
                 {
                     "diff": "dom:_error",
                     "issue": 3998
-                },
-                {
-                    "diff": "dom:codeEditor",
-                    "issue": 2923
                 },
                 {
                     "diff": "dom:p",
@@ -396,6 +318,10 @@
         },
         "lock-8d180df6e5": {
             "origin": "docs/reference/problem.mdx:115",
+            "known": []
+        },
+        "lock-9160cd0e78": {
+            "origin": "docs/reference/product.mdx:81",
             "known": []
         },
         "lock-97ceee16ee": {
@@ -463,33 +389,16 @@
             "origin": "tags/answer.md:7743",
             "known": []
         },
+        "lock-ba7f4cd260": {
+            "origin": "docs/reference/column_matrix.mdx:70",
+            "known": []
+        },
         "lock-ca714701f7": {
             "origin": "docs/reference/tally.mdx:160",
             "known": [
                 {
-                    "diff": "dom:(page)",
-                    "issue": 4019,
-                    "note": "chart size unsupported"
-                },
-                {
                     "diff": "dom:chart",
                     "issue": 2922
-                },
-                {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:number",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:text",
-                    "issue": 3960
                 },
                 {
                     "diff": "pixels",
@@ -569,15 +478,9 @@
                 }
             ]
         },
-        "lock-5a4e2fa472": {
-            "origin": "cypress/tagSpecific/legend.cy.js:1036",
-            "known": [
-                {
-                    "diff": "pixels",
-                    "issue": 3010,
-                    "note": "0.155% of the graph, present before 08:35 and hidden by the dom records retired then; triage with P2"
-                }
-            ]
+        "lock-105c8196df": {
+            "origin": "principles/lists.md:4518",
+            "known": []
         }
     }
 }

@@ -147,11 +147,6 @@ expectedFailures:
         reason: "with x written, the vector shows (3, 0), though the warning says it has no value"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3327"
-        reason: "a tail that is an array, [1,2], gives no warning"
-        fails:
-            - "after the load: no warning at"
 ```
 
 ```yaml case
@@ -223,13 +218,6 @@ expect:
         - { level: warning, marks: '<vector head="(3,4)">[1,2]</vector>', code: doenet-i0053 }
         - { level: warning, marks: '<vector name="v2" tail="(1,2,3)" head="(3,4)"/>', code: doenet-w0008 }
         - { level: warning, marks: '<vector copy="$w" tail="(1,2,3)"/>', code: doenet-w0008 }
-expectedFailures:
-    cells:
-        ref: "#3327"
-        reason: "an array is read as coordinates, with no warning (doenet-i0053)"
-        fails:
-            - 'after the load: no warning at "tail=\"[1,2]\""'
-            - 'after the load: no warning at "<vector head=\"(3,4)\">[1,2]</vector>"'
 ```
 
 ```yaml case
@@ -564,16 +552,13 @@ steps:
               - { level: warning, marks: '<vector name="u">{5,6}</vector>' }
 expectedFailures:
     cells:
-        ref: "#3327, #3371"
-        reason: "a set or an interval is read as the coordinates (5, 6), with no warning, and an array from a math is an arity error"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is the run time's, an accepted divergence: a diagnostic is the compile's alone (ADR 0013; the maintainer's decision). The value is not covered by it: `$arr`, a math holding [5,6], is read as the coordinates (5, 6) and takes the drag (#3327)"
         fails:
             - "after the load: p shows"
-            - "after the load: no info at"
-            - "after the load: no warning at"
-            - 'after step 1 (drag): p shows "[ 5, 7 ]; ( 5, 7 ) ( 5, 6 ) ( 5, 6 )", expected "[5,6]; ＿ ＿ ＿"'
-            - "after step 1 (drag): no info at \"<vector name=\\\"v\\\">$arr</vector>\""
-            - "after step 1 (drag): no warning at \"<vector name=\\\"w\\\">[5,6)</vector>\""
-            - "after step 1 (drag): no warning at \"<vector name=\\\"u\\\">{5,6}</vector>\""
+            - 'after the load: no info at "<vector name=\"v\">$arr</vector>"'
+            - "after step 1 (drag): p shows"
+            - 'after step 1 (drag): no info at "<vector name=\"v\">$arr</vector>"'
 ```
 
 ```yaml case
@@ -597,11 +582,10 @@ steps:
               - { level: info, marks: '<vector name="v" x="3">$ml[$i]</vector>', code: doenet-w0202 }
 expectedFailures:
     cells:
-        ref: "#3444"
-        reason: "an entry chosen by an input is an info that it may name nothing, and a scalar value under a written x gives a blank y, with no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013), #4608"
+        reason: "an entry chosen by an input is an info that it may name nothing, decided at compile; and content a value decides gives no info when the attributes cover it"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$ml[$i]"'
-            - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "<vector name=\"v\" x=\"3\">$ml[$i]</vector>"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$ml[$i]"'
 ```
@@ -2790,18 +2774,19 @@ steps:
 expectedFailures:
     cells:
         ref: "#3428"
-        reason: "displayWithAngleBrackets is refused, so the vector shows in parentheses"
+        reason: "a flag written as an expression (!$bi) is refused: only a literal or one reference (one case writes one, so kept as a divergence)"
         fails:
-            - "p2 shows"
-            - "p3 shows"
-            - "p1a shows"
-            - "p2a shows"
-            - "p2d shows"
-            - "p3d shows"
-            - "p3a shows"
-            - "p1ad shows"
-            - "p3ad shows"
-            - "unexpected error cells-unsupported-attribute at"
+            - 'after the load: p3a shows'
+            - 'after the load: p3ad shows'
+            - 'after the load: unexpected error cells-banned at "<vector name=\"'
+            - 'after step 1 (setBoolean): p3a shows'
+            - 'after step 1 (setBoolean): p3ad shows'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<vector name=\"'
+            - 'after step 2 (drag): unexpected error cells-banned at "<vector name=\"'
+            - 'after step 3 (drag): unexpected error cells-banned at "<vector name=\"'
+            - 'after step 4 (drag): p3a shows'
+            - 'after step 4 (drag): p3ad shows'
+            - 'after step 4 (drag): unexpected error cells-banned at "<vector name=\"'
 ```
 
 ```yaml case

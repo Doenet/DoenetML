@@ -145,3 +145,17 @@ fn a_dollar_written_as_text_is_a_symbol() {
         assert_eq!(doc.rendered_text(m), "$ x", "{src}");
     }
 }
+
+/// With `removeStrings`, a literal prefill whose LaTeX holds a string it
+/// takes out starts as that LaTeX read as an entry, which its box and its
+/// `rawRendererValue` show as written; one holding none keeps its math
+/// (mathInput.remove-strings, #2996).
+#[test]
+fn a_prefill_with_a_removed_string_starts_as_its_latex_read_as_an_entry() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<mathInput name="mi" prefill="$10" removeStrings="$"/><mathInput name="mj" prefill="10%" removeStrings="%"/><mathInput name="mk" prefill="x" removeStrings="$"/><p name="p">$mi|$mj|$mk|$mi.rawRendererValue|$mj.rawRendererValue|$mk.rawRendererValue</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), r"10|10|x|\$ 10|10 \%|x");
+}

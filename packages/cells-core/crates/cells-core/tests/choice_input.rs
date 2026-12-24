@@ -277,3 +277,67 @@ fn an_update_value_chooses_the_choice_with_its_text() {
     doc.act(ub, "updateValue", &[]);
     assert_eq!(v(&doc, "ci", "selectedIndex"), 1.0);
 }
+
+/// A select in a container cloned by an extend or a copyWithState takes
+/// its original's draw; in a copy it chooses for itself (CHOICES-1.1).
+#[test]
+fn a_select_in_a_cloned_container_follows_its_original_unless_copied() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<p name="p1"><selectFromSequence from="1" to="1000"/></p><p name="e" extend="$p1"/><p name="c" copy="$p1"/><p name="w" copyWithState="$p1"/>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let text = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(text("e"), text("p1"));
+    assert_eq!(text("w"), text("p1"));
+    assert_ne!(text("c"), text("p1"));
+}
+
+/// A bare reference to a select whose options are text alone shows its
+/// pick's text, there and in a `<text>` (CHOICES-1.8).
+#[test]
+fn a_bare_reference_to_a_select_of_text_options_shows_its_pick() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<p name="a"><select name="s"><option>horse</option><option>monkey</option></select></p><p name="b">$s</p><text name="t">$s</text>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let text = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    let pick = text("a");
+    assert!(pick == "horse" || pick == "monkey", "{pick}");
+    assert_eq!(text("b"), pick);
+    assert_eq!(text("t"), pick);
+}
+
+/// A bare extend sits elsewhere than its source: an `inline` its source
+/// takes from its answer is not the extend's, and one written on the
+/// source is (#2995).
+#[test]
+fn a_bare_extend_takes_the_inline_written_on_its_source_not_its_answers() {
+    let doc = load(
+        r#"<answer inline><choiceInput name="ci"><choice credit="1">cat</choice><choice>dog</choice></choiceInput></answer>
+        <choiceInput name="cx" extend="$ci"/><choiceInput name="cy" extend="$cx"/>
+        <choiceInput name="d" inline><choice>x</choice></choiceInput><choiceInput name="dx" extend="$d"/>
+        <p name="p">$ci.inline $cx.inline $cy.inline $d.inline $dx.inline</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "true false false true true");
+}
+
+/// A choice input's `valueToRecordOnSubmit` is its `selectedIndices`, as
+/// the current core's alias is.
+#[test]
+fn value_to_record_on_submit_is_the_selected_indices() {
+    let mut doc = load(
+        r#"<choiceInput name="ci" selectMultiple><label>c</label><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>
+        <p name="p">[$ci.valueToRecordOnSubmit] [$ci.selectedIndices]</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "[] []");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
+    assert_eq!(doc.rendered_text(p), "[1, 3] [1, 3]");
+}

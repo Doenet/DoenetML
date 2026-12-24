@@ -129,15 +129,11 @@ pub(crate) enum ScopeConst {
     /// instance from the document seed, which its pick (`VecOp::
     /// SequencePick`) indexes the sequence by (ADR 0037).
     Draw,
-    /// A given math value whose initial expression is the value the
-    /// reference names when the cell is first built (a mathInput's
-    /// `prefill="$n"`): a seed, not a binding.
-    Seed(RefId),
     /// A box of a matrix input (ADR 0045): a given math value whose initial
     /// expression is entry (row, column) of the matrix the first reference
     /// names, the row and the column the positions of the two iterations
     /// around it, or the second reference's value when the matrix has no
-    /// such entry: a seed, as [`ScopeConst::Seed`] is.
+    /// such entry: a seed, taken when the box is first built.
     SeedEntry(RefId, RefId),
     /// A given value whose initial value is the value of the port the
     /// argument names when the cell is first built, of that port's type:
@@ -315,7 +311,7 @@ impl Source {
     pub(crate) fn from_def(op: OpSpec, args: &[ArgFrom]) -> Self {
         let arg = |&a: &ArgFrom| match a {
             ArgFrom::Prop(p) => Arg::Own(Port::table(p as usize)),
-            ArgFrom::Const(k) => Arg::Const(k),
+            ArgFrom::Const(k) => Arg::Const(k.value()),
         };
         Source::op(op, args.iter().map(arg).collect())
     }
@@ -414,6 +410,17 @@ pub(crate) struct HoldBy {
     pub(crate) spares: Vec<u16>,
 }
 
+/// In a [`HoldBy`]'s spares: every port past the element's table too (a
+/// value drawn at its anchor, whose `fixLocation` holds where it is drawn
+/// alone).
+pub(crate) const SPARES_PAST_TABLE: u16 = u16::MAX;
+
+/// Whether a flag whose spares are `spares` spares port `pi` of an element
+/// whose table has `n_table` ports.
+pub(crate) fn spared(spares: &[u16], n_table: usize, pi: usize) -> bool {
+    spares.contains(&(pi as u16)) || (pi >= n_table && spares.contains(&SPARES_PAST_TABLE))
+}
+
 /// What a hold reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum HoldFlag {
@@ -443,7 +450,7 @@ mod tests {
             (Leaf::Const(1.0), true),
             (Leaf::Scope(ScopeConst::IterIndex), false),
             (Leaf::Scope(ScopeConst::Draw), false),
-            (Leaf::Scope(ScopeConst::Seed(p)), false),
+            (Leaf::Scope(ScopeConst::SeedEntry(p, p)), false),
         ];
         for (leaf, document) in leaves {
             assert_eq!(

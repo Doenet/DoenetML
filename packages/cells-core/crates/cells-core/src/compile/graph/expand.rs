@@ -20,24 +20,30 @@ impl<'c> Stamp<'c> {
     /// a copy too. With no referent (an index past the count), the plan's
     /// ports, read as the plan says; and so for the copy that closes a
     /// loop of copies, whose referent is still being placed and has no
-    /// ports to read, after failing.
+    /// ports to read, after failing. False, placing nothing, for a copy
+    /// that waits for the collects (`copies_gathered`), or of one, before
+    /// they gather: it is placed after them.
     pub(super) fn place_list_copy(
         &mut self,
         t: TemplateId,
         e: ElemId,
         visiting: &mut Vec<(TemplateId, ElemId)>,
-    ) {
+    ) -> bool {
         let plan = self.c.plans.templates[t.index()].plan(e);
         if plan.list != ListLen::AsReferent
             || self.g.n_ports[t.index()][e.index()] != 0
             || self.g.list_copies.contains_key(&(t, e))
         {
-            return;
+            return true;
+        }
+        if !self.collects_done && self.c.plans.copies_gathered(t, e) {
+            self.wait_for_collects(t, e);
+            return false;
         }
         let referent = plan.extend.and_then(|p| self.extend_referent(p, t, e));
         let Some((referent, label)) = referent else {
             self.element_ports(t, e, plan.props.len());
-            return;
+            return true;
         };
         // The referent's own walk is not this one's.
         let need = self.need;
@@ -47,14 +53,17 @@ impl<'c> Stamp<'c> {
             // referent is one this walk is still placing, with no ports
             // yet.
             let on_loop = visiting.contains(&(rt, re));
-            if !on_loop {
-                self.place_list_copy(rt, re, visiting);
-            }
+            let placed = on_loop || self.place_list_copy(rt, re, visiting);
             visiting.pop();
             if on_loop {
                 self.fail(Error::Cycle(self.comp_label(referent)));
                 self.element_ports(t, e, plan.props.len());
-                return;
+                return true;
+            }
+            if !placed {
+                self.need = need;
+                self.wait_for_collects(t, e);
+                return false;
             }
         }
         self.need = need;
@@ -77,7 +86,7 @@ impl<'c> Stamp<'c> {
             let plan = self.c.plans.templates[t.index()].plan(e);
             if matches!(plan.props.get(pi), Some(Source::Leaf(Leaf::Const(v))) if *v == 1.0) {
                 let s = self.g.port(t, e, pi);
-                self.set(s, Def::Const(Some(1.0)));
+                self.set(s, Def::Const(Known::of(1.0)));
             }
         }
         // And a choice input's `inline` written on it (#3692).
@@ -87,8 +96,28 @@ impl<'c> Stamp<'c> {
             && pi < n
         {
             let s = self.g.port(t, e, pi);
-            self.set(s, Def::Const(Some(v)));
+            self.set(s, Def::Const(Known::of(v)));
         }
+        true
+    }
+
+    /// Copy `e` of template `t` waits for the collects (`place_list_copy`).
+    fn wait_for_collects(&mut self, t: TemplateId, e: ElemId) {
+        if !self.waiting.contains(&(t, e)) {
+            self.waiting.push((t, e));
+        }
+    }
+
+    /// Whether `$ref` child `id` of template `t` names a copy that waits for
+    /// the collects: it is placed after that copy is.
+    pub(super) fn waits_for_collects(&mut self, t: TemplateId, id: RefChildId) -> bool {
+        let RefChildPlan::Ref(p) =
+            self.c.plans.templates[t.index()].tables.ref_child_plans[id.index()]
+        else {
+            return false;
+        };
+        let (at, _, _) = self.resolve(p, t);
+        matches!(at, At::Comp(Comp::Elem(rt, re)) if self.waiting.contains(&(rt, re)))
     }
 
     /// Place `$ref` child `id` of template `t`: the missing value is a
@@ -106,13 +135,17 @@ impl<'c> Stamp<'c> {
         self.context = self.c.plans.refs[p.index()].node;
         let (at, prop, label) = self.resolve(p, t);
         let through_iteration = matches!(at, At::Iter(_));
-        let entries = !self.c.plans.refs[p.index()].entries.is_empty();
+        // A text or LaTeX after the prop (#4417) is one text, as an entry
+        // is one value.
+        let entries = !self.c.plans.refs[p.index()].entries.is_empty()
+            || self.c.plans.refs[p.index()].then.is_some();
         // An entry two cells wide is a point (an entry of a sort of
         // points, #4313).
         let point_entry = self.c.plans.refs[p.index()]
             .entries
             .last()
-            .is_some_and(|x| x.width == 2);
+            .is_some_and(|x| x.width == 2)
+            && self.c.plans.refs[p.index()].then.is_none();
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
@@ -227,7 +260,7 @@ impl<'c> Stamp<'c> {
                     None => {
                         for pi in shape.hide_slots(n) {
                             let s = self.slot(Comp::Made(m), pi);
-                            self.set(s, Def::Const(Some(0.0)));
+                            self.set(s, Def::Const(Known::of(0.0)));
                         }
                     }
                 }
@@ -326,7 +359,11 @@ impl<'c> Stamp<'c> {
                 // A number its type declares a math shows as a math of
                 // it, as the build makes it (CORE-REQUESTS row 117).
                 let as_math = held == Some(PortType::Num) && prop.of.declares_math(prop.sel);
+                // A text or LaTeX after the prop is a text, whatever the
+                // prop shows as (a boolean entry's `text`, #4378).
+                let then = self.c.plans.refs[p.index()].then;
                 let component_type = match prop.of.shows_as(prop.sel) {
+                    _ if let Some(then) = then => then.role().ty(),
                     Some(role) => role.ty(),
                     None if boolean => Role::BooleanValue.ty(),
                     None if held == Some(PortType::Text) => Role::TextValue.ty(),
@@ -340,10 +377,15 @@ impl<'c> Stamp<'c> {
                 );
                 let target = self.or_missing(target);
                 if as_math && component_type == Role::MathValue.ty() {
+                    // A number that is no number, a segment's length over a
+                    // coordinate `a`, is its math (ADR 0139).
                     self.set(
                         s,
                         Def::op(
-                            GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath { writes: false })),
+                            GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath {
+                                writes: false,
+                                symbolic: true,
+                            })),
                             vec![target],
                         ),
                     );
@@ -475,12 +517,12 @@ impl<'c> Stamp<'c> {
                     "numDimensions" => coords.len() as f64,
                     _ => v,
                 };
-                self.set(s, Def::Const(Some(v)));
+                self.set(s, Def::Const(Known::of(v)));
             }
         }
         for i in ty.setting_props() {
             let s = self.slot(Comp::Made(m), i);
-            self.set(s, Def::Const(Some(crate::program::MISSING)));
+            self.set(s, Def::Const(Known::of(crate::program::MISSING)));
         }
     }
 
@@ -608,7 +650,7 @@ impl<'c> Stamp<'c> {
             self.g.counted.push(count);
             self.reading(&counts, t)
         } else {
-            Def::Const(Some(copies.len() as f64))
+            Def::Const(Known::of(copies.len() as f64))
         };
         self.set(count, def);
         self.collected.insert((t, e), (copies, follows));
@@ -620,7 +662,7 @@ impl<'c> Stamp<'c> {
         for k in self.children(c) {
             if self.component_type(k) == component_type {
                 out.push(k);
-            } else {
+            } else if self.component_type(k).collected_through() {
                 self.descendants(k, component_type, out);
             }
         }
@@ -729,9 +771,14 @@ impl<'c> Stamp<'c> {
             .collect();
         // The flags that hold port `pi` of element `comp`.
         let flags_at = |comp: &(TemplateId, ElemId), pi: usize| -> Vec<(GraphNode, Option<u32>)> {
+            let n_table = self.c.plans.templates[comp.0.index()]
+                .row(comp.1)
+                .component_type
+                .prop_defs()
+                .len();
             held_by[comp]
                 .iter()
-                .filter(|(_, _, spares)| !spares.contains(&(pi as u16)))
+                .filter(|(_, _, spares)| !crate::compile::ir::spared(spares, n_table, pi))
                 .map(|&(f, need, _)| (f, need))
                 .collect()
         };
@@ -744,7 +791,7 @@ impl<'c> Stamp<'c> {
                 held.push((self.g.port(t, e, pi), (t, e), pi));
             }
         }
-        held.sort();
+        held.sort_unstable();
         // Whose a target is: that of the end of its aliases, as the build
         // resolves a reference straight to the port it names (#4557: a
         // `fixed` extend's alias through a reference node to its source's
@@ -763,11 +810,15 @@ impl<'c> Stamp<'c> {
         {
             None => true,
             Some((Comp::Made(_), _)) => false,
-            Some((Comp::Elem(ot, oe), _)) => {
+            // Held alike only where the flags hold the port it names: a
+            // value drawn at its anchor that `fixLocation` holds spares its
+            // value (a point's `<label>`).
+            Some((Comp::Elem(ot, oe), tpi)) => {
                 (ot, oe) == comp
-                    || flags_of
+                    || (flags_of
                         .get(&(ot, oe))
                         .is_some_and(|f| Some(f) == flags_of.get(&comp))
+                        && !flags_at(&(ot, oe), tpi).is_empty())
             }
         };
         let copy = |target| Def::op(GraphOp::Spec(OpSpec::Copy), vec![target]);
@@ -872,7 +923,7 @@ impl Stamp<'_> {
         }
         for pi in shape.hide_slots(n) {
             let s = self.slot(Comp::Made(m), pi);
-            self.set(s, Def::Const(Some(0.0)));
+            self.set(s, Def::Const(Known::of(0.0)));
         }
         let rows = self.rows_of(Comp::Made(m), t, &[]);
         if !rows.is_empty() {

@@ -380,10 +380,12 @@ impl<'a, 'c> Signer<'a, 'c> {
         }
         let def = self.d.def(cell);
         match self.g.defs[def.index()] {
-            Def::Given(Some(v)) | Def::Const(Some(v)) => Value::Raw(v),
-            Def::Given(None) | Def::Const(None) => match self.g.math.get(&def) {
-                Some(origin) => Value::Expr(self.math_text(origin)),
-                None => Value::Raw(f64::NAN),
+            Def::Given(k) | Def::Const(k) => match k.get() {
+                Some(v) => Value::Raw(v),
+                None => match self.g.math.get(&def) {
+                    Some(origin) => Value::Expr(self.math_text(origin)),
+                    None => Value::Raw(f64::NAN),
+                },
             },
             _ => Value::Raw(f64::NAN),
         }

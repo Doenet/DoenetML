@@ -27,6 +27,23 @@ spec! {
         expect { "mp.expr" = "3 x y", "ms.expr" = "2 x", "raw.expr" = "x * 3 y" }
     }
 
+    // #2984: a setting a reference names reads the type's default where
+    // nothing gives it, as the current core's; a sole child's still
+    // holds (`<math>$w</math>`).
+    case "a display setting not given reads as its type's default" {
+        doenet r#"<math name="b">x</math><mathInput name="mi"/><round name="r">1.234</round>
+                  <math name="e" displayDecimals="4">x</math>
+                  <math name="w" displayDigits="5">1.23456789</math><math name="c">$w</math>
+                  <number name="d1">$b.displayDigits</number><number name="d2">$b.displayDecimals</number>
+                  <number name="d3">$b.displaySmallAsZero</number><number name="d4">$mi.displayDigits</number>
+                  <number name="d5">$mi.displaySmallAsZero</number><number name="d6">$r.displayDigits</number>
+                  <number name="d7">$e.displayDigits</number><number name="d8">$c.displayDigits</number>"#;
+        expect {
+            "d1.value" = 3, "d2.value" = 2, "d3.value" = 1e-14, "d4.value" = 10,
+            "d5.value" = 0, "d6.value" = 14, "d7.value" = 3, "d8.value" = 5,
+        }
+    }
+
     case "the minus sign is a minus" {
         doenet r#"<number name="n">−2+5</number><math name="m">x−1</math><number name="v">$m</number>"#;
         expect { "n.value" = 3 }
@@ -75,8 +92,9 @@ spec! {
     case "a call the engine reads with other arguments is the engine's" {
         doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
                   <math name="m">min($a)</math>
-                  <math name="r">round($a, 1)</math>"#;
-        expect { "m.value" = 2, "r.expr" = "round(2, 1)" }
+                  <math name="r">round($a, 1)</math>
+                  <math name="x">round(x) + floor(x)</math>"#;
+        expect { "m.value" = 2, "r.expr" = "round(2, 1)", "x.expr" = "round(x) + floor(x)" }
     }
 
     case "a call nothing reads is a warning, and the math a blank (DIAGNOSTICS-2.2)" {
@@ -84,9 +102,8 @@ spec! {
                   <math>clamp($a, 0)</math>
                   <math>clamp($a, $a, 1)</math>
                   <math>clamp($a, 2, 1)</math>
-                  <math>max($a, 1</math>
-                  <math>round(x)</math>"#;
-        diagnostics["cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math"]
+                  <math>max($a, 1</math>"#;
+        diagnostics["cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math"]
     }
 
     // #3509: an operator with nothing on one side is likely a typo, a
@@ -143,9 +160,11 @@ spec! {
         expect { "m.expr" = "x/z", "h.expr" = "1/2", "h.value" = 0.5, "n.value" = 2 }
     }
 
-    case "LaTeX holding a reference is refused" {
-        doenet r#"<number name="a">2</number><math name="m" format="latex">\frac{$a}{z}</math>"#;
-        diagnostics["cells-unsupported"]
+    case "LaTeX holding a reference or a math reads each as its value; a math inside takes the reading settings but the format" {
+        doenet r#"<number name="a">2</number><math name="m" format="latex">\frac{$a}{z}</math>
+                  <math name="n" format="latex">1+<math>pi x</math></math>
+                  <math name="s" splitSymbols="false">ab+<math>cd</math></math>"#;
+        expect { "m.expr" = "2/z", "n.expr" = "1 + π x", "s.expr" = "ab + cd" }
     }
 
     case "symbols split unless splitSymbols is false" {

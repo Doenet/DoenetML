@@ -16,6 +16,7 @@ use crate::compile::ir::{Leaf, Sel};
 use crate::components::define::*;
 use crate::error::{Error, Result};
 use crate::limits::byte;
+use crate::program::texts::FindKey;
 use crate::program::{Reduction, VecOp};
 use crate::program::{SymKind, TextFind};
 
@@ -39,6 +40,9 @@ component! {
     value: Number,
     props {
         value: by_planner { rendered },
+        // Its value as a math, read by its math shape's props, as the
+        // current core's (a math there, #2866).
+        asMath: computed(OpSpec::Sym(SymKind::NumberAsMath { writes: false, symbolic: false }), [value]) { private },
         // How its numbers show (ADR 0058), as the current core's (#2866).
         displayDigits: display,
         displayDecimals: display,
@@ -52,6 +56,9 @@ component! {
         side: Text,
         allowUnsorted: LiteralFlag,
         r#type: Text,
+        // How an `<argMin>`'s or an `<argMax>`'s value is typeset, as a
+        // `<math>`'s (the renderer reads it): only theirs.
+        renderMode: Choice(&["inline", "display"]),
     }
     children: List,
     planner: Plan(plan),
@@ -98,6 +105,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
         )))
     };
     let takes_target = matches!(find, Find::Equal | Find::Place);
+    // An `<indexOf>`'s or a `<searchSorted>`'s is no attribute of its
+    // (the current core's are no maths): made without it, as one
+    // nothing reads.
+    if takes_target && attrs.renderMode.is_some() {
+        ctx.error_not_boxing(&Error::UnsupportedAttribute {
+            tag: ty.tag().into(),
+            attr: "renderMode".into(),
+        });
+    }
     if !takes_target && attrs.target.is_some() {
         return refuse("target");
     }
@@ -122,12 +138,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     // neither least nor greatest (ADR 0129, amended).
     let (pieces, counts, trailing) = super::sort::live_operands(ctx, pieces);
     // How bare text is read, and so how the operands compare: as text when
-    // any is a text, as booleans when `type` says so, else as numbers.
-    let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, false);
+    // any is a text, as booleans when `type` says so, as maths, ordered as
+    // a sort orders them, when any is one (plain text is maths, TYPES-2.6,
+    // #4535), else as numbers.
+    let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, true);
     let ops = operands_of(ctx, pieces.clone(), read)?;
     let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
     let as_boolean = !as_text && read == Pieces::Boolean;
-    if !counts.is_empty() && (!trailing || as_text || as_boolean || find == Find::Place) {
+    let as_math = !as_text && !as_boolean && ops.iter().any(|o| o.kind == ValueKind::Math);
+    if !counts.is_empty() && (!trailing || as_text || as_boolean || as_math || find == Find::Place)
+    {
         return Err(Error::Unsupported(format!(
             "<{}> of a collection whose count a value gives: only numbers, one collection written last, and not in <searchSorted>",
             ty.tag()
@@ -136,6 +156,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     if find == Find::Place && !unsorted {
         warn_unless_sorted(ctx, ty.tag(), &pieces, as_text);
     }
+    let sym_mode = if as_text { Mode::Text } else { Mode::Math };
     let pieces_len = pieces.len();
     let mut wiring = ElemWiring::of(ty);
     let value = match (takes_target, attrs.target) {
@@ -164,8 +185,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
             Wire::constant(0.0)
         }
         // Texts, compared as text in the tick (ADR 0053), the target read
-        // as one.
-        (_, target) if as_text => {
+        // as one; maths, as a sort orders them.
+        (_, target) if as_text || as_math => {
             if ops.len() >= crate::limits::MAX_VEC_IN {
                 return Err(Error::Unsupported(format!(
                     "<{}> of more than {} operands",
@@ -175,9 +196,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
             }
             let mut args = Vec::new();
             if let Some(target) = target {
-                args.push(target_port(ctx, &mut wiring, target, Mode::Text)?);
+                args.push(target_port(ctx, &mut wiring, target, sym_mode)?);
             }
-            args.extend(operand_ports(ctx, &mut wiring, &ops, Mode::Text, false)?);
+            args.extend(operand_ports(ctx, &mut wiring, &ops, sym_mode, false)?);
             let find = match find {
                 Find::Least => TextFind::Least,
                 Find::Greatest => TextFind::Greatest,
@@ -280,11 +301,22 @@ fn warn_unless_sorted(ctx: &mut PlanCtx<'_, '_>, tag: &str, pieces: &[ListEntry]
         if as_text {
             return t.windows(2).any(|w| w[1] < w[0]);
         }
-        let v: Option<Vec<f64>> = t
+        // As maths, as a sort orders them: by value, those with none
+        // after them by their text (#4535).
+        let mut engine = crate::sym::Engine::new();
+        let keys: Option<Vec<FindKey>> = t
             .iter()
-            .map(|x| x.parse::<f64>().ok().filter(|v| !v.is_nan()))
+            .map(|x| {
+                let h = engine.parse(x).ok()?;
+                let v = engine.evaluate(h, None);
+                Some(if v.is_nan() {
+                    FindKey::Word(engine.text(h))
+                } else {
+                    FindKey::Value(v)
+                })
+            })
             .collect();
-        v.is_some_and(|v| v.windows(2).any(|w| w[1] < w[0]))
+        keys.is_some_and(|v| v.windows(2).any(|w| w[1] < w[0]))
     });
     if out_of_order {
         ctx.warn_with(
@@ -319,12 +351,24 @@ fn target_port(
         return Ok(wiring.hidden_wire(Wire::given(id, v)));
     }
     let Some(text) = ctx.source_text(&target) else {
+        // A number, among maths.
+        if let (Mode::Math, Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) = (mode, &target) {
+            let number = wiring.hidden_wire(Wire::given(id, *v));
+            return Ok(wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::NumberAsMath {
+                    writes: false,
+                    symbolic: false,
+                }),
+                vec![number],
+            )));
+        }
         return Err(Error::Unsupported(format!(
             "the `target` of a <{}> of texts or booleans: a literal or one reference",
             ctx.component_type().tag()
         )));
     };
     Ok(wiring.hidden_wire(match mode {
+        Mode::Math => Wire::given_math(id, crate::sym::Engine::new().parse_tree(text.trim()).ok()),
         Mode::Boolean => {
             let v = text.trim().eq_ignore_ascii_case("true");
             Wire::given(id, if v { 1.0 } else { 0.0 })
@@ -436,10 +480,23 @@ pub(crate) mod list {
             }
         }
         let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
-        let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, false);
+        // Operands from a collection whose count only the run knows (a
+        // capped list read whole), written last: its items, the missing
+        // value past its count, which equals no target, as one target
+        // reads them (row 175).
+        let (pieces, piece_counts, piece_trailing) = super::super::sort::live_operands(ctx, pieces);
+        let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, true);
         let ops = operands_of(ctx, pieces.clone(), read)?;
         let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
         let as_boolean = !as_text && read == Pieces::Boolean;
+        let as_math = !as_text && !as_boolean && ops.iter().any(|o| o.kind == ValueKind::Math);
+        if !piece_counts.is_empty()
+            && (!piece_trailing || as_text || as_boolean || as_math || place)
+        {
+            return Err(Error::Unsupported(format!(
+                "<{tag}> of a collection whose count a value gives: only numbers, one collection written last, and not in <searchSorted>"
+            )));
+        }
         if place && !unsorted {
             warn_unless_sorted(ctx, &tag, &pieces, as_text);
         }
@@ -447,6 +504,8 @@ pub(crate) mod list {
             Mode::Text
         } else if as_boolean {
             Mode::Boolean
+        } else if as_math {
+            Mode::Math
         } else {
             Mode::Number
         };
@@ -471,6 +530,10 @@ pub(crate) mod list {
                     let id = GivenId::Attr(attr::target, k as u32);
                     let wire = match mode {
                         Mode::Text => Wire::given_text(id, ctx.intern(text.trim())),
+                        Mode::Math => Wire::given_math(
+                            id,
+                            crate::sym::Engine::new().parse_tree(text.trim()).ok(),
+                        ),
                         Mode::Boolean => Wire::given(
                             id,
                             f64::from(u8::from(text.trim().eq_ignore_ascii_case("true"))),
@@ -483,7 +546,13 @@ pub(crate) mod list {
                         ),
                     };
                     let target = wiring.hidden_wire(wire);
-                    entries.push(position(target, &operand_args, as_text, op, find));
+                    entries.push(position(
+                        target,
+                        &operand_args,
+                        as_text || as_math,
+                        op,
+                        find,
+                    ));
                     continue;
                 }
                 ListEntry::Math(_) => {
@@ -511,17 +580,39 @@ pub(crate) mod list {
                     false,
                 )?[0]
             };
-            entries.push(position(target, &operand_args, as_text, op, find));
+            entries.push(position(
+                target,
+                &operand_args,
+                as_text || as_math,
+                op,
+                find,
+            ));
         }
-        wiring.set_entries(entries);
         let live = if counts.is_empty() {
             Wire::constant(n as f64)
         } else {
             let others = n - counts.len() * super::super::sort::MAX_LIVE_ITEMS;
             let live = super::super::sort::live_count(&mut wiring, others, &counts);
             wiring.set_live(live);
+            // A position past the live count is missing, not where the
+            // missing target would go (a `<searchSorted>` places it
+            // first): read past the end, it is a blank (ADR 0129).
+            let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+            let one = wiring.hidden(Source::constant(1.0));
+            for (k, entry) in entries.iter_mut().enumerate().skip(others) {
+                let at = wiring.hidden(Source::constant((k + 1) as f64));
+                let past = wiring.hidden(Source::computed(OpSpec::Lt, vec![live, at]));
+                let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, past]));
+                let found = wiring.hidden_wire(std::mem::replace(entry, Wire::absent()));
+                *entry = Source::computed(
+                    OpSpec::Vec(VecOp::Choose { n: 2 }),
+                    vec![pick, found, missing],
+                )
+                .into();
+            }
             Wire::own(live)
         };
+        wiring.set_entries(entries);
         wiring.set_planned(Planned {
             numComponents: live,
         });
@@ -529,7 +620,8 @@ pub(crate) mod list {
     }
 
     /// The position `op` (as numbers, booleans read as 0 and 1) or `find`
-    /// (as text) finds for `target` among `operands`.
+    /// (as text, or maths as a sort orders them) finds for `target` among
+    /// `operands`.
     fn position(
         target: Port,
         operands: &[Port],

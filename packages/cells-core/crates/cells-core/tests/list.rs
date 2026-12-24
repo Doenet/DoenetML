@@ -262,3 +262,67 @@ fn an_index_after_a_solve_equations_names_nothing() {
     assert_eq!(warned.len(), 1, "{:?}", doc.diagnostics());
     assert_eq!(text(&doc, "t"), "＿ 1");
 }
+
+/// What is typed into an item of a math's `list` goes to the math, its
+/// shape kept: a tuple's entry, an entry of a list's math (LISTS-1.2,
+/// #2987); an index past its entries takes nothing.
+#[test]
+fn a_value_typed_into_an_item_of_a_maths_list_goes_to_the_math() {
+    for (src, shows) in [
+        (
+            r#"<math name="g">(3,4)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="$g.list[1]"><label>i</label></mathInput>"#,
+            "(9, 4)",
+        ),
+        (
+            r#"<p name="p"><list name="g"><math>(1,2)</math><math>(3,4)</math></list></p><mathInput name="mi" bindValueTo="$g[2].list[1]"><label>i</label></mathInput>"#,
+            "(1, 2), (9, 4)",
+        ),
+        (
+            r#"<math name="g">(3,4)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="$g.list[3]"><label>i</label></mathInput>"#,
+            "(3, 4)",
+        ),
+        // An item past the first, as the template graph takes it.
+        (
+            r#"<math name="g">(3,4)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="$g.list[2]"><label>i</label></mathInput>"#,
+            "(3, 9)",
+        ),
+        (
+            r#"<math name="g">(a,b)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="$g.list[2]"><label>i</label></mathInput>"#,
+            "(a, 9)",
+        ),
+    ] {
+        let mut doc = load(src).unwrap();
+        type_into(&mut doc, "mi", "9");
+        assert_eq!(text(&doc, "p"), shows, "{src}");
+    }
+}
+
+/// What is typed into a math's `vector`, or an entry of it, goes to the
+/// math, its shape kept, as into its `list` (#2987).
+#[test]
+fn a_value_typed_into_a_maths_vector_goes_to_the_math() {
+    for (bind, typed, shows) in [
+        ("$g.vector", "(9,8)", "(9, 8)"),
+        ("$g.vector[1]", "9", "(9, 4)"),
+    ] {
+        let src = format!(
+            r#"<math name="g">(3,4)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="{bind}"><label>i</label></mathInput>"#
+        );
+        let mut doc = load(&src).unwrap();
+        type_into(&mut doc, "mi", typed);
+        assert_eq!(text(&doc, "p"), shows, "{src}");
+    }
+}
+
+/// A reference to a list property of a sample with no categories is an
+/// empty list, and the document loads (#3913): it stopped the core.
+#[test]
+fn an_empty_list_property_loads_as_nothing() {
+    for prop in ["means", "variances"] {
+        let src = format!(
+            r#"<p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric"/>b</p><p name="p">$s.{prop}</p>"#
+        );
+        let doc = load(&src).unwrap();
+        assert_eq!(text(&doc, "p"), "", "{prop}");
+    }
+}

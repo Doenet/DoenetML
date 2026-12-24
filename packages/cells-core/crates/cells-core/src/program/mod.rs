@@ -15,6 +15,7 @@ mod ops;
 mod range;
 pub(crate) mod refuse;
 mod scalar;
+pub(crate) mod special;
 pub mod text_ops;
 pub mod texts;
 mod vector;
@@ -28,7 +29,11 @@ pub use instr::{
 pub use range::Range;
 pub(crate) use scalar::math_pow;
 pub(crate) use scalar::round_to_decimals;
-pub use scalar::{EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round};
+pub use scalar::{
+    EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round, symbolic, symbolic_handle,
+    unsymbolic,
+};
+pub(crate) use scalar::{ln, log10, modulo};
 pub use texts::{TextFind, Texts, Typed};
 pub use vector::Statistic;
 pub(crate) use vector::forced_draw;
@@ -69,6 +74,12 @@ pub struct SymState {
 }
 
 impl SymState {
+    /// Every value the state holds, which may be an engine handle: a root
+    /// of reclaiming them (ADR 0142).
+    pub(crate) fn values(&self) -> impl Iterator<Item = f64> + '_ {
+        self.memo.iter().chain(&self.tape_stack).copied()
+    }
+
     /// The state of `program`'s symbolic instructions before any has run.
     pub fn new(program: &Program) -> Self {
         SymState {
@@ -240,8 +251,12 @@ impl Holds {
 }
 
 #[inline(always)]
-fn differs(new: f64, old: f64) -> bool {
-    new != old && !(new.is_nan() && old.is_nan() && is_missing(new) == is_missing(old))
+pub(crate) fn differs(new: f64, old: f64) -> bool {
+    new != old
+        && !(new.is_nan()
+            && old.is_nan()
+            && is_missing(new) == is_missing(old)
+            && symbolic_handle(new) == symbolic_handle(old))
 }
 
 impl Program {
@@ -371,6 +386,20 @@ impl Program {
             };
             ins.op
                 .eval_vec(cells, &self.operands, &self.vecs, &mut buf[..n]);
+            if let Op::Vec(_, _, v, _) = ins.op
+                && let VecOp::Pair { by, dim } = self.vecs[v.index()]
+                && buf[..n].iter().any(|x| x.is_nan())
+            {
+                let inputs = &self.operands[ins.op.operand_range()];
+                symbolic_pair(sym.engine, by, dim as usize, cells, inputs, &mut buf[..n]);
+            }
+            if let Op::Vec(_, _, v, _) = ins.op
+                && let op @ (VecOp::Centroid { .. } | VecOp::SegmentMeasures) = self.vecs[v.index()]
+                && buf[..n].iter().any(|x| x.is_nan())
+            {
+                let inputs = &self.operands[ins.op.operand_range()];
+                symbolic_measures(sym.engine, op, cells, inputs, &mut buf[..n]);
+            }
             match changed {
                 Some(changed) => {
                     for k in 0..n {
@@ -383,7 +412,12 @@ impl Program {
                 None => cells[out..out + n].copy_from_slice(&buf[..n]),
             }
         } else {
-            let new = ins.op.eval(cells);
+            let mut new = ins.op.eval(cells);
+            if let Op::SubCoord(a, b) = ins.op
+                && new.is_nan()
+            {
+                new = symbolic_difference(sym.engine, cells[a.index()], cells[b.index()], new);
+            }
             match changed {
                 Some(changed) => {
                     if differs(new, cells[out]) {
@@ -451,6 +485,14 @@ impl Program {
                 run_text(sym.engine, sym.texts.as_mut(), kind, cells, inputs, outs);
             } else {
                 run_sym(sym.engine, kind, cells, inputs, outs);
+            }
+            // Only a coordinate makes a symbolic number; a NaN any other
+            // instruction computes is the plain one, whatever bits the
+            // arithmetic left in it (ADR 0139).
+            if !matches!(kind, SymKind::Coordinate) {
+                for o in outs.iter_mut() {
+                    *o = scalar::unsymbolic(*o);
+                }
             }
         }
         match changed {
@@ -648,6 +690,111 @@ fn shaped(engine: &mut Engine, cells: &[f64], inputs: &[CellIdx]) -> Option<Hand
 /// One symbolic operation. A NaN handle, missing or a blank input's, is a
 /// blank expression: evaluating it gives the missing value, comparing it
 /// gives 0 (ADR 0046).
+/// A pair's ends where a coordinate is a symbolic number: the math the
+/// current core computes, `1 + a` for a tail `1` and a displacement `a`
+/// (ADR 0139), in the place of NaN. An end it passes on as it is keeps
+/// what it passes.
+#[cold]
+#[inline(never)]
+fn symbolic_pair(
+    engine: &mut Engine,
+    by: PairBy,
+    d: usize,
+    cells: &[f64],
+    inputs: &[CellIdx],
+    out: &mut [f64],
+) {
+    for j in 0..d {
+        let (p, q) = (cells[inputs[j].index()], cells[inputs[d + j].index()]);
+        if symbolic_handle(p).is_none() && symbolic_handle(q).is_none() {
+            continue;
+        }
+        let (Some(p), Some(q)) = (engine.coordinate_expr(p), engine.coordinate_expr(q)) else {
+            continue;
+        };
+        let (a, b) = vector::pair_math(by, p, q);
+        let v = VecOp::Pair { by, dim: d as u8 };
+        for (k, e) in [(j, a), (d + j, b)] {
+            if v.passes(k).is_none() && out[k].is_nan() {
+                out[k] = engine.coordinate_value(&e);
+            }
+        }
+    }
+}
+
+/// A segment's or a polygon's midpoint, and a segment's length, over
+/// coordinates where one is a symbolic number, as math, in the place of
+/// NaN (ADR 0139): `(a + 3)/2`, `sqrt((3 - a)^2 + 4)`. A slope stays the
+/// blank (lineSegment.slope).
+#[cold]
+#[inline(never)]
+fn symbolic_measures(
+    engine: &mut Engine,
+    op: VecOp,
+    cells: &[f64],
+    inputs: &[CellIdx],
+    out: &mut [f64],
+) {
+    use crate::sym::engine::number;
+    use math_expressions::Expr;
+    let n = match op {
+        VecOp::Centroid { n } => n as usize,
+        _ => 2,
+    };
+    let v = |k: usize| cells[inputs[k].index()];
+    if !(0..2 * n).any(|k| symbolic_handle(v(k)).is_some()) {
+        return;
+    }
+    // Every coordinate as math, or nothing: a blank one is no number to
+    // compute with.
+    let Some(xs) = (0..2 * n)
+        .map(|k| engine.coordinate_expr(v(k)))
+        .collect::<Option<Vec<Expr>>>()
+    else {
+        return;
+    };
+    let pow2 = |e: Expr| Expr::Pow(Box::new(e), Box::new(number(2.0)));
+    let minus = |a: &Expr, b: &Expr| Expr::Add(vec![a.clone(), Expr::Neg(Box::new(b.clone()))]);
+    match op {
+        VecOp::Centroid { .. } => {
+            for j in 0..2 {
+                if out[j].is_nan() {
+                    let sum = Expr::Add((0..n).map(|i| xs[2 * i + j].clone()).collect());
+                    let mean = Expr::Div(Box::new(sum), Box::new(number(n as f64)));
+                    out[j] = engine.coordinate_value(&mean);
+                }
+            }
+        }
+        _ => {
+            if out[1].is_nan() && !is_missing(out[1]) {
+                let sum = Expr::Add(vec![
+                    pow2(minus(&xs[2], &xs[0])),
+                    pow2(minus(&xs[3], &xs[1])),
+                ]);
+                out[1] = engine.coordinate_value(&crate::sym::engine::apply("sqrt", sum));
+            }
+        }
+    }
+}
+
+/// `a - b` of two coordinates where either is a symbolic number, as math
+/// (ADR 0139); `nan`, the number computed, where neither is or one is no
+/// coordinate.
+#[cold]
+#[inline(never)]
+fn symbolic_difference(engine: &mut Engine, a: f64, b: f64, nan: f64) -> f64 {
+    if symbolic_handle(a).is_none() && symbolic_handle(b).is_none() {
+        return nan;
+    }
+    match (engine.coordinate_expr(a), engine.coordinate_expr(b)) {
+        (Some(a), Some(b)) => engine.coordinate_value(&math_expressions::Expr::Add(vec![
+            a,
+            math_expressions::Expr::Neg(Box::new(b)),
+        ])),
+        _ => nan,
+    }
+}
+
 fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx], out: &mut [f64]) {
     let v = |k: usize| cells[inputs[k].index()];
     match kind {
@@ -668,6 +815,16 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         // A missing or blank expression evaluates to the missing value: a
         // number cannot hold a blank (VALUES-2.3, ADR 0046).
         SymKind::Evaluate => out[0] = handle(v(0)).map_or(MISSING, |h| engine.evaluate(h, None)),
+        SymKind::Coordinate => {
+            out[0] = handle(v(0)).map_or(MISSING, |h| {
+                let x = engine.evaluate(h, None);
+                if x.is_nan() && !is_missing(x) && !engine.is_blank(h) {
+                    scalar::symbolic(h.get())
+                } else {
+                    x
+                }
+            })
+        }
         SymKind::Subset { part, inequalities } => {
             out[0] = handle(v(0)).map_or(f64::NAN, |h| {
                 engine
@@ -758,21 +915,47 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         // The missing value has no entries; a NaN that is no handle is
         // one, as a number is (ADR 0063).
-        SymKind::LineEquation => {
+        SymKind::LineEquation { coeffs } => {
+            let name = |k: usize| handle(v(k)).and_then(|h| engine.symbol(h));
+            let at = if coeffs { 3 } else { 4 };
+            let (vx, vy) = (
+                name(at).unwrap_or_else(|| "x".into()),
+                name(at + 1).unwrap_or_else(|| "y".into()),
+            );
+            let same = |a: f64, b: f64| a == b || (a.is_nan() && b.is_nan());
+            let written = coeffs && (0..3).all(|k| same(v(k), v(6 + k)));
+            out[0] = if written && handle(v(5)).is_some() {
+                v(5)
+            } else if coeffs {
+                engine
+                    .line_equation_of([v(0), v(1), v(2)], &vx, &vy)
+                    .to_value()
+            } else {
+                engine
+                    .line_equation([v(0), v(1), v(2), v(3)], &vx, &vy)
+                    .to_value()
+            };
+        }
+        SymKind::SlopeIntercept => {
             let name = |k: usize| handle(v(k)).and_then(|h| engine.symbol(h));
             let (vx, vy) = (
-                name(4).unwrap_or_else(|| "x".into()),
-                name(5).unwrap_or_else(|| "y".into()),
+                name(2).unwrap_or_else(|| "x".into()),
+                name(3).unwrap_or_else(|| "y".into()),
             );
-            out[0] = engine
-                .line_equation([v(0), v(1), v(2), v(3)], &vx, &vy)
-                .to_value();
+            out[0] = engine.slope_intercept(v(0), v(1), &vx, &vy).to_value();
         }
         SymKind::MathNumber => {
             out[0] = match handle(v(0)) {
                 Some(h) => engine.number_math(h).to_value(),
                 None if is_missing(v(1)) => MISSING,
                 None => engine.num(v(1)).to_value(),
+            };
+        }
+        SymKind::AsWritten => {
+            out[0] = match handle(v(0)).or_else(|| handle(v(1))) {
+                Some(h) => h.to_value(),
+                None if is_missing(v(2)) => MISSING,
+                None => engine.num(v(2)).to_value(),
             };
         }
         SymKind::MathIs { numeric } => {
@@ -784,9 +967,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = if yes { 1.0 } else { 0.0 };
         }
-        SymKind::NumberAsMath { .. } => {
+        SymKind::NumberAsMath { symbolic, .. } => {
             out[0] = if is_missing(v(0)) {
                 MISSING
+            } else if let Some(h) = scalar::symbolic_handle(v(0)).filter(|_| symbolic) {
+                // A symbolic number is its math (ADR 0139).
+                f64::from(h)
             } else {
                 engine.num(v(0)).to_value()
             };
@@ -873,7 +1059,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             }
         }
         SymKind::Compare { opts } => {
-            out[0] = match (handle(v(0)), handle(v(1))) {
+            // A side with no expression (an empty input) is a blank where
+            // blanks match (`matchBlanks`), as the current core reads one.
+            let side = |engine: &mut Engine, x: f64| match handle(x) {
+                None if opts.match_blanks && x.is_nan() => Some(engine.blank()),
+                h => h,
+            };
+            out[0] = match (side(engine, v(0)), side(engine, v(1))) {
                 (Some(a), Some(b)) => engine.compare(a, b, opts),
                 _ => 0.0,
             }
@@ -1078,7 +1270,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = inputs.solution(engine, k as usize);
         }
-        SymKind::OdeLatex { .. } | SymKind::TextLength => unreachable!("text runs in step_sym"),
+        SymKind::OdeLatex { .. } | SymKind::TextLength | SymKind::HasLatex => {
+            unreachable!("text runs in step_sym")
+        }
         SymKind::Join { .. }
         | SymKind::JoinWith { .. }
         | SymKind::Order { .. }
@@ -1098,6 +1292,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextAsMath
         | SymKind::LatexAsMath
         | SymKind::NotationText { .. }
+        | SymKind::DelimitedLatex
         | SymKind::Letters
         | SymKind::LetterNumber
         | SymKind::LettersLowercase
@@ -1108,6 +1303,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::SubstituteText { .. }
         | SymKind::SplitCount { .. }
         | SymKind::SplitPiece
+        | SymKind::GroupedText
+        | SymKind::SplitJoined
         | SymKind::MathText { .. } => {
             unreachable!("text runs in step_sym")
         }
@@ -1138,6 +1335,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 out.fill(f64::NAN);
             }
         }
+        SymKind::BezierPoints { kind, uniform } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let found = bezier_points(&vals, kind, uniform);
+            out[0] = engine.points_value(&found).to_value();
+        }
         SymKind::SampleBezier { coord, uniform } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             sample_bezier(&vals, coord as usize, uniform, out);
@@ -1165,6 +1367,16 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::Pack { .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.pack(&vals).to_value();
+        }
+        SymKind::Column { k } => {
+            out[0] = match handle(v(0)) {
+                Some(h) => crate::sym::math_ops::column(engine, h, k as usize).to_value(),
+                None => v(0),
+            };
+        }
+        SymKind::Domains { .. } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = engine.domains(&vals).to_value();
         }
         SymKind::Tuple { kinds, .. }
         | SymKind::ListOf { kinds, .. }
@@ -1420,11 +1632,31 @@ fn run_text(
         }
         SymKind::TextFind { n, kinds, find } => {
             let t = texts.as_deref();
-            let words: Vec<Option<String>> = (0..n as usize)
+            let n = n as usize;
+            // A text among them: every one by its text. Else numbers and
+            // maths as a sort orders them (LISTS-2.5): by value, those
+            // with none after them by text (#4535).
+            let as_text = (0..n).any(|i| kind_at(kinds, i) == KIND_TEXT);
+            let words: Vec<Option<texts::FindKey>> = (0..n)
                 .map(|i| {
-                    let x = v(i);
-                    (!is_missing(x) && !x.is_nan())
-                        .then(|| texts::compare_text(engine, t, kind_at(kinds, i), x))
+                    let (x, kind) = (v(i), kind_at(kinds, i));
+                    // No value, and a blank, take no part (LISTS-2.5).
+                    if is_missing(x)
+                        || x.is_nan()
+                        || (kind == KIND_MATH && handle(x).is_some_and(|h| engine.is_blank(h)))
+                    {
+                        return None;
+                    }
+                    let value = match kind {
+                        _ if as_text => None,
+                        KIND_MATH => Some(handle(x).map_or(f64::NAN, |h| engine.evaluate(h, None)))
+                            .filter(|y| !y.is_nan()),
+                        _ => Some(x),
+                    };
+                    Some(match value {
+                        Some(y) => texts::FindKey::Value(y),
+                        None => texts::FindKey::Word(texts::compare_text(engine, t, kind, x)),
+                    })
                 })
                 .collect();
             out[0] = find.position(&words);
@@ -1618,7 +1850,9 @@ fn run_text(
                 MISSING
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                engine.math_of_latex(text).to_value()
+                // A blank to write on is the blank, as in its text (#4267).
+                let text = text.replace(crate::sym::MATH_BLANK_LATEX, "\u{ff3f}");
+                engine.math_of_latex(&text).to_value()
             };
         }
         SymKind::NotationText { rows } => {
@@ -1627,6 +1861,18 @@ fn run_text(
             } else {
                 let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
                 let shown = engine.notation_text(latex, rows);
+                match texts {
+                    Some(t) => t.intern(&shown),
+                    None => f64::NAN,
+                }
+            };
+        }
+        SymKind::DelimitedLatex => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let shown = format!("\\({}\\)", latex.trim());
                 match texts {
                     Some(t) => t.intern(&shown),
                     None => f64::NAN,
@@ -1726,6 +1972,39 @@ fn run_text(
                 _ => MISSING,
             };
         }
+        SymKind::SplitJoined => {
+            let by = text_ops::SplitBy::from_code(v(1));
+            let text = (!is_missing(v(0)) && !v(0).is_nan())
+                .then(|| texts.as_deref().and_then(|t| t.get(v(0))))
+                .flatten()
+                .map(|text| {
+                    let pieces = text_ops::split(text, by);
+                    let pieces: Vec<&str> = pieces.iter().map(|p| p.trim()).collect();
+                    pieces.join(", ")
+                });
+            out[0] = match (text, texts) {
+                (Some(text), Some(t)) => t.intern(&text),
+                _ => v(0),
+            };
+        }
+        SymKind::GroupedText => {
+            let text = (!is_missing(v(0)) && !v(0).is_nan())
+                .then(|| texts.as_deref().and_then(|t| t.get(v(0))))
+                .flatten()
+                .map(text_ops::group_leading_number);
+            out[0] = match (text, texts) {
+                (Some(text), Some(t)) => t.intern(&text),
+                _ => v(0),
+            };
+        }
+        SymKind::HasLatex => {
+            let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+            out[0] = if is_missing(v(0)) {
+                0.0
+            } else {
+                f64::from(u8::from(text_ops::label_has_latex(text)))
+            };
+        }
         SymKind::TextLength => {
             out[0] = if is_missing(v(0)) {
                 f64::NAN
@@ -1739,7 +2018,11 @@ fn run_text(
                 text_ops::graphemes(&collapsed).len() as f64
             };
         }
-        SymKind::MathText { latex, number } => {
+        SymKind::MathText {
+            latex,
+            number,
+            rounded,
+        } => {
             // As `Document::display_settings` reads one component's own
             // settings: digits and decimals together when either is given.
             let mut d = crate::sym::Display::default();
@@ -1747,6 +2030,8 @@ fn run_text(
             if given(v(2)).is_some() || given(v(3)).is_some() {
                 d.digits = given(v(2)).unwrap_or(0.0);
                 d.decimals = given(v(3)).unwrap_or(f64::NEG_INFINITY);
+            } else if rounded {
+                d.digits = 14.0;
             }
             if let Some(x) = given(v(4)) {
                 d.small_as_zero = x;
@@ -2046,6 +2331,110 @@ pub fn bezier_control_vectors(tension: f64, uniform: bool, pts: &[f64]) -> Vec<[
             }
         })
         .collect()
+}
+
+/// Each segment's cubic of a Bézier spline ([`SymKind::SampleBezier`]'s
+/// inputs `f`), per coordinate its coefficients from the constant up, as
+/// the current core's `splineCoeffs`: segment `i` from point `i` to point
+/// `i + 1`, leaving along point `i`'s control vector toward the next and
+/// arriving along point `i + 1`'s toward the previous.
+fn bezier_coeffs(f: &[f64], uniform: bool) -> Vec<[[f64; 4]; 2]> {
+    let pts = &f[1..];
+    let n = pts.len() / BEZIER_POINT_CELLS;
+    if n < 2 {
+        return Vec::new();
+    }
+    let cv = bezier_control_vectors(f[0], uniform, pts);
+    let at = |i: usize, d: usize| pts[i * BEZIER_POINT_CELLS + d];
+    (0..n - 1)
+        .map(|i| {
+            [0, 1].map(|d| {
+                let (x1, x2) = (at(i, d), at(i + 1, d));
+                let (t1, t2) = (3.0 * cv[i][1][d], -3.0 * cv[i + 1][0][d]);
+                [
+                    x1,
+                    t1,
+                    -3.0 * x1 + 3.0 * x2 - 2.0 * t1 - t2,
+                    2.0 * x1 - 2.0 * x2 + t1 + t2,
+                ]
+            })
+        })
+        .collect()
+}
+
+/// Where on a Bézier spline ([`SymKind::BezierPoints`]) coordinate `kind`'s
+/// derivative is 0 (0 for x, 1 for y), or its curvature changes sign (2):
+/// on each segment the roots in [0, 1] of a quadratic, a root at a
+/// segment's start skipped when the segment before ended on one, as the
+/// current core's `allXCriticalPoints`, `allYCriticalPoints` and
+/// `allCurvatureChangePoints`.
+fn bezier_points(f: &[f64], kind: u8, uniform: bool) -> Vec<(f64, f64)> {
+    const EPS: f64 = 1e-14;
+    let coeffs = bezier_coeffs(f, uniform);
+    let mut ts: Vec<f64> = Vec::new();
+    // As the current core's `addTimePointBezier`: whether the root is the
+    // segment's end.
+    let add = |t: f64, ind: usize, ts: &mut Vec<f64>, ignore_left: bool| -> bool {
+        if t >= EPS {
+            if t <= 1.0 - EPS {
+                ts.push(ind as f64 + t);
+            } else if t < 1.0 + EPS {
+                ts.push(ind as f64 + 1.0);
+                return true;
+            }
+        } else if t > -EPS && !ignore_left {
+            ts.push(ind as f64);
+        }
+        false
+    };
+    let mut at_right = false;
+    for (ind, c) in coeffs.iter().enumerate() {
+        let (a, b, cc) = match kind {
+            0 | 1 => {
+                let cs = c[kind as usize];
+                (3.0 * cs[3], 2.0 * cs[2], cs[1])
+            }
+            _ => {
+                let [_, cx, bx, ax] = c[0];
+                let [_, cy, by, ay] = c[1];
+                (
+                    3.0 * (bx * ay - by * ax),
+                    3.0 * (cx * ay - cy * ax),
+                    cx * by - cy * bx,
+                )
+            }
+        };
+        if a.abs() < EPS {
+            at_right = add(-cc / b, ind, &mut ts, at_right);
+        } else {
+            let discrim = b * b - 4.0 * a * cc;
+            if discrim == 0.0 {
+                at_right = add(-b / (2.0 * a), ind, &mut ts, at_right);
+            } else if discrim > 0.0 {
+                let sqd = discrim.sqrt();
+                let mut roots = [(-b - sqd) / (2.0 * a), (-b + sqd) / (2.0 * a)];
+                if a < 0.0 {
+                    roots.swap(0, 1);
+                }
+                let mut found = false;
+                for t in roots {
+                    if add(t, ind, &mut ts, at_right) {
+                        found = true;
+                    }
+                }
+                at_right = found;
+            } else {
+                at_right = false;
+            }
+        }
+    }
+    let eval = |t: f64| -> (f64, f64) {
+        let ind = (t.floor() as usize).min(coeffs.len() - 1);
+        let s = t - ind as f64;
+        let v = |cs: [f64; 4]| cs[0] + s * (cs[1] + s * (cs[2] + s * cs[3]));
+        (v(coeffs[ind][0]), v(coeffs[ind][1]))
+    };
+    ts.into_iter().map(eval).collect()
 }
 
 /// Coordinate `coord` of a Bézier spline ([`SymKind::SampleBezier`]'s

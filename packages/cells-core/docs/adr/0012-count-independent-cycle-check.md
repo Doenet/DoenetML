@@ -2,7 +2,9 @@
 
 Status: accepted 2026-10-16. Amended 2026-11-05 by ADR 0035: the abstract
 build stops at define and runs no emit, and the prefill rule is define's;
-see the last section.
+see the last section. Amended 2026-12-23 (twice): a count reading a number it decides is a cycle, see the amendment at the end; and a math input's prefill is
+followed until a value is written to it, not seeded; see "A prefill is
+followed".
 
 The cycle check runs on the template graph with every indexed reference
 assumed to land on a real iteration, so a document that is acyclic at the
@@ -351,3 +353,60 @@ grew), so a single row's load ratio is within noise. The abstract build's
 fall is larger than that on most fixtures and goes the same way on every
 fixture whose abstract build takes over a millisecond. The repeat and
 recur fixtures' abstract builds take under 0.1 ms on either side.
+
+## A prefill is followed (amended 2026-12-23)
+
+A math input's prefill that names a value (`prefill="$h"`) was a seed:
+the value the reference named when the input was first built, and a
+reference to a computed value (a `<math>` over an input) was refused at
+load by the prefill rule. The spec cases and the current core agree that
+the input follows its prefill until a value is written to it: while the
+reader has entered nothing, a change of `$h` changes the input; an entry
+takes over for good, and the input no longer follows. So does a literal
+prefill a document reads and writes (`$mi.prefill`, INTERACTION-1.1): a
+write to the prefill moves the value until the reader enters one
+(#2996, #3602).
+
+- The input's expression is a follow (`VecOp::Follow`) over a flag of its
+  own, whether a value was written (`ENTERED`, saved; not `valueChanged`,
+  since an entry equal to the value ends the following and changes
+  nothing, INTERACTION-1.8), its `prefill` (the referenced value's
+  expression, a number's as math, or the literal's given math) and a given
+  math of its own, what was written: the prefill while the flag is 0, else
+  what was written.
+- **The write rule, generally:** a write to a choice whose selector is an
+  essential flag writes the branch that holds what was written, and sets
+  the flag, whatever the flag is when the write lands. Nothing written
+  reaches the followed source: a write through the input never changes
+  `$h`. This is the reader's entry (`updateValue`) and any other write
+  to the input's value alike (a binding, an `<updateValue>` targeting it).
+- Only an input whose prefill names a value, or whose `prefill` the
+  document reads, is planned so; any other keeps its given expression,
+  its save and its cost.
+- A save holds the flag and what was written. While the flag is 0 the
+  prefill is not saved, so a reload follows the source as it is then;
+  after an entry the entry is restored, and the source is ignored.
+- The prefill rule (a seed must name a value that is not computed) still
+  holds for the seeds that remain: a copy with state's (ADR 0056) and a
+  matrix input's boxes. The mathInput `prefill="$n"` seed
+  (`ScopeConst::Seed`) is gone.
+
+
+## Amendment, 2026-12-23: a count that reads a number it decides
+
+A section's (or a problem's, or an equation's) number past a repeat or a
+load-time choice is a scope constant the template graph does not hold (ADR
+0037), so a repeat's count or a select's `numToSelect` that reads such a
+number is a loop the graph's reads do not show. The numbering walk records,
+with each number, the counts of the repeats and load-time choices counted
+before it in its sequence, those that counted anything there; the cycle
+check walks each count's reads, and a walk that reaches the number is a
+cycle, `doenet-e0005`, marked at the references written on it and boxing
+what holds them, the rest shown (NAMES-1.7, DIAGNOSTICS-2.5; #4346).
+
+Only a count is a loop. A repeat whose count is fixed while its values read
+such a number (`<repeat for="$s.ownNumber $s.ownNumber">` making sections
+before `s`) is no loop here: its count is two whatever the number is, so
+the number is too. The current core reports a cycle there, as it rebuilds
+the repeat when `for` changes; that difference is accepted (the
+orchestrator's decision, 2026-12-23).

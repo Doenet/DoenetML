@@ -151,6 +151,11 @@ export type MessageKey =
     | "parsons-empty-row-removed"
     | "video-not-supported"
     | "pretzel-response-label"
+    | "prefigure-diagram"
+    | "prefigure-building"
+    | "prefigure-build-error"
+    | "prefigure-invalid-svg"
+    | "prefigure-no-svg"
     | "graph-controls"
     | "graph-controls-points"
     | "graph-controls-line-segments"
@@ -850,6 +855,9 @@ export type MessageKey =
     | "award-content-type-mix"
     | "award-list-compared-with-one-value"
     | "award-content-several-inputs"
+    | "for-answer-not-an-answer"
+    | "credit-not-a-number"
+    | "aggregate-scores-false-with-check-work"
     | "award-content-for-answer-input"
     | "answer-label-not-on-input"
     | "choice-reference-in-choice-input"
@@ -1109,6 +1117,11 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-empty-row-removed",
     "video-not-supported",
     "pretzel-response-label",
+    "prefigure-diagram",
+    "prefigure-building",
+    "prefigure-build-error",
+    "prefigure-invalid-svg",
+    "prefigure-no-svg",
     "graph-controls",
     "graph-controls-points",
     "graph-controls-line-segments",
@@ -1808,6 +1821,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "award-content-type-mix",
     "award-list-compared-with-one-value",
     "award-content-several-inputs",
+    "for-answer-not-an-answer",
+    "credit-not-a-number",
+    "aggregate-scores-false-with-check-work",
     "award-content-for-answer-input",
     "answer-label-not-on-input",
     "choice-reference-in-choice-input",

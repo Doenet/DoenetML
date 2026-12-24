@@ -7,6 +7,16 @@ use crate::compile::read::Rebaser;
 use crate::compile::*;
 use crate::components::{AttrDecl, AttrKind, ChildrenDecl, ChildrenKind};
 
+/// The attributes that say how a math or an entry is read (TYPES-2.5): a
+/// reference in one is an error at it, and the element is made without it.
+const READING_SETTINGS: &[&str] = &[
+    "format",
+    "splitSymbols",
+    "functionSymbols",
+    "parseScientificNotation",
+    "unionFromU",
+];
+
 /// What sort of literal an attribute's value failed to be.
 #[derive(Clone, Copy)]
 enum InvalidKind {
@@ -638,7 +648,6 @@ pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>
             | Flow::MathWritten(id, _)
             | Flow::MathEntry(id),
         ) => rw.expr(id),
-        Source::Leaf(Leaf::Scope(ScopeConst::Seed(p))) => rw.reference(p),
         Source::Leaf(Leaf::Scope(ScopeConst::SeedEntry(p, q))) => {
             rw.reference(p);
             rw.reference(q);
@@ -653,6 +662,11 @@ fn rebase_point(p: &mut GivenPoint, rw: &mut Rebaser<'_, '_>) {
         GivenPoint::Ref(p) | GivenPoint::Item(p, _) => rw.reference(p),
         GivenPoint::Tuple(xy) => {
             for s in xy {
+                rebase_source(s, rw);
+            }
+        }
+        GivenPoint::Tuple3(xyz) => {
+            for s in xyz {
                 rebase_source(s, rw);
             }
         }
@@ -742,6 +756,38 @@ impl Reader<'_> {
             Some(_) => self.module_attr_scope(ar, t, e),
             None => scope,
         };
+        // An option of text alone, named whole, is a `<text>` of its own
+        // (`text_options_named_whole`): a type reading its children as a
+        // value, which reads the option's.
+        let source = self.outlined(t).elems[e.index()].source;
+        if node == NodeId::NONE
+            && planned_as.def().children.kind == ChildrenKind::Value
+            && source != NodeId::NONE
+            && self.dast.kind(source) == NodeKind::Element
+            && self.dast.str(source) == "option"
+        {
+            let children = self.parse_children(
+                ar,
+                t,
+                scope,
+                self.dast.children(source),
+                &planned_as.def().children,
+                planned_as.tag(),
+            )?;
+            return Ok(Record {
+                values: vec![AttrValue::Absent; planned_as.def().attributes.len()],
+                children,
+                tag: String::new(),
+            });
+        }
+        // A repeat rebuilt in a copy of a container that counts its own:
+        // its source's DoenetML, read where it sits (#4645).
+        if self.rebuilt_counts_its_own(t, e) {
+            let n_warnings = ar.warnings.len();
+            let record = self.parse_node_record(ar, t, scope, source, planned_as);
+            ar.warnings.truncate(n_warnings);
+            return record;
+        }
         if node == NodeId::NONE {
             let decls = planned_as.def().attributes;
             // The hidden `<number>` of an expression index (CORE-REQUESTS
@@ -794,6 +840,26 @@ impl Reader<'_> {
                 self.parse_children(ar, t, given_scope, kids, &planned_as.def().children, tag)?;
         }
         Ok(record)
+    }
+
+    /// Whether element `e` of template `t` is a repeat a copy of its
+    /// container rebuilt (COPIES-1.10), planned from its source's
+    /// DoenetML where it sits, so its count is its own (#4645): one
+    /// written plainly, not an extend or copy itself, whose count is read
+    /// through a reference, which may name what the copy holds.
+    pub(in crate::compile) fn rebuilt_counts_its_own(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let d = self.dast;
+        el.node == NodeId::NONE
+            && el.source != NodeId::NONE
+            && !el.cloned
+            && el.copy == CopyKind::Copy
+            && el.extend.is_some()
+            && matches!(el.body, Body::Repeat { .. })
+            && el.planned_as.def().machinery.is_none()
+            && d.kind(el.source) == NodeKind::Element
+            && d.extend_attr_count(el.source) == 0
+            && d.attrs(el.source).any(|a| self.attr_text(a).is_none())
     }
 
     /// The source node clone `e` is made from: its original's, followed
@@ -1506,6 +1572,7 @@ impl Reader<'_> {
             .map(ElemId::from_index)
             .ok_or_else(|| Error::Internal(format!("<{}> was never outlined", d.str(n))))?;
         Ok(ar.push_ref(RefPlan {
+            then: None,
             hops: 0,
             steps: vec![Step::Elem(x)],
             prop: None,
@@ -1651,7 +1718,10 @@ impl Reader<'_> {
         };
         // A kind read as written takes no reference: reading one as absent
         // or as its text gave the default, or a wrong value, with no
-        // diagnostic (ATTRIBUTES-1.2, TYPES-2.5).
+        // diagnostic (ATTRIBUTES-1.2, TYPES-2.5). How a math or an entry
+        // is read (TYPES-2.5's reading settings) is an error at the
+        // attribute, and the element is made as if it were not written
+        // (DIAGNOSTICS-2.8), as a literal that is no number is.
         let literal_only = matches!(
             decl.kind,
             AttrKind::Bool { .. }
@@ -1662,9 +1732,16 @@ impl Reader<'_> {
                 | AttrKind::Length
         );
         if literal_only && self.attr_text(a).is_none() {
-            return Err(Error::AttributeWrittenAsReference {
-                attr: d.attr_name(a).to_string(),
-            });
+            let attr = d.attr_name(a).to_string();
+            let error = Error::AttributeWrittenAsReference { attr };
+            if READING_SETTINGS
+                .iter()
+                .any(|r| crate::dast::same_attr(r, decl.name))
+            {
+                ar.error_at(node, &error);
+                return Ok(AttrValue::Absent);
+            }
+            return Err(error);
         }
         // A flag is a literal or exactly one reference; an expression was
         // read as a bare attribute, so always true (ATTRIBUTES-1.3).
@@ -1721,6 +1798,35 @@ impl Reader<'_> {
                     // Literal text that is no number: an error at the
                     // attribute, and the element is made as if it were not
                     // written (DIAGNOSTICS-2.8, #3075).
+                    // A `credit` (a choice's) that is no number gives
+                    // none, a warning at it, as an award's (#3734, #3760).
+                    Err(Error::BadValue { text, .. })
+                        if !text.is_empty()
+                            && !self.reads_values(d.attr_children(a))
+                            && decl.name == "credit" =>
+                    {
+                        let tag = d.str(node).to_string();
+                        let mut warning = crate::diagnostics::Diagnostic::warning(
+                            "doenet-w0271",
+                            Some(node),
+                            format!(
+                                "The `credit` `{text}` is not a number, so this `<{tag}>` gives no credit. Write a number from 0 to 1."
+                            ),
+                        );
+                        warning.attribute = Some("credit".to_string());
+                        warning.args =
+                            crate::diagnostics::texts([("value", text), ("componentType", tag)]);
+                        // The record is read again where its element is
+                        // planned: one warning.
+                        if !ar
+                            .warnings
+                            .iter()
+                            .any(|w| w.code == warning.code && w.node == warning.node)
+                        {
+                            ar.warnings.push(warning);
+                        }
+                        AttrValue::Absent
+                    }
                     Err(Error::BadValue { text, .. })
                         if !text.is_empty() && !self.reads_values(d.attr_children(a)) =>
                     {
@@ -1744,8 +1850,16 @@ impl Reader<'_> {
                 }
                 Err(e) => return Err(e),
             }),
-            AttrKind::Points { planar, .. } => {
-                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, planar)?)
+            AttrKind::Points {
+                planar, spatial, ..
+            } => {
+                use crate::compile::read::PointDims;
+                let dims = match (planar, spatial) {
+                    (_, true) => PointDims::Spatial,
+                    (true, false) => PointDims::Planar,
+                    (false, false) => PointDims::Any,
+                };
+                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims)?)
             }
             AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
             AttrKind::Entries => {
@@ -1836,6 +1950,17 @@ impl Reader<'_> {
             // A value bound to an expression (`bindValueTo="$a+$b"`) would
             // be a math the input writes through; each input's planner
             // binds a reference.
+            // A math input's binding written as an expression is the math
+            // its planner reads from the attribute, which typing writes
+            // through (INTERACTION-1.3, CORE-REQUESTS row 168).
+            AttrKind::Ref
+                if decl.name == "bindValueTo"
+                    && matches!(d.str(node), "mathInput" | "slider")
+                    && self.attr_text(a).is_none()
+                    && self.single_macro(a).is_none() =>
+            {
+                AttrValue::Absent
+            }
             AttrKind::Ref if self.attr_text(a).is_none() && self.single_macro(a).is_none() => {
                 return Err(Error::Unsupported(format!(
                     "'{}' written as an expression: write the expression in a named <math> and reference it",

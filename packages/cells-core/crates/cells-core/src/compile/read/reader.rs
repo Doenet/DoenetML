@@ -53,6 +53,10 @@ pub(in crate::compile) type Walked = std::result::Result<RefId, Box<Error>>;
 pub(in crate::compile) struct Arenas {
     /// The reference arena: every reference's plan, by [`RefId`].
     pub(in crate::compile) refs: Vec<RefPlan>,
+    /// References an earlier compile found an error on a tag, each
+    /// planned as naming nothing, its error reported already
+    /// ([`Boxes::naming_nothing`](crate::compile::ir::boxes::Boxes)).
+    pub(in crate::compile) naming_nothing: crate::fx::HashSet<NodeId>,
     /// The expression arena: cell leaves hold plan ids.
     pub(in crate::compile) arena: Arena<RefId>,
     /// The names a `<label for>` written apart from its input names,
@@ -60,6 +64,9 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) labeled_for: Option<crate::fx::HashSet<String>>,
     /// The math text of expressions that may be symbolic.
     pub(in crate::compile) sym_text: HashMap<ExprId, SymText>,
+    /// The expressions written as a point's coordinates: one that is no
+    /// number is the symbolic number that shows it (#3441).
+    pub(in crate::compile) coord_exprs: crate::fx::HashSet<ExprId>,
     /// Text the build needs that is not a DAST string, appended after the
     /// DAST's table (`intern_literal`).
     pub(in crate::compile) extra_strings: Vec<String>,
@@ -78,11 +85,25 @@ pub(in crate::compile) struct Arenas {
     /// where the author asked for 1 or 0 (VALUES-1.4). Elsewhere it is a type mix
     /// (ADR 0064, decision 4).
     pub(in crate::compile) booleans_in_math: bool,
+    /// Whether the math being planned is a copied award's `<when>`, read
+    /// under the copy (ADR 0130): a plain `<math>` written in it is its
+    /// content there, so its references are the copy's answer's.
+    pub(in crate::compile) copied_when: bool,
     /// Whether a spreadsheet's whole row, column, range or grid may be
     /// named, ending the reference at its grid: only where a copy reads
     /// it as cells (`<cellBlock extend="$s.rangeA1B2"/>`, ADR 0134).
     /// Elsewhere it is refused.
     pub(in crate::compile) whole_grid: bool,
+    /// Whether a bare `$s` of a select names the whole select, not the one
+    /// option it picks: only where the select is shown again, an extend
+    /// of it or a bare reference as content (ADR 0140). Elsewhere a select
+    /// of several needs an index.
+    pub(in crate::compile) whole_select: bool,
+    /// Whether a reference read whole through a conditional's interface
+    /// to a container is copied case by case: an extend or copy of it, or
+    /// a bare reference as content, which outlining expands (#3840).
+    /// Elsewhere (a collect's `from`) it is refused at the reference.
+    pub(in crate::compile) case_copy: bool,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
     /// format="latex">` reads in its own notation.
@@ -212,6 +233,23 @@ impl<'a> SourceReader<'a> {
             .map_or(&[], Vec::as_slice)
     }
 
+    /// The references to the entries response `r` of template `t` records,
+    /// for a list of texts marked isResponse (#3668).
+    pub(in crate::compile) fn entry_response(
+        &self,
+        t: TemplateId,
+        r: ElemId,
+    ) -> Option<&'a [RefId]> {
+        self.settled.entry_responses.get(&(t, r)).map(Vec::as_slice)
+    }
+
+    /// Whether reference `m`, which an award's `referencesAreResponses`
+    /// names, is one a `<list>` in its when holds alone, so the list is
+    /// its response (#3668).
+    pub(in crate::compile) fn response_as_list(&self, m: NodeId) -> bool {
+        self.settled.responses_as_lists.contains(&m)
+    }
+
     /// The `<repeat>`s written in a `<considerAsResponses>` of answer `e`
     /// of template `t` (#3680): each repeat, its body template, and the
     /// references its body makes, each with its response there.
@@ -332,6 +370,7 @@ impl Arenas {
         let node = self.refs[p.index()].node;
         self.warn(node, "doenet-w0203", message);
         self.push_ref(RefPlan {
+            then: None,
             hops: 0,
             steps: vec![Step::Nothing],
             prop: None,
@@ -589,6 +628,7 @@ mod tests {
 
     fn plan(hops: u32) -> RefPlan {
         RefPlan {
+            then: None,
             hops,
             steps: vec![Step::Nothing],
             prop: None,

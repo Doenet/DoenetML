@@ -84,8 +84,8 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<median><sequence length=\"$n\"/></median>"'
     cells:
-        ref: "#4235"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided by a value at run time; diagnostics are the compile's, so there is none"
         fails:
             - 'after step 1 (typeMath): no info at "<median><sequence length=\"$n\"/></median>"'
 ```
@@ -99,13 +99,4 @@ expect:
         - { ref: $a.isNumber, value: true }
         - { ref: $b.isNumber, value: true }
         - { ref: $c.isNumber, value: false }
-expectedFailures:
-    cells:
-        ref: "#3645, #2987"
-        reason: "NaN is shown \\mathrm{NaN}, and a median has no isNumber"
-        fails:
-            - "after the load: shows"
-            - "after the load: $a.isNumber is"
-            - "after the load: $b.isNumber is"
-            - "after the load: $c.isNumber is"
 ```

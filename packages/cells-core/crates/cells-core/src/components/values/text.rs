@@ -5,7 +5,7 @@ use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
 use crate::program::text_ops::SplitBy;
-use crate::program::{Post, SymKind};
+use crate::program::{Post, SymKind, VecOp};
 
 component! {
     /// `<text>` with literal content: `value` is a given value holding the
@@ -88,15 +88,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// A text operator's `math` and `number`, from its value at `value` (a
-/// `<pluralize>`'s, an `<extractMathOperator>`'s), as a `<text>`'s: its
-/// text read as math, and that math's number, NaN where it has none.
-/// Each made only where read (ADR 0127).
+/// `<pluralize>`'s, an `<extractMathOperator>`'s, a `<latex>`'s), as a
+/// `<text>`'s: its text read as math, as LaTeX when `is_latex`, and that
+/// math's number, NaN where it has none. Each made only where read (ADR
+/// 0127).
 pub(crate) fn math_of_text(
     ctx: &PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     value: Port,
+    is_latex: bool,
 ) -> (Wire, Wire) {
-    let as_math = || Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![value]);
+    let read = if is_latex {
+        SymKind::LatexAsMath
+    } else {
+        SymKind::TextAsMath
+    };
+    let as_math = || Source::computed(OpSpec::Sym(read), vec![value]);
     let math = match ctx.reads_prop("math") {
         true => as_math().into(),
         false => Wire::absent(),
@@ -214,6 +221,9 @@ fn of_reference(
     match ctx.reference_entries(p) {
         Some(entries) => {
             let kind = entries.first().and_then(|e| ctx.entry_kind(e));
+            if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
+                return source.into();
+            }
             match &entries[..] {
                 [ListEntry::Ref(q)] if kind == Some(ValueKind::Text) => {
                     Source::reference(*q).into()
@@ -225,6 +235,7 @@ fn of_reference(
                 }
             }
         }
+        None if let Some(by) = ctx.ref_pieces(p) => pieces_joined(wiring, p, by).into(),
         None => match ctx.entry_kind(&one) {
             Some(kind) => shown(ctx, wiring, p, kind)
                 .unwrap_or_else(|| Source::reference(p))
@@ -234,6 +245,15 @@ fn of_reference(
                 .into(),
         },
     }
+}
+
+/// A text's pieces, reference `p` to its `characters`, `words` or `list`
+/// whole: joined by `, `, as the current core's list of texts shows
+/// (#2988).
+fn pieces_joined(wiring: &mut ElemWiring, p: RefId, by: SplitBy) -> Source {
+    let text = wiring.hidden(Source::reference(p));
+    let how = wiring.hidden(Source::constant(by.code()));
+    Source::computed(OpSpec::Sym(SymKind::SplitJoined), vec![text, how])
 }
 
 /// Reference `p`, as a `<text>`'s content, when it names a component with
@@ -270,14 +290,110 @@ fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
     if let Some(entries) = ctx.reference_entries(p) {
         let kind = entries.first().and_then(|e| ctx.entry_kind(e));
+        if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
+            return source;
+        }
         let commas = !ctx.referent_without_commas(p);
         return super::joined_as(wiring, entries, kind == Some(ValueKind::Boolean), commas);
+    }
+    // A point's coordinates read whole (`$v.xs`): each one's text,
+    // joined with commas (#2989).
+    if let Some(refs) = ctx.list_part_refs(p) {
+        let entries = refs.into_iter().map(ListEntry::Ref).collect();
+        return super::joined_as(wiring, entries, false, true);
+    }
+    if let Some(refused) = unjoined_list(ctx, p) {
+        return refused;
+    }
+    // A text's pieces read whole (`$t.words`): joined by `, `, as the
+    // current core's list of texts shows (#2988).
+    if let Some(by) = ctx.ref_pieces(p) {
+        return pieces_joined(wiring, p, by);
     }
     match ctx.entry_kind(&ListEntry::Ref(p)) {
         Some(kind) => shown(ctx, wiring, p, kind),
         None => valueless(ctx, p),
     }
     .unwrap_or_else(|| Source::reference(p))
+}
+
+/// A reference to a list of several cells a text can't be formed from
+/// here, a list of objects (`$rect.vertices`) or of a point's coordinates
+/// whose count is not fixed at the load (`$p.xs`, else joined by
+/// [`text_of`]), which have no entries to join: the blank, with a warning
+/// where it would read all of them as one value and
+/// fail to load (`cells-arity-mismatch`).
+fn unjoined_list(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
+    let objects = ctx
+        .ref_of_elem(p)
+        .and_then(|e| ctx.reference_type(e).ok().flatten())
+        .zip(ctx.ref_prop_name(p))
+        .and_then(|(ty, name)| ty.prop_type(&name))
+        .is_some_and(|t| {
+            matches!(
+                t,
+                crate::components::PropType::ListOf(ComponentType::Point | ComponentType::Vector)
+            )
+        });
+    if !objects && !ctx.ref_list_parts(p) {
+        return None;
+    }
+    ctx.warn(
+        "cells-unsupported",
+        "the text of a list of points or of coordinates is not known here: it is blank",
+    );
+    Some(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))))
+}
+
+/// The text of the entries of the capped list `p` names, `entries`, those
+/// hidden left out (LISTS-1.5, #2982): each entry's text while its hide
+/// doesn't hold, else nothing, joined as the list joins them. None where
+/// no entry hides but with the list.
+fn hiding(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+    entries: &[ListEntry],
+    kind: Option<ValueKind>,
+) -> Option<Source> {
+    // A point's entry is two cells, which the hide sequence follows.
+    if kind == Some(ValueKind::Point) {
+        return None;
+    }
+    let hides = ctx.entry_hides(p, entries.len())?;
+    if hides.len() != entries.len() || entries.len() > usize::from(u8::MAX) {
+        return None;
+    }
+    let booleans = kind == Some(ValueKind::Boolean);
+    let empty = ctx.intern("");
+    let parts = entries
+        .iter()
+        .zip(hides)
+        .map(|(e, h)| {
+            let ListEntry::Ref(q) = e else { return None };
+            let value = wiring.hidden(Source::reference(*q));
+            let text = wiring.hidden(super::join(vec![value], booleans));
+            let hide = wiring.hidden(Source::reference(h));
+            let hidden = wiring.hidden(Source::computed(OpSpec::Truthy, vec![hide]));
+            let one = wiring.hidden(Source::constant(1.0));
+            let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, hidden]));
+            let blank = wiring.hidden(Source::constant(empty.to_value()));
+            Some(wiring.hidden(Source::vector(
+                VecOp::Choose { n: 2 },
+                vec![pick, text, blank],
+            )))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let sep = match ctx.referent_without_commas(p) {
+        false => crate::program::texts::Sep::Commas,
+        true => crate::program::texts::Sep::Empty,
+    };
+    let join = SymKind::JoinWith {
+        n: crate::limits::byte(parts.len()),
+        kinds: 0,
+        sep,
+    };
+    Some(Source::computed(OpSpec::Sym(join), parts))
 }
 
 /// Reference `p`, read as `kind`, shown as a text through a hidden port of
@@ -312,6 +428,9 @@ pub(crate) fn shown(
         // The expression, as a math list's entry reads one, not the number
         // a math is lowered to: a math with a free symbol holds no number
         // (`x + 1`, not `NaN`).
+        // A math with a display setting written is shown with it, its
+        // text (INHERITANCE-1.8).
+        ValueKind::Math if let Some(q) = ctx.referent_display_text(p) => Some(Source::reference(q)),
         ValueKind::Math => {
             let id = ctx.entry_math(&ListEntry::Ref(p))?;
             let math = wiring.hidden(Source::sym_expr(id, Post::None));

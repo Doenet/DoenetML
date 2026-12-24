@@ -32,6 +32,7 @@ component! {
         maskLabel: echo("false"),
         labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         showCoordsWhenDragging: echo("true"),
+        hideOffGraphIndicator: echo("false"),
         addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true", "false"]),
         controlOrder: echo("0"),
         switchable: echo("false"),
@@ -41,7 +42,7 @@ component! {
     }
     // Whether a click switches it: read by the renderer from the literal
     // attribute.
-    presentation { switchable, markerStyle, markerSize, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
+    presentation { switchable, markerStyle, markerSize, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator }
     sticky: Shape::Point,
     attributes {
         coords: Point,
@@ -91,7 +92,7 @@ const _: () = assert!(
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let open = Attrs::of(ctx.record()).open;
     let open = Wire::scalar(open, GivenId::Attr(attr::open, 0));
-    super::point::plan_as(ctx, ComponentType::Endpoint, [open])
+    super::point::plan_as(ctx, ComponentType::Endpoint, vec![open])
 }
 
 #[cfg(all(test, feature = "testing"))]

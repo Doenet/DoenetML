@@ -318,14 +318,6 @@ expectedFailures:
             - 'after the load: no error at "margins=\"hello\""'
             - 'after the load: no error at "vAlign=\"up\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"banana\""'
-    cells:
-        ref: "#3072, #2825"
-        reason: "silent, and no box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "width=\"banana\""'
-            - 'after the load: no error at "margins=\"hello\""'
-            - 'after the load: no error at "vAlign=\"up\""'
 ```
 
 ```yaml case
@@ -385,13 +377,6 @@ expect:
         - { level: error, marks: widths="30% abc 40%" }
 expectedFailures:
     js:
-        ref: "#3072, #2825"
-        reason: "only the entry is read as not given, with no error and no box"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders s: widths"
-            - 'after the load: no error at "widths=\"30% abc 40%\""'
-    cells:
         ref: "#3072, #2825"
         reason: "only the entry is read as not given, with no error and no box"
         fails:
@@ -548,28 +533,4 @@ expectedFailures:
             - "after step 4 (reload): renders s: widths"
             - "after step 4 (reload): renders s: margins"
             - "after step 4 (reload): renders s: valigns"
-    cells:
-        ref: "#3001"
-        reason: "widths, margins and vAligns are not properties (cells-unknown-prop)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.widths[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.margins[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.vAligns[1]"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.widths[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.margins[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.vAligns[1]"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.widths[1]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.margins[1]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.vAligns[1]"'
-            - "after step 3 (typeText): shows"
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$s.widths[1]"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$s.margins[1]"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$s.vAligns[1]"'
-            - "after step 4 (reload): shows"
-            - 'after step 4 (reload): unexpected error cells-unknown-prop at "$s.widths[1]"'
-            - 'after step 4 (reload): unexpected error cells-unknown-prop at "$s.margins[1]"'
-            - 'after step 4 (reload): unexpected error cells-unknown-prop at "$s.vAligns[1]"'
 ```

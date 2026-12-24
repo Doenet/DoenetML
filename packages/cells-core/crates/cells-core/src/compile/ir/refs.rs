@@ -210,6 +210,41 @@ pub(crate) struct RefPlan {
     /// The macro node the plan came from, or NONE for a plan the build
     /// made itself; what an error in resolving it is reported on.
     pub(crate) node: NodeId,
+    /// A property of the value the plan reaches, named after its prop
+    /// (`$Q.x.latex`, PROPERTIES-1.3): that math's or number's text or
+    /// LaTeX, a text. None for most plans.
+    pub(crate) then: Option<ValueText>,
+}
+
+/// A math's or a number's text (`.text`) or LaTeX (`.latex`), or a
+/// boolean's text, read after the prop a reference reaches
+/// (PROPERTIES-1.3, #4417, #4378).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct ValueText {
+    pub(crate) latex: bool,
+    /// The value is a boolean: its text is `true` or `false`.
+    pub(crate) boolean: bool,
+    /// Not its text: a math's number, as a math (`$c[2].number`, #3646,
+    /// #4378).
+    pub(crate) number: bool,
+    /// Not its value: the `hide` of an entry the list made from its own
+    /// text or values, which has no `hide` attribute, so false
+    /// (`$s[1].hide`, #4378).
+    pub(crate) hide: bool,
+}
+
+impl ValueText {
+    /// The type of what it reads: a boolean for a hide, a math for a
+    /// number, else a text.
+    pub(crate) fn role(&self) -> crate::components::Role {
+        if self.hide {
+            crate::components::Role::BooleanValue
+        } else if self.number {
+            crate::components::Role::MathValue
+        } else {
+            crate::components::Role::TextValue
+        }
+    }
 }
 
 impl RefPlan {
@@ -222,6 +257,7 @@ impl RefPlan {
         display: RefDisplay,
     ) -> Self {
         RefPlan {
+            then: None,
             hops,
             steps,
             prop,
@@ -229,6 +265,13 @@ impl RefPlan {
             display,
             node: NodeId::NONE,
         }
+    }
+
+    /// Whether the compile made and spelled the plan, as it reads a
+    /// display setting from a sole child (`ref_setting`): not a
+    /// reference an author wrote.
+    pub(crate) fn is_spelled(&self) -> bool {
+        matches!(self.display, RefDisplay::Spelled(_))
     }
 
     /// Whether the plan names nothing (an unknown name or prop, ADR

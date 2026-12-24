@@ -13,6 +13,42 @@ use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
 /// and type, never its plan (ADR 0029).
 impl<'a> Planning<'a> {
+    /// Whether reference `p` names an answer's boolean response record
+    /// (`$a.submittedResponse`, `$a.currentResponses.bi`), missing before
+    /// the first submission (ANSWERS-1.2). Only a boolean one: any other
+    /// is no boolean, a type mismatch (VALUES-1.2).
+    pub(super) fn reads_response(&self, t: TemplateId, p: RefId) -> bool {
+        self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Boolean)
+            && self
+                .rd
+                .static_target(&self.ar, t, p)
+                .is_some_and(|(rt, x)| {
+                    self.rd.own_row(rt, x).component_type == crate::components::Role::Response.ty()
+                })
+    }
+
+    /// What a `<boolean>` made from reference `p` reads, `source` as
+    /// read so far: an answer's response not yet submitted is missing,
+    /// which a boolean is never (VALUES-1.3), so it reads as whether the
+    /// response holds, false before the first submission (ANSWERS-1.2);
+    /// any other reference as it is.
+    fn boolean_read(
+        &self,
+        t: TemplateId,
+        ty: ComponentType,
+        p: RefId,
+        source: Source,
+        hidden: &mut Vec<Source>,
+    ) -> Source {
+        let response = ty.plays(crate::components::Role::BooleanValue) && self.reads_response(t, p);
+        if !response {
+            return source;
+        }
+        let held = Port::table(ty.prop_defs().len() + hidden.len());
+        hidden.push(source);
+        Source::computed(OpSpec::Truthy, vec![held])
+    }
+
     /// `extend="$c.prop"`: the element's value props alias the named prop.
     pub(super) fn plan_extend_prop(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
@@ -124,6 +160,7 @@ impl<'a> Planning<'a> {
                     Source::reference(p),
                     &mut hidden,
                 );
+                let read = self.boolean_read(t, component_type, p, read, &mut hidden);
                 let mut props: Vec<Source> = (0..component_type.prop_defs().len())
                     .map(|pi| {
                         if pi == value {
@@ -341,6 +378,22 @@ impl<'a> Planning<'a> {
                     && ty.type_decl() != crate::components::TypeDecl::ByElement
             })
             && !of_prop;
+        // A flag its referent took from where it sits, written on neither
+        // it nor a source it extends, is not the copy's, which sits
+        // elsewhere: not set (#2995).
+        let referent_row = match referent {
+            Some(Referent::Here(r)) => Some(self.rd.referent_row(t, r)),
+            Some(Referent::Path(_, rt, re)) => Some(self.rd.referent_row(rt, re)),
+            None => None,
+        };
+        let sited_default = |d: &crate::components::PropDef| {
+            d.sited
+                && referent_row.is_some_and(|row| {
+                    row.extend.is_none()
+                        && (row.node == NodeId::NONE
+                            || self.rd.dast.attr_peek(row.node, d.name).is_none())
+                })
+        };
         // The flags that hold it are planned after, by name (ADR 0087).
         let mut props: Vec<Source> = component_type
             .prop_defs()
@@ -355,6 +408,7 @@ impl<'a> Planning<'a> {
                     Source::absent()
                 }
                 _ if when == Some(i) => Source::constant(0.0),
+                _ if sited_default(d) => Source::constant(0.0),
                 // An extend of a component of another type is refused
                 // (doenet-e0065): its ports are another type's, which no
                 // prop aliases by position; each is the missing value
@@ -837,10 +891,16 @@ impl Planning<'_> {
     /// Element `e` as the one site it reads.
     pub(super) fn own_site(&self, t: TemplateId, e: ElemId) -> AttrSite {
         let row = self.rd.own_row(t, e);
+        // A repeat a copy of its container rebuilt with a count of its own
+        // reads its source's attributes where it sits (#4645).
+        let node = match self.rd.rebuilt_counts_its_own(t, e) {
+            true => row.source,
+            false => row.node,
+        };
         AttrSite {
             t,
             e,
-            node: row.node,
+            node,
             scope: row.name_scope,
             paths: Vec::new(),
         }

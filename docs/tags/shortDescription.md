@@ -257,13 +257,6 @@ expect:
     accessibility:
         - { level: 2, marks: "<shortDescription", code: doenet-a0005 }
         - { level: 2, marks: "<shortDescription", code: doenet-a0005 }
-expectedFailures:
-    cells:
-        ref: "#4247"
-        reason: "an <m> reads as its LaTeX, $g.shortDescription is empty, and there is no advisory"
-        fails:
-            - "after the load: renders i: shortDescription"
-            - "after the load: $g.shortDescription is"
 ```
 
 ```yaml case
@@ -782,11 +775,4 @@ expect:
     references:
         - { ref: $c.decorative, value: true }
         - { ref: $d.decorative, value: false }
-expectedFailures:
-    cells:
-        ref: "#4220"
-        reason: "decorative is refused on a chart: an error, and no decorative property"
-        fails:
-            - "after the load: renders c: decorative"
-            - 'after the load: unexpected error cells-unsupported-attribute at "decorative"'
 ```

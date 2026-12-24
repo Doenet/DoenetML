@@ -249,6 +249,71 @@ spec! {
         expect { "a.expr" = "3", "b.expr" = "＿", "c.expr" = "z", "d.expr" = "NaN" }
     }
 
+    // The current core's `variables` and `domain` (docs/tags/function.md).
+    // Its formula as text and LaTeX, and how it is simplified, as the
+    // current core's.
+    case "its text, latex, simplify and expand" {
+        doenet r#"<function name="f">x^2/3+0.123456</function>
+                  <function name="g" simplify="none" expand>(x+1)^2</function>
+                  <derivative name="d">$f</derivative>
+                  <text name="o">$f.text | $f.latex | $d.text | $f.simplify $f.expand $g.simplify $g.expand</text>"#;
+        expect { "o.value" = "x²/3 + 0.123 | \\frac{x^{2}}{3} + 0.123 | 2 x/3 | full false none true" }
+    }
+
+    // Its minima's, maxima's and extrema's locations and values, each a
+    // list, as the current core's.
+    case "its extrema's locations and values" {
+        doenet r#"<function name="f">x^3-3x</function><function name="g">x^2+1</function>
+                  <piecewiseFunction name="p"><function domain="(-Infinity,0)">x^2</function><function domain="[0,Infinity)">(x-2)^2</function></piecewiseFunction>
+                  <text name="o">$f.minimumLocations | $f.minimumValues | $f.maximumLocations | $f.maximumValues | $f.extremumLocations | $f.extremumValues | $g.maximumLocations | $p.minimumLocations | $f.extremumLocations[2]</text>"#;
+        expect { "o.value" = "1 | -2 | -1 | 2 | -1, 1 | 2, -2 |  | 2 | 1" }
+    }
+
+    // A derivative's one derivative and the variable it is by.
+    case "a list of its extrema is a list of points, as the current core's (CORE-REQUESTS row 192)" {
+        doenet r#"<function name="f">x^3-3x</function>
+                  <graph decorative><list name="l" extend="$f.extrema" styleNumber="2"/></graph>
+                  <list name="m">$f.minima</list>
+                  <number name="x2" extend="$l[2].x"/><number name="y1" extend="$m[1].y"/>"#;
+        expect { "l.numComponents" = 2, "x2.value" = 1, "m.numComponents" = 1, "y1.value" = -2 }
+    }
+
+    case "a derivative's numDerivatives and derivVariables" {
+        doenet r#"<function name="g" variables="s t">s t</function><derivative name="e">$g</derivative>
+                  <text name="o">$e.numDerivatives [$e.derivVariables] $e.derivVariables[1]</text>"#;
+        expect { "o.value" = "1 [s] s" }
+    }
+
+    // Whether it writes `expand`, its extend's too; a derivative's never.
+    case "its expandSpecified" {
+        doenet r#"<function name="f" expand>(x+1)^2</function><function name="g">x</function>
+                  <function name="h" extend="$f"/><derivative name="d" expand="false">$g</derivative>
+                  <text name="o">$f.expandSpecified $g.expandSpecified $h.expandSpecified $d.expandSpecified</text>"#;
+        expect { "o.value" = "true false true false" }
+    }
+
+    // A comma separates its variables as a space does (#4687).
+    case "its variables separated by commas" {
+        doenet r#"<function name="f" variables="x, y">x - y</function>
+                  <function name="g" variables="s,t">s - t</function>
+                  <text name="o">$f.numInputs $$f(2, 3) $$g(2, 3) $f.variables</text>"#;
+        expect { "o.value" = "2 -1 -1 x, y" }
+    }
+
+    case "its variables and its domain read as lists" {
+        doenet r#"<function name="f" variables="s t">s+t</function>
+                  <function name="g" domain="[0,2)">x^2</function>
+                  <function name="h">x^2</function>
+                  <function name="k" variables="u v" domain="[0,1] (2,3)">u+v</function>
+                  <derivative name="d">$g</derivative>
+                  <text name="p">$f.variables | $f.variables[2] | $g.variables | $d.variables</text>
+                  <text name="q">$h.domain | $g.domain[1] | $k.domain | $k.domain[2] | $f.domain | $d.domain</text>"#;
+        expect {
+            "p.value" = "s, t | t | x | x",
+            "q.value" = "(-∞, ∞) | [0, 2) | [0, 1], (2, 3) | (2, 3) | (-∞, ∞), (-∞, ∞) | [0, 2)",
+        }
+    }
+
     case "a function of four variables: x_1 to x_4 by default" {
         doenet r#"<function name="f" numInputs="4">x_3/x_2+x_1 x_4</function>
                   <evaluate name="a" function="$f" input="1 2 3 4"/>

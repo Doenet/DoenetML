@@ -297,11 +297,6 @@ expectedFailures:
         reason: "the vertex with a coordinate that isn't a number is given with both coordinates null"
         fails:
             - "after the load: renders pg: vertices"
-    cells:
-        ref: "#3441"
-        reason: "the coordinate that isn't a number is NaN"
-        fails:
-            - "after the load: $pg.vertices[2] is"
 ```
 
 ### polygon.dimensions: vertices of different dimensions are padded with 0, with a warning
@@ -328,16 +323,6 @@ expectedFailures:
         reason: "padded with no warning"
         fails:
             - 'after the load: no warning at "vertices='
-    cells:
-        ref: "#2989, #4072"
-        reason: "a third coordinate is refused: an error at the whole tag, and the polygon isn't made"
-        fails:
-            - "after the load: $pg.numDimensions is"
-            - "after the load: $pg.vertices[1][3] is"
-            - "after the load: $pg.vertices[2][3] is"
-            - "after the load: $pg.vertices[3][1] is"
-            - 'after the load: no warning at "vertices='
-            - 'after the load: unexpected error cells-bad-math at "<polygon name=\"pg\"'
 ```
 
 ```yaml case
@@ -347,14 +332,6 @@ expect:
     references:
         - { ref: $pg.numDimensions, value: 3 }
         - { ref: "$pg.vertices[2][3]", value: 6 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a third coordinate is refused: an error at the whole tag, and the polygon isn't made"
-        fails:
-            - "after the load: $pg.numDimensions is"
-            - "after the load: $pg.vertices[2][3] is"
-            - 'after the load: unexpected error cells-bad-math at "<polygon name=\"pg\"'
 ```
 
 ## Properties
@@ -398,14 +375,6 @@ expect:
     references:
         - { ref: $x.area, value: 0 }
         - { ref: $x.perimeter, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#4140"
-        reason: "the area and the perimeter are NaN"
-        fails:
-            - "after the load: shows"
-            - "after the load: $x.area is"
-            - "after the load: $x.perimeter is"
 ```
 
 ```yaml case
@@ -418,14 +387,6 @@ expect:
     references:
         - { ref: $x.area, value: 0 }
         - { ref: $x.perimeter, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#4140"
-        reason: "the area and the perimeter are NaN"
-        fails:
-            - "after the load: shows"
-            - "after the load: $x.area is"
-            - "after the load: $x.perimeter is"
 ```
 
 ```yaml case
@@ -436,11 +397,6 @@ expect:
 expectedFailures:
     js:
         ref: "#3210"
-        reason: "the area and the perimeter are NaN"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#4140"
         reason: "the area and the perimeter are NaN"
         fails:
             - "after the load: shows"
@@ -503,8 +459,8 @@ expectedFailures:
             - 'after step 4 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[$n]"'
             - 'after step 4 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[2][$n]"'
     cells:
-        ref: "#3447"
-        reason: "an index into vertices gives that vertex's first coordinate, not the vertex"
+        ref: "#3447, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a vertex the index names nothing for shows as ( ＿, ＿ ), not ＿; and the decided i0054 info is at each reference"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$pg.vertices[$n]"'
             - 'after the load: unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
@@ -635,13 +591,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4060"
-        reason: "label is accepted silently, and draws its text"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders b: label"
-            - 'after the load: no error at "label=\"tri\""'
 ```
 
 ## Dragging
@@ -855,12 +804,6 @@ steps:
           renders:
               g1.free: { coords: [1, 1] }
               g1.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
-expectedFailures:
-    cells:
-        ref: "#4388"
-        reason: "a drag of the polygon throws in the core API adapter"
-        fails:
-            - "after step 2 (drag): TypeError: Cannot read properties of undefined (reading 'length')"
 ```
 
 ```yaml case
@@ -926,12 +869,6 @@ steps:
               g1.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
               g2.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
               g3.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
-expectedFailures:
-    cells:
-        ref: "#4388"
-        reason: "a drag of the polygon throws in the core API adapter"
-        fails:
-            - "after step 3 (drag): TypeError: Cannot read properties of undefined (reading 'length')"
 ```
 
 ### polygon.rigid: `rigid` and `preserveSimilarity` keep its shape
@@ -1111,12 +1048,6 @@ steps:
       expect:
           renders:
               b: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
-expectedFailures:
-    cells:
-        ref: "#4142"
-        reason: "minShrink holds only when the polygon can't turn: one that can is scaled to the drop"
-        fails:
-            - "after step 1 (drag): renders a: vertices"
 ```
 
 ```yaml case

@@ -165,7 +165,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3582"
-        reason: "written at full precision and in plain notation: a 0.3333333333, c x^2/3 x_2 0.12345"
+        reason: "written at full precision where no display setting is written, and in plain notation: a 0.3333333333, c x^2/3 x_2"
         fails:
             - "after the load: $a is"
             - "after the load: $c is"
@@ -390,13 +390,6 @@ expect:
         - { ref: $t.positionFromAnchor, value: left }
         - { ref: $t.draggable, value: true }
         - { ref: $k.draggable, value: false }
-expectedFailures:
-    cells:
-        ref: "#3579"
-        reason: "a text's anchor, positionFromAnchor and draggable have no value"
-        fails:
-            - "after the load: $t.draggable is"
-            - "after the load: $k.draggable is"
 ```
 
 ```yaml case
@@ -510,12 +503,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3579, #4237"
-        reason: "a text's anchor, positionFromAnchor and draggable have no value, a position from an input isn't taken, and fixed and draggable aren't sent"
+        reason: "a text's drag (moveText) is not refused when its draggable, given by a bound input, is false: the adapter's anchor move doesn't ask is_drag_refused (prototype team)"
         fails:
-            - "renders t: positionFromAnchor"
-            - "renders u: movable"
-            - "renders u: anchor"
-            - 'unexpected error cells-unknown-prop at "$u.draggable"'
+            - 'renders u: anchor'
 ```
 
 ## Changes

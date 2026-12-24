@@ -320,20 +320,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3811"
-        reason: "a <group> extending an iteration is cells-uncopyable-type, so $g.v and $h.v are error boxes"
+        reason: "a <group> extending an iteration by an index a reader changes ($r[$k]) is cells-uncopyable-type, so $h.v and $h.i are error boxes; by a literal index it is read"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[3]\"'
             - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[$k]\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.v"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.i"'
             - 'after the load: unexpected error cells-unknown-prop at "$h.v"'
             - 'after the load: unexpected error cells-unknown-prop at "$h.i"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[3]\"'
             - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$k]\"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$g.v"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$g.i"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$h.v"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$h.i"'
 ```
@@ -364,15 +358,13 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<group extend=\"$r[2].m\"/>"'
     cells:
         ref: "#3811"
-        reason: '<group extend="$r[2]"/> is cells-uncopyable-type (an error box), and no info while the iteration is withheld; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)'
+        reason: 'a copy of a withheld iteration shows a blank where its text is, not nothing; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)'
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[2]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[2]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[2].m\"/>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no info at "<group extend=\"$r[2]\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[2]\"/>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[2]\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[2]\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[2].m\"/>"'
             - "unexpected info doenet-i0054"
 ```
 
@@ -460,6 +452,119 @@ doenetML: |
     <list name="vals">1 2 3 4 5 6 7 8 9 10 11 12</list>
     <p><repeatForSequence from="1" to="12" valueName="i" name="cumSums"><number><conditionalContent><case condition="$i=1">$vals[1]</case><else>$cumSums[$i-1] + $vals[$i]</else></conditionalContent></number></repeatForSequence></p>
 expect: { shows: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78" }
+```
+
+```yaml case
+principle: [NAMES-1.3, DIAGNOSTICS-2.7]
+name: 'nested repeats take one index per level, three deep too, and an index after the one number an iteration holds is an index into the number'
+doenetML: |
+    <repeatForSequence name="r" length="3" valueName="i">
+      <repeatForSequence length="3" valueName="j">
+        <number>10$i+$j</number>
+      </repeatForSequence>
+    </repeatForSequence>
+    <p name="p">[$r[1][1]] [$r[1][3]] [$r[2][2]] [$r[3][1]]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[11] [13] [22] [31]" }
+steps:
+    - do: load
+      doenetML: |
+          <repeatForSequence name="r" length="2" valueName="i">
+            <repeat for="a b" valueName="j">
+              <repeatForSequence length="3" valueName="k">
+                <text>$i$j$k</text>
+              </repeatForSequence>
+            </repeat>
+          </repeatForSequence>
+          <p name="p">[$r[1][1][1]] [$r[2][1][2]] [$r[2][2][1]] [$r[1][2][3]]</p>
+          <p name="p2">[$r[2][2]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[1a1] [2a2] [2b1] [1b3]" }
+              - { name: p2, shows: "[2b1, 2b2, 2b3]" }
+    - do: load
+      doenetML: |
+          <repeatForSequence from="1" to="3" valueName="i" name="a">
+            <repeatForSequence from="1" to="3" valueName="j" name="b">
+              <number name="c">$i + 3$j</number>
+            </repeatForSequence>
+          </repeatForSequence>
+          <p name="p">[$a[2][3]] [$a[2][3].c] [$a[2][1][3]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[11] [11] [⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$a[2][1][3]', code: doenet-w0100 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, or nothing, with a blank, where the DoenetML proves the reference names nothing: not an error"
+        fails:
+            - 'after step 2 (load): p shows'
+            - 'after step 2 (load): no error at "$a[2][1][3]"'
+            - 'after step 2 (load): unexpected warning doenet-w0100 at "$a[2][1][3]": Cannot reference index `$a[2][1][3]`'
+    cells:
+        ref: "#3794"
+        reason: "an index into nested repeats is refused (cells-uncopyable-type, cells-not-indexable)"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "$r[1][1]": cannot copy a <repeatForSequence>'
+            - "after the load: unexpected error cells-not-indexable at \"$r[1][3]\": '$r' is"
+            - "after the load: unexpected error cells-not-indexable at \"$r[2][2]\": '$r' is"
+            - 'after the load: unexpected error cells-uncopyable-type at "$r[3][1]": cannot copy a <repeatForSequence>'
+            - 'after step 1 (load): p shows'
+            - 'after step 1 (load): p2 shows'
+            - 'after step 1 (load): unexpected error cells-uncopyable-type at "$r[1][1][1]": cannot copy a <repeatForSequence>'
+            - 'after step 1 (load): unexpected error cells-uncopyable-type at "$r[2][1][2]": cannot copy a <repeatForSequence>'
+            - "after step 1 (load): unexpected error cells-not-indexable at \"$r[2][2][1]\": '$r' is"
+            - "after step 1 (load): unexpected error cells-not-indexable at \"$r[1][2][3]\": '$r' is"
+            - "after step 1 (load): unexpected error cells-not-indexable at \"$r[2][2]\": '$r' is"
+            - 'after step 2 (load): p shows'
+            - 'after step 2 (load): no error at "$a[2][1][3]"'
+            - "after step 2 (load): unexpected error cells-not-indexable at \"$a[2][3]\": '$a' is"
+            - "after step 2 (load): unexpected error cells-not-indexable at \"$a[2][3].c\": '$a.c' is"
+```
+
+```yaml case
+principle: [CHOICES-1.8, DIAGNOSTICS-2.7]
+name: 'an extend or a copy of an iteration holding one repeat, or a group made from a one-pick select of a list, is indexed as what it is made from; past a fixed end, an error'
+doenetML: |
+    <repeat name="r" for="1 2" valueName="v"><repeat for="7 8 9" valueName="w"><math>$v $w</math></repeat></repeat>
+    <group name="g2" extend="$r[2]" />
+    <group name="g3" copy="$r[1]" />
+    <select name="s"><option><list type="math">1 2 3</list></option></select>
+    <group name="gs" extend="$s" />
+    <p name="p">[$r[2][2]] [$g2[2]] [$g2[1]] [$g3[3]] [$gs[2]] [$g2[4]] [$gs[4]]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[2 8] [2 8] [2 7] [1 9] [2] [⟦⟧] [⟦⟧]" }
+    diagnostics:
+        - { level: error, marks: '$g2[4]', quotes: ['$g2[4]', '<repeat>'], code: doenet-w0181 }
+        - { level: error, marks: '$gs[4]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, or nothing, with a blank, where the DoenetML proves the reference names nothing: not an error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$g2[4]" quoting ["$g2[4]","<repeat>"]'
+            - 'after the load: no error at "$gs[4]"'
+            - 'after the load: unexpected warning doenet-w0181 at "$g2[4]": `$g2[4]`: the `<repeat>` made only 3 iterations.'
+    cells:
+        ref: "#3811, #3893, #3794"
+        reason: "a group made from an iteration or from a select is refused, and an index into nested repeats is cells-not-indexable"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$g2[4]" quoting ["$g2[4]","<repeat>"]'
+            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]": ''$r'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$g2[2]": ''$g2'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$g2[1]": ''$g2'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$g3[3]": ''$g3'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$gs[2]": ''$gs'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$g2[4]": ''$g2'' is'
+            - 'after the load: unexpected error cells-banned at "<group name=\"g2\" extend=\"$r[2]\" />"'
+            - 'after the load: unexpected error cells-banned at "<group name=\"g3\" copy=\"$r[1]\" />"'
 ```
 
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were
@@ -1168,9 +1273,7 @@ expectedFailures:
         ref: "#3826"
         reason: "type on a repeat is refused, and a name after the value is an unknown property"
         fails:
-            - 'after the load: no error at "$e.P" quoting ["$e.P"]'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$l\" type=\"text\" valueName=\"e\"><list>$e.P</list></repeat>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.P"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
 ```
 
 ```yaml case
@@ -1195,7 +1298,12 @@ expectedFailures:
         ref: "#4577"
         reason: "a repeat over an empty list of texts stops the load"
         fails:
-            - 'does not load: Error: prop ''value'' of <text> expects 1 cell(s) but the reference'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"math\""'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$v\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$w\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$u\"/>"'
 ```
 
 ```yaml case
@@ -1218,14 +1326,6 @@ expectedFailures:
         reason: "a type written on a repeat doesn't convert: e0081 at the for of the empty list and the blank"
         fails:
             - 'after the load: unexpected error doenet-e0081 at "for=\"$e $nothing\""'
-    cells:
-        ref: "#3825"
-        reason: "a repeat's for of a reference that names nothing, of a group or of two references is refused"
-        fails:
-            - 'after the load: no error at "$nothing"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$nothing\" type=\"text\" valueName=\"v\"><point extend=\"$v\"/></repeat>"'
-            - 'after the load: unexpected error doenet-w0104 at "<repeat for=\"$g\" type=\"text\" valueName=\"x\"><point extend=\"$x\"/></repeat>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$e $nothing\" type=\"text\" valueName=\"w\"><point extend=\"$w\"/></repeat>"'
 ```
 
 ---

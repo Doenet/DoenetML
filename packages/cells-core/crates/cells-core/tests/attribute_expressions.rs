@@ -105,22 +105,32 @@ fn a_hold_flag_takes_a_condition() {
     assert_eq!(v(&doc, "P", "x"), 4.0);
 }
 
-/// Text that is no number stays an error, and so does a value bound to
-/// an expression an input would write through.
+/// A credit written as text that is no number is a warning at it, and
+/// the award gives 0 (`doenet-w0271`, #3734). Written empty, the credit
+/// is read as not written, with a warning at it (DIAGNOSTICS-2.8).
 #[test]
-fn text_that_is_no_number_stays_an_error() {
-    for src in [
-        r#"<answer><award credit="abc"><when>true</when></award></answer>"#,
-        r#"<answer><award credit=""><when>true</when></award></answer>"#,
-    ] {
-        let (code, _) = load_error(src);
-        assert_eq!(code, "cells-bad-attribute-value", "{src}");
-    }
-    let (code, message) = load_error(
+fn a_credit_that_is_no_number_is_a_warning() {
+    let doc = load(r#"<answer><award credit="abc"><when>true</when></award></answer>"#).unwrap();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert!(codes.contains(&"doenet-w0271"), "{codes:?}");
+    assert!(!codes.contains(&"cells-bad-attribute-value"), "{codes:?}");
+    let doc = load(r#"<answer><award credit=""><when>true</when></award></answer>"#).unwrap();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert!(codes.contains(&"doenet-e0072"), "{codes:?}");
+    assert!(!codes.contains(&"cells-bad-attribute-value"), "{codes:?}");
+    // A math input's binding written as an expression is that math
+    // (CORE-REQUESTS row 168): no error.
+    let doc = load(
         r#"<number name="a">1</number><mathInput bindValueTo="$a+1"><label>m</label></mathInput>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
     );
-    assert_eq!(code, "cells-unsupported", "{message}");
-    assert!(message.contains("bindValueTo"), "{message}");
 }
 
 /// A list attribute's items may be expressions (`xs="2$n+1 1"`); spaces
@@ -145,4 +155,20 @@ fn a_list_attributes_items_may_be_expressions() {
     assert_eq!((v(&doc, "C", "x"), v(&doc, "C", "y")), (11.0, 4.0));
     let (code, _) = load_error(r#"<point xs="x 1"/>"#);
     assert_eq!(code, "cells-bad-attribute-value");
+}
+
+/// A math input whose binding or content reads a math in error is a math
+/// input bound to a blank, never an error itself (ADR 0141's check reads
+/// what is written, not the referent's type).
+#[test]
+fn a_math_input_reading_a_math_in_error_stays_an_input() {
+    use cells_core::components::ComponentType;
+    let doc = load(
+        r#"<math name="m">1, 2</math><mathInput name="bound" bindValueTo="$m"/><graph><m name="mm" fixLocation>x</m></graph><math name="hm">$mm</math><mathInput name="im">$hm</mathInput>"#,
+    )
+    .unwrap();
+    for name in ["bound", "im"] {
+        let c = doc.resolve_path(name).unwrap();
+        assert_eq!(doc.component_type(c), ComponentType::MathInput, "{name}");
+    }
 }

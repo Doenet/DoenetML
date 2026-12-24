@@ -95,7 +95,7 @@ impl<'c> Stamp<'c> {
             for (at, v) in [(sheet.rows_at, placed.rows), (sheet.cols_at, placed.cols)] {
                 let s = self.slot(c, at);
                 self.g.counted.push(s);
-                self.set(s, Def::Const(Some(v as f64)));
+                self.set(s, Def::Const(Known::of(v as f64)));
             }
             // Every cell under it, whatever its place.
             let mut cells = Vec::new();
@@ -123,7 +123,7 @@ impl<'c> Stamp<'c> {
             };
             let pt = self.template_of(p);
             // Which one a build places: a value of the place's scope.
-            let which = self.value(pt, Def::Const(Some(0.0)));
+            let which = self.value(pt, Def::Const(Known::of(0.0)));
             self.g.scope_leaves.insert(which, ScopeLeaf::Varies);
             let mut inputs = vec![self.slot(p, sheet.place_typed)];
             inputs.extend(cells);
@@ -446,6 +446,19 @@ impl AggregateTree for Stamp<'_> {
         self.slot(c, prop)
     }
 
+    /// A repeat's count, or a load-time choice's `numToSelect`, the port
+    /// past its props (`num_to_select_port`), when it has one.
+    fn count_node(&self, c: Comp) -> Option<GraphNode> {
+        let ty = self.component_type(c);
+        let p = ty
+            .count_prop()
+            .or_else(|| self.picks_at_load(c).then(|| ty.prop_defs().len()))?;
+        let Comp::Elem(t, e) = c else {
+            return None;
+        };
+        (p < self.g.n_ports[t.index()][e.index()] as usize).then(|| self.slot(c, p))
+    }
+
     fn constant_node(&mut self, v: f64) -> GraphNode {
         self.constant(v)
     }
@@ -466,12 +479,15 @@ impl AggregateTree for Stamp<'_> {
         let def = match fill {
             Fill::Alias(n) => Def::Alias(n),
             Fill::Op(spec, inputs) => Def::op(GraphOp::Spec(spec), inputs),
-            Fill::Const(v) | Fill::Counted(v) => Def::Const(Some(v)),
+            Fill::Const(v) | Fill::Counted(v) => Def::Const(Known::of(v)),
         };
         self.set(s, def);
     }
 
     fn set_number(&mut self, s: GraphNode, counter: &Counter<GraphNode>) {
+        if !counter.counts.is_empty() {
+            self.g.number_counts.push((s, counter.counts.clone()));
+        }
         if counter.follows {
             self.g.counted.push(s);
         } else if counter.varies {
@@ -480,7 +496,7 @@ impl AggregateTree for Stamp<'_> {
         let k1 = self.constant(counter.known + 1.0);
         let number = match counter.before {
             None if counter.follows => Def::op(GraphOp::Spec(OpSpec::Copy), vec![k1]),
-            None => Def::Const(Some(counter.known + 1.0)),
+            None => Def::Const(Known::of(counter.known + 1.0)),
             Some(b) => Def::op(GraphOp::Spec(OpSpec::Add), vec![b, k1]),
         };
         self.set(s, number);
@@ -491,7 +507,7 @@ impl AggregateTree for Stamp<'_> {
     fn place(&mut self, at: Comp, known: f64, varies: bool) -> GraphNode {
         if varies {
             let t = self.template_of(at);
-            let n = self.value(t, Def::Const(Some(known)));
+            let n = self.value(t, Def::Const(Known::of(known)));
             self.g.scope_leaves.insert(n, ScopeLeaf::Varies);
             n
         } else {

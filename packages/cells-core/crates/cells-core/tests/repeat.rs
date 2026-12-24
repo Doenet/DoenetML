@@ -550,3 +550,140 @@ fn a_repeat_over_a_list_of_objects_iterates_over_them() {
     );
     assert_eq!(doc.rendered_text(doc.resolve_path("c").unwrap()), "2");
 }
+
+/// What paragraph `name` shows.
+fn shown(doc: &Document, name: &str) -> String {
+    doc.rendered_text(doc.resolve_path(name).unwrap())
+}
+
+/// A repeat over computed collections (#3822, #3825): a list of points,
+/// one point an iteration; a list operator whose count follows an input;
+/// a collect of a content type, each item the component it gathers.
+#[test]
+fn a_repeat_goes_over_points_an_operators_results_and_a_collect_of_content() {
+    let doc = load(
+        r#"<setup><list name="pl" type="point">(1,2) (5,6)</list></setup>
+           <p name="p"><repeat for="$pl" valueName="q" indexName="i">$i:$q $q.coords[2]</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "1:(1, 2) 2, 2:(5, 6) 6");
+
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="3"><label>n</label></mathInput><setup><sequence name="sq" length="$n"/></setup>
+           <cumulativeSum name="cum">$sq</cumulativeSum>
+           <p name="p"><repeat for="$cum" valueName="c" indexName="i"><text>$i:$c</text></repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "1:1, 2:3, 3:6");
+    for (typed, shows) in [("4", "1:1, 2:3, 3:6, 4:10"), ("0", ""), ("2", "1:1, 2:3")] {
+        let h = doc.parse_math(typed).unwrap();
+        let n = doc.resolve_path("n").unwrap();
+        doc.act(n, "updateImmediateValue", &[h]);
+        doc.act(n, "updateValue", &[]);
+        assert_eq!(shown(&doc, "p"), shows, "n = {typed}");
+    }
+
+    let doc = load(
+        r#"<graph name="gr" decorative><image source="a.png" aspectRatio="3" decorative/><image source="b.png" aspectRatio="2" decorative/></graph>
+           <collect name="c" componentType="image" from="$gr"/>
+           <p name="p"><repeat for="$c" valueName="e">$e.aspectRatio</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "3, 2");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// A repeat whose `for` names nothing, or holds a reference that does,
+/// makes no iteration for it, and its only error is the reference's own
+/// (DIAGNOSTICS-2.4), whatever `type` says and however the template
+/// extends the item.
+#[test]
+fn a_for_naming_nothing_gives_only_the_references_error() {
+    for (src, shows) in [
+        (
+            r#"<p name="p">a<repeat for="$nothing" type="text" valueName="v"><point extend="$v"/></repeat>b</p>"#,
+            "ab",
+        ),
+        (
+            r#"<group name="g">$nothing</group><p name="p"><repeat for="$g" type="text" valueName="x"><point extend="$x"/></repeat></p>"#,
+            "",
+        ),
+        (
+            r#"<list name="e"/><p name="p"><repeat for="$e $nothing" type="text" valueName="w"><point extend="$w"/></repeat></p>"#,
+            "",
+        ),
+        (
+            r#"<list name="l">1 2</list><p name="p"><repeat for="$l $nothing" valueName="v">[$v]</repeat></p>"#,
+            "[1], [2]",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert_eq!(shown(&doc, "p"), shows, "{src}");
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["doenet-w0104"], "{src}");
+    }
+}
+
+/// A repeat over a collect of any kind (CORE-REQUESTS row 193): each item
+/// is the component gathered, with its own list where its type has one (a
+/// circle's points, a polygon's vertices), however many it has. So is a
+/// copy of the item. A write to that copy reaches the source, and a collect
+/// whose count follows a repeat's gives that many items.
+#[test]
+fn a_repeat_over_a_collect_of_circles_or_polygons_has_one_item_each() {
+    let src = r#"<graph name="g" decorative><circle name="C" center="(1,2)" radius="3"/><circle/></graph>
+           <collect name="c" componentType="circle" from="$g"/>
+           <p name="p"><repeat for="$c" valueName="v">$v.center $v.radius</repeat></p>"#;
+    for doc in [load(src).unwrap(), load_via_binary(src).unwrap()] {
+        assert_eq!(shown(&doc, "p"), "(1, 2) 3, (0, 0) 1");
+    }
+
+    let src = r#"<graph name="g" decorative><polygon name="A" vertices="(0,0) (1,0) (0,1)"/><polygon name="B" vertices="(2,2) (3,2) (3,3) (2,3)"/></graph>
+           <collect name="c" componentType="polygon" from="$g"/>
+           <p name="p"><repeat for="$c" valueName="u" indexName="i">$i: $u.vertices</repeat></p>
+           <graph name="h" decorative><repeat name="r" for="$c" valueName="w"><polygon name="pp" extend="$w"/></repeat></graph>
+           <p name="q">$B.vertices</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(
+        shown(&doc, "p"),
+        "1: (0, 0), (1, 0), (0, 1), 2: (2, 2), (3, 2), (3, 3), (2, 3)"
+    );
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let pp = doc.resolve_path("r[2].pp").unwrap();
+    let vertices = doc.prop_cells(pp, "vertices").unwrap();
+    assert_eq!(vertices.len(), 8);
+    doc.request(&[req(vertices[0], 7.0)]);
+    assert_eq!(shown(&doc, "q"), "(7, 2), (3, 2), (3, 3), (2, 3)");
+
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"><label>n</label></mathInput>
+           <graph name="g" decorative><repeatForSequence length="$n" valueName="k"><circle center="($k,0)" radius="$k"/></repeatForSequence></graph>
+           <collect name="c" componentType="circle" from="$g"/>
+           <p name="p"><repeat for="$c" valueName="u">$u.center $u.radius</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "(1, 0) 1, (2, 0) 2");
+    let h = doc.parse_math("3").unwrap();
+    let n = doc.resolve_path("n").unwrap();
+    doc.act(n, "updateImmediateValue", &[h]);
+    doc.act(n, "updateValue", &[]);
+    assert_eq!(shown(&doc, "p"), "(1, 0) 1, (2, 0) 2, (3, 0) 3");
+
+    // A copy of what a collect gathers, by the iteration's index, beside a
+    // sequence whose count reads the constant the collect's style is.
+    for src in [
+        r#"<p name="src"><math>2.34567</math><math>3.45678</math></p><collect name="col" componentType="math" from="$src"/>
+           <p name="p"><repeat for="$col" valueName="v">$v</repeat></p><p><repeatForSequence from="1" to="2">x</repeatForSequence></p>"#,
+        r#"<p name="src"><math>2.34567</math><math>3.45678</math></p><collect name="col" componentType="math" from="$src"/>
+           <p name="p"><repeatForSequence from="1" to="2" indexName="i"><math extend="$col[$i]"/></repeatForSequence></p>"#,
+    ] {
+        let doc = load(src).unwrap();
+        assert_eq!(shown(&doc, "p"), "2.35, 3.46", "{src}");
+    }
+}

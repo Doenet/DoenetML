@@ -188,7 +188,17 @@ impl<'a> Planning<'a> {
                             Ok(v) if self.rd.several_in_one(&mut self.ar, site.t, a, &v) => {
                                 default(def.default, pi)
                             }
-                            Ok(v) => self.read_at_site(site, v),
+                            Ok(v) => {
+                                let v = if component_type
+                                    .prop_type(def.name)
+                                    .is_some_and(PropType::is_number)
+                                {
+                                    self.number_of_math_ref(site.t, v)
+                                } else {
+                                    v
+                                };
+                                self.read_at_site(site, v)
+                            }
                             // Literal text that is no number: an error at
                             // the attribute, and the prop is as if it were
                             // not written (DIAGNOSTICS-2.8, #3075).
@@ -218,6 +228,8 @@ impl<'a> Planning<'a> {
                                 d.attr_children(a),
                                 None,
                             )?;
+                            // A number, as the prop it stands in for is.
+                            let v = self.number_of_math_ref(site.t, v);
                             self.read_at_site(site, v)
                         }
                         // Under `extend`, the referent's port, as any
@@ -382,6 +394,19 @@ impl<'a> Planning<'a> {
                 let fallback = self.read_at_site(site, fallback);
                 let n = component_type.prop_defs().len();
                 let held = Port::table(n + hidden.len());
+                // A given value held behind its fallback is still the
+                // reader's to write: saved state names it by the prop
+                // (#2987).
+                if matches!(
+                    source,
+                    Source::Leaf(Leaf::Given(_) | Leaf::GivenText(_) | Leaf::GivenMath(_))
+                ) {
+                    self.planned
+                        .given
+                        .entry((t, e))
+                        .or_default()
+                        .insert(GivenId::Attr(Attr::declared(def.name, u8::MAX), 0), held);
+                }
                 hidden.push(source);
                 let fallback_port = Port::table(n + hidden.len());
                 hidden.push(fallback);
@@ -417,7 +442,7 @@ impl<'a> Planning<'a> {
         use crate::components::TextKind;
         let shows_number = matches!(
             component_type.text_kind(),
-            Some(TextKind::Number(v) | TextKind::Grouped(v)) if v == pi
+            Some(TextKind::Number(v)) if v == pi
         );
         let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
             return source;
@@ -439,11 +464,32 @@ impl<'a> Planning<'a> {
                 let op = crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber);
                 Source::computed(op, vec![held])
             }
-            None | Some(ValueKind::Math) if shows_number => {
+            // A math is the number it is, its handle no number (an
+            // `<integer>` of `$a.submittedResponse`, CORE-REQUESTS row 184).
+            None | Some(ValueKind::Math) if shows_number || declared_number => {
                 hidden.push(source);
                 Source::value_of(held, held)
             }
             _ => source,
+        }
+    }
+
+    /// `source`, a value read where a number is: one reference to a math
+    /// (a math input's `immediateValue`, an answer's `submittedResponse`)
+    /// the number it evaluates to, never its handle read as a number
+    /// (CORE-REQUESTS row 184); where the cell holds a number, the build
+    /// reads it as it is. Anything else is `source` itself.
+    fn number_of_math_ref(&self, t: TemplateId, source: Source) -> Source {
+        match source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                if self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math) =>
+            {
+                Source::op(
+                    OpSpec::Sym(crate::program::SymKind::Evaluate),
+                    vec![Arg::Ref(p, Sel::Whole)],
+                )
+            }
+            source => source,
         }
     }
 
@@ -511,7 +557,7 @@ impl<'a> Planning<'a> {
         let el = self.rd.own_row(t, e);
         let shows_number = matches!(
             el.component_type.text_kind(),
-            Some(crate::components::TextKind::Number(_) | crate::components::TextKind::Grouped(_))
+            Some(crate::components::TextKind::Number(_))
         );
         let convert_boolean = shows_number
             && el.node != NodeId::NONE
@@ -770,9 +816,7 @@ pub(super) fn is_seeded_leaf(source: &Source) -> bool {
             Leaf::Given(_)
                 | Leaf::GivenText(_)
                 | Leaf::GivenMath(_)
-                | Leaf::Scope(
-                    ScopeConst::Seed(_) | ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_)
-                )
+                | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))
         )
     )
 }

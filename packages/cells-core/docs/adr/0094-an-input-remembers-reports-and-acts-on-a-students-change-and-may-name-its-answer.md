@@ -70,6 +70,15 @@ cells core, each a gap in the parity tests:
    An input whose `forAnswer` names no answer, or an answer in another
    template, is ignored, as the current core ignores an invalid one.
 
+   Amended 2026-12-23 (#2995, #3879): a `<choiceInput>` that names its
+   answer is collected too. Its response is the text of the choice
+   chosen, as for a choice input beside other inputs (#4604). An award
+   whose `<when>` reads it gives it its own credit under
+   `colorInputsSeparately`, so it is colored as one written in the
+   answer. It does not type the answer: like a choice input written in
+   one, only a `<when>` reads it. Each input an answer reads, inside it
+   or outside, is sent `answerJustSubmitted`.
+
 ## Consequences
 
 - Every input has one more essential cell; the cost snapshots and the

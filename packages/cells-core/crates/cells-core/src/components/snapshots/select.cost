@@ -1,5 +1,5 @@
 numToSelect options, none twice: cells 8 · essential 0 · constant 8 · instrs 0 · components 6
-with replacement, an option may be drawn again: cells 25 · essential 6 · constant 12 · instrs 7 · components 6
+with replacement, an option may be drawn again: cells 26 · essential 7 · constant 12 · instrs 7 · components 6
 numToSelect may read a number: cells 8 · essential 0 · constant 8 · instrs 0 · components 7
 more picks than options is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 options all of weight 0 are refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
@@ -17,9 +17,11 @@ pieces of no type load: cells 9 · essential 0 · constant 9 · instrs 0 · comp
 hide hides its picks: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
 with one option, a name through it is that option's, with no warning: cells 9 · essential 0 · constant 8 · instrs 1 · components 4
 a path inside a pick: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
-only picked options are scored: cells 39 · essential 11 · constant 15 · instrs 12 · components 4
+only picked options are scored: cells 40 · essential 12 · constant 15 · instrs 12 · components 4
 an index after the name of a select in a pick picks from it: cells 9 · essential 0 · constant 9 · instrs 0 · components 26
 a group made from a pick holds its content: cells 8 · essential 0 · constant 8 · instrs 0 · components 11
 a select in a group made from a pick has the pick's draws: cells 9 · essential 0 · constant 9 · instrs 0 · components 16
 a whole pick holding a select, reached through a pick, is refused: cells 11 · essential 0 · constant 11 · instrs 0 · components 18
-a copy of a pick of several options is that pick: cells 23 · essential 0 · constant 23 · instrs 0 · components 19
+a copy of a pick of several options is that pick: cells 22 · essential 0 · constant 22 · instrs 0 · components 19
+a select's type that names no type is an error at it: cells 17 · essential 0 · constant 17 · instrs 0 · components 7
+a styleNumber that isn't a number is an error, read as not written: cells 10 · essential 0 · constant 10 · instrs 0 · components 3

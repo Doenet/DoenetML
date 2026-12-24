@@ -29,7 +29,9 @@ list's type, an error at load at the `<conditionalContent>` or the repeat: the i
 and the box follows the list (LISTS-2.5, LISTS-2.11). A diagnostic names the tag as written
 (`<mathList>`, not `<list>`), as DIAGNOSTICS-2.3 asks. Written instead around whole lists, a
 `<conditionalContent>` shows the list of the case it shows. `copy` and `copyWithState` copy a typed
-list as they copy a list. LISTS's Tier 3 keeps two differences until the converter (#2457):
+list as they copy a list. A typed list tag written with `extend` is read as `<list extend>`: it takes
+its source's type, not its own (REFERENCES-1.9), with the deprecation warning. Written with `copy`,
+it is `<list type="…" copy>`, a list of its type made from its source's entries (LISTS-2.5). LISTS's Tier 3 keeps two differences until the converter (#2457):
 `numComponents` beside `numItems`, and a `<group>`'s components read as its items.
 
 ```yaml case
@@ -87,15 +89,6 @@ steps:
           diagnostics:
               - level: warning
                 marks: <numberList name="l"><repeatForSequence length="$n" valueName="v"><number>$v^2</number></repeatForSequence></numberList>
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat inside the list is an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - 'after the load: unexpected error cells-no-entry at "$l[2]"'
-            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$l[2]"'
 ```
 
 ```yaml case
@@ -122,6 +115,30 @@ expect:
         - { level: warning, marks: <numberList name="l">1 2 3</numberList> }
         - { level: warning, marks: <numberList name="c" copy="$l"/> }
         - { level: warning, marks: <numberList name="w" copyWithState="$l"/> }
+```
+
+```yaml case
+principle: [REFERENCES-1.9, REFERENCES-1.5]
+name: an extend by a typed list tag of another type takes its source's type, and a copy is a list of its own type
+doenetML: |
+    <list name="ml" type="math" displayDigits="5" fixed>1.23456789 2</list>
+    <list name="m2" type="math">x+1 2</list>
+    <p name="q"><textList name="e" extend="$ml"/>|<textList name="e2" extend="$m2"/>|<textList name="c2" copy="$m2"/>|$e.fixed</p>
+expect:
+    showsOf: [{ name: q, shows: "1.2346, 2|x + 1, 2|x + 1, 2|true" }]
+    references:
+        - { ref: "$e2[1]", value: "x+1" }
+    diagnostics:
+        - { level: warning, marks: '<textList name="e" extend="$ml"/>', code: doenet-w0267 }
+        - { level: warning, marks: '<textList name="e2" extend="$m2"/>', code: doenet-w0267 }
+        - { level: warning, marks: '<textList name="c2" copy="$m2"/>', code: doenet-w0267 }
+expectedFailures:
+    cells:
+        ref: "#4766, #4767"
+        reason: "the extend of the list of maths shows 0, 1; a copy by a typed list tag of another type is an error (e0065)"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error doenet-e0065 at "<textList name=\"c2\" copy=\"$m2\"/>"'
 ```
 
 ```yaml case

@@ -48,6 +48,10 @@ component! {
         domainMax: by_planner,
         domainMinClosed: by_planner,
         domainMaxClosed: by_planner,
+        // Its domain as the current core's `domain`: an interval, or one
+        // per variable (`$f.domain[1]`), from the four props above or a
+        // function of several variables' domains.
+        domain: by_planner,
         xmin: by_planner { rendered },
         xmax: by_planner { rendered },
         // 1 when the function has a curve, 0 when it has none (it takes
@@ -76,6 +80,11 @@ component! {
         // stands out by, and its pieces as one value, for a reader.
         yscale: by_planner,
         pieces: by_planner,
+        // An interpolated function's spline for a renderer that draws its
+        // cubics (PreFigure, CORE-REQUESTS row 191): its knots, every one,
+        // and each segment's coefficients in `x - x_i`.
+        splineKnots: by_planner { rendered, private },
+        splineCoefficients: by_planner { rendered, private },
         // How it evaluates (ADR 0081): 1 when an `<evaluate>` of it is
         // symbolic (`symbolic`, true unless written false; an
         // interpolated function never is), and its expression then, else
@@ -235,16 +244,20 @@ pub(crate) fn variables_of(
     let mut out = Vec::new();
     for entry in ctx.list_entries(pieces, f64::INFINITY)? {
         match entry {
+            // A comma separates variables as a space does (`x, y`, `x,y`),
+            // as a repeat's `for` is split (#4687).
             ListEntry::Text(_, text) => {
-                let text = text.trim().to_string();
-                if is_variable_name(&text) {
-                    out.push(Some(Variable::symbol(ctx, &text)));
-                } else {
-                    ctx.error_not_boxing(&Error::BadVariable {
-                        attr: name.to_string(),
-                        text,
-                    });
-                    out.push(None);
+                for text in text.split(',').map(str::trim).filter(|t| !t.is_empty()) {
+                    let text = text.to_string();
+                    if is_variable_name(&text) {
+                        out.push(Some(Variable::symbol(ctx, &text)));
+                    } else {
+                        ctx.error_not_boxing(&Error::BadVariable {
+                            attr: name.to_string(),
+                            text,
+                        });
+                        out.push(None);
+                    }
                 }
             }
             entry => {
@@ -479,6 +492,13 @@ pub(crate) fn plan_domains(
 fn domains_expr(ports: Vec<Port>) -> Wire {
     let n = u8::try_from(ports.len()).expect("a function of at most 63 variables");
     Wire::computed(OpSpec::Sym(SymKind::Pack { n }), ports)
+}
+
+/// A function's `domain` prop from its domains, four ports per variable
+/// (`SymKind::Domains`).
+pub(crate) fn domain_of(ports: Vec<Port>) -> Wire {
+    let n = u8::try_from(ports.len() / 4).expect("a function of at most 63 variables");
+    Wire::computed(OpSpec::Sym(SymKind::Domains { n }), ports)
 }
 
 /// The x-range a curve is sampled over: the graph's it sits in, else
@@ -797,6 +817,8 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             globalSupremum: extrema.global_supremum,
             yscale,
             pieces: Wire::absent(),
+            splineKnots: Wire::absent(),
+            splineCoefficients: Wire::absent(),
             symbolic: ev.symbolic,
             symbolicExpr: ev.symbolic_expr,
             substitutePost: ev.substitute_post,
@@ -805,6 +827,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             numOutputs: ev.num_outputs,
             variablesExpr: variables,
             multiExpr: Wire::own(at.expr),
+            domain: domain_of(all.clone()),
             domainsExpr: domains_expr(all),
         });
         return Ok(wiring);
@@ -894,6 +917,8 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         globalSupremum: extrema.global_supremum,
         yscale,
         pieces: Wire::absent(),
+        splineKnots: Wire::absent(),
+        splineCoefficients: Wire::absent(),
         symbolic: ev.symbolic,
         symbolicExpr: ev.symbolic_expr,
         substitutePost: ev.substitute_post,
@@ -902,6 +927,12 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         numOutputs: ev.num_outputs,
         variablesExpr: Wire::own(at.variable),
         multiExpr: Wire::absent(),
+        domain: domain_of(vec![
+            at.domainMin,
+            at.domainMax,
+            at.domainMinClosed,
+            at.domainMaxClosed,
+        ]),
         domainsExpr: Wire::absent(),
     });
     Ok(wiring)
@@ -1028,7 +1059,9 @@ fn plan_interpolated(
     }
     let spec = OpSpec::Sym(SymKind::Interpolate { n: n as u8 });
     let head = wiring.hidden(Source::computed(spec, inputs));
-    let outs: Vec<Port> = (1..spec.n_out())
+    let mut head_out = |k: u8| wiring.hidden(Source::Flow(Flow::VecOut(head, k)));
+    let (knots, coefficients) = (head_out(1), head_out(2));
+    let outs: Vec<Port> = (interpolate::HEAD_OUT..spec.n_out())
         .map(|k| {
             wiring.hidden(Source::Flow(Flow::VecOut(
                 head,
@@ -1080,6 +1113,8 @@ fn plan_interpolated(
         globalSupremum: extrema.global_supremum,
         yscale,
         pieces: Wire::own(head),
+        splineKnots: Wire::own(knots),
+        splineCoefficients: Wire::own(coefficients),
         symbolic: ev.symbolic,
         symbolicExpr: ev.symbolic_expr,
         substitutePost: ev.substitute_post,
@@ -1088,6 +1123,12 @@ fn plan_interpolated(
         numOutputs: ev.num_outputs,
         variablesExpr: Wire::own(at.variable),
         multiExpr: Wire::absent(),
+        domain: domain_of(vec![
+            at.domainMin,
+            at.domainMax,
+            at.domainMinClosed,
+            at.domainMaxClosed,
+        ]),
         domainsExpr: Wire::absent(),
     });
     Ok(wiring)

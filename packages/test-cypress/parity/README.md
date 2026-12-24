@@ -182,8 +182,11 @@ not restore the state (`notrestored`). A page that reports no state is
 fine: nothing changed, and the reload starts afresh. Each look waits for
 math to be typeset, and a page that changes by itself between two looks a
 second apart (an animation) is listed under `unstable`, not compared.
-Controls named by an id React's `useId` made, which differs from one load
-to the next, are named by their place. `--recheck FILE` scans only the
+Controls named by an id React's `useId` made, by an opaque `_oid_` id the
+cells core gives a component that hides its authored order (a matching's
+selects), or by the `_id_<n>` of a component with no name (`n` counts the
+components made so far), each of which differs from one load to the next, are named by their
+place. `--recheck FILE` scans only the
 documents an earlier result flagged (by their text, so a moved line still
 matches), and `--shard k/n` every n-th document
 from the k-th, so a long scan can run in parts.

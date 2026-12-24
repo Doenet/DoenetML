@@ -45,7 +45,7 @@ component! {
     presentation { asList }
     attributes {
         r#type: Text,
-        sortByComponent: Literal(1.0),
+        sortByComponent: Value,
         sortVectorsBy: Text,
         sortByProp: Text,
     }
@@ -58,7 +58,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let how = How {
         r#type: attrs.r#type,
-        sortByComponent: attrs.sortByComponent?,
+        sortByComponent: attrs.sortByComponent.unwrap_or(Source::given(1.0)),
         sortVectorsBy: attrs.sortVectorsBy,
         sortByProp: attrs.sortByProp,
         children: attrs.children,

@@ -93,6 +93,9 @@ pub struct Document {
     /// How long each component has been on the reader's screen
     /// (CORE-REQUESTS row 136), which no cell follows.
     visibility: visibility::Visibility,
+    /// How deep in `tick_and_follow` the document is: its engine reclaims
+    /// handles only once the outermost ends (ADR 0142).
+    tick_depth: u32,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -101,6 +104,10 @@ pub struct Built {
     /// All cells: the constants, then the essential cells, then the
     /// derived ones.
     pub cells: Vec<f64>,
+    /// The exact number a cell's value is, where a reader typed one into a
+    /// math lowered to numbers and exact arithmetic carried it (ADR 0141):
+    /// a math handle, beside the number. Empty unless one was typed.
+    pub exact: crate::fx::FxMap<CellIdx, u32>,
     /// Number of essential cells, which follow the constants.
     pub n_essential: usize,
     /// Number of constants, `cells[..n_const]`: values no tick changes.
@@ -225,6 +232,7 @@ impl Built {
             strings.push(s);
         }
         let mut built = Built {
+            exact: Default::default(),
             cells,
             n_essential,
             n_const,
@@ -374,7 +382,8 @@ impl Document {
 impl Document {
     /// A document of `built`, the session its build returned, the math it
     /// is handles into, and what the load settled.
-    pub(crate) fn new(built: Built, session: Session, math: MathStore, loaded: Loaded) -> Self {
+    pub(crate) fn new(built: Built, session: Session, mut math: MathStore, loaded: Loaded) -> Self {
+        math.engine.mark_permanent();
         Document {
             built,
             session,
@@ -386,7 +395,79 @@ impl Document {
             auto_submit: false,
             auto_submitted: None,
             visibility: Default::default(),
+            tick_depth: 0,
         }
+    }
+
+    /// Free the engine's handles that nothing holds, when enough may be
+    /// garbage (ADR 0142). Its roots are every value the document keeps:
+    /// the cells, the symbolic instructions' memo, the essential defaults,
+    /// the exact forms beside lowered maths (ADR 0141), and what the
+    /// session carries over a rebuild (written values, parked ones, the
+    /// pool). A value a root misses would read as another
+    /// expression once its slot is reused, so a new place that keeps a
+    /// value is added here.
+    pub(crate) fn reclaim_math(&mut self) {
+        if !self.math.engine.wants_reclaim() {
+            return;
+        }
+        let built = &self.built;
+        let session = &self.session;
+        self.math.engine.reclaim(|root| {
+            built.cells.iter().for_each(|&v| root(v));
+            built.sym.values().for_each(&mut *root);
+            built
+                .structure
+                .essential_defaults
+                .iter()
+                .for_each(|&v| root(v));
+            for vs in session.values.iter() {
+                vs.iter().flatten().for_each(|&v| root(v));
+            }
+            // Marking is the same in any order: it only sets what is live.
+            #[allow(clippy::iter_over_hash_type)]
+            for p in session.parked.values() {
+                root(p.value);
+                p.view_default.into_iter().for_each(&mut *root);
+            }
+            session.pool.values().iter().for_each(|&(v, _)| root(v));
+            // A lowered math's exact form (ADR 0141). Marking is the same
+            // in any order.
+            #[allow(clippy::iter_over_hash_type)]
+            for &h in built.exact.values() {
+                root(f64::from(h));
+            }
+        });
+        // Every handle a value holds by its type is live: a math cell's,
+        // and a symbolic number's (ADR 0142).
+        #[cfg(debug_assertions)]
+        for (i, (&v, ty)) in self
+            .built
+            .cells
+            .iter()
+            .zip(&self.built.value_types)
+            .enumerate()
+        {
+            let held = match crate::program::symbolic_handle(v) {
+                Some(h) => Some(h),
+                None if *ty == ValueType::Math && !v.is_nan() => Some(v as u32),
+                None => None,
+            };
+            if let Some(h) = held {
+                assert!(
+                    !self.math.engine.is_freed(Handle::new(h)),
+                    "cell {i} holds handle {h}, which a reclaim freed"
+                );
+            }
+        }
+    }
+
+    /// The number `text` is, read as math reads text, as the current core
+    /// evaluates a typed math to a number (VALUES-2.8: `3/4` is 0.75, `pi`
+    /// is π): what a host writes to a math input bound to a number (CORE-REQUESTS
+    /// row 173). The missing value (NaN) for text that is no real number.
+    pub fn number_of_text(&mut self, text: &str) -> f64 {
+        self.math.engine.number_of_text(text)
     }
 
     /// Parse math text (what a student typed) into the engine: the value to
@@ -422,7 +503,9 @@ impl Document {
             };
             return Ok(self.math.engine.parse_as(text, Some(&opts))?.to_value());
         }
-        if list {
+        if list && text.trim().is_empty() {
+            Ok(self.math.engine.empty_list().to_value())
+        } else if list {
             self.parse_saved_math(text)
         } else {
             self.parse_math(text)
@@ -443,6 +526,11 @@ impl Document {
         latex: &str,
     ) -> std::result::Result<f64, String> {
         let (wrapped, opts, list) = self.math_latex_reading(input, latex);
+        // Nothing entered in a list input: the empty list, no entry
+        // (ACTIONS-1.4), where a blank math would be one blank entry.
+        if list && latex.trim().is_empty() {
+            return Ok(self.math.engine.empty_list().to_value());
+        }
         let h = self.math.engine.parse_as(&wrapped, Some(&opts))?;
         if !list && crate::sym::extract::operator(self.math.engine.expr(h)) == "list" {
             return Err(several_values(latex));
@@ -464,6 +552,29 @@ impl Document {
         }
     }
 
+    /// The LaTeX the box of math input `input` shows for its literal
+    /// prefill, where it holds a string `removeStrings` takes out: the
+    /// prefill as written, which its value, that LaTeX read as an entry,
+    /// is not (mathInput.remove-strings, #2996). None for any other.
+    pub fn prefill_shown_latex(&self, input: CompIdx) -> Option<String> {
+        let text = self.attr_text(input, "prefill")?;
+        let remove: Vec<String> = self
+            .box_attr(input, "removeStrings")?
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        let (_, opts, _) = self.math_latex_reading(input, "");
+        let opts = crate::sym::ParseOpts {
+            latex: false,
+            no_split: !self.splits_symbols(input),
+            ..opts
+        };
+        let mut engine = crate::sym::Engine::new();
+        let h = engine.parse_as(text.trim(), Some(&opts)).ok()?;
+        let shown = engine.latex(h);
+        (crate::sym::latex_input::remove_strings(&shown, &remove) != shown).then_some(shown)
+    }
+
     /// `latex` made ready for the parser as math input `input` reads it,
     /// the options it is parsed with, and whether the input takes a list.
     fn math_latex_reading(
@@ -473,16 +584,16 @@ impl Document {
     ) -> (String, crate::sym::ParseOpts, bool) {
         use crate::sym::latex_input;
         let flag = |doc: &Self, name: &str| {
-            doc.attr_text(input, name)
+            doc.box_attr(input, name)
                 .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "" | "true"))
         };
         let words = |doc: &Self, name: &str| {
-            doc.attr_text(input, name)
+            doc.box_attr(input, name)
                 .map(|v| v.split_whitespace().map(str::to_string).collect::<Vec<_>>())
         };
         let list = self.takes_list(input);
         // Its own `parseScientificNotation`, else its answer's (#2986).
-        let scientific = match self.attr_text(input, "parseScientificNotation") {
+        let scientific = match self.box_attr(input, "parseScientificNotation") {
             Some(_) => flag(self, "parseScientificNotation"),
             None => std::iter::successors(self.parent(input), |&p| self.parent(p))
                 .find(|&p| self.component_type(p).takes_submissions())
@@ -491,7 +602,8 @@ impl Document {
         };
         let removed =
             latex_input::remove_strings(latex, &words(self, "removeStrings").unwrap_or_default());
-        let normalized = latex_input::normalize(&removed, flag(self, "unionFromU"));
+        let union_from_u = flag(self, "unionFromU");
+        let normalized = latex_input::normalize(&removed, union_from_u);
         let wrapped = latex_input::wrap_words(&normalized, self.splits_symbols(input), scientific);
         let opts = crate::sym::ParseOpts {
             latex: true,
@@ -500,6 +612,22 @@ impl Document {
             ..Default::default()
         };
         (wrapped, opts, list)
+    }
+
+    /// Attribute `name` of math input `input` as written, else, for a box
+    /// of a fraction or a matrix input (a part the core makes, `_…`), as
+    /// that input writes it, as the current core passes its reading
+    /// attributes down (`unionFromU`, `splitSymbols`, `functionSymbols`,
+    /// `parseScientificNotation`).
+    fn box_attr(&self, input: CompIdx, name: &str) -> Option<String> {
+        std::iter::successors(Some(input), |&c| {
+            self.component_type(c)
+                .tag()
+                .starts_with('_')
+                .then(|| self.parent(c))
+                .flatten()
+        })
+        .find_map(|c| self.attr_text(c, name))
     }
 
     /// Whether math input `input` takes a list (LISTS-1.7): a `<mathInput
@@ -538,7 +666,7 @@ impl Document {
     /// input, or on the answer that made it (ADR 0098).
     pub fn splits_symbols(&self, input: CompIdx) -> bool {
         let no_split = |c: CompIdx| {
-            self.attr_text(c, "splitSymbols")
+            self.box_attr(c, "splitSymbols")
                 .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
         };
         let made = self.components.dast_node[input.index()] == crate::dast::NodeId::NONE;
@@ -628,6 +756,42 @@ impl Document {
         match self.math_at(cell) {
             MathAt::Expr(h) => self.math.engine.saved_form(h, scratch),
             _ => serde_json::Value::String(self.math_text(cell)),
+        }
+    }
+
+    /// The text of the math a number cell's symbolic number stands for, a
+    /// point's coordinate `a` (#3441); none for any other value.
+    pub fn symbolic_text(&self, cell: CellIdx) -> Option<String> {
+        crate::program::symbolic_handle(self.cells[cell.index()])
+            .map(|h| self.math.engine.text(crate::sym::Handle::new(h)))
+    }
+
+    /// The handle of the math number component `c` shows for its value
+    /// `v`: a symbolic number (a point's coordinate `a`, #3441) shown by
+    /// what a reference made, `$P.x`, which the current core holds as
+    /// math; none for a `<number>` written with it,
+    /// `<number>$P.x</number>`, or a reference to one, which it evaluates
+    /// to NaN.
+    pub(crate) fn number_shown_math(&self, c: CompIdx, v: f64) -> Option<Handle> {
+        let h = crate::program::symbolic_handle(v)?;
+        let mut root = c;
+        while let Some(r) = self.components.referent(root) {
+            root = r;
+        }
+        let written = self.components.dast_node[root.index()] != NodeId::NONE;
+        let a_number = matches!(
+            self.component_type(root).text_kind(),
+            Some(TextKind::Number(_))
+        );
+        (!(written && a_number)).then(|| Handle::new(h))
+    }
+
+    /// Whether a math cell holds one component of an `<odeSystem>`'s
+    /// numerical solution (ADR 0118), which has no formula to show.
+    pub(crate) fn is_ode_solution(&self, cell: CellIdx) -> bool {
+        match self.math_at(cell) {
+            MathAt::Expr(h) => crate::sym::ode::of(self.math.engine.expr(h)).is_some(),
+            _ => false,
         }
     }
 

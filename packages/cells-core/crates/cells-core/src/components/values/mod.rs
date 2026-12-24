@@ -245,8 +245,47 @@ pub(crate) fn plan_list_as(
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
     let entries = ctx.list_entries(pieces.clone(), max)?;
+    // A repeat whose iterations are each a bare reference (`$ns[$j]`): its
+    // iterations are not read as entries yet, so it would be one entry of
+    // the whole repeat, a wrong value. Refused (row 175).
+    for entry in &entries {
+        if let ListEntry::Ref(p) = entry
+            && ctx.iteration_reference_kind(*p).is_some()
+        {
+            return Err(crate::error::Error::Unsupported(format!(
+                "a repeat whose iterations are each a bare reference, in a <{}>: write each in a tag of its type (`<number>$ns[$j]</number>`)",
+                component_type.tag()
+            )));
+        }
+    }
+    let entries_written = entries.clone();
+    // A capped typed list: each collection whose count is a cell is its
+    // items, the live entries (ADR 0129, amended).
+    let mut wide = true;
+    let (entries, counts) = if component_type.live_len().is_some() {
+        use crate::components::operators::sort::live_operands_of;
+        let (mut entries, mut counts, mut trailing) = live_operands_of(ctx, entries.clone(), true);
+        // A capped list before other items is one value of its live
+        // entries, as before (ADR 0129).
+        if !trailing {
+            (entries, counts, trailing) = live_operands_of(ctx, entries_written, false);
+            wide = false;
+        }
+        // Its live entries first: one such collection, written last.
+        if !trailing {
+            return Err(crate::error::Error::Unsupported(
+                "a <repeat>, <collect> or <sequence> whose count a value gives beside other items of a typed <list>, but not last or not alone: write one, last"
+                    .into(),
+            ));
+        }
+        (entries, counts)
+    } else {
+        (entries, Vec::new())
+    };
     let n = entries.len();
-    ctx.element_rows(&pieces, n);
+    // Its rows count a capped list read whole as its cap only where it is
+    // listed so.
+    ctx.element_rows(&pieces, n, wide);
     let mut wiring = ElemWiring::with_list(component_type, n);
     // A boolean list's entry written as math text with references
     // (`!$p.open`, `$a and $b`) is a condition, as in a `<boolean>`.
@@ -321,6 +360,13 @@ pub(crate) fn plan_list_as(
         })
         .collect();
     wiring.set_entries(entries);
+    if component_type.live_len().is_some() {
+        // Entries past each collection's count are the missing value; its
+        // rows hide past the live length, which counts them all.
+        let others = n - counts.len() * crate::components::operators::sort::MAX_LIVE_ITEMS;
+        let live = crate::components::operators::sort::live_count(&mut wiring, others, &counts);
+        wiring.set_live(live);
+    }
     Ok((wiring, n))
 }
 
@@ -336,6 +382,27 @@ fn entry_wire(
 ) -> Wire {
     {
         match entry {
+            // A math the build lowers, one number written: its number as
+            // math, which a write through the list lands on as a number,
+            // or as a symbolic number (ADR 0139, amended). A template of
+            // it would leave the math no writer (#3610).
+            ListEntry::Ref(p)
+                if kind == EntryKind::Math
+                    && ctx.ref_written_tag(p) == Some("math")
+                    && ctx.ref_content_one_number(p, true) =>
+            {
+                Source::op(
+                    OpSpec::Sym(SymKind::NumberAsMath {
+                        writes: true,
+                        symbolic: true,
+                    }),
+                    vec![crate::compile::ir::Arg::Ref(
+                        p,
+                        crate::compile::ir::Sel::Whole,
+                    )],
+                )
+                .into()
+            }
             ListEntry::Ref(_) if kind == EntryKind::Math => {
                 let id = ctx.entry_math(&entry).expect("a reference is math");
                 Source::sym_expr(id, Post::None).into()
@@ -371,6 +438,18 @@ fn entry_wire(
                         let tree = crate::sym::Engine::new()
                             .parse_tree_as(text.trim(), opts.as_ref())
                             .ok();
+                        // A relation is no given math (`x=1`): read as a
+                        // `<math>` reads its text, an expression of its
+                        // own, which no write changes (ANSWERS-1.8).
+                        if tree.is_none()
+                            && let Some(expr) = ctx.entry_math(&ListEntry::Text(k, text.clone()))
+                        {
+                            return Source::sym_expr(
+                                expr,
+                                Post::None.with_shapes(false, intervals),
+                            )
+                            .into();
+                        }
                         Wire::given_math(
                             id,
                             tree.map(|t| if intervals { t.intervals() } else { t }),
@@ -613,6 +692,10 @@ pub(crate) mod evaluate {
             input: by_planner,
             expr: by_planner { rendered, expr_of: expr },
             value: by_planner { rendered, expr_of: expr },
+            // Its function at its inputs as an expression, symbolic
+            // whatever `forceNumeric` says, as the current core's
+            // `formula`. Made only where read (ADR 0127).
+            formula: by_planner { derived, expr_of: formula },
             // How its value shows (ADR 0058): its own, else its
             // function's (ADR 0095).
             displayDigits: display,
@@ -702,6 +785,8 @@ pub(crate) mod evaluate {
                 input,
                 expr: Wire::absent(),
                 value: Wire::absent(),
+                // The blank, as the current core's.
+                formula: Wire::missing(),
             });
             return Ok(wiring);
         };
@@ -794,7 +879,20 @@ pub(crate) mod evaluate {
             }
             _ => {
                 let expr_port = reference(ctx, &mut wiring, "expr")?;
-                let x = wiring.hidden(ctx.symbol("x"));
+                // Its own variable and domain where it has them (a
+                // piecewise function's: its first piece's variable), else
+                // `x` on the whole line.
+                let own = ty.filter(|&ty| has_prop(ty, "variable") && has_prop(ty, "domainMin"));
+                let (x, domain) = match own {
+                    Some(_) => {
+                        let mut fp = Vec::new();
+                        for name in FUNCTION_PROPS {
+                            fp.push(reference(ctx, &mut wiring, name)?);
+                        }
+                        (fp[0], Some([fp[1], fp[2], fp[3], fp[4]]))
+                    }
+                    None => (wiring.hidden(ctx.symbol("x")), None),
+                };
                 (
                     "expr",
                     Of {
@@ -802,7 +900,7 @@ pub(crate) mod evaluate {
                         eval_expr: expr_port,
                         variable: x,
                         variables: x,
-                        domain: None,
+                        domain,
                         domains: None,
                         symbolic: None,
                         post: None,
@@ -875,11 +973,21 @@ pub(crate) mod evaluate {
             }
             None => Wire::absent(),
         };
+        // A type evaluated numerically (a piecewise function) has no
+        // formula: the blank, as the current core's.
+        let formula = if !ctx.reads_prop("formula") {
+            Wire::absent()
+        } else if ty.is_some_and(|ty| ty.def().flags.evaluated_numerically) {
+            Wire::missing()
+        } else {
+            Wire::own(at_inputs(&mut wiring, Some(1.0)))
+        };
         let numeric = numeric(&mut wiring);
         wiring.set_planned(Planned {
             function,
             input,
             expr,
+            formula,
             value: Source::value_of(at.expr, numeric).into(),
         });
         Ok(wiring)
@@ -947,8 +1055,15 @@ pub mod response {
         flags: [internal, owned],
         renders: Never,
         roles: [Response],
-        submit: Copies(response, submitted),
+        submit: Copies(response, submitted, responseEntries, submittedEntries),
         default_prop: value,
+        // A list of texts marked isResponse (#3668): its
+        // entries, live and as submitted, one cell each; `response` and
+        // `submitted` are then the entries joined. Of booleans: the same,
+        // in `responseFlags` and `submittedFlags`. Empty otherwise.
+        sequence: [responseEntries, submittedEntries, responseFlags, submittedFlags]
+            quiet [responseEntries, submittedEntries, responseFlags, submittedFlags]
+            written [submittedEntries, submittedFlags],
         props {
             response: by_planner { read_by_action },
             // A submit writes it (its answer's `submitAnswer`).
@@ -962,10 +1077,14 @@ pub mod response {
     }
 
     /// `submit`, which its answer's submit calls: copies the live response
-    /// into the submitted cell.
+    /// into the submitted cell, and its entries, if it has any, entry by
+    /// entry.
     fn submit(view: &crate::document::ActionView<'_>, _args: &[f64]) -> Vec<crate::tick::Request> {
         let at = Props::AT;
-        vec![view.request(at.submitted, view.value(at.response))]
+        let mut requests = vec![view.request(at.submitted, view.value(at.response))];
+        requests.extend(view.copy_sequence(0, 1));
+        requests.extend(view.copy_sequence(2, 3));
+        requests
     }
 }
 
@@ -986,6 +1105,9 @@ pub(crate) mod clamp_number {
             upperValue: attr(1.0),
             atLeastLower: computed(OpSpec::Max, [unclamped, lowerValue]),
             value: computed(OpSpec::Min, [atLeastLower, upperValue]) { rendered },
+            // Its value as a math, read by its math shape's props, as the
+            // current core's (a math there, #2866).
+            asMath: computed(OpSpec::Sym(crate::program::SymKind::NumberAsMath { writes: false, symbolic: false }), [value]) { private },
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
             simplify: echo_choice(crate::components::values::math::SIMPLIFY),
@@ -1002,12 +1124,16 @@ pub(crate) mod clamp_number {
             padZeros: display,
             avoidScientificNotation: display,
             displayBlanks: echo("true"),
+            // Whether its value is compared in any order, as a `<math>`'s: as
+            // written, else a sole reference child's (ADR 0104).
+            unordered: display,
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         attributes {
             // How its value is typeset, as a `<math>`'s.
             renderMode: Choice(&["inline", "display"]),
+            unordered: Flag(false),
         }
         children: Value,
         planner: Props,
@@ -1076,7 +1202,10 @@ pub mod tuple {
         let value = match k {
             0 => Wire::absent(),
             1 => Wire::computed(
-                OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                OpSpec::Sym(SymKind::NumberAsMath {
+                    writes: false,
+                    symbolic: false,
+                }),
                 vec![xs[0]],
             ),
             _ => Wire::computed(
