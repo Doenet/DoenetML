@@ -270,6 +270,24 @@ impl SourceReader<'_> {
     pub(in crate::compile) fn written_iterations(&self, t: TemplateId, e: ElemId) -> Option<i64> {
         let d = self.dast;
         let row = &self.outlined(t).elems[e.index()];
+        // A `<functionIterates>` with its `numIterates` written: rounded, as
+        // it counts them.
+        if row.component_type.def().machinery
+            == Some(crate::components::Machinery::FunctionIterates)
+        {
+            let node = row.attr_node(d, "numIterates");
+            if node == NodeId::NONE || d.kind(node) != NodeKind::Element {
+                return None;
+            }
+            let n: f64 = self
+                .attr_text(d.attr_peek(node, "numIterates")?)?
+                .trim()
+                .parse()
+                .ok()?;
+            return n
+                .is_finite()
+                .then(|| (n + 0.5).floor().clamp(0.0, 10_000.0) as i64);
+        }
         let node = row.attr_node(d, "for");
         if node == NodeId::NONE || d.kind(node) != NodeKind::Element {
             return None;

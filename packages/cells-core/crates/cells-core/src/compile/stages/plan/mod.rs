@@ -143,6 +143,21 @@ pub(in crate::compile) fn plan<'a>(
     // A coordinate read of a math holding its entries reads them (the math
     // entries plan, step 2).
     planning.coords_of_entries();
+    // A literal index past an end the DoenetML fixes, wherever it is read
+    // (in math, a comparison): an error at it (DIAGNOSTICS-2.7).
+    let literal = std::mem::take(&mut planning.ar.literal_indices);
+    // What `<considerAsResponses>` names is recorded missing, no error
+    // (TYPES-2.3's cases).
+    let as_responses = if literal.is_empty() {
+        Default::default()
+    } else {
+        planning.named_as_responses()
+    };
+    for (t, p) in literal {
+        if !as_responses.contains(&planning.ar.refs[p.index()].node) {
+            planning.error_past_fixed_end(t, p);
+        }
+    }
     // No element holds more ports than a port index reaches: one planned
     // past it (an answer's choice input with many choices, made or written
     // there) is refused, never left to read port 255 for every port past it.
@@ -204,6 +219,25 @@ impl<'a> Planning<'a> {
             place_texts: Default::default(),
             follow_dims: Vec::new(),
         }
+    }
+
+    /// The references written directly in a `<considerAsResponses>`.
+    fn named_as_responses(&self) -> crate::fx::HashSet<NodeId> {
+        let mut out = crate::fx::HashSet::default();
+        for (ti, table) in self.tables.iter().enumerate() {
+            let t = TemplateId::from_index(ti);
+            for e in 0..table.plans.len() {
+                let row = self.rd.own_row(t, ElemId::from_index(e));
+                if row.node != NodeId::NONE
+                    && row
+                        .component_type
+                        .plays(crate::components::Role::ConsiderAsResponses)
+                {
+                    out.extend(self.rd.dast.children(row.node).iter().copied());
+                }
+            }
+        }
+        out
     }
 
     /// Plan every element and every `$ref` child. What fails is boxed in

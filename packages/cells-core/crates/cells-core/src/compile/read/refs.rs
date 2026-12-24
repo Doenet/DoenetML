@@ -1059,6 +1059,11 @@ impl<'a> SourceReader<'a> {
                 if self.check_coord_index(ar, t, r, m) || self.check_point_index(ar, t, r, m) {
                     return Ok(self.nothing(ar, m));
                 }
+                if let [EntryIndex { index, .. }] = &ar.refs[r.index()].entries[..]
+                    && index.constant_value().is_some_and(|k| k > 1)
+                {
+                    ar.literal_indices.push((t, r));
+                }
                 self.spatial_coord(ar, t, r, m);
                 self.check_responses_decided(ar, t, r, m)?;
                 Ok(r)
@@ -1304,12 +1309,13 @@ impl<'a> SourceReader<'a> {
                 _ => None,
             })
             .find(|&c| {
-                let index = &ar.refs[c.index()];
-                let Some(&Step::Elem(x)) = index.steps.last() else {
-                    return false;
-                };
-                let rt = self.template_up(t, index.hops);
-                self.elem(rt, x).component_type.is_input()
+                // Where the path ends, which may be inside an iteration
+                // or a branch it goes through (`$r[2][$r[1][1]]`).
+                matches!(ar.refs[c.index()].steps.last(), Some(Step::Elem(_)))
+                    && matches!(
+                        self.ref_target(ar, t, c),
+                        Ok((_, Some((rt, x)))) if self.elem(rt, x).component_type.is_input()
+                    )
             });
         let written = || self.dast.macro_written(m);
         let message = match from_input {
@@ -2375,6 +2381,8 @@ impl<'a> SourceReader<'a> {
         // Whether the prop is an entry a math holds (`$m[2]`), which a
         // further index reads inside.
         let mut held_entry = false;
+        // Whether an index took a coordinate of an entry of a list of points.
+        let mut point_entry = false;
         // Past an interface name only props follow, and names inside it,
         // which lengthen its path (`$cc.h.P`).
         let mut after_iface = false;
@@ -2599,9 +2607,10 @@ impl<'a> SourceReader<'a> {
                         break;
                     }
                     if d.part_indices(part).next().is_some() {
-                        return Err(Error::Banned(format!(
-                            "'${display}' indexes an answer's responses, a record reached by name: name the input, as $a.{name}.mi"
-                        )));
+                        return Err(Error::ResponsesByIndex {
+                            path: display.to_string(),
+                            record: name.to_string(),
+                        });
                     }
                     // A field is the path to the input, every name after
                     // the record (`.sec1.m`), with no index.
@@ -4182,6 +4191,36 @@ impl<'a> SourceReader<'a> {
                 if ek.def().flags.matrix && entries.iter().filter(|x| x.in_handle()).count() >= 2 {
                     return Err(Error::NotIndexable(display.to_string()));
                 }
+                // `$pl[2][1]`: a coordinate of an entry of a list of points,
+                // as of the point alone (LISTS-2.3, #4546).
+                if point_entry {
+                    return Err(Error::PathTooDeep(display.to_string()));
+                }
+                if prop.is_none()
+                    && entries.is_empty()
+                    && matches!(steps.last(), Some(Step::Item(Collection::ListPoints, _)))
+                    && let row = list_row_type(ek)
+                    && let Some(dsel @ PropSel::Parts { .. }) = row.default_sel()
+                {
+                    if i + 1 != parts.len() {
+                        return Err(Error::PathTooDeep(display.to_string()));
+                    }
+                    let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    let parts_of = dsel.parts();
+                    self.entry_written(&index, parts_of.len(), cur_t, e, display)?;
+                    point_entry = true;
+                    prop = Some(RefProp::of(
+                        row,
+                        match index.entry_in(parts_of.len()) {
+                            Some(k) => PropSel::At(PropAt::Position(parts_of[k - 1] as usize)),
+                            None => {
+                                entries.push(EntryIndex { index, width: 1 });
+                                dsel
+                            }
+                        },
+                    ));
+                    continue;
+                }
                 // `$m[2]` of a math holding its entries: that entry's cell
                 // (ADR 0064 §1).
                 if prop.is_none()
@@ -4312,6 +4351,26 @@ impl<'a> SourceReader<'a> {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    // A number, a text or a boolean has no entries
+                    // (`$nl[2][1]`, NAMES-1.3, DIAGNOSTICS-2.7, #3816).
+                    if let Some(
+                        crate::components::EntryKind::Number
+                        | crate::components::EntryKind::Text
+                        | crate::components::EntryKind::Boolean,
+                    ) = ek.list_entry()
+                    {
+                        let written = self.dast.macro_written(m);
+                        let entry = written.rfind('[').map_or(&written[..], |at| &written[..at]);
+                        return Err(match index.constant_value() {
+                            Some(k) => Error::NoEntry {
+                                display: entry.to_string(),
+                                entry: k,
+                                referent: format!("${entry}"),
+                                has: "is one value, with no entries".into(),
+                            },
+                            None => Error::NotIndexable(entry.to_string()),
+                        });
+                    }
                     // Past the entries of the tuple its entry is written
                     // as (`$tl[2][3]` of `(1,2) (3,4)`, DIAGNOSTICS-2.7).
                     if let [only] = &entries[..]
@@ -5648,9 +5707,74 @@ impl<'a> SourceReader<'a> {
             return None;
         }
         let mt = self.math_text(self.dast.children(el.node)).ok()?;
-        expr::tuple_entries(mt.tokens())
-            .map(|entries| entries.len())
-            .filter(|&n| crate::components::values::math::holds_entries(n))
+        let entries = expr::tuple_entries(mt.tokens())?;
+        // A list among them is its items there (LISTS-2.9): one
+        // expression, as it is parsed.
+        if self.lists_an_entry(t, e, &mt) {
+            return None;
+        }
+        Some(entries.len()).filter(|&n| crate::components::values::math::holds_entries(n))
+    }
+
+    /// Whether element `e` of template `t` is a `<math>` written as a tuple
+    /// with a list among its entries, `($l, 7)`: as many entries as the
+    /// list gives it.
+    pub(in crate::compile) fn holds_a_listed_tuple(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = self.elem(t, e);
+        el.node != NodeId::NONE
+            && !el.cloned
+            && el.component_type == el.planned_as
+            && el.component_type.resolve_prop("entries").is_some()
+            && self
+                .math_text(self.dast.children(el.node))
+                .is_ok_and(|mt| self.lists_an_entry(t, e, &mt))
+    }
+
+    /// Whether `mt`, element `e`'s, is a tuple with a list among its
+    /// entries.
+    fn lists_an_entry(&self, t: TemplateId, e: ElemId, mt: &MathText) -> bool {
+        let Some(entries) = expr::tuple_entries(mt.tokens()) else {
+            return false;
+        };
+        let mut macros = mt.macros.iter();
+        for entry in &entries {
+            let held = entry
+                .iter()
+                .filter(|tok| matches!(tok, Token::Cell(_)))
+                .count();
+            for m in macros.by_ref().take(held) {
+                if entry.len() == 1 && self.writes_a_list(t, e, *m) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// Whether node `m`, written in element `e` of template `t`, is a list
+    /// or a name of one, whole: a list, a sequence, a repeat or a collect.
+    fn writes_a_list(&self, t: TemplateId, e: ElemId, m: NodeId) -> bool {
+        let d = self.dast;
+        let at = match d.kind(m) {
+            NodeKind::Macro if !d.macro_has_index(m) => match d.macro_path(m) {
+                &[name] => match self.lookup(t, e, name) {
+                    Ok(Some((hops, x))) => Some((self.template_up(t, hops), x)),
+                    _ => None,
+                },
+                _ => None,
+            },
+            NodeKind::Element => self
+                .outlined(t)
+                .elems
+                .iter()
+                .position(|el| el.node == m)
+                .map(|x| (t, ElemId::from_index(x))),
+            _ => None,
+        };
+        at.is_some_and(|(xt, x)| {
+            self.outlined_elem(xt, x)
+                .is_ok_and(|el| super::values::is_a_list(el.component_type))
+        })
     }
 
     /// Whether element `e` of template `t` holds a scalar written as one:
@@ -6891,6 +7015,7 @@ pub(in crate::compile) fn is_names_nothing(e: &Error) -> bool {
             | Error::NameMissingInBranch { .. }
             | Error::NameTypeChangesWithBranch { .. }
             | Error::IndexIntoBranches { .. }
+            | Error::ResponsesByIndex { .. }
     )
 }
 

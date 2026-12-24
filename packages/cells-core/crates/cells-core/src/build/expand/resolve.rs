@@ -647,7 +647,7 @@ impl<'c> Builder<'c> {
                 let spec = OpSpec::Sym(SymKind::LiveList {
                     n: crate::limits::byte(parts.len()),
                     width: 1,
-                    tuple: true,
+                    bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
                     kinds: 0,
                 });
                 let mut inputs = vec![live];
