@@ -2915,9 +2915,7 @@ INTERACTION-2.3.
 **Related.** INTERACTION-1.2, INTERACTION-2.2, INTERACTION-2.3, LISTS-2.9.
 
 **Status.** Known violations: #4351 (the JavaScript core: a drag back through a product writes a
-fraction in a math or a math input), #4371 (the cells core: an entry back through a product writes a
-decimal, and a typed fraction changes nothing), #4353 (the cells core: an entry back through a math
-to a math input changes nothing), #4706 (the cells core: an entry back through a list's items in
+fraction in a math or a math input), #4706 (the cells core: an entry back through a list's items in
 brackets changes nothing).
 
 **Cases.**
@@ -3441,14 +3439,6 @@ steps:
     - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}|5" }] } }
     - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}|\\frac{1}{3}" }] } }
     - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4353"
-        reason: "an entry changes nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -3486,12 +3476,6 @@ expectedFailures:
         reason: "a drag writes a fraction"
         fails:
             - "after step 4 (drag): p shows"
-    cells:
-        ref: "#4371"
-        reason: "a decimal is written, and a typed fraction changes nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -3507,11 +3491,6 @@ expectedFailures:
         reason: "a drag writes a fraction"
         fails:
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#4371"
-        reason: "a decimal is written"
-        fails:
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
