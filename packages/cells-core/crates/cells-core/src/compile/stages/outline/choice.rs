@@ -220,8 +220,14 @@ impl Outlining<'_> {
                 }
             }
         }
-        if branches.is_empty() && reactive {
-            return Err(Error::Unsupported(format!("<{tag}> with no branches")));
+        if branches.is_empty() {
+            return Err(Error::Unsupported(if reactive {
+                format!("<{tag}> with no branches")
+            } else {
+                // Its error alone is reported: what reads it is missing
+                // (#3903).
+                format!("<{tag}> with no options: it has nothing to pick")
+            }));
         }
         // A case is made by its choice, not an element a name reaches: its
         // name keys its saved state (ADR 0017) and names no component. A

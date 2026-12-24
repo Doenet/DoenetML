@@ -5067,6 +5067,13 @@ steps:
           shows: "[false] v 2 2 [⟦e0093⟧]"
           diagnostics:
               - { level: error, marks: $m.value, code: doenet-e0093 }
+expectedFailures:
+    cells:
+        ref: "#4796"
+        reason: "a property after a group holding one component is that component's (LISTS-2.4), so $m.value shows 2, with no error; the case expects an error"
+        fails:
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$m.value"'
 ```
 
 ```yaml case

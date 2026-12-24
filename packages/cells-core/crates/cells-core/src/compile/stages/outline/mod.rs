@@ -6,6 +6,7 @@
 mod added;
 mod answer;
 mod blank_text;
+mod branch_props;
 mod choice;
 mod copies;
 mod index_exprs;
@@ -330,6 +331,8 @@ impl<'a> Outlining<'a> {
         // reference: each an entry of the list's type (row 175).
         self.wrap_bare_iterations();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
+        crate::trace::span("branch props").run(|| self.make_branch_props(0));
+        let with_props = self.settled.choices.len();
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");
@@ -338,6 +341,8 @@ impl<'a> Outlining<'a> {
         }
         // A bare `$g.s` read through a container copy, now made.
         self.rebuild_awaiting_choice_refs();
+        // And the choices those made.
+        self.make_branch_props(with_props);
         // A repeat's item is typed before the extends are planned: an
         // extend of one (`<math extend="$x">`) plans against the type its
         // sequence gives it, not the untyped item (#3413).

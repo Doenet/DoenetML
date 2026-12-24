@@ -1409,7 +1409,10 @@ impl Outlining<'_> {
                 component_type.tag()
             );
             let node = self.outlined(t).elems[e.index()].node;
-            self.ar.warn(node, "doenet-i0055", &message);
+            // A select in error says why itself (DIAGNOSTICS-2.4).
+            if !self.rd().stands_for_a_select_of_nothing(&self.ar, rt_t, g) {
+                self.ar.warn(node, "doenet-i0055", &message);
+            }
             let r = self.ar.ref_mut(p);
             r.steps = vec![Step::Nothing];
             r.hops = 0;
@@ -1792,7 +1795,14 @@ impl Outlining<'_> {
                     _ => return None,
                 };
                 let collections = self.rd().iface_collection(cid, &path).is_some();
+                // Of types that differ, a property's (`$cc.value`, #4514).
+                let values = def
+                    .branches
+                    .iter()
+                    .zip(&xs)
+                    .all(|(&b, &x)| self.rd().reads_a_branch_prop(b, x));
                 let all = collections
+                    || values
                     || def.branches.iter().zip(&xs).all(|(&b, &x)| {
                         let el = &self.outlined(b).elems[x.index()];
                         let ty = el.component_type;

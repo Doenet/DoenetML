@@ -133,19 +133,6 @@ expectedFailures:
             - "after the load (variant 3): shows"
             - 'after the load (variant 3): no error at "<select/>"'
             - 'after the load (variant 3): no error at "<select numToSelect=\"2\"/>"'
-    cells:
-        ref: "#3903"
-        reason: "the select shows nothing, with no diagnostic"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "<select/>"'
-            - 'after the load (variant 1): no error at "<select numToSelect=\"2\"/>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "<select/>"'
-            - 'after the load (variant 2): no error at "<select numToSelect=\"2\"/>"'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): no error at "<select/>"'
-            - 'after the load (variant 3): no error at "<select numToSelect=\"2\"/>"'
 ```
 
 ```yaml case
