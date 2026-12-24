@@ -82,9 +82,12 @@ pub(crate) fn value_drawn_as_label(ty: crate::components::ComponentType, name: &
 }
 
 /// Whether a label whose one child is of type `ty` is that child's LaTeX,
-/// which a change to the label sets: a `<math>` (#4375).
+/// which a change to the label sets: a `<math>` or an `<m>` (#4375).
 pub(crate) fn labels_with_latex(ty: crate::components::ComponentType) -> bool {
-    ty == crate::components::ComponentType::Math
+    matches!(
+        ty,
+        crate::components::ComponentType::Math | crate::components::ComponentType::InlineMath
+    )
 }
 
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {

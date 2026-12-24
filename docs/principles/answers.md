@@ -3498,11 +3498,9 @@ steps:
     - { do: typeMath, name: b, value: "1, 2", expect: { diagnostics: [{ level: error, marks: '<math name="m">1, 2</math>' }, { level: info, marks: '<answer name="a">$m</answer>' }, { level: info, marks: '<answer name="b">$c</answer>' }] } }
 expectedFailures:
     cells:
-        ref: "#3668"
-        reason: "a reference to a math in error is boxed, not missing"
+        ref: "#3780"
+        reason: "a list entered in a plain input gets no info"
         fails:
-            - "after the load: shows"
-            - "after step 4 (submit): shows"
             - 'no info at "<answer name=\"a\">$m</answer>"'
             - 'after step 6 (typeMath): no info at "<answer name=\"b\">$c</answer>"'
 ```
