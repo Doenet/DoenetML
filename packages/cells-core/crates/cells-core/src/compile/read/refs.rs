@@ -286,6 +286,13 @@ impl<'a> SourceReader<'a> {
             return false;
         }
         match self.dast.attr(el.node, "numToSelect") {
+            // One made again from another (a copy of a select, #3893)
+            // picks as many as outlining settled from its referent.
+            None if let Body::Choice(cid) = el.body
+                && el.source != NodeId::NONE =>
+            {
+                self.choice(cid).num_to_select == Some(1)
+            }
             None => true,
             Some(a) => self.attr_text(a).is_some_and(|v| v.trim() == "1"),
         }
