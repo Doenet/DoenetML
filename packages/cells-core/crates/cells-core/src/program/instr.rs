@@ -1394,9 +1394,15 @@ impl SymKind {
     /// Whether it reads its inputs after the first only as a fallback for
     /// a blank first: a math's entries as a list read its number only
     /// where it was lowered to one (#2987), so a write to the math reaches
-    /// it along one path (ADR 0026).
+    /// it along one path (ADR 0026). A math's text reads its value only
+    /// where it has no expression, and a number's reads its value alone,
+    /// input 0 and 1 both; the display settings after say how to write
+    /// it: a text written to it reaches its source once (#3613).
     pub fn reads_fallback(self) -> bool {
-        matches!(self, SymKind::EntriesList | SymKind::EntriesVector)
+        matches!(
+            self,
+            SymKind::EntriesList | SymKind::EntriesVector | SymKind::MathText { .. }
+        )
     }
 
     /// The input positions its inverse may write: `Evaluate`'s expression,
@@ -1418,6 +1424,12 @@ impl SymKind {
             SymKind::Substitute { .. } | SymKind::Normalize { .. } => 1,
             // A math's text or LaTeX writes its expression (#2987).
             SymKind::MathText { number: false, .. } => 1,
+            // A number's text writes its value, input 1 (#3613).
+            SymKind::MathText {
+                number: true,
+                latex: false,
+                ..
+            } => 0b10,
             // A text read as math writes the text of the math asked: a
             // spreadsheet's cell read as math (#3444, SAVING-2.1).
             SymKind::TextAsMath => 1,
