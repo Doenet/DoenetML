@@ -155,7 +155,7 @@ export function CypressTest() {
         { summary: Record<string, number>; doenetML: string }[]
     >([]);
     // The editor's handle, so a spec can call it as a host does
-    // (`updateRenderedView`).
+    // (`updateRenderedView`, `openDiagnosticsTab`, `closeDiagnosticsPanel`).
     const editorRef = useRef<DoenetEditorHandle>(null);
 
     useEffect(() => {
@@ -173,10 +173,16 @@ export function CypressTest() {
         };
         (window as any).updateRenderedView = () =>
             editorRef.current?.updateRenderedView();
+        (window as any).openDiagnosticsTab = (tab: string) =>
+            editorRef.current?.openDiagnosticsTab(tab as any);
+        (window as any).closeDiagnosticsPanel = () =>
+            editorRef.current?.closeDiagnosticsPanel();
         return () => {
             delete (window as any).returnDiagnosticsSummaryCallbackValue;
             delete (window as any).returnDiagnosticsSummaryCallbackCalls;
             delete (window as any).updateRenderedView;
+            delete (window as any).openDiagnosticsTab;
+            delete (window as any).closeDiagnosticsPanel;
         };
     }, []);
 

@@ -759,11 +759,11 @@ All seven are editor chrome plus LSP, viewer-independent code, but mounted throu
 
 | case | verdict | evidence |
 |---|---|---|
-| opens a tab via openDiagnosticsTab | covered | `E/standaloneBundle.cy.js:105` "hands back the editor's handle…": `openDiagnosticsTab("accessibility")` → panel `is-open`, accessibility tab `aria-selected`. |
-| closes the panel via closeDiagnosticsPanel | covered | `E/standaloneBundle.cy.js:105` (`closeDiagnosticsPanel()` → not `is-open`). |
-| re-opens after the user closes the panel | port | No equivalent. |
-| switches between tabs | port | No equivalent. |
-| first click mounts the editor with the requested tab open; subsequent clicks switch tabs via ref | port | Partial analog: `E/standaloneBundle.cy.js:105` calls the handle *before* the chunk loads. There is no `initialOpenTab` + ref switch. |
+| opens a tab via openDiagnosticsTab | covered | `E/editorDiagnosticsPanelRef.cy.js`, ported: the same case on the prototype's `DoenetEditor`, the handle called from the test app's window |
+| closes the panel via closeDiagnosticsPanel | covered | `E/editorDiagnosticsPanelRef.cy.js`, ported: the same case on the prototype's `DoenetEditor`, the handle called from the test app's window |
+| re-opens after the user closes the panel | covered | `E/editorDiagnosticsPanelRef.cy.js`, ported: the same case on the prototype's `DoenetEditor`, the handle called from the test app's window |
+| switches between tabs | covered | `E/editorDiagnosticsPanelRef.cy.js`, ported: the same case on the prototype's `DoenetEditor`, the handle called from the test app's window |
+| first click mounts the editor with the requested tab open; subsequent clicks switch tabs via ref | covered | `E/editorDiagnosticsPanelRef.cy.js`, ported: the same case on the prototype's `DoenetEditor`, the handle called from the test app's window |
 
 ## DoenetEditor.initialOpenTab.cy.tsx (8)
 
@@ -1049,7 +1049,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetEditor.contextHelpLocale | 4 | 4 | 0 | 0 | 0 | 0 |
 | DoenetEditor.diagnosticHoverLocale | 4 | 4 | 0 | 0 | 0 | 0 |
 | DoenetEditor.diagnosticsPanelInset | 2 | 2 | 0 | 0 | 0 | 0 |
-| DoenetEditor.diagnosticsPanelRef | 5 | 2 | 3 | 0 | 0 | 0 |
+| DoenetEditor.diagnosticsPanelRef | 5 | 5 | 0 | 0 | 0 | 0 |
 | DoenetEditor.initialOpenTab | 8 | 8 | 0 | 0 | 0 | 0 |
 | DoenetEditor.refreshKeyboardShortcut | 4 | 1 | 3 | 0 | 0 | 0 |
 | DoenetEditor.updateRenderedViewRef | 3 | 0 | 3 | 0 | 0 | 0 |
@@ -1078,7 +1078,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetViewer.stateFormatVersion | 5 | 4 | 0 | 0 | 1 | 0 |
 | MathQuill.bracketLatex | 2 | 1 | 0 | 0 | 0 | 1 |
 | MathQuill.font | 1 | 0 | 0 | 0 | 0 | 1 |
-| **total** | **153** | **82** | **49** | **6** | **11** | **5** |
+| **total** | **153** | **85** | **46** | **6** | **11** | **5** |
 
 The `port` column includes 4 "port (gap)" or "blocked" cases, where a ported test would currently fail:
 - sharedCoreWorker "quarantine + retry"
