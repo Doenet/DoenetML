@@ -557,6 +557,11 @@ pub(crate) trait AggregateTree {
         out: &mut Vec<ScoredItem<Self::N>>,
     ) {
         for k in self.children_of(c) {
+            // A repeat's item, never drawn, is no component of the current
+            // core's: what `$v` shows of it is scored, not it (#4346).
+            if self.is_iteration_item(k) {
+                continue;
+            }
             let gate = self.step_gated(gate, k, root);
             let (weight, credit, progress) = match self.type_of(k).scored() {
                 Some(Scored::Skip) => continue,
@@ -656,6 +661,10 @@ pub(crate) trait AggregateTree {
         out: &mut Vec<(Option<Self::N>, Self::N)>,
     ) {
         for k in self.children_of(c) {
+            // A repeat's item, never drawn: not it (#4346).
+            if self.is_iteration_item(k) {
+                continue;
+            }
             let gate = self.step_gated(gate, k, root);
             let ty = self.type_of(k);
             let just = match ty.scored() {
@@ -769,6 +778,10 @@ pub(crate) trait AggregateTree {
         aggregating: &mut bool,
     ) {
         for k in self.children_of(c) {
+            // A repeat's item, never drawn: not it (#4346).
+            if self.is_iteration_item(k) {
+                continue;
+            }
             let gate = self.step_gated(gate, k, root);
             let (weight, credit) = match self.type_of(k).scored() {
                 Some(Scored::Skip) => continue,
