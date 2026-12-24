@@ -409,6 +409,19 @@ fn entry_wire(
     intervals: bool,
     entry: ListEntry,
 ) -> Wire {
+    // A point's or a vector's coordinate, by its prop (`$P.xs`'s entry).
+    let coordinate = match entry {
+        ListEntry::Ref(p) if ctx.ref_prop_name(p).is_some() => ctx
+            .ref_of_elem(p)
+            .and_then(|whole| ctx.reference_type(whole).ok().flatten())
+            .is_some_and(|ty| {
+                matches!(
+                    ty.text_kind(),
+                    Some(crate::components::TextKind::Coords(..))
+                )
+            }),
+        _ => false,
+    };
     {
         match entry {
             // A math the build lowers, one number written: its number as
@@ -433,15 +446,17 @@ fn entry_wire(
                 .into()
             }
             // A number (a point's coordinate, `$P.xs`'s entry, #2989): its
-            // number as math, which a write through the list lands on.
+            // number as math, which a write of a number through the list
+            // lands on; a symbol it takes none of (a number is no math).
             ListEntry::Ref(p)
                 if kind == EntryKind::Math
-                    && ctx.entry_kind(&entry) == Some(crate::compile::api::ValueKind::Number) =>
+                    && ctx.entry_kind(&entry) == Some(crate::compile::api::ValueKind::Number)
+                    && coordinate =>
             {
                 Source::op(
                     OpSpec::Sym(SymKind::NumberAsMath {
                         writes: true,
-                        symbolic: true,
+                        symbolic: false,
                     }),
                     vec![crate::compile::ir::Arg::Ref(
                         p,
