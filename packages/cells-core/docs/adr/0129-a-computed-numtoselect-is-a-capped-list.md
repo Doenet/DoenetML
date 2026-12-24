@@ -163,3 +163,17 @@ read whole, is as long as its counts (`sequence_live`, CORE-REQUESTS
 row 178).
 
 [`MAX_LIVE_ITEMS`]: ../../crates/cells-core/src/components/operators/sort.rs
+
+## Amendment: a sampler draws afresh when its count changes (2026-12-24)
+
+A sampler (`<samplePrimeNumbers>`, `<sampleRandomNumbers>`, and the
+others with a `resample` action) whose count is read from a value draws
+every value afresh when that count changes, as it draws afresh when a
+parameter or an exclude it reads changes (#3011): the count is mixed
+into its draw (`OpSpec::Remix`), as those are. Before, a draw for a
+count of six kept the five values drawn for a count of five and added
+one. The draw is still a function of the document seed, the resample
+count and what it reads, so it is the same for the same count, and a
+save and reload, which restores the count, gives the same values. A
+selection (`<selectRandomNumbers>`, `<selectFromSequence>`), which has
+no `resample`, keeps its draw as before.

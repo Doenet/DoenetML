@@ -572,6 +572,11 @@ pub(super) fn plan_draws_avoiding(
             for (&input, _) in inputs.iter().zip(&read).filter(|(_, r)| **r) {
                 draw = wiring.hidden(Source::computed(OpSpec::Remix, vec![draw, input]));
             }
+            // And when how many it draws changes: every draw is fresh, the
+            // same again for the same count (ADR 0129, amended; #3011).
+            if let Some(live) = live {
+                draw = wiring.hidden(Source::computed(OpSpec::Remix, vec![draw, live]));
+            }
         }
         let mut args = vec![draw];
         args.extend(&inputs);
