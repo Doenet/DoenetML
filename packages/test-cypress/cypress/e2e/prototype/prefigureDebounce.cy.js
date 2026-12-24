@@ -3,11 +3,10 @@
  * each load is sent to the prototype (`usePrototype`).
  *
  * The prototype draws a graph with `renderer="prefigure"`, and a chart,
- * through PreFigure (`doenet/prefigure.tsx`, #2925). Its diagram XML is a
- * stub until the view-to-XML converter lands, so a case that checks what
- * the XML says, or that it follows the document, is a known failure.
+ * through PreFigure (`doenet/prefigure.tsx`, #2925), its diagram XML made
+ * from the core's view by the shared converter (`@doenet/utils/prefigure`).
  */
-import { dragInGraph, knownFailure } from "./prototype";
+import { dragInGraph } from "./prototype";
 import {
     PREFIGURE_BUILD_DEBOUNCE_MS,
     REQUEST_SETTLE_BUFFER_MS,
@@ -39,70 +38,56 @@ describe(
             expectBuildRequestCount(requestTracker, 1);
         });
 
-        knownFailure(
-            "#2925",
-            "the prototype's PreFigure XML does not follow the graph's points until the converter lands",
-            "coalesces rapid point updates into one additional build",
-            () => {
-                requestTracker = installPrefigureBuildIntercept();
-                postDebounceTestDoenetML({ usePrototype: true });
+        it("coalesces rapid point updates into one additional build", () => {
+            requestTracker = installPrefigureBuildIntercept();
+            postDebounceTestDoenetML({ usePrototype: true });
 
-                waitPastDebounceWindow();
-                expectBuildRequestCount(requestTracker, 1);
+            waitPastDebounceWindow();
+            expectBuildRequestCount(requestTracker, 1);
 
-                // The original sent eight `movePoint`s with `callAction1`,
-                // which the prototype has none of: here P is dragged on the
-                // JSXGraph board the PreFigure graph extends, which moves it
-                // as rapidly.
-                dragInGraph("#g", [0, 0], [3.5, 3.5]);
+            // The original sent eight `movePoint`s with `callAction1`,
+            // which the prototype has none of: here P is dragged on the
+            // JSXGraph board the PreFigure graph extends, which moves it
+            // as rapidly.
+            dragInGraph("#g", [0, 0], [3.5, 3.5]);
 
-                cy.wait(REQUEST_SETTLE_BUFFER_MS + 400);
-                expectBuildRequestCount(requestTracker, 1);
+            cy.wait(REQUEST_SETTLE_BUFFER_MS + 400);
+            expectBuildRequestCount(requestTracker, 1);
 
-                cy.wait(
-                    PREFIGURE_BUILD_DEBOUNCE_MS -
-                        650 +
-                        REQUEST_SETTLE_BUFFER_MS,
-                );
-                expectBuildRequestCount(requestTracker, 2);
-            },
-        );
+            cy.wait(
+                PREFIGURE_BUILD_DEBOUNCE_MS - 650 + REQUEST_SETTLE_BUFFER_MS,
+            );
+            expectBuildRequestCount(requestTracker, 2);
+        });
 
-        knownFailure(
-            "#2925",
-            "the prototype's PreFigure XML does not follow the graph's points until the converter lands",
-            "renders only the latest build when an older response arrives later",
-            () => {
-                requestTracker = installPrefigureBuildIntercept(
-                    (requestNumber) => {
-                        if (requestNumber === 1) {
-                            return {
-                                delay: 1800,
-                                svg: `<svg xmlns=\"http://www.w3.org/2000/svg\"><text>older-response</text></svg>`,
-                            };
-                        }
+        it("renders only the latest build when an older response arrives later", () => {
+            requestTracker = installPrefigureBuildIntercept((requestNumber) => {
+                if (requestNumber === 1) {
+                    return {
+                        delay: 1800,
+                        svg: `<svg xmlns=\"http://www.w3.org/2000/svg\"><text>older-response</text></svg>`,
+                    };
+                }
 
-                        return {
-                            delay: 50,
-                            svg: `<svg xmlns=\"http://www.w3.org/2000/svg\"><text>latest-response</text></svg>`,
-                        };
-                    },
-                );
+                return {
+                    delay: 50,
+                    svg: `<svg xmlns=\"http://www.w3.org/2000/svg\"><text>latest-response</text></svg>`,
+                };
+            });
 
-                postDebounceTestDoenetML({ usePrototype: true });
+            postDebounceTestDoenetML({ usePrototype: true });
 
-                waitPastDebounceWindow();
-                expectBuildRequestCount(requestTracker, 1);
+            waitPastDebounceWindow();
+            expectBuildRequestCount(requestTracker, 1);
 
-                dragInGraph("#g", [0, 0], [3, 3]);
+            dragInGraph("#g", [0, 0], [3, 3]);
 
-                waitPastDebounceWindow();
-                expectBuildRequestCount(requestTracker, 2);
+            waitPastDebounceWindow();
+            expectBuildRequestCount(requestTracker, 2);
 
-                cy.get("#prefig").should("contain.text", "latest-response");
-                cy.get("#prefig").should("not.contain.text", "older-response");
-            },
-        );
+            cy.get("#prefig").should("contain.text", "latest-response");
+            cy.get("#prefig").should("not.contain.text", "older-response");
+        });
 
         it("reintroduced prefigure graph builds immediately after being absent", () => {
             requestTracker = installPrefigureBuildIntercept();

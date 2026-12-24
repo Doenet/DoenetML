@@ -3,9 +3,8 @@
  * each load is sent to the prototype (`usePrototype`).
  *
  * The prototype draws a graph with `renderer="prefigure"`, and a chart,
- * through PreFigure (`doenet/prefigure.tsx`, #2925). Its diagram XML is a
- * stub until the view-to-XML converter lands, so a case that checks what
- * the XML says, or that it follows the document, is a known failure.
+ * through PreFigure (`doenet/prefigure.tsx`, #2925), its diagram XML made
+ * from the core's view by the shared converter (`@doenet/utils/prefigure`).
  */
 import {
     installMockPrefigureModule,

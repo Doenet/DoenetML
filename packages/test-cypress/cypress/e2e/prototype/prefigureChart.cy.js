@@ -3,9 +3,10 @@
  * each load is sent to the prototype (`usePrototype`).
  *
  * The prototype draws a graph with `renderer="prefigure"`, and a chart,
- * through PreFigure (`doenet/prefigure.tsx`, #2925). Its diagram XML is a
- * stub until the view-to-XML converter lands, so a case that checks what
- * the XML says, or that it follows the document, is a known failure.
+ * through PreFigure (`doenet/prefigure.tsx`, #2925), its diagram XML made
+ * from the core's view by the shared converter (`@doenet/utils/prefigure`).
+ * A case whose XML the converter does not yet write as the JavaScript core
+ * does is a known failure.
  */
 import { knownFailure } from "./prototype";
 import { waitPastDebounceWindow } from "../../support/prefigure";
@@ -49,7 +50,7 @@ describe("Prototype Chart rendering", { tags: ["@group3"] }, () => {
 
     knownFailure(
         "#2925",
-        "the prototype's PreFigure XML is a stub until the view-to-XML converter lands",
+        "the converter places a bar chart's values from the cells view one category late, from 2, with no bar at North",
         "builds and mounts a bar chart, sized and navigable",
         () => {
             const requestBodies = [];
@@ -136,7 +137,7 @@ describe("Prototype Chart rendering", { tags: ["@group3"] }, () => {
 
     knownFailure(
         "#2925",
-        "the prototype's PreFigure XML is a stub until the view-to-XML converter lands",
+        "the converter draws a chart's series from the cells view as one series placed from 2, with no groups, title or legend",
         "groups the series and carries a title and legend into the diagram",
         () => {
             const requestBodies = [];

@@ -34,7 +34,7 @@ import { useAppSelector, useAppStore } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
 import { darkModeSelector } from "../../state/redux-slices/global";
 import { useDescription } from "./_description";
-import { useT } from "../../i18n";
+import { useContentT, useT } from "../../i18n";
 import { type Size, sizeToCss } from "./_size";
 import { type PrefigureXml, prefigureXmlOf } from "./_prefigure-xml";
 
@@ -64,10 +64,12 @@ type PrefigureData = { props: FrameProps & Record<string, unknown> };
 function usePrefigureXml(node: FlatDastElement): PrefigureXml {
     const store = useAppStore();
     const darkMode = useAppSelector(darkModeSelector);
+    const translate = useContentT();
     const cache = React.useRef<{
         elements: unknown;
         node: FlatDastElement;
         darkMode: boolean;
+        translate: unknown;
         value: PrefigureXml;
     } | null>(null);
     const snapshot = React.useCallback(() => {
@@ -77,11 +79,12 @@ function usePrefigureXml(node: FlatDastElement): PrefigureXml {
             known &&
             known.elements === elements &&
             known.node === node &&
-            known.darkMode === darkMode
+            known.darkMode === darkMode &&
+            known.translate === translate
         ) {
             return known.value;
         }
-        const value = prefigureXmlOf({ node, elements, darkMode });
+        const value = prefigureXmlOf({ node, elements, darkMode, translate });
         const same =
             known &&
             known.value.xml === value.xml &&
@@ -90,10 +93,11 @@ function usePrefigureXml(node: FlatDastElement): PrefigureXml {
             elements,
             node,
             darkMode,
+            translate,
             value: same ? known.value : value,
         };
         return cache.current.value;
-    }, [store, node, darkMode]);
+    }, [store, node, darkMode, translate]);
     return React.useSyncExternalStore(store.subscribe, snapshot, snapshot);
 }
 

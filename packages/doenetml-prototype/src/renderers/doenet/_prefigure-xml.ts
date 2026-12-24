@@ -2,6 +2,7 @@ import type {
     FlatDastElement,
     FlatDastRootWithErrors,
 } from "@doenet/doenetml-worker";
+import type { Translator } from "@doenet/i18n";
 import { graphToPrefigure } from "@doenet/utils/prefigure";
 
 /**
@@ -16,6 +17,9 @@ export type PrefigureXmlRequest = {
     elements: FlatDastRootWithErrors["elements"];
     /** The page's theme: PreFigure draws in the page's text color. */
     darkMode: boolean;
+    /** The content translator for the document's language: a chart names
+     * an unlabeled series, and a box's or a bin's annotation, with it. */
+    translate: Translator;
 };
 
 /** The converter's answer: the XML, or null for nothing to draw (a chart
@@ -35,55 +39,17 @@ export function prefigureXmlOf({
     node,
     elements,
     darkMode,
+    translate,
 }: PrefigureXmlRequest): PrefigureXml {
-    const result: { xml: string | null; hasAuthorAnnotations?: boolean } =
-        graphToPrefigure({
+    const { xml, hasAuthorAnnotations } = graphToPrefigure(
+        {
             elements: elements as unknown as Parameters<
                 typeof graphToPrefigure
             >[0]["elements"],
             graphId: node.data.id,
             darkMode,
-        });
-    if (typeof result.hasAuthorAnnotations === "boolean") {
-        return {
-            xml: result.xml,
-            hasAuthorAnnotations: result.hasAuthorAnnotations,
-        };
-    }
-    return fallbackXmlOf({ node, elements, darkMode });
-}
-
-/**
- * Until the converter tells a graph's and a chart's annotations apart
- * (`hasAuthorAnnotations`, with the chart dispatch), it answers for no
- * graph, so this gives the smallest diagram PreFigure builds: everything
- * after the XML (the build, its debounce, sanitizing, diagcess, the frame)
- * is then exercised against a build endpoint that a spec intercepts.
- */
-function fallbackXmlOf({
-    node,
-    elements,
-    darkMode,
-}: PrefigureXmlRequest): PrefigureXml {
-    const hasAuthorAnnotations = node.children.some(
-        (child) =>
-            typeof child === "object" &&
-            "id" in child &&
-            (elements[child.id] as FlatDastElement | undefined)?.name ===
-                "annotations",
+        },
+        { translate },
     );
-    if (node.name === "chart") {
-        // A chart's annotations are made from the marks it draws, so it
-        // always has some (the JavaScript core's `Chart.js`).
-        if (!(node.data.props as any).chartType) {
-            return { xml: null, hasAuthorAnnotations: false };
-        }
-        return { xml: stubXml(darkMode), hasAuthorAnnotations: true };
-    }
-    return { xml: stubXml(darkMode), hasAuthorAnnotations };
-}
-
-function stubXml(darkMode: boolean) {
-    const stroke = darkMode ? ` stroke="#ffffff"` : "";
-    return `<diagram dimensions="(300,300)" margins="5"><coordinates bbox="(-10,-10,10,10)"><axes axes="all"${stroke} /></coordinates><annotations></annotations></diagram>`;
+    return { xml, hasAuthorAnnotations };
 }
