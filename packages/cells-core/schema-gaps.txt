@@ -73,15 +73,12 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.currentResponse                  #2866
 *.curvatureChangePoints            #2866
 *.data                             #2866
-*.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
 *.expand                           #2866
 *.expandSpecified                  #2866
 *.extrapolateBackwardMode          #2866
 *.extrapolateForwardMode           #2866
-*.extremumLocations                #2866
-*.extremumValues                   #2866
 *.f                                #2866
 *.feedbackCodes                    #2866
 *.fractionSatisfiedIfSubmit        #2866
@@ -93,11 +90,7 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.items                            #2866
 *.list                             #2866
 *.margins                          #2866
-*.maximumLocations                 #2866
-*.maximumValues                    #2866
 *.maxNumber                        #2866
-*.minimumLocations                 #2866
-*.minimumValues                    #2866
 *.number                           #2866
 *.numCharacters                    #2866
 *.numComponents                    #2866
@@ -116,7 +109,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.preserveSimilarity               #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
-*.simplify                         #2866
 *.styleDescription                 #2866
 *.styleDescriptionWithNoun         #2866
 *.submittedResponse                #2866
@@ -215,7 +207,6 @@ circle.parMax                      #2866  NaN in the current core, which the cel
 circle.parMin                      #2866  NaN in the current core, which the cells core writes only as no value
 clampFunction.latex                #2866
 clampFunction.text                 #2866
-clampFunction.variables            #2866
 clampNumber@assumptions            #2866
 clampNumber.assumptions            #2866
 clampNumber@createIntervals        #2866
@@ -471,7 +462,6 @@ wrapFunctionPeriodic@variables     #2866
 wrapFunctionPeriodic@yScale        #2866
 wrapFunctionPeriodic.latex         #2866
 wrapFunctionPeriodic.text          #2866
-wrapFunctionPeriodic.variables     #2866
 wrapNumberPeriodic@assumptions     #2866
 wrapNumberPeriodic.assumptions     #2866
 wrapNumberPeriodic@createIntervals #2866
