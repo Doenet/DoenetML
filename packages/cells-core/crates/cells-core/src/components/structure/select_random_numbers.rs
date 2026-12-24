@@ -609,7 +609,12 @@ fn list_excludes(
         let entries = ctx.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
         match entries.as_slice() {
             [ListEntry::Ref(q)] if ctx.ref_kind(*q) == Some(ValueKind::Math) => {
-                let held = wiring.hidden(Source::reference(*q));
+                // Its value as a math, a handle whatever the cell is
+                // lowered to (a math input of one number's is that number).
+                let id = ctx
+                    .entry_math(&ListEntry::Ref(*q))
+                    .expect("a reference is math");
+                let held = wiring.hidden(Source::sym_expr(id, crate::program::Post::None));
                 for k in 1..=MAX_LIVE_ITEMS {
                     let k = wiring.hidden(Source::constant(k as f64));
                     let item = wiring.hidden(Source::computed(
