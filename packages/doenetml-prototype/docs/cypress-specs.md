@@ -1022,7 +1022,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | discards state written in an older format, and says so | covered | `E/docViewerFailedRestoreHold.cy.js:198` (older format via `SPLICE.getState` → notice and hold). |
 | discards an older format handed in as `initialState` | covered | `P/splice-get-state.test.tsx:392`; `E/docViewerFailedRestoreHold.cy.js:169`. |
 | restores the same `initialState` when it is in the format this viewer reads | covered | `E/docViewerSaveLoadState.cy.js:106` "successfully reload state passed as initialState". |
-| lets a second answerer restore after the first answered in an older format | decision | A documented divergence: the prototype adopts the first `cid`-matching state and leaves the refusal to the worker, so "the prototype has used up its request on that state by then" (`S/splice-get-state.ts:23-28`). |
+| lets a second answerer restore after the first answered in an older format | JS-only | The exit starts from a clean slate (`packages/cells-core/docs/exit-criteria.md`, decided 2026-12-16): the cells core loads no state saved in an older format, so there is no older-format answer to pass over. Also a documented divergence: the prototype adopts the first `cid`-matching state and leaves the refusal to the worker, so "the prototype has used up its request on that state by then" (`S/splice-get-state.ts:23-28`). |
 
 ## MathQuill.bracketLatex.cy.tsx (2)
 
@@ -1075,10 +1075,10 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetViewer.pageHideFlush | 4 | 4 | 0 | 0 | 0 | 0 |
 | DoenetViewer.paginatorLocale | 3 | 3 | 0 | 0 | 0 | 0 |
 | DoenetViewer.sharedCoreWorker | 4 | 4 | 0 | 0 | 0 | 0 |
-| DoenetViewer.stateFormatVersion | 5 | 4 | 0 | 0 | 1 | 0 |
+| DoenetViewer.stateFormatVersion | 5 | 4 | 0 | 1 | 0 | 0 |
 | MathQuill.bracketLatex | 2 | 1 | 0 | 0 | 0 | 1 |
 | MathQuill.font | 1 | 0 | 0 | 0 | 0 | 1 |
-| **total** | **153** | **126** | **4** | **6** | **11** | **6** |
+| **total** | **153** | **126** | **4** | **7** | **10** | **6** |
 
 The `port` column includes 1 "blocked" case, where a ported test would currently fail: loadedLocale "nested document" (#2930).
 
@@ -1102,7 +1102,6 @@ The `covered` column includes the "(partial)" cases; the tables above name what 
 
 - **#1712 reader retry**: 8 coreStartRetry cases, plus lateStateError "shows both failures". The prototype has no "Try again", and its failure pane does not show the host's state-error wording.
 - **Rejected handshake**: viewerRenderStall "recovers from a rejected handshake (retry)". The prototype deliberately fails at once (`P/boot.test.ts:193`).
-- **Second answerer after an older-format state**: stateFormatVersion's last case. This is a documented divergence (`S/splice-get-state.ts:23-28`).
 
 Decided since (the orchestrator, 2026-12-24):
 - stateFormatVersion's last case is JS-shell only: the exit starts from a
