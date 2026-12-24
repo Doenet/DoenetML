@@ -292,6 +292,11 @@ pub enum SymKind {
     /// count. Its inverse writes input 0 with that entry replaced, its
     /// head kept.
     Entry,
+    /// Entry `k` (input 1) of the value input 0 holds, as an author's
+    /// index reads it (`$x[1]`, NAMES-1.3): [`SymKind::Entry`], but a
+    /// scalar has no entries, so every index into one is the missing value
+    /// and a write through it is dropped (ADR 0041, amended).
+    EntryInside,
     /// Term `k` (input 0) of a math sequence from input 1 by input 2 (a
     /// `<sequence type="math">` whose length follows a value): `from +
     /// (k - 1) step`, expanded and simplified as a sequence counted when
@@ -1581,7 +1586,10 @@ impl SymKind {
                 part: crate::sym::SubsetPart::Value,
                 ..
             } => 1,
-            SymKind::Entry | SymKind::ListItem | SymKind::ListAtMost { .. } => 1,
+            SymKind::Entry
+            | SymKind::EntryInside
+            | SymKind::ListItem
+            | SymKind::ListAtMost { .. } => 1,
             // A math's entries as a list write its expression (#2987).
             SymKind::EntriesList | SymKind::EntriesVector => 1,
             // A math read as a matrix, or its rows or columns, writes its
@@ -1786,6 +1794,7 @@ impl SymKind {
                 | SymKind::DerivativeBy
                 | SymKind::Subset { .. }
                 | SymKind::Entry
+                | SymKind::EntryInside
                 | SymKind::ListItem
                 | SymKind::ListAtMost { .. }
                 | SymKind::LineEquation { .. }
@@ -2007,6 +2016,7 @@ impl OpSpec {
                 | SymKind::Compare { .. }
                 | SymKind::SetRelation { .. }
                 | SymKind::Entry
+                | SymKind::EntryInside
                 | SymKind::ListItem,
             ) => 2,
             OpSpec::Sym(SymKind::Extrema { .. } | SymKind::BezierPoints { .. }) => usize::MAX,
@@ -2351,6 +2361,7 @@ mod arity {
                 right: true,
             }),
             OpSpec::Sym(SymKind::Entry),
+            OpSpec::Sym(SymKind::EntryInside),
             OpSpec::Sym(SymKind::Count),
             OpSpec::Sym(SymKind::JoinWith {
                 n: 3,
@@ -2735,13 +2746,14 @@ mod arity {
                     SymKind::Bracketed { .. } => 140,
                     SymKind::FitPoints => 141,
                     SymKind::BooleanWord => 142,
+                    SymKind::EntryInside => 144,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 172;
+    const N_TAGS: usize = 173;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

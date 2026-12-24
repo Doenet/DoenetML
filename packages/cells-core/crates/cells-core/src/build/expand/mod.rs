@@ -1879,6 +1879,20 @@ impl<'c> Builder<'c> {
             self.components.shown_as_value.insert(idx);
         }
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
+        // A choice input that selects several is the list of the values
+        // chosen (#3691).
+        let bare_list = match &target {
+            Resolved::Comp(c) if prop.is_none() && !entries => {
+                let ty = self.components.component_type[c.index()];
+                self.plan_of(*c)
+                    .and_then(|plan| {
+                        crate::components::bare_sequence(ty, |pi| plan.props.get(pi).cloned())
+                    })
+                    .map(|sel| RefProp::of(ty, sel))
+            }
+            _ => None,
+        };
+        let prop = prop.or(bare_list);
         // A prop shows by its owner's display settings where it writes
         // none (ADR 0107).
         // A count (`numItems`), a whole number, shows as one, by none of
@@ -2028,6 +2042,14 @@ impl<'c> Builder<'c> {
                         }
                     }
                     None => counted,
+                };
+                // Read bare, none chosen shows as one blank.
+                let live = match live {
+                    Some(n) if bare_list.is_some() => {
+                        let one = self.const_slot(1.0);
+                        Some(self.op_slot(OpSpec::Max, &[n, one], scope))
+                    }
+                    live => live,
                 };
                 self.place_value_list(idx, prop, &targets, live, scope);
             }

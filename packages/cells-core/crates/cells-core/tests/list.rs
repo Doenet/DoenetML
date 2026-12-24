@@ -642,3 +642,38 @@ fn a_blank_point_is_nothing_to_a_vector_that_does_not_use_it() {
         assert_eq!(text(&doc, "p"), shown, "{vector}");
     }
 }
+
+/// A shape whose points are references to points of three coordinates is in
+/// space as if they were written in it (#2989, ADR 0137).
+#[test]
+fn a_shape_keeps_every_coordinate_of_a_point_named_in_it() {
+    let points = r#"<point name="F">(5,6,7)</point><point name="E" extend="$F"/>
+<point name="C">$F</point><point name="Z" x="1" y="2" z="3"/><point name="T">(1,1)</point>
+<list name="l" type="point">(1,2) (4,5,6) $F</list>"#;
+    let shown = |attrs: &str, read: &str| {
+        let src = format!("{points}<graph>{attrs}</graph><p name=\"p\">{read}</p>");
+        common::text(&load(&src).unwrap(), "p")
+    };
+    let read = "$g.numDimensions $g.vertices[1][3] $g.vertices[2][3]";
+    for (vertices, expected) in [
+        ("$F (1,2,3)", "3 7 3"),
+        ("$E $C", "3 7 7"),
+        ("$Z $T", "3 3 0"),
+        ("$l[2] $l[3]", "3 6 7"),
+        ("$T (1,2)", "2 ＿ ＿"),
+    ] {
+        for tag in ["polyline", "polygon"] {
+            let shape = format!(r#"<{tag} name="g" vertices="{vertices}"/>"#);
+            assert_eq!(shown(&shape, read), expected, "{tag} {vertices}");
+        }
+    }
+    let read = "$g.numDimensions $g.endpoints[1][3] $g.endpoints[2][3]";
+    for (attrs, expected) in [
+        (r#"endpoints="$F $Z""#, "3 7 3"),
+        (r#"endpoints="$F" midpoint="$Z""#, "3 7 -1"),
+        (r#"endpoints="$T" midpoint="$Z""#, "3 0 6"),
+    ] {
+        let shape = format!(r#"<lineSegment name="g" {attrs}/>"#);
+        assert_eq!(shown(&shape, read), expected, "{attrs}");
+    }
+}

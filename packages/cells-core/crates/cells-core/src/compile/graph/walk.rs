@@ -1003,6 +1003,10 @@ impl<'c> Stamp<'c> {
         if let Some(expr) = self.math_target(node) {
             return self.entry_of_math(expr, cell, entry, label, t);
         }
+        // A number, a text or a boolean an author indexes has no entries.
+        if entry.width == EntryIndex::INSIDE {
+            return (vec![None], label);
+        }
         match cell {
             Some((index, index_label)) => (
                 vec![Some(self.choose_over(
@@ -1039,7 +1043,7 @@ impl<'c> Stamp<'c> {
                 (self.constant(k as f64), Label::new())
             }
         };
-        let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, index]);
+        let s = self.op(t, OpSpec::Sym(entry.projection()), vec![expr, index]);
         self.label(s, expr, &label);
         self.label(s, index, &index_label);
         (vec![Some(s)], Label::new())

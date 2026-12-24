@@ -392,13 +392,13 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         }
                     })
                     .collect();
-                props([
-                    (
-                        "latex",
-                        format!("\\left( {} \\right)", entries.join(", ")).into(),
-                    ),
-                    ("renderMode", "inline".into()),
-                ])
+                // One of one entry (an iterate of one variable) is it alone,
+                // as its value is.
+                let latex = match &entries[..] {
+                    [one] => one.clone(),
+                    all => format!("\\left( {} \\right)", all.join(", ")),
+                };
+                props([("latex", latex.into()), ("renderMode", "inline".into())])
             }),
         ),
         // A part of a math, and its top operator as text (ADR 0104).

@@ -1541,6 +1541,21 @@ impl Engine {
         Self::entries_of(&self.exprs[h.index()]).map_or(1, <[_]>::len)
     }
 
+    /// Whether the value `h` holds has entries an author's index names
+    /// (NAMES-1.3): a list's, tuple's, vector's or array's, or a matrix's
+    /// rows. A scalar's and the blank's do not.
+    pub fn has_entries(&self, h: Handle) -> bool {
+        let e = &self.exprs[h.index()];
+        rows_of(e).is_some() || Self::entries_of(e).is_some()
+    }
+
+    /// Whether `h` holds a scalar that is not the blank: a value an
+    /// author's index names nothing of, so none is written through it. The
+    /// blank takes what is typed as its first entry.
+    pub fn is_scalar_value(&self, h: Handle) -> bool {
+        !self.has_entries(h) && !matches!(self.exprs[h.index()], Expr::Blank)
+    }
+
     /// The position (0-based) entry `k` (1-based) of `n` names: none for
     /// an index that is no integer from 1 to `n` (ADR 0041, decision 3).
     fn entry_at(k: f64, n: usize) -> Option<usize> {

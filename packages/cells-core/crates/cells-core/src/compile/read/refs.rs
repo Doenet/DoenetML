@@ -219,6 +219,84 @@ impl<'a> SourceReader<'a> {
         last.map(|e| (self.template_up(t, plan.hops), e))
     }
 
+    /// Whether element `e` of template `t` is a choice input that selects
+    /// several: its own `selectMultiple`, or that of what it extends. Not
+    /// the input an answer makes of its `<choice>`s, which no name reaches.
+    fn chooses_several(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {
+        let (mut t, mut e) = (t, e);
+        // Along the chain of its extends.
+        for _ in 0..64 {
+            let row = &self.outlined(t).elems[e.index()];
+            if !crate::components::is_choice_input(row.component_type) {
+                return false;
+            }
+            let node = row.node;
+            if node != NodeId::NONE && self.attr_on(node, "selectMultiple") {
+                return true;
+            }
+            match row.extend.and_then(|q| self.static_target(ar, t, q)) {
+                Some(at) => (t, e) = at,
+                None => return false,
+            }
+        }
+        false
+    }
+
+    /// The named sequence with a live length of its own (ADR 0041 decision
+    /// 2) that plan `p` of template `t` names whole, by a path of names
+    /// alone: `$ci.selectedValues`, and a bare `$ci` of a choice input that
+    /// selects several, which is that list (#3691). With it, the prop
+    /// holding its live length, and how many entries it has, where the
+    /// choices written tell. None for anything else.
+    pub(in crate::compile) fn live_sequence(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<LiveSequence> {
+        let plan = &ar.refs[p.index()];
+        if plan.then.is_some() {
+            return None;
+        }
+        let (rt, x) = self.static_target(ar, t, p)?;
+        let ty = self.outlined(rt).elems[x.index()].component_type;
+        let sel = match plan.prop {
+            None if self.chooses_several(ar, rt, x) => ty.resolve_prop("selectedValues")?,
+            Some(rp) if rp.of == ty => rp.sel,
+            _ => return None,
+        };
+        if !matches!(sel, PropSel::At(PropAt::Sequence(_))) {
+            return None;
+        }
+        let shape = crate::components::ListShape::new(ty, None);
+        let crate::components::Live::Prop(live) = shape.live_of(sel)? else {
+            return None;
+        };
+        let kids = self.elem_children(rt, x);
+        let choices = kids
+            .iter()
+            .all(|&k| self.outlined(rt).elems[k.index()].component_type.tag() == "choice")
+            .then_some(kids.len())
+            .filter(|&n| n > 0 && crate::components::is_choice_input(ty));
+        Some(LiveSequence {
+            prop: RefProp::of(ty, sel),
+            live: RefProp::of(ty, PropSel::At(PropAt::Position(live))),
+            entries: choices,
+        })
+    }
+
+    /// Has reference `p` of template `t`, read as a value, name the list of
+    /// the values chosen where it is a bare one to a choice input that
+    /// selects several (choiceInput.select-multiple, #3691), so what takes
+    /// one value refuses it and reads no first choice alone.
+    pub(in crate::compile) fn name_chosen(&self, ar: &mut Arenas, t: TemplateId, p: RefId) {
+        if ar.refs[p.index()].prop.is_none()
+            && let Some(seq) = self.live_sequence(ar, t, p)
+        {
+            ar.ref_mut(p).prop = Some(seq.prop);
+        }
+    }
+
     /// Refuses `$i.shortDescription` of an input that writes no
     /// `<shortDescription>` when the current core gives it one that is not
     /// the empty text its derived prop holds (ADR 0075): an extend's or a
@@ -1158,7 +1236,8 @@ impl<'a> SourceReader<'a> {
         let whole = match (rp.sel, &plan.entries[..]) {
             (PropSel::At(PropAt::Item(_) | PropAt::List) | PropSel::TableList, []) => true,
             (PropSel::At(PropAt::List), [e]) => e.width == 2,
-            (sel @ PropSel::Parts { list: false, .. }, []) => pair(sel).is_some(),
+            // Its midpoint or its center too, which has no third here.
+            (sel @ PropSel::Parts { list: false, .. }, []) => sel.parts().len() == 2,
             _ => false,
         };
         let third = match plan.entries.split_last() {
@@ -1179,7 +1258,7 @@ impl<'a> SourceReader<'a> {
         let Some(e) = target else {
             return;
         };
-        if !self.written_spatial(self.template_up(t, plan.hops), e) {
+        if !self.written_spatial(ar, self.template_up(t, plan.hops), e, 0) {
             return;
         }
         if whole {
@@ -1213,47 +1292,68 @@ impl<'a> SourceReader<'a> {
 
     /// Whether element `e` of template `t` writes a point of three
     /// coordinates in an attribute that keeps them (ADR 0137).
-    fn written_spatial(&self, t: TemplateId, e: ElemId) -> bool {
+    /// one of its own or a reference to one, or is another's extension that
+    /// writes no points of its own.
+    fn written_spatial(&self, ar: &mut Arenas, t: TemplateId, e: ElemId, depth: u8) -> bool {
         let d = self.dast;
         let el = self.elem(t, e);
         // An element no source writes (a copy's clone) writes no point.
         if el.node == NodeId::NONE {
             return false;
         }
-        el.component_type.def().attributes.iter().any(|decl| {
+        let mut keeping = el.component_type.def().attributes.iter().filter(|decl| {
             matches!(
                 decl.kind,
                 crate::components::AttrKind::Points { spatial: true, .. }
-            ) && d.attr_peek(el.node, decl.name).is_some_and(|a| {
-                let Ok(mt) = self.math_text(d.attr_children(a)) else {
-                    return false;
-                };
-                let toks = &mt.toks;
-                let (mut i, mut depth, mut start) = (0, 0i32, 0);
-                while i < toks.len() {
-                    match toks[i] {
-                        Token::LParen => {
-                            if depth == 0 {
-                                start = i;
-                            }
-                            depth += 1;
+            )
+        });
+        let Some(a) = keeping.find_map(|decl| d.attr_peek(el.node, decl.name)) else {
+            return depth < 32
+                && el.extend.is_some_and(|q| {
+                    self.static_target(ar, t, q)
+                        .is_some_and(|(t, e)| self.written_spatial(ar, t, e, depth + 1))
+                });
+        };
+        let tuple = (|| {
+            let Ok(mt) = self.math_text(d.attr_children(a)) else {
+                return false;
+            };
+            let toks = &mt.toks;
+            let (mut i, mut depth, mut start) = (0, 0i32, 0);
+            while i < toks.len() {
+                match toks[i] {
+                    Token::LParen => {
+                        if depth == 0 {
+                            start = i;
                         }
-                        Token::RParen => {
-                            depth -= 1;
-                            if depth == 0
-                                && expr::tuple_entries(&toks[start..=i])
-                                    .is_some_and(|entries| entries.len() == 3)
-                            {
-                                return true;
-                            }
-                        }
-                        _ => {}
+                        depth += 1;
                     }
-                    i += 1;
+                    Token::RParen => {
+                        depth -= 1;
+                        if depth == 0
+                            && expr::tuple_entries(&toks[start..=i])
+                                .is_some_and(|entries| entries.len() == 3)
+                        {
+                            return true;
+                        }
+                    }
+                    _ => {}
                 }
-                false
+                i += 1;
+            }
+            false
+        })();
+        // A segment's midpoint beside its one endpoint gives it too.
+        let midpoint = d
+            .attr_peek(el.node, "midpoint")
+            .map_or(&[][..], |a| d.attr_children(a));
+        tuple
+            || d.attr_children(a).iter().chain(midpoint).any(|&n| {
+                d.kind(n) == NodeKind::Macro
+                    && self
+                        .plan_ref_naming(ar, t, el.name_scope, n)
+                        .is_ok_and(|q| self.names_three(ar, t, q, 0))
             })
-        })
     }
 
     /// What a name after a point (`$l.points[1].x`, `$c.nextControls[2].xs`)
@@ -4112,13 +4212,20 @@ impl<'a> SourceReader<'a> {
                                     }
                                     entries.push(EntryIndex {
                                         index,
-                                        width: EntryIndex::IN_HANDLE,
+                                        width: if component_type.handle_sel() == Some(one) {
+                                            self.width_inside(ar, cur_t, e, &entries)
+                                        } else if !entries.is_empty() {
+                                            EntryIndex::INSIDE
+                                        } else {
+                                            // A property's list may hold one value.
+                                            EntryIndex::IN_HANDLE
+                                        },
                                     });
                                 }
                                 if let Some(k) = coord {
                                     entries.push(EntryIndex {
                                         index: IndexPlan::constant(k),
-                                        width: EntryIndex::IN_HANDLE,
+                                        width: EntryIndex::INSIDE,
                                     });
                                 }
                                 prop = Some(prop_of(one));
@@ -4190,7 +4297,7 @@ impl<'a> SourceReader<'a> {
                             {
                                 entries.push(EntryIndex {
                                     index: IndexPlan::constant(k),
-                                    width: EntryIndex::IN_HANDLE,
+                                    width: EntryIndex::INSIDE,
                                 });
                                 prop = Some(prop_of(hsel));
                                 break;
@@ -4608,7 +4715,7 @@ impl<'a> SourceReader<'a> {
                     }
                     entries.push(EntryIndex {
                         index,
-                        width: EntryIndex::IN_HANDLE,
+                        width: EntryIndex::INSIDE,
                     });
                     continue;
                 }
@@ -4676,7 +4783,7 @@ impl<'a> SourceReader<'a> {
                     }
                     entries.push(EntryIndex {
                         index,
-                        width: EntryIndex::IN_HANDLE,
+                        width: self.width_inside(ar, cur_t, e, &entries),
                     });
                     prop = Some(RefProp::of(ek, hsel));
                     continue;
@@ -4719,16 +4826,20 @@ impl<'a> SourceReader<'a> {
                     }
                     // Past the entries of the tuple its entry is written
                     // as (`$tl[2][3]` of `(1,2) (3,4)`, DIAGNOSTICS-2.7).
-                    if let [only] = &entries[..]
-                        && let Some(k) = only.index.constant_value().filter(|&k| k >= 1)
-                        && let Some(n) = self.written_list_piece_dims(cur_t, e, k as usize)
+                    let path: Option<Vec<usize>> = entries
+                        .iter()
+                        .map(|x| usize::try_from(x.index.constant_value()?).ok())
+                        .collect();
+                    if let Some(path) = path
+                        && let [k, inside @ ..] = &path[..]
+                        && let Some(n) = self.written_list_piece_dims(cur_t, e, *k, inside)
                     {
-                        let r = self.entry_written_at(&index, n, cur_t, e, display, &[k as usize]);
+                        let r = self.entry_written_at(&index, n, cur_t, e, display, &path);
                         self.at_reference(ar, m, r)?;
                     }
                     entries.push(EntryIndex {
                         index,
-                        width: EntryIndex::IN_HANDLE,
+                        width: EntryIndex::INSIDE,
                     });
                     continue;
                 }
@@ -7783,6 +7894,18 @@ fn response_names(name: &str) -> Option<(bool, bool)> {
     }
 }
 
+/// A named sequence read whole whose length changes
+/// ([`SourceReader::live_sequence`]).
+#[derive(Debug, Clone, Copy)]
+pub(in crate::compile) struct LiveSequence {
+    /// The sequence.
+    pub prop: RefProp,
+    /// The prop holding how many of its entries are live.
+    pub live: RefProp,
+    /// How many entries it has, live or not, where the records tell.
+    pub entries: Option<usize>,
+}
+
 impl SourceReader<'_> {
     /// Whether element `x` of template `t` records a list response: an
     /// answer whose choice input selects several, by its own
@@ -8482,7 +8605,7 @@ impl SourceReader<'_> {
             // Written as an index after the property (`.xs[3]`), not by
             // name (`$pl[2].z`).
             let written = self.dast.macro_written(m);
-            if let Some(n) = self.written_list_piece_dims(rt, x, k)
+            if let Some(n) = self.written_list_piece_dims(rt, x, k, &[])
                 && j >= n
                 && written.matches('[').count() > 1
             {
@@ -8510,11 +8633,33 @@ impl SourceReader<'_> {
         false
     }
 
-    /// How many entries entry `k` (from 1) of list `e` of template `t` is
-    /// written with: a list of points or of math whose content is its own
+    /// The width of the next entry after `entries` an author's index names
+    /// inside the value math `e` of template `t` holds: a scalar has none
+    /// (NAMES-1.3, #3816), but the value of a `<mathInput list>` holding
+    /// one is that one, its first entry.
+    fn width_inside(&self, ar: &Arenas, t: TemplateId, e: ElemId, entries: &[EntryIndex]) -> u8 {
+        let ty = self.elem(t, e).component_type;
+        if entries.is_empty()
+            && crate::components::inputs::math_input::list_attr_makes_a_list(ty)
+            && !self.holds_one_entry(ar, t, e)
+        {
+            EntryIndex::IN_HANDLE
+        } else {
+            EntryIndex::INSIDE
+        }
+    }
+
+    /// How many entries entry `k` (from 1) of list `e` of template `t`, or
+    /// the entry `inside` names in it, is written with: a list of points or of math whose content is its own
     /// text alone, its piece `k` a parenthesized tuple of no brackets
     /// inside (`(1,2)`). `None` for any other.
-    fn written_list_piece_dims(&self, t: TemplateId, e: ElemId, k: usize) -> Option<usize> {
+    fn written_list_piece_dims(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        k: usize,
+        inside: &[usize],
+    ) -> Option<usize> {
         use crate::components::EntryKind;
         let row = self.elem(t, e);
         let (d, node) = (self.dast, row.node);
@@ -8534,15 +8679,32 @@ impl SourceReader<'_> {
         }
         let text: String = children.iter().map(|&c| d.str(c)).collect();
         let pieces = crate::components::values::list::split_pieces(&text);
-        let inner = pieces
-            .get(k - 1)?
-            .trim()
-            .strip_prefix('(')?
-            .strip_suffix(')')?;
+        let brackets = [
+            '(', ')', '[', ']', '{', '}', '⟨', '⟩', '<', '>', '|', ',', '$', '\\',
+        ];
+        let scalar = |piece: &str| !piece.trim().is_empty() && !piece.contains(brackets);
+        let piece = pieces.get(k.checked_sub(1)?)?.trim();
+        // One number or symbol has no entries (`$ml[2][1]` of `(1,2) c`,
+        // NAMES-1.3, #3816), nor has an entry of a tuple of them.
+        if row.component_type.list_entry() == Some(EntryKind::Math)
+            && inside.is_empty()
+            && scalar(piece)
+        {
+            return Some(0);
+        }
+        let inner = piece.strip_prefix('(')?.strip_suffix(')')?;
         if inner.contains(['(', ')', '[', ']', '{', '}', '$']) {
             return None;
         }
-        Some(inner.split(',').count())
+        match *inside {
+            [] => Some(inner.split(',').count()),
+            [j] => inner
+                .split(',')
+                .nth(j.checked_sub(1)?)
+                .is_some_and(scalar)
+                .then_some(0),
+            _ => None,
+        }
     }
 
     /// A literal index past the points a shape's DoenetML fixes

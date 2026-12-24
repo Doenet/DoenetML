@@ -588,7 +588,10 @@ impl<'c> Builder<'c> {
         }
         // An entry inside a math handle is math (ADR 0041).
         if let BuiltSource::Op(op, ..) = &self.sources[slot.index()]
-            && matches!(**op, PlannedOp::Spec(OpSpec::Sym(SymKind::Entry)))
+            && matches!(
+                **op,
+                PlannedOp::Spec(OpSpec::Sym(SymKind::Entry | SymKind::EntryInside))
+            )
         {
             return ValueType::Math;
         }
