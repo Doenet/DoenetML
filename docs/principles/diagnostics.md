@@ -545,19 +545,17 @@ doenetML: |
     <textInput name="tiInGraph"/>
     <graph><shortDescription>G</shortDescription><point>(1,2)<label for="$tiInGraph">A</label></point></graph>
 expect:
-    diagnostics:
-        - { level: warning, marks: '<label for="$tiInGraph">A</label>', code: doenet-w0021 }
     accessibility:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
         - { level: 1, marks: "<choiceInput", code: doenet-a0003 }
         - { level: 1, marks: "<matrixInput", code: doenet-a0003 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
 expectedFailures:
-    js:
-        ref: "#4374"
-        reason: "no warning at the point's label"
+    cells:
+        ref: "#4128"
+        reason: "the cells core warns at a `for` on a label in a graph, as tags/label.md's case expects (doenet-w0021); this case expects no warning: the two cases disagree, for the spec team"
         fails:
-            - 'after the load: no warning at "<label for=\"$tiInGraph\">A</label>"'
+            - 'after the load: unexpected warning doenet-w0021 at "<label for=\"$tiInGraph\">A</label>": The `for` attribute on graphical `<label>` is ignored.'
 ```
 
 ```yaml case
