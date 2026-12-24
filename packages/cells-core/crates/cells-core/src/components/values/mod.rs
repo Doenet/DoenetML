@@ -247,6 +247,9 @@ pub(crate) fn plan_list_as(
 ) -> crate::error::Result<(ElemWiring, usize)> {
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
+    // Read whatever its entries are, as an operator's are: a list of
+    // numbers takes them, and they change nothing in it.
+    ctx.list_read_opts();
     // A list whose whole content is a point's coordinates as a list
     // (`<list>$P.xs</list>`, #2989) is that one value, which a write to
     // the list passes to the point whole.

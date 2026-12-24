@@ -174,6 +174,18 @@ impl<'a> SourceReader<'a> {
                 None => true,
             };
         }
+        self.names_list_input(ar, t, p)
+    }
+
+    /// Whether reference `p`, planned from `t`, names whole a math input
+    /// whose value is a list (`<mathInput list>`).
+    pub(in crate::compile) fn names_list_input(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
@@ -183,11 +195,49 @@ impl<'a> SourceReader<'a> {
         let el = &self.outlined(cur_t).elems[e.index()];
         crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type)
             && el.node != NodeId::NONE
-            && self.dast.attr_peek(el.node, "list").is_some_and(|a| {
-                !self
-                    .attr_text(a)
-                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
-            })
+            && self.written_list(el.node) == Some(true)
+    }
+
+    /// Whether the input written at `node` says it holds a list (`list`),
+    /// where it says either way.
+    fn written_list(&self, node: NodeId) -> Option<bool> {
+        self.dast.attr_peek(node, "list").map(|a| {
+            !self
+                .attr_text(a)
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
+        })
+    }
+
+    /// Whether element `e` of template `t` is an input that could hold a
+    /// list (`<mathInput list>`) and holds one value: neither it nor what
+    /// it extends says `list`. Its response has no entry (ANSWERS-1.2).
+    pub(in crate::compile) fn holds_one_entry(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> bool {
+        let (mut t, mut e) = (t, e);
+        // As many links as a chain of extends is followed elsewhere.
+        for _ in 0..16 {
+            let el = &self.outlined(t).elems[e.index()];
+            if !crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type) {
+                return false;
+            }
+            if el.node != NodeId::NONE
+                && let Some(list) = self.written_list(el.node)
+            {
+                return !list;
+            }
+            let Some(p) = el.extend else {
+                return true;
+            };
+            let Some(next) = self.static_target(ar, t, p) else {
+                return false;
+            };
+            (t, e) = next;
+        }
+        false
     }
 
     pub(in crate::compile) fn ref_value_kind(
@@ -337,6 +387,81 @@ impl<'a> SourceReader<'a> {
             Some(ValueKind::Math)
         } else {
             Some(ValueKind::Number)
+        }
+    }
+
+    /// The error of attribute `a` of element `node` when it reads one math
+    /// value and is written with a comma outside brackets (LISTS-1.7): at
+    /// the attribute, which is as if not written (DIAGNOSTICS-2.8).
+    pub(in crate::compile) fn attr_commas(&self, node: NodeId, a: AttrId) -> Option<Error> {
+        let d = self.dast;
+        if node.is_none() || d.kind(node) != NodeKind::Element {
+            return None;
+        }
+        let (tag, name) = (d.str(node), d.attr_name(a));
+        let items = self.several_written(d.attr_children(a))?;
+        let fix = ComponentType::from_tag(tag)?.attr_one_value(name)?;
+        if d.attr_peek(node, "list").is_some() {
+            return None;
+        }
+        let message = crate::components::one_value::comma_message(tag, Some(name), fix, &items);
+        Some(Error::MathCommas(message).at_attr(name))
+    }
+
+    /// `nodes` as written, when a comma in their text is outside brackets.
+    pub(in crate::compile) fn several_written(&self, nodes: &[NodeId]) -> Option<String> {
+        let d = self.dast;
+        // Only a text with a comma can have one outside brackets: most
+        // have none, and are not written out.
+        if !nodes
+            .iter()
+            .any(|&n| d.kind(n) == NodeKind::Text && d.str(n).contains(','))
+        {
+            return None;
+        }
+        // The text written, the references left out, and as written.
+        let (mut text, mut items) = (String::new(), String::new());
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Text => {
+                    text.push_str(d.str(n));
+                    items.push_str(d.str(n));
+                }
+                NodeKind::Macro => {
+                    text.push(' ');
+                    items.push('$');
+                    items.push_str(&d.macro_display(n));
+                }
+                _ => {}
+            }
+        }
+        crate::components::one_value::comma_outside_brackets(&text)
+            .then(|| items.trim().to_string())
+    }
+
+    /// The value of number attribute `a` of element `node`
+    /// ([`Self::plan_value`]); None where it is text that is no number, an
+    /// error at the attribute, which is as if not written
+    /// (DIAGNOSTICS-2.8).
+    pub(in crate::compile) fn plan_number_attr(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+        a: AttrId,
+    ) -> Result<Option<Source>> {
+        let d = self.dast;
+        let nodes = d.attr_children(a);
+        match self.plan_value(ar, t, scope, d.attr_name(a), nodes, None) {
+            Err(Error::BadValue { text, .. })
+                if !text.is_empty() && node != NodeId::NONE && !self.reads_values(nodes) =>
+            {
+                let attr = d.attr_name(a).to_string();
+                ar.error_at(node, &Error::BadNumber { attr, text });
+                Ok(None)
+            }
+            r => r.map(Some),
         }
     }
 
@@ -800,6 +925,7 @@ impl<'a> SourceReader<'a> {
                 Err(Error::Unsupported(format!("a point of {n} coordinates")))
             }
             _ => {
+                self.refuse_live_coords(ar, t, &entries)?;
                 let mut out = Vec::with_capacity(entries.len());
                 for entry in &entries {
                     let id = self.parse_tokens(ar, entry, src)?;
@@ -807,6 +933,23 @@ impl<'a> SourceReader<'a> {
                 }
                 Ok(Some(out))
             }
+        }
+    }
+
+    /// Refuses coordinates one of which is a list whose count follows a
+    /// value (`coords="($s, 7)"`), where how many there are is fixed: the
+    /// list's one cell is no number (#4315).
+    fn refuse_live_coords(&self, ar: &Arenas, t: TemplateId, entries: &[Vec<Token>]) -> Result<()> {
+        let live =
+            |p: RefId| self.names_a_collect(ar, t, p) || self.names_iterations(ar, t, p, false);
+        match entries
+            .iter()
+            .any(|entry| matches!(entry[..], [Token::Cell(p)] if live(p)))
+        {
+            true => Err(Error::Unsupported(
+                "a list among coordinates whose count follows a value".into(),
+            )),
+            false => Ok(()),
         }
     }
 
@@ -824,6 +967,7 @@ impl<'a> SourceReader<'a> {
                 reason: format!("expected 2 coordinates, got {}", parts.len()),
             });
         };
+        self.refuse_live_coords(ar, t, parts)?;
         let (xt, yt) = (&x[..], &y[..]);
         let (x, y) = (
             self.parse_tokens(ar, x, src)?,
@@ -870,6 +1014,7 @@ impl<'a> SourceReader<'a> {
             Some(entries)
                 if entries.len() == 1 || entries.len() == crate::limits::MAX_POINT_DIMS =>
             {
+                self.refuse_live_coords(ar, t, &entries)?;
                 let mut out = Vec::with_capacity(entries.len());
                 for entry in &entries {
                     let id = self.parse_tokens(ar, entry, src)?;
@@ -1230,6 +1375,31 @@ impl<'a> SourceReader<'a> {
 }
 
 impl SourceReader<'_> {
+    /// Whether reference `p`, planned from `t`, names a repeat, or a
+    /// sequence whose count follows a value, whole: its value is the
+    /// values of its iterations, as many as the build finds.
+    pub(in crate::compile) fn names_iterations(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+        sequence: bool,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || (self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
+                && self.dast.macro_has_index(plan.node))
+        {
+            return false;
+        }
+        self.static_target(ar, t, p).is_some_and(|(ct, e)| {
+            let ty = self.outlined(ct).elems[e.index()].component_type;
+            (!sequence || ty.tag() == "sequence")
+                && values_over(ty, crate::components::Collection::Iterations)
+        })
+    }
+
     /// Whether reference `p` names a collect whole, the list of what it
     /// gathers (LISTS-1.2): beside other text in a math, a list where one
     /// value is read (LISTS-1.7); a math's whole content, its list (ADR
@@ -1249,18 +1419,35 @@ impl SourceReader<'_> {
     }
 }
 
+/// Whether a component of type `ty` named whole in brackets in math is the
+/// items of a list there (LISTS-2.9).
+pub(super) fn is_a_list(ty: crate::components::ComponentType) -> bool {
+    matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(_))
+        || crate::components::values::over_value::is_over_value(ty)
+        || crate::components::values::list::is_list(ty)
+        || (ty.lists_entries() && crate::components::structure::one_draw_count_attr(ty).is_none())
+        || gathers_values(ty)
+        || values_over(ty, crate::components::Collection::Iterations)
+}
+
 /// Whether `ty`'s value is the values it gathers (a `<collect>`): no
 /// default prop, and a prop of the values of what it gathers.
 fn gathers_values(ty: crate::components::ComponentType) -> bool {
-    use crate::components::{AggOp, Aggregate, Collection, PropFrom};
+    values_over(ty, crate::components::Collection::Gathered)
+}
+
+/// Whether `ty` has no default prop, and a prop of the values of the
+/// components it holds as `over` names.
+fn values_over(ty: crate::components::ComponentType, over: crate::components::Collection) -> bool {
+    use crate::components::{AggOp, Aggregate, PropFrom};
     ty.default_prop().is_none()
         && ty.prop_defs().iter().any(|d| {
             matches!(
                 d.from,
                 PropFrom::Aggregate(Aggregate {
                     op: AggOp::Values { first: None },
-                    over: Collection::Gathered,
-                })
+                    over: o,
+                }) if o == over
             )
         })
 }

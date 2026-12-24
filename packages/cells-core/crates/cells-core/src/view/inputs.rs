@@ -950,9 +950,9 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
                 } else if is_tag(doc, k, "label") {
                     label_value(r, k)
                 } else if is_display_math(doc, k) {
-                    format!("\\({}\\)", r.md_latex(k))
+                    crate::program::text_ops::delimited_latex(&r.md_latex(k))
                 } else if is_tag(doc, k, "math") {
-                    format!("\\({}\\)", r.math_latex(k))
+                    crate::program::text_ops::delimited_latex(&r.math_latex(k))
                 } else if is_tag(doc, k, "point") {
                     // Its coordinates as math (`$p.coords`), as the current
                     // core's label typesets them.

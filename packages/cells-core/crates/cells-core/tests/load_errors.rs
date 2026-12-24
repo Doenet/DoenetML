@@ -69,7 +69,7 @@ fn a_name_after_an_index_into_a_select_of_one_holding_several_is_an_error() {
         );
     }
     // Every option one component of one type: it reads the pick's name.
-    let one = r#"<select name="s"><option><table name="t"><number name="n">1</number></table></option><option><table name="t"><number name="n">2</number></table></option></select><p><number name="m">$s[1].t.n</number></p>"#;
+    let one = r#"<select name="s"><option><table name="t"><number name="n">1</number></table></option><option><table name="t"><number name="n">2</number></table></option></select><p><number name="m">$s.t.n</number></p>"#;
     let doc = load(one).unwrap();
     assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
 }
@@ -213,7 +213,7 @@ fn a_prefill_naming_a_whole_pick_loads_in_every_option() {
     <option><number name="a">2$x</number></option>
   </select>
 </repeatForSequence>
-<mathInput name="mi" prefill="$r[2].s[1]"/>"#;
+<mathInput name="mi" prefill="$r[2].s"/>"#;
     for seed in 0..8 {
         let mut doc = load_with_seed(src, seed).unwrap();
         let at_load = errors(&doc);

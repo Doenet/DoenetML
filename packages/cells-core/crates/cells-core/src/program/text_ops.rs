@@ -404,6 +404,15 @@ pub fn normal_size(text: &str, percent: bool) -> Option<String> {
     Some(format!("{}{unit}", size_number_text(v)))
 }
 
+/// `latex` as math in a label's text, between `\(` and `\)`: nothing where
+/// it is empty (an empty `<m>`, INHERITANCE-1.9).
+pub(crate) fn delimited_latex(latex: &str) -> String {
+    match latex.trim() {
+        "" => String::new(),
+        latex => format!("\\({latex}\\)"),
+    }
+}
+
 /// A name made a label (`labelIsName`, INHERITANCE-1.9): split into words
 /// as camel case is, a word starting before a capital that follows a
 /// lowercase letter or a digit and before the last capital of a run of

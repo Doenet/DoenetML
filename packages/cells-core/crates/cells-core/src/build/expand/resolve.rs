@@ -347,7 +347,9 @@ impl<'c> Builder<'c> {
         match target {
             Resolved::Comp(c) => Ok(c),
             Resolved::Iter(repeat, s) => {
-                let comps = self.iteration_components(repeat, s);
+                let mut comps = self.iteration_components(repeat, s);
+                // A setup is no component of a wrapper (LISTS-2.4).
+                comps.retain(|&c| !self.components.component_type[c.index()].is_aside());
                 if let [one] = comps[..] {
                     // A pick that is a group of one, beside options of its
                     // component's type, stands for that component (#3668),
@@ -658,7 +660,7 @@ impl<'c> Builder<'c> {
                 let spec = OpSpec::Sym(SymKind::LiveList {
                     n: crate::limits::byte(parts.len()),
                     width: 1,
-                    tuple: true,
+                    bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
                     kinds: 0,
                 });
                 let mut inputs = vec![live];

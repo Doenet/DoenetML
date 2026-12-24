@@ -11,7 +11,7 @@ spec! {
         doenet r#"<argMin name="lo">3 1 4 1 5 9 2 6</argMin>
                   <argMax name="hi">3 1 4 1 5 9 2 9</argMax>
                   <argMin name="none"></argMin>"#;
-        diagnostics["doenet-i0049"]
+        diagnostics["doenet-w0268"]
         expect { "lo.value" = 2, "hi.value" = 6, "none.value" = 0 }
     }
 
@@ -73,7 +73,7 @@ spec! {
                   <searchSorted name="right" target="20" side="right">10 20 20 30</searchSorted>
                   <searchSorted name="past" target="99">10 20 30</searchSorted>
                   <searchSorted name="empty" target="5"></searchSorted>"#;
-        diagnostics["doenet-i0049"]
+        diagnostics["doenet-w0268"]
         expect {
             "mid.value" = 3, "left.value" = 2, "right.value" = 4,
             "past.value" = 4, "empty.value" = 0,
@@ -123,11 +123,11 @@ spec! {
         expect { "i.value" = 0, "s.value" = 0 }
     }
 
-    // An operator with no operands written is reported, as an info.
-    case "no values to look through is an info, and no position" {
+    // An operator with no operands written is reported, a warning.
+    case "no values to look through is a warning, and no position" {
         doenet r#"<argMin name="a"></argMin>
                   <searchSorted name="s" target="5"></searchSorted>"#;
-        diagnostics["doenet-i0049", "doenet-i0049"]
+        diagnostics["doenet-w0268", "doenet-w0268"]
         expect { "a.value" = 0, "s.value" = 0 }
     }
 
@@ -149,6 +149,23 @@ spec! {
         doenet r#"<searchSorted name="s" type="text" target="b">2 10</searchSorted>"#;
         diagnostics["doenet-w0164"]
         expect { "s.value" = 0 }
+    }
+
+    // DIAGNOSTICS-2.2, #4352, #4179.
+    case "items written out of order in components or a named list are warned of" {
+        doenet r#"<list name="l" type="number">30 87 75</list><list name="t" type="text">pear fig</list>
+                  <sort name="o">$l</sort><mathInput name="mi" prefill="0"><label>a</label></mathInput>
+                  <searchSorted name="a" target="4"><math>1</math><math>x</math><math>9</math></searchSorted>
+                  <searchSorted name="b" target="80">$l</searchSorted>
+                  <searchSorted name="c" type="text" target="g">$t</searchSorted>
+                  <searchSorted name="d" target="80">$o</searchSorted>
+                  <searchSorted name="e" target="4">1 $mi 5</searchSorted>
+                  <searchSorted name="f" target="80" allowUnsorted>$l</searchSorted>"#;
+        diagnostics["doenet-w0164", "doenet-w0164", "doenet-w0164"]
+        expect {
+            "a.value" = 0, "b.value" = 0, "c.value" = 0, "d.value" = 3, "e.value" = 0,
+            "f.value" = 3,
+        }
     }
 
     case "booleans compare false before true" {

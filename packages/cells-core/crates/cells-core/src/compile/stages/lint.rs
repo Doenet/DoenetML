@@ -49,6 +49,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(math_in_short_descriptions(dast, &shown));
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
+    list.extend(modules_own_names(dast, &shown));
     list.extend(ignored_max_num_attempts(dast, &shown));
     list.extend(ignored_aggregate_scores(dast, &shown));
     list.extend(misplaced_award_content(dast, &shown));
@@ -220,6 +221,60 @@ fn empty_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic>
             w
         })
         .collect()
+}
+
+/// Whether a component declared in a `<moduleAttributes>` is named
+/// `isResponse`.
+pub(crate) fn declares_is_response(d: &Dast) -> bool {
+    modules_own_names(d, &crate::fx::HashSet::default())
+        .iter()
+        .filter_map(|w| w.args.get("name"))
+        .any(|name| {
+            matches!(name, crate::diagnostics::Arg::Text(n) if n.eq_ignore_ascii_case("isResponse"))
+        })
+}
+
+/// A warning at each component a `<moduleAttributes>` declares with the
+/// name of one of `<module>`'s own attributes (`doenet-w0075`): the
+/// module's own wins, whatever writes it (decided on #3250, #4226).
+fn modules_own_names(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let elements = |n: NodeId| {
+        d.children(n)
+            .iter()
+            .copied()
+            .filter(|&c| d.kind(c) == NodeKind::Element)
+    };
+    let mut out = Vec::new();
+    for module in NodeId::below(d.len()) {
+        if d.kind(module) != NodeKind::Element || d.str(module) != "module" {
+            continue;
+        }
+        for n in elements(module)
+            .filter(|&c| d.str(c) == "moduleAttributes")
+            .flat_map(elements)
+            .filter(|n| !shown.contains(n))
+        {
+            let Some(name) = d.attr_peek(n, "name").map(|a| attr_text(d, a)) else {
+                continue;
+            };
+            let name = name.trim().to_string();
+            if !crate::components::containers::module::own_attribute(&name) {
+                continue;
+            }
+            let tag = d.str(n).to_string();
+            let mut w = Diagnostic::warning(
+                "doenet-w0075",
+                Some(n),
+                format!(
+                    "The component `<{tag} name=\"{name}\">` cannot be used as an attribute for a module because the `<module>` component type already has a \"{name}\" attribute defined."
+                ),
+            );
+            w.args.insert("component", tag.into());
+            w.args.insert("name", name.into());
+            out.push(w);
+        }
+    }
+    out
 }
 
 /// A `maxNumAttempts` the check work around it overrides, a warning at

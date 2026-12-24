@@ -784,7 +784,7 @@ impl Dast {
     }
 
     /// Takes each attribute written empty that `one_value` says takes one
-    /// value, by its element's tag and its name, out of what its element
+    /// value, by its element's tag, its name and whether it holds spaces, out of what its element
     /// writes (DIAGNOSTICS-2.8: read as not written, with a warning at it,
     /// #3250): it moves past the element's attributes, the rest keeping
     /// their order, and is listed in [`Dast::emptied`]. The attributes the
@@ -792,7 +792,7 @@ impl Dast {
     /// (`source-1:name`, the name the loaded document gave the element;
     /// `source:sequence`, NAMES-1.6) are taken out the same way, listed in
     /// [`Dast::bookkeeping`], with no warning. Run once, at load.
-    pub(crate) fn hide_empty_values(&mut self, one_value: impl Fn(&str, &str) -> bool) {
+    pub(crate) fn hide_empty_values(&mut self, one_value: impl Fn(&str, &str, bool) -> bool) {
         for n in NodeId::below(self.len()) {
             if self.kind(n) != NodeKind::Element || self.a_count[n.index()] == 0 {
                 continue;
@@ -804,7 +804,14 @@ impl Dast {
                 let a = AttrId::from_index(start + i);
                 let bookkeeping = is_bookkeeping(self.attr_name(a));
                 if !bookkeeping
-                    && !(self.attr_is_blank(a) && one_value(self.str(n), self.attr_name(a)))
+                    && !(self.attr_is_blank(a)
+                        && one_value(
+                            self.str(n),
+                            self.attr_name(a),
+                            self.attr_children(a)
+                                .iter()
+                                .any(|&k| !self.str(k).is_empty()),
+                        ))
                 {
                     i += 1;
                     continue;
