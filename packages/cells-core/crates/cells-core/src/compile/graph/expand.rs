@@ -696,6 +696,10 @@ impl<'c> Stamp<'c> {
         let count = self.g.port(t, e, count);
         let def = if follows {
             self.g.counted.push(count);
+            if gates.is_empty() {
+                let from = found.iter().map(|&f| self.template_of(f)).collect();
+                self.g.gathered.push((count, (t, e), from));
+            }
             self.reading(&counts, t)
         } else {
             Def::Const(Known::of(copies.len() as f64))

@@ -385,6 +385,7 @@ pub(crate) fn live_count(wiring: &mut ElemWiring, n: usize, counts: &[RefId]) ->
     let mut total = wiring.hidden(Source::constant(n as f64));
     for &q in counts {
         let q = wiring.hidden(Source::reference(q));
+        wiring.caps(q);
         let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![cap, q]));
         let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, over]));
         let q = wiring.hidden(Source::computed(

@@ -258,6 +258,11 @@ pub(crate) struct ElemPlan {
     pub(crate) reads_as: Option<crate::components::ComponentType>,
     /// An answer with more than one response (`doenet-e0102`).
     pub(crate) several_responses: bool,
+    /// Its ports that hold the count of a collection it reads the first
+    /// [`MAX_LIVE_ITEMS`](crate::components::operators::sort::MAX_LIVE_ITEMS)
+    /// items of: a count the DoenetML fixes past that is an error at load
+    /// (`check_choices`).
+    pub(crate) capped: Vec<Port>,
 }
 
 impl ElemPlan {
@@ -282,6 +287,7 @@ impl ElemPlan {
         keeps_children: false,
         reads_as: None,
         several_responses: false,
+        capped: Vec::new(),
     };
 
     /// How many of the element's ports are public, for an element of

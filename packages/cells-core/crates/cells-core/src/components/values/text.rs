@@ -397,6 +397,9 @@ fn live_joined(
     let booleans = kind == Some(ValueKind::Boolean);
     let empty = ctx.intern("");
     let count = wiring.hidden(Source::reference(count));
+    wiring.caps(count);
+    let cap = wiring.hidden(Source::constant(items.len() as f64));
+    let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![cap, count]));
     let one = wiring.hidden(Source::constant(1.0));
     let blank = wiring.hidden(Source::constant(empty.to_value()));
     // Entry k shows while k is within the live length, the blank past it,
@@ -432,7 +435,10 @@ fn live_joined(
         kinds: 0,
         sep,
     };
-    Source::computed(OpSpec::Sym(join), parts)
+    // Past the cap the missing value, not the text of some of them.
+    let joined = wiring.hidden(Source::computed(OpSpec::Sym(join), parts));
+    let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, over]));
+    Source::vector(VecOp::Choose { n: 1 }, vec![pick, joined])
 }
 
 /// A reference to a list of several cells a text can't be formed from
