@@ -166,6 +166,19 @@ row 178).
 
 [`MAX_LIVE_ITEMS`]: ../../crates/cells-core/src/components/operators/sort.rs
 
+## Amendment: a collect gathers a capped list's live entries (2026-12-24)
+
+A `<collect>` gathers an entry of a list by its row, and a capped list has
+a row for each place, past its live length too: a collect counted all 32
+(#3849). A build now gathers the rows below the live length, records the
+length it used (`Structure::lengths`), and is built again when the length
+differs, as a repeat's count and a case a collect gathers through (#3848)
+are. The template graph keeps every row, and the collect's count reads the
+live length, so a length that reads what is gathered from the list is a
+loop. The length, as whether a case is shown, is a root of the live walk, so
+that it has a cell where nothing shows the list. A length that is a literal is as
+before.
+
 ## Amendment: a sampler draws afresh when its count changes (2026-12-24)
 
 A sampler (`<samplePrimeNumbers>`, `<sampleRandomNumbers>`, and the

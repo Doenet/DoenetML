@@ -321,6 +321,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ),
                     ]);
                     insert_template(r.md_template(c), &mut out);
+                    insert_text_style(r, c, &mut out);
                     out
                 })
             },
@@ -351,6 +352,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ("equationTag", r.text(c, "equationTag").into()),
                     ]);
                     insert_template(r.children_template(c), &mut out);
+                    insert_text_style(r, c, &mut out);
                     out
                 })
             },
@@ -366,6 +368,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ("renderMode", "align".into()),
                     ]);
                     insert_template(r.md_template(c), &mut out);
+                    insert_text_style(r, c, &mut out);
                     out
                 })
             },

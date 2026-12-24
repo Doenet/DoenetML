@@ -72,6 +72,16 @@ impl SlotCells {
                 stack.push(self.cell_of(x.slots().slot(c, pi)));
             }
         }
+        // What decides which components a collect gathers, read once it is
+        // built (`Built::structure_settled`).
+        for g in &x.gates {
+            let active = x.components.component_type[g.case.index()].gate_prop();
+            stack.extend(active.map(|pi| self.cell_of(x.slots().slot(g.case, pi))));
+        }
+        for l in &x.lengths {
+            let live = x.components.component_type[l.list.index()].live_len();
+            stack.extend(live.map(|pi| self.cell_of(x.slots().slot(l.list, pi))));
+        }
         for c in CompIdx::below(x.components.component_type.len()) {
             let ty = x.components.component_type[c.index()];
             let np = x.slots().n_public(c);
