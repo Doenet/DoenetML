@@ -5472,12 +5472,6 @@ doenetML: |
 expect: {}
 steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "[] []" }] } }
-expectedFailures:
-    cells:
-        ref: "#3681"
-        reason: "a response field of an input in a case names nothing, an e0101 naming the path twice"
-        fails:
-            - 'after step 1 (submit): p shows'
 ```
 
 ```yaml case
