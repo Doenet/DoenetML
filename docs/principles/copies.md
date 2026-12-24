@@ -1367,8 +1367,8 @@ steps:
     - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: s, shows: "1.2;, 1.2;3.46" }] } }
 expectedFailures:
     cells:
-        ref: "#4422, #4419"
-        reason: "a tag made from a collect's entry is refused, and the point's displayDigits from a reference is ignored"
+        ref: "#4419"
+        reason: "the point's displayDigits from a reference is ignored"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
@@ -1377,10 +1377,6 @@ expectedFailures:
             - "after step 2 (setBoolean): p shows"
             - "after step 2 (setBoolean): q shows"
             - "after step 3 (setBoolean): s shows"
-            - 'after the load: unexpected error cells-not-indexable at "<math extend=\"$col[$i]\" simplify/>"'
-            - 'after step 1 (typeMath): unexpected error cells-not-indexable at "<math extend=\"$col[$i]\" simplify/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "<math extend=\"$col[$i]\" simplify/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-not-indexable at "<math extend=\"$col[$i]\" simplify/>"'
 ```
 
 ```yaml case

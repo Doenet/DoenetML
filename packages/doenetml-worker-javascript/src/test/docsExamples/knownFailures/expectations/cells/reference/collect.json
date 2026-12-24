@@ -1,12 +1,8 @@
 {
     "reference/collect.mdx#072c6f0eb2": {
-        "ref": "#3847",
-        "reason": "a repeat over a collect is refused",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported at \"<repeat for=\\\"$collectRadii\\\"",
-            "after the load: unexpected error cells-unknown-prop at \"$c.radius\""
-        ]
+        "ref": "#4782",
+        "reason": "a bare collect of circles outside a graph shows a separator per circle",
+        "fails": ["after the load: shows"]
     },
     "reference/collect.mdx#3bea1b015a": {
         "ref": "#3797",
