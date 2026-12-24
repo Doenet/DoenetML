@@ -99,6 +99,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A prefill naming a value, which the input follows until a value is
     // written to it (#3649).
     let mut follows = None;
+    // One of text and references, `$a there`: what they show, joined.
+    let mut follows_joined = None;
     let mut literal_prefill = None;
     let value: Wire = match (attrs.children.value, attrs.bindValueTo) {
         _ if element => {
@@ -123,15 +125,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 Some(ChildValue::Text { text, .. }) => text.clone(),
                 Some(ChildValue::Blank) | None => String::new(),
                 Some(_) => {
-                    return Err(Error::Unsupported(
-                        "<textInput> with a prefill other than text or one reference".into(),
-                    ));
+                    follows_joined = attrs.prefill.clone();
+                    String::new()
                 }
             };
             let id = ctx.intern(&written);
             // A literal prefill a document reads (`$ti.prefill`) is the
             // text written, as the current core reads it.
-            if follows.is_none() && crate::compile::name_read("prefill") {
+            if follows.is_none() && follows_joined.is_none() && crate::compile::name_read("prefill")
+            {
                 literal_prefill = Some(id);
             }
             Wire::given_text(given, id)
@@ -186,6 +188,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             at.prefill,
             Wire::from(Source::Leaf(Leaf::GivenText(Some(id)))),
         )]);
+    }
+    if let Some(written) = follows_joined {
+        follows = ctx.content_joined(
+            &written,
+            &mut wiring,
+            crate::components::values::text::text_of,
+        )?;
+        if follows.is_none() {
+            return Err(Error::Unsupported(
+                "<textInput> with a prefill that shows in no text".into(),
+            ));
+        }
     }
     if let Some(prefill) = follows {
         let entered = wiring.param(param::ENTERED, 0.0);

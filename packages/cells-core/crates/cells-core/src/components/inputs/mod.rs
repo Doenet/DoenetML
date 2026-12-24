@@ -175,7 +175,7 @@ pub mod boolean_input {
         /// (a `<boolean>`'s; a child wins), and checked at first when
         /// `prefill` is true.
         tags: ["booleanInput"],
-        flags: [copyable, worked],
+        flags: [copyable, worked, prefill_condition],
         reads_as: Boolean,
         roles: [ImplicitBooleanInput],
         response: Boolean(value),
@@ -232,6 +232,12 @@ pub mod boolean_input {
         // An element child (a `<description>`) binds nothing, as before.
         let element = attrs.children.element.is_some();
         let mut follows = None;
+        // A prefill written as a condition (`not $b`), read as the boolean
+        // it is and followed the same way (#3649).
+        let condition = match (&attrs.children.value, &attrs.bindValueTo, &attrs.prefill) {
+            (ChildValue::Blank, None, None) => ctx.condition_attr_nodes("prefill"),
+            _ => None,
+        };
         let value: Wire = match (&attrs.children.value, attrs.bindValueTo.as_ref()) {
             (ChildValue::Reference(p), _) if !element => Source::reference(*p).into(),
             (_, Some(p)) if element => Source::reference(*p).into(),
@@ -284,6 +290,9 @@ pub mod boolean_input {
             valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
             focused: Wire::param(param::FOCUSED, 0.0),
         });
+        if let Some(nodes) = condition {
+            follows = Some(Source::own(ctx.condition(&nodes, &mut wiring)?));
+        }
         if let Some(prefill) = follows {
             let entered = wiring.param(param::ENTERED, 0.0);
             let prefill = wiring.hidden(prefill);

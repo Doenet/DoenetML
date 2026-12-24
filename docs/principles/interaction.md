@@ -113,8 +113,6 @@ it, written to a `<boolean>`); #3552 (the cells core shows a `<boolean>` in a te
 and takes `1` and `0`, not the words); #3634 (the cells core refuses a value written
 in place as an input's content); #3633 (the JavaScript core keeps a check in a
 boolean input bound to a type mix); #3613 (the cells core: a text input bound to a number or a math);
-#3602 (the cells core: a math input's prefill can't name another input); #3649 (the cells core: a
-text input's prefill can't be a reference, and a boolean input's is a binding that writes back);
 #3648 (the JavaScript core: an entry equal to the value the input already has doesn't end the
 following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into an
 input bound to a graph's bound, makes the bound `NaN`).

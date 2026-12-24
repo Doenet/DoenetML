@@ -56,4 +56,18 @@ spec! {
         request { "ti.value" = "bye" }
         expect { "ti.text" = "bye" }
     }
+
+    // Text and references mixed are followed as one reference is, until an
+    // entry (INTERACTION-1.2, #3649).
+    case "a prefill of text and references is followed until an entry" {
+        doenet r#"<textInput name="a" prefill="hi"/><textInput name="b" prefill="$a there"/>
+                  <number name="k">3</number><textInput name="c" prefill="k is $k"/>"#;
+        expect { "b.value" = "hi there", "c.value" = "k is 3" }
+        request { "a.value" = "yo" }
+        expect { "b.value" = "yo there" }
+        request { "b.value" = "mine" }
+        expect { "a.value" = "yo", "b.value" = "mine" }
+        request { "a.value" = "zz" }
+        expect { "b.value" = "mine" }
+    }
 }
