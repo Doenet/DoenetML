@@ -168,12 +168,20 @@ struct Formula {
     /// reads one value, as the current core's exact operator gives it,
     /// where the formula's rounding (`x² - (x² - 4)`) would split it.
     numeric: bool,
+    /// A clamp's bounds, searched by its function's values held between
+    /// them, as the current core's operator gives them exactly, where the
+    /// engine's spelling of it (`(|f - lo| - |f - hi| + lo + hi)/2`)
+    /// rounds a value held at a bound away from it far out.
+    clamp: Option<(f64, f64)>,
     sign: f64,
     env: HashMap<String, Complex64>,
 }
 
 impl Formula {
     fn new(e: &Expr, var: &str, sign: f64, numeric: bool) -> Formula {
+        let clamped = numeric.then(|| clamp_of(e)).flatten();
+        let clamp = clamped.as_ref().map(|&(_, lo, hi)| (lo, hi));
+        let e = clamped.as_ref().map_or(e, |(inner, _, _)| inner);
         let e = &exact_decimals(e);
         let (d, exact) = if numeric || has_blank(e) {
             (None, None)
@@ -188,13 +196,19 @@ impl Formula {
             d,
             exact,
             numeric,
+            clamp,
             sign,
             env: HashMap::with_capacity(1),
         }
     }
 
     fn f(&mut self, x: f64) -> f64 {
-        let y = real_at(&self.f, &mut self.env, &self.var, x);
+        let mut y = real_at(&self.f, &mut self.env, &self.var, x);
+        if let Some((lo, hi)) = self.clamp
+            && !y.is_nan()
+        {
+            y = y.clamp(lo, hi);
+        }
         self.sign * if self.numeric { significant(y) } else { y }
     }
 
@@ -231,6 +245,36 @@ impl Formula {
 /// rational (`5.1` is `51/10`), as the current core's engine holds the
 /// numbers an author writes: a formula with a float in it has no exact
 /// critical points (`critical_points` declines an inexact coefficient).
+/// The function and bounds of a clamp as the engine spells one
+/// ([`Engine::clamp`]): `(|f - lo| - |f - hi| + lo + hi)/2`, `lo` below
+/// `hi`, both numbers.
+fn clamp_of(e: &Expr) -> Option<(Expr, f64, f64)> {
+    let constant = |e: &Expr| {
+        let v = real(e, &HashMap::new(), "", f64::NAN);
+        (!v.is_nan()).then_some(v)
+    };
+    let abs_minus = |e: &Expr| -> Option<(Expr, f64)> {
+        let Expr::Apply(f, xs) = e else { return None };
+        let ([Expr::Add(d)], true) = (xs.as_slice(), **f == Expr::sym("abs")) else {
+            return None;
+        };
+        let [inner, Expr::Neg(b)] = d.as_slice() else {
+            return None;
+        };
+        Some((inner.clone(), constant(b)?))
+    };
+    let Expr::Div(sum, two) = e else { return None };
+    let (Expr::Add(xs), Some(2.0)) = (&**sum, constant(two)) else {
+        return None;
+    };
+    let [a, Expr::Neg(b), lo, hi] = xs.as_slice() else {
+        return None;
+    };
+    let ((f, lo1), (g, hi1)) = (abs_minus(a)?, abs_minus(b)?);
+    let (lo, hi) = (constant(lo)?, constant(hi)?);
+    (f == g && lo1 == lo && hi1 == hi && lo <= hi).then_some((f, lo, hi))
+}
+
 /// `y` to 12 significant digits ([`Formula::numeric`]).
 fn significant(y: f64) -> f64 {
     if !y.is_finite() || y == 0.0 {
