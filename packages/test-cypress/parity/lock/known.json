@@ -33,28 +33,6 @@
             "origin": "cypress/accessibility/darkModeRendererAccessibility.cy.js:109",
             "known": []
         },
-        "lock-105c8196df": {
-            "origin": "principles/lists.md:4518",
-            "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 4019,
-                    "note": "reference $s.hide too deep"
-                },
-                {
-                    "diff": "dom:boolean",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
-        },
         "lock-10a1145285": {
             "origin": "cypress/accessibility/darkModeVisibilityRegressions.cy.js:38",
             "known": []
@@ -417,28 +395,11 @@
             "origin": "docs/reference/tally.mdx:160",
             "known": [
                 {
-                    "diff": "dom:(page)",
-                    "issue": 4019,
-                    "note": "chart size unsupported"
-                },
-                {
                     "diff": "dom:chart",
                     "issue": 2922
                 },
                 {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:number",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:text",
                     "issue": 3960
                 },
                 {

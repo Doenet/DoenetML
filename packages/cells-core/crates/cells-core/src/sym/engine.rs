@@ -576,6 +576,42 @@ impl Engine {
             .unwrap_or_else(|_| self.blank())
     }
 
+    /// The equation `vy = m vx + k`, its zero terms left out, as the
+    /// current core's best-fit line simplifies it; the blank where `m` or
+    /// `k` is not finite.
+    pub fn slope_intercept(&mut self, m: f64, k: f64, vx: &str, vy: &str) -> Handle {
+        if !(m.is_finite() && k.is_finite()) {
+            return self.blank();
+        }
+        let mut rhs = String::new();
+        for (c, v) in [(m, vx), (k, "")] {
+            if c == 0.0 {
+                continue;
+            }
+            let sign = match (c < 0.0, rhs.is_empty()) {
+                (true, _) => "-",
+                (false, true) => "",
+                (false, false) => "+",
+            };
+            let size = c.abs();
+            let term = match (v.is_empty(), size == 1.0) {
+                (false, true) => v.to_string(),
+                (false, false) => format!("{size} {v}"),
+                (true, _) => format!("{size}"),
+            };
+            rhs = if rhs.is_empty() {
+                format!("{sign}{term}")
+            } else {
+                format!("{rhs} {sign} {term}")
+            };
+        }
+        if rhs.is_empty() {
+            rhs = "0".into();
+        }
+        self.parse(&format!("{vy} = {rhs}"))
+            .unwrap_or_else(|_| self.blank())
+    }
+
     /// Store the number `v`.
     pub fn num(&mut self, v: f64) -> Handle {
         self.push(number(v))
@@ -1006,8 +1042,12 @@ impl Engine {
         desired: Handle,
         value_of: &dyn Fn(u32, bool) -> Option<f64>,
     ) -> Option<Vec<(u32, bool, Handle)>> {
-        let Expr::Add(terms) = self.exprs[template.index()].clone() else {
-            return None;
+        let (terms, product) = match self.exprs[template.index()].clone() {
+            Expr::Add(terms) => (terms, false),
+            // A product's one changeable factor takes the value over the
+            // others (`2$a` set to 5 gives `a` 5/2, ADR 0141).
+            Expr::Mul(terms) => (terms, true),
+            _ => return None,
         };
         let d = self.exprs.get(desired.index())?.clone();
         fn leaves(e: &Expr, out: &mut Vec<String>) {
@@ -1047,10 +1087,24 @@ impl Engine {
                 .filter(|&(j, _)| j != i)
                 .map(|(_, e)| me::substitute(e, &subs))
                 .collect();
-            let w = me::simplify(&Expr::Add(vec![
-                d.clone(),
-                Expr::Neg(Box::new(Expr::Add(others))),
-            ]));
+            let w = if product {
+                let rest = Expr::Mul(others);
+                // A factor of zero, or of no number, takes nothing.
+                let k = self.push(rest.clone());
+                let kv = self.evaluate(k, None);
+                if !(kv.is_finite() && kv != 0.0) {
+                    continue;
+                }
+                me::simplify(&Expr::Mul(vec![
+                    d.clone(),
+                    Expr::Pow(Box::new(rest), Box::new(Expr::Num(Number::Int(-1)))),
+                ]))
+            } else {
+                me::simplify(&Expr::Add(vec![
+                    d.clone(),
+                    Expr::Neg(Box::new(Expr::Add(others))),
+                ]))
+            };
             // A number only, unless it is the sum's one term (a unary plus,
             // `+$a` set to `y`): an expression of another shape (`x + y`
             // set to `x*3`) writes nothing (CORE-REQUESTS row 77).
@@ -1268,6 +1322,11 @@ impl Engine {
             }
             _ => h,
         }
+    }
+
+    /// The empty list: no entry, read as a list's (ACTIONS-1.4).
+    pub fn empty_list(&mut self) -> Handle {
+        self.push(Expr::Seq(me::expr::SeqKind::List, Vec::new()))
     }
 
     /// How many entries `h` holds, read as a list's (ADR 0063): a list's
@@ -2588,7 +2647,7 @@ fn cell_leaves(e: &Expr) -> Vec<(u32, bool)> {
 }
 
 /// `f(x)` for a named function of one argument.
-fn apply(f: &str, x: Expr) -> Expr {
+pub(crate) fn apply(f: &str, x: Expr) -> Expr {
     Expr::Apply(Box::new(Expr::sym(f)), vec![x])
 }
 

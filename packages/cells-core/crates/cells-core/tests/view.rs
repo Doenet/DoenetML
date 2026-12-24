@@ -5183,6 +5183,30 @@ fn a_flipped_region_between_curves_says_so() {
     assert_eq!(p["boundaryValues"], serde_json::json!([0.0, 1.0]));
 }
 
+/// A count of a capped list (ADR 0129) is its live length, not one; a
+/// typed list of an `<indexOf>` or `<searchSorted>` of a target whose
+/// count is a cell, settled as a list of positions after the lists, is
+/// the capped list of its type, and its positions past the count are
+/// blanks (lists.md, `$which`).
+#[test]
+fn a_capped_list_of_positions_counts_and_lists_its_entries() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="3"/><setup><sequence name="d" from="40" step="40" length="$n"/><cumulativeSum name="cs">$d</cumulativeSum><searchSorted name="ss" target="$d">50 100</searchSorted></setup><p name="p"><count>$cs</count> <count>$ss</count> <count>$ss 5</count> <count>$cs.numComponents</count>|<list type="number">$ss</list>|<list type="text">$ss</list>|<list>$ss</list></p><mathInput name="m" prefill="1"/><setup><sequence name="e" from="40" step="40" length="$m"/><searchSorted name="se" target="$e">50 100</searchSorted></setup><p name="q">$se|$se[2]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "3 3 4 1|1, 2, 3|1, 2, 3|1, 2, 3");
+    // A position past the live count is a blank, not where a missing
+    // target would go.
+    let q = doc.resolve_path("q").unwrap();
+    assert_eq!(doc.rendered_text(q), "1|＿");
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
 #[test]
 fn a_chart_sends_its_values_and_the_attributes_its_prefigure_drawing_reads() {
     let doc = load(
@@ -5217,4 +5241,68 @@ fn a_vectors_math_coordinate_shows_its_latex() {
         props(element(&root, &v, &doc, "v"))["latex"],
         r"\left( 1, 7 \right)"
     );
+}
+
+/// A property after an index into a sort or a shuffle of components is
+/// its `k`-th entry's, the child the run puts there, not its `k`-th
+/// child's (#4502): a math's value, text and LaTeX of one of maths,
+/// numbers and lists of them; refused where it isn't read so (`hide`).
+#[test]
+fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
+    let doc = load(
+        r#"<p><sort name="s"><number>3</number><number>1</number><mathList>4 2</mathList></sort></p><p name="p">$s[1] $s[1].latex $s[2].text $s[3].value $s[4].number</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1 1 2 3 4");
+    // No child writes a hide: each entry it shows is shown.
+    let doc = load(
+        r#"<p><sort name="s"><mathList>3 1</mathList><number>7</number></sort></p><p name="p">$s[1].hide $s[3].hidden</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "false false");
+    let doc = load(
+        r#"<p><sort name="s"><math>3</math><math hide>1</math></sort></p><p name="p">$s[2].hide</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code != "doenet-a0003")
+        .map(|d| d.code.to_string())
+        .collect();
+    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+}
+
+/// A value in a graph that a reference made, not written, says so: its
+/// PreFigure drawing orders it after what is written (#2925).
+#[test]
+fn a_reference_in_a_graph_says_it_was_made_by_one() {
+    let doc = load(
+        r#"<setup><point name="P">(3,4)</point></setup>
+<graph name="g"><point name="Q">(1,2)</point>$P<list>$P (5,6)</list></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert!(
+        props(element(&root, &v, &doc, "Q"))
+            .get("madeByReference")
+            .is_none()
+    );
+    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "g") else {
+        panic!("a graph");
+    };
+    let made: Vec<bool> = children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(
+                props(&root.elements[&e.id]).get("madeByReference") == Some(&Value::Bool(true)),
+            ),
+            FlatDastContent::Text(_) => None,
+        })
+        .collect();
+    // The reference in the graph says so; those in its list do not.
+    assert_eq!(made[..2], [false, true]);
+    assert!(made[2..].iter().all(|m| !m), "{made:?}");
 }

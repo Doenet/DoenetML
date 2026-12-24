@@ -3316,22 +3316,6 @@ expectedFailures:
             - 'after step 5 (reload): shows'
             - 'after step 5 (reload): no error at "$cc[1]"'
             - 'after step 5 (reload): unexpected error doenet-e0095 at "<math extend=\"$cc[1]\"/>"'
-    cells:
-        ref: "#4584"
-        reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message doesn't quote the reference"
-        fails:
-            - 'after the load: no error at "$cc[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after step 1 (setBoolean): no error at "$cc[1]"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after step 2 (reload): no error at "$cc[1]"'
-            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after step 3 (load): no error at "$cc[1]"'
-            - 'after step 3 (load): unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after step 4 (setBoolean): no error at "$cc[1]"'
-            - 'after step 4 (setBoolean): unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after step 5 (reload): no error at "$cc[1]"'
-            - 'after step 5 (reload): unexpected error cells-not-indexable at "$cc[1]"'
 ```
 
 ```yaml case
@@ -3379,19 +3363,6 @@ expect:
     shows: "«a» ⟦e0095⟧"
     diagnostics:
         - { level: error, marks: "$s[1]", quotes: ["$s[1]"], code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an index after a <select> one of whose options holds several is its own error, cells-unsupported, whose message doesn't quote the reference"
-        fails:
-            - 'after the load (variant 1): no error at "$s[1]"'
-            - 'after the load (variant 1): unexpected error cells-unsupported at "$s[1]"'
-            - 'after the load (variant 2): no error at "$s[1]"'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "$s[1]"'
-            - 'after the load (variant 3): no error at "$s[1]"'
-            - 'after the load (variant 3): unexpected error cells-unsupported at "$s[1]"'
-            - 'after the load (variant 4): no error at "$s[1]"'
-            - 'after the load (variant 4): unexpected error cells-unsupported at "$s[1]"'
 ```
 
 ```yaml case
@@ -4125,6 +4096,15 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 1 1" }
+expectedFailures:
+    cells:
+        ref: "#4776"
+        reason: "the case lists no info, where VALUES-1.2 makes a blank a value decides an info: the cells core gives one at each tag (doenet-i0055)"
+        fails:
+            - 'after the load: unexpected info doenet-i0055 at "<math extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
 ```
 
 ```yaml case
@@ -4886,16 +4866,6 @@ expectedFailures:
             - 'after step 2 (load): shows'
             - 'after step 2 (load): no error at "$s[1].x.nonexistent"'
             - 'after step 2 (load): unexpected warning doenet-w0104 at "$s[1].x.nonexistent"'
-    cells:
-        ref: "#3045"
-        reason: "a property the type lacks is its own error, cells-unknown-prop, whose message names the component and the property, not the reference as written"
-        fails:
-            - 'after the load: no error at "$cc.x.nonexistent"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc.x.nonexistent"'
-            - 'after step 1 (setBoolean): no error at "$cc.x.nonexistent"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$cc.x.nonexistent"'
-            - 'after step 2 (load): no error at "$s[1].x.nonexistent"'
-            - 'after step 2 (load): unexpected error cells-unknown-prop at "$s[1].x.nonexistent"'
 ```
 
 ```yaml case

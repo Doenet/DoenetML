@@ -14,9 +14,10 @@ import type {
 } from "../types";
 import type { DiagnosticRecord } from "../../diagnostics/types";
 import type { CellsAdapterTable } from "./adapters";
-import { GEOMETRY_ADAPTERS } from "./geometry";
+import { FUNCTION_TYPES, GEOMETRY_ADAPTERS } from "./geometry";
 import { FIELD_ADAPTERS } from "./fields";
 import { GRAPHICAL_TYPES } from "./jsTypes";
+import { chartToPrefigure, type CellsChartOptions } from "./charts";
 import {
     viewChildIds,
     viewElement,
@@ -26,6 +27,11 @@ import {
 
 export * from "./view";
 export * from "./adapters";
+export {
+    chartToPrefigure,
+    type CellsChartOptions,
+    type ChartPrefigureResult,
+} from "./charts";
 
 /** Every element adapter, by flat-DAST element name. */
 export const CELLS_ADAPTERS: CellsAdapterTable = {
@@ -65,8 +71,18 @@ export interface PrefigureResult {
      * graph, which draws into the graph it is in.
      */
     xml: string | null;
-    /** Its diagnostics, as the JS core's `prefigureXML` raises them. */
+    /**
+     * Its diagnostics, as the JS core's `prefigureXML` raises them: data
+     * for the oracle to compare, not for a renderer to show. A document's
+     * diagnostics come from the core.
+     */
     warnings: DiagnosticRecord[];
+    /**
+     * Whether the author wrote an `<annotations>` child, even an empty one
+     * (the JS core's `hasAuthorAnnotations`). Always true for a chart,
+     * whose annotations come from its marks.
+     */
+    hasAuthorAnnotations: boolean;
 }
 
 /** Whether `id` is inside a graph other than itself. */
@@ -121,7 +137,11 @@ export function cellsGraphToPrefigureInput(
         return null;
     }
 
-    const descendants: Descendant[] = [];
+    // The JS core draws its descendants in the order of their component
+    // indices: what is written, then what references made (numbered as
+    // they are expanded), then the curves functions adapt to (made later
+    // still), each in document order. The view sends `madeByReference`.
+    const ranked: { rank: number; descendant: Descendant }[] = [];
     const unsupported: Descendant[] = [];
     const allDescendants: Descendant[] = [];
 
@@ -159,13 +179,22 @@ export function cellsGraphToPrefigureInput(
                     unsupported.push({ componentType, componentIdx: id });
                 }
             } else if (adapted !== null) {
-                descendants.push(
-                    ...(Array.isArray(adapted) ? adapted : [adapted]),
-                );
+                const rank =
+                    (FUNCTION_TYPES.has(componentType) ? 2 : 0) +
+                    (child.data.props.madeByReference === true ? 1 : 0);
+                for (const descendant of Array.isArray(adapted)
+                    ? adapted
+                    : [adapted]) {
+                    ranked.push({ rank, descendant });
+                }
             }
         }
     };
     walk(graph);
+    // A stable sort: document order within each rank.
+    const descendants = ranked
+        .sort((a, b) => a.rank - b.rank)
+        .map((x) => x.descendant);
 
     return {
         dependencyValues: { ...graphDependencyValues(graph), allDescendants },
@@ -181,16 +210,37 @@ export function cellsGraphToPrefigureInput(
 /** Converts a core-independent input to PreFigure. */
 export function prefigureFromInput(
     input: PrefigureGraphInput,
+    hasAuthorAnnotations = false,
 ): PrefigureResult {
     const { xml, diagnostics } = createPrefigureXML(input);
-    return { xml, warnings: diagnostics };
+    return { xml, warnings: diagnostics, hasAuthorAnnotations };
 }
 
-/** Converts a `<graph>` of the cells view to PreFigure. */
-export function graphToPrefigure(view: CellsGraphView): PrefigureResult {
-    const input = cellsGraphToPrefigureInput(view);
-    if (input === null) {
-        return { xml: null, warnings: [] };
+/** Whether the author wrote an `<annotations>` child of `graph`. */
+function authorAnnotations(
+    view: CellsGraphView,
+    graph: CellsFlatDastElement,
+): boolean {
+    return viewChildIds(graph).some(
+        (id) => viewElement(view, id)?.name === "annotations",
+    );
+}
+
+/**
+ * Converts a `<graph>` or a `<chart>` of the cells view to PreFigure: the
+ * one entry a renderer calls. A chart goes to `chartToPrefigure`.
+ */
+export function graphToPrefigure(
+    view: CellsGraphView,
+    options: CellsChartOptions = {},
+): PrefigureResult {
+    const el = viewElement(view, view.graphId);
+    if (el?.name === "chart") {
+        return chartToPrefigure(view, view.graphId, options);
     }
-    return prefigureFromInput(input);
+    const input = cellsGraphToPrefigureInput(view);
+    if (input === null || el === null) {
+        return { xml: null, warnings: [], hasAuthorAnnotations: false };
+    }
+    return prefigureFromInput(input, authorAnnotations(view, el));
 }

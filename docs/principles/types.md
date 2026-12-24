@@ -1279,11 +1279,6 @@ expectedFailures:
             - 'after the load: no error at "format=\"$t\""'
             - 'after the load: no error at "splitSymbols=\"$b\""'
             - 'after the load: no error at "functionSymbols=\"$f\""'
-    cells:
-        ref: "#3482"
-        reason: "the math isn't made: its error box stands in its place"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1309,11 +1304,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "parseScientificNotation=\"$b\""'
-    cells:
-        ref: "#3482"
-        reason: "the math isn't made: its error box stands in its place"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -1687,8 +1677,8 @@ expectedFailures:
             - 'after step 1 (reload): no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
             - 'after step 1 (reload): no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
     cells:
-        ref: "#4180, #4535, #4616, #4624, #1965"
-        reason: "a blank equals a blank in an indexOf and is not put after every other value; a tally counts a blank, gives no info for an unmatched item and takes two blanks as one category; a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿; a blank target is placed, 2, with no warning at target"
+        ref: "#4535, #4616, #4624, #1965"
+        reason: "a blank equals a blank in an indexOf and is not put after every other value; a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿; a blank target is placed, 2, with no warning at target"
         fails:
             - 'after the load: s1 shows'
             - 'after the load: no warning at "target=\"x²\""'
@@ -1696,12 +1686,6 @@ expectedFailures:
             - 'after step 1 (reload): no warning at "target=\"x²\""'
             - 'after the load: i1 shows'
             - 'after the load: i2 shows'
-            - 'after the load: t1 shows'
-            - 'after the load: t2 shows'
-            - 'after the load: c1 shows'
-            - 'after the load: c2 shows'
-            - 'after the load: c3 shows'
-            - 'after the load: c4 shows'
             - 'after the load: o1 shows'
             - 'after the load: o2 shows'
             - 'after the load: o3 shows'
@@ -1724,12 +1708,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0142 at "<tally categories=\"＿ ＿\">＿</tally>"'
             - 'after step 1 (reload): i1 shows'
             - 'after step 1 (reload): i2 shows'
-            - 'after step 1 (reload): t1 shows'
-            - 'after step 1 (reload): t2 shows'
-            - 'after step 1 (reload): c1 shows'
-            - 'after step 1 (reload): c2 shows'
-            - 'after step 1 (reload): c3 shows'
-            - 'after step 1 (reload): c4 shows'
             - 'after step 1 (reload): o1 shows'
             - 'after step 1 (reload): o2 shows'
             - 'after step 1 (reload): o3 shows'

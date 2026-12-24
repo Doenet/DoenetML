@@ -629,7 +629,10 @@ pub(crate) mod slider {
             stepOk: computed(OpSpec::Lt, [(0.0), step]) { private },
             possible: computed(OpSpec::Mul, [rangeOk, stepOk]) { private },
             possiblePick: computed(OpSpec::Add, [possible, (1.0)]) { private },
-            index: computed(OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }), [possiblePick, (0.0), indexOnRange]),
+            // Its planner's: the index on the range, or, where a value read
+            // from elsewhere can make the range impossible, a Choose of 0
+            // and it.
+            index: by_planner,
             scaled: computed(OpSpec::Mul, [index, step]),
             // A request on the value inverts onto `preliminaryValue`.
             value: computed(OpSpec::Add, [scaled, from]) { interactive, rendered },
@@ -702,7 +705,39 @@ pub(crate) mod slider {
         };
         // Bound, it follows what `bindValueTo` names; else what is stored,
         // nothing until a move without an initialValue.
+        // A range and a step written as numbers, or not written, that are
+        // possible: always so, its index the index on the range, no
+        // Choose (no cell more, the live census). Read from elsewhere, or
+        // an extend's, a value can make them impossible.
+        let read =
+            |ctx: &PlanCtx<'_, '_>, name: &str, default: f64| match ctx.written_attr_text(name) {
+                None if ctx.written_attr_nodes(name).is_none() => Some(default),
+                None => None,
+                Some(_) => literal(ctx, name),
+            };
+        let extends = ["extend", "copy"]
+            .iter()
+            .any(|a| ctx.written_attr_nodes(a).is_some());
+        let always = !extends
+            && match (
+                read(ctx, "from", 0.0),
+                read(ctx, "to", 10.0),
+                read(ctx, "step", 1.0),
+            ) {
+                (Some(from), Some(to), Some(step)) => from <= to && (step > 0.0 || !step_ok),
+                _ => false,
+            };
         let mut wiring = ElemWiring::of(ctx.component_type());
+        let index = if always {
+            Wire::own(Props::PORTS.indexOnRange)
+        } else {
+            let zero = wiring.hidden(Source::constant(0.0));
+            Source::computed(
+                OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+                vec![Props::PORTS.possiblePick, zero, Props::PORTS.indexOnRange],
+            )
+            .into()
+        };
         // An entry of a list of maths is read as the number it is (#4230).
         // Bound to an expression (`bindValueTo="$n+1"`), that math, which
         // takes a write as a `<math>` does (ATTRIBUTES-1.3,
@@ -724,6 +759,7 @@ pub(crate) mod slider {
             writtenStep: given(attr::step, attrs.step, 1.0),
             preliminaryValue: preliminary,
             literalStepOk: Wire::constant(if step_ok { 1.0 } else { 0.0 }),
+            index,
         });
         Ok(wiring)
     }

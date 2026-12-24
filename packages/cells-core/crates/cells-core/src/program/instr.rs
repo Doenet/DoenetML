@@ -383,6 +383,11 @@ pub enum SymKind {
         /// two points.
         coeffs: bool,
     },
+    /// `vy = m vx + k` of a slope `m` (input 0) and an intercept `k`
+    /// (input 1) in the variables inputs 2 and 3, as the current core's
+    /// best-fit line writes its equation; blank where either is no
+    /// number. One-way.
+    SlopeIntercept,
     /// The list of the 1-based places of the bits set in input 0, a
     /// whole number (bit 0 is place 1): a `<matching>` premise's matched
     /// responses, held as a mask, as the current core's list of their
@@ -605,6 +610,14 @@ pub enum SymKind {
     Domains {
         /// How many variables.
         n: u8,
+    },
+    /// Entry `k` of each entry of the list input 0 holds (a function's
+    /// minima's, maxima's or extrema's locations, `k` 1, or values, `k`
+    /// 2, as the current core's `minimumLocations` and the rest): a list,
+    /// the empty list for none; a lone point its entry's list.
+    Column {
+        /// Which entry, from 1.
+        k: u8,
     },
     /// The tuple of its `n` inputs, each a number or a math cell: a
     /// `<math>` written as a tuple, over the cells of its entries (ADR
@@ -1552,6 +1565,7 @@ impl SymKind {
                 | SymKind::ListItem
                 | SymKind::ListAtMost { .. }
                 | SymKind::LineEquation { .. }
+                | SymKind::SlopeIntercept
                 | SymKind::NumberAsMath { .. }
                 | SymKind::MathNumber
                 | SymKind::AsWritten
@@ -1570,6 +1584,7 @@ impl SymKind {
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Domains { .. }
+                | SymKind::Column { .. }
                 | SymKind::Tuple { .. }
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
@@ -1732,6 +1747,7 @@ impl OpSpec {
             ) => 1,
             OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
             OpSpec::Sym(SymKind::AsWritten) => 3,
+            OpSpec::Sym(SymKind::SlopeIntercept) => 4,
             OpSpec::Sym(SymKind::LineEquation { coeffs }) => {
                 if *coeffs {
                     9
@@ -1802,6 +1818,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
+            OpSpec::Sym(SymKind::Column { .. }) => 1,
             OpSpec::Sym(
                 SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. } | SymKind::ListJoin { n, .. },
             ) => *n as usize,
@@ -2138,6 +2155,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::HasLatex),
             OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
+            OpSpec::Sym(SymKind::SlopeIntercept),
             OpSpec::Sym(SymKind::NumberAsMath {
                 writes: false,
                 symbolic: false,
@@ -2164,6 +2182,7 @@ mod arity {
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Domains { n: 1 }),
+            OpSpec::Sym(SymKind::Column { k: 1 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
             OpSpec::Sym(SymKind::LineCoeffs),
@@ -2419,13 +2438,15 @@ mod arity {
                     SymKind::Coordinate => 121,
                     SymKind::AsWritten => 123,
                     SymKind::BezierPoints { .. } => 125,
+                    SymKind::Column { .. } => 126,
+                    SymKind::SlopeIntercept => 127,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 154;
+    const N_TAGS: usize = 156;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

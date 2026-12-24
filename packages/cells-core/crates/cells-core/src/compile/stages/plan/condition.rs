@@ -37,6 +37,8 @@ pub(super) struct Compare {
     pub(super) match_blanks: bool,
     /// Texts match without regard to case (`caseInsensitiveMatch`).
     pub(super) case_insensitive: bool,
+    /// How many sign errors a match forgives (`numSignErrorsMatched`).
+    pub(super) sign_errors: u8,
     /// `simplifyOnCompare` is written as a literal level, not a
     /// reference: only then does a content comparison simplify
     /// ([`Compare::content_equals`]).
@@ -56,6 +58,7 @@ impl Default for Compare {
             error_in_exponents: false,
             match_blanks: false,
             case_insensitive: false,
+            sign_errors: 0,
             simplify_literal: true,
         }
     }
@@ -76,6 +79,7 @@ impl Compare {
             expand: false,
             match_blanks: self.match_blanks,
             case_insensitive: self.case_insensitive,
+            sign_errors: self.sign_errors,
         }
     }
 
@@ -125,6 +129,7 @@ impl Compare {
             || self.allowed_error > 0.0
             || self.match_blanks
             || self.case_insensitive
+            || self.sign_errors > 0
         {
             SymKind::Compare { opts: self.opts() }
         } else if self.syntactic {
@@ -867,7 +872,35 @@ impl<'a> Planning<'a> {
                 }
             }
         };
+        // The sign errors a match forgives, the nearest given: a literal
+        // count, as the allowed error is. As written (`symbolicEquality`),
+        // the current core matches nothing with one (#2818): refused.
+        let sign_errors = match els
+            .iter()
+            .find_map(|&el| self.rd.dast.attr(el, "numSignErrorsMatched"))
+        {
+            None => 0,
+            Some(a) => {
+                let text = self.rd.attr_text(a).unwrap_or_default();
+                match text.trim().parse::<u8>() {
+                    Ok(0) => 0,
+                    Ok(n) if !syntactic => n,
+                    Ok(_) => {
+                        return Err(Error::Unsupported(
+                            "numSignErrorsMatched with symbolicEquality (#2818)".into(),
+                        ));
+                    }
+                    Err(_) => {
+                        return Err(Error::Unsupported(format!(
+                            "numSignErrorsMatched=\"{}\": only a literal count is modelled",
+                            text.trim()
+                        )));
+                    }
+                }
+            }
+        };
         Ok(Compare {
+            sign_errors,
             allowed_error,
             error_is_absolute: on("allowedErrorIsAbsolute"),
             error_in_exponents: on("includeErrorInNumberExponents"),
@@ -1614,6 +1647,16 @@ impl<'t> CondParser<'t> {
         let mut compare = self.compare;
         compare.unordered |= unordered;
         if !equality {
+            // A side with a reference that is no number as it stands
+            // (`5xy-5xy+9`) is ordered by its simplified value (#3698).
+            let (a, b) = if in_engine {
+                (a, b)
+            } else {
+                (
+                    self.simplified_number(cp, wiring, &a_op, a),
+                    self.simplified_number(cp, wiring, &b_op, b),
+                )
+            };
             return Ok(match rel {
                 "<" => wiring.hidden(Source::computed(OpSpec::Lt, vec![a, b])),
                 "<=" => wiring.hidden(Source::computed(OpSpec::Le, vec![a, b])),
@@ -1786,6 +1829,29 @@ impl<'t> CondParser<'t> {
                 wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![h]))
             }
         }
+    }
+
+    /// Number `n` of operand `a`, else, where `a` holds a reference to a
+    /// math and `n` is no number, the value of `a` simplified (#3698).
+    fn simplified_number(
+        &mut self,
+        cp: &mut Planning,
+        wiring: &mut ElemWiring,
+        a: &Operand,
+        n: Port,
+    ) -> Port {
+        // Only a math can be an expression that is no number as it
+        // stands; a number, a boolean or a text reference can't.
+        let reads_math = self.toks[a.span.clone()].iter().any(|t| match t {
+            Token::Cell(p) => self.kind_of(*p).is_some_and(|k| k.kind == ValueKind::Math),
+            _ => false,
+        });
+        if !reads_math {
+            return n;
+        }
+        let h = self.symbolic(cp, wiring, a, Post::Simplify);
+        let v = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![h]));
+        wiring.hidden(Source::computed(OpSpec::NanTo, vec![n, v]))
     }
 
     /// The operand as a math cell.

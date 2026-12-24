@@ -1,3 +1,4 @@
+its variables, domain, simplify and extrema's locations and values: cells 35 · essential 0 · constant 35 · instrs 0 · components 5
 clamp: between 0 and 1 by default: cells 20 · essential 0 · constant 20 · instrs 0 · components 6
 clamp: given bounds, and bounds that follow an input: cells 21 · essential 1 · constant 16 · instrs 4 · components 7
 clamp: of math in x, not a function: cells 18 · essential 0 · constant 18 · instrs 0 · components 4

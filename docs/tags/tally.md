@@ -39,12 +39,6 @@ expect:
 name: the categories are in the order a sort puts them
 doenetML: <setup><tally name="t">x 1 x ∞</tally></setup><p>$t</p><p>$t.categories[1] $t.categories[2] $t.categories[3]</p>
 expect: { shows: "1, 1, 2 1 \\infty x" }
-expectedFailures:
-    cells:
-        ref: "#4180"
-        reason: "the categories are in another order: 1, x, \u221e"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -81,12 +75,6 @@ principle: LISTS-2.5
 name: a blank is no category and isn't counted
 doenetML: <p><tally><number>1</number><math/><number>1</number></tally></p>
 expect: { shows: "2" }
-expectedFailures:
-    cells:
-        ref: "#4180"
-        reason: "a blank is counted, as a category of its own"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -258,12 +246,6 @@ expect:
     shows: "2, 0"
     diagnostics:
         - { level: info, marks: <tally categories="1 2">1 3 1</tally> }
-expectedFailures:
-    cells:
-        ref: "#4180"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<tally categories=\"1 2\">1 3 1</tally>"'
 ```
 
 ```yaml case
