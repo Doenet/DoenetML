@@ -581,7 +581,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// joined, a text as it is. A point read raw would hand the join two
     /// cells where it takes one.
     fn joined_ref(&mut self, wiring: &mut ElemWiring, p: RefId) -> Source {
-        crate::components::values::text::text_of(self, wiring, p)
+        crate::components::values::text::shown_text_of(self, wiring, p)
     }
 
     /// The text of a value's content joined (ADR 0053), as
@@ -3407,9 +3407,7 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
         let ty = self.p.rd.referent_row(rt, re).component_type;
-        if ty.live_len().is_none() {
-            return self.child_hides(p, n);
-        }
+        ty.live_len()?;
         // Whether an entry can hide but with the list: an element among
         // its children, or in one of them (a `<group>` of one), writes its
         // `hide`. Read from the rows, as the list may be planned later.
@@ -3452,7 +3450,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The hide of each of the `n` entries of the list `p` names whole,
     /// where each is one element written in it and one of them writes its
     /// `hide` or extends what may (LISTS-1.5, #4278). None for any other.
-    fn child_hides(&mut self, p: RefId, n: usize) -> Option<Vec<RefId>> {
+    pub(crate) fn child_hides(&mut self, p: RefId, n: usize) -> Option<Vec<RefId>> {
         let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
         let row = self.p.rd.referent_row(rt, re);
         if row.component_type.entry_row().is_none() {

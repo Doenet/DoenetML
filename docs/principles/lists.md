@@ -11252,12 +11252,6 @@ steps:
           references:
               - { ref: $c1.text, value: "a, b" }
               - { ref: $c4.text, value: "1, 2 r" }
-expectedFailures:
-    cells:
-        ref: "#3015, #4278"
-        reason: "a list's text keeps an entry hidden by a hide that is a reference"
-        fails:
-            - 'after step 1 (setBoolean): $c1.text is'
 ```
 
 ```yaml case

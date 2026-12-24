@@ -74,3 +74,14 @@ fn an_entry_and_a_list_are_left_out_of_a_choice_s_text_as_their_hide_changes() {
     common::set(&mut doc, "h", "value", 0.0);
     assert_eq!(doc.rendered_text(p), "a, b|1, 2 r|1, 2");
 }
+
+/// A `<text>` of a list reads its value, which holds its hidden entries.
+#[test]
+fn a_text_of_a_list_keeps_its_hidden_entry() {
+    let doc = load(
+        r#"<list name="l"><number hide>1</number><number>2</number></list><p name="p"><text>$l</text>|<text>$l!</text></p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1, 2|1, 2!");
+}
