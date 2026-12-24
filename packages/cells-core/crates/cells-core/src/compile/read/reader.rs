@@ -98,6 +98,10 @@ pub(in crate::compile) struct Arenas {
     /// `<abs>`'s content), where a list outside brackets is a type
     /// mismatch, as in a `<math>`'s own text (LISTS-1.7).
     pub(in crate::compile) one_value_math: bool,
+    /// Whether the math text being read is a `<number>`'s content: one
+    /// value, so a list outside brackets is a type mismatch (LISTS-1.7,
+    /// #4458), as in a `<math>`; one holding only an input is built.
+    pub(in crate::compile) number_math: bool,
     /// Whether the math being planned is a copied award's `<when>`, read
     /// under the copy (ADR 0130): a plain `<math>` written in it is its
     /// content there, so its references are the copy's answer's.
