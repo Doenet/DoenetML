@@ -218,67 +218,81 @@ impl<'c> Builder<'c> {
         };
         // Whether a list in brackets is among the leaves (LISTS-2.9).
         let mut bracketed = false;
-        let tree: Tree<SlotId> = t.try_expand_leaves(&mut |plan, _| -> Result<Tree<SlotId>> {
-            let Some(&shape) = self.compiled.plans.leaf_shapes.get(&plan) else {
-                let (slot, math) = self.leaf_slot(plan, scope)?;
-                return Ok(bound(slot, math));
-            };
-            if let LeafShape::List { bracket, .. } = shape {
-                bracketed |= bracket != Bracketed::None;
-            }
-            // A list in one math cell alone in parentheses: the tuple of
-            // its entries (LISTS-2.9).
-            if shape == LeafShape::ListTuple {
-                let (slot, _) = self.leaf_slot(plan, scope)?;
-                let tuple = self.op_slot(OpSpec::Sym(SymKind::ListAsTuple), &[slot], scope);
-                self.derived.insert(tuple, ValueType::Math);
-                self.typed_slots.push((tuple, ValueType::Math));
-                return Ok(bound(tuple, true));
-            }
-            // A capped list read whole: one value of its live entries.
-            if let LeafShape::Live { width, tuple } = shape {
-                let slot = self.live_list(plan, scope, width, tuple)?;
-                return Ok(bound(slot, true));
-            }
-            let mut slots = self.math_refs(plan, scope)?;
-            slots.truncate(shape.cells_read(slots.len()));
-            // A reference that names nothing, or a list of none, is the
-            // missing value: the blank; but in brackets, what they make
-            // of no items.
-            if slots.iter().all(|&s| Some(s) == self.missing) {
-                if let Some(tree) = shape.empty() {
-                    return Ok(tree);
+        // The slots that are a list's entries, counted in the tick, for the
+        // shape around them.
+        let among: std::cell::RefCell<Vec<SlotId>> = Default::default();
+        let tree: Tree<SlotId> = t.try_expand_leaves(
+            &mut |plan, _| -> Result<Tree<SlotId>> {
+                let Some(&shape) = self.compiled.plans.leaf_shapes.get(&plan) else {
+                    let (slot, math) = self.leaf_slot(plan, scope)?;
+                    return Ok(bound(slot, math));
+                };
+                if let LeafShape::List { bracket, .. } = shape {
+                    bracketed |= bracket != Bracketed::None;
                 }
-                let missing = self.missing_slot();
-                return Ok(bound(missing, false));
-            }
-            let cells = slots
-                .into_iter()
-                .map(|s| match self.math_target(s) {
-                    Some(m) => bound(m, true),
-                    None => bound(s, false),
-                })
-                .collect();
-            Ok(match shape.tree(cells) {
-                Some(tree) => tree,
-                None => {
+                // A list in one math cell in brackets: what they make of its
+                // entries (LISTS-2.9).
+                if let LeafShape::ListCell { bracket } = shape {
+                    let (slot, _) = self.leaf_slot(plan, scope)?;
+                    let tuple =
+                        self.op_slot(OpSpec::Sym(SymKind::ListAmong { bracket }), &[slot], scope);
+                    self.derived.insert(tuple, ValueType::Math);
+                    self.typed_slots.push((tuple, ValueType::Math));
+                    if bracket == Bracketed::Entry {
+                        among.borrow_mut().push(tuple);
+                    }
+                    return Ok(bound(tuple, true));
+                }
+                // A capped list read whole: one value of its live entries.
+                if let LeafShape::Live { width, bracket } = shape {
+                    let slot = self.live_list(plan, scope, width, bracket)?;
+                    if bracket == Bracketed::Entry {
+                        among.borrow_mut().push(slot);
+                    }
+                    return Ok(bound(slot, true));
+                }
+                let mut slots = self.math_refs(plan, scope)?;
+                slots.truncate(shape.cells_read(slots.len()));
+                // A reference that names nothing, or a list of none, is the
+                // missing value: the blank; but in brackets, what they make
+                // of no items.
+                if slots.iter().all(|&s| Some(s) == self.missing) {
+                    if let Some(tree) = shape.empty() {
+                        return Ok(tree);
+                    }
                     let missing = self.missing_slot();
-                    bound(missing, false)
+                    return Ok(bound(missing, false));
                 }
-            })
-        })?;
+                let cells = slots
+                    .into_iter()
+                    .map(|s| match self.math_target(s) {
+                        Some(m) => bound(m, true),
+                        None => bound(s, false),
+                    })
+                    .collect();
+                Ok(match shape.tree(cells) {
+                    Some(tree) => tree,
+                    None => {
+                        let missing = self.missing_slot();
+                        bound(missing, false)
+                    }
+                })
+            },
+            &|slot| among.borrow().contains(slot),
+        )?;
         if !bracketed {
             return Ok(tree);
         }
         let missing = self.missing_slot();
         let used = std::cell::Cell::new(false);
-        let tree = splice_lists(tree, &|| {
+        let blank = || {
             used.set(true);
             Tree::Cell {
                 cell: missing,
                 math: false,
             }
-        });
+        };
+        let tree = splice_lists(tree, &blank, &|slot| among.borrow().contains(slot));
         if used.get() && !leaves.contains(&missing) {
             leaves.push(missing);
         }
@@ -291,7 +305,13 @@ impl<'c> Builder<'c> {
     /// `SymKind::LiveList` over its live length and its entries, `width`
     /// cells each (ADR 0041 decision 2); the missing value when it names
     /// no capped list.
-    fn live_list(&mut self, plan: RefId, scope: ScopeId, width: u8, tuple: bool) -> Result<SlotId> {
+    fn live_list(
+        &mut self,
+        plan: RefId,
+        scope: ScopeId,
+        width: u8,
+        bracket: Bracketed,
+    ) -> Result<SlotId> {
         let (target, prop) = self.resolve(plan, scope)?;
         // The type whose list it reads: the prop's, or the element's own
         // for a bare reference.
@@ -308,23 +328,19 @@ impl<'c> Builder<'c> {
         };
         // A point's coordinates (#2989), every one it can have; else a
         // list's entries.
-        let entries = match sel {
+        let (entries, live) = match sel {
             Some(sel @ PropSel::Parts { .. }) => {
-                let mut parts = Vec::with_capacity(sel.parts().len());
-                for &pi in sel.parts() {
-                    let part = RefProp::of(of, PropSel::At(PropAt::Position(usize::from(pi))));
-                    let one =
-                        self.value_targets(target.clone(), Some(part), plan, Some(1), scope)?;
-                    parts.push(one.first().copied().unwrap_or_else(|| self.missing_slot()));
-                }
-                parts
+                self.coords_of(&target, of, sel, at, plan, scope)?
             }
-            _ => self.port_targets(target.clone(), prop, plan, None, scope)?,
-        };
-        let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(at)));
-        let live = self.port_targets(target, Some(live_prop), plan, Some(1), scope)?;
-        let Some(&live) = live.first() else {
-            return Ok(self.missing_slot());
+            _ => {
+                let entries = self.port_targets(target.clone(), prop, plan, None, scope)?;
+                let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(at)));
+                let live = self.port_targets(target, Some(live_prop), plan, Some(1), scope)?;
+                let Some(&live) = live.first() else {
+                    return Ok(self.missing_slot());
+                };
+                (entries, live)
+            }
         };
         let n = entries.len() / usize::from(width.max(1));
         let mut inputs = Vec::with_capacity(1 + entries.len());
@@ -333,7 +349,7 @@ impl<'c> Builder<'c> {
         let spec = OpSpec::Sym(SymKind::LiveList {
             n: crate::limits::byte(n),
             width,
-            tuple,
+            bracket,
             kinds: 0,
         });
         let slot = self.op_slot(spec, &inputs, scope);
@@ -342,22 +358,74 @@ impl<'c> Builder<'c> {
         Ok(slot)
     }
 
+    /// Every coordinate a point or a vector of type `of` can have, those of
+    /// combined prop `sel` of what `target` names, and the count of those it
+    /// has, at table position `at` (`ComponentType::live_value`, #2989).
+    pub(super) fn coords_of(
+        &mut self,
+        target: &Resolved,
+        of: crate::components::ComponentType,
+        sel: PropSel,
+        at: usize,
+        plan: RefId,
+        scope: ScopeId,
+    ) -> Result<(Vec<SlotId>, SlotId)> {
+        let one = |b: &mut Self, pi: usize| {
+            let part = RefProp::of(of, PropSel::At(PropAt::Position(pi)));
+            let slots = b.value_targets(target.clone(), Some(part), plan, Some(1), scope)?;
+            Ok::<_, Error>(slots.first().copied().unwrap_or_else(|| b.missing_slot()))
+        };
+        let mut parts = Vec::with_capacity(sel.parts().len());
+        for &pi in sel.parts() {
+            parts.push(one(self, usize::from(pi))?);
+        }
+        let live = one(self, at)?;
+        Ok((parts, live))
+    }
+
+    /// What `prop` of `target` reads where it is the coordinates of a point
+    /// or a vector whose count follows a value: every one it can have, and
+    /// the count ([`coords_of`](Self::coords_of)). None for anything else.
+    pub(super) fn live_coords(
+        &mut self,
+        target: &Resolved,
+        prop: RefProp,
+        plan: RefId,
+        scope: ScopeId,
+    ) -> Result<Option<(Vec<SlotId>, SlotId)>> {
+        let Some(c) = self.component_named(target) else {
+            return Ok(None);
+        };
+        let ty = self.components.component_type[c.index()];
+        let Some(sel @ PropSel::Parts { .. }) = prop.sel_on(ty) else {
+            return Ok(None);
+        };
+        let Some(at) = ty.live_parts(sel, crate::aggregate::AggregateTree::plan_props(self, c))
+        else {
+            return Ok(None);
+        };
+        self.coords_of(target, ty, sel, at, plan, scope).map(Some)
+    }
+
     /// The type of the component `target` names: an iteration's, its one
     /// component's; one an index chooses, any of them (they are of one
     /// type). None for one that names no one component.
     fn type_named(&self, target: &Resolved) -> Option<crate::components::ComponentType> {
-        let c = match target {
-            Resolved::Comp(c) => *c,
+        self.component_named(target)
+            .map(|c| self.components.component_type[c.index()])
+    }
+
+    /// The component [`type_named`](Self::type_named) reads the type of.
+    fn component_named(&self, target: &Resolved) -> Option<CompIdx> {
+        match target {
+            Resolved::Comp(c) => Some(*c),
             Resolved::Iter(repeat, s) => match self.iteration_components(*repeat, *s)[..] {
-                [one] => one,
-                _ => return None,
+                [one] => Some(one),
+                _ => None,
             },
-            Resolved::Chosen { items, .. } => {
-                return items.iter().find_map(|x| self.type_named(x));
-            }
-            Resolved::Missing => return None,
-        };
-        Some(self.components.component_type[c.index()])
+            Resolved::Chosen { items, .. } => items.iter().find_map(|x| self.component_named(x)),
+            Resolved::Missing => None,
+        }
     }
 
     fn math_refs(&mut self, plan: RefId, scope: ScopeId) -> Result<Vec<SlotId>> {

@@ -24,6 +24,15 @@ pub(crate) enum Splice {
     Entries(usize),
 }
 
+/// The element a reference reads where the DoenetML fixes it
+/// ([`Planning::fixed_target`]).
+struct FixedTarget {
+    template: TemplateId,
+    elem: ElemId,
+    /// Reached by names alone, no pick or case on the way.
+    named: bool,
+}
+
 /// One entry a list's children contribute, in order: a piece of text (with
 /// the position of its piece, which gives it), math text, or a reference
 /// naming one value.
@@ -79,7 +88,9 @@ impl<'a> Planning<'a> {
     /// three), which names nothing in any state (DIAGNOSTICS-2.7).
     /// Whether it gave one.
     pub(super) fn error_past_fixed_end(&mut self, t: TemplateId, p: RefId) -> bool {
-        if self.splice_within(t, p, &mut Vec::new(), false) == Splice::Nothing {
+        if self.splice_within(t, p, &mut Vec::new(), false) == Splice::Nothing
+            || self.past_every_branch(t, p)
+        {
             return self.report_past_end(t, p);
         }
         let past = self.past_fixed_points(t, p);
@@ -154,12 +165,17 @@ impl<'a> Planning<'a> {
         }
         let k = only.index.constant_value();
         let pieces = self.parsed.record_ref(rt, x)?.list_pieces().to_vec();
-        // The component a piece is, when it writes its `hide`.
+        // The component a piece is, when it writes its `hide`: not a
+        // `<group>`, whose hide is around the entry (INHERITANCE-2.4).
         let hiding = |pl: &Self, q: RefId| -> Option<ElemId> {
             let Some(&Step::Elem(c)) = pl.ar.refs[q.index()].steps.last() else {
                 return None;
             };
-            let node = pl.rd.referent_row(rt, c).node;
+            let row = pl.rd.referent_row(rt, c);
+            if row.component_type.plays(Role::Group) {
+                return None;
+            }
+            let node = row.node;
             (node != NodeId::NONE && pl.rd.dast.attr_peek(node, "hide").is_some()).then_some(c)
         };
         if !pieces
@@ -237,8 +253,9 @@ impl<'a> Planning<'a> {
         let plan = &self.ar.refs[p.index()];
         // An element in error (a box) has no end the DoenetML fixes: its
         // error is where it is written, not past its end here.
-        if let Some(&Step::Elem(x)) = plan.steps.last()
-            && self.tables[self.rd.template_up(t, plan.hops).index()].is_box(x)
+        if self
+            .fixed_target(t, p)
+            .is_some_and(|at| self.tables[at.template.index()].is_box(at.elem))
         {
             return false;
         }
@@ -270,6 +287,94 @@ impl<'a> Planning<'a> {
         planned.or_else(|| self.rd.written_dims(rt, x))
     }
 
+    /// The element reference `p` of template `t` reads, before its prop
+    /// and entries, where the DoenetML fixes it: by names, through a module
+    /// copy's interface, a select's one option, or a conditional's one case
+    /// (LISTS-2.4, CHOICES-1.8, #4584).
+    fn fixed_target(&self, t: TemplateId, p: RefId) -> Option<FixedTarget> {
+        self.fixed_target_in(t, p, None)
+    }
+
+    /// [`Self::fixed_target`] where a choice of several branches the
+    /// reference reads through shows branch `branch`; None through any such
+    /// choice where `branch` is None.
+    fn fixed_target_in(
+        &self,
+        t: TemplateId,
+        p: RefId,
+        branch: Option<usize>,
+    ) -> Option<FixedTarget> {
+        let plan = &self.ar.refs[p.index()];
+        // Where the plan's names are looked up, or the branch a step
+        // reaches.
+        let mut template = self.rd.template_up(t, plan.hops);
+        let mut last = None;
+        let mut named = true;
+        for (i, step) in plan.steps.iter().enumerate() {
+            match step {
+                Step::Elem(x) => last = Some(*x),
+                // The one component of the branch asked for.
+                Step::Iface(cid, path)
+                    if path.is_empty() && self.rd.choice(*cid).branches.len() > 1 =>
+                {
+                    named = false;
+                    template = *self.rd.choice(*cid).branches.get(branch?)?;
+                    let mut x = self.rd.one_elem(template)?;
+                    while let Some(y) = self.rd.group_one_elem(template, x) {
+                        x = y;
+                    }
+                    last = Some(x);
+                }
+                // A name a module copy's interface carries (`$a.binary`):
+                // what it names in the copy's one branch, whose entries are
+                // fixed as a list written there is. The empty path is the
+                // one component of a conditional's one case, which may not
+                // show.
+                Step::Iface(cid, path) if self.rd.choice(*cid).branches.len() == 1 => {
+                    named &= !path.is_empty();
+                    let (bt, be) = self.rd.iface_path_target(*cid, path)?;
+                    template = bt;
+                    last = Some(be);
+                }
+                Step::Item(Collection::Picks, _) => {
+                    let row = self.rd.own_row(template, last?);
+                    let Body::Choice(cid) = row.body else {
+                        return None;
+                    };
+                    let def = self.rd.choice(cid);
+                    if def.reactive || def.num_to_select != Some(1) {
+                        return None;
+                    }
+                    // A pick of several options goes on by its interface.
+                    let b = match def.branches[..] {
+                        [b] => b,
+                        [b, ..] if matches!(plan.steps.get(i + 1), Some(Step::Iface(..))) => b,
+                        _ => return None,
+                    };
+                    named = false;
+                    template = b;
+                    last = None;
+                }
+                // In the pick of a select of one option, the step before.
+                Step::InOption(b) => {
+                    named = false;
+                    template = *b;
+                    last = None;
+                }
+                Step::Iter(_)
+                | Step::Item(..)
+                | Step::Iface(..)
+                | Step::Named(_)
+                | Step::Nothing => return None,
+            }
+        }
+        last.map(|elem| FixedTarget {
+            template,
+            elem,
+            named,
+        })
+    }
+
     fn splice_within(
         &self,
         t: TemplateId,
@@ -277,40 +382,47 @@ impl<'a> Planning<'a> {
         visiting: &mut Vec<(TemplateId, ElemId)>,
         points: bool,
     ) -> Splice {
-        let plan = &self.ar.refs[p.index()];
-        let mut last = None;
-        // The template the last element is in: where the plan's names are
-        // looked up, or the branch an interface step reaches.
-        let mut rt = self.rd.template_up(t, plan.hops);
-        for step in &plan.steps {
-            match step {
-                Step::Elem(x) => last = Some(*x),
-                // A name a module copy's interface carries (`$a.binary`):
-                // what it names in the copy's one branch, whose entries are
-                // fixed as a list written there is.
-                Step::Iface(cid, path)
-                    if !path.is_empty() && self.rd.choice(*cid).branches.len() == 1 =>
-                {
-                    let Some((bt, be)) = self.rd.iface_path_target(*cid, path) else {
-                        return Splice::Value;
-                    };
-                    rt = bt;
-                    last = Some(be);
-                }
-                // A reference that names nothing is one missing entry.
-                Step::Iter(_)
-                | Step::Item(..)
-                | Step::Iface(..)
-                | Step::Named(_)
-                | Step::InOption(_)
-                | Step::Nothing => {
-                    return Splice::Value;
-                }
-            }
+        // An answer's whole record of several responses
+        // (`$a.submittedResponses`): one entry per response (#3706).
+        if let Some((made, _)) = self.rd.record_responses(&self.ar, t, p) {
+            return Splice::Entries(made.len());
         }
-        let Some(mut x) = last else {
-            return Splice::Value;
-        };
+        // A reference that names nothing is one missing entry.
+        match self.fixed_target(t, p) {
+            Some(at) => self.splice_at(p, at, visiting, points),
+            None => Splice::Value,
+        }
+    }
+
+    /// Whether reference `p` of template `t` is past the end of what every
+    /// branch of the choice it reads through holds ([`Splice::Nothing`] in
+    /// each).
+    fn past_every_branch(&self, t: TemplateId, p: RefId) -> bool {
+        let several = self.ar.refs[p.index()].steps.iter().find_map(|s| match s {
+            Step::Iface(cid, path) if path.is_empty() => {
+                Some(self.rd.choice(*cid).branches.len()).filter(|&n| n > 1)
+            }
+            _ => None,
+        });
+        several.is_some_and(|n| {
+            (0..n).all(|b| {
+                self.fixed_target_in(t, p, Some(b)).is_some_and(|at| {
+                    self.splice_at(p, at, &mut Vec::new(), false) == Splice::Nothing
+                })
+            })
+        })
+    }
+
+    /// [`Self::splice_within`] of reference `p`, which reads `at`.
+    fn splice_at(
+        &self,
+        p: RefId,
+        at: FixedTarget,
+        visiting: &mut Vec<(TemplateId, ElemId)>,
+        points: bool,
+    ) -> Splice {
+        let plan = &self.ar.refs[p.index()];
+        let (rt, mut x) = (at.template, at.elem);
         // A wrapper of one read whole is its component (LISTS-2.4).
         if plan.prop.is_none() && plan.entries.is_empty() {
             while let Some(k) = self.rd.one_held(rt, x) {
@@ -318,11 +430,6 @@ impl<'a> Planning<'a> {
             }
         }
         let ty = self.rd.referent_row(rt, x).component_type;
-        // An answer's whole record of several responses
-        // (`$a.submittedResponses`): one entry per response (#3706).
-        if let Some((made, _)) = self.rd.record_responses(&self.ar, t, p) {
-            return Splice::Entries(made.len());
-        }
         // A choice input's `choiceTexts` (or `choiceOrder`), one per
         // choice: as many entries as the choices written in it, when
         // nothing else (a repeat, a shuffle) gives it choices (#2995).
@@ -438,6 +545,9 @@ impl<'a> Planning<'a> {
             return Splice::Value;
         };
         match &plan.entries[..] {
+            // A pick or a case read whole is one value, as it always was:
+            // a conditional may show none of its cases.
+            [] if !at.named => Splice::Value,
             [] => Splice::Entries(n),
             // `$l[k]`: one entry, or none past the end.
             [only] => match only.index.constant_value() {
@@ -638,6 +748,22 @@ impl<'a> Planning<'a> {
                         ListPiece::Text(_) | ListPiece::Math(_) => 1,
                         ListPiece::Reference(q) | ListPiece::Element(q) => {
                             match self.splice_within(t, *q, visiting, points) {
+                                // A list of points reads a collect as the
+                                // points it gathers (#3847), and a repeat
+                                // as its iterations': no count told here.
+                                Splice::Value
+                                    if points
+                                        && el.component_type.lists_points()
+                                        && self.counted_collection(t, *q) =>
+                                {
+                                    match self.rd.gathered_points(&self.ar, t, *q) {
+                                        Some(k) => k,
+                                        None => {
+                                            visiting.pop();
+                                            return None;
+                                        }
+                                    }
+                                }
                                 Splice::Value | Splice::Nothing => 1,
                                 Splice::Entries(k) => k,
                             }
@@ -1171,6 +1297,18 @@ impl<'a> Planning<'a> {
                                 && k < n
                             {
                                 rows.push((k as u32, EntryOf::StyleOf(*q)));
+                                // And its hide (INHERITANCE-2.4), but for a
+                                // component whose bare reference is its
+                                // value (REFERENCES-1.3).
+                                let shown_as_itself = self
+                                    .rd
+                                    .ref_target_type(&self.ar, t, *q)
+                                    .ok()
+                                    .flatten()
+                                    .is_some_and(|ty| !ty.bare_reference_is_value());
+                                if !capped && shown_as_itself {
+                                    rows.push((k as u32, EntryOf::HiddenWith(*q)));
+                                }
                             }
                             1
                         }
@@ -1307,15 +1445,21 @@ impl<'a> Planning<'a> {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
                         None => match self.repeat_point_refs(t, p) {
                             Some(points) => out.extend(points.into_iter().map(GivenPoint::Ref)),
-                            // A collect's points, as many as it gathers
-                            // when built: no count a list of points fixes
-                            // (#3847). Refused, not read as one point.
-                            None if self.names_collect_whole(t, p) => {
-                                return Err(Error::Unsupported(
-                                    "a collect read as points (a polygon's vertices, a list of points): name each point, as `$c[1] $c[2]`".into(),
-                                ));
+                            // A collect's points, where its source counts
+                            // them (#3847); else refused, not read as one
+                            // point.
+                            None => {
+                                let reader = self.rd.own_row(t, e).node;
+                                match self.rd.collect_points(&mut self.ar, t, p, reader) {
+                                    CollectPoints::Not => out.push(GivenPoint::Ref(p)),
+                                    CollectPoints::Each(refs) => {
+                                        out.extend(refs.into_iter().map(GivenPoint::Ref));
+                                    }
+                                    CollectPoints::Live | CollectPoints::NoPoints => {
+                                        return Err(crate::compile::read::collect_as_points());
+                                    }
+                                }
                             }
-                            None => out.push(GivenPoint::Ref(p)),
                         },
                     },
                 },
@@ -1389,20 +1533,6 @@ impl<'a> Planning<'a> {
             self.ar.warn(node, "doenet-w0203", &message);
         }
         Some(self.nothing_ref(p))
-    }
-
-    /// Whether reference `p` of template `t` names a `<collect>` whole, by
-    /// a path of names alone.
-    fn names_collect_whole(&self, t: TemplateId, p: RefId) -> bool {
-        let plan = &self.ar.refs[p.index()];
-        plan.prop.is_none()
-            && plan.entries.is_empty()
-            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-            && plan.steps.last().is_some_and(|s| {
-                let &Step::Elem(x) = s else { return false };
-                let rt = self.rd.template_up(t, plan.hops);
-                matches!(self.rd.referent_row(rt, x).body, Body::Collect { .. })
-            })
     }
 
     /// The points of the repeat reference `p` names by names alone, one
@@ -1672,6 +1802,9 @@ impl<'a> Planning<'a> {
                 }
             }
         }
+        // A list in the piece's brackets is its items there, as in a
+        // `<math>`'s (LISTS-2.9).
+        crate::compile::read::note_brackets(&mut self.ar, &toks);
         let id = self.rd.parse_tokens(&mut self.ar, &toks, MathSrc(&[]))?;
         let text = match self.piece_read_opts(t, e, frags) {
             Some(opts) => SymText::SpelledAs(spelled, Box::new(opts)),
@@ -1679,6 +1812,24 @@ impl<'a> Planning<'a> {
         };
         self.ar.sym_text.insert(id, text);
         Ok(id)
+    }
+
+    /// How element `e`, a list, reads the text of its items: as its own
+    /// attributes say, and a matrix's row or column as its matrix's do.
+    pub(super) fn read_opts_of(&self, t: TemplateId, e: ElemId) -> Option<crate::sym::ParseOpts> {
+        let row = self.rd.own_row(t, e);
+        let around = if matches!(
+            row.component_type,
+            ComponentType::MatrixRow | ComponentType::MatrixColumn
+        ) {
+            self.rd
+                .enclosing_row(t, e)
+                .filter(|(_, _, m)| m.component_type == ComponentType::Matrix)
+                .map_or(NodeId::NONE, |(_, _, m)| m.node)
+        } else {
+            NodeId::NONE
+        };
+        self.rd.list_read_opts(row.node, around)
     }
 
     /// How a math list's entry mixing text and references, `frags`, is
@@ -1698,7 +1849,7 @@ impl<'a> Planning<'a> {
             return None;
         }
         let d = self.rd.dast;
-        let mut opts = self.rd.list_read_opts(row.node).unwrap_or_default();
+        let mut opts = self.read_opts_of(t, e).unwrap_or_default();
         if row.node != NodeId::NONE
             && let Some(a) = d.attr(row.node, "referencesAreFunctionSymbols")
         {

@@ -99,6 +99,7 @@ impl Dast {
         }
         dast.check_strings().map_err(bad)?;
         dast.check_tree().map_err(bad)?;
+        dast.take_out_dollar_spaces();
         dast.hide_empty_values(crate::components::attr_takes_one_value);
         Ok(dast)
     }

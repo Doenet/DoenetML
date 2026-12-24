@@ -87,6 +87,33 @@ struct Planning<'a> {
     /// (`<cell extend="$s.cells[2][1]"/>`), each with the reference to
     /// that place's text, which its planner reads as its content.
     place_texts: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// The points and vectors with coordinates that are one reference to a
+    /// point or a vector, whose dimension they take (`followed_dimensions`).
+    follow_dims: Vec<FollowDims>,
+}
+
+/// A point or a vector whose coordinates are those of one it references
+/// whole ([`PlanCtx::follow_dims`]).
+#[derive(Clone, Copy)]
+struct FollowDims {
+    at: (TemplateId, ElemId),
+    p: RefId,
+    how: Follow,
+}
+
+/// What a point or a vector, planned with two coordinates, makes of the
+/// dimension of one it reads them from.
+#[derive(Clone, Copy)]
+pub(crate) enum Follow {
+    /// A point: it has as many, at least `last_given`, and its third unless
+    /// it writes one.
+    Point { last_given: usize, z_given: bool },
+    /// A vector that is its displacement alone: it has as many, from the
+    /// origin.
+    Displacement,
+    /// One piece of a vector beside others of two coordinates: while it has
+    /// another count, the vector has no value.
+    Piece,
 }
 
 /// Plan every element and every `$ref` child outlining found (`work`),
@@ -175,6 +202,7 @@ impl<'a> Planning<'a> {
             list_responses: Default::default(),
             host: Default::default(),
             place_texts: Default::default(),
+            follow_dims: Vec::new(),
         }
     }
 
@@ -199,7 +227,7 @@ impl<'a> Planning<'a> {
             self.refuse_stateful_extends(&to_plan);
             self.warn_style_zero();
             self.own_navigation(&to_plan);
-            self.copied_dimensions(&to_plan);
+            self.settle_dimensions(&to_plan);
         }
         let _s = crate::trace::span("refs");
         crate::trace::count("refs", ref_children.len());
@@ -295,7 +323,8 @@ impl<'a> Planning<'a> {
     /// reads the count of its parts as planned (its `xs`) reads all of
     /// them (CORE-REQUESTS row 90). A copy of a copy takes it once its
     /// referent has, so the pass runs until nothing changes.
-    fn copied_dimensions(&mut self, planned: &[(TemplateId, ElemId)]) {
+    fn copied_dimensions(&mut self, planned: &[(TemplateId, ElemId)]) -> bool {
+        let mut any = false;
         loop {
             let mut changed = false;
             for &(t, e) in planned {
@@ -315,7 +344,7 @@ impl<'a> Planning<'a> {
                 let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
                     continue;
                 };
-                if self.rd.own_row(rt, re).component_type != ty {
+                if self.rd.own_row(rt, re).component_type != ty || self.awaits_dims(rt, re) {
                     continue;
                 }
                 if let Some(&Source::Leaf(Leaf::Const(v))) =
@@ -326,9 +355,186 @@ impl<'a> Planning<'a> {
                 }
             }
             if !changed {
-                return;
+                return any;
+            }
+            any = true;
+        }
+    }
+
+    /// The dimension of each point and vector that takes another's: a bare
+    /// copy (`copied_dimensions`), and one whose coordinates are one
+    /// reference to a point or a vector (`<point>$P</point>`). That one was
+    /// planned with the two every one has: where what it reads has three,
+    /// or as many as a value gives (an entry of a list over a value),
+    /// `Follow` says what it makes of them (#2989). Each is settled once
+    /// what it reads is, so in any order; a copy of one whose dimension
+    /// follows a value has no constant, and is read as following it.
+    fn settle_dimensions(&mut self, planned: &[(TemplateId, ElemId)]) {
+        for copies_follow in [false, true] {
+            loop {
+                let mut changed = self.copied_dimensions(planned);
+                let mut i = 0;
+                while let Some(&f) = self.follow_dims.get(i) {
+                    if self.dims_settled(&f, copies_follow) {
+                        self.follow(&f);
+                        self.follow_dims.remove(i);
+                        changed = true;
+                    } else {
+                        i += 1;
+                    }
+                }
+                if !changed || self.follow_dims.is_empty() {
+                    break;
+                }
             }
         }
+        self.copied_dimensions(planned);
+    }
+
+    /// Whether element `e` of template `t` waits for the dimension of what
+    /// it reads (`settle_dimensions`).
+    fn awaits_dims(&self, t: TemplateId, e: ElemId) -> bool {
+        self.follow_dims.iter().any(|f| f.at == (t, e))
+    }
+
+    /// Whether the dimension of what `f` reads is known: nothing it waits
+    /// for itself, nor, until `copies_follow`, a copy's that may still be
+    /// its referent's constant.
+    fn dims_settled(&self, f: &FollowDims, copies_follow: bool) -> bool {
+        let Some((t, e)) = self.item_target(f.at.0, f.p) else {
+            return true;
+        };
+        let ty = self.rd.referent_row(t, e).component_type;
+        let copied = ty.prop_index("numDimensions").is_some_and(|n| {
+            matches!(
+                self.tables[t.index()]
+                    .plans
+                    .get(e.index())
+                    .and_then(|p| p.props.get(n)),
+                Some(Source::Flow(Flow::Alias(Arg::Ref(_, Sel::Port(_)))))
+            )
+        });
+        !self.awaits_dims(t, e) && (copies_follow || !copied)
+    }
+
+    /// One point or vector of
+    /// [`settle_dimensions`](Self::settle_dimensions), what it reads
+    /// settled. None, changing nothing, where that has two coordinates.
+    fn follow(&mut self, f: &FollowDims) -> Option<()> {
+        let (t, e) = f.at;
+        let (rt, re) = self.item_target(t, f.p)?;
+        let ty = self.rd.referent_row(rt, re).component_type;
+        let sel = self.ar.refs[f.p.index()]
+            .prop
+            .map_or(ty.value_sel(), |rp| rp.sel_on(ty))?;
+        let Some(crate::components::TextKind::Coords(n, ..)) = ty.text_kind() else {
+            return None;
+        };
+        let &[_, _, third] = sel.parts() else {
+            return None;
+        };
+        let names = [n, usize::from(third)].map(|pi| ty.prop_defs()[pi].name);
+        // Its count: three, or a reference to it.
+        let count = match self.tables[rt.index()]
+            .plans
+            .get(re.index())?
+            .props
+            .get(n)?
+        {
+            Source::Leaf(Leaf::Const(3.0)) => None,
+            Source::Leaf(Leaf::Const(_)) => return None,
+            _ => Some(
+                self.rd
+                    .plan_with_prop(&mut self.ar, t, f.p, names[0])
+                    .ok()?,
+            ),
+        };
+        let third = self
+            .rd
+            .plan_with_prop(&mut self.ar, t, f.p, names[1])
+            .ok()?;
+        // The value for a count of one, two or three.
+        let by_count = |of: [f64; 3]| match count {
+            None => Source::constant(of[2]),
+            Some(dims) => Source::op(
+                OpSpec::Vec(crate::program::VecOp::Choose { n: 3 }),
+                std::iter::once(Arg::Ref(dims, Sel::Whole))
+                    .chain(of.map(Arg::Const))
+                    .collect(),
+            ),
+        };
+        const BLANK: f64 = crate::program::MISSING;
+        let dims = match (count, f.how) {
+            (_, Follow::Piece) => by_count([BLANK, 2.0, BLANK]),
+            (None, _) => Source::constant(3.0),
+            (Some(dims), Follow::Point { last_given: k, .. }) if k > 0 => Source::op(
+                OpSpec::Max,
+                vec![Arg::Ref(dims, Sel::Whole), Arg::Const(k as f64)],
+            ),
+            (Some(dims), _) => Source::reference(dims),
+        };
+        let own = self.rd.own_row(t, e).component_type;
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        // Two pieces of one vector, each gating it: both must have two.
+        let at = own.prop_index("numDimensions")?;
+        let dims = match (f.how, props.get(at)?) {
+            (Follow::Piece, Source::Leaf(Leaf::Const(v))) if *v != 2.0 => return None,
+            (Follow::Piece, Source::Flow(_)) => {
+                let first = props[at].clone();
+                let ports = [first, by_count([BLANK, 1.0, BLANK])].map(|source| {
+                    props.push(source);
+                    Port::table(props.len() - 1)
+                });
+                Source::computed(OpSpec::Mul, ports.to_vec())
+            }
+            _ => dims,
+        };
+        let mut set = vec![("numDimensions", dims)];
+        match f.how {
+            Follow::Point { z_given: false, .. } => set.push(("z", Source::reference(third))),
+            Follow::Displacement => set.extend([
+                ("z", Source::reference(third)),
+                ("headZ", Source::reference(third)),
+                ("tailZ", by_count([BLANK, BLANK, 0.0])),
+                // The length of a vector of other than two coordinates is
+                // not computed yet.
+                ("magnitude", Source::constant(BLANK)),
+            ]),
+            Follow::Point { .. } | Follow::Piece => {}
+        }
+        for (name, source) in set {
+            // A box has no props.
+            *props.get_mut(own.prop_index(name)?)? = source;
+        }
+        Some(())
+    }
+
+    /// The element reference `p` names from template `t`, through the
+    /// iterations of repeats of one element each: any iteration's.
+    fn item_target(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
+        let plan = &self.ar.refs[p.index()];
+        if !plan.entries.is_empty() || plan.then.is_some() {
+            return None;
+        }
+        let mut t = self.rd.template_up(t, plan.hops);
+        let mut at = None;
+        for step in &plan.steps {
+            match (step, at) {
+                (Step::Elem(e), _) => at = Some(*e),
+                (Step::Iter(_), Some(e)) => {
+                    let Body::Repeat { template } = self.rd.referent_row(t, e).body else {
+                        return None;
+                    };
+                    at = match self.rd.template_children(template) {
+                        [Child::Elem(x)] => Some(*x),
+                        _ => None,
+                    };
+                    t = template;
+                }
+                _ => return None,
+            }
+        }
+        at.map(|e| (t, e))
     }
 
     fn own_navigation(&mut self, planned: &[(TemplateId, ElemId)]) {

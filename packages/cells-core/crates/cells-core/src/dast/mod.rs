@@ -784,7 +784,7 @@ impl Dast {
     }
 
     /// Takes each attribute written empty that `one_value` says takes one
-    /// value, by its element's tag and its name, out of what its element
+    /// value, by its element's tag, its name and whether it holds spaces, out of what its element
     /// writes (DIAGNOSTICS-2.8: read as not written, with a warning at it,
     /// #3250): it moves past the element's attributes, the rest keeping
     /// their order, and is listed in [`Dast::emptied`]. The attributes the
@@ -792,7 +792,7 @@ impl Dast {
     /// (`source-1:name`, the name the loaded document gave the element;
     /// `source:sequence`, NAMES-1.6) are taken out the same way, listed in
     /// [`Dast::bookkeeping`], with no warning. Run once, at load.
-    pub(crate) fn hide_empty_values(&mut self, one_value: impl Fn(&str, &str) -> bool) {
+    pub(crate) fn hide_empty_values(&mut self, one_value: impl Fn(&str, &str, bool) -> bool) {
         for n in NodeId::below(self.len()) {
             if self.kind(n) != NodeKind::Element || self.a_count[n.index()] == 0 {
                 continue;
@@ -804,7 +804,14 @@ impl Dast {
                 let a = AttrId::from_index(start + i);
                 let bookkeeping = is_bookkeeping(self.attr_name(a));
                 if !bookkeeping
-                    && !(self.attr_is_blank(a) && one_value(self.str(n), self.attr_name(a)))
+                    && !(self.attr_is_blank(a)
+                        && one_value(
+                            self.str(n),
+                            self.attr_name(a),
+                            self.attr_children(a)
+                                .iter()
+                                .any(|&k| !self.str(k).is_empty()),
+                        ))
                 {
                     i += 1;
                     continue;
@@ -824,6 +831,61 @@ impl Dast {
             }
             self.a_count[n.index()] = count as u32;
         }
+    }
+
+    /// Takes out the zero-width space the parser writes after a literal
+    /// dollar sign before what would read as a reference (`&dollar;$x`,
+    /// `&#36;(x)`), so that the `$` stays text: what an author wrote is the
+    /// `$` alone (`text.content`), as the current core's
+    /// `decodeXMLEntities` reads it. In an attribute the `$` and the space
+    /// may be two pieces of text. Run once, at load.
+    pub(crate) fn take_out_dollar_spaces(&mut self) {
+        const SPACE: char = '\u{200B}';
+        if !self.strings.bytes.contains(SPACE) {
+            return;
+        }
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) == NodeKind::Text && self.str(n).contains("$\u{200B}") {
+                let text = self.str(n).replace("$\u{200B}", "$");
+                self.str_[n.index()] = self.intern_late(&text);
+            }
+        }
+        for i in 1..self.children.len() {
+            let (before, n) = (self.children[i - 1], self.children[i]);
+            if self.kind(before) != NodeKind::Text || self.kind(n) != NodeKind::Text {
+                continue;
+            }
+            if self.str(before).ends_with('$')
+                && let Some(text) = self.str(n).strip_prefix(SPACE)
+                && self.are_siblings(i)
+            {
+                let text = text.to_string();
+                self.str_[n.index()] = self.intern_late(&text);
+            }
+        }
+    }
+
+    /// Whether the entries `i - 1` and `i` of `children` are in one node
+    /// list: no list starts at `i`.
+    fn are_siblings(&self, i: usize) -> bool {
+        let starts = |start: &[u32], count: &[u32]| {
+            start
+                .iter()
+                .zip(count)
+                .any(|(&s, &c)| c > 0 && s as usize == i)
+        };
+        !starts(&self.c_start, &self.c_count)
+            && !starts(&self.attr_c_start, &self.attr_c_count)
+            && !starts(&self.idx_c_start, &self.idx_c_count)
+    }
+
+    /// The id of `s` in the string table, written there if it is new: a
+    /// walk of the table, for the few strings loading changes.
+    fn intern_late(&mut self, s: &str) -> StrId {
+        (0..self.strings.len())
+            .map(StrId::from_index)
+            .find(|&id| self.strings.get(id) == s)
+            .unwrap_or_else(|| self.strings.push(s))
     }
 
     /// What few documents have, made on first write.

@@ -12,13 +12,5 @@
             "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly2\\\"",
             "after step 2 (click): renders poly1: vertices is"
         ]
-    },
-    "reference/polygon.mdx#819587e7bd": {
-        "ref": "#3013, #3847",
-        "reason": "addChildren and deleteChildren do nothing, and a collect can't be read as the polygon's vertices",
-        "fails": [
-            "after the load: $poly.numVertices is",
-            "after step 2 (click): $poly.numVertices is"
-        ]
     }
 }

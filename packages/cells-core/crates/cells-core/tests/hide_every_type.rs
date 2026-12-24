@@ -212,8 +212,8 @@ fn a_reference_into_a_select_in_setup_loads() {
             "b",
         ),
         (
-            r#"<setup><select name="s"><option><text>a</text></option><option><text>b</text></option></select></setup><p name="p">$s</p>"#,
-            "b",
+            r#"<setup><select name="s"><option><text>a</text></option><option><text>b</text></option></select></setup><p name="p">$s $s</p>"#,
+            "b b",
         ),
     ] {
         let doc = load(src).unwrap();

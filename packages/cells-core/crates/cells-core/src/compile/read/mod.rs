@@ -29,7 +29,7 @@ mod maths;
 // structure-pages group
 mod module_attrs;
 mod points;
-pub(in crate::compile) use points::PointDims;
+pub(in crate::compile) use points::{CollectPoints, PointDims, collect_as_points};
 mod reader;
 mod rebase;
 mod refs;
@@ -45,7 +45,7 @@ mod written;
 pub(in crate::compile) use super::ir::expr::spelled;
 pub(in crate::compile) use answer::{AnswerType, AwardForm, ValueKey};
 pub(in crate::compile) use flat_path::Place;
-pub(in crate::compile) use maths::{boolean_as_number, list_in_math, not_a_boolean};
+pub(in crate::compile) use maths::{boolean_as_number, list_in_math, not_a_boolean, note_brackets};
 pub(in crate::compile) use reader::{Arenas, Reader, SourceReader};
 pub(in crate::compile) use rebase::{Rebaser, enters_template};
 pub(in crate::compile) use refs::{GridLines, is_index_expr, names_whole_grid, record_read};

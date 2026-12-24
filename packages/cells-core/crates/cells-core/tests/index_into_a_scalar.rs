@@ -92,7 +92,6 @@ fn an_index_reads_into_the_one_component_a_reference_stands_for() {
     const TWO: &str = r#"<repeat name="r" for="1 2"><math>1</math><math>2</math></repeat>"#;
     const T: &str = r#"<select name="s"><option><text>a</text></option></select>"#;
     const T2: &str = r#"<select name="s"><option><text>a</text></option><option><text>b</text></option></select>"#;
-    const GB: &str = r#"<setup><group name="h"><math>(3,4)</math></group></setup><select name="s"><option><math>(1,2)</math></option><option><group extend="$h"/></option></select>"#;
     const G: &str = r#"<group name="g"><math>(1,2)</math></group>"#;
     const CC: &str = r#"<booleanInput name="b"/><conditionalContent name="c"><case condition="$b"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent>"#;
     for (setup, written) in [
@@ -101,8 +100,6 @@ fn an_index_reads_into_the_one_component_a_reference_stands_for() {
         (T, "$s[1]"),
         (T2, "$s[1]"),
         (TWO, "$r[1][2]"),
-        // Not read into yet: refused, not a silent blank.
-        (GB, "$s[2]"),
         // A `<boolean>` is not made from an entry of a math.
         (G, r#"<boolean extend="$g[1]"/>"#),
         (CC, r#"<boolean extend="$c[1]"/>"#),

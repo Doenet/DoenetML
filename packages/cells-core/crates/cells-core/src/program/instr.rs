@@ -4,7 +4,7 @@
 
 use crate::index::CellIdx;
 use crate::program::{Op, OpSpec, VecOp};
-use crate::sym::Handle;
+use crate::sym::{Bracketed, Handle};
 
 /// Samples a function curve owns: `Sample` writes this many y-values over
 /// evenly spaced x-values from the graph's `xmin` to `xmax`.
@@ -742,8 +742,10 @@ pub enum SymKind {
         n: u8,
         /// Cells per entry.
         width: u8,
-        /// A tuple of more than one entry, not a list (`($l)`).
-        tuple: bool,
+        /// Where the list sits among brackets (LISTS-2.9): what they make
+        /// of its entries, or, among others, entries for the math around
+        /// to splice in.
+        bracket: Bracketed,
         /// What each input holds, filled in when it is bound.
         kinds: u128,
     },
@@ -766,6 +768,25 @@ pub enum SymKind {
         /// Whether it runs backward: a list input's binding does; a list
         /// target's new value and a sequence's join do not.
         writes: bool,
+    },
+    /// What `brackets` make of the items of its `n` inputs
+    /// (LISTS-2.9): a list among them its items there, none for a missing
+    /// or blank one, each other input one item, a missing one blank. One
+    /// item is itself and none the blank, but in braces, a set of any
+    /// count. A `<math>` written `($l, x)` of a list and a value of its
+    /// own, or of a list whose length changes. Run backward, a value in
+    /// the same brackets, of as many items as it holds, writes each item
+    /// that changes where it stands (INTERACTION-1.3); one of another
+    /// count, or that changes an item no write reaches, writes nothing.
+    Bracketed {
+        /// How many inputs.
+        n: u8,
+        /// Which inputs are list values (bit `i` for input `i`).
+        lists: u64,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+        /// The brackets.
+        brackets: crate::sym::Brackets,
     },
     // A line's equation read in the tick (ADR 0083).
     /// The coefficients `(a, b, c)` of `a v1 + b v2 + c = 0` that the
@@ -879,10 +900,14 @@ pub enum SymKind {
     /// Input 0 a math: a set's distinct entries as a list, in order, as
     /// a `<convertSetToList>`; anything else as it is.
     SetToList,
-    /// Input 0 a math: a list of more than one entry as the tuple of its
-    /// entries, anything else as it is: a repeat's or a collect's values
-    /// alone in parentheses, `(<repeat>…</repeat>)` (LISTS-2.9). One-way.
-    ListAsTuple,
+    /// Input 0 a math in brackets (LISTS-2.9): what they make of a list's
+    /// entries (`(<repeat>…</repeat>)`, a repeat's or a collect's values),
+    /// or, among other entries, entries for the math around to splice in;
+    /// a math that is no list is one entry, a missing one none. One-way.
+    ListAmong {
+        /// Where it sits among them.
+        bracket: Bracketed,
+    },
     /// Input 0 the missing value as a list of no entries, anything else
     /// as it is: a list input's value or response where no list is (a
     /// list input not shown, ANSWERS-1.2, #3681). One-way.
@@ -1561,7 +1586,7 @@ impl SymKind {
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
             // A list joining lists writes each entry and each list its
             // items, at the count it holds (#4106).
-            SymKind::ListJoin { writes: true, .. } => u64::MAX,
+            SymKind::ListJoin { writes: true, .. } | SymKind::Bracketed { .. } => u64::MAX,
             // A capped list read whole writes its live entries, never its
             // live length (#3892).
             SymKind::LiveList { width: 1, .. } => !1,
@@ -1618,10 +1643,26 @@ impl SymKind {
                 SymKind::Tuple { .. }
                     | SymKind::ListOf { .. }
                     | SymKind::ListJoin { .. }
+                    | SymKind::Bracketed { .. }
                     | SymKind::LiveList { .. }
                     | SymKind::OdeSolution { .. }
                     | SymKind::PeriodicSet { .. }
             )
+    }
+
+    /// Whether it makes math of a number it reads, as the current core's
+    /// math holds it: of `1/2`, the fraction (ADR 0141).
+    pub(crate) fn makes_math_of_numbers(self) -> bool {
+        matches!(
+            self,
+            SymKind::Instantiate { .. }
+                | SymKind::InstantiateBlank { .. }
+                | SymKind::NumberAsMath { symbolic: true, .. }
+                | SymKind::Tuple { .. }
+                | SymKind::ListOf { .. }
+                | SymKind::ListJoin { .. }
+                | SymKind::MathText { number: false, .. }
+        )
     }
 
     /// Whether it reads text inputs: a join, an order, a text equality.
@@ -1686,6 +1727,7 @@ impl SymKind {
         | SymKind::Tuple { kinds, .. }
         | SymKind::ListOf { kinds, .. }
         | SymKind::ListJoin { kinds, .. }
+        | SymKind::Bracketed { kinds, .. }
         | SymKind::LiveList { kinds, .. }
         | SymKind::PeriodicSet { kinds }
         | SymKind::JoinWith { kinds, .. }
@@ -1723,9 +1765,10 @@ impl SymKind {
                 | SymKind::Grid
                 | SymKind::ListOfMath
                 | SymKind::ListOfProducts { .. }
-                | SymKind::ListAsTuple
+                | SymKind::ListAmong { .. }
                 | SymKind::EmptyIfMissing { text: false }
                 | SymKind::ListJoin { .. }
+                | SymKind::Bracketed { .. }
                 | SymKind::LiveList { .. }
                 | SymKind::SequenceTerm
                 | SymKind::SequenceTermsLeft { count: false, .. }
@@ -1978,7 +2021,10 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
             OpSpec::Sym(SymKind::Column { .. }) => 1,
             OpSpec::Sym(
-                SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. } | SymKind::ListJoin { n, .. },
+                SymKind::Tuple { n, .. }
+                | SymKind::ListOf { n, .. }
+                | SymKind::ListJoin { n, .. }
+                | SymKind::Bracketed { n, .. },
             ) => *n as usize,
             OpSpec::Sym(SymKind::LiveList { n, width, .. }) => 1 + *n as usize * *width as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
@@ -1992,7 +2038,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Substitute { .. } | SymKind::SubstituteText { .. }) => 3,
             OpSpec::Sym(
                 SymKind::SetToList
-                | SymKind::ListAsTuple
+                | SymKind::ListAmong { .. }
                 | SymKind::EmptyIfMissing { .. }
                 | SymKind::EntriesList
                 | SymKind::EntriesVector
@@ -2296,6 +2342,12 @@ mod arity {
                 kinds: 0,
                 writes: false,
             }),
+            OpSpec::Sym(SymKind::Bracketed {
+                n: 2,
+                lists: 0b01,
+                kinds: 0,
+                brackets: crate::sym::Brackets::Round,
+            }),
             OpSpec::Sym(SymKind::MatrixSize {
                 cols: true,
                 remembers: true,
@@ -2389,7 +2441,9 @@ mod arity {
                 opts: crate::program::text_ops::ReplaceOpts::default(),
             }),
             OpSpec::Sym(SymKind::SetToList),
-            OpSpec::Sym(SymKind::ListAsTuple),
+            OpSpec::Sym(SymKind::ListAmong {
+                bracket: Bracketed::Entry,
+            }),
             OpSpec::Sym(SymKind::EmptyIfMissing { text: false }),
             OpSpec::Sym(SymKind::EntriesList),
             OpSpec::Sym(SymKind::EntriesVector),
@@ -2433,7 +2487,7 @@ mod arity {
             OpSpec::Sym(SymKind::LiveList {
                 n: 2,
                 width: 2,
-                tuple: false,
+                bracket: Bracketed::None,
                 kinds: 0,
             }),
         ]);
@@ -2617,7 +2671,7 @@ mod arity {
                     SymKind::StyleText { .. } => 111,
                     SymKind::TextItemsNamed { .. } => 112,
                     SymKind::SheetEvaluated => 115,
-                    SymKind::ListAsTuple => 114,
+                    SymKind::ListAmong { .. } => 114,
                     SymKind::EmptyIfMissing { .. } => 137,
                     SymKind::ListOfProducts { .. } => 117,
                     SymKind::Normalize { .. } => 119,
@@ -2637,13 +2691,14 @@ mod arity {
                     SymKind::PanelLayout { .. } => 138,
                     SymKind::ParseLength => 139,
                     SymKind::PlaceMath { .. } => 136,
+                    SymKind::Bracketed { .. } => 140,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 168;
+    const N_TAGS: usize = 169;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

@@ -87,6 +87,34 @@ spec! {
         expect { "no.value" = 0, "yes.value" = 3 }
     }
 
+    // LISTS-2.12, #1965.
+    case "a target with no place in the ordering gets 0, warned of where it is written" {
+        doenet r#"<searchSorted name="n" target="x">1 3 5</searchSorted>
+                  <searchSorted name="u" target="x" allowUnsorted>5 3 1</searchSorted>
+                  <searchSorted name="m" type="math" target="i">1 2 3</searchSorted>
+                  <searchSorted name="l" target="4 x 1/2">1 3 5</searchSorted>
+                  <searchSorted name="w" target="y">1 9 x</searchSorted>"#;
+        diagnostics["cells-target-no-place", "cells-target-no-place", "cells-target-no-place", "cells-target-no-place"]
+        expect {
+            "n.value" = 0, "u.value" = 0, "m.value" = 0,
+            "l.number1" = 3, "l.number2" = 0, "l.number3" = 1, "w.value" = 4,
+        }
+    }
+
+    // LISTS-2.5, #4396.
+    case "a type written converts, and with none two types are an error" {
+        doenet r#"<argMin name="n" type="number"><number>10</number> <text>9</text></argMin>
+                  <argMin name="t" type="text"><number>10</number> <text>9</text></argMin>
+                  <indexOf name="b" target="true"><boolean>false</boolean> <boolean>true</boolean></indexOf>
+                  <searchSorted name="p" target="b">a <text>c</text></searchSorted>"#;
+        expect { "n.value" = 2, "t.value" = 1, "b.value" = 2, "p.value" = 2 }
+    }
+
+    case "items of two types are an error" {
+        doenet r#"<argMin name="n"><number>3</number> <text>1</text></argMin>"#;
+        diagnostics["doenet-e0076"]
+    }
+
     // No position, as the current core's `listoperators.test.ts` has it.
     case "no target is a warning, and no position" {
         doenet r#"<indexOf name="i">10 20 30</indexOf>

@@ -138,7 +138,9 @@ impl SourceReader<'_> {
     /// The type of the one component `children` holds, when they hold
     /// exactly one element.
     fn one_component(&self, children: &[Child], t: TemplateId) -> Option<ComponentType> {
-        let mut comps = children.iter().filter(|c| !matches!(c, Child::Text(_)));
+        let mut comps = children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
         match (comps.next(), comps.next()) {
             (Some(Child::Elem(e)), None) => self.elem_author_type(t, *e),
             _ => None,

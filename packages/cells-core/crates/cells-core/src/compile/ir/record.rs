@@ -1813,6 +1813,17 @@ impl Reader<'_> {
             }
             return Err(error);
         }
+        // Whether an input takes a list is its type, decided at load
+        // (TYPES-2.5): an error at a `list` written with a reference, and
+        // the input a plain one (#3625).
+        if matches!(decl.kind, AttrKind::LiteralFlag)
+            && crate::dast::same_attr("list", decl.name)
+            && self.attr_text(a).is_none()
+        {
+            let attr = d.attr_name(a).to_string();
+            ar.error_at(node, &Error::AttributeWrittenAsReference { attr });
+            return Ok(AttrValue::Absent);
+        }
         // A flag is a literal or exactly one reference; an expression was
         // read as a bare attribute, so always true (ATTRIBUTES-1.3).
         if matches!(decl.kind, AttrKind::Flag { .. })
@@ -1837,6 +1848,12 @@ impl Reader<'_> {
             AttrKind::Scalar => {
                 let r = self.plan_scalar(ar, t, scope, d.attr_children(a));
                 let mut v = blank_on_bad_math(ar, r)?;
+                // A coordinate keeps the exact number it is written as
+                // (`x="1/2"`, ADR 0141).
+                if matches!(decl.name, "x" | "y" | "z") && v.literal().is_some() {
+                    let toks = self.math_text(d.attr_children(a))?.toks;
+                    v = self.exact_literal(ar, v, &toks);
+                }
                 // One an evaluation gives (`y="$$f(2)"`) is computed, not
                 // given: a drag doesn't write it (CORE-REQUESTS row 50).
                 if let Some(x) = v.literal()
@@ -1910,7 +1927,14 @@ impl Reader<'_> {
                         ar.error_at(node, &Error::BadNumber { attr, text });
                         AttrValue::Absent
                     }
-                    Ok(v) if self.several_in_one(ar, t, a, &v) => AttrValue::Absent,
+                    // An action's target is refused by its planner, which
+                    // says what to write (ACTIONS-1.6).
+                    Ok(v)
+                        if !(decl.name == "target" && d.str(node) == "updateValue")
+                            && self.several_in_one(ar, t, a, &v) =>
+                    {
+                        AttrValue::Absent
+                    }
                     r => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
                 }
             }
@@ -1927,7 +1951,10 @@ impl Reader<'_> {
                 Err(e) => return Err(e),
             }),
             AttrKind::Points {
-                planar, spatial, ..
+                planar,
+                spatial,
+                live,
+                ..
             } => {
                 use crate::compile::read::PointDims;
                 let dims = match (planar, spatial) {
@@ -1935,9 +1962,11 @@ impl Reader<'_> {
                     (true, false) => PointDims::Planar,
                     (false, false) => PointDims::Any,
                 };
-                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims)?)
+                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims, live)?)
             }
-            AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
+            AttrKind::Scalars => {
+                AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a, decl.name == "xs")?)
+            }
             AttrKind::Entries => {
                 AttrValue::Entries(self.parse_attr_entries(ar, t, scope, d.attr_children(a))?)
             }

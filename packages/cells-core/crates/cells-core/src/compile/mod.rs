@@ -528,6 +528,10 @@ fn plan_and_check<T>(
             Ok(checked) => {
                 crate::trace::count("boxed", boxed_here.len());
                 errors.extend(boxed_here);
+                // A reference boxed for an error also reported at it (one
+                // past a fixed end, read again among a tag's children) is
+                // one error (DIAGNOSTICS-1.2).
+                warnings.retain(|d| d.kind != Kind::Error || !errors.contains(d));
                 errors.extend(warnings);
                 return Ok((plans, checked));
             }
@@ -650,6 +654,7 @@ impl Compiler {
         // 0031).
         let Arenas {
             refs,
+            gathered_counts,
             arena,
             sym_text,
             coord_exprs,
@@ -678,6 +683,7 @@ impl Compiler {
                 })
                 .collect(),
             refs,
+            gathered_counts,
             arena,
             sym_text,
             coord_exprs,

@@ -229,4 +229,17 @@ pub(crate) enum ParsedMath {
     Expr(ExprId),
     /// A point or a tuple: an expression per entry.
     Entries(Vec<ExprId>),
+    /// Lists and values in brackets, `($l, x)` (LISTS-2.9): the brackets,
+    /// and an expression per part, the lists as the references they are.
+    Bracketed(crate::sym::Brackets, Vec<BracketPart>),
+}
+
+/// A part of math text in brackets ([`ParsedMath::Bracketed`]).
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum BracketPart {
+    /// One value.
+    Value(ExprId),
+    /// A list, whose items are entries there: the reference to it, and
+    /// its expression.
+    List(RefId, ExprId),
 }
