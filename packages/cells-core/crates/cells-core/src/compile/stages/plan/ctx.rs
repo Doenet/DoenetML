@@ -3056,6 +3056,36 @@ impl<'a> PlanCtx<'_, 'a> {
             x = *k;
             plan.steps.push(Step::Elem(x));
         }
+        // A list whose only content is one reference to a `<sequence>` or a
+        // `<collect>` (`<list>$s</list>`): what it names, a binding that can
+        // never write (INTERACTION-1.7, #3178).
+        let row = rd.referent_row(rt, x);
+        if row.node != NodeId::NONE
+            && row.extend.is_none()
+            && is_list(row.component_type)
+            && d.attrs(row.node)
+                .all(|a| matches!(d.attr_name(a), "name" | "type"))
+        {
+            let mut one = None;
+            let only = d.children(row.node).iter().all(|&n| match d.kind(n) {
+                NodeKind::Text => d.str(n).trim().is_empty(),
+                NodeKind::Macro if one.is_none() => {
+                    one = Some(n);
+                    true
+                }
+                _ => false,
+            });
+            if only
+                && let Some(m) = one
+                && let Ok(q) = rd.plan_ref_naming(&mut self.p.ar, rt, row.name_scope, m)
+            {
+                self.p.ar.ref_mut(q).hops += plan.hops;
+                let ty = self.reference_type(q).ok().flatten();
+                if ty.is_some_and(|ty| ty == ComponentType::Sequence || ty.gathers()) {
+                    return Some(q);
+                }
+            }
+        }
         (plan.steps.len() > before).then(|| self.p.ar.push_ref(plan))
     }
 
