@@ -6612,12 +6612,6 @@ expect:
     shows: ＿ 9
     diagnostics:
         - { level: warning, marks: "$$f(1,2)", code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#4295"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "$$f(1,2)"'
 ```
 
 ```yaml case

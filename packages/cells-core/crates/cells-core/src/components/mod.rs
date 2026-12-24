@@ -2703,7 +2703,12 @@ mod tests {
         // is one list writes that list (#4106).
         // `copied_list_pieces`: a copy of a list of its own pieces has a list
         // of its own, of those pieces (#4106).
-        const PLAN_CTX_METHODS: usize = 182;
+        // `referent_num_inputs`: how many inputs a function an
+        // `<evaluate>` names takes, where its DoenetML fixes it, for the
+        // count's diagnostic (`doenet-w0249`, #4759).
+        // `attr_written_tuple`: whether an `<evaluate>`'s `input` is one
+        // tuple, one input, with references in it (#4759).
+        const PLAN_CTX_METHODS: usize = 184;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
