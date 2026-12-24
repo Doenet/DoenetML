@@ -1198,6 +1198,16 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(Source::alias(Arg::Elem(graph, port)))
     }
 
+    /// Whether the element's parent sits in a graph directly: for a
+    /// constraint named in its point (`named_in_owner`), whether its point
+    /// is in one.
+    pub(crate) fn parent_in_graph(&self) -> bool {
+        self.p
+            .rd
+            .enclosing_row(self.t, self.e)
+            .is_some_and(|(at, ae, _)| self.p.rd.in_graph(at, ae).is_some())
+    }
+
     // Planning.
 
     /// Math text in the record as a scalar: a literal, a reference or

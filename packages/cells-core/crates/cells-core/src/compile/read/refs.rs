@@ -3006,11 +3006,13 @@ impl<'a> SourceReader<'a> {
                     && (!def.reactive || def.conditions.iter().any(Option::is_none))
                     && !def.branches.is_empty()
                     && def.branches.iter().all(|&b| self.one_elem(b).is_some())
-                    // Points, whose coordinates the index reads; a pick of a
-                    // number or a math is still `$s[1]`, the pick.
+                    // A conditional's case of any type the cases join in
+                    // (#4584); points, whose coordinates the index reads,
+                    // of a select: a pick of a number or a math is still
+                    // `$s[1]`, the pick.
                     && self
                         .branches_type(&def.branches)
-                        .is_some_and(|ty| ty.plays(Role::ListPoint))
+                        .is_some_and(|ty| def.reactive || ty.plays(Role::ListPoint))
                 {
                     let b = def.branches[0];
                     let x = self.one_elem(b).expect("each branch holds one");

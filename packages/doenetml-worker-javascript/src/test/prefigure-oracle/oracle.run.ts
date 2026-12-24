@@ -16,6 +16,7 @@ import { createTestCore } from "../utils/test-core";
 import { loadCore, type DoenetCore } from "../../../../doenetml-core/src";
 import { docsFiles, examplesInFiles } from "../docsExamples/docsExamples";
 import {
+    asCellsReadsScientific,
     compareCase,
     PREFIGURE_CODES,
     summarize,
@@ -193,7 +194,18 @@ it("compares the JS core's prefigureXML with graphToPrefigure on the cells view"
             });
             continue;
         }
-        outcomes.push(compareCase(c, js, cells));
+        // The JS side again with its scientific attributes as the spec
+        // reads them, to classify that known difference (README).
+        const rewritten = asCellsReadsScientific(c.doenetML);
+        let jsAsCellsReads: { xmls: string[] } | undefined;
+        if (rewritten !== null) {
+            try {
+                jsAsCellsReads = await jsSide({ ...c, doenetML: rewritten });
+            } catch {
+                jsAsCellsReads = undefined;
+            }
+        }
+        outcomes.push(compareCase(c, js, cells, jsAsCellsReads));
     }
     const summary = summarize(outcomes);
     fs.writeFileSync(REPORT, JSON.stringify({ summary, outcomes }, null, 2));

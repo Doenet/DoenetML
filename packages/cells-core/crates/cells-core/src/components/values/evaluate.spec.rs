@@ -163,6 +163,6 @@ spec! {
                   <evaluate name="m" function="$h" input="t"/>
                   <evaluate name="g"/>
                   <text name="t">$e.formula|$n.formula|$m.formula|$g.formula</text>"#;
-        expect { "t.value" = "a + 9|y^2 + a|t^2|＿" }
+        expect { "t.value" = "a + 9|y² + a|t²|＿" }
     }
 }

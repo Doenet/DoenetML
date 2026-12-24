@@ -226,3 +226,107 @@ fn a_field_prefigure_cannot_follow_is_a_warning_at_it() {
         "{got:?}"
     );
 }
+
+/// What a chart writes that PreFigure, which draws every chart, doesn't
+/// use: a warning at each attribute, or at the chart for a pie's axis name.
+#[test]
+fn a_chart_setting_prefigure_does_not_use_is_a_warning_at_it() {
+    let at = |src: &str| -> Vec<(String, Option<String>)> {
+        coded(src)
+            .into_iter()
+            .filter(|(c, ..)| c.as_str() >= "doenet-w0153" && c.as_str() <= "doenet-w0161")
+            .map(|(c, a, _)| (c, a))
+            .collect()
+    };
+    let own = |c: &str, a: Option<&str>| (c.to_string(), a.map(str::to_string));
+    assert_eq!(
+        at(r#"<chart type="box" categories="a b" decorative>1 2 3</chart>"#),
+        [own("doenet-w0155", Some("categories"))]
+    );
+    assert_eq!(
+        at(
+            r#"<chart type="histogram" categories="a" barWidth="0.5" bins="2.5" decorative>1 2 3</chart>"#
+        ),
+        [
+            own("doenet-w0158", Some("bins")),
+            own("doenet-w0160", Some("categories")),
+            own("doenet-w0161", Some("barWidth")),
+        ]
+    );
+    assert_eq!(
+        at(r#"<chart type="histogram" bins="0 2 1" decorative>1 2 3</chart>"#),
+        [own("doenet-w0159", Some("bins"))]
+    );
+    assert!(at(r#"<chart type="histogram" bins="0 1 2" decorative>1 2 3</chart>"#).is_empty());
+    assert!(
+        at(r#"<chart type="bar" categories="a b c" barWidth="0.5" decorative>1 2 3</chart>"#)
+            .is_empty()
+    );
+}
+
+/// A chart's values written as text that PreFigure can't draw: a warning
+/// at the chart; none for values a reference gives, or numbers written as
+/// math (`pi`).
+#[test]
+fn a_chart_value_prefigure_cannot_draw_is_a_warning_at_it() {
+    let codes = |src: &str| -> Vec<String> {
+        coded(src)
+            .into_iter()
+            .map(|(c, ..)| c)
+            .filter(|c| {
+                [
+                    "doenet-w0144",
+                    "doenet-w0148",
+                    "doenet-w0149",
+                    "doenet-w0150",
+                    "doenet-w0151",
+                    "doenet-w0154",
+                    "doenet-w0156",
+                ]
+                .contains(&c.as_str())
+            })
+            .collect()
+    };
+    assert_eq!(
+        codes(r#"<chart type="bar" decorative>1 x 3</chart>"#),
+        ["doenet-w0144"]
+    );
+    assert_eq!(
+        codes(r#"<chart type="pie" decorative>1 -2 y</chart>"#),
+        ["doenet-w0149", "doenet-w0150"]
+    );
+    assert_eq!(
+        codes(r#"<chart type="pie" decorative>0 0</chart>"#),
+        ["doenet-w0151"]
+    );
+    assert_eq!(
+        codes(r#"<chart type="box" decorative>1, z, 3</chart>"#),
+        ["doenet-w0154"]
+    );
+    assert_eq!(
+        codes(r#"<chart type="histogram" decorative>1 @ 3</chart>"#),
+        ["doenet-w0156"]
+    );
+    assert_eq!(
+        codes(r#"<chart type="line" decorative>1 q</chart>"#),
+        ["doenet-w0148"]
+    );
+    assert!(codes(r#"<chart type="bar" decorative>1 pi 2/3</chart>"#).is_empty());
+    assert!(
+        codes(r#"<number name="n">-1</number><chart type="pie" decorative>1 $n</chart>"#)
+            .is_empty()
+    );
+    // A pie and a histogram draw one series.
+    let series = |t: &str| {
+        coded(&format!(
+            r#"<chart type="{t}" decorative><series>1 2</series><series>3 4</series></chart>"#
+        ))
+        .into_iter()
+        .map(|(c, ..)| c)
+        .filter(|c| c == "doenet-w0152" || c == "doenet-w0157")
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(series("pie"), ["doenet-w0152"]);
+    assert_eq!(series("histogram"), ["doenet-w0157"]);
+    assert!(series("bar").is_empty());
+}

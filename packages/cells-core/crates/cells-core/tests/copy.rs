@@ -1057,3 +1057,33 @@ fn a_collection_every_case_declares_is_shown_case_by_case() {
     // shows them as a list).
     assert_eq!(text(&doc, "p").replace(", ", ""), "33");
 }
+
+/// A prop of a name every case declares as a collection is the shown
+/// case's (`$cc.x.numItems`), and collections of item types that join at
+/// nothing are the every-branch error, naming the item types (ADR 0143,
+/// decision 2, #3840).
+#[test]
+fn a_collection_every_case_declares_is_compared_by_its_items() {
+    let mut doc = load(
+        r#"<booleanInput name="bi" prefill="true"/><conditionalContent name="cc"><case condition="$bi"><repeat name="x" for="1 2 3" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><number name="n">$cc.x.numItems</number>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(v(&doc, "n", "value"), 3.0);
+    set(&mut doc, "bi", "value", 0.0);
+    assert_eq!(v(&doc, "n", "value"), 2.0);
+    let doc = load(
+        r#"<conditionalContent name="cc"><case condition="true"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select></else></conditionalContent><p>$cc.x</p>"#,
+    )
+    .unwrap();
+    let d = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "doenet-e0094")
+        .expect("the every-branch error");
+    assert!(
+        d.message.contains("`<math>`") && d.message.contains("`<text>`"),
+        "{}",
+        d.message
+    );
+}
