@@ -109,6 +109,8 @@ pub(crate) struct NamesCapped {
     pub sequence: bool,
     /// How many entries it has, live or not, where the records tell.
     pub entries: Option<usize>,
+    /// Whether it is of a choice input that selects several.
+    pub several: bool,
 }
 
 impl<'a> PlanCtx<'_, 'a> {
@@ -3842,6 +3844,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return Some(NamesCapped {
                 sequence: true,
                 entries: seq.entries,
+                several: seq.several,
             });
         }
         if self.ref_prop_name(p).is_some() {
@@ -3851,6 +3854,7 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(NamesCapped {
             sequence: false,
             entries: None,
+            several: false,
         })
     }
 
