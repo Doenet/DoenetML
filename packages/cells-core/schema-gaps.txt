@@ -27,10 +27,7 @@
 *.doenetML                         #4057  deferred
 
 # Every public property and attribute of the shared tags: a name no tag has,
-*@addControls                      #2866
 *@angleThreshold                   #2866
-*@controlOrder                     #2866
-*@controlsPosition                 #2866
 *@displayValues                    #2866
 *@dz                               #2866
 *@extrapolateBackward              #2866

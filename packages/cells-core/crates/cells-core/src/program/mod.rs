@@ -1007,6 +1007,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = crate::sym::piecewise::cases(engine, vals[0], &vals[1..]).to_value();
         }
+        SymKind::PiecewisePieces => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = crate::sym::piecewise::pieces(engine, vals[0], &vals[1..]).to_value();
+        }
         // The blank (a NaN math cell) has nothing to take out.
         SymKind::ExtractMath { what } => {
             out[0] = match handle(v(0)) {

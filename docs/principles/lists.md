@@ -10311,13 +10311,6 @@ expect: { shows: 1 x 1 x }
 name: a repeat over a list holding a group of several has one iteration, the group
 doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><repeat name="r" for="$l" valueName="v"><p>$v</p></repeat><p>$r.numItems</p>
 expect: { shows: 1 x 1 x 1 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an error at the <repeat>: its `for` doesn't take a list holding a group"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$l\"'
 ```
 
 ```yaml case

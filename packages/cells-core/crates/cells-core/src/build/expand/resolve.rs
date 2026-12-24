@@ -421,13 +421,21 @@ impl<'c> Builder<'c> {
         // The port as the plan resolved it (ADR 0032, decision 5), or the
         // type's default when the plan names none.
         let sel = match prop {
-            Some(p) => {
-                debug_assert_eq!(
-                    p.of, component_type,
-                    "a path reaches the type it was planned to"
-                );
-                Some(p.sel)
-            }
+            // A name of one type in one case and of another, its like, in
+            // another (an `<integer>` and a `<number>`, CHOICES-1.5) is
+            // planned as one of them: on the other, the prop of that name
+            // (#4599). One it lacks is refused, never another slot.
+            Some(p) => match p.sel_on(component_type) {
+                Some(sel) => Some(sel),
+                None => {
+                    return Err(crate::error::Error::Unsupported(format!(
+                        "`.{}` of a name that is a <{}> in one case and a <{}> in another, which has no such property",
+                        p.name(),
+                        p.of.tag(),
+                        component_type.tag()
+                    )));
+                }
+            },
             // A collection read as a value is the list of its items' values
             // (`ComponentType::value_sel`).
             None => match component_type.value_sel() {
