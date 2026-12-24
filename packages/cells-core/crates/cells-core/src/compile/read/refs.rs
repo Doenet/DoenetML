@@ -2960,6 +2960,19 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(x);
                     continue;
                 }
+                // `$g[2]`: a group holding one component, a setup aside,
+                // stands for it, and the index reads into it, through
+                // groups of one (LISTS-2.4, #4584).
+                while let At::Elem(e) = at
+                    && prop.is_none()
+                    && let Some(x) = self.group_one_elem(cur_t, e)
+                    // A math written with no entries takes no index: the
+                    // group's error, at the reference (NAMES-1.3).
+                    && self.written_entries(cur_t, x) != Some(0)
+                {
+                    steps.push(Step::Elem(x));
+                    at = At::Elem(x);
+                }
                 // `$s[1][2]`: a pick whose every option holds one component,
                 // of types that join, stands for it, and the index reads
                 // into it, through the choice's interface (LISTS-2.4,
@@ -4686,6 +4699,29 @@ impl<'a> SourceReader<'a> {
             }
         }
         el.component_type
+    }
+
+    /// The one component plain group `e` of template `t` holds, a setup
+    /// (a container never drawn) aside: what an index after the group
+    /// reads into (LISTS-2.4). None for anything else, or a group of
+    /// another number of components, or one holding a reference.
+    pub(in crate::compile) fn group_one_elem(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let el = self.outlined(t).elems.get(e.index())?;
+        if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
+            return None;
+        }
+        let mut comps = el.children.iter().filter(|c| match c {
+            Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
+            Child::Elem(x) => {
+                let ty = self.outlined(t).elems[x.index()].component_type;
+                !(ty.container() && ty.renders() == crate::components::Renders::Never)
+            }
+            _ => true,
+        });
+        match (comps.next(), comps.next()) {
+            (Some(&Child::Elem(x)), None) => Some(x),
+            _ => None,
+        }
     }
 
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {

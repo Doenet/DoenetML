@@ -2441,7 +2441,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "the extend and its copy are the list of the repeat's values, but simplified (2, 4), and an entry of either takes no write, since the iteration's 2$v is not inverted: both inputs snap back"
+        reason: "a math's inverse writes a part only where the new value has its shape, so 2$v asked for 50 solves nothing (the current core gives v = 25): both inputs snap back; and the list of the repeat's values is shown simplified (2, 4)"
         fails:
             - 'after the load: shows'
             - 'after step 1 (typeMath): shows'
