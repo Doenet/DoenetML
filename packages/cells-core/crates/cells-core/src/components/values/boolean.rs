@@ -104,6 +104,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (None, ChildValue::Reference(p)) if ctx.group_of_several(p) => {
             Wire::own(ctx.condition(&children.nodes, &mut wiring)?)
         }
+        // A list is not one value, whatever its count: a type mismatch, and
+        // false (LISTS-1.7, LISTS-2.8, #4458).
+        (None, ChildValue::Reference(p)) if let Some(message) = ctx.list_as_one_value(p) => {
+            ctx.type_mix(Some(p), &message);
+            Source::constant(0.0).into()
+        }
         (None, ChildValue::Reference(p)) => match ctx.ref_kind(p) {
             // An object or notation with no value (a `<line>`), or
             // notation shown as its math (an `<m>`), is not true or false

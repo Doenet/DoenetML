@@ -177,7 +177,7 @@ impl Planning<'_> {
             };
             // A literal a write may change (`$ti.prefill`) is given: saved
             // state names its hidden port by the attribute (#3611).
-            let given = matches!(source, Source::Leaf(Leaf::Given(_) | Leaf::GivenText(_)));
+            let given = matches!(source, Source::Leaf(Leaf::Given(_, _) | Leaf::GivenText(_)));
             let props = &mut self.tables[t.index()].plans[e.index()].props;
             let port = Port::saturating(props.len());
             props.push(source);
@@ -516,6 +516,10 @@ impl Planning<'_> {
             return Ok(None);
         }
         if d.macro_has_index(m) {
+            return Ok(None);
+        }
+        // A select of several named whole has no setting of one value.
+        if self.rd.several_picks(&mut self.ar, t, scope, m).is_some() {
             return Ok(None);
         }
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;

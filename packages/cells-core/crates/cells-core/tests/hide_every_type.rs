@@ -200,3 +200,81 @@ fn a_reference_to_a_select_is_hidden_with_it() {
     common::set(&mut doc, "h1", "value", 0.0);
     assert_eq!(r(&doc), "a, c|a|c");
 }
+
+/// A reference into a select in `<setup>`, by an index or bare, loads:
+/// a select's `hide` that is a value from the start is read as that value,
+/// not by its slot, which has no cell there (#3897, a load crash).
+#[test]
+fn a_reference_into_a_select_in_setup_loads() {
+    for (src, want) in [
+        (
+            r#"<setup><select name="s" numToSelect="2"><option><text>a</text></option><option><text>b</text></option><option><text>c</text></option></select></setup><p name="p">$s[2]</p>"#,
+            "b",
+        ),
+        (
+            r#"<setup><select name="s"><option><text>a</text></option><option><text>b</text></option></select></setup><p name="p">$s $s</p>"#,
+            "b b",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert_eq!(text(&doc, "p"), want, "{src}");
+    }
+}
+
+/// Whatever is made from a whole hidden choice is hidden with it, as its
+/// `hide` changes: a select of several shown again, a tag of any type made
+/// from a pick or from a conditional, a container; one that writes
+/// `hide="false"` is shown, and an entry of the select is a part of it,
+/// shown (INHERITANCE-2.4, #3897, #3871).
+#[test]
+fn what_is_made_from_a_hidden_choice_is_hidden_with_it() {
+    for (choice, uses, shown, hidden) in [
+        (
+            r#"<select name="s" hide="$h" numToSelect="2"><option><text>a</text></option><option><text>a</text></option></select>"#,
+            r#"$s|<select extend="$s"/>|<select extend="$s" hide="false"/>|$s[1]|<text extend="$s[1]"/>"#,
+            "aa|aa|aa|a|a",
+            "||aa|a|a",
+        ),
+        (
+            r#"<select name="s" hide="$h"><option><number>3</number></option></select>"#,
+            r#"$s|<number extend="$s"/>|<number extend="$s" styleNumber="2"/>|<number copy="$s"/>|<number extend="$s" hide="false"/>"#,
+            "3|3|3|3|3",
+            "||||3",
+        ),
+        (
+            r#"<setup><select name="s" hide="$h"><option><math>x</math></option></select></setup>"#,
+            r#"$s|<math extend="$s"/>|<math extend="$s" displayDigits="2"/>|<math extend="$s" hide="false"/>"#,
+            "x|x|x|x",
+            "|||x",
+        ),
+        (
+            r#"<conditionalContent name="cc" hide="$h"><case condition="true"><math>x</math></case><else><math>y</math></else></conditionalContent>"#,
+            r#"$cc|<math extend="$cc"/>|<math copy="$cc"/>|<conditionalContent extend="$cc"/>|<conditionalContent extend="$cc" hide="false"/>"#,
+            "x|x|x|x|x",
+            "||||x",
+        ),
+        (
+            r#"<conditionalContent name="cc" hide="$h"><case condition="true">m <text>k</text></case><else>n</else></conditionalContent>"#,
+            r#"$cc|<conditionalContent extend="$cc"/>|<conditionalContent extend="$cc" hide="false"/>"#,
+            "m k|m k|m k",
+            "||m k",
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="h"><label>H</label></booleanInput>{choice}<p name="p">{uses}</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "p"), shown, "{uses}");
+        common::set(&mut doc, "h", "value", 1.0);
+        assert_eq!(text(&doc, "p"), hidden, "{uses}");
+        common::set(&mut doc, "h", "value", 0.0);
+        assert_eq!(text(&doc, "p"), shown, "{uses}");
+    }
+    // A container.
+    let doc = load(
+        r#"<select name="s" hide><option><p>a</p></option></select><section name="q"><p extend="$s"/><p extend="$s" hide="false"/></section>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "a");
+}

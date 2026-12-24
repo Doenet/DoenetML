@@ -133,19 +133,6 @@ expectedFailures:
             - "after the load (variant 3): shows"
             - 'after the load (variant 3): no error at "<select/>"'
             - 'after the load (variant 3): no error at "<select numToSelect=\"2\"/>"'
-    cells:
-        ref: "#3903"
-        reason: "the select shows nothing, with no diagnostic"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "<select/>"'
-            - 'after the load (variant 1): no error at "<select numToSelect=\"2\"/>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "<select/>"'
-            - 'after the load (variant 2): no error at "<select numToSelect=\"2\"/>"'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): no error at "<select/>"'
-            - 'after the load (variant 3): no error at "<select numToSelect=\"2\"/>"'
 ```
 
 ```yaml case
@@ -348,12 +335,14 @@ expect: { shows: "|«a»-«b»-«a»-«b»| |«c»-«d»-«c»-«d»| |«a»-«b
 expectedFailures:
     cells:
         ref: "#3840"
-        reason: "a name in every option is compared by tag: r, a <text> in one option and a <selectFromSequence> in the other, makes the select an error box"
+        reason: "a <text> extending a <selectFromSequence> (r2 in the second option) is not made yet (e0065), so r2 is an error in one option and a <text> in the other, and every reference to it is e0094"
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
             - "after the load (variant 3): shows"
-            - 'unexpected error cells-unsupported at "<select name=\"o\" numToSelect=\"2\">'
+            - 'unexpected error doenet-e0065 at "<text extend=\"$r\" name=\"r2\"/>"'
+            - 'unexpected error doenet-e0094 at "$o[1].r2"'
+            - 'unexpected error doenet-e0094 at "$o[2].r2"'
 ```
 
 ```yaml case
@@ -465,15 +454,6 @@ doenetML: |
     <p>$o[2].r</p>
     <p>|$o[2].r[2].s[1].p|</p>
 expect: { shows: "«a», «p», «q», «r», «s» «p», «q», «r», «s» |«r»|" }
-expectedFailures:
-    cells:
-        ref: "#3901, #3015"
-        reason: 'a bare reference to a repeat whose iterations draw ($o[2].r) is refused (cells-unsupported), as any is; the paths into its iterations work'
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "$o[2].r"'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "$o[2].r"'
 ```
 
 ## Options
@@ -630,15 +610,6 @@ expect:
     shows: "«a» «b» |«a» «b»|⟦e0095⟧|"
     diagnostics:
         - { level: error, marks: "$s[1]", code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#3912"
-        reason: "the text beside the math is dropped: $s and $s[1] show only the math, with no error"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "$s[1]"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "$s[1]"'
 ```
 
 ```yaml case

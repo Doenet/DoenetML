@@ -100,6 +100,20 @@ impl Clones {
     }
 }
 
+/// A property read after a choice that each branch's one component gives in
+/// its own way, or that some lack (LISTS-2.4, #4514). Each branch has an
+/// element made for it, which extends the property of the branch's
+/// component, or nothing where that component lacks it. They carry one
+/// name, a `.` before the property's, which no author can write, so a
+/// reference reads them as an interface name the branches declare.
+pub(in crate::compile) struct BranchProp {
+    /// The name the elements carry.
+    pub(in crate::compile) id: NameId,
+    /// Whether some branch's component lacks the property: a warning at
+    /// each reference that reads it.
+    pub(in crate::compile) lacked: bool,
+}
+
 /// What outlining settles that the stages after it read and never change,
 /// beside what it settles of each element in the templates.
 /// A reference in a `<when>` where it is read: its template, the scope
@@ -118,6 +132,12 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) choices: Vec<ChoiceDef>,
     /// The name table.
     pub(in crate::compile) names: NameTable,
+    /// By (choice, property), a property references read after the choice
+    /// whose branches' components are of different types (`$cc.x`, #4514).
+    pub(in crate::compile) branch_props: HashMap<(ChoiceId, Box<str>), BranchProp>,
+    /// The elements made for them, each planned as one written with
+    /// `extend` is.
+    pub(in crate::compile) branch_prop_elems: HashSet<(TemplateId, ElemId)>,
     /// Whether every answer's children are outlined, the responses it
     /// records among them: before, a reference to an answer's one
     /// response can't yet tell whether it is the answer's own.
@@ -134,6 +154,10 @@ pub(in crate::compile) struct Settled {
     /// `copy` copies, which outlining settled as a list of its own of those
     /// pieces, its `extend` dropped (#4106).
     pub(in crate::compile) copied_lists: HashMap<(TemplateId, ElemId), NodeId>,
+    /// How many each collect of points gathers, by (template, collect),
+    /// where its source alone says ([`SourceReader::gathered_count`],
+    /// #3847): counted once every element is outlined.
+    pub(in crate::compile) gathered: HashMap<(TemplateId, ElemId), usize>,
     /// The references in an answer's whens, by [`WhenRef`].
     pub(in crate::compile) when_refs: HashMap<WhenRef, RefId>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the
@@ -230,6 +254,21 @@ pub(in crate::compile) struct Settled {
     /// name after the copy that none of its clones has, its value or
     /// index, reads the iteration's.
     pub(in crate::compile) iteration_copies: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// Each repeat a copy rebuilt from one written in another repeat's
+    /// iteration (`<group extend="$r[2]"/>` holding one, #3811), by its
+    /// body template: its extend, planned from the template it is in. A
+    /// name in the body is looked for in the iterations the extend goes
+    /// through, where it is written, before what is around the copy.
+    pub(in crate::compile) bodies_from_iterations: crate::fx::HashMap<TemplateId, RefId>,
+    /// The same extends for the names in the source's attributes
+    /// (`length="$v"`), by (template, name scope of the copy, the source's
+    /// node); None where two copies there go through different iterations.
+    pub(in crate::compile) attrs_from_iterations:
+        crate::fx::HashMap<(TemplateId, ElemId, NodeId), Option<RefId>>,
+    /// Container copies of a pick of a select (`<p extend="$s"/>`), made of
+    /// clones of what the option holds, by the reference to the pick: hidden
+    /// with the select when it names the select whole (INHERITANCE-2.4).
+    pub(in crate::compile) pick_copies: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
     /// Every place that wants another place's type, resolved by the
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:
@@ -243,6 +282,10 @@ pub(in crate::compile) struct Settled {
     /// goes over when they hold several components each (CHOICES-1.5): a
     /// name after its item (`$d.P`) is checked against every one.
     pub(in crate::compile) record_sets: HashMap<TemplateId, RecordSet>,
+    /// The body templates of each `<repeat for>` whose item is chosen among
+    /// objects its `for` names (points, polygons), cell by cell: its item
+    /// has the single-cell props of its type, and not its lists.
+    pub(in crate::compile) chosen_items: crate::fx::HashSet<TemplateId>,
 }
 
 /// The items of a `<repeat for>` of several references that hold several
@@ -270,6 +313,76 @@ pub(in crate::compile) struct Record {
     pub(in crate::compile) steps: Vec<Step>,
     /// The template of that repeat's iterations.
     pub(in crate::compile) body: TemplateId,
+}
+
+impl Record {
+    /// The iteration the item stands for, read from outside its repeat:
+    /// `steps`, `hops` templates up from the reader, is the path to one
+    /// iteration of the item's repeat (`$r[2]`), and becomes the path to
+    /// the iteration the item of that one stands for. The hops of the new
+    /// path, or None when `steps` enters a template other than by an
+    /// iteration's index and the path would have to climb out of it.
+    pub(in crate::compile) fn seen_through(
+        &self,
+        steps: &mut Vec<Step>,
+        mut hops: u32,
+    ) -> Option<u32> {
+        let hops_at_reader = hops;
+        // The index at each iteration `steps` enters, the innermost first.
+        let indices: Vec<IndexPlan> = steps
+            .iter()
+            .rev()
+            .filter_map(|s| match s {
+                Step::Iter(ix) => Some(ix.clone()),
+                _ => None,
+            })
+            .collect();
+        let only_iterations = steps
+            .iter()
+            .all(|s| matches!(s, Step::Elem(_) | Step::Iter(_)));
+        let outer = |s: &Step| match s {
+            Step::Iter(ix) | Step::Item(_, ix) => ix
+                .terms
+                .iter()
+                .any(|t| matches!(t, IndexTerm::Iter(k) if *k > 0)),
+            _ => false,
+        };
+        if !only_iterations && (self.hops > 1 || self.steps.iter().any(outer)) {
+            return None;
+        }
+        for _ in 0..self.hops {
+            match steps.iter().rposition(|s| matches!(s, Step::Iter(_))) {
+                // Out of an iteration: to where its repeat is.
+                Some(k) => {
+                    steps.truncate(k);
+                    while matches!(steps.last(), Some(Step::Elem(_))) {
+                        steps.pop();
+                    }
+                }
+                None => hops += 1,
+            }
+        }
+        let depth = indices.len() as u32;
+        let seen = |ix: &IndexPlan| IndexPlan {
+            terms: ix
+                .terms
+                .iter()
+                .flat_map(|t| match *t {
+                    IndexTerm::Iter(k) => match indices.get(k as usize) {
+                        Some(ix) => ix.terms.clone(),
+                        None => vec![IndexTerm::Iter(k - depth + hops_at_reader)],
+                    },
+                    ref other => vec![other.clone()],
+                })
+                .collect(),
+        };
+        steps.extend(self.steps.iter().map(|s| match s {
+            Step::Iter(ix) => Step::Iter(seen(ix)),
+            Step::Item(c, ix) => Step::Item(*c, seen(ix)),
+            other => other.clone(),
+        }));
+        Some(hops)
+    }
 }
 
 /// A recorded cross-element read: the reader, and the reference to what it

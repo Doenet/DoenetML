@@ -477,27 +477,40 @@ fn a_path_into_an_iteration_names_a_component_inside_it() {
     assert_eq!(doc.resolve_path("r[1].nothing"), None);
 }
 
-/// `$a[2][1]`: the component at a literal place among an iteration's
-/// components, as `$a[2].b` names it by name (`repeatForSequence.test.ts`,
-/// "index into a nested repeatForSequence from outside a block").
+/// An index after an iteration holding one component reads into that
+/// component (LISTS-2.4): `$a[2][3]` is iteration 3 of the repeat iteration
+/// 2 holds, and `$a[2][1][3]` an index into the number iteration 1 of that
+/// repeat holds, an error (`indexSelectsInstances.test.ts`, "reads the old
+/// form of an index into nested repeats with the new meaning").
 #[test]
-fn an_index_after_an_iteration_names_a_component_of_it_by_place() {
+fn an_index_after_an_iteration_of_one_reads_into_its_component() {
     let doc = load(
         r#"<p><repeatForSequence from="1" to="3" valueName="i" name="a">
           <repeatForSequence from="1" to="3" valueName="j" name="b">
             <number name="c">$i + 3$j</number>
           </repeatForSequence>
         </repeatForSequence></p>
-        <number name="n1" extend="$a[2][1][3]" />
-        <number name="n3" extend="$a[2][1][3].c" />
-        <number name="n5">$a[2][1][3]</number>
-        <p name="p1">$a[2][1][3]</p>"#,
+        <number name="n1" extend="$a[2][3]" />
+        <number name="n3" extend="$a[2][3].c" />
+        <number name="n5">$a[2][3]</number>
+        <p name="p1">$a[2][3]</p>
+        <p name="p2">$a[2][1][3]</p>"#,
     )
     .unwrap();
     for name in ["n1", "n3", "n5", "p1"] {
         let c = doc.resolve_path(name).unwrap();
         assert_eq!(doc.rendered_text(c), "11", "{name}");
     }
+    let p2 = doc.resolve_path("p2").unwrap();
+    assert_eq!(doc.rendered_text(p2), "\u{ff3f}");
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("$a[2][1][3]"), "{errors:?}");
     assert_eq!(reference::check(&doc), None);
 }
 
@@ -874,4 +887,194 @@ fn a_repeat_over_a_sequence_of_maths_iterates_its_terms() {
     assert_eq!(text("c"), "0.25, 1.25");
     assert_eq!(text("d"), "[x], [x + 1]");
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+}
+
+/// What is a wrapper of one component stands for it, so an index after it
+/// is an index of the component: an iteration, the pick of a select of one
+/// option, one holding only a `$ref`, a setup aside (LISTS-2.4,
+/// CHOICES-1.8).
+#[test]
+fn an_index_after_a_wrapper_of_one_reads_into_what_it_holds() {
+    let doc = load(
+        r#"<list name="l">7 8</list>
+           <repeatForSequence name="r" length="2" valueName="i"><setup><number name="k">1</number></setup><list>$i 9</list></repeatForSequence>
+           <repeatForSequence name="q" length="2"><setup/>$l</repeatForSequence>
+           <select name="s"><option><setup/><list>3 4</list></option></select>
+           <select name="t"><option>$l</option></select>
+           <p name="p">$r[2][1] $r[2][2] $q[1][2] $s[2] $t[2]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "2 9 8 4 8");
+}
+
+/// An index past the iterations or the picks the DoenetML fixes, or past a
+/// list's end or below 1, is one error at the reference, which stands for
+/// the missing value: the list it is written in keeps its other entries, a
+/// repeat made from it is that error's box alone (DIAGNOSTICS-2.7).
+#[test]
+fn an_index_past_a_fixed_end_is_one_error_and_a_blank() {
+    let doc = load(
+        r#"<repeatForSequence name="r" length="2"><number name="x">4</number></repeatForSequence>
+           <select name="s" numToSelect="2"><option><repeat name="w" for="a b"><text>c</text></repeat></option><option><repeat name="w" for="a b"><text>d</text></repeat></option></select>
+           <list name="l">1 2</list>
+           <list name="a" type="number">0 $r[3].x 9</list>
+           <list name="b" type="number">0 $l[0] 9</list>
+           <repeat extend="$s[3].w"/>
+           <p name="p">$a.numItems $a[3] $b[3]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "3 9 9");
+    let mut said: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| (d.code, d.message.contains("makes 2")))
+        .collect();
+    said.sort_unstable();
+    assert_eq!(
+        said,
+        [
+            ("cells-bad-index", false),
+            ("cells-no-entry", true),
+            ("cells-no-entry", true)
+        ],
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// A symbol among a polygon's vertices is one of them: an index of a later
+/// vertex is not past the end.
+#[test]
+fn a_vertex_after_a_symbol_is_not_past_the_end() {
+    let doc = load(
+        r#"<graph shortDescription="g"><polygon name="pg" vertices="(1,2) A (5,6)"/></graph><p name="p"><math>$pg.vertices[3][1]</math></p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "5");
+}
+
+/// A `hide` not given is false, so a number that counts it is 0, not the
+/// missing value (NAMES-1.7: `$n.hide` is what is written on `n`).
+#[test]
+fn a_hide_not_given_counts_as_0() {
+    let doc = load(
+        r#"<number name="n">1</number><text name="m" hide>a</text>
+           <p name="p"><number convertBoolean>$n.hide</number> <number convertBoolean>$n.hide+1</number> <number convertBoolean>$m.hide</number> $n.hide</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "0 1 1 false");
+}
+
+/// A value tag holding only an input is that error's box, marked at the
+/// input, with no blank beside it (REFERENCES-1.11).
+#[test]
+fn a_value_tag_holding_only_an_input_is_one_box() {
+    let doc = load(r#"<p name="p">[<math><mathInput/></math>]</p>"#).unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "[]");
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(errors, ["doenet-e0100"]);
+}
+
+/// What `name` shows, and the codes of the core's own diagnostics.
+fn shows_and_codes(src: &str, name: &str) -> (String, Vec<String>) {
+    let doc = load(src).unwrap();
+    let codes = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    (doc.rendered_text(doc.resolve_path(name).unwrap()), codes)
+}
+
+/// The item of a repeat over a repeat, read through an iteration of its
+/// own repeat (`$r[2].d`, `$r[2].d.P`), is the iteration it stands for,
+/// from inside other repeats as well (#3825).
+#[test]
+fn an_item_of_several_is_read_through_its_iteration() {
+    let source = r#"<setup><repeat name="s" for="1 2" valueName="k"><math name="P">$k</math><text>z</text></repeat></setup>"#;
+    let over = r#"<repeat for="$s" valueName="d" name="r">[$d.P]</repeat>"#;
+    let (text, codes) = shows_and_codes(
+        &format!(r#"{source}<p>{over}</p><p name="p">$r[2].d $r[2].d.P $r[1].d.P</p>"#),
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("2z 2 1", vec![]));
+    let (text, codes) = shows_and_codes(
+        &format!(
+            r#"{source}<p><repeat for="1 2" name="q">{over}</repeat></p><p name="p">$q[2].r[2].d.P $q[1].r[1].d</p>"#
+        ),
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("2 1z", vec![]));
+    // The source in the outer iteration too: that iteration's.
+    let (text, codes) = shows_and_codes(
+        r#"<p><repeat for="1 2" valueName="j" name="q"><setup><repeat name="s" for="1 2" valueName="k"><number name="P">$k+10*$j</number><text>z</text></repeat></setup><repeat for="$s" valueName="d" name="r">[$d.P]</repeat></repeat></p><p name="p">$q[2].r[1].d.P $q[1].r[2].d.P</p>"#,
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("21 12", vec![]));
+}
+
+/// A group whose conditionals never show a case is no item, and one beside
+/// a component is a part of one item, whatever it shows (REPEATS-2.1).
+#[test]
+fn a_group_with_conditionals_is_one_item_or_none() {
+    let (text, codes) = shows_and_codes(
+        r#"<setup><group name="none"><conditionalContent><case condition="false"><point name="P">(1,0)</point></case></conditionalContent><conditionalContent><case condition="false"><text>a</text></case></conditionalContent></group><group name="g"><point name="P">(1,0)</point><text>z</text></group></setup><p name="p"><repeat name="r" for="$none $g" valueName="d">[$d.P]</repeat> $r.numItems</p>"#,
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("[(1, 0)] 1", vec![]));
+    let (text, codes) = shows_and_codes(
+        r#"<booleanInput name="b"/><setup><group name="g"><math name="P">1</math><conditionalContent><case condition="$b"><math>9</math></case></conditionalContent></group></setup><p name="p"><repeat for="$g" valueName="d">[$d.P / $d]</repeat></p>"#,
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("[1 / 1]", vec![]));
+    // One that may show nothing, alone: an item or none, refused rather
+    // than always counted.
+    let (_, codes) = shows_and_codes(
+        r#"<booleanInput name="b"/><setup><group name="g"><conditionalContent><case condition="$b"><math>9</math></case></conditionalContent></group></setup><p name="p"><repeat for="$g" valueName="d">[$d]</repeat></p>"#,
+        "p",
+    );
+    assert_eq!(codes, ["cells-unsupported"]);
+}
+
+/// Objects of tags built on one common tag are of that tag: a rectangle
+/// beside a triangle, polygons (REPEATS-2.1, LISTS-2.5). A list of the
+/// item's (its vertices) is refused, not a blank.
+#[test]
+fn a_repeat_over_polygons_of_several_tags_reads_a_polygons_properties() {
+    let shapes =
+        r#"<rectangle name="A" width="4"/><triangle name="B" vertices="(0,0) (2,0) (0,2)"/>"#;
+    let (text, codes) = shows_and_codes(
+        &format!(
+            r#"<graph>{shapes}</graph><p name="p"><repeat for="$A $B" valueName="v">$v.numVertices $v.area</repeat></p>"#
+        ),
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("4 4, 3 2", vec![]));
+    let list = format!(r#"<graph><list name="l">{shapes}</list></graph>"#);
+    let (text, codes) = shows_and_codes(
+        &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.numVertices</repeat></p>"#),
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("4, 3", vec![]));
+    let (_, codes) = shows_and_codes(
+        &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.width</repeat></p>"#),
+        "p",
+    );
+    assert_eq!(codes, ["cells-unknown-prop"]);
+    let (_, codes) = shows_and_codes(
+        &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.vertices[2]</repeat></p>"#),
+        "p",
+    );
+    assert_eq!(codes, ["cells-unsupported"]);
 }

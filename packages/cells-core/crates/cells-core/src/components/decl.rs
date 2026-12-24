@@ -270,6 +270,10 @@ pub enum AttrKind {
         /// one of two beside it is given a third of 0, with a warning at
         /// the attribute (ADR 0137, #4072).
         spatial: bool,
+        /// A collect whose count follows the build is given whole, one
+        /// reference, which the planner reads live (a best-fit line's
+        /// data, #3847); else such a collect is refused.
+        live: bool,
     },
     /// A list of scalars, each a number or one reference, separated by
     /// spaces as DoenetML writes a list (`exclude="$a 7 $b"`): a source
@@ -1545,6 +1549,9 @@ pub struct Flags {
     /// $b"`, ATTRIBUTES-1.3) through `PlanCtx::condition`: the record
     /// passes it on, where any other flag's expression is refused.
     pub hide_condition: bool,
+    /// Its planner reads a `prefill` written as a condition (`not $b`),
+    /// followed until an entry (INTERACTION-1.2, #3649).
+    pub prefill_condition: bool,
     /// A repeat whose body is written in its DoenetML (`<repeat>`,
     /// `<repeatForSequence>`): a copy of it, `copy="$r"` or a bare `$r`,
     /// is the repeat rebuilt from that DoenetML where the copy stands

@@ -24,5 +24,5 @@ center, radius and a through point: over-determined: cells 27 · essential 9 · 
 four through points: over-determined: cells 30 · essential 10 · constant 17 · instrs 1 · components 3
 a center and two through points: over-determined: cells 30 · essential 10 · constant 17 · instrs 1 · components 3
 a radius and three through points: over-determined: cells 31 · essential 11 · constant 17 · instrs 2 · components 3
-a center that is not a point: cells 23 · essential 5 · constant 17 · instrs 1 · components 3
+a center that is a symbol keeps its math, with no diagnostic (#4070): cells 25 · essential 6 · constant 18 · instrs 1 · components 3
 a copy of an over-determined circle says so too: cells 29 · essential 10 · constant 17 · instrs 2 · components 4

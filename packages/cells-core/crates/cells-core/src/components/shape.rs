@@ -24,6 +24,17 @@ pub struct ListShape {
     pub own: Option<EntryKind>,
 }
 
+/// What [`ListShape::same_cell`] finds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SameCell {
+    /// The prop at this position.
+    At(usize),
+    /// An entry past the list's end, the missing value.
+    Past,
+    /// The hide of such an entry's row: hidden.
+    PastHidden,
+}
+
 impl EntryKind {
     /// How many cells an entry of this kind is: two for a point, one for
     /// a value.
@@ -254,6 +265,48 @@ impl ListShape {
         (k >= 1 && k <= slots.len()).then(|| slots.start + k - 1)
     }
 
+    /// The cell of an element of shape `of` with `of_props` props that is
+    /// prop `pi` of one of this shape with `n_props`: a table prop at the
+    /// same position, a list's entry or named sequence's entry at the same
+    /// place, wherever the two lists' lengths put it. An entry the other
+    /// list lacks is [`SameCell::Past`], or [`SameCell::PastHidden`] in the
+    /// sequence that hides its row.
+    pub(crate) fn same_cell(
+        self,
+        n_props: usize,
+        pi: usize,
+        of: ListShape,
+        of_props: usize,
+    ) -> SameCell {
+        if pi < self.ty.prop_defs().len() || n_props == of_props && self == of {
+            return SameCell::At(pi);
+        }
+        let in_slots = |mine: std::ops::Range<usize>, theirs: std::ops::Range<usize>| {
+            mine.contains(&pi)
+                .then(|| Some(theirs.start + pi - mine.start).filter(|q| theirs.contains(q)))
+        };
+        for hides in [Self::hide_slots, Self::own_hide_slots] {
+            if let Some(q) = in_slots(hides(self, n_props), hides(of, of_props)) {
+                return q.map_or(SameCell::PastHidden, SameCell::At);
+            }
+        }
+        for i in 0..self.n_sequences() {
+            if let Some(q) = in_slots(
+                self.sequence_slots(n_props, i),
+                of.sequence_slots(of_props, i),
+            ) {
+                return q.map_or(SameCell::Past, SameCell::At);
+            }
+        }
+        let n_table = self.ty.prop_defs().len();
+        let w = self.width();
+        if w == 0 {
+            return SameCell::At(pi);
+        }
+        let (k, j) = ((pi - n_table) / w + 1, (pi - n_table) % w);
+        ListShape::list_slot(of, of_props, k, j).map_or(SameCell::Past, SameCell::At)
+    }
+
     /// The slot of a named sequence's entry that [`Self::prop_name`] names
     /// `name` (`submittedIndices2`, `nextControls2_1`) in an element with
     /// `n_props` public props, if it has that entry.
@@ -353,4 +406,19 @@ pub enum Live {
         /// The count of submissions, while 0 of which it is a blank.
         unsubmitted: Option<usize>,
     },
+}
+
+/// The author type of an item of a collection whose entries are of kind
+/// `entry` (a `<selectFromSequence>` of several picks beside a repeat,
+/// ADR 0143 decision 2): a number, a text, a boolean, a math or a point;
+/// none for an entry of any kind.
+pub(crate) fn entry_item_type(entry: EntryKind) -> Option<ComponentType> {
+    Some(match entry {
+        EntryKind::Number => ComponentType::Number,
+        EntryKind::Text => ComponentType::Text,
+        EntryKind::Boolean => ComponentType::Boolean,
+        EntryKind::Math => ComponentType::Math,
+        EntryKind::Point => ComponentType::Point,
+        EntryKind::Any => return None,
+    })
 }

@@ -86,3 +86,182 @@ fn a_collect_in_a_math_is_a_blank_outside_brackets_and_its_items_in_them() {
     assert_eq!(text, "＿ + 1|(1, 2)|2 + 1");
     assert_eq!(codes, ["doenet-w0203"]);
 }
+
+/// A repeat, or a select of several, outside brackets in a math or a number
+/// is a list there: a blank, with a warning at the reference (LISTS-1.7,
+/// #3015). In brackets it is its items, and a function takes them.
+#[test]
+fn a_repeat_or_a_select_of_several_outside_brackets_is_a_blank() {
+    for list in [
+        r#"<repeat name="l" for="1 2" valueName="v"><number>$v</number></repeat>"#,
+        r#"<select name="l" numToSelect="2"><option><math>1</math></option><option><math>1</math></option></select>"#,
+    ] {
+        for (math, shown) in [
+            ("<math>$l</math>", "＿"),
+            ("<math>$l + 1</math>", "＿ + 1"),
+            ("<math>2$l</math>", "2 ＿"),
+            ("<number>$l</number>", "＿"),
+            ("<number>$l + 1</number>", "＿"),
+            ("<integer>2$l</integer>", "＿"),
+        ] {
+            let (text, codes) = self::shown(&format!(r#"{list}<p name="p">{math}</p>"#));
+            assert_eq!(text, shown, "{list} {math}");
+            assert_eq!(codes, ["doenet-w0203"], "{list} {math}");
+        }
+        let (text, codes) = self::shown(&format!(
+            r#"{list}<p name="p"><math>($l)</math> <math simplify>max($l)</math></p>"#
+        ));
+        assert!(codes.is_empty(), "{list} {codes:?}");
+        assert!(text.starts_with("(1, "), "{list} {text}");
+    }
+}
+
+/// A select of one pick is its component in a number, and one whose count
+/// is a reference is a list, whatever it counts.
+#[test]
+fn a_select_of_one_is_its_value_in_a_number_and_one_of_an_unknown_count_a_list() {
+    let (text, codes) = shown(
+        r#"<select name="s"><option><number>4</number></option></select><p name="p"><number>$s</number> <number>$s + 1</number></p>"#,
+    );
+    assert_eq!(text, "4 5");
+    assert!(codes.is_empty(), "{codes:?}");
+    let (text, codes) = shown(
+        r#"<number name="k">2</number><select name="s" numToSelect="$k"><option><number>4</number></option><option><number>4</number></option></select><p name="p"><number>$s</number> <number>$s + 1</number></p>"#,
+    );
+    assert_eq!(text, "＿ ＿");
+    assert_eq!(codes, ["doenet-i0023", "doenet-w0203", "doenet-w0203"]);
+}
+
+/// What `p` shows of `body`, beside a sequence `l` of `$n` items, `s` of
+/// one, `z` of none, an empty list `e` and a list `k` of two, and the codes
+/// of its diagnostics.
+fn live(body: &str) -> (String, Vec<String>) {
+    shown(&format!(
+        r#"<setup><number name="n">2</number><number name="o">1</number><number name="i">0</number>
+             <sequence name="l" length="$n"/><sequence name="s" length="$o"/><sequence name="z" length="$i"/>
+             <list name="e" type="math"/><list name="k" type="math">1 2</list></setup>
+           <p name="p">{body}</p>"#
+    ))
+}
+
+#[test]
+fn a_live_list_beside_an_empty_one_is_all_the_brackets_hold() {
+    let (text, codes) = live(
+        r#"<math>($l, $e)</math>|<math>[$e, $l]</math>|<math>(($l, $e), 3)</math>|<math>f($l, $e)</math>|<math>($s, $e)</math>|<math>($z, $e)</math>"#,
+    );
+    assert_eq!(text, "(1, 2)|[1, 2]|((1, 2), 3)|f(1, 2)|1|＿");
+    assert_eq!(codes, [""; 0]);
+}
+
+#[test]
+fn a_live_list_is_an_interval_s_endpoint_when_it_has_one_item() {
+    let (text, _) = live(r#"<math>[$s, 7)</math>|<math>[$l, 7)</math>|<math>($z, 7]</math>"#);
+    assert_eq!(text, "[1, 7)|＿|(＿, 7]");
+}
+
+#[test]
+fn a_live_list_among_a_point_s_coordinates_is_its_items_there() {
+    let (text, codes) = live(
+        r#"<point name="P">($l, 7)</point>|$P.numDimensions|<point>($s, 7)</point>|<point>($z, 7)</point>|<point>($l, $e)</point>|<math name="m">($l, 7)</math>|<point>$m</point>|<point>⟨$l, 7⟩</point>"#,
+    );
+    assert_eq!(
+        text,
+        "(1, 2, 7)|3|(1, 7)|7|(1, 2)|(1, 2, 7)|(1, 2, 7)|(1, 2, 7)"
+    );
+    assert_eq!(codes, [""; 0]);
+}
+
+/// Where as many coordinates or one number is read, a list whose count
+/// follows a value is refused, never read as a number.
+#[test]
+fn a_live_list_where_its_count_is_fixed_is_refused() {
+    for (body, code) in [
+        (
+            r#"<vector tail="(1, 1)">($l, 7)</vector>"#,
+            "cells-unsupported",
+        ),
+        (
+            r#"<math name="m">($l, 7)</math><vector tail="(1, 1)">$m</vector>"#,
+            "cells-unsupported",
+        ),
+        (r#"<vector head="($l, 7)"/>"#, "cells-unsupported"),
+        (r#"<vector head="($l)"/>"#, "cells-unsupported"),
+        (r#"<point coords="($l, 7)"/>"#, "cells-unsupported"),
+        (r#"<point coords="($l)"/>"#, "cells-unsupported"),
+        (r#"<number>max($l, 7)</number>"#, "cells-bad-math"),
+        (r#"<number>($l)</number>"#, "cells-bad-math"),
+    ] {
+        let (_, codes) = live(body);
+        assert_eq!(codes, [code], "{body}");
+    }
+}
+
+#[test]
+fn a_list_in_the_brackets_of_a_math_list_s_item_is_its_items_there() {
+    let (text, codes) =
+        live(r#"<list type="math">($l) ($l,7)</list>|<list type="math">($k) ($k,7) {$k}</list>"#);
+    assert_eq!(text, "(1, 2), (1, 2, 7)|(1, 2), (1, 2, 7), {1, 2}");
+    assert_eq!(codes, [""; 0]);
+}
+
+/// A vector whose content has a list whose length follows a value has as
+/// many coordinates as that gives, its tail the origin; so has one of a
+/// math of such, and of a math input (#4315).
+#[test]
+fn a_vector_has_as_many_coordinates_as_a_live_list_gives() {
+    let read = |n: u32, vector: &str| {
+        let doc = load(&format!(
+            r#"<number name="t">{n}</number><sequence name="l" length="$t"/><math name="m">($l, 7)</math>
+            {vector}<p name="p">$v.head; $v.tail; $v.numDimensions</p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.kind == cells_core::DiagnosticKind::Accessibility),
+            "{vector}"
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    for vector in [
+        r#"<vector name="v">($l, 7)</vector>"#,
+        r#"<vector name="v">$m</vector>"#,
+    ] {
+        assert_eq!(read(0, vector), "7; 0; 1", "{vector}");
+        assert_eq!(read(1, vector), "(1, 7); (0, 0); 2", "{vector}");
+        assert_eq!(read(2, vector), "(1, 2, 7); (0, 0, 0); 3", "{vector}");
+    }
+    for (value, shown) in [
+        ("7", "7; 0; 1"),
+        ("(3,4)", "(3, 4); (0, 0); 2"),
+        ("(1,2,3)", "(1, 2, 3); (0, 0, 0); 3"),
+    ] {
+        let input =
+            format!(r#"<mathInput name="mi" prefill="{value}"/><vector name="v">$mi</vector>"#);
+        assert_eq!(read(0, &input), shown, "{value}");
+    }
+}
+
+/// Coordinates more than a point has whatever a live list among them
+/// gives are an error, not blanks; and a live list beside a fixed one is
+/// no request reaching its source twice (#4315).
+#[test]
+fn coordinates_past_a_points_most_are_refused_beside_a_live_list() {
+    let codes = |body: &str| -> Vec<String> {
+        let doc = load(&format!(
+            r#"<number name="t">2</number><sequence name="l" length="$t"/><list name="k" type="math">1 2</list><list name="o" type="math">1</list>{body}"#
+        ))
+        .unwrap();
+        doc.diagnostics()
+            .iter()
+            .map(|d| d.code.to_string())
+            .collect()
+    };
+    for tag in ["point", "vector"] {
+        for coords in ["(1, 2, 3, 4, $l)", "($k, 3, 4, $l)"] {
+            let body = format!("<{tag}>{coords}</{tag}>");
+            assert_eq!(codes(&body), ["cells-unsupported"], "{body}");
+        }
+        assert!(codes(&format!("<{tag}>($o, $l)</{tag}>")).is_empty());
+    }
+}

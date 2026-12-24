@@ -60,8 +60,8 @@ fn no_correctness_label(r: &mut Reader<'_>, c: CompIdx) -> String {
     let label = r.text(c, "submitLabel");
     let written = r.doc.attr_text(c, "submitLabel").is_some()
         || r.doc.attr_text(c, "submitLabelNoCorrectness").is_some();
-    if !written && label == "Check Work" {
-        "Submit Response".into()
+    if !written && label == r.word("answer-submit-label", "Check Work") {
+        r.word("answer-submit-label-no-correctness", "Submit Response")
     } else {
         label
     }
@@ -950,9 +950,9 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
                 } else if is_tag(doc, k, "label") {
                     label_value(r, k)
                 } else if is_display_math(doc, k) {
-                    format!("\\({}\\)", r.md_latex(k))
+                    crate::program::text_ops::delimited_latex(&r.md_latex(k))
                 } else if is_tag(doc, k, "math") {
-                    format!("\\({}\\)", r.math_latex(k))
+                    crate::program::text_ops::delimited_latex(&r.math_latex(k))
                 } else if is_tag(doc, k, "point") {
                     // Its coordinates as math (`$p.coords`), as the current
                     // core's label typesets them.

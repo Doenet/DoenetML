@@ -68,7 +68,7 @@ use emit::Emit;
 use slot_cells::SlotCells;
 #[cfg(feature = "testing")]
 pub use structure::SlotClass;
-pub use structure::{Repeat, ScopeId, ScopeTable, Structure, TemplateSlot};
+pub use structure::{Gate, Repeat, ScopeId, ScopeTable, Structure, TemplateSlot};
 
 crate::index::index_type! {
     /// A build's slot: one prop of one stamped element, before emit gives it
@@ -200,6 +200,10 @@ pub struct BuildOutput {
     owners: CellOwners,
     /// Which cells the document computes.
     live: Live,
+    /// The exact number of each cell that has one (ADR 0141).
+    exact: crate::fx::FxMap<CellIdx, u32>,
+    /// `SymState::decimal`.
+    decimal: crate::fx::HashSet<CellIdx>,
 }
 
 /// Which cells a build computes: a bit per cell, set for one some output
@@ -249,7 +253,7 @@ impl BuildOutput {
                 return Err(BuildError::Unchecked(cycle.to_string()));
             }
         };
-        let built = crate::document::Built::new(
+        let mut built = crate::document::Built::new(
             self.cells,
             self.n_essential,
             self.n_const,
@@ -262,6 +266,8 @@ impl BuildOutput {
             &self.session,
             self.live,
         );
+        built.sym.exact = self.exact;
+        built.sym.decimal = self.decimal;
         Ok((built, self.session))
     }
 }

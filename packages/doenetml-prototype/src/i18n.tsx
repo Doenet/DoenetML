@@ -10,6 +10,7 @@
  * requires: `@doenet/doenetml`'s build bundles its copy, so resolving
  * `@doenet/i18n` itself would add a second.
  */
+import { withMessageFallback } from "./diagnostic-fallback";
 import React from "react";
 import type { DastRoot } from "@doenet/parser";
 import { useAppSelector, useAppStore } from "./state/hooks";
@@ -100,7 +101,7 @@ export function useT(): Translator {
 export function useFormatDiagnostic(): DiagnosticFormatter {
     const { translate, locale } = React.useContext(I18nContext);
     return React.useMemo(
-        () => createDiagnosticFormatter(translate, locale),
+        () => withMessageFallback(createDiagnosticFormatter(translate, locale)),
         [translate, locale],
     );
 }

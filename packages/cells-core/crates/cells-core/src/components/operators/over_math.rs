@@ -156,6 +156,155 @@ pub(crate) fn assuming(
     Ok((expr, prop))
 }
 
+/// Whether `p` names whole a collection whose count only the run knows (a
+/// repeat, a collect) or a list of as many live entries (ADR 0129).
+pub(crate) fn names_live_items(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api::RefId) -> bool {
+    ctx.items_count(p).is_some() || ctx.capped_items(p, 0).is_some()
+}
+
+/// Whether `pieces`, the values of an element that draws them (a
+/// `<chart>`, a `<series>`), hold a collection whose count only the run
+/// knows, which it does not read yet: an error at the element, which is
+/// made with no values.
+pub(crate) fn refuse_live_items(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListEntry]) -> bool {
+    let live = pieces
+        .iter()
+        .any(|piece| matches!(*piece, ListEntry::Ref(p) if names_live_items(ctx, p)));
+    if live {
+        ctx.error_not_boxing(&Error::Unsupported(format!(
+            "a <{}> of a repeat, a collect or a list whose count a value gives",
+            ctx.component_type().tag()
+        )));
+    }
+    live
+}
+
+/// The list of the items of `pieces`, an operator's operands with a
+/// collection among them whose count only the run knows: each item of the
+/// collection, and each other operand, is one (LISTS-2.5). None where no
+/// such collection is among them.
+pub(crate) fn joined_items(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: &[ListEntry],
+) -> Result<Option<Port>> {
+    use crate::program::{OpSpec, SymKind};
+    /// The most operands one join takes: a bit of its `lists` each.
+    const JOINED: usize = 64;
+    let live: Vec<bool> = pieces
+        .iter()
+        .map(|piece| matches!(*piece, ListEntry::Ref(p) if names_live_items(ctx, p)))
+        .collect();
+    if !live.contains(&true) {
+        return Ok(None);
+    }
+    if pieces.len() > JOINED * JOINED {
+        return Err(Error::Unsupported(format!(
+            "<{}> of more than {} operands, a collection among them",
+            ctx.component_type().tag(),
+            JOINED * JOINED
+        )));
+    }
+    let read = operand_reading(ctx);
+    let mut parts = Vec::with_capacity(pieces.len());
+    for (piece, &live) in pieces.iter().zip(&live) {
+        let id = entry_expr(ctx, piece)?;
+        if let (Some(opts), false) = (&read, matches!(piece, ListEntry::Ref(_))) {
+            ctx.read_as(id, opts.clone());
+        }
+        parts.push((wiring.hidden(Source::sym_expr(id, Post::None)), live));
+    }
+    let mut join = |parts: &[(Port, bool)]| {
+        let lists = parts
+            .iter()
+            .enumerate()
+            .fold(0, |bits, (k, &(_, live))| bits | u64::from(live) << k);
+        wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::ListJoin {
+                n: crate::limits::byte(parts.len()),
+                lists,
+                kinds: 0,
+                writes: false,
+            }),
+            parts.iter().map(|&(p, _)| p).collect(),
+        ))
+    };
+    let joined: Vec<(Port, bool)> = parts.chunks(JOINED).map(|c| (join(c), true)).collect();
+    Ok(Some(match joined[..] {
+        [(one, _)] => one,
+        _ => join(&joined),
+    }))
+}
+
+/// What an operator writes of its value, done to it after its reduction:
+/// its `simplify`, its `expand` and its `assumptions`.
+pub(crate) struct After<'a> {
+    pub(crate) kind: Kind,
+    pub(crate) simplify: crate::program::Simplify,
+    pub(crate) expand: bool,
+    pub(crate) assumptions: Option<&'a [crate::dast::NodeId]>,
+}
+
+/// The `expr`, `value` and `assumptions` of the reduction `op` of
+/// `pieces`, operands with a collection among them whose count only the
+/// run knows (`<sum>$r <number>6</number></sum>`): each of its items is
+/// an operand (LISTS-2.5), so the operands are joined into the list of
+/// them, which is reduced as one list value is (ADR 0063). None for other
+/// operands. `population` is a variance's.
+pub(crate) fn reduced_join(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: &[ListEntry],
+    op: crate::program::Reduction,
+    population: bool,
+    after: &After<'_>,
+) -> Result<Option<[Wire; 3]>> {
+    use crate::program::{OpSpec, Simplify, SymKind};
+    // One repeat or collect alone is its value, reduced as it is; one
+    // capped list is joined too, so that with no entries for now, a blank,
+    // it holds none.
+    match *pieces {
+        [] => return Ok(None),
+        [ListEntry::Ref(p)] if ctx.capped_items(p, 0).is_none() => return Ok(None),
+        _ => {}
+    }
+    let Some(joined) = joined_items(ctx, wiring, pieces)? else {
+        return Ok(None);
+    };
+    refuse_shapes(ctx);
+    let post = reduce_post(op, population, simplify_post(after.simplify, after.expand));
+    let reduced = || Source::computed(OpSpec::Sym(SymKind::Normalize { post }), vec![joined]);
+    let (_, assumptions) = assuming(
+        ctx,
+        wiring,
+        after.assumptions,
+        None,
+        after.expand,
+        Wire::absent(),
+    )?;
+    let result = match after.assumptions {
+        Some(nodes) if after.simplify == Simplify::Full => {
+            let held = wiring.hidden(reduced());
+            let assumed = wiring.hidden(Source::sym_expr(ctx.lenient_math(nodes)?, Post::None));
+            Source::computed(
+                OpSpec::Sym(SymKind::SimplifyAssuming {
+                    expand: after.expand,
+                }),
+                vec![held, assumed],
+            )
+        }
+        _ => reduced(),
+    };
+    let held = wiring.hidden(result);
+    let expr = match after.kind {
+        // Over numbers alone, as a median is: no expression to show.
+        Kind::Numeric => Wire::absent(),
+        _ => Wire::own(held),
+    };
+    let value = Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![held]);
+    Ok(Some([expr, value, assumptions]))
+}
+
 /// `value`: an `Evaluate` of `expr` when the element is symbolic, else
 /// `numeric`, the operator over numbers, made a hidden port of `wiring`.
 pub(crate) fn value(wiring: &mut ElemWiring, expr: Port, numeric: Wire) -> Wire {
@@ -296,7 +445,14 @@ fn js_number(text: &str) -> Option<f64> {
 /// One entry of an operator's operands as math; text that is no math is
 /// refused.
 pub(crate) fn entry_expr(ctx: &mut PlanCtx<'_, '_>, entry: &ListEntry) -> Result<ExprId> {
-    ctx.entry_math(entry).ok_or_else(|| match entry {
+    // A boolean is no math: a blank in its place, as in a list of maths
+    // (LISTS-2.5, #4234). The numbers' operands warn of it.
+    let blank = ListEntry::Text(0, String::new());
+    let read = match ctx.entry_kind(entry) {
+        Some(ValueKind::Boolean) => &blank,
+        _ => entry,
+    };
+    ctx.entry_math(read).ok_or_else(|| match entry {
         ListEntry::Text(_, text) => Error::BadMath {
             text: text.clone(),
             reason: format!(

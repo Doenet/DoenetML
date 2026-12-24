@@ -149,6 +149,12 @@ impl<'c> Stamp<'c> {
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
+        // An entry shows hidden by its own hide.
+        if let (true, At::Comp(list), Some(rp)) = (entries, &at, &prop)
+            && rp.sel == PropSel::At(PropAt::List)
+        {
+            self.view_reads_hides(*list);
+        }
         match (at, prop) {
             (At::Missing, _) => {
                 let ty = Role::Value.ty();
@@ -170,8 +176,17 @@ impl<'c> Stamp<'c> {
                     At::Comp(c) => Some(*c),
                     _ => None,
                 };
+                // A point's coordinates whose count follows a value (#2989):
+                // each it can have, live as many as it has.
+                let coords = self.live_coords(p, &at, prop, label.clone(), t);
                 let live = comp.and_then(|c| self.shape(c).live_of(prop.sel));
-                let (mut targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                let (mut targets, counted, label) = match coords {
+                    Some((parts, live, label)) => (parts, live, label),
+                    None => {
+                        let (targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                        (targets, None, label)
+                    }
+                };
                 // A counted list of none is one missing entry, as the build
                 // places it.
                 if targets.is_empty()
@@ -208,7 +223,7 @@ impl<'c> Stamp<'c> {
                             (count, _) => count,
                         }
                     }
-                    None => None,
+                    None => counted,
                 };
                 let held = targets
                     .first()
@@ -314,9 +329,22 @@ impl<'c> Stamp<'c> {
                 // A point's or a vector's coordinates are as many as it has
                 // (#2989); shown as a point of their first two.
                 let expected = (!prop.is_coords()).then_some(2);
-                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, expected);
-                self.place_value(m, Role::ListPoint.ty());
+                // Or as many as a value gives, as the build places it.
+                let coords = self.live_coords(p, &at, prop, label.clone(), t);
+                let counted = coords.is_some();
+                let (targets, live, label) = coords.unwrap_or_else(|| {
+                    let (targets, label) = self.port_targets(p, at, Some(prop), label, t, expected);
+                    (targets, None, label)
+                });
+                let ty = Role::ListPoint.ty();
+                self.place_value(m, ty);
                 self.made_point(m, &targets, &label);
+                if let Some(n) = ty.prop_index("numDimensions").filter(|_| counted) {
+                    let s = self.slot(Comp::Made(m), n);
+                    let live = self.or_missing(live);
+                    self.set(s, Def::Alias(live));
+                    self.label(s, live, &label);
+                }
             }
             (at, Some(prop)) => {
                 // A prop its element types (an answer's `submitted`), of an
@@ -588,14 +616,16 @@ impl<'c> Stamp<'c> {
         };
         let (at, _, _) = self.resolve(from, t);
         let mut found = Vec::new();
+        // The cases what it gathers sits in, by whether each is shown.
+        let mut gates: Vec<GraphNode> = Vec::new();
         match at {
-            At::Comp(root) => self.descendants(root, component_type, &mut found),
+            At::Comp(root) => self.descendants(root, component_type, &mut found, &mut gates),
             At::Iter(s) => {
                 for root in self.root_children(s) {
                     if self.component_type(root) == component_type {
                         found.push(root);
                     } else {
-                        self.descendants(root, component_type, &mut found);
+                        self.descendants(root, component_type, &mut found, &mut gates);
                     }
                 }
             }
@@ -604,15 +634,18 @@ impl<'c> Stamp<'c> {
                 "<collect from> cannot be indexed by a cell".into(),
             )),
         }
-        // At most `maxNumber`, where no iteration decides which: a stand-in
-        // for every iteration keeps all, so every build's are among them.
-        if found
-            .iter()
-            .all(|&f| self.enclosing_repeats(self.template_of(f)).is_empty())
+        // At most `maxNumber`, where no iteration or case decides which: a
+        // stand-in for every iteration keeps all, so every build's are among
+        // them.
+        if gates.is_empty()
+            && found
+                .iter()
+                .all(|&f| self.enclosing_repeats(self.template_of(f)).is_empty())
         {
             let ty = tpl.row(e).component_type;
             found.truncate(ty.gathered(&tpl.plan(e).props, found.len()));
         }
+        self.check_gathered_count(t, e, &found, !gates.is_empty());
         let copies: Vec<Comp> = found.iter().map(|&f| self.copy_of(f, t)).collect();
         for (&copy, &f) in copies.iter().zip(&found) {
             self.copy_origin.insert(copy, f);
@@ -623,11 +656,26 @@ impl<'c> Stamp<'c> {
                 let (s, around) = (self.slot(copy, pi), self.g.port(t, e, at));
                 self.set(s, Def::Alias(around));
             }
+            let Comp::Elem(ft, fe) = f else { continue };
+            for flag in c.plans.collect_flags(c.dast, (ft, fe), (t, e)) {
+                let s = self.slot(copy, flag.port);
+                let def = match flag.of {
+                    None => Def::Const(Known::of(1.0)),
+                    Some(of) => Def::op(
+                        GraphOp::Spec(OpSpec::Max),
+                        vec![self.slot(f, flag.port), self.g.port(t, e, of)],
+                    ),
+                };
+                self.set(s, def);
+                if let Some(spares) = flag.spares {
+                    self.entry_flags.push((copy, s, spares));
+                }
+            }
         }
         self.elem_children.insert((t, e), copies.clone());
         // The count slots of the repeats whose iterations hold what it
-        // gathered, innermost first, each once.
-        let mut counts: Vec<GraphNode> = Vec::new();
+        // gathered, innermost first, each once, after the cases that do.
+        let mut counts: Vec<GraphNode> = gates.clone();
         for &f in &found {
             for (rt, re) in self.enclosing_repeats(self.template_of(f)) {
                 let ty = self.c.plans.templates[rt.index()].row(re).component_type;
@@ -653,17 +701,68 @@ impl<'c> Stamp<'c> {
             Def::Const(Known::of(copies.len() as f64))
         };
         self.set(count, def);
+        // Whether a case is shown cannot read what is gathered from it.
+        let mut made = vec![count];
+        if !gates.is_empty() {
+            for &copy in &copies {
+                if let Comp::Made(m) = copy {
+                    made.extend((0..self.g.made[m as usize].n_public).map(|p| self.slot(copy, p)));
+                }
+            }
+        }
+        self.g
+            .gates
+            .extend(gates.into_iter().map(|g| (g, made.clone())));
         self.collected.insert((t, e), (copies, follows));
     }
 
+    /// Refuses each element that read collect `e` of template `t` as a
+    /// fixed count of points ([`GatheredCount`]) where it gathers other than
+    /// that many, or as many as a repeat not around it makes, or a case
+    /// (`gated`) shows.
+    fn check_gathered_count(&mut self, t: TemplateId, e: ElemId, found: &[Comp], gated: bool) {
+        let c = self.c;
+        let Some(read) = c.plans.gathered_counts.iter().find(|g| g.collect == (t, e)) else {
+            return;
+        };
+        let around = self.enclosing_repeats(t);
+        let varies = found.iter().any(|&f| {
+            self.enclosing_repeats(self.template_of(f))
+                .iter()
+                .any(|r| !around.contains(r))
+        });
+        if gated || varies || found.len() != read.n {
+            let context = std::mem::replace(&mut self.context, read.reader);
+            self.fail(crate::compile::read::collect_as_points());
+            self.context = context;
+        }
+    }
+
     /// The descendants of `c` of `component_type`, in document order, not
-    /// entering a match.
-    fn descendants(&self, c: Comp, component_type: ComponentType, out: &mut Vec<Comp>) {
+    /// entering a match; and the cases one of them sits in, by the port that
+    /// says whether each is shown.
+    fn descendants(
+        &self,
+        c: Comp,
+        component_type: ComponentType,
+        out: &mut Vec<Comp>,
+        gates: &mut Vec<GraphNode>,
+    ) {
         for k in self.children(c) {
-            if self.component_type(k) == component_type {
+            let ty = self.component_type(k);
+            if ty == component_type {
                 out.push(k);
-            } else if self.component_type(k).collected_through() {
-                self.descendants(k, component_type, out);
+            } else if ty.collected_through() {
+                let before = out.len();
+                self.descendants(k, component_type, out, gates);
+                if out.len() > before
+                    && let Some(active) = ty.gate_prop()
+                {
+                    let active = self.slot(k, active);
+                    if !gates.contains(&active) {
+                        gates.push(active);
+                    }
+                }
             }
         }
     }
@@ -728,7 +827,10 @@ impl<'c> Stamp<'c> {
         // Per held element: each flag, the need of its walk, and the table
         // ports it spares.
         type Flags = Vec<(GraphNode, Option<u32>, Vec<u16>)>;
-        let mut held_by: FxMap<(TemplateId, ElemId), Flags> = FxMap::default();
+        let mut held_by: FxMap<Comp, Flags> = FxMap::default();
+        for (comp, flag, spares) in std::mem::take(&mut self.entry_flags) {
+            held_by.entry(comp).or_default().push((flag, None, spares));
+        }
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             self.context = self.c.plans.templates[t.index()].row(e).node;
@@ -759,23 +861,23 @@ impl<'c> Stamp<'c> {
                 flags.push((flag, need, by.spares));
             }
             if !flags.is_empty() {
-                held_by.insert((t, e), flags);
+                held_by.insert(Comp::Elem(t, e), flags);
             }
         }
         if held_by.is_empty() {
             return;
         }
-        let flags_of: FxMap<(TemplateId, ElemId), Vec<GraphNode>> = held_by
+        let flags_of: FxMap<Comp, Vec<GraphNode>> = held_by
             .iter()
             .map(|(&k, fs)| (k, fs.iter().map(|f| f.0).collect()))
             .collect();
         // The flags that hold port `pi` of element `comp`.
-        let flags_at = |comp: &(TemplateId, ElemId), pi: usize| -> Vec<(GraphNode, Option<u32>)> {
-            let n_table = self.c.plans.templates[comp.0.index()]
-                .row(comp.1)
-                .component_type
-                .prop_defs()
-                .len();
+        let types: FxMap<Comp, usize> = held_by
+            .keys()
+            .map(|&k| (k, self.component_type(k).prop_defs().len()))
+            .collect();
+        let flags_at = |comp: &Comp, pi: usize| -> Vec<(GraphNode, Option<u32>)> {
+            let n_table = types[comp];
             held_by[comp]
                 .iter()
                 .filter(|(_, _, spares)| !crate::compile::ir::spared(spares, n_table, pi))
@@ -784,14 +886,18 @@ impl<'c> Stamp<'c> {
         };
         // Every held port, in the order a build numbers their
         // slots.
-        let mut held: Vec<(GraphNode, (TemplateId, ElemId), usize)> = Vec::new();
+        let mut held: Vec<(GraphNode, Comp, usize)> = Vec::new();
         #[allow(clippy::iter_over_hash_type, reason = "the list is sorted below")]
-        for &(t, e) in held_by.keys() {
-            for pi in 0..self.g.n_ports[t.index()][e.index()] as usize {
-                held.push((self.g.port(t, e, pi), (t, e), pi));
+        for &comp in held_by.keys() {
+            let n = match comp {
+                Comp::Elem(t, e) => self.g.n_ports[t.index()][e.index()] as usize,
+                Comp::Made(_) => self.n_public(comp),
+            };
+            for pi in 0..n {
+                held.push((self.slot(comp, pi), comp, pi));
             }
         }
-        held.sort_unstable();
+        held.sort_unstable_by_key(|h| h.0);
         // Whose a target is: that of the end of its aliases, as the build
         // resolves a reference straight to the port it names (#4557: a
         // `fixed` extend's alias through a reference node to its source's
@@ -805,20 +911,17 @@ impl<'c> Stamp<'c> {
             }
             target
         };
-        let own = |s: &Self, comp: (TemplateId, ElemId), target: GraphNode| match s
-            .comp_of(end(s, target))
-        {
+        let own = |s: &Self, comp: Comp, target: GraphNode| match s.comp_of(end(s, target)) {
             None => true,
-            Some((Comp::Made(_), _)) => false,
             // Held alike only where the flags hold the port it names: a
             // value drawn at its anchor that `fixLocation` holds spares its
             // value (a point's `<label>`).
-            Some((Comp::Elem(ot, oe), tpi)) => {
-                (ot, oe) == comp
+            Some((owner, tpi)) => {
+                owner == comp
                     || (flags_of
-                        .get(&(ot, oe))
+                        .get(&owner)
                         .is_some_and(|f| Some(f) == flags_of.get(&comp))
-                        && !flags_at(&(ot, oe), tpi).is_empty())
+                        && !flags_at(&owner, tpi).is_empty())
             }
         };
         let copy = |target| Def::op(GraphOp::Spec(OpSpec::Copy), vec![target]);
@@ -853,12 +956,12 @@ impl<'c> Stamp<'c> {
             let (s, Def::Alias(target)) = self.g.later[i] else {
                 continue;
             };
-            let Some((Comp::Elem(t, e), pi)) = self.comp_of(s) else {
+            let Some((comp, pi)) = self.comp_of(s) else {
                 continue;
             };
-            if held_by.contains_key(&(t, e))
-                && !flags_at(&(t, e), pi).is_empty()
-                && !own(self, (t, e), target)
+            if held_by.contains_key(&comp)
+                && !flags_at(&comp, pi).is_empty()
+                && !own(self, comp, target)
             {
                 self.g.later[i].1 = copy(target);
             }

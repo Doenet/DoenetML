@@ -545,6 +545,7 @@ pub(super) const fn definition(
             lends_owned: false,
             derived_items: false,
             hide_condition: false,
+            prefill_condition: false,
             rebuilt_on_copy: false,
             gathered_whole: false,
             value_in_text: false,
@@ -1000,6 +1001,13 @@ impl ComponentDef {
         self.flags.derived_items = true;
         self
     }
+    /// Its planner reads a `prefill` condition
+    /// ([`super::Flags::prefill_condition`]).
+    pub(super) const fn prefill_condition(mut self) -> Self {
+        self.flags.prefill_condition = true;
+        self
+    }
+
     /// Its planner reads a `hide` condition ([`super::Flags::hide_condition`]).
     pub(super) const fn hide_condition(mut self) -> Self {
         self.flags.hide_condition = true;
@@ -2362,12 +2370,13 @@ macro_rules! component {
     (@kind Scalar) => { $crate::components::AttrKind::Scalar };
     (@kind Value) => { $crate::components::AttrKind::Value };
     (@kind Point) => { $crate::components::AttrKind::Point };
-    (@kind Points) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: false } };
-    (@kind PlanarPoints) => { $crate::components::AttrKind::Points { max: None, planar: true, spatial: false } };
-    (@kind SpatialPoints) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: true } };
+    (@kind Points) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: false, live: false } };
+    (@kind PlanarPoints) => { $crate::components::AttrKind::Points { max: None, planar: true, spatial: false, live: false } };
+    (@kind SpatialPoints) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: true, live: false } };
+    (@kind LivePoints) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: false, live: true } };
     (@kind Scalars) => { $crate::components::AttrKind::Scalars };
     (@kind Entries) => { $crate::components::AttrKind::Entries };
-    (@kind Points($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: false, spatial: false } };
+    (@kind Points($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: false, spatial: false, live: false } };
     (@kind Flag($d:expr)) => { $crate::components::AttrKind::Flag { default: $d } };
     (@kind OptFlag) => { $crate::components::AttrKind::Flag { default: false } };
     (@kind Bool($d:expr)) => { $crate::components::AttrKind::Bool { default: $d } };
@@ -2399,6 +2408,7 @@ macro_rules! component {
     (@field Points $(($max:expr))?) => { Vec<$crate::compile::api::GivenPoint> };
     (@field PlanarPoints) => { Vec<$crate::compile::api::GivenPoint> };
     (@field SpatialPoints) => { Vec<$crate::compile::api::GivenPoint> };
+    (@field LivePoints) => { Vec<$crate::compile::api::GivenPoint> };
     (@field Scalars) => { Vec<$crate::compile::api::Source> };
     (@field Entries) => { Vec<$crate::compile::api::ListPiece> };
     (@field Flag($d:expr)) => { $crate::compile::api::Source };
@@ -2426,6 +2436,7 @@ macro_rules! component {
     (@get Points $(($max:expr))?, $r:ident, $a:expr) => { $r.points($a) };
     (@get PlanarPoints, $r:ident, $a:expr) => { $r.points($a) };
     (@get SpatialPoints, $r:ident, $a:expr) => { $r.points($a) };
+    (@get LivePoints, $r:ident, $a:expr) => { $r.points($a) };
     (@get Scalars, $r:ident, $a:expr) => { $r.scalars($a) };
     (@get Entries, $r:ident, $a:expr) => { $r.entries($a) };
     (@get Flag($d:expr), $r:ident, $a:expr) => { $r.flag($a, $d) };

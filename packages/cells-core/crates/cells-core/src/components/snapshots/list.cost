@@ -19,7 +19,7 @@ symbols, and words in a list of texts, get none: cells 23 · essential 0 · cons
 tuples written as a list of maths in a graph get a hint: cells 25 · essential 4 · constant 21 · instrs 0 · components 5
 a list of tuples is a list of maths: cells 13 · essential 0 · constant 13 · instrs 0 · components 5
 a list of components holds them as items, a group kept whole: cells 44 · essential 12 · constant 29 · instrs 3 · components 12
-a group kept whole is one item, so there is no third: cells 15 · essential 0 · constant 15 · instrs 0 · components 7
+a group kept whole is one item, so there is no third: cells 19 · essential 0 · constant 19 · instrs 0 · components 8
 content beside a value is an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 an li written in it is left out, with a warning: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 an li in a list of components is left out: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
@@ -30,3 +30,5 @@ a list's unordered: cells 14 · essential 0 · constant 14 · instrs 0 · compon
 a label in a list of texts is its text: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 a name inside a copy of a copy of a list, and from an iteration: cells 37 · essential 0 · constant 37 · instrs 0 · components 30
 a name inside a copy in an iteration an index names is not the original's: cells 16 · essential 0 · constant 16 · instrs 0 · components 9
+a name inside a copy in an iteration the repeat never makes: cells 16 · essential 0 · constant 16 · instrs 0 · components 9
+only a list of maths takes the settings that read its text: cells 19 · essential 0 · constant 19 · instrs 0 · components 10

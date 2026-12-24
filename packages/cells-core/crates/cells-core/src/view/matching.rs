@@ -302,14 +302,18 @@ fn check_work(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let doc = r.doc;
     let shown = !doc.auto_submit() && !super::rest::under_check_work(r, c);
     out.insert("showCheckWork".into(), shown.into());
-    for (name, fallback) in [
-        ("submitLabel", "Check Work"),
-        ("submitLabelNoCorrectness", "Submit Response"),
+    for (name, id, english) in [
+        ("submitLabel", "answer-submit-label", "Check Work"),
+        (
+            "submitLabelNoCorrectness",
+            "answer-submit-label-no-correctness",
+            "Submit Response",
+        ),
     ] {
         out.insert(
             name.into(),
             doc.attr_text(c, name)
-                .unwrap_or_else(|| fallback.into())
+                .unwrap_or_else(|| r.word(id, english))
                 .into(),
         );
     }

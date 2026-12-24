@@ -6,6 +6,7 @@
 mod added;
 mod answer;
 mod blank_text;
+mod branch_props;
 mod choice;
 mod copies;
 mod index_exprs;
@@ -82,6 +83,9 @@ struct Outlining<'a> {
     /// container copies they read through were made (`$g.s`, `g` a group
     /// made from a pick): tried again once they are (#3894).
     awaiting_choice_refs: Vec<(TemplateId, RefChildId)>,
+    /// The names registered for a choice shown again
+    /// (`register_shown_names`).
+    shown_names: HashSet<(TemplateId, ElemId, NameId)>,
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
@@ -249,6 +253,7 @@ impl<'a> Outlining<'a> {
             choice_own: None,
             choice_extend_target: None,
             awaiting_choice_refs: Vec::new(),
+            shown_names: HashSet::default(),
             repeat_items: Vec::new(),
             items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
@@ -325,7 +330,12 @@ impl<'a> Outlining<'a> {
         // A typed list's repeat whose iterations are each a bare
         // reference: each an entry of the list's type (row 175).
         self.wrap_bare_iterations();
+        // A branch or an iteration holding one bare reference, reached into
+        // by an index: the component it names, made there (#4584).
+        self.wrap_indexed_refs();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
+        crate::trace::span("branch props").run(|| self.make_branch_props(0));
+        let with_props = self.settled.choices.len();
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");
@@ -334,6 +344,11 @@ impl<'a> Outlining<'a> {
         }
         // A bare `$g.s` read through a container copy, now made.
         self.rebuild_awaiting_choice_refs();
+        // The options a container copy was just made of (`<group
+        // extend="$s"/>`), as those written.
+        self.wrap_indexed_refs();
+        // And the choices those made.
+        self.make_branch_props(with_props);
         // A repeat's item is typed before the extends are planned: an
         // extend of one (`<math extend="$x">`) plans against the type its
         // sequence gives it, not the untyped item (#3413).
@@ -394,6 +409,28 @@ impl<'a> Outlining<'a> {
         }
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
         crate::trace::span("read once").run(|| self.mark_superseded());
+        self.count_gathered();
+    }
+
+    /// How many each collect of points gathers, where its source says
+    /// ([`Settled::gathered`]), for those that read its points one by one.
+    fn count_gathered(&mut self) {
+        let points = crate::components::Role::ListPoint.ty();
+        for t in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(t);
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                if !matches!(
+                    self.outlined(t).elems[e.index()].body,
+                    Body::Collect { component_type } if component_type == points
+                ) {
+                    continue;
+                }
+                let rd = Reader::new(self.dast, &self.settled);
+                if let Some(n) = rd.gathered_count(&mut self.ar, t, e) {
+                    self.settled.gathered.insert((t, e), n);
+                }
+            }
+        }
     }
 
     /// Of each element's children of a type it uses only one of, the
@@ -1688,6 +1725,19 @@ impl<'a> Outlining<'a> {
                         mark_read(d, n);
                         continue;
                     }
+                    // An input stands for no value: in a `<group>` a tag
+                    // reads the values of, an error at it, and the group
+                    // is what else it holds (REFERENCES-1.11).
+                    if let Some(o) = owner
+                        && ComponentType::from_tag(tag).is_some_and(ComponentType::is_input)
+                        && self.in_group_read_as_values(t, o)
+                    {
+                        if let Some(error) = self.rd().input_in_value(n) {
+                            self.ar.error_at(n, &error);
+                        }
+                        mark_read(d, n);
+                        continue;
+                    }
                     if let Some(o) = owner
                         && ComponentType::from_tag(tag)
                             .is_some_and(|ty| ty.def().machinery == Some(Machinery::Choice))
@@ -1762,6 +1812,32 @@ impl<'a> Outlining<'a> {
             self.warn_misplaced(t, owner, nodes, &misplaced);
         }
         kids
+    }
+
+    /// Whether element `e` is a `<group>` whose items a tag showing none of
+    /// its children reads as values: in a `<tally>` or a `<sum>`, at any
+    /// depth of groups. A `<list>`, a `<sort>` or a `<shuffle>` shows its
+    /// items, and reads its own.
+    fn in_group_read_as_values(&self, t: TemplateId, e: ElemId) -> bool {
+        let elems = &self.outlined(t).elems;
+        let mut at = e;
+        let mut in_group = false;
+        while at != ROOT_SCOPE
+            && let Some(el) = elems.get(at.index())
+        {
+            let ty = el.component_type;
+            if ty.plays(Role::Group) && matches!(el.body, Body::Plain) {
+                in_group = true;
+                at = el.name_scope;
+                continue;
+            }
+            return in_group
+                && ty.def().children.kind == crate::components::ChildrenKind::List
+                && !ty.plays(Role::ItemList)
+                && el.node != NodeId::NONE
+                && !matches!(self.dast.str(el.node), "list" | "sort" | "shuffle");
+        }
+        false
     }
 
     /// Whether a child of tag `tag` of `parent` is left out: its type is

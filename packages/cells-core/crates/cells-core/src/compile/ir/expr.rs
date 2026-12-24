@@ -10,7 +10,8 @@
 //! references sit; each piece is [`spelled`] and parsed by the engine.
 
 use super::RefId;
-use crate::sym::{Shape, Tree};
+pub(crate) use crate::sym::Bracketed;
+use crate::sym::{Brackets, Shape, Tree};
 
 crate::index::index_type! {
     /// An expression: a position in an [`Arena`].
@@ -77,14 +78,17 @@ pub(crate) enum LeafShape {
     Live {
         /// Cells per entry.
         width: u8,
-        /// Alone in parentheses, `($l)`: a tuple of them when more than
-        /// one.
-        tuple: bool,
+        /// Where the reference sits among brackets (LISTS-2.9); a point's
+        /// coordinates, wherever they are, are alone in parentheses.
+        bracket: Bracketed,
     },
-    /// One math cell holding a list (a repeat's or a collect's values),
-    /// alone in parentheses: the tuple of its entries when more than one
-    /// (`SymKind::ListAsTuple`), bound as one math leaf.
-    ListTuple,
+    /// One math cell holding a list (a repeat's or a collect's values) in
+    /// brackets: what they make of its entries (`SymKind::ListAmong`),
+    /// bound as one math leaf.
+    ListCell {
+        /// Where the reference sits among them (LISTS-2.9).
+        bracket: Bracketed,
+    },
     /// A list of entries, `width` cells each.
     List {
         /// Cells per entry: a tuple of them when more than one.
@@ -94,44 +98,21 @@ pub(crate) enum LeafShape {
     },
 }
 
-/// Where a reference to a list sits among brackets in math text (LISTS-2.9):
-/// a list in brackets is its items written there.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Bracketed {
-    /// Not directly inside brackets: the list of its entries.
-    None,
-    /// Alone between a pair of brackets of this kind, `($l)`, `{$l}`: the
-    /// value they make of its items.
-    Alone(Shape),
-    /// One entry among others between brackets, `($l, 7)`: its items are
-    /// entries there, spliced in by [`splice_lists`].
-    Entry,
-}
-
-impl Bracketed {
-    /// The value brackets of kind `kind` make of `entries` written in them,
-    /// as the text written out reads: a set is a set of any count; a tuple,
-    /// an array or a vector of one entry is that entry, of none the
-    /// missing value (`None`, the blank).
-    pub(crate) fn around<L>(kind: Shape, mut entries: Vec<Tree<L>>) -> Option<Tree<L>> {
-        if kind == Shape::Set || entries.len() > 1 {
-            // A set of any count; and a set alone in braces is spliced as
-            // an entry, so `Alone` is never a set.
-            return Some(Tree::Shape(kind, entries));
-        }
-        entries.pop()
-    }
-}
-
 /// `tree` with each list a [`Bracketed::Entry`] reference made
 /// (`Tree::Shape(Shape::List, ..)` inside another shape) spliced into the
 /// shape around it (LISTS-2.9): `($l, 7)` with `l` holding 1 and 2 is
 /// `(1, 2, 7)`. A shape that took a splice is read as the text written
 /// out with the items ([`Bracketed::around`]); where that is the missing
-/// value, `missing`.
-pub(crate) fn splice_lists<L: Clone>(tree: Tree<L>, missing: &impl Fn() -> Tree<L>) -> Tree<L> {
-    let go = |t: Tree<L>| splice_lists(t, missing);
-    let boxed = |t: Box<Tree<L>>| Box::new(splice_lists(*t, missing));
+/// value, `missing`. A leaf `among` says is a list's entries, counted in
+/// the tick, keeps the shape it is alone in, which the engine reads with
+/// them (`($s, $l)` with `l` empty and `s` a live sequence).
+pub(crate) fn splice_lists<L: Clone>(
+    tree: Tree<L>,
+    missing: &impl Fn() -> Tree<L>,
+    among: &impl Fn(&L) -> bool,
+) -> Tree<L> {
+    let go = |t: Tree<L>| splice_lists(t, missing, among);
+    let boxed = |t: Box<Tree<L>>| Box::new(splice_lists(*t, missing, among));
     match tree {
         Tree::Shape(kind, entries) if kind != Shape::List => {
             let mut spliced = false;
@@ -145,7 +126,8 @@ pub(crate) fn splice_lists<L: Clone>(tree: Tree<L>, missing: &impl Fn() -> Tree<
                     e => out.push(e),
                 }
             }
-            if !spliced {
+            let live = matches!(&out[..], [Tree::Cell { cell, .. }] if among(cell));
+            if !spliced || live {
                 return Tree::Shape(kind, out);
             }
             Bracketed::around(kind, out).unwrap_or_else(missing)
@@ -161,10 +143,14 @@ pub(crate) fn splice_lists<L: Clone>(tree: Tree<L>, missing: &impl Fn() -> Tree<
         Tree::Call(f, xs) => {
             let mut out = Vec::with_capacity(xs.len());
             for x in xs {
-                match go(x) {
-                    Tree::Shape(Shape::List, items) => out.extend(items),
-                    x => out.push(x),
+                match x {
+                    // One of no items is no argument.
+                    Tree::Shape(Shape::List, items) => out.extend(items.into_iter().map(go)),
+                    x => out.push(go(x)),
                 }
+            }
+            if out.is_empty() {
+                out.push(missing());
             }
             Tree::Call(f, out)
         }
@@ -212,7 +198,7 @@ impl LeafShape {
             }
             LeafShape::List { width, bracket } => (usize::from(width.max(1)), bracket),
             LeafShape::Live { width, .. } => (usize::from(width.max(1)), Bracketed::None),
-            LeafShape::ListTuple => return cells.pop(),
+            LeafShape::ListCell { .. } => return cells.pop(),
         };
         let entry = |cells: Vec<Tree<L>>| match <[Tree<L>; 1]>::try_from(cells) {
             Ok([one]) => one,
@@ -258,7 +244,7 @@ impl LeafShape {
         match self {
             LeafShape::Tuple { len } => named.min(usize::from(len)),
             LeafShape::List { .. } | LeafShape::Live { .. } => named,
-            LeafShape::ListTuple => named.min(1),
+            LeafShape::ListCell { .. } => named.min(1),
         }
     }
 }
@@ -625,6 +611,15 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
         }
     }
 
+    /// Whether the expression is a number once `i` is read as the
+    /// imaginary unit: it names `i`, and no other free symbol.
+    pub(crate) fn is_complex(&self, id: ExprId) -> bool {
+        let mut names = Vec::new();
+        self.symbols(id, &mut names);
+        names.retain(|s| named_constant(s).is_none());
+        names == ["i"]
+    }
+
     /// The free symbols, in first-appearance order.
     pub(crate) fn symbols(&self, id: ExprId, out: &mut Vec<String>) {
         match self.get(id) {
@@ -922,9 +917,10 @@ pub(crate) fn tokenize_with(
             out.push(match c {
                 '+' | '-' | '*' | '/' | '^' => Token::Op(c),
                 // The percent unit after what it follows (`40%`, `$n%`,
-                // `<number>50</number>%`), the engine's to read, as text
-                // notation's `25%` is (math.notation).
-                '%' => Token::Op(c),
+                // `<number>50</number>%`) and the dollar before (`$5`: a
+                // reference is read before the text is), the engine's to
+                // read, as text notation's units are (math.notation).
+                '%' | '$' => Token::Op(c),
                 // Only conditions use these; the math parser rejects them.
                 '<' | '>' | '!' | '&' | '|' => Token::Op(c),
                 '(' => Token::LParen,
@@ -989,6 +985,7 @@ pub(crate) fn spell_into(
         }
         match tok {
             Token::Num(v) if *v == std::f64::consts::PI => text.push_str("pi"),
+            Token::Num(v) if *v == std::f64::consts::E => text.push('e'),
             Token::Num(v) => {
                 let _ = write!(text, "{v}");
             }
@@ -1159,6 +1156,32 @@ pub(crate) fn split_top(toks: &[Token], sep: &Token) -> Vec<Vec<Token>> {
 /// token run is one: the one reading of math text as a tuple.
 pub(crate) fn tuple_entries(toks: &[Token]) -> Option<Vec<Vec<Token>>> {
     unwrap_parens(toks).map(|inner| split_top(inner, &Token::Comma))
+}
+
+/// The brackets a whole token run is written in and its parts between
+/// their commas, `($l, x)`, `⟨$l, x⟩`, `{$l, x}` or `[$l, x]`: None for
+/// anything else, an interval's mixed brackets among it.
+pub(crate) fn bracket_parts(toks: &[Token]) -> Option<(Brackets, Vec<Vec<Token>>)> {
+    let brackets = match (toks.first()?, toks.last()?) {
+        (Token::LParen, Token::RParen) => Brackets::Round,
+        (Token::Open('['), Token::Close(']')) => Brackets::Square,
+        (Token::Open('{'), Token::Close('}')) => Brackets::Braces,
+        (Token::Open('⟨'), Token::Close('⟩')) => Brackets::Angle,
+        _ => return None,
+    };
+    let mut depth = 0i32;
+    for (i, t) in toks.iter().enumerate() {
+        if t.opens() {
+            depth += 1;
+        } else if t.closes() {
+            depth -= 1;
+        }
+        if depth == 0 && i + 1 != toks.len() {
+            return None;
+        }
+    }
+    let inner = toks.get(1..toks.len() - 1)?;
+    Some((brackets, split_top(inner, &Token::Comma)))
 }
 
 /// Strip one pair of enclosing parentheses, if the whole token run is

@@ -18,8 +18,8 @@
 //! records (ADR 0053): points, when one is a point or a vector (every
 //! operand then one, its displacement for a vector); else booleans, when
 //! every one is; else texts, when one is text or a boolean (each other
-//! operand then its text, made in the tick, compared as text: only a
-//! `<sortIndices>` or a `<tally>` still reads such a mix); else
+//! operand then its text, made in the tick, compared as text: only under a
+//! written `type`); else
 //! expressions, when one can be math (each operand then a math cell,
 //! compared by value when every one evaluates to a number, else by its
 //! text); else numbers.
@@ -416,10 +416,22 @@ pub(crate) fn wire_order(
     let written = how.r#type.is_some();
     let pieces = pieces_of(ctx, how.r#type.as_deref(), &entries, true);
     let mut ops = operands_of(ctx, entries, pieces)?;
-    if out != Out::Indices {
+    let converted = how
+        .r#type
+        .as_deref()
+        .and_then(|t| converting(t, &ops))
+        // Live items are ordered as numbers alone: numbers under
+        // `type="math"` stay the numbers they are.
+        .filter(|&m| {
+            counts.is_empty() || m != Mode::Math || !matches!(mode_of(ty, &ops), Ok(Mode::Number))
+        });
+    if converted.is_none() {
         one_type(ty, &mut ops, written)?;
     }
-    let mode = mode_of(ty, &ops)?;
+    let mode = match converted {
+        Some(mode) => mode,
+        None => mode_of(ty, &ops)?,
+    };
     // A collection whose count only the run knows: its items are live
     // entries of a capped list. Numbers alone, whose order puts the
     // missing value after every number; a `<sortIndices>`'s positions only
@@ -685,8 +697,8 @@ impl ItemType {
     }
 }
 
-/// LISTS-2.5: the operands of a `<sort>`, `<shuffle>` or `<tally>` of type `ty` have one
-/// type, decided at load, else `doenet-e0076`. A piece of bare text is
+/// LISTS-2.5: the operands of an element of type `ty` that compares values (a
+/// `<sort>`, a `<tally>`, an `<indexOf>`, ...) have one type, decided at load, else `doenet-e0076`. A piece of bare text is
 /// read as the type of the components beside it, so it changes `ops`
 /// (`<sort><text>b</text> a</sort>` is two texts, `<sort>$n x</sort>` two
 /// maths); when `type` is `written`, the pieces have that type and count
@@ -734,6 +746,27 @@ pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) ->
                 .join(", "),
         }),
     }
+}
+
+/// What a written `type` reads the values `ops` as, each converted as an
+/// entry of a `<list>` of that type is (LISTS-2.5, LISTS-2.8): `number`,
+/// `math` or `text`. None for another type and where an operand is no
+/// value it converts (a point; a boolean among maths), which the operands'
+/// own types decide.
+pub(crate) fn converting(written: &str, ops: &[Operand]) -> Option<Mode> {
+    let mode = match written.trim().to_ascii_lowercase().as_str() {
+        "number" => Mode::Number,
+        "math" => Mode::Math,
+        "text" => Mode::Text,
+        _ => return None,
+    };
+    ops.iter()
+        .all(|o| match o.kind {
+            ValueKind::Number | ValueKind::Math | ValueKind::Text => true,
+            ValueKind::Boolean => mode != Mode::Math,
+            ValueKind::Point | ValueKind::List => false,
+        })
+        .then_some(mode)
 }
 
 /// What the operands `ops` of an element of type `ty` are read as, one
@@ -922,6 +955,18 @@ pub(crate) fn operand_ports(
     mode: Mode,
     raw_numbers: bool,
 ) -> Result<Vec<Port>> {
+    operand_ports_read(ctx, wiring, ops, mode, raw_numbers, None)
+}
+
+/// [`operand_ports`], the text of those that are maths read as `opts` say.
+pub(crate) fn operand_ports_read(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    ops: &[Operand],
+    mode: Mode,
+    raw_numbers: bool,
+    opts: Option<&crate::sym::ParseOpts>,
+) -> Result<Vec<Port>> {
     let mut ports = Vec::with_capacity(ops.len());
     for o in ops {
         let (e, kind) = (o.entry.clone(), o.kind);
@@ -931,7 +976,8 @@ pub(crate) fn operand_ports(
                 let wire = match mode {
                     Mode::Text => Wire::given_text(id, ctx.intern(text.trim())),
                     Mode::Math => {
-                        Wire::given_math(id, crate::sym::Engine::new().parse_tree(text.trim()).ok())
+                        let mut engine = crate::sym::Engine::new();
+                        Wire::given_math(id, engine.parse_tree_as(text.trim(), opts).ok())
                     }
                     Mode::Boolean => {
                         let v = text.trim().eq_ignore_ascii_case("true");
@@ -951,6 +997,9 @@ pub(crate) fn operand_ports(
                 wiring.hidden_wire(wire)
             }
             ListEntry::Math(id) => {
+                if let Some(opts) = opts {
+                    ctx.read_as(id, opts.clone());
+                }
                 let m = wiring.hidden(Source::sym_expr(id, Post::None));
                 if mode == Mode::Text {
                     wiring.hidden(Source::computed(text_of(false), vec![m]))
@@ -984,13 +1033,27 @@ pub(crate) fn operand_ports(
                 (Mode::Text, ValueKind::Number) if raw_numbers => {
                     operands(ctx, wiring, vec![e], super::PieceKind::Number, false)?[0]
                 }
-                (Mode::Text, ValueKind::Number | ValueKind::Boolean) => {
+                (Mode::Text, ValueKind::Number) => {
                     let p = operands(ctx, wiring, vec![e], super::PieceKind::Number, false)?[0];
-                    let booleans = kind == ValueKind::Boolean;
-                    wiring.hidden(Source::computed(text_of(booleans), vec![p]))
+                    wiring.hidden(Source::computed(text_of(false), vec![p]))
+                }
+                // `true` or `false`: a text, though no number.
+                (Mode::Text, ValueKind::Boolean) => {
+                    let ListEntry::Ref(p) = e else {
+                        unreachable!("matched as a reference")
+                    };
+                    let b = wiring.hidden(Source::reference(p));
+                    wiring.hidden(Source::computed(text_of(true), vec![b]))
                 }
                 (Mode::Boolean, _) => {
                     operands(ctx, wiring, vec![e], super::PieceKind::Boolean, false)?[0]
+                }
+                // The text itself, a handle.
+                (Mode::Text, ValueKind::Text) => {
+                    let ListEntry::Ref(p) = e else {
+                        unreachable!("matched as a reference")
+                    };
+                    wiring.hidden(Source::reference(p))
                 }
                 _ => operands(ctx, wiring, vec![e], super::PieceKind::Number, false)?[0],
             },

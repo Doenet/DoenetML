@@ -396,15 +396,24 @@ impl SourceReader<'_> {
     }
 
     /// How math list `el` reads the text of its items (#2986): its
-    /// literal `splitSymbols` and `functionSymbols`, read; none when it
-    /// writes neither (or neither literally).
-    pub(in crate::compile) fn list_read_opts(&self, el: NodeId) -> Option<crate::sym::ParseOpts> {
-        // A list with no node (one a module's attribute made) writes none.
-        if el == NodeId::NONE {
-            return None;
-        }
+    /// literal `splitSymbols`, `functionSymbols` and
+    /// `parseScientificNotation`, read; none when it writes none (or none
+    /// literally).
+    /// `around` is what gives it the settings it writes none of (a
+    /// matrix, its rows and columns), else none.
+    pub(in crate::compile) fn list_read_opts(
+        &self,
+        el: NodeId,
+        around: NodeId,
+    ) -> Option<crate::sym::ParseOpts> {
         let d = self.dast;
-        let text = |name: &str| d.attr(el, name).and_then(|a| self.attr_text(a));
+        // A list with no node (one a module's attribute made) writes none.
+        let written = |el: NodeId, name: &str| (el != NodeId::NONE).then(|| d.attr(el, name))?;
+        let text = |name: &str| {
+            // Both read, so neither is told unread.
+            let (own, given) = (written(el, name), written(around, name));
+            own.or(given).and_then(|a| self.attr_text(a))
+        };
         let opts = crate::sym::ParseOpts {
             no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),
             function_symbols: text("functionSymbols").map(|s| {
@@ -413,6 +422,8 @@ impl SourceReader<'_> {
                     .map(str::to_string)
                     .collect()
             }),
+            scientific: text("parseScientificNotation")
+                .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false")),
             ..Default::default()
         };
         (!opts.is_default()).then_some(opts)
@@ -807,6 +818,11 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<ValueKey> {
+        // A component with no value that shows its equation (a `<line>`) is
+        // a response itself (TYPES-2.2, #4481).
+        if let Some((at, x, _)) = self.object_read(ar, t, p) {
+            return Some(ValueKey::Static(at, x, None));
+        }
         match self.ref_value_kind(ar, t, p)? {
             ValueKind::Number
             | ValueKind::Math
@@ -895,6 +911,40 @@ impl SourceReader<'_> {
         }
         let (at, x) = self.static_target(ar, t, p)?;
         Some((at, x, plan.prop))
+    }
+
+    /// The component with no value that shows its equation (a `<line>`) a
+    /// bare reference `p`, planned from template `t`, names, with its type:
+    /// a response of its own type, which holds its equation (TYPES-2.2,
+    /// #4481).
+    pub(in crate::compile) fn object_read(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId, ComponentType)> {
+        let (at, x, prop) = self.value_target(ar, t, p)?;
+        let ty = self.outlined(at).elems[x.index()].component_type;
+        (prop.is_none() && ty.shows_equation()).then_some((at, x, ty))
+    }
+
+    /// The component response `r` of template `t` records, where it is one
+    /// with no value ([`object_read`](Self::object_read)): the reference to
+    /// it, and its type.
+    pub(in crate::compile) fn object_response(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        r: ElemId,
+    ) -> Option<(RefId, ComponentType)> {
+        let &(p, _) = self
+            .settled
+            .value_responses
+            .iter()
+            .filter(|((at, _), _)| *at == t)
+            .flat_map(|(_, made)| made.iter())
+            .find(|&&(_, x)| x == r)?;
+        Some((p, self.object_read(ar, t, p)?.2))
     }
 
     /// Value reference `p`, planned from template `t`, as a response

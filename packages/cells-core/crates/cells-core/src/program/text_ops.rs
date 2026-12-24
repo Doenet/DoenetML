@@ -25,6 +25,9 @@ pub enum SplitBy {
     /// as [`SplitBy::ListItem`] reads them where a comma is written, else
     /// what the white space separates; the empty text none.
     ListEntry,
+    /// The entries a list of texts held as one text is joined from
+    /// ([`Sep::Entries`](super::texts::Sep::Entries)); the empty text none.
+    Entry,
 }
 
 impl SplitBy {
@@ -38,6 +41,7 @@ impl SplitBy {
             SplitBy::TextWord => 4.0,
             SplitBy::ListItem => 5.0,
             SplitBy::ListEntry => 6.0,
+            SplitBy::Entry => 7.0,
         }
     }
 
@@ -55,6 +59,8 @@ impl SplitBy {
             SplitBy::ListItem
         } else if v == 6.0 {
             SplitBy::ListEntry
+        } else if v == 7.0 {
+            SplitBy::Entry
         } else {
             SplitBy::Letter
         }
@@ -158,6 +164,11 @@ pub fn split(text: &str, by: SplitBy) -> Vec<String> {
         SplitBy::ListItem => list_items(text),
         SplitBy::ListEntry if text.contains(',') => list_items(text),
         SplitBy::ListEntry => split(text, SplitBy::TextWord),
+        SplitBy::Entry => text
+            .split('\u{1e}')
+            .filter(|e| !e.is_empty())
+            .map(str::to_string)
+            .collect(),
     }
 }
 
@@ -391,6 +402,15 @@ pub fn normal_size(text: &str, percent: bool) -> Option<String> {
         }
     }
     Some(format!("{}{unit}", size_number_text(v)))
+}
+
+/// `latex` as math in a label's text, between `\(` and `\)`: nothing where
+/// it is empty (an empty `<m>`, INHERITANCE-1.9).
+pub(crate) fn delimited_latex(latex: &str) -> String {
+    match latex.trim() {
+        "" => String::new(),
+        latex => format!("\\({latex}\\)"),
+    }
 }
 
 /// A name made a label (`labelIsName`, INHERITANCE-1.9): split into words

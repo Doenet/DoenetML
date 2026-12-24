@@ -208,7 +208,7 @@ pub(super) fn plan_random(
     // A default `to` is one past a literal `from`: by 1 for a uniform, by
     // the step for a discrete one.
     let one_past = |from: &Source, by: f64| match from {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(Source::constant(v + by)),
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(Source::constant(v + by)),
         _ => None,
     };
     let mut reported = Vec::new();
@@ -253,6 +253,7 @@ pub(super) fn plan_random(
                     &format!(
                         "<{tag} type=\"discreteUniform\">: its from, step, to and exclude leave no value to draw, so nothing can be drawn"
                     ),
+                    &[],
                 );
                 // Draws of no distribution: blanks (DIAGNOSTICS-2.5).
                 (
@@ -264,7 +265,7 @@ pub(super) fn plan_random(
                 // A step of 0 from a `from` that is `to`: that one value
                 // (#3935), as a step of 1 makes it.
                 let step = match step {
-                    Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) if v == 0.0 => {
+                    Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) if v == 0.0 => {
                         Source::constant(1.0)
                     }
                     step => step,
@@ -290,7 +291,7 @@ pub(super) fn plan_random(
                 (Some(sd), _) => sd,
                 (None, None) => Source::constant(1.0),
                 // A variance is the square of the deviation it stands for.
-                (None, Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v)))) => {
+                (None, Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)))) => {
                     Source::constant(v.sqrt())
                 }
                 (None, Some(_)) => {
@@ -300,7 +301,7 @@ pub(super) fn plan_random(
                 }
             };
             let literal = |s: &Source| match s {
-                Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
+                Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
                 _ => None,
             };
             if let (Some(m), Some(d)) = (literal(&mean), literal(&sd))
@@ -313,6 +314,7 @@ pub(super) fn plan_random(
                     &format!(
                         "Invalid mean ({m}) or standardDeviation ({d}) for a gaussian random variable. The mean must be a finite number, and the standardDeviation (or the variance it is derived from) must be finite and non-negative. No numbers can be sampled."
                     ),
+                    &[("mean", m.to_string()), ("standardDeviation", d.to_string())],
                 );
             }
             (Dist::Gaussian, vec![mean, sd], Vec::new())
@@ -383,7 +385,7 @@ fn empty_sequence(
     excludes: &[Source],
 ) -> Option<&'static str> {
     let literal = |s: &Source| match s {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
         _ => None,
     };
     let (f, s, t) = (literal(from)?, literal(step)?, literal(to)?);
@@ -426,7 +428,7 @@ fn discrete_bounds(
     excludes: &[Source],
 ) -> Option<(Source, Source, Source)> {
     let literal = |s: &Source| match s {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
         _ => None,
     };
     let step = step.unwrap_or_else(|| Source::constant(1.0));
@@ -518,7 +520,7 @@ pub(super) fn plan_draws_avoiding(
         )));
     }
     let param = |source: Source| match source {
-        Source::Leaf(Leaf::Given(v)) => Source::constant(v),
+        Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
         source => source,
     };
     let n_exclude = byte(excludes.len());

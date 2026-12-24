@@ -5779,11 +5779,10 @@ fn a_chart_sends_its_series_and_no_title_as_a_value() {
 }
 
 #[test]
-fn a_list_reads_a_collect_of_texts_as_its_entries_and_points_refuse_a_collect() {
+fn a_list_reads_a_collect_of_texts_as_its_entries() {
     // #3847: a collect of texts or booleans named whole in a list is its
     // items, of the type it gathers, written last (a capped list); before
-    // other items, refused. A collect read as points is refused, not one
-    // missing point. A paragraph's text nothing names warns of nothing.
+    // other items, refused (points: `collect_points.rs`). A paragraph's text nothing names warns of nothing.
     let doc = load(
         r#"<section name="s"><text>apple</text><text>fig</text><boolean>true</boolean><math displayDigits="5">3.14159</math></section><setup><collect componentType="text" from="$s" name="ct" /><collect componentType="boolean" from="$s" name="cb" /></setup><p name="a"><list name="ul">$ct</list>|$ul[2]|<list>kiwi $ct</list>|<list>false $cb</list>|<count>$ul</count></p><p name="b"><list>$ct kiwi</list></p><text>$ct</text>"#,
     )
@@ -5806,17 +5805,6 @@ fn a_list_reads_a_collect_of_texts_as_its_entries_and_points_refuse_a_collect() 
     // of a reference.
     let b = doc.resolve_path("b").unwrap();
     assert_eq!(doc.rendered_text(b), "\u{ff3f}, kiwi");
-    let doc = load(
-        r#"<graph name="g"><shortDescription>g</shortDescription><point>(1,2)</point><point>(3,4)</point></graph><collect name="c" from="$g" componentType="point"/><graph><shortDescription>h</shortDescription><polygon name="poly" vertices="$c"/></graph><p name="p">$poly.numVertices</p>"#,
-    )
-    .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unsupported" && d.message.contains("collect read as points")),
-        "{:?}",
-        doc.diagnostics()
-    );
     let doc = load(
         r#"<section name="s"><number displayDigits="5">3.14159</number><number>4</number></section><p name="a"><collect componentType="number" from="$s" name="cn" /></p><text>$cn</text>"#,
     )
@@ -5983,4 +5971,24 @@ fn a_text_entry_the_doenetml_fixes_holding_a_comma_is_an_info_at_its_list() {
         .collect();
     found.sort();
     assert_eq!(found, ["b, c", "e, f", "f(a, b)", "red, green"]);
+}
+
+/// A repeat whose `for` names a component in error (a collect with no
+/// componentType) makes no iterations: the error is the collect's alone,
+/// reported once at its cause (DIAGNOSTICS-2.5), not refused again at the
+/// repeat (#3825).
+#[test]
+fn a_repeat_over_a_component_in_error_makes_no_iterations() {
+    let doc = load(
+        r#"<group name="g"><boolean>true</boolean></group><collect name="c" from="$g"/><p name="p">[<repeat for="$c" type="boolean" valueName="v"><number>$v+1</number></repeat>]</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(codes, ["cells-bad-collect"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "[]");
 }

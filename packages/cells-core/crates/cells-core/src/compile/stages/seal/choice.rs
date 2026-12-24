@@ -141,9 +141,11 @@ impl Seal<'_> {
                                 let mut comps = self.templates[b.index()]
                                     .children
                                     .iter()
-                                    .filter(|c| !matches!(c, Child::Text(_)));
+                                    .filter(|c| !matches!(c, Child::Text(_)) && !self.aside(b, c));
                                 match (comps.next(), comps.next()) {
-                                    (Some(&Child::Elem(x)), None) => Some(x),
+                                    // A group of one is its component
+                                    // (LISTS-2.4).
+                                    (Some(&Child::Elem(x)), None) => Some(self.group_one(b, x)),
                                     _ => None,
                                 }
                             })
@@ -408,6 +410,84 @@ impl Seal<'_> {
         }
     }
 
+    /// Element `x` of template `t`, or where it is a plain group of one
+    /// component (a clone included), that component, through any number
+    /// of them.
+    fn group_one(&self, t: TemplateId, mut x: ElemId) -> ElemId {
+        for _ in 0..16 {
+            let row = self.view(t).row(x);
+            if !(row.component_type.plays(Role::Group) && matches!(row.body, Body::Plain)) {
+                break;
+            }
+            let mut comps = self.templates[t.index()].elems[x.index()]
+                .children
+                .iter()
+                .filter(|c| match c {
+                    Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                    c => !self.aside(t, c),
+                });
+            match (comps.next(), comps.next()) {
+                (Some(&Child::Elem(y)), None) => x = y,
+                _ => break,
+            }
+        }
+        x
+    }
+
+    /// Whether child `c` in template `t` is a setup, which is no component
+    /// of a wrapper (LISTS-2.4).
+    fn aside(&self, t: TemplateId, c: &Child) -> bool {
+        matches!(c, Child::Elem(x) if self.view(t).row(*x).component_type.is_aside())
+    }
+
+    /// The element a plain `<group>` `x` of template `t` names by its one
+    /// `$ref` child and nothing else ([`Self::macro_elem`]).
+    fn lone_macro_elem(&self, t: TemplateId, x: ElemId) -> Option<(TemplateId, ElemId)> {
+        let row = self.view(t).row(x);
+        if !(row.component_type.plays(Role::Group) && matches!(row.body, Body::Plain)) {
+            return None;
+        }
+        let mut one = None;
+        for c in &self.templates[t.index()].elems[x.index()].children {
+            match *c {
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(y) if self.view(t).row(y).component_type.tag() == "setup" => {}
+                ref c if one.is_none() => one = Some(c.clone()),
+                _ => return None,
+            }
+        }
+        match one? {
+            Child::Macro(id) => self.macro_elem(t, id),
+            // A group of one component, a copy made for a `$ref`
+            // (`<group>$g</group>`) included.
+            Child::Elem(y) => Some((t, y)),
+            Child::Text(_) => None,
+        }
+    }
+
+    /// The one element `$ref` child `id` of template `t` names by a path of
+    /// elements alone (no prop, no index): its template and element.
+    fn macro_elem(&self, t: TemplateId, id: RefChildId) -> Option<(TemplateId, ElemId)> {
+        let RefChildPlan::Ref(p) = self.tables[t.index()].ref_child_plans[id.index()] else {
+            return None;
+        };
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
+            return None;
+        }
+        let Some(&Step::Elem(y)) = plan.steps.last() else {
+            return None;
+        };
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let mut at = t;
+        for _ in 0..plan.hops {
+            at = self.templates[at.index()].parent?.0;
+        }
+        Some((at, y))
+    }
+
     /// The type element `x` of template `t` stands for in a branch
     /// interface (CHOICES-1.5, LISTS-2.4): a `<select>` that picks one,
     /// every option of which holds one component of one type, is that
@@ -436,16 +516,53 @@ impl Seal<'_> {
     /// typed list's, a repeat's iteration's one component's, a select of
     /// several's options' one component's, joined. None for what is no
     /// collection.
-    fn collection_item(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
+    fn collection_item(&self, mut t: TemplateId, mut x: ElemId) -> Option<ComponentType> {
+        // A group of one component, or of one `$ref` to an element
+        // (`<group>$ml</group>`): the collection it holds or names (ADR
+        // 0143, decision 2).
+        for _ in 0..16 {
+            match self.lone_macro_elem(t, x) {
+                Some(at) => (t, x) = at,
+                None => break,
+            }
+        }
         let row = self.view(t).row(x);
         if let Some(i) = row.component_type.list_item_type() {
             return Some(i);
+        }
+        // A sequence, or a selection from one of several picks: the type
+        // its `type` lists (ADR 0074); one of one pick is its value.
+        if row.component_type.entries_by_type() {
+            let literal = |name: &str| -> Option<String> {
+                let a = self.dast.attr_peek(row.node, name)?;
+                let mut s = String::new();
+                for &n in self.dast.attr_children(a) {
+                    match self.dast.kind(n) {
+                        NodeKind::Text => s.push_str(self.dast.str(n)),
+                        NodeKind::Other => {}
+                        _ => return None,
+                    }
+                }
+                Some(s)
+            };
+            let picks = row.component_type.tag().starts_with("select");
+            if row.node == NodeId::NONE
+                || (picks
+                    && (self.dast.attr_peek(row.node, "numToSelect").is_none()
+                        || literal("numToSelect").is_some_and(|v| v.trim() == "1")))
+            {
+                return None;
+            }
+            return row
+                .component_type
+                .entry_by_type(literal("type").as_deref())
+                .and_then(crate::components::entry_item_type);
         }
         let one = |b: TemplateId| {
             let mut comps = self.templates[b.index()]
                 .children
                 .iter()
-                .filter(|c| !matches!(c, Child::Text(_)));
+                .filter(|c| !matches!(c, Child::Text(_)) && !self.aside(b, c));
             match (comps.next(), comps.next()) {
                 (Some(&Child::Elem(y)), None) => Some(self.stand_type(b, y)),
                 _ => None,
@@ -832,15 +949,40 @@ impl Seal<'_> {
         }
     }
 
+    /// The choice a message names for the one at `at`: itself, or for one
+    /// with no name that shows another again (`$s` in a group), that one.
+    fn named_choice(&self, at: (TemplateId, ElemId)) -> (TemplateId, ElemId) {
+        let (mut t, mut e) = at;
+        for _ in 0..64 {
+            let row = &self.templates[t.index()].elems[e.index()];
+            let Some(p) = row.extend.filter(|_| row.name == StrId::NONE) else {
+                break;
+            };
+            let plan = &self.ar.refs[p.index()];
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                break;
+            };
+            if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+                break;
+            }
+            for _ in 0..plan.hops {
+                match self.templates[t.index()].parent {
+                    Some((pt, _)) => t = pt,
+                    None => return at,
+                }
+            }
+            e = x;
+        }
+        (t, e)
+    }
+
     /// Why `name` is not in a choice's branch interface, as the current
     /// core says it: the branch that lacks it (the `<else>`, or a case or
     /// an option by number), or the two types it has.
     fn not_in_interface(&self, cid: ChoiceId, name: &str, empty_branch: bool) -> Error {
         let def = &self.choices[cid.index()];
-        let choice = elem_label(
-            self.dast,
-            &self.templates[def.at.0.index()].elems[def.at.1.index()],
-        );
+        let (t, e) = self.named_choice(def.at);
+        let choice = elem_label(self.dast, &self.templates[t.index()].elems[e.index()]);
         let what = if def.reactive { "case" } else { "option" };
         let of = format!("`{choice}`");
         let mut types_differ = false;

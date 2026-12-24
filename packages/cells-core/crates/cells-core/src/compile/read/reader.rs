@@ -57,6 +57,10 @@ pub(in crate::compile) struct Arenas {
     /// planned as naming nothing, its error reported already
     /// ([`Boxes::naming_nothing`](crate::compile::ir::boxes::Boxes)).
     pub(in crate::compile) naming_nothing: crate::fx::HashSet<NodeId>,
+    /// The collects read as as many points as their source gathers
+    /// ([`GatheredCount`](crate::compile::ir::GatheredCount)), for the
+    /// check to compare with what it stamps.
+    pub(in crate::compile) gathered_counts: Vec<crate::compile::ir::GatheredCount>,
     /// The expression arena: cell leaves hold plan ids.
     pub(in crate::compile) arena: Arena<RefId>,
     /// The names a `<label for>` written apart from its input names,
@@ -73,6 +77,11 @@ pub(in crate::compile) struct Arenas {
     /// The planners' warnings about the source, which the compile reports
     /// with the boxes' errors.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
+    /// Each reference planned with a literal index that a list's written
+    /// end may be before (`$l[6]`), with the template it is read from:
+    /// planning checks them once every element is planned
+    /// (DIAGNOSTICS-2.7).
+    pub(in crate::compile) literal_indices: Vec<(TemplateId, RefId)>,
     /// A graphical object's `styleNumber` given by a reference, as the
     /// style walk found it: its node, its template and the reference.
     pub(in crate::compile) style_refs: Vec<(NodeId, TemplateId, RefId)>,
@@ -89,6 +98,10 @@ pub(in crate::compile) struct Arenas {
     /// `<abs>`'s content), where a list outside brackets is a type
     /// mismatch, as in a `<math>`'s own text (LISTS-1.7).
     pub(in crate::compile) one_value_math: bool,
+    /// Whether the math text being read is a `<number>`'s content: one
+    /// value, so a list outside brackets is a type mismatch (LISTS-1.7,
+    /// #4458), as in a `<math>`; one holding only an input is built.
+    pub(in crate::compile) number_math: bool,
     /// Whether the math being planned is a copied award's `<when>`, read
     /// under the copy (ADR 0130): a plain `<math>` written in it is its
     /// content there, so its references are the copy's answer's.
@@ -130,6 +143,9 @@ pub(in crate::compile) struct Arenas {
     /// when directly inside a pair (LISTS-2.9): read where the reference
     /// names a list.
     pub(in crate::compile) list_brackets: HashMap<RefId, Bracketed>,
+    /// The references of them whose one math holds a list: a list
+    /// input's (LISTS-2.9).
+    pub(in crate::compile) list_maths: crate::fx::HashSet<RefId>,
     /// The answers whose implicit input takes a list, as their content
     /// is one (ANSWERS-1.8), by node.
     pub(in crate::compile) list_answers: Vec<NodeId>,
@@ -160,6 +176,10 @@ pub(in crate::compile) struct Arenas {
     /// The references being walked, outermost first: a walk that reaches
     /// one of them again (`<list name="l">$l[1]</list>`, #4579) is a cycle.
     pub(in crate::compile) walking: Vec<WalkKey>,
+    /// The last walk made within another that failed: its error, and, of a
+    /// cycle, how many walks began before the loop's first. The walk around
+    /// it fails by it, and reports nothing of its own (DIAGNOSTICS-2.4).
+    pub(in crate::compile) failed_within: Option<(String, usize)>,
 }
 
 impl Arenas {
@@ -396,6 +416,25 @@ impl Arenas {
         })
     }
 
+    /// Reference `p` to a component's `hide` (`$n.hide`) as 1 or 0, where a
+    /// number or a condition counts it: a `hide` not given is false, not
+    /// the missing value its cell holds. None for any other reference.
+    pub(in crate::compile) fn own_hide_as_number(&mut self, p: RefId) -> Option<RefId> {
+        let plan = &self.refs[p.index()];
+        let prop = plan.prop?;
+        if plan.then.is_some()
+            || !plan.entries.is_empty()
+            || RefProp::named(prop.of, "hide")? != prop
+        {
+            return None;
+        }
+        let own = RefProp::named(prop.of, crate::components::derived::OWN_HIDE)?;
+        // Copied only here: every number's references are asked.
+        let mut plan = plan.clone();
+        plan.prop = Some(own);
+        Some(self.push_ref(plan))
+    }
+
     /// Plan `p`, to change: a prop named on it after it was planned.
     pub(in crate::compile) fn ref_mut(&mut self, p: RefId) -> &mut RefPlan {
         if self.walk_source.get(p.index()).copied().unwrap_or(false)
@@ -421,6 +460,7 @@ impl Arenas {
     /// planned before it found a copy's clones unmade (`with_clones`).
     pub(in crate::compile) fn truncate_refs(&mut self, n: usize) {
         self.refs.truncate(n);
+        self.literal_indices.retain(|(_, p)| p.index() < n);
         // The cache names plans by id, which the dropped ones' successors
         // will reuse: walk again what was walked. (Only outlining
         // truncates, before the cache exists.)

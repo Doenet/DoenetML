@@ -291,7 +291,7 @@ expectedFailures:
         reason: "a displacement written from the vector's own head is a dependency cycle"
         fails:
             - "after the load: renders v5: it is"
-            - "after the load: renders P: coords"
+            - "after the load: renders P: it is"
             - "after the load: renders v6: tail"
             - "after the load: renders v6: head"
             - 'after the load: unexpected error doenet-e0005 at "$(v5.head)"'
@@ -520,6 +520,13 @@ expect:
     diagnostics:
         - { level: error, marks: '<vector name="a">1, 2</vector>', code: doenet-e0098 }
         - { level: error, marks: '<vector name="b" head="1, 2"/>', code: doenet-e0098 }
+expectedFailures:
+    cells:
+        ref: "#4797"
+        reason: "the error is at the attribute, as LISTS-1.7 puts it, not at the vector"
+        fails:
+            - 'after the load: no error at "<vector name=\"b\" head=\"1, 2\"/>"'
+            - 'after the load: unexpected error doenet-e0098 at "head=\"1, 2\""'
 ```
 
 ```yaml case
@@ -2935,12 +2942,6 @@ expect:
         w: { tail: [1, null], head: [null, 2] }
         q: { tail: [0, 0], head: [null, null] }
         s: { tail: [0, 0], head: [null, 1] }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "a coordinate that isn't a number is NaN"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### vector.style: a vector is drawn as a line in its style

@@ -42,6 +42,8 @@ pub(crate) mod structural_sequence;
 pub(crate) mod typed_sequence;
 pub mod when;
 // markup-text group
+/// `<componentSize>`: a size written as text (CORE-REQUESTS row 212).
+pub(crate) mod component_size;
 /// `<displayDoenetML>`: DoenetML shown as text (ADR 0119).
 pub(crate) mod display_doenetml;
 // structure-pages group
@@ -234,6 +236,14 @@ pub(crate) fn plan_list(
     plan_list_as(ctx, pieces, max, false)
 }
 
+/// The error of a collection of a live count before other items of a list.
+fn collection_not_last() -> crate::error::Error {
+    crate::error::Error::Unsupported(
+        "a <repeat>, <collect> or <sequence> whose count a value gives beside other items of a typed <list>, but not last or not alone: write one, last"
+            .into(),
+    )
+}
+
 /// [`plan_list`], a math list's pieces of text and math text with their
 /// pairs made intervals when `intervals` (an `<intervalList>`'s, ADR 0041
 /// decision 8).
@@ -245,6 +255,12 @@ pub(crate) fn plan_list_as(
 ) -> crate::error::Result<(ElemWiring, usize)> {
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
+    // How a list of maths reads its text, read even where none of its
+    // entries is text. A list of another type doesn't take these settings:
+    // unread there, each is an error at it (LISTS-2.8).
+    if kind == EntryKind::Math {
+        ctx.list_read_opts();
+    }
     // A list whose whole content is a point's coordinates as a list
     // (`<list>$P.xs</list>`, #2989) is that one value, which a write to
     // the list passes to the point whole.
@@ -280,13 +296,20 @@ pub(crate) fn plan_list_as(
         }
         // Its live entries first: one such collection, written last.
         if !trailing {
-            return Err(crate::error::Error::Unsupported(
-                "a <repeat>, <collect> or <sequence> whose count a value gives beside other items of a typed <list>, but not last or not alone: write one, last"
-                    .into(),
-            ));
+            return Err(collection_not_last());
         }
         (entries, counts)
     } else {
+        // A repeat or a collect before other items, in a list of numbers:
+        // as one number it would be no value at all.
+        if kind == EntryKind::Number
+            && entries.len() > 1
+            && entries
+                .iter()
+                .any(|entry| matches!(entry, ListEntry::Ref(p) if ctx.items_count(*p).is_some()))
+        {
+            return Err(collection_not_last());
+        }
         (entries, Vec::new())
     };
     // A capped list of no collection, a module's list attribute (ADR 0117,
@@ -399,6 +422,20 @@ pub(crate) fn plan_list_as(
     Ok((wiring, n))
 }
 
+/// The number math text `id` is, an entry of a number list: `i^2` as the
+/// engine evaluates it, `i` being the imaginary unit, as in a `<number>`.
+fn number_of_expr(
+    ctx: &PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    id: crate::compile::api::ExprId,
+) -> Source {
+    if !ctx.expr_is_complex(id) {
+        return Source::math(id);
+    }
+    let held = wiring.hidden(Source::sym_expr(id, Post::None));
+    Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![held])
+}
+
 /// Entry `entry` of a value list whose entries are `kind`, as its wire:
 /// a reference an alias of what it names (a math cell read as the number
 /// it holds in a number list), a piece of text a given value of `kind`.
@@ -472,7 +509,9 @@ fn entry_wire(
             // A math cell is read as the number it holds.
             ListEntry::Ref(p) if kind == EntryKind::Number => ctx.entry_number(wiring, p).into(),
             ListEntry::Ref(p) => Source::reference(p).into(),
-            ListEntry::Math(id) if kind == EntryKind::Number => Source::math(id).into(),
+            ListEntry::Math(id) if kind == EntryKind::Number => {
+                number_of_expr(ctx, wiring, id).into()
+            }
             ListEntry::Math(id) => {
                 Source::sym_expr(id, Post::None.with_shapes(false, intervals)).into()
             }
@@ -483,7 +522,7 @@ fn entry_wire(
                         Ok(v) => Wire::given(id, v),
                         // Math, numeric or not (`1+1`, `x`), or none (`@`).
                         Err(_) => match ctx.entry_math(&ListEntry::Text(k, text)) {
-                            Some(expr) => Source::math(expr).into(),
+                            Some(expr) => number_of_expr(ctx, wiring, expr).into(),
                             None => Wire::given(id, NO_VALUE),
                         },
                     },

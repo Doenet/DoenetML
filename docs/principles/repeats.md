@@ -280,13 +280,6 @@ expectedFailures:
 name: nested repeats take one index per level
 doenetML: <repeat name="r" for="1 2" valueName="i"><repeat name="s" for="x y" valueName="j"><math name="m">$i $j</math></repeat></repeat><p>$r[2].s[1].m</p><p>$r[2][1]</p>
 expect: { shows: "1x, 1y, 2x, 2y 2x 2x" }
-expectedFailures:
-    cells:
-        ref: "#3794"
-        reason: "$r[2][1], an index into the repeat an iteration holds, is cells-uncopyable-type: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r[2][1]"'
 ```
 
 ```yaml case
@@ -400,14 +393,6 @@ doenetML: |
     <number>$a[2].b[3].c</number>
     <p>$a[2].b[3] $a[2][3].c</p>
 expect: { shows: "4, 7, 10, 5, 8, 11, 6, 9, 12 11 11 11 11 11 11 11 11" }
-expectedFailures:
-    cells:
-        ref: "#3794"
-        reason: "$a[2][3], an index into the repeat an iteration holds, is cells-not-indexable: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-not-indexable at "$a[2][3]"'
-            - 'after the load: unexpected error cells-not-indexable at "$a[2][3].c"'
 ```
 
 ```yaml case
@@ -506,24 +491,10 @@ expectedFailures:
             - 'after step 2 (load): unexpected warning doenet-w0100 at "$a[2][1][3]": Cannot reference index `$a[2][1][3]`'
     cells:
         ref: "#3794"
-        reason: "an index into nested repeats is refused (cells-uncopyable-type, cells-not-indexable)"
+        reason: "an index that stops at a repeat inside an iteration's repeat is refused (cells-uncopyable-type)"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "$r[1][1]": cannot copy a <repeatForSequence>'
-            - "after the load: unexpected error cells-not-indexable at \"$r[1][3]\": '$r' is"
-            - "after the load: unexpected error cells-not-indexable at \"$r[2][2]\": '$r' is"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r[3][1]": cannot copy a <repeatForSequence>'
-            - 'after step 1 (load): p shows'
-            - 'after step 1 (load): p2 shows'
-            - 'after step 1 (load): unexpected error cells-uncopyable-type at "$r[1][1][1]": cannot copy a <repeatForSequence>'
-            - 'after step 1 (load): unexpected error cells-uncopyable-type at "$r[2][1][2]": cannot copy a <repeatForSequence>'
-            - "after step 1 (load): unexpected error cells-not-indexable at \"$r[2][2][1]\": '$r' is"
-            - "after step 1 (load): unexpected error cells-not-indexable at \"$r[1][2][3]\": '$r' is"
-            - "after step 1 (load): unexpected error cells-not-indexable at \"$r[2][2]\": '$r' is"
-            - 'after step 2 (load): p shows'
-            - 'after step 2 (load): no error at "$a[2][1][3]"'
-            - "after step 2 (load): unexpected error cells-not-indexable at \"$a[2][3]\": '$a' is"
-            - "after step 2 (load): unexpected error cells-not-indexable at \"$a[2][3].c\": '$a.c' is"
+            - "after step 1 (load): p2 shows"
+            - 'after step 1 (load): unexpected error cells-uncopyable-type at "$r[2][2]"'
 ```
 
 ```yaml case
@@ -551,20 +522,6 @@ expectedFailures:
             - 'after the load: no error at "$g2[4]" quoting ["$g2[4]","<repeat>"]'
             - 'after the load: no error at "$gs[4]"'
             - 'after the load: unexpected warning doenet-w0181 at "$g2[4]": `$g2[4]`: the `<repeat>` made only 3 iterations.'
-    cells:
-        ref: "#3811, #3893, #3794"
-        reason: "a group made from an iteration or from a select is refused, and an index into nested repeats is cells-not-indexable"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$g2[4]" quoting ["$g2[4]","<repeat>"]'
-            - 'after the load: no error at "$gs[4]"'
-            - 'after the load: unexpected error cells-banned at "<group name=\"g2\" extend=\"$r[2]\" />"'
-            - 'after the load: unexpected error cells-banned at "<group name=\"g3\" copy=\"$r[1]\" />"'
-            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g2[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g2[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g3[3]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g2[4]"'
 ```
 
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were
@@ -618,12 +575,6 @@ steps:
       name: n
       value: "2"
       expect: { shows: "[2] [], [x]" }
-expectedFailures:
-    cells:
-        ref: "#3795"
-        reason: "an iteration withheld at a reload comes back empty: its input's value is not saved"
-        fails:
-            - "after step 6 (typeMath): shows"
 ```
 
 ```yaml case
@@ -678,12 +629,6 @@ steps:
               - { ref: "$r[1].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.creditAchieved", value: 0 }
               - { ref: "$r[2].ans.numSubmissions", value: 1 }
-expectedFailures:
-    cells:
-        ref: "#3795"
-        reason: "the iteration withheld at the reload comes back with no submissions"
-        fails:
-            - "after step 8 (typeMath): $r[2].ans.numSubmissions is"
 ```
 
 ```yaml case
@@ -775,13 +720,6 @@ steps:
           references:
               - { ref: "$r[2].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.submittedResponse", value: 4 }
-expectedFailures:
-    cells:
-        ref: "#3795"
-        reason: "the iteration withheld at the reload comes back never submitted"
-        fails:
-            - "after step 5 (typeMath): $r[2].ans.creditAchieved is"
-            - "after step 5 (typeMath): $r[2].ans.submittedResponse is"
 ```
 
 ```yaml case
@@ -815,17 +753,6 @@ steps:
               - { ref: "$s2.r[2].ans.creditAchieved", value: 1 }
               - { ref: "$s1.r[2].ans.submittedResponse", value: 4 }
               - { ref: "$s2.r[2].ans.submittedResponse", value: 6 }
-expectedFailures:
-    cells:
-        ref: "#3795"
-        reason: "iterations withheld at the reload come back never submitted"
-        fails:
-            - "after step 13 (typeMath): $s1.r[1].ans.creditAchieved is"
-            - "after step 13 (typeMath): $s1.r[2].ans.creditAchieved is"
-            - "after step 13 (typeMath): $s2.r[1].ans.creditAchieved is"
-            - "after step 13 (typeMath): $s2.r[2].ans.creditAchieved is"
-            - "after step 13 (typeMath): $s1.r[2].ans.submittedResponse is"
-            - "after step 13 (typeMath): $s2.r[2].ans.submittedResponse is"
 ```
 
 ```yaml case
@@ -1054,8 +981,8 @@ expectedFailures:
             - 'after the load: no error at "$w.x"'
             - 'after the load: unexpected warning doenet-w0193 at "$w.x"'
     cells:
-        ref: "#3825"
-        reason: "the error is at $w.x, but the iterations of the repeatForSequence show as a list: 1( 1, 0 ), 2( 2, 0 )"
+        ref: "#4791"
+        reason: "the cells core shows \"⟦⟧, ⟦⟧\", keeping the comma between iterations in error as LISTS-2.1 has it; the case expects the JavaScript core's #3303 behavior, no comma"
         fails:
             - "after the load: shows"
 ```
@@ -1125,14 +1052,6 @@ expect:
 name: an empty group in for is no item, nor is a group whose composites hold nothing
 doenetML: <setup><group name="e"/><group name="none"><conditionalContent><case condition="false"><point name="P">(1,0)</point></case></conditionalContent><conditionalContent><case condition="false"><text>a</text></case></conditionalContent></group><group name="g"><point name="P">(1,0)</point><text>z</text></group></setup><p><repeat name="r" for="$e $g" valueName="d">[$d.P]</repeat></p><p>$r.numItems</p><p><repeat name="r2" for="$none $g" valueName="d">[$d.P]</repeat></p><p>$r2.numItems</p>
 expect: { shows: "[(1,0)] 1 [(1,0)] 1" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a group of composites is taken as an item of several components, and a name after an item of several references is not read yet"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "$d.P"'
-            - 'after the load: unexpected error doenet-e0094 at "$d.P"'
 ```
 
 ```yaml case
@@ -1191,14 +1110,6 @@ expectedFailures:
         reason: "while the case shows nothing, $d.P is a blank: the item is taken as its one shown math"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3825"
-        reason: "a group holding a conditionalContent in for is cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$d.P"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$d.P"'
 ```
 
 ```yaml case

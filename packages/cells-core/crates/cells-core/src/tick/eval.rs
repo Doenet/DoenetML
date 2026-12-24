@@ -147,6 +147,9 @@ impl DirtyClosure {
                 let ins = &program.instrs[w * 64 + b];
                 let before = changed.len();
                 program.step(ins, sym, cells, Some(changed));
+                if !sym.state.exact.is_empty() {
+                    program.carry_exact(ins, sym, cells, Some(changed));
+                }
                 for &c in &changed[before..] {
                     // Readers come later in the schedule: above bit `b`, or in a later word.
                     self.mark_dependents(c, w, &mut bits, &mut hi);
