@@ -149,6 +149,9 @@ component! {
         splineTension: Number(0.8),
         splineForm: Text,
         flipFunction: LiteralFlag,
+        // Read back as written (its echo); sampled as the curve's own
+        // `samples` say.
+        numDiscretizationPoints: Text,
         draggable: Flag(true),
     }
     // A click or a focus changes nothing of it; a button may wait on one
