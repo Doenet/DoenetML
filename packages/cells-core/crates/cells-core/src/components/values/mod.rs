@@ -901,6 +901,13 @@ pub(crate) mod evaluate {
             }
             _ => {
                 let expr_port = reference(ctx, &mut wiring, "expr")?;
+                // A piecewise function evaluates numerically its pieces
+                // (`evalExpr`), which its formula can't write when one is
+                // interpolated.
+                let eval_expr = match ty.filter(|&ty| has_prop(ty, "evalExpr")) {
+                    Some(_) => reference(ctx, &mut wiring, "evalExpr")?,
+                    None => expr_port,
+                };
                 // Its own variable and domain where it has them (a
                 // piecewise function's: its first piece's variable), else
                 // `x` on the whole line.
@@ -919,7 +926,7 @@ pub(crate) mod evaluate {
                     "expr",
                     Of {
                         expr: expr_port,
-                        eval_expr: expr_port,
+                        eval_expr,
                         variable: x,
                         variables: x,
                         domain,

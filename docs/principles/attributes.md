@@ -155,13 +155,6 @@ expectedFailures:
             - "after the load: $t.tableName is"
             - "after the load: $u.tableName is"
             - 'after the load: no error at "number=\"maybe\""'
-    cells:
-        ref: "#4028"
-        reason: "silent; maybe is read as false, so t is unnumbered"
-        fails:
-            - "after the load: $t.tableName is"
-            - "after the load: $u.tableName is"
-            - 'after the load: no error at "number=\"maybe\""'
 ```
 
 ### ATTRIBUTES-2.1: a reader's change to an attribute written as plain text is kept
