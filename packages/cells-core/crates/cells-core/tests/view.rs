@@ -1521,6 +1521,144 @@ fn an_angle_in_degrees_is_shown_in_degrees_through_a_reference() {
     assert_eq!(data.props["latex"], Value::from("30^\\circ"));
 }
 
+/// An angle in a graph sends its three points: the PreFigure conversion
+/// draws it through the third (#2925).
+#[test]
+fn an_angle_in_a_graph_sends_its_third_point() {
+    let doc = load(r#"<graph><angle name="a" through="(3,0) (1,1) (1,4)"/></graph>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { data, .. } = element(&root, &v, &doc, "a") else {
+        panic!("an angle");
+    };
+    assert_eq!(
+        data.props["numericalFirstPoint"],
+        serde_json::json!([3.0, 0.0])
+    );
+    assert_eq!(data.props["numericalVertex"], serde_json::json!([1.0, 1.0]));
+    assert_eq!(
+        data.props["numericalThirdPoint"],
+        serde_json::json!([1.0, 4.0])
+    );
+}
+
+/// A function in a graph, drawn as a polyline through its samples, also
+/// sends its type and its formula, which the PreFigure conversion draws it
+/// by (#2925).
+#[test]
+fn a_function_in_a_graph_sends_its_type_and_formula() {
+    let doc = load(
+        r#"<graph><function name="f" domain="(-1,2]">t^2</function></graph>"#
+            .replace("<function ", r#"<function variables="t" "#)
+            .as_str(),
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { name, data, .. } = element(&root, &v, &doc, "f") else {
+        panic!("a function");
+    };
+    assert_eq!(name, "polyline");
+    assert_eq!(data.props["componentType"], Value::from("function"));
+    let definitions = data.props["fDefinitions"].as_array().unwrap();
+    assert_eq!(definitions.len(), 1);
+    let definition = &definitions[0];
+    assert_eq!(definition["functionType"], Value::from("formula"));
+    assert_eq!(definition["formula"], serde_json::json!(["^", "t", 2]));
+    assert_eq!(definition["variables"], serde_json::json!(["t"]));
+    assert_eq!(
+        definition["domain"],
+        serde_json::json!([["interval", ["tuple", -1.0, 2.0], ["tuple", false, true]]])
+    );
+}
+
+/// A function written with no `variables` sends its formula in `x`.
+#[test]
+fn a_function_in_x_in_a_graph_sends_its_formula() {
+    let doc = load(r#"<graph><function name="f">sin(pi x)</function></graph>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { data, .. } = element(&root, &v, &doc, "f") else {
+        panic!("a function");
+    };
+    let definitions = data.props["fDefinitions"].as_array().unwrap();
+    assert_eq!(definitions.len(), 1, "{:?}", data.props["fDefinitions"]);
+    assert_eq!(definitions[0]["variables"], serde_json::json!(["x"]));
+    assert_eq!(definitions[0]["domain"], Value::Null);
+}
+
+/// An endpoint and an equilibrium point, named `point` in a graph, send
+/// their own type (#2925).
+#[test]
+fn an_endpoint_and_an_equilibrium_point_send_their_type() {
+    let doc = load(
+        r#"<graph><endpoint name="e">(1,2)</endpoint><equilibriumPoint name="q">(3,4)</equilibriumPoint></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for (name, ty) in [("e", "endpoint"), ("q", "equilibriumPoint")] {
+        let FlatDastElement::Element {
+            name: element_name,
+            data,
+            ..
+        } = element(&root, &v, &doc, name)
+        else {
+            panic!("a point");
+        };
+        assert_eq!(element_name, "point");
+        assert_eq!(data.props["componentType"], Value::from(ty));
+    }
+}
+
+/// A curve in a graph sends its type, its parameter's range and its
+/// formulas, which the PreFigure conversion draws it by (#2925).
+#[test]
+fn a_curve_in_a_graph_sends_its_type_and_formulas() {
+    let doc = load(
+        r#"<graph><curve name="f"><function>x^2</function></curve>
+           <curve name="p" parMin="-2" parMax="3"><function>t</function><function>t^3</function></curve></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let props_of = |name: &str| match element(&root, &v, &doc, name) {
+        FlatDastElement::Element { data, .. } => data.props.clone(),
+        _ => panic!("a curve"),
+    };
+    let f = props_of("f");
+    assert_eq!(f["componentType"], Value::from("curve"));
+    assert_eq!(f["curveType"], Value::from("function"));
+    assert_eq!(f["flipFunction"], Value::from(false));
+    let definitions = f["fDefinitions"].as_array().unwrap();
+    assert_eq!(definitions.len(), 1);
+    assert_eq!(definitions[0]["formula"], serde_json::json!(["^", "x", 2]));
+    let p = props_of("p");
+    assert_eq!(p["curveType"], Value::from("parameterization"));
+    assert_eq!(p["parMin"], Value::from(-2.0));
+    assert_eq!(p["parMax"], Value::from(3.0));
+    let definitions = p["fDefinitions"].as_array().unwrap();
+    assert_eq!(definitions.len(), 2);
+    assert_eq!(definitions[1]["formula"], serde_json::json!(["^", "t", 3]));
+}
+
+/// A best-fit line, named `line` in a graph, sends its own type (#2925).
+#[test]
+fn a_best_fit_line_sends_its_type() {
+    let doc = load(
+        r#"<graph><line name="l" through="(0,0) (1,1)"/><bestFitLine name="b" data="(1,2) (2,3) (3,5)"/></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for (name, ty) in [("l", "line"), ("b", "bestFitLine")] {
+        let FlatDastElement::Element {
+            name: element_name,
+            data,
+            ..
+        } = element(&root, &v, &doc, name)
+        else {
+            panic!("a line");
+        };
+        assert_eq!(element_name, "line");
+        assert_eq!(data.props["componentType"], Value::from(ty));
+    }
+}
+
 /// Diffs taken after several ticks (an action that submits as it
 /// changes, the worker's `submitAllAnswers`): an element only one tick
 /// changed keeps its change, and one both changed is sent whole, as it

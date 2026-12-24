@@ -5855,14 +5855,6 @@ steps:
     - { do: submit, name: x, expect: {} }
     - { do: submit, name: hello, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] x x [answer] hello|hello [answer] true true" } }
-expectedFailures:
-    cells:
-        ref: "#3743"
-        reason: "a missing text response shows nothing, not \uff3f"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (editMath): shows"
-            - "after step 4 (setBoolean): shows"
 ```
 
 ```yaml case

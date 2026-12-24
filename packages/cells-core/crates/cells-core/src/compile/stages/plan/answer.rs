@@ -2286,7 +2286,9 @@ impl<'a> Planning<'a> {
                 Formed {
                     response: Source::alias(Arg::Elem(ti, text_input::Props::PORTS.value)),
                     correct: Source::absent(),
-                    submitted: Source::Leaf(Leaf::GivenText(None)),
+                    // Nothing submitted yet: the missing value, shown
+                    // blank (＿), as an unsubmitted math is (#3743).
+                    submitted: Source::Leaf(Leaf::missing_text()),
                     credit,
                     weight,
                     kind: Kind::Text,
