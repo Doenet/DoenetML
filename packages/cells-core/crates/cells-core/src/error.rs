@@ -632,7 +632,9 @@ pub enum Error {
         kinds: String,
     },
     /// A `<list type>` naming no type of list (`doenet-e0099`).
-    #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
+    #[error(
+        "type=\"{0}\" names no type of list: write one of \"math\", \"number\", \"text\", \"boolean\" or \"content\", or the tag of an object, such as \"point\". The type is decided from the items"
+    )]
     ListTypeUnknown(String),
     /// An action whose target can never take a change, as the DoenetML
     /// alone shows: fixed, or computed with no way back (#4120,

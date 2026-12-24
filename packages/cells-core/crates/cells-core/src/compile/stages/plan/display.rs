@@ -981,7 +981,7 @@ pub(crate) fn constant_math(text: &str) -> Option<f64> {
 
 /// The value of a constant expression: numbers, named constants and the
 /// functions the lowering knows; None for anything else.
-fn constant_expr(arena: &Arena<RefId>, id: ExprId) -> Option<f64> {
+pub(super) fn constant_expr(arena: &Arena<RefId>, id: ExprId) -> Option<f64> {
     let v = |id| constant_expr(arena, id);
     Some(match arena.get(id) {
         Expr::Num(x) => *x,
