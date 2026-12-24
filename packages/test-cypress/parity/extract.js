@@ -143,6 +143,9 @@ function extractDocument({ unwrapComposites = false } = {}) {
         if (rs) return rs[1];
         if (/^JXG[a-zA-Z]*\d/.test(c)) return null;
         if (/[0-9a-f]{6,}/i.test(c)) return null;
+        // CodeMirror's generated theme classes (`ͼ1q`), numbered by the
+        // order its themes were mounted, not by what they style
+        if (/^ͼ/.test(c)) return null;
         // a class that carries a generated id (the JS viewer's
         // `section-heading-_id_2`, the cells view's `section-heading-quiz:1`
         // for an unnamed division made by sugar): keep its stem
@@ -287,6 +290,10 @@ function extractDocument({ unwrapComposites = false } = {}) {
 
     function visit(el, d) {
         if (SKIP_TAGS.has(el.tagName)) return;
+        // the code editor's footer names the DoenetML build (`v0.7.27`,
+        // `v0.9.0-alpha1`): the two viewers are different releases by
+        // design, so it is no difference in the document
+        if (el.classList.contains("doenetml-version")) return;
         const cs = getComputedStyle(el);
         if (cs.display === "none") return;
         const tag = el.tagName.toLowerCase();
