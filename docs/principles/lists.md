@@ -9937,12 +9937,6 @@ expect:
         - { name: pl, shows: "3.1, 2.71828, 1.0" }
         - { name: pr, shows: "1.4" }
         - { name: pn, shows: "1.4142" }
-expectedFailures:
-    cells:
-        ref: "#4658"
-        reason: "with no setting on the list, its usual default digits win over the five the referenced math writes: 1.41"
-        fails:
-            - "after the load: pn shows"
 ```
 
 ```yaml case
@@ -9956,12 +9950,6 @@ expect:
     showsOf:
         - { name: p, shows: "3.14, 3.1416, 3.142" }
         - { name: q, shows: "3.14" }
-expectedFailures:
-    cells:
-        ref: "#4658"
-        reason: "an extend written in the list with no setting of its own keeps its source's displayDigits over the list's: 3.1416"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -9986,13 +9974,6 @@ expect:
 expectedFailures:
     js:
         ref: "#4657"
-        reason: "the list's usual default digits win over the round's and the math input's own: 3.14, 3.14"
-        fails:
-            - "after the load: a shows"
-            - "after the load: b shows"
-            - "after the load: c shows"
-    cells:
-        ref: "#4658"
         reason: "the list's usual default digits win over the round's and the math input's own: 3.14, 3.14"
         fails:
             - "after the load: a shows"
