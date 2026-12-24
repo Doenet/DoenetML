@@ -665,14 +665,6 @@ expect:
     references:
         - { ref: "$f.variables[2]", value: t }
         - { ref: $g.variable, value: x }
-expectedFailures:
-    cells:
-        ref: "#2998, #3474"
-        reason: "variables is an unknown property, and variable reads no value"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $f.variables[2] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$f.variables"'
 ```
 
 ```yaml case
@@ -739,12 +731,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "( x^{2} + 1, 1 )" }
-expectedFailures:
-    cells:
-        ref: "#4293"
-        reason: "the function is read as 0"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### function.piecewise-piece: a function in a `<piecewiseFunction>` is the piece on its domain

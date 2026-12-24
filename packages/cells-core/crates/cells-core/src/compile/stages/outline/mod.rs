@@ -222,7 +222,11 @@ impl<'a> Outlining<'a> {
             dast,
             settled,
             tables: Vec::new(),
-            ar: Arenas::default(),
+            ar: {
+                let mut ar = Arenas::default();
+                ar.naming_nothing = boxes.naming_nothing.cloned().unwrap_or_default();
+                ar
+            },
             boxes,
             work: Outline::default(),
             container_copies: Vec::new(),
