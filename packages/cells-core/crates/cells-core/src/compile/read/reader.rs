@@ -85,6 +85,10 @@ pub(in crate::compile) struct Arenas {
     /// where the author asked for 1 or 0 (VALUES-1.4). Elsewhere it is a type mix
     /// (ADR 0064, decision 4).
     pub(in crate::compile) booleans_in_math: bool,
+    /// Whether the math being planned is one value an operator reads (an
+    /// `<abs>`'s content), where a list outside brackets is a type
+    /// mismatch, as in a `<math>`'s own text (LISTS-1.7).
+    pub(in crate::compile) one_value_math: bool,
     /// Whether the math being planned is a copied award's `<when>`, read
     /// under the copy (ADR 0130): a plain `<math>` written in it is its
     /// content there, so its references are the copy's answer's.
