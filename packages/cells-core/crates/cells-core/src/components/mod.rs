@@ -2168,7 +2168,17 @@ impl ComponentType {
             ComponentType::AttractTo
                 | ComponentType::AttractToGrid
                 | ComponentType::AttractToConstraint
+                | ComponentType::ControlVectors
         )
+    }
+
+    /// Whether an element of the type is `holder`'s to read: `holder` owns
+    /// it, or owns what owns it (a `<curve>`'s `<controlVectors>`, in its
+    /// `<bezierControls>`).
+    pub fn owned_within(self, holder: ComponentType) -> bool {
+        self.def().owner.is_some_and(|owner| {
+            owner == holder || (owner.def().flags.owned && owner.owned_within(holder))
+        })
     }
 
     /// Why an element of an owned type standing free is refused: what owns

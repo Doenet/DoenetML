@@ -53,4 +53,14 @@ spec! {
         doenet r#"<graph><bestFitLine name="l"/></graph>"#;
         expect { "l.slope" = f64::NAN, "l.x1" = f64::NAN }
     }
+
+    case "its data, a list of points (CORE-REQUESTS row 229)" {
+        doenet r#"<graph name="g"><point name="A">(1,2)</point>
+                    <bestFitLine name="l" data="$A (3,4)"/><list extend="$l.data"/></graph>
+                  <bestFitLine name="none"/>
+                  <p name="p"><list name="k" extend="$l.data"/>|$k.numItems|$l.data[2]|$none.data</p>"#;
+        expect { "p.text" = "(1, 2), (3, 4)|2|(3, 4)|" }
+        request { "A.coords" = (0, 5) }
+        expect { "p.text" = "(0, 5), (3, 4)|2|(3, 4)|" }
+    }
 }

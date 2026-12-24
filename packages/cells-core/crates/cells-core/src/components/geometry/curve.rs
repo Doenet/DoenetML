@@ -204,12 +204,34 @@ pub(crate) mod control_vectors_tag {
         /// `<controlVectors>`.
         tags: ["controlVectors"],
         flags: [owned, owner_reads_hide],
+        // Where it is named, its attributes read back, as the current
+        // core's (`named_in_owner`, CORE-REQUESTS row 233).
+        props {
+            direction: by_planner { text },
+            pointNumber: by_planner,
+            numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        }
         attributes {
             direction: Text,
             pointNumber: Literal(0.0),
         }
         children: Math { vectors: [Vector] },
         owner: BezierControls,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its curve.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let a = Attrs::of(ctx.record());
+        let direction = a.direction.as_deref().unwrap_or("symmetric");
+        direction_code(direction)?;
+        let direction = ctx.intern(&direction.trim().to_ascii_lowercase());
+        let mut wiring = ElemWiring::of(ComponentType::ControlVectors);
+        wiring.set_planned(Planned {
+            direction: Wire::from(Source::Leaf(Leaf::GivenText(Some(direction)))),
+            pointNumber: Wire::constant(a.pointNumber.unwrap_or(f64::NAN)),
+        });
+        Ok(wiring)
     }
 }
 
@@ -441,10 +463,7 @@ fn given_controls(
             }
         }
         for v in &cv.vectors {
-            let nodes = crate::components::geometry::vector::Attrs::of(&v.record)
-                .children
-                .unwrap_or_default();
-            vs.push(ctx.tuple(&nodes)?);
+            vs.push(vector_element(ctx, &v.record)?);
         }
         let k = cv
             .pointNumber
@@ -474,6 +493,42 @@ fn given_controls(
         }
     }
     Ok(out)
+}
+
+/// A `<vector>` in a `<controlVectors>` as its two coordinates: its
+/// displacement, `xs`, or its content, `x` and `y` over them (CORE-REQUESTS
+/// row 233).
+fn vector_element(ctx: &mut PlanCtx<'_, '_>, record: &Record) -> Result<[Source; 2]> {
+    let v = crate::components::geometry::vector::Attrs::of(record);
+    if v.tail.is_some() || v.head.is_some() {
+        return Err(Error::Unsupported(
+            "a control vector given by its `tail` or `head`".into(),
+        ));
+    }
+    let given: Option<Vec<Source>> = if let Some(d) = v.displacement {
+        let d = d.point()?;
+        Some([d.coord(0), d.coord(1)].into_iter().chain(d.z()).collect())
+    } else if !v.xs.is_empty() {
+        Some(v.xs)
+    } else {
+        match v.children {
+            Some(nodes) if !nodes.is_empty() => Some(ctx.tuple(&nodes)?.into()),
+            _ => None,
+        }
+    };
+    let dims = given.as_ref().map_or(2, Vec::len);
+    if dims != 2 || v.z.is_some() {
+        return Err(Error::Unsupported(
+            "a control vector that is not (a, b)".into(),
+        ));
+    }
+    let mut given = given.into_iter().flatten();
+    // A coordinate not written is 0, as a `<vector>`'s.
+    let mut coord = |over: Option<Source>| {
+        let base = given.next();
+        over.or(base).unwrap_or_else(|| Source::given(0.0))
+    };
+    Ok([coord(v.x), coord(v.y)])
 }
 
 /// The vectors written in math text, `(3,1) (-1,5)`: each parenthesized

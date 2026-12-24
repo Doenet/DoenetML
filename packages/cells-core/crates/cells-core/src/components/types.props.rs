@@ -41,6 +41,8 @@ pub const POINTS_AS_MATH: &[&str] = &[
     "xCriticalPoints",
     "yCriticalPoints",
     "curvatureChangePoints",
+    // A best-fit line's.
+    "data",
 ];
 
 /// The names that mean the same on every type that has them. A type's own
@@ -1198,6 +1200,7 @@ impl ComponentType {
                 ("parMax", Is(Number)),
             ],
             BestFitLine => &[
+                ("data", Is(Math)),
                 ("points", ListOf(Point)),
                 // `y = m x + k`, and its variables as a line's.
                 ("equation", Is(Math)),
