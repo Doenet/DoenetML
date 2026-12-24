@@ -629,7 +629,18 @@ impl<'a> Planning<'a> {
                 super::lists::Splice::Entries(0) => Source::constant(crate::program::MISSING),
                 _ => Source::reference(*p),
             },
-            ChildValue::Text { text, .. } if literal_value(text.trim()).is_some() => {
+            // `true` and `false` are words only a boolean, and a number
+            // that counts booleans (`convertBoolean`), reads as 1 and 0
+            // (VALUES-1.4); a number reads them as a math does, so it is
+            // NaN (VALUES-2.8), as the current core's.
+            ChildValue::Text { text, .. }
+                if literal_value(text.trim()).is_some()
+                    && !(shows_number
+                        && !convert_boolean
+                        && ["true", "false"]
+                            .iter()
+                            .any(|w| text.trim().eq_ignore_ascii_case(w))) =>
+            {
                 literal_value(text.trim()).expect("a literal")
             }
             // Not a single literal or reference: math text.

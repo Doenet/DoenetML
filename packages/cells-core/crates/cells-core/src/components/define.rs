@@ -589,6 +589,7 @@ pub(super) const fn definition(
         inner: &[],
         item: None,
         static_count: None,
+        refuses: None,
         counted_entries: None,
         clock: None,
         submit: None,
@@ -817,6 +818,15 @@ impl ComponentDef {
         count: fn(&crate::compile::api::Record) -> Option<usize>,
     ) -> Self {
         self.static_count = Some(count);
+        self
+    }
+    /// What it refuses before it is planned
+    /// ([`super::ComponentDef::refuses`]).
+    pub(super) const fn refuses(
+        mut self,
+        refuses: fn(&crate::dast::Dast, crate::dast::NodeId) -> Option<crate::error::Error>,
+    ) -> Self {
+        self.refuses = Some(refuses);
         self
     }
     /// When it next wants to hear the host's time
@@ -1665,6 +1675,7 @@ macro_rules! component {
         $(params { $($param:ident),* $(,)? })?
         $(inner { $($iname:ident : $ity:ident),* $(,)? })?
         $(static_count: $scfn:path,)?
+        $(refuses: $rfn:path,)?
         $(counted_entries { pieces: $cepieces:path, count: $cecount:path $(,)? })?
         $(clock: $clockfn:path,)?
         $(children: $ckind:ident $({ $($gname:ident : [$($gty:ident),* $(,)?]),* $(,)? })? $(,)?)?
@@ -1812,6 +1823,7 @@ macro_rules! component {
                     ty: $crate::components::ComponentType::$ity,
                 }),*]))?
                 $(.static_count($scfn))?
+                $(.refuses($rfn))?
                 $(.clock($clockfn))?
                 $(.counted_entries($crate::components::CountedEntries {
                     pieces: $cepieces,

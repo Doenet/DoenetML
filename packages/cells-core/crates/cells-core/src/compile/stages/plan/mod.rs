@@ -1008,6 +1008,15 @@ impl<'a> Planning<'a> {
             }
             ElemShape::ByType(extend) => match Self::planner(component_type) {
                 Planner::Props => {
+                    // Written attributes that can't work together refuse
+                    // the element, boxed (DIAGNOSTICS-1.2).
+                    let node = self.rd.own_row(t, e).node;
+                    if let Some(refuses) = component_type.def().refuses
+                        && node != NodeId::NONE
+                        && let Some(error) = refuses(self.rd.dast, node)
+                    {
+                        return Err(error);
+                    }
                     self.plan_attrs(t, e, extend)?;
                     // A repeat's `valueName` and `indexName` make hidden
                     // elements in its body, which its table cannot say.
