@@ -1185,11 +1185,27 @@ impl<'a> PlanCtx<'_, 'a> {
         self.elem().component_type
     }
 
+    /// Whether the element is a module's attribute, or a clone of one
+    /// (ADR 0117): content a copy of the module may give anew.
+    pub(crate) fn is_module_attr(&self) -> bool {
+        self.p.rd.declares_module_attr(&self.p.ar, self.t, self.e)
+    }
+
     /// The prop at `port` (`graph::Props::PORTS`) of the graph the
     /// element sits in directly, if it sits in one.
     pub(crate) fn enclosing_graph_prop(&self, port: Port) -> Option<Source> {
         let graph = self.p.rd.in_graph(self.t, self.e)?;
         Some(Source::alias(Arg::Elem(graph, port)))
+    }
+
+    /// Whether the element's parent sits in a graph directly: for a
+    /// constraint named in its point (`named_in_owner`), whether its point
+    /// is in one.
+    pub(crate) fn parent_in_graph(&self) -> bool {
+        self.p
+            .rd
+            .enclosing_row(self.t, self.e)
+            .is_some_and(|(at, ae, _)| self.p.rd.in_graph(at, ae).is_some())
     }
 
     // Planning.
@@ -2936,6 +2952,59 @@ impl<'a> PlanCtx<'_, 'a> {
             .and_then(|q| self.p.rd.ref_value_kind(&self.p.ar, template, q));
         self.p.ar.truncate_refs(n);
         kind.filter(|k| !matches!(k, ValueKind::List))
+    }
+
+    /// Reference `p`, naming a value list whose only content is one list
+    /// (`<list><list>1 2</list></list>`), as one naming the list it holds,
+    /// as deep as they nest; None for any other (#4106).
+    pub(crate) fn through_one_list(&mut self, p: RefId) -> Option<RefId> {
+        use crate::components::values::over_value::is_over_value;
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let &Step::Elem(mut x) = plan.steps.last()? else {
+            return None;
+        };
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let rt = rd.template_up(self.t, plan.hops);
+        let is_list = |ty: ComponentType| ty.over_value().is_some() || is_over_value(ty);
+        let before = plan.steps.len();
+        for _ in 0..16 {
+            let row = rd.referent_row(rt, x);
+            if row.node == NodeId::NONE
+                || row.extend.is_some()
+                || !is_list(row.component_type)
+                || !d
+                    .attrs(row.node)
+                    .all(|a| matches!(d.attr_name(a), "name" | "type"))
+            {
+                break;
+            }
+            let mut elems = 0;
+            let only = d.children(row.node).iter().all(|&n| match d.kind(n) {
+                NodeKind::Text => d.str(n).trim().is_empty(),
+                NodeKind::Element => {
+                    elems += 1;
+                    elems == 1
+                }
+                _ => false,
+            });
+            let kids = rd.elem_children(rt, x);
+            let (true, 1, [k]) = (only, elems, kids.as_slice()) else {
+                break;
+            };
+            if !is_list(rd.referent_row(rt, *k).component_type) {
+                break;
+            }
+            x = *k;
+            plan.steps.push(Step::Elem(x));
+        }
+        (plan.steps.len() > before).then(|| self.p.ar.push_ref(plan))
     }
 
     /// Reference `p` naming the element itself, without the prop it

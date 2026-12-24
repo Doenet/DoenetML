@@ -540,8 +540,6 @@ impl ComponentType {
             | EquilibriumPoint
             | ConstrainTo
             | ConstrainToGrid
-            | AttractTo
-            | AttractToGrid
             | ConstrainToGraph
             | ConstrainToInterior
             | ConstrainToAngles
@@ -1615,7 +1613,23 @@ impl ComponentType {
                 ("currentAnimationDirection", Is(Text)),
             ],
             // regions-geometry group
-            AttractToConstraint | ConstraintUnion => &[],
+            // Where named in its point, its attributes read back (CORE-REQUESTS
+            // row 198).
+            AttractTo => &[
+                ("threshold", Is(Number)),
+                ("relativeToGraphScales", Is(Boolean)),
+            ],
+            AttractToGrid => &[
+                ("dx", Is(Number)),
+                ("dy", Is(Number)),
+                ("xOffset", Is(Number)),
+                ("yOffset", Is(Number)),
+                ("xThreshold", Is(Number)),
+                ("yThreshold", Is(Number)),
+                ("includeGridlines", Is(Boolean)),
+            ],
+            AttractToConstraint => &[("threshold", Is(Number))],
+            ConstraintUnion => &[],
             RegionBetweenCurves => &[
                 ("boundaryValue1", Is(Number)),
                 ("boundaryValue2", Is(Number)),

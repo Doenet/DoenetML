@@ -503,6 +503,30 @@ documents and a keystroke each, and maps the bytes never run to source
 modules through its sourcemap; `multi.mjs` loads `n` viewers in iframes
 on one page (`multi.html`) and lists the requests that repeat.
 
+**Tried and dropped.** Measured on the embed (`PAGE=embed`) against the
+build of 2026-12-24, so that nobody retries them:
+
+- Starting the cells wasm and worker at t0 from a rewritten facade (a
+  module that fetches them before it imports the eager chunk): Fast 4G
+  cold TTI −0.8 to −1.1 s, but FCP +1.6 s, and on Slow 4G FCP +8.3 s
+  for TTI −0.3 s. The wasm takes the bandwidth the first paint needs.
+- The same facade, starting the wasm once the eager chunk's Resource
+  Timing entry arrives: TTI +0.5 s, FCP +0.6 s on Fast 4G (the facade's
+  top-level await starts the chunk only after the stylesheet).
+- Starting the wasm when the eager chunk begins to evaluate (no facade):
+  Fast 4G cold TTI −0.22 to +0.03 s, Slow 4G −0.38 s, but unthrottled
+  and warm +0.1 to +0.9 s, from CPU contention with the chunk's
+  evaluation.
+- Waiting for `initMathWasm` only before `retrieveDast` rather than
+  before the worker's `setSource`: neutral. Deferring the graph
+  renderers' chunk until after the wasm: +0.1 s.
+- Content-hashed file names for the cells worker and wasm
+  (`cells_wasm_bg-<hash>.wasm`): +2.5 s on Slow 4G cold. Past
+  `SHARE_WASM_TIMEOUT_MS` the worker fetches its own wasm by its fixed
+  name beside itself, a second URL and a second download; the standalone
+  uses a hashed directory instead, `doenetml-worker/<hash>/`, where the
+  two URLs are one.
+
 ## Budgets
 
 Product goals, not gates (the only gate is CI's bundle size check,

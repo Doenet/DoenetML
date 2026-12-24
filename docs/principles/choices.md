@@ -3649,13 +3649,6 @@ principle: CHOICES-1.8
 name: a name inside cases of one type, and an index into one type, work
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">(1,2)</math></case><else><math name="x">(3,4)</math></else></conditionalContent><p>$cc.x $cc[1]</p>
 expect: { shows: "[false] ( 3, 4 ) ( 3, 4 ) 3" }
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "$cc[1] is refused (cells-not-indexable): an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
 ```
 
 ```yaml case
@@ -3755,13 +3748,6 @@ expect:
     shows: "[false] «a», «b» ⟦e0094⟧"
     diagnostics:
         - { level: error, marks: $cc.x, quotes: ["$cc.x", "<math>", "<text>"], code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840, #3045"
-        reason: "the name is compared by tag, so its message names the <repeat> and the <select>, not the item types (<math>, <text>)"
-        fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -6648,19 +6634,6 @@ expectedFailures:
             - 'after step 4 (setBoolean): no error at "$cc[3]"'
             - 'after step 5 (reload): shows'
             - 'after step 5 (reload): no error at "$cc[3]"'
-    cells:
-        ref: "#4584"
-        reason: "an index after a <conditionalContent> is refused (cells-not-indexable): error boxes"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
