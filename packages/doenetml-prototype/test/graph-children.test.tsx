@@ -123,6 +123,18 @@ describe("an me in a graph", () => {
     });
 });
 
+describe("a substitute and a convertSetToList in a graph", () => {
+    test("are drawn at their anchors, as the math DoenetViewer's core makes of them", async () => {
+        const { board } = await draw(
+            `<graph><substitute anchor="(1,2)" match="x" replacement="y">x+1</substitute><convertSetToList anchor="(-3,4)">{1,2}</convertSetToList></graph>`,
+        );
+        const texts = board.objectsList.filter((o: any) => o.elType === "text");
+        const at = texts.map((t: any) => [t.X(), t.Y()]);
+        expect(at).toContainEqual([1, 2]);
+        expect(at).toContainEqual([-3, 4]);
+    });
+});
+
 describe("an error written in a graph", () => {
     test("is drawn after the graph, not in it, as DoenetViewer draws it", async () => {
         const { host } = await draw(`<graph name="g">

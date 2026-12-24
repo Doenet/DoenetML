@@ -116,6 +116,44 @@ spec! {
         expect { "int.numPoints" = 2, "int.point1" = (0, 1), "int.point2" = (1, 0) }
     }
 
+    case "a line and a regular polygon (CORE-REQUESTS row 231)" {
+        doenet r#"<graph>
+                    <line name="l">y=x</line>
+                    <regularPolygon name="p" numSides="4" center="(0,0)" vertices="(2,0)"/>
+                    <intersection name="int">$l $p</intersection>
+                  </graph>"#;
+        expect { "int.numPoints" = 2, "int.point1" = (1, 1), "int.point2" = (-1, -1) }
+    }
+
+    case "a regular polygon through whose vertices a line goes, with a circle, and with another" {
+        doenet r#"<graph>
+                    <line name="l">y=0</line><circle name="c" radius="1.2"/>
+                    <regularPolygon name="p" numSides="4"/>
+                    <regularPolygon name="q" numSides="4" circumRadius="1.2"/>
+                    <regularPolygon name="s" numSides="4" center="(1,0)"/>
+                    <intersection name="i1">$p $l</intersection>
+                    <intersection name="i2">$c $q</intersection>
+                    <intersection name="i3">$p $s</intersection>
+                  </graph>"#;
+        expect {
+            "i1.numPoints" = 2, "i1.point1" = (1, 0), "i1.point2" = (-1, 0),
+            "i2.numPoints" = 4, "i3.numPoints" = 2,
+        }
+    }
+
+    case "a polyline and a circle, and a polyline and a line: its last vertex is not joined to its first (CORE-REQUESTS row 231)" {
+        doenet r#"<graph>
+                    <circle name="c" radius="2"/><polyline name="p" vertices="(-3,0) (0,0) (0,3)"/>
+                    <line name="l">y=1</line><polyline name="q" vertices="(-3,0) (0,2) (3,0)"/>
+                    <intersection name="i1">$p $c</intersection>
+                    <intersection name="i2">$l $q</intersection>
+                  </graph>"#;
+        expect {
+            "i1.numPoints" = 2, "i1.point1" = (-2, 0), "i1.point2" = (0, 2),
+            "i2.numPoints" = 2, "i2.point1" = (-1.5, 1), "i2.point2" = (1.5, 1),
+        }
+    }
+
     case "one item or none: nothing" {
         doenet r#"<graph>
                     <line name="l" through="(0,0) (1,1)"/>
