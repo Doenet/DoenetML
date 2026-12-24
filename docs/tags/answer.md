@@ -3195,24 +3195,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 0.5 | 0 0.5 | 0 1" } }
     - { do: typeMath, name: ans, value: x^2+2x-3, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0 | 0 0 | 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#2990, #3761"
-        reason: "numSignErrorsMatched is refused on an award (#2990), and an award has no creditAchieved (#3761)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after the load: unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 2 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 3 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 4 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 5 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 6 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
 ```
 
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
@@ -6181,17 +6163,6 @@ expectedFailures:
             - 'after step 2 (submit): no error at "$ans.submittedResponse'
             - "after step 3 (submit): shows"
             - 'after step 3 (submit): no error at "$ans.submittedResponse'
-    cells:
-        ref: "#3682"
-        reason: "no error, though the answer earns nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$ans.submittedResponse'
-            - 'after step 1 (typeMath): no error at "$ans.submittedResponse'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): no error at "$ans.submittedResponse'
-            - "after step 3 (submit): shows"
-            - 'after step 3 (submit): no error at "$ans.submittedResponse'
 ```
 
 ```yaml case
@@ -6213,14 +6184,6 @@ expectedFailures:
         reason: "the error is given, but the answer isn't drawn as an answer"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3682"
-        reason: "no cycle: no error, and the answer is graded"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$ans.currentResponses.mi'
-            - 'after the load: no error at "$a1.currentResponse'
-            - 'after the load: no error at "$a2.currentResponses'
 ```
 
 ```yaml case
@@ -6255,16 +6218,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0069 at "<answer name=\"a1\"'
             - 'unexpected warning doenet-w0069 at "<answer name=\"a2\"'
             - 'unexpected warning doenet-w0069 at "<answer name=\"a3\"'
-            - "after step 6 (submit): shows"
-            - "after step 9 (submit): shows"
-    cells:
-        ref: "#3682"
-        reason: "no error, though the answers earn nothing"
-        fails:
-            - "after the load: shows"
-            - 'no error at "$a1"'
-            - 'no error at "$a2.submittedResponses"'
-            - 'no error at "$a3.submittedResponses.m3"'
             - "after step 6 (submit): shows"
             - "after step 9 (submit): shows"
 ```
@@ -7214,12 +7167,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 0 false" } }
     - { do: typeMath, name: ans, value: x, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0.8 true" } }
-expectedFailures:
-    cells:
-        ref: "#3760"
-        reason: "disableAfterCorrect disables only at full credit, not on a correct submission whose credit the factor lowered"
-        fails:
-            - "after step 4 (submit): shows"
 ```
 
 ### answer.disable-wrong-choices: `disableWrongChoices` disables each choice submitted for less than full credit
@@ -7286,16 +7233,6 @@ expectedFailures:
         reason: "no warning at a credit that isn't a number"
         fails:
             - 'no warning at "credit=\"abc\"'
-    cells:
-        ref: "#3760"
-        reason: 'the answer with credit="abc" is refused (#3734); disableWrongChoices is cells-unsupported-attribute'
-        fails:
-            - "after the load: shows"
-            - 'no warning at "credit=\"abc\"'
-            - 'after the load: unexpected error cells-bad-number at "credit=\"abc\""'
-            - 'after step 1 (choose): unexpected error cells-bad-number at "credit=\"abc\""'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-bad-number at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it
