@@ -514,6 +514,23 @@ impl<'a> Planning<'a> {
             }
             return;
         }
+        // A reference in an attribute past an end the DoenetML fixes
+        // (`bindValueTo="$l[5]"` of a list of three): an error where it is
+        // written, as among a list's children (DIAGNOSTICS-2.7, #3075).
+        if !row.cloned {
+            // By position, the record borrowed afresh each time: nothing
+            // allocated on a path every element takes.
+            for k in 0.. {
+                let Some(p) = self
+                    .parsed
+                    .record_ref(t, e)
+                    .and_then(|r| r.attr_references().nth(k))
+                else {
+                    break;
+                };
+                self.error_past_fixed_end(t, p);
+            }
+        }
         let mut r = self
             .plan_elem_body(t, e)
             .and_then(|()| self.check_ports(t, e));
