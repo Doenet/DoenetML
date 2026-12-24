@@ -6508,12 +6508,12 @@ expectedFailures:
             - 'after the load: no warning at "$$f($none, 4)"'
             - 'after the load: no warning at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
             - 'after the load: no warning at "$$h($gr)"'
+            - 'after the load: unexpected error cells-unsupported at "$$f($cc2)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$f($two)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$h($two)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$f($gtwo)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$h($gtwo)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$f($para, 1)"'
-            - 'after the load: unexpected error cells-bad-math at "$$f($cc2)"'
 ```
 
 ```yaml case
