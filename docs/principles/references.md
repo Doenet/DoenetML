@@ -2158,8 +2158,8 @@ expectedFailures:
             - 'after step 2 (typeMath): v shows'
             - 'after step 3 (typeMath): v shows'
     cells:
-        ref: "#2982, #4597, #4747, #4748"
-        reason: "disabled and styleNumber on a list or a point are unsupported, and a list has no hidden, disabled or styleNumber property; a list made from a point is refused (e0065), and one extending a list through an index an input decides (cells-unsupported)"
+        ref: "#3212, #4597, #4747, #4748"
+        reason: "disabled on a list or a point is refused, an accepted divergence (#3212); a list made from a point is refused (e0065), and one extending a list through an index an input decides (cells-unsupported)"
         fails:
             - 'after the load: p3 shows'
             - 'after the load: v shows'

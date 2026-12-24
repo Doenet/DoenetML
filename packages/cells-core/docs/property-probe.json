@@ -6,11 +6,11 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 19,
-            "computed": 72,
+            "computed": 71,
             "meta": 3,
             "style": 9
         },
-        "missing_properties": 103,
+        "missing_properties": 102,
         "probed_tags": 269,
         "properties": 6198,
         "property_errors": 21,
@@ -2047,9 +2047,7 @@
         },
         "when": {
             "attributes": 19,
-            "missing": {
-                "computed": ["conditionSatisfied"]
-            },
+            "missing": {},
             "properties": 24,
             "refused": ["disabled", "numPeriodicSetMatchesRequired"]
         },
