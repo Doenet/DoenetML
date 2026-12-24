@@ -29,7 +29,7 @@ type HashSet<K> = std::collections::HashSet<K, BuildHasherDefault<IndexHasher>>;
 use crate::index::CellIdx;
 use crate::program::Produced;
 use crate::program::{InstrIdx, Program, SymRun};
-use crate::program::{Op, SymKind};
+use crate::program::{Op, SymKind, VecOp};
 use crate::sym::Handle;
 use crate::tick::Request;
 
@@ -335,6 +335,9 @@ impl RequestEngine<'_> {
     /// one shift cannot move together) is dropped whole: whichever write
     /// came later would land it elsewhere than asked (ADR 0006).
     fn push_group(&mut self, mut pts: Vec<PointRequest>, origin: Request, top: bool) {
+        if let Some(whole) = self.regular_whole(&pts) {
+            pts = whole;
+        }
         if pts.len() >= 2 {
             let reqs: Vec<(CellIdx, f64)> = pts
                 .iter()
@@ -448,6 +451,60 @@ impl RequestEngine<'_> {
             }
             self.push(p.cells[1], p.values[1], origin);
         }
+    }
+
+    /// Several vertices of one regular polygon asked together, a whole
+    /// drag: its center is asked to their mean and its first vertex to
+    /// the first one asked turned back about it, as the current core's
+    /// regular polygon inverts its vertices (the mean of all of them, a
+    /// vertex not asked where it is). None for any other group.
+    fn regular_whole(&self, pts: &[PointRequest]) -> Option<Vec<PointRequest>> {
+        let (head, _) = pts.split_first_chunk::<2>()?;
+        let vertex = |p: &PointRequest| -> Option<[CellIdx; 6]> {
+            let i = self.program.producer_of(p.cells[0])?;
+            let ins = self.program.instrs.get(i.index())?;
+            let Op::Vec(n_in, _, v, start) = ins.op else {
+                return None;
+            };
+            let op = self.program.vecs.get(v.index())?;
+            if !matches!(op, VecOp::RegularVertex) || ins.out != p.cells[0] {
+                return None;
+            }
+            self.program
+                .operands_at(start, n_in as usize)
+                .first_chunk::<6>()
+                .copied()
+        };
+        let at = |c: CellIdx| self.cells.get(c.index()).copied().unwrap_or(f64::NAN);
+        let first = vertex(&head[0])?;
+        let mut moved = (0.0, 0.0);
+        for p in pts {
+            if vertex(p)?[..5] != first[..5] {
+                return None;
+            }
+            moved.0 += p.values[0] - at(p.cells[0]);
+            moved.1 += p.values[1] - at(p.cells[1]);
+        }
+        let [cx, cy, vx, vy, n, k] = first;
+        let n = at(n);
+        let center = [at(cx) + moved.0 / n, at(cy) + moved.1 / n];
+        let [px, py] = head[0].values;
+        let (dx, dy) = (px - center[0], py - center[1]);
+        let (s, c) = crate::fmath::sin_cos(-at(k) * std::f64::consts::TAU / n);
+        let v = [center[0] + dx * c - dy * s, center[1] + dx * s + dy * c];
+        if !center.iter().chain(&v).all(|x| x.is_finite()) {
+            return None;
+        }
+        Some(vec![
+            PointRequest {
+                cells: [cx, cy],
+                values: center,
+            },
+            PointRequest {
+                cells: [vx, vy],
+                values: v,
+            },
+        ])
     }
 
     /// Start the next request asked: what it pushes takes the next rank.
