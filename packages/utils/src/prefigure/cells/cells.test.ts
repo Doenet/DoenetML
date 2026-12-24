@@ -233,6 +233,63 @@ describe("graphToPrefigure on the cells view", () => {
         expect(warnings).toEqual([]);
     });
 
+    it("swaps an angle's points when its measure is the reflex side", () => {
+        const angle = (radians: number) =>
+            graphToPrefigure(
+                viewOf([
+                    el("angle", {
+                        numericalFirstPoint: [1, 0],
+                        numericalVertex: [0, 0],
+                        numericalThirdPoint: [0, 1],
+                        radians,
+                        radius: 1,
+                        selectedStyle: STYLE,
+                    }),
+                ]),
+            ).xml;
+        expect(angle(Math.PI / 2)).toContain('points="((1,0),(0,0),(0,1))"');
+        expect(angle((3 * Math.PI) / 2)).toContain(
+            'points="((0,1),(0,0),(1,0))"',
+        );
+    });
+
+    it("draws a piecewise function piece by piece", () => {
+        const { xml, warnings } = graphToPrefigure(
+            viewOf([
+                el("polyline", {
+                    componentType: "piecewiseFunction",
+                    numericalVertices: [],
+                    selectedStyle: STYLE,
+                    fDefinitions: [
+                        {
+                            functionType: "formula",
+                            variables: ["x"],
+                            domain: null,
+                            formula: [
+                                "piecewise",
+                                [
+                                    "tuple",
+                                    ["^", "x", 3],
+                                    [
+                                        "lts",
+                                        ["tuple", -2, "x", 2],
+                                        ["tuple", true, true],
+                                    ],
+                                ],
+                                ["tuple", ["^", "x", 2], true],
+                            ],
+                        },
+                    ],
+                }),
+            ]),
+        );
+        expect(warnings).toEqual([]);
+        expect(xml).toContain('function="curve_0_0_f(x)=x^3" domain="(-2,2)"');
+        expect(xml).toContain(
+            'function="curve_0_1_f(x)=x^2" domain="(-12,-2)"',
+        );
+    });
+
     it("draws nothing for a graph inside a graph", () => {
         const inner = el("graph", GRAPH_PROPS);
         const view = viewOf([inner]);
