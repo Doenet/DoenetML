@@ -303,8 +303,6 @@ gcd@createIntervals                #2866
 gcd@createVectors                  #2866
 indexOf@asList                     #2866
 indexOf.numItems                   #4191
-interval@unordered                 #2866
-interval.unordered                 #2866
 ionicCompound@atomicNumber         #2866
 ionicCompound@charge               #2866
 ionicCompound@symbol               #2866
