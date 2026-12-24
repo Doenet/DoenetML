@@ -952,7 +952,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | reports the loss as a notice rather than as an alert | covered | `P/splice-get-state.test.tsx:257`, and no `role=alert` in "the answers a getState request heeds". |
 | tells the host nothing went wrong with the document | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
 | shows both failures when the host answers before the ladder gives up | decision | The prototype's failure pane drops the host's words (the notice lives inside the document renderer, `document.tsx:69`, and the pane is `page-viewer.tsx:149-168`), and it has no "Try again". This goes with the #1712 decision. |
-| never puts the notice on the page in the same commit as its region | port | Implemented (`S/viewer/state-load-notice.tsx:62-66`) but untested. |
+| never puts the notice on the page in the same commit as its region | covered | `P/splice-get-state.test.tsx` (ported): a host answering as the request is posted; no `role="status"` node is inserted already holding text, read at insertion (`appendChild`/`insertBefore`). Fails with the region's own commit removed (`S/viewer/state-load-notice.tsx:62-63`). |
 | survives an error whose message is not text | covered (partial) | `P/splice-get-state.test.tsx:335` exercises the same branch (non-string `message` → ignored, `splice-get-state.ts:154-155, 172-176`) with `{code:500}`. No object or number message is sent. |
 | retires the notice when the document is rebuilt | covered | `P/splice-get-state.test.tsx:363`. |
 
@@ -1067,7 +1067,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetViewer.flushState | 2 | 2 | 0 | 0 | 0 | 0 |
 | DoenetViewer.getStateError | 12 | 12 | 0 | 0 | 0 | 0 |
 | DoenetViewer.getStateFirstAnswerWins | 3 | 3 | 0 | 0 | 0 | 0 |
-| DoenetViewer.lateStateError | 7 | 5 | 1 | 0 | 1 | 0 |
+| DoenetViewer.lateStateError | 7 | 6 | 0 | 0 | 1 | 0 |
 | DoenetViewer.legendMathJaxLayout | 2 | 2 | 0 | 0 | 0 | 0 |
 | DoenetViewer.loadedLocale | 4 | 3 | 1 | 0 | 0 | 0 |
 | DoenetViewer.noRenderCoreWorker | 3 | 1 | 0 | 2 | 0 | 0 |
@@ -1078,7 +1078,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetViewer.stateFormatVersion | 5 | 4 | 0 | 0 | 1 | 0 |
 | MathQuill.bracketLatex | 2 | 1 | 0 | 0 | 0 | 1 |
 | MathQuill.font | 1 | 0 | 0 | 0 | 0 | 1 |
-| **total** | **153** | **94** | **36** | **6** | **11** | **6** |
+| **total** | **153** | **95** | **35** | **6** | **11** | **6** |
 
 The `port` column includes 1 "blocked" case, where a ported test would currently fail: loadedLocale "nested document" (#2930).
 
