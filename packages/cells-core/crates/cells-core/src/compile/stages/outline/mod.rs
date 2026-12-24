@@ -344,6 +344,9 @@ impl<'a> Outlining<'a> {
         }
         // A bare `$g.s` read through a container copy, now made.
         self.rebuild_awaiting_choice_refs();
+        // The options a container copy was just made of (`<group
+        // extend="$s"/>`), as those written.
+        self.wrap_indexed_refs();
         // And the choices those made.
         self.make_branch_props(with_props);
         // A repeat's item is typed before the extends are planned: an

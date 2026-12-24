@@ -715,6 +715,99 @@ impl<'a> SourceReader<'a> {
         Ok((t0, c0))
     }
 
+    /// What `name`, the first of reference `m` read from `scope` of template
+    /// `t`, names in the iteration around the repeat whose body or
+    /// attribute it is written in, where that repeat is copied from there
+    /// (`$v` in what `<group extend="$r[2]"/>` copies, #3811): the hops
+    /// and steps to the iteration, its template and the component. None
+    /// where it is not so written, or `found`, what the name finds from
+    /// where the copy is, is in the copied body or a clone beside it.
+    #[allow(clippy::type_complexity)]
+    fn name_in_source_iteration(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        name: StrId,
+        found: Option<(u32, ElemId)>,
+    ) -> Result<Option<(u32, Vec<Step>, TemplateId, ElemId)>> {
+        let settled = self.settled;
+        if settled.bodies_from_iterations.is_empty() {
+            return Ok(None);
+        }
+        let written_in_copy = |up| {
+            settled
+                .copy_written
+                .get(&up)
+                .is_some_and(|(macros, _)| macros.contains(&m))
+        };
+        let of_attr = settled
+            .attr_owner
+            .get(&m)
+            .and_then(|&owner| settled.attrs_from_iterations.get(&(t, scope, owner)))
+            .copied()
+            .flatten();
+        // From the attribute's template, or from around each body.
+        let mut paths = of_attr.map(|q| (0, t, q)).into_iter().collect::<Vec<_>>();
+        let (mut up, mut hops) = (t, 0);
+        while let Some((parent, _)) = self.outlined(up).parent {
+            hops += 1;
+            if let Some(&q) = settled.bodies_from_iterations.get(&up)
+                && !written_in_copy(up)
+            {
+                paths.push((hops, parent, q));
+            }
+            up = parent;
+        }
+        // The body and the attributes of a copy of a copy are the first
+        // copy's: its path, from where that copy is.
+        let mut paths = std::collections::VecDeque::from(paths);
+        while let Some((hops, from, q)) = paths.pop_front() {
+            // Found in the body, or among the clones beside the copy.
+            if let Some((h, x)) = found
+                && (h < hops
+                    || h == hops && self.outlined(self.template_up(t, h)).elems[x.index()].cloned)
+            {
+                return Ok(None);
+            }
+            let plan = &ar.refs[q.index()];
+            let mut at = self.template_up(from, plan.hops);
+            let mut last = None;
+            let mut iterations = Vec::new();
+            for (i, step) in plan.steps.iter().enumerate() {
+                match step {
+                    Step::Elem(x) => last = Some(*x),
+                    Step::Iter(_) => {
+                        let Some(x) = last.take() else { break };
+                        let Body::Repeat { template } = self.outlined(at).elems[x.index()].body
+                        else {
+                            break;
+                        };
+                        at = template;
+                        iterations.push((i, at));
+                    }
+                    _ => break,
+                }
+            }
+            if iterations.is_empty()
+                && let Some(x) = last
+                && let Body::Repeat { template } = self.outlined(at).elems[x.index()].body
+                && let Some(&source) = settled.bodies_from_iterations.get(&template)
+            {
+                paths.push_front((hops + plan.hops, at, source));
+                continue;
+            }
+            for &(i, it) in iterations.iter().rev() {
+                if let Some(x) = self.child_named(it, ROOT_SCOPE, name)? {
+                    let steps = plan.steps[..=i].iter().map(|s| s.shifted(hops)).collect();
+                    return Ok(Some((hops + plan.hops, steps, it, x)));
+                }
+            }
+        }
+        Ok(None)
+    }
+
     pub(in crate::compile) fn child_named(
         &self,
         t: TemplateId,
@@ -952,7 +1045,14 @@ impl<'a> SourceReader<'a> {
                 }
                 // Through a record item (`$d.P`) the index is the
                 // iteration's own position, which names something always.
-                if !self.through_record(t, scope, m) {
+                // So has a name read in the iteration a repeat was copied
+                // from (`$v`, #3811): the copy's own reference says it.
+                let in_copy = !self.settled.bodies_from_iterations.is_empty()
+                    && self
+                        .dast
+                        .macro_parts(m)
+                        .all(|part| self.dast.part_indices(part).next().is_none());
+                if !in_copy && !self.through_record(t, scope, m) {
                     self.info_index_from_input(ar, t, r, m);
                 }
                 self.check_grid_address(ar, t, r, m);
@@ -2179,11 +2279,19 @@ impl<'a> SourceReader<'a> {
             },
             None => None,
         };
+        let mut through = None;
         let (hops, e0) = match own_child {
             Some(x) => (0, x),
-            None => self
-                .lookup_in_doc(t, scope, names[0], doc)?
-                .ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?,
+            None => {
+                let found = self.lookup_in_doc(t, scope, names[0], doc)?;
+                through = self.name_in_source_iteration(ar, t, scope, m, names[0], found)?;
+                match &through {
+                    Some((hops, _, _, x)) => (*hops, *x),
+                    None => {
+                        found.ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?
+                    }
+                }
+            }
         };
         // Written in the content of a copy written in the source, beside
         // the clones the copy holds, a reference doesn't see them: it
@@ -2196,6 +2304,7 @@ impl<'a> SourceReader<'a> {
             };
             if hops == 0
                 && own_child.is_none()
+                && through.is_none()
                 && !self.settled.attr_owner.contains_key(&m)
                 && scope != ROOT_SCOPE
                 && written(scope)
@@ -2211,7 +2320,10 @@ impl<'a> SourceReader<'a> {
                 (hops, e0)
             }
         };
-        let mut cur_t = self.template_up(t, hops);
+        let mut cur_t = match &through {
+            Some((_, _, it, _)) => *it,
+            None => self.template_up(t, hops),
+        };
         // A child written in a copy of a repeat doesn't see the iteration
         // names the copy takes from its source (NAMES-1.4).
         if from.is_none()
@@ -2225,7 +2337,8 @@ impl<'a> SourceReader<'a> {
         }
         drop(g);
         let path = crate::trace::tally("path");
-        let mut steps = vec![Step::Elem(e0)];
+        let mut steps = through.map_or_else(Vec::new, |(_, steps, ..)| steps);
+        steps.push(Step::Elem(e0));
         let mut at = At::Elem(e0);
         // A name after an item that is a record (`$d.P`) names that
         // component of the iteration the item stands for (CHOICES-1.5).
@@ -2591,7 +2704,22 @@ impl<'a> SourceReader<'a> {
                             }
                             let index = d.part_indices(last).next().expect("an index");
                             let index = self.plan_entry_index(ar, t, scope, index, display)?;
-                            if index.constant_value().is_some_and(|k| k < 1) {
+                            // The input it records, of one value.
+                            let one = self
+                                .settled
+                                .value_responses
+                                .get(&(cur_t, e))
+                                .into_iter()
+                                .flatten()
+                                .find(|&&(_, r)| r == x)
+                                .and_then(|&(p, _)| self.static_target(ar, cur_t, p))
+                                .or_else(|| {
+                                    let made = self.settled.answer_responses.get(&(cur_t, e))?;
+                                    let &((hops, i), _) = made.iter().find(|(_, r)| *r == x)?;
+                                    Some((self.template_up(cur_t, hops), i))
+                                })
+                                .is_some_and(|(it, i)| self.holds_one_entry(ar, it, i));
+                            if one || index.constant_value().is_some_and(|k| k < 1) {
                                 return Err(Error::NoResponse(display.to_string()));
                             }
                             if self.response_is_text(ar, cur_t, e, x) {
@@ -4222,7 +4350,6 @@ impl<'a> SourceReader<'a> {
                         // (CHOICES-1.8): its options must hold one each, of
                         // types that join.
                         || (def.num_to_select == Some(1)
-                            && def.follows.is_none()
                             && !(def.branches.iter().all(|&b| self.one_elem(b).is_some())
                                 && self.branches_one_type(&def.branches).is_some())))
                 {
@@ -4694,7 +4821,6 @@ impl<'a> SourceReader<'a> {
                         // an index into it reads into the pick (LISTS-2.4):
                         // no count of picks bounds it.
                         if let Some(n) = def.num_to_select.filter(|&n| n >= 2)
-                            && def.follows.is_none()
                             && let Some(k) = ip.constant_value()
                             && k > i64::from(n)
                         {
@@ -4805,6 +4931,10 @@ impl<'a> SourceReader<'a> {
                         .is_some_and(|v| p.sel == v)
                 });
             if !value_entry && (prop.is_some() || !entries.is_empty()) {
+                return Err(none());
+            }
+            // One value has no entry, not itself nor a blank.
+            if value_entry && self.holds_one_entry(ar, cur_t, x) {
                 return Err(none());
             }
             let name = if submitted { "submitted" } else { "response" };
@@ -7120,7 +7250,7 @@ impl<'a> SourceReader<'a> {
         let &[b] = &def.branches[..] else {
             return None;
         };
-        if def.reactive || def.num_to_select != Some(1) || def.follows.is_some() {
+        if def.reactive || def.num_to_select != Some(1) {
             return None;
         }
         match self.components(b, &self.outlined(b).children)[..] {
@@ -7148,7 +7278,7 @@ impl<'a> SourceReader<'a> {
                 })
             })
         } else {
-            def.num_to_select == Some(1) && def.follows.is_none()
+            def.num_to_select == Some(1)
         };
         match self.components(b, &self.outlined(b).children)[..] {
             [&Child::Macro(id)] if always => Some((b, id)),

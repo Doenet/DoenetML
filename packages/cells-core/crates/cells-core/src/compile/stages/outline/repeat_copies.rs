@@ -548,6 +548,7 @@ impl Outlining<'_> {
             .then(|| {
                 known
                     .or_else(|| self.rd().static_target(&self.ar, t, p))
+                    .or_else(|| self.repeat_in_iteration(t, p))
                     // A bare `$o[2].r` shows the repeat in a select's one
                     // option; a `<repeat extend>` of one branch stays an
                     // error (#3901).
@@ -656,6 +657,23 @@ impl Outlining<'_> {
                 .or_else(|| this.rd().attr_name_str(source, attr))
         };
         let sub = self.push_template(Some((t, e)));
+        // From an iteration, or from such a copy.
+        let copied_from_one = matches!(self.outlined(rt).elems[re.index()].body,
+            Body::Repeat { template } if self.settled.bodies_from_iterations.contains_key(&template));
+        if copied_from_one
+            || self.ar.refs[p.index()]
+                .steps
+                .iter()
+                .any(|s| matches!(s, Step::Iter(_)))
+        {
+            self.settled.bodies_from_iterations.insert(sub, p);
+            let scope = self.outlined(t).elems[e.index()].name_scope;
+            self.settled
+                .attrs_from_iterations
+                .entry((t, scope, source))
+                .and_modify(|q| *q = q.filter(|&q| q == p))
+                .or_insert(Some(p));
+        }
         let declared = ty.def().item.map(|item| item.ty);
         let value_type = declared.unwrap_or_else(|| Role::Item.ty());
         if declared.is_some() && !ty.def().children.built() {
@@ -746,6 +764,36 @@ impl Outlining<'_> {
         self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
         self.link_rebuilt_iterations(t, e, p, sub, rt, re);
         Ok(())
+    }
+
+    /// The element reference `p` of template `t` names through iterations
+    /// taken by a literal index or an iteration's own (`$r[2]` holding a
+    /// repeat, copied into a group, #3811): the one written in the
+    /// repeats' templates.
+    fn repeat_in_iteration(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
+        let plan = &self.ar.refs[p.index()];
+        let mut at = self.rd().template_up(t, plan.hops);
+        let mut last = None;
+        for step in &plan.steps {
+            match step {
+                Step::Elem(x) => last = Some(*x),
+                Step::Iter(ip)
+                    if ip
+                        .terms
+                        .iter()
+                        .all(|term| matches!(term, IndexTerm::Const(_) | IndexTerm::Iter(_))) =>
+                {
+                    let Body::Repeat { template } =
+                        self.outlined(at).elems[last.take()?.index()].body
+                    else {
+                        return None;
+                    };
+                    at = template;
+                }
+                _ => return None,
+            }
+        }
+        last.map(|x| (at, x))
     }
 
     /// The iterations of rebuilt repeat `e` of template `t` (body `sub`,
