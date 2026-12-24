@@ -642,7 +642,6 @@ impl<'c> Builder<'c> {
                     .map(|&a| self.lower_shared(a, scope))
                     .collect::<Vec<_>>();
                 match f {
-                    Func::Round if xs.len() == 2 => self.math_op(OpSpec::RoundDecimals, &xs, scope),
                     Func::Round => self.math_op(OpSpec::RoundMath, &xs, scope),
                     Func::Floor => self.math_op(OpSpec::Floor, &xs, scope),
                     Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), &xs, scope),
@@ -651,13 +650,6 @@ impl<'c> Builder<'c> {
                     Func::NPr => self.math_op(OpSpec::NPr, &xs, scope),
                     Func::NCr => self.math_op(OpSpec::NCr, &xs, scope),
                     Func::NthRoot => self.math_op(OpSpec::NthRoot, &xs, scope),
-                    // `log(x, b)`: `ln x / ln b`.
-                    Func::Ln if xs.len() == 2 => {
-                        let b = xs.pop().expect("a base");
-                        let lx = self.math_op(OpSpec::Ln, &xs, scope);
-                        let lb = self.math_op(OpSpec::Ln, &[b], scope);
-                        self.math_op(OpSpec::Div, &[lx, lb], scope)
-                    }
                     // More than two arguments fold from the left.
                     Func::Min | Func::Max => {
                         let spec = if f == Func::Min {
