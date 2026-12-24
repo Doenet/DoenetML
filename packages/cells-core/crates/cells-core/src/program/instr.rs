@@ -197,9 +197,29 @@ pub enum SymKind {
     /// previous point and toward the next) and how they are given
     /// ([`bezier_controls`](crate::program::bezier_controls)). Numeric, but
     /// a run of `SAMPLES` outputs.
+    ///
+    /// With `ends`, the inputs end with whether it extrapolates backward,
+    /// whether forward, and the graph's `xmin`, `xmax`, `ymin` and `ymax`
+    /// (missing outside a graph); the parameters run from `-(n - 1)` when
+    /// it extrapolates backward to `2(n - 1)` when forward, past each end
+    /// the current core's line or parabola ([`SymKind::BezierEnds`]).
     SampleBezier {
         /// 0 for x, 1 for y.
         coord: u8,
+        /// The uniform spline instead of the centripetal one.
+        uniform: bool,
+        /// Whether it may extrapolate past an end.
+        ends: bool,
+    },
+    /// How a `<curve>`'s Bézier spline is extrapolated past its first
+    /// point (`forward` false) or its last: 1 not at all, 2 as a line, 3
+    /// as a parabola opening vertically, 4 horizontally, the current
+    /// core's `extrapolateBackwardMode` and `extrapolateForwardMode`
+    /// (`""`, `line`, `parabolaVertical`, `parabolaHorizontal`). Inputs
+    /// as [`SymKind::SampleBezier`]'s with `ends`.
+    BezierEnds {
+        /// Past its last point.
+        forward: bool,
         /// The uniform spline instead of the centripetal one.
         uniform: bool,
     },
@@ -1789,7 +1809,10 @@ impl OpSpec {
                 *n as usize
             }
             OpSpec::Sym(
-                SymKind::EvalFunction | SymKind::SampleFunction | SymKind::SampleBezier { .. },
+                SymKind::EvalFunction
+                | SymKind::SampleFunction
+                | SymKind::SampleBezier { .. }
+                | SymKind::BezierEnds { .. },
             ) => usize::MAX,
             OpSpec::Sym(
                 SymKind::DerivativeBy
@@ -1907,8 +1930,11 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SampleFunction) => {
                 n > 2 + DOMAIN_CELLS && (n - 2 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
-            OpSpec::Sym(SymKind::SampleBezier { .. } | SymKind::BezierPoints { .. }) => {
-                n >= 1 && (n - 1).is_multiple_of(BEZIER_POINT_CELLS)
+            OpSpec::Sym(
+                SymKind::SampleBezier { ends: false, .. } | SymKind::BezierPoints { .. },
+            ) => n >= 1 && (n - 1).is_multiple_of(BEZIER_POINT_CELLS),
+            OpSpec::Sym(SymKind::SampleBezier { .. } | SymKind::BezierEnds { .. }) => {
+                n >= 7 && (n - 7).is_multiple_of(BEZIER_POINT_CELLS)
             }
             // The `xscale`, the domain and any number of pieces.
             OpSpec::Sym(SymKind::Extrema { .. }) => {
@@ -2085,6 +2111,11 @@ mod arity {
             OpSpec::Sym(SymKind::DerivativeBy),
             OpSpec::Sym(SymKind::SampleBezier {
                 coord: 1,
+                uniform: false,
+                ends: false,
+            }),
+            OpSpec::Sym(SymKind::BezierEnds {
+                forward: true,
                 uniform: false,
             }),
             OpSpec::Vec(VecOp::IntoDomain),
@@ -2463,6 +2494,7 @@ mod arity {
                     SymKind::Coordinate => 121,
                     SymKind::AsWritten => 123,
                     SymKind::BezierPoints { .. } => 125,
+                    SymKind::BezierEnds { .. } => 129,
                     SymKind::Column { .. } => 126,
                     SymKind::SlopeIntercept => 127,
                     SymKind::GroupedText => 128,
@@ -2472,7 +2504,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 157;
+    const N_TAGS: usize = 158;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2537,8 +2569,11 @@ mod arity {
             let n = match spec {
                 OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
-                OpSpec::Sym(SymKind::SampleBezier { .. } | SymKind::BezierPoints { .. }) => {
-                    1 + 2 * BEZIER_POINT_CELLS
+                OpSpec::Sym(
+                    SymKind::SampleBezier { ends: false, .. } | SymKind::BezierPoints { .. },
+                ) => 1 + 2 * BEZIER_POINT_CELLS,
+                OpSpec::Sym(SymKind::SampleBezier { .. } | SymKind::BezierEnds { .. }) => {
+                    7 + 2 * BEZIER_POINT_CELLS
                 }
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
