@@ -79,7 +79,7 @@ component! {
         yScale: echo("1"),
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
-        labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
     }
     alternate_names {
         formula: expr,

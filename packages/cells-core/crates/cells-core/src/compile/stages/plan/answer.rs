@@ -105,18 +105,12 @@ impl<'a> Planning<'a> {
                     Some(crate::components::Needs::Label)
                 )
         });
-        if makes_input
-            && !self
+        if makes_input {
+            let naming = self
                 .ar
-                .never_shown
-                .get_or_insert_with(|| crate::compile::stages::lint::never_shown(d))
-                .contains(&el)
-        {
-            let labeled = self
-                .ar
-                .labeled_for
-                .get_or_insert_with(|| crate::compile::stages::lint::labeled_for(d));
-            if let Some(found) = crate::compile::stages::lint::answer_input(d, el, labeled) {
+                .answer_naming
+                .get_or_insert_with(|| crate::compile::stages::lint::AnswerNaming::of(d));
+            if let Some(found) = crate::compile::stages::lint::answer_input(d, el, naming) {
                 self.ar.report(found);
             }
         }
